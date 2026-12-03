@@ -1,7 +1,7 @@
 @startuml D5-data-lifecycle
 ' D5 Data Lifecycle - 数据生命周期
 ' 两种 ECS 定时请求（调仓请求 rebalance、表现评估请求 performance）里数据怎么产生、改写、上传；以及上传后在 S3 里怎么保留。
-' 灰色备注 = 计划中（代码里还没有）。编号和 C2-deployment-ibkr 的 ⑧-㉖ 对应（㉔-㉖ 是收盘后的表现评估请求）。
+' 灰色备注 = 计划中（代码里还没有）。编号和 C2-deployment-ibkr 的 ⑧-㉗ 对应（㉔-㉗ 是收盘后的表现评估请求）。
 ' records/ibkr-orders.json、ibkr-equity.csv 只有券商是 IBKR 时才有（D2 OrderLedger / EquityLedger）。
 
 title <size:24>D5 数据生命周期：调仓请求 + 表现评估请求 + S3 保留规则</size>
@@ -128,21 +128,21 @@ end note
 （调仓请求上传的账本和调仓请求记录 JSON）;
 
 |#FFFFFF|容器本地磁盘 strategy/{name}/|
-:㉔.1 连接券商;
+:㉕.1、㉕.3 连接券商，同步账本;
 note right
   IBKR：再同步一次 ibkr-orders.json
   （收盘成交在这里写进账本），
   ibkr-equity.csv 写当天净值
   （NetLiquidation，当天已有就不改）
 end note
-:㉖.1 读 records/*-rebalance.json
+:㉔ 读 records/*-rebalance.json
 → 上线日 = 最早一次 submitted / partial 的 exec_session;
-:㉖.3 上线以来的净值
+:㉖.1 上线以来的订单和成交
+（IBKR 读 ibkr-orders.json；Alpaca 问券商）;
+:㉖.2 上线以来的净值
 （IBKR 读 ibkr-equity.csv；Alpaca 问券商 portfolio history）;
-:㉖.2 上线以来的订单和成交
-（IBKR 读 ibkr-orders.json；Alpaca 问券商）
-+ ㉔ 收盘价;
-:㉕ 写 records/{last_session}-live-trading.pdf;
+:㉖.3 成交、收盘价、每日净值交给 Post-trade 风控;
+:㉗ 写 records/{last_session}-live-trading.pdf;
 
 |#F5F5F5|Amazon S3|
 :上传 strategy/{name}/（同调仓请求的规则）;

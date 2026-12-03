@@ -46,7 +46,7 @@ gold 的格式和引擎都不用改。Sharadar 14 张表的主键、增量过滤
 | D4 | JSON Schema | 每类元数据 JSON 的结构（机器可校验） | [D4-json-schema.svg](D4-json-schema.svg) · [源](D4-json-schema.puml) · [schemas/](schemas/) |
 | D5 | Data Lifecycle Diagram 数据生命周期 | 一次定时任务里数据怎么产生、上传；S3 里保留多久 | [D5-data-lifecycle.svg](D5-data-lifecycle.svg) · [源](D5-data-lifecycle.puml) |
 
-建议阅读顺序：D1 → D2 → D3 → D4 → D5。D5 里的 ⑧-㉖ 和 [C2-deployment-alpaca.svg](../C4_Architecture/legacy/C2-deployment-alpaca.svg)（暂停使用）、[C2-deployment-ibkr.svg](../C4_Architecture/C2-deployment-ibkr.svg) 的编号一致。
+建议阅读顺序：D1 → D2 → D3 → D4 → D5。D5 里的 ⑧-㉗ 和 [C2-deployment-alpaca.svg](../C4_Architecture/legacy/C2-deployment-alpaca.svg)（暂停使用）、[C2-deployment-ibkr.svg](../C4_Architecture/C2-deployment-ibkr.svg) 的编号一致。
 
 ## 元数据怎么记
 

@@ -383,10 +383,10 @@ IBKR 券商接口在本地记的订单账本，也是 ㉑ 去重的依据。**�
 
 | 时机 | 步骤 | 动作 |
 |---|---|---|
-| 每次连 IBKR（调仓请求的 ⑭、表现评估请求的 ㉔.1） | `_sync_orders(None)` | 账本里有、IBKR 还查得到的订单：用 IBKR 当前的状态、成交覆盖，`submitted_at` 保留账本的 |
+| 每次连 IBKR（调仓请求的 ⑭、表现评估请求的 ㉕.1） | `_sync_orders(None)` | 账本里有、IBKR 还查得到的订单：用 IBKR 当前的状态、成交覆盖，`submitted_at` 保留账本的 |
 | 下单前 | ㉑ `orders_with_prefix` | 再同步一次，并把 IBKR 上 `orderRef` 以 `{strategy}-` 开头、账本里没有的订单也加进来；返回的 id 不再下单 |
 | 发单 | ㉒ `submit_moc` | **先写账本**（`status = pending_new`）再发单；发送直接抛错 = IBKR 没收到 → 删掉这条；IBKR 确认后写回状态 |
-| 收盘后 | ㉖.2 `orders_with_prefix` | performance 统计上线以来的成交（post-trade 成交核对） |
+| 收盘后 | ㉖.1 `orders_with_prefix` | performance 统计上线以来的成交（post-trade 成交核对） |
 
 - **只增不删**：除了发送直接失败的那一条，账本里的订单永远不删，IBKR 忘掉的订单靠它留下来。
 - **丢了会怎样**：重跑同一天可能重复下单；performance 少算早期成交。所以它和 rebalance JSON 一样，每次 ECS 任务开始从 S3 下载、结束上传（D5），S3 上永不过期。
@@ -396,7 +396,7 @@ IBKR 券商接口在本地记的订单账本，也是 ㉑ 去重的依据。**�
 <a id="equityledger"></a>
 ## EquityLedger 净值账本（只有 IBKR）
 
-IBKR 没有“历史净值”接口（Alpaca 有 portfolio history），所以每次连上 IBKR 时把收盘净值记下来，㉖.3 performance 算实盘收益只读这个文件。
+IBKR 没有“历史净值”接口（Alpaca 有 portfolio history），所以每次连上 IBKR 时把收盘净值记下来，㉖.2 performance 算实盘收益只读这个文件。
 
 文件是 CSV，按 session 升序，每个交易日一行：
 
