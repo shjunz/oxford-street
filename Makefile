@@ -15,6 +15,10 @@ JAVA  ?= $(firstword $(wildcard /opt/homebrew/opt/openjdk/bin/java) java)
 # (macOS 14 has no brew bottle: conda create -n diagrams -c conda-forge graphviz)
 DOT   ?= $(firstword $(wildcard /opt/anaconda3/envs/diagrams/bin/dot $(shell command -v dot 2>/dev/null)))
 LAYOUT := $(if $(DOT),-graphvizdot $(DOT),-Playout=smetana)
+# Render scripts use only the standard library; uv supplies a real interpreter (python3 is the Store stub on Windows)
+PY    := uv run --no-project python
+# C1 / C2 are frozen: C3 components + idPad placeholders in workspace.dsl must add up to this (see the idPad comment there)
+ID_SLOTS := 32
 STRUCTURIZR_VERSION := 2025.11.09
 PLANTUML_VERSION    := 1.2025.10
 .PHONY: help install lock upgrade env clean clean-bronze diagram-tools diagrams diagrams-preview data-diagrams
@@ -47,14 +51,18 @@ diagram-tools:  ## Download Structurizr CLI and PlantUML (pinned versions) into 
 	curl -fsSL -o $(TOOLS)/plantuml.jar https://github.com/plantuml/plantuml/releases/download/v$(PLANTUML_VERSION)/plantuml-$(PLANTUML_VERSION).jar
 
 diagrams:  ## Render docs/C4_Architecture/workspace.dsl to the SVGs in docs/C4_Architecture/
+	@n=$$(grep -cE '^[[:space:]]*[A-Za-z0-9]+ = (component |element "ID 占位)' $(ARCH)/workspace.dsl); \
+	if [ "$$n" != $(ID_SLOTS) ]; then \
+		echo "workspace.dsl: C3 components + idPad placeholders = $$n, must be $(ID_SLOTS)." \
+			"Add or remove idPad placeholders so C1 / C2 keep their arrow numbers."; exit 1; fi
 	mkdir -p $(PUML)
 	rm -f $(PUML)/structurizr-*.puml $(PUML)/structurizr-*.svg
 	PATH="$(dir $(JAVA)):$$PATH" bash $(TOOLS)/structurizr-cli/structurizr.sh export \
 		-workspace $(ARCH)/workspace.dsl -format plantuml/structurizr -output $(PUML)
 	# Every view: arrows show only the step number (next to the arrow's start), full text in a key table
-	python3 $(ARCH)/render/compact-labels.py $$(ls $(PUML)/structurizr-*.puml | grep -v -- '-key.puml')
+	$(PY) $(ARCH)/render/compact-labels.py $$(ls $(PUML)/structurizr-*.puml | grep -v -- '-key.puml')
 	# C4 code views (one per C3 container) are drawn from the .py files, not from workspace.dsl
-	python3 $(ARCH)/render/code-diagrams.py . $(PUML)
+	$(PY) $(ARCH)/render/code-diagrams.py . $(PUML)
 	$(JAVA) -Djava.awt.headless=true -jar $(TOOLS)/plantuml.jar -tsvg -charset UTF-8 $(LAYOUT) \
 		$$(ls $(PUML)/structurizr-*.puml | grep -v -- '-key.puml') $(PUML)/code-*.puml
 	# C1 / C2 go in docs/C4_Architecture/; each container's C3 and C4 go together in its own folder
@@ -65,7 +73,7 @@ diagrams:  ## Render docs/C4_Architecture/workspace.dsl to the SVGs in docs/C4_A
 		case $$v in C3-*|C4-*) d=$${v#C?-}; d=$${d%-rebalance}/;; *) d=;; esac; \
 		mkdir -p $(ARCH)/$$d; cp $$f $(ARCH)/$$d$$v.svg; \
 		if grep -q 'layout-elk.puml' $(PUML)/$$n.puml; then \
-			python3 $(ARCH)/render/fix-elk-arrowheads.py $(ARCH)/$$d$$v.svg; fi; \
+			$(PY) $(ARCH)/render/fix-elk-arrowheads.py $(ARCH)/$$d$$v.svg; fi; \
 	done
 
 diagrams-preview: diagrams  ## Also render PNGs into build/diagrams/ for reviewing layouts

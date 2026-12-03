@@ -9,7 +9,7 @@ files of the container, labelled with the imported names; imports from other con
 point to grey boxes. Private names (leading "_") and empty files are left out.
 Run by `make diagrams`, which renders the .puml files to SVG.
 
-    python3 docs/C4_Architecture/render/code-diagrams.py <repo root> <output dir>
+    uv run --no-project python docs/C4_Architecture/render/code-diagrams.py <repo root> <output dir>
 """
 
 # %%
@@ -40,7 +40,9 @@ DIAGRAMS = {
 }
 # C4 view key -> {C3 component name: files or folders (ending in "/") relative to the source folder}.
 # Each C3 component becomes a folder box around its files, so a box in C3 maps to a group of files here.
-# A file not listed falls into a box named after its folder, with a warning.
+# Adding, moving or deleting a file under a source folder means updating this table: `make diagrams`
+# stops with an error when a file is not listed, a listed path does not exist, or a component name is
+# not a component in workspace.dsl.
 COMPONENT_FILES = {
     "C4-live": {
         "命令行入口": ["__main__.py", "__init__.py"],
@@ -283,14 +285,33 @@ def alias(module):
     return "m_" + re.sub(r"\W", "_", module or "root")
 
 
-# C3 component a file belongs to (COMPONENT_FILES), or its folder with a warning if it is not listed
+# Problems with COMPONENT_FILES found while drawing; any of them fails the run (exit code 1)
+ERRORS = []
+
+
+# C3 component a file belongs to (COMPONENT_FILES), or its folder (and an error) if it is not listed
 def component_of(key, rel):
     for component, entries in COMPONENT_FILES[key].items():
         if any(rel == e or (e.endswith("/") and rel.startswith(e)) for e in entries):
             return component
     folder = rel.rpartition("/")[0]
-    print(f"warning: {key}: {rel} is in no C3 component; add it to COMPONENT_FILES", file=sys.stderr)
+    ERRORS.append(f"{key}: {rel} is in no C3 component; add it to COMPONENT_FILES")
     return f"{folder}/" if folder else "（未归类）"
+
+
+# COMPONENT_FILES against the repo: every listed file or folder exists, and every component name is a
+# component in workspace.dsl, so each C4 folder box matches a C3 box
+def check_component_files(repo):
+    dsl = (repo / "docs/C4_Architecture/workspace.dsl").read_text(encoding="utf-8")
+    names = set(re.findall(r'=\s*component\s+"([^"]+)"', dsl))
+    for key, components in COMPONENT_FILES.items():
+        src = DIAGRAMS[key][2]
+        for component, entries in components.items():
+            if component not in names:
+                ERRORS.append(f"{key}: {component} is not a component in workspace.dsl")
+            for entry in entries:
+                if not (repo / src / entry).exists():
+                    ERRORS.append(f"{key}: {src}/{entry} does not exist; update COMPONENT_FILES")
 
 
 # Box listing the top-level keys of a YAML file (the strategy config), without parsing YAML
@@ -396,6 +417,10 @@ def build(key, repo):
 if __name__ == "__main__":
     repo, out = Path(sys.argv[1]), Path(sys.argv[2])
     out.mkdir(parents=True, exist_ok=True)
+    check_component_files(repo)
     for key in DIAGRAMS:
         (out / f"code-{key}.puml").write_text(build(key, repo), encoding="utf-8")
         print(f"{out / f'code-{key}.puml'}: drawn from {DIAGRAMS[key][2]}")
+    if ERRORS:
+        print("\n".join(f"error: {e}" for e in ERRORS), file=sys.stderr)
+        sys.exit(1)

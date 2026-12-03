@@ -6,7 +6,7 @@ from below or the side look reversed. This rotates each arrowhead about its tip 
 along the last segment of its line. Arrowheads that already point the right way are left
 unchanged, so running it twice is harmless.
 
-    python3 docs/C4_Architecture/render/fix-elk-arrowheads.py <file.svg> [...]
+    uv run --no-project python docs/C4_Architecture/render/fix-elk-arrowheads.py <file.svg> [...]
 """
 
 import math

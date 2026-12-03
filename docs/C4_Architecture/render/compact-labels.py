@@ -10,7 +10,7 @@ plain lines with no number and no key row. Arrows that share a step share one ke
 container / component views get titled boundaries (Oxford Street and each container with its code path). Run by `make diagrams` on the views listed in COMPACT_VIEWS, after the
 Structurizr export and before PlantUML renders the .puml.
 
-    python3 docs/C4_Architecture/render/compact-labels.py <file.puml> [...]
+    uv run --no-project python docs/C4_Architecture/render/compact-labels.py <file.puml> [...]
 """
 
 import base64

@@ -115,7 +115,8 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
         # elements and relationships in the order they are written, and the PlantUML export sorts arrows by
         # that number as text, which changes the Graphviz layout. C3 components were merged from 32 to 25;
         # these 7 placeholders keep every C1 / C2 arrow's number, so C1 / C2 render byte-identical.
-        # Adding or removing a C3 component: remove or add one placeholder (C3 components + placeholders = 32).
+        # Adding or removing a C3 component: remove or add one placeholder (C3 components + placeholders = 32,
+        # Planned ones included; `make diagrams` stops with an error if they do not add up, see ID_SLOTS in the Makefile).
         # When C1 / C2 are unfrozen, delete them and accept one re-layout of C2-containers.
         idPad1 = element "ID 占位 1"
         idPad2 = element "ID 占位 2"

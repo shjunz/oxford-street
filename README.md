@@ -10,7 +10,7 @@
 
 ![C1 系统上下文](docs/C4_Architecture/C1-context.svg)
 
-Quant Researcher 在本系统里研究因子，并把自研的通用函数移植到 IBKR TWS；在 IBKR TWS 上用 IBKR 行情数据做因子挖掘和策略回测，表现好的策略购买 Oxford Street 的数据，由 Quant Researcher 移植到 `strategy/`。两种回测分工不同：Quant Researcher 负责 IBKR TWS 上的回测，Quant Developer 负责本系统上的回测与实盘交易（IBKR）。
+Quant Researcher 在 QuantConnect 上用 QuantConnect Data Provider API 的数据研究、回测策略（规则策略、因子策略），把策略通用函数移植到本系统的 `src/fbs/research/`；表现好的策略确定并购买它需要的数据（Oxford Street Data Provider API），再移植到 `strategy/`。Quant Developer 负责本系统上的回测与实盘交易上线 / 下线。IBKR TWS 只用于交易：本系统经 TWS API 读账户、下单，IBKR Market Data 给 TWS 提供实时行情；同一个 IBKR 账户按用途分四个用户名：Account Owner 用 master 用户名，Quant Developer 部署的 IB Gateway 用 API 用户名，Trader 用交易用户名手动调仓、撤单，Quant Researcher 用只读用户名盯盘。
 
 ### C2 容器
 
@@ -20,7 +20,9 @@ Quant Researcher 在本系统里研究因子，并把自研的通用函数移植
 
 - **研究、策略移植与上线（①–⑦，人工）**：① Quant Researcher 在 QuantConnect 研究、回测策略（规则策略、因子策略）→ ② 从 QuantConnect 移植策略通用函数到 `src/fbs/research/` → ③ QuantConnect Data Provider API 给 QuantConnect 提供行情与基本面数据 → ④ IBKR Market Data 给 IBKR TWS 提供实时行情 → ⑤ 表现好的策略：确定并购买它需要的数据（Oxford Street Data Provider API）→ ⑥ 移植策略到 `strategy/` → ⑦ Quant Developer 让策略实盘交易上线 / 下线。
 - **rebalance 调仓请求（⑧–㉓，交易日盘中按策略频率，`python -m fbs.live rebalance {name}`）**：⑧ 启动策略包 → ⑨–⑫ 缺数据时增量下载、写入、读取 → ⑬ 返回每日权重 → ⑭ GET 账户、持仓和时钟 → ⑮ 先回测（rebalance 的第一道门槛）→ ⑯ 回测报告 PDF 写入运行记录（回测算不出来就整次停下）→ ⑰ 回测通过，Pre-trade 风控检查数据、调仓权重、账户、上一轮核对结果 → ⑱ 通过检查的调仓权重进入订单生成与提交 → ⑲ 整股订单回到 Pre-trade 检查订单数、金额、换手 → ⑳ 通过检查的订单进入订单提交 → ㉑ 下单前读 IBKR 订单账本，已发过的 client_order_id 跳过 → ㉒ 提交订单（干跑跳过）→ ㉓ 写运行记录 JSON。
-- **performance 核对上一轮（㉔–㉗，每轮调仓前，在同一个 rebalance 命令里先跑）**：㉔ 读调仓请求记录 JSON，找策略上线第一天（最早一次真正下单的执行日，实盘和回测的对比从这天开始）→ ㉕ GET 上一轮订单最新状态、最新价、净值，仍未成交的订单撤单，追加写进 IBKR 订单账本、IBKR 净值账本 → ㉖ 读两个账本，得到上线以来的订单成交和每日净值，交给 Post-trade 风控 → ㉗ Post-trade 风控对比实盘与同期回测、核对成交，表现评估报告 PDF 写入运行记录。performance 跑同期回测时也会重新加载策略、取数、算权重，走的是 ⑧–⑬ 同一条路径。
+- **performance 核对上一轮（㉔–㉗，每轮调仓前，在同一个 rebalance 命令里先跑）**（设计，尚未实现；现在 `performance` 收盘后单独运行）：㉔ 读调仓请求记录 JSON，找策略上线第一天（最早一次真正下单的执行日，实盘和回测的对比从这天开始）→ ㉕.1 GET 上一轮订单最新状态、最新价、账户净值 → ㉕.2 上一轮仍未成交的本策略订单撤单 → ㉕.3 订单状态追加写进 IBKR 订单账本、账户净值追加写进 IBKR 净值账本 → ㉖.1 读 IBKR 订单账本，得到上线以来的订单成交 → ㉖.2 读 IBKR 净值账本，得到上线以来的每日净值 → ㉖.3 把成交、收盘价、每日净值交给 Post-trade 风控 → ㉗ Post-trade 风控对比实盘与同期回测、核对成交，表现评估报告 PDF 写入运行记录。performance 跑同期回测时也会重新加载策略、取数、算权重，走的是 ⑧–⑬ 同一条路径。
+
+带小数点的是同一根箭头上的几个子步骤：㉕.1–㉕.3 都在「IBKR TWS → Post-trade 风控」这根箭头上，㉖.1、㉖.2 和 ㉔ 共用「运行记录 → 实盘交易」这根箭头（颜色按 ㉖），㉖.3 是「实盘交易 → Post-trade 风控」。
 
 编号按一轮订单从下单（⑧–㉓）到核对（㉔–㉗）的顺序排；实际运行时，每轮 rebalance 命令先对上一轮做 ㉔–㉗，再做本轮的 ⑧–㉓。C1 图上的编号和这里一致。API 箭头：GET 从 API 指向读取方，POST 从发送方指向 API。
 
@@ -105,10 +107,15 @@ AWS 上不用 `.env`，key 存在 Secrets Manager，作为环境变量注入。�
 | `python -m fbs.live 命令 策略名` | 实盘交易：`rebalance`、`status`、`performance`、`halt`、`flatten`，见 [src/fbs/live/README.md](src/fbs/live/README.md) |
 | `python -m fbs.etl.provider.sharadar.pipeline` | 把 `data/bronze/` 下的 SEP 清洗成 `data/gold/`，见 [src/fbs/etl/README.md](src/fbs/etl/README.md) |
 | `make diagram-tools` | 下载画 C4 图的工具（Structurizr CLI、PlantUML），每台机器一次，需要 Java |
-| `make diagrams` | 由 `docs/C4_Architecture/workspace.dsl` 重新生成 C4 图 SVG |
+| `make diagrams` | 由 `docs/C4_Architecture/workspace.dsl` 重新生成 C4 图 SVG，有两处要手动同步（见表下） |
 | `make data-diagrams` | 由 `docs/Data_architecture/*.puml` 重新生成数据架构图 SVG |
 | `make clean-bronze` | 删除 `data/bronze/` 中的全部下载数据，执行前需要输入 `y` 确认 |
 | `make clean` | 删除 `.venv` 和构建产物，之后需要重新 `make install` |
+
+`make diagrams` 运行前会检查下面两处，没有同步就报错停下：
+
+- **ID 占位**：增删 C3 组件时，同步增删 `workspace.dsl` 里的 `idPad` 占位，C3 组件加占位一共 32 个，C1 / C2 的 SVG 才保持不变。
+- **C4 文件表**：新增、移动或删除 C3 容器里的 .py 文件时，同步修改 `render/code-diagrams.py` 的 `COMPONENT_FILES`。
 
 Windows 下对应的 PowerShell 命令：
 
@@ -129,7 +136,7 @@ Windows 下对应的 PowerShell 命令：
 | `src/fbs/etl/` | 数据下载：抽取、代码映射、格式统一、写入（[README](src/fbs/etl/README.md)） |
 | `src/fbs/factor/` | 因子算子：`delay`、`ts_mean`、`ts_spearman` 等时间序列和逐元素运算 |
 | `src/fbs/backtesting/` | 回测（[README](src/fbs/backtesting/README.md)） |
-| `src/fbs/live/` | 实盘交易：Alpaca paper trading（[README](src/fbs/live/README.md)） |
+| `src/fbs/live/` | 实盘交易：IBKR（经 IB Gateway，现在 paper trading；Alpaca 暂停）（[README](src/fbs/live/README.md)） |
 | `src/fbs/risk/` | 风控（[README](src/fbs/risk/README.md)） |
 | `src/fbs/execution/` | 执行：调仓日、订单（[README](src/fbs/execution/README.md)） |
 | `src/fbs/research/` | 策略研究：`sample/` 样本构建（前向收益、波动率调整收益）、`eval/` 因子评价、`combination_factor/` 因子组合（[README](src/fbs/research/README.md)） |
