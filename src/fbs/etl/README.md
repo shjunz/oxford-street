@@ -1,4 +1,4 @@
-# fbs.etl：数据下载（C4 L3）
+# fbs.etl：数据下载（C3）
 
 从数据商下载原始数据（bronze），统一格式后存成清洗数据（gold）。它是函数库，不单独运行，有两个调用方：
 
@@ -7,11 +7,15 @@
 | 策略的 `data.py` | `download_table`、`read_table`、`rename_fields`、`bronze_path` | 策略自己的 `strategy/{name}/data/`（gold 由 data.py 自己写，见 [strategy/README.md](../../../strategy/README.md)） |
 | [provider/sharadar/pipeline.py](provider/sharadar/pipeline.py) | 本包全部步骤 | 仓库共享的 `data/bronze/`、`data/gold/` |
 
-上级架构图（L1、L2）见 [根目录 README](../../../README.md#架构c4)；数据实体、文件布局和元数据见 [docs/Data_architecture/](../../../docs/Data_architecture/README.md)。
+上级架构图（C1、C2）见 [根目录 README](../../../README.md#架构c4)；数据实体、文件布局和元数据见 [docs/Data_architecture/](../../../docs/Data_architecture/README.md)。
 
-## L3 组件
+## C3 组件
 
-![L3 数据下载](../../../docs/C4_Architecture/L3-etl.svg)
+![C3 数据下载](../../../docs/C4_Architecture/etl/C3-etl.svg)
+
+C4 代码（`make diagrams` 从 .py 文件自动生成：每个文件的公开函数和类，虚线箭头 = import）：
+
+![C4-etl](../../../docs/C4_Architecture/etl/C4-etl.svg)
 
 ## 文件
 

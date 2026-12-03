@@ -34,7 +34,7 @@ C4 图（`docs/C4_Architecture/L*.svg`）讲**程序**怎么分；这里的 5 �
 4. 写 `metadata/provider.yaml`：provider、vendor、api、**api_key_env（只写环境变量的名字，不写 key）**、extractor
 5. 放 API key 的值，**不进 git**：
    - 本地：仓库根目录 `.env` 里加一行 `{api_key_env}=...`
-   - 生产：在 AWS Secrets Manager 建一个 secret，加到 ECS 任务定义的 `secrets` 里，作为同名环境变量注入（和 `NASDAQ_DATA_LINK_API_KEY`、`ALPACA_*` 一样，见 [L2-deployment-alpaca](../C4_Architecture/L2-deployment-alpaca.svg)、[L2-deployment-ibkr](../C4_Architecture/L2-deployment-ibkr.svg)）
+   - 生产：在 AWS Secrets Manager 建一个 secret，加到 ECS 任务定义的 `secrets` 里，作为同名环境变量注入（和 `NASDAQ_DATA_LINK_API_KEY`、`ALPACA_*` 一样，见 [C2-deployment-alpaca](../C4_Architecture/C2-deployment-alpaca.svg)、[C2-deployment-ibkr](../C4_Architecture/C2-deployment-ibkr.svg)）
 
 gold 的格式和引擎都不用改。Sharadar 14 张表的主键、增量过滤列和样本大小见 [D2 ProviderDataset](D2-entity-data-dictionary.md#providerdataset)。
 
@@ -46,13 +46,13 @@ gold 的格式和引擎都不用改。Sharadar 14 张表的主键、增量过滤
 | D4 | JSON Schema | 每类元数据 JSON 的结构（机器可校验） | [D4-json-schema.svg](D4-json-schema.svg) · [源](D4-json-schema.puml) · [schemas/](schemas/) |
 | D5 | Data Lifecycle Diagram 数据生命周期 | 一次定时任务里数据怎么产生、上传；S3 里保留多久 | [D5-data-lifecycle.svg](D5-data-lifecycle.svg) · [源](D5-data-lifecycle.puml) |
 
-建议阅读顺序：D1 → D2 → D3 → D4 → D5。D5 里的 ⑧-㉕ 和 [L2-deployment-alpaca.svg](../C4_Architecture/L2-deployment-alpaca.svg)、[L2-deployment-ibkr.svg](../C4_Architecture/L2-deployment-ibkr.svg) 的编号一致。
+建议阅读顺序：D1 → D2 → D3 → D4 → D5。D5 里的 ⑧-㉖ 和 [C2-deployment-alpaca.svg](../C4_Architecture/legacy/C2-deployment-alpaca.svg)（暂停使用）、[C2-deployment-ibkr.svg](../C4_Architecture/C2-deployment-ibkr.svg) 的编号一致。
 
 ## 元数据怎么记
 
 三层，从细到粗：
 
-1. **同名 `.json`**（已有）：每个数据文件旁边一份，说明它从哪来。bronze 写 DownloadRecord，gold 写 CleanRecord；`sync_state.json` 和 `records/*.json` 本身就是元数据。
+1. **同名 `.json`**（已有）：每个数据文件旁边一份，说明它从哪来。bronze 写 DownloadRecord，gold 写 CleanRecord；`sync_state.json` 和 `records/*.json` 本身就是元数据。券商是 IBKR 时，`records/` 里还有两个本地账本：`ibkr-orders.json`（订单账本，去重和成交统计以它为准）和 `ibkr-equity.csv`（每日收盘净值），见 [D2 OrderLedger](D2-entity-data-dictionary.md#orderledger)、[EquityLedger](D2-entity-data-dictionary.md#equityledger)。
 2. **S3 对象元数据头 `x-amz-meta-*`**（计划）：每个对象上传时带 sha256、producer、run-id、git-sha，不用下载就能知道它是谁、哪次运行写的。
 3. **审计日志 `_meta/audit/{run_id}.json`**（计划）：每个 ECS 任务结束时写一份，列出这次上传的每个对象和它的 S3 `version_id`，可以把策略文件夹还原到任意一次运行结束时的状态。
 
@@ -69,7 +69,7 @@ gold 的格式和引擎都不用改。Sharadar 14 张表的主键、增量过滤
 | DownloadRecord 的 `provider` 字段 | **没有**：接第二个供应商前补上（schema 里已是可选字段） |
 | bronze / gold 的同名 `.json` | 已有：`fbs.etl.provider.sharadar.extract`、`fbs.etl.loading` |
 | 策略 gold 的 CleanRecord | **没有**：策略 `data.py` 写 gold 时不写 `.json` |
-| S3 上传 / 下载 | **没有**：`src/` 里还没有 S3 代码；L2-deployment-alpaca / -ibkr 里 ECS 任务开始下载、结束上传是设计 |
+| S3 上传 / 下载 | **没有**：`src/` 里还没有 S3 代码；C2-deployment-alpaca / -ibkr 里 ECS 任务开始下载、结束上传是设计 |
 | `x-amz-meta-*` 头、`_meta/audit/` | **没有** |
 | S3 生命周期规则（D5 图例） | **建议**，还没配置到桶上 |
 
@@ -88,7 +88,8 @@ gold 的格式和引擎都不用改。Sharadar 14 张表的主键、增量过滤
   S = 'docs/Data_architecture/schemas/'
   for name, pat in [('download-record', '**/bronze/**/*.json'),
                     ('sync-state', 'strategy/*/data/sync_state.json'),
-                    ('run-record', 'strategy/*/records/*.json')]:
+                    ('run-record', 'strategy/*/records/*-rebalance.json'),
+                    ('order-ledger', 'strategy/*/records/ibkr-orders.json')]:
       v = V(json.load(open(S + name + '.schema.json')), format_checker=FormatChecker())
       for f in glob.glob(pat, recursive=True):
           for e in v.iter_errors(json.load(open(f))): print(f, e.message)

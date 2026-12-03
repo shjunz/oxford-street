@@ -1,6 +1,6 @@
 # D2 实体数据字典
 
-D1 只画 13 个主要实体；这里给出它们的字段定义，并展开 D1 没有单独画框的文件内部结构：DD 里的 DataDictionary / DictionaryDataset / ProviderField / ProviderCode，sync_state 里的 Coverage，RunRecord 里的 TargetWeight / OrderIntent / Submission，以及计划中的 SilverFile。分三块：P 数据供应商层（共享）、A 策略数据、B 运行记录。实体之间的关系见 [D1-logical-erd.svg](D1-logical-erd.svg)，文件放在 S3 哪里见 [D3-s3-object-layout.svg](D3-s3-object-layout.svg)，JSON 文件的机器可读定义见 [schemas/](schemas/)。
+D1 只画 15 个主要实体；这里给出它们的字段定义，并展开 D1 没有单独画框的文件内部结构：DD 里的 DataDictionary / DictionaryDataset / ProviderField / ProviderCode，sync_state 里的 Coverage，RunRecord 里的 TargetWeight / OrderIntent / Submission，以及计划中的 SilverFile。分三块：P 数据供应商层（共享）、A 策略数据、B 运行记录。实体之间的关系见 [D1-logical-erd.svg](D1-logical-erd.svg)，文件放在 S3 哪里见 [D3-s3-object-layout.svg](D3-s3-object-layout.svg)，JSON 文件的机器可读定义见 [schemas/](schemas/)。
 
 **读法**
 
@@ -30,6 +30,8 @@ D1 只画 13 个主要实体；这里给出它们的字段定义，并展开 D1 
 | [SyncState / Coverage 同步状态](#syncstate) | JSON | `strategy/{name}/data/sync_state.json` | 策略 `data.py` | 已有 |
 | [RunRecord 运行记录](#runrecord) | JSON | `strategy/{name}/records/{exec_session}-rebalance.json` | `fbs.live.runner._write_record` | 已有 |
 | [OrderIntent / Submission](#orderintent) | RunRecord 内嵌 | 同上 | 同上 | 已有 |
+| [OrderLedger 订单账本（IBKR）](#orderledger) | JSON | `strategy/{name}/records/ibkr-orders.json` | `fbs.live.brokers.ibkr`（`submit_moc`、`_sync_orders`） | 已有 |
+| [EquityLedger 净值账本（IBKR）](#equityledger) | CSV | `strategy/{name}/records/ibkr-equity.csv` | `fbs.live.brokers.ibkr._record_equity` | 已有 |
 | [Report 报告](#report) | PDF | `strategy/{name}/records/*.pdf` | `fbs.live.report` | 已有 |
 | **B 运行记录与 S3 元数据** | | | | |
 | [AuditLog / ObjectEntry 审计日志](#auditlog) | JSON | `strategy/{name}/_meta/audit/{run_id}.json` 或 `providers/{provider}/_meta/audit/{run_id}.json` | ECS 任务上传步骤 | 计划 |
@@ -347,6 +349,78 @@ GoldTable 文件旁边的同名 `.json`。Schema：[clean-record.schema.json](sc
 | client_order_id | PK, FK→OrderIntent | string | ✓ | | |
 | status | | string | ✓ | Alpaca 订单状态、`already_present`，或 `rejected: {原因}` | `accepted` |
 
+<a id="orderledger"></a>
+## OrderLedger 订单账本（只有 IBKR）
+
+IBKR 券商接口在本地记的订单账本，也是 ㉑ 去重的依据。**为什么需要它**：Alpaca 会拒绝重复的 `client_order_id`，而且一直查得到历史订单，所以不需要账本；IBKR 把 `client_order_id` 放在 `orderRef` 里，**不检查重复**，**已完成的订单几天后就查不到**。只问 IBKR 的话，重跑或崩溃后再跑可能把同一笔单发两次，performance 也会少统计成交。Schema：[order-ledger.schema.json](schemas/order-ledger.schema.json)。
+
+文件是一个 JSON 对象，key = `client_order_id`，value = 一条订单（按 key 排序，缩进 2）：
+
+```json
+{
+  "strategy_example-2026-11-21-AAPL-adjust": {
+    "client_order_id": "strategy_example-2026-11-21-AAPL-adjust",
+    "symbol": "AAPL", "side": "buy", "qty": 27.0, "filled_qty": 27.0,
+    "filled_avg_price": 228.52, "status": "filled",
+    "submitted_at": "2026-11-21T15:00:14.218000-05:00"
+  }
+}
+```
+
+| 字段 | 键 | 类型 | 必填 | 说明 | 示例 |
+|---|---|---|---|---|---|
+| strategy | PK, FK→Strategy | string | ✓ | 不在文件里，从路径 `strategy/{name}/records/` 解析 | `strategy_example` |
+| client_order_id | PK, FK→OrderIntent | string | ✓ | 同时是外层 key；`{strategy}-{exec_session}-{symbol}-{reason}`，通过 exec_session 对应 RunRecord | `strategy_example-2026-11-21-AAPL-adjust` |
+| symbol | | string | ✓ | config.yaml 里的写法（`BRK.B`，不是 IBKR 的 `BRK B`） | `AAPL` |
+| side | | `buy` \| `sell` | ✓ | | `buy` |
+| qty | | number > 0 | ✓ | 下单股数 | `27.0` |
+| filled_qty | | number ≥ 0 | ✓ | 已成交股数 | `27.0` |
+| filled_avg_price | | number \| null | ✓ | 成交均价；没成交为 null | `228.52` |
+| status | | string | ✓ | 统一用 Alpaca 的小写状态：`pending_new`、`accepted`、`new`、`partially_filled`、`filled`、`canceled`、`rejected`… | `filled` |
+| submitted_at | | datetime \| null | ✓ | 发单时间（America/New_York）；IBKR 同步回来的订单保留账本里的原值 | `2026-11-21T15:00:14.218000-05:00` |
+
+**读写规则**（代码：`fbs/live/brokers/ibkr.py`）
+
+| 时机 | 步骤 | 动作 |
+|---|---|---|
+| 每次连 IBKR（调仓请求的 ⑭、表现评估请求的 ㉔.1） | `_sync_orders(None)` | 账本里有、IBKR 还查得到的订单：用 IBKR 当前的状态、成交覆盖，`submitted_at` 保留账本的 |
+| 下单前 | ㉑ `orders_with_prefix` | 再同步一次，并把 IBKR 上 `orderRef` 以 `{strategy}-` 开头、账本里没有的订单也加进来；返回的 id 不再下单 |
+| 发单 | ㉒ `submit_moc` | **先写账本**（`status = pending_new`）再发单；发送直接抛错 = IBKR 没收到 → 删掉这条；IBKR 确认后写回状态 |
+| 收盘后 | ㉖.2 `orders_with_prefix` | performance 统计上线以来的成交（post-trade 成交核对） |
+
+- **只增不删**：除了发送直接失败的那一条，账本里的订单永远不删，IBKR 忘掉的订单靠它留下来。
+- **丢了会怎样**：重跑同一天可能重复下单；performance 少算早期成交。所以它和 rebalance JSON 一样，每次 ECS 任务开始从 S3 下载、结束上传（D5），S3 上永不过期。
+- 每个策略一份（`state_dir = strategy/{name}/records`）；同一个 IBKR 账户跑多个策略时，靠 `client_order_id` 的策略前缀区分。
+- `x-amz-meta-layer` = `state`。
+
+<a id="equityledger"></a>
+## EquityLedger 净值账本（只有 IBKR）
+
+IBKR 没有“历史净值”接口（Alpaca 有 portfolio history），所以每次连上 IBKR 时把收盘净值记下来，㉖.3 performance 算实盘收益只读这个文件。
+
+文件是 CSV，按 session 升序，每个交易日一行：
+
+```csv
+session,equity
+2026-11-20,100000.0
+2026-11-21,100412.37
+```
+
+| 字段 | 键 | 类型 | 必填 | 说明 | 示例 |
+|---|---|---|---|---|---|
+| strategy | PK, FK→Strategy | string | ✓ | 不在文件里，从路径解析 | `strategy_example` |
+| session | PK | date | ✓ | 交易日 | `2026-11-21` |
+| equity | | number > 0 | ✓ | 这个交易日收盘后的账户净值，USD | `100412.37` |
+
+**写入规则**（`_record_equity`，每次构造 `IBKRBroker` 时调用）
+
+- 只在交易日、开盘中或收盘后写；周末和开盘前不写。
+- 每次都写**上一个交易日** = IBKR 的 `PreviousDayEquityWithLoanValue`（已有的行会被覆盖，以 IBKR 结算后的数为准）。
+- 收盘后（表现评估请求）再写**当天** = `NetLiquidation`，当天已有就不改。
+- 所以只有“当天或第二天连过 IBKR”的交易日才有行；中间连续两天都没跑，就会缺那几天。
+
+没有 JSON Schema（CSV 只有两列，定义就是上表）。丢了的后果：performance 算不出丢失那段的收益，IBKR 也补不回来，所以同样每次任务下载 / 上传、S3 上永不过期。`x-amz-meta-layer` = `state`。
+
 <a id="report"></a>
 ## Report 报告
 
@@ -354,7 +428,7 @@ GoldTable 文件旁边的同名 `.json`。Schema：[clean-record.schema.json](sc
 |---|---|---|---|---|---|
 | filename | PK | string | ✓ | 完整路径（= S3 key） | `strategy/{name}/records/2026-01-02-backtest_IS-20180102-20221230_OOS-20230202-20251231.pdf` |
 | kind | | `backtest` \| `live_trading` | ✓ | backtest = 每次运行一份，`{exec_session}-backtest_IS-{起止}_OOS-{起止}.pdf`；live_trading = `{last_session}-live-trading.pdf` | |
-| run | FK→RunRecord | | | 只有 run 类型有 | |
+| run | FK→RunRecord | | | 只有 backtest 类型有 | |
 
 <a id="auditlog"></a>
 ## AuditLog / ObjectEntry 审计日志（计划）

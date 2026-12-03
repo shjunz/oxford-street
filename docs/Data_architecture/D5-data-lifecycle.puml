@@ -1,9 +1,10 @@
 @startuml D5-data-lifecycle
 ' D5 Data Lifecycle - 数据生命周期
-' 一次 ECS 定时任务里数据怎么产生、改写、上传；以及上传后在 S3 里怎么保留。
-' 灰色备注 = 计划中（代码里还没有）。编号和 L2-deployment-alpaca / -ibkr 的 ⑧-㉕ 对应（㉓-㉕ 是 16:30 收盘后的 performance 任务）。
+' 两种 ECS 定时请求（调仓请求 rebalance、表现评估请求 performance）里数据怎么产生、改写、上传；以及上传后在 S3 里怎么保留。
+' 灰色备注 = 计划中（代码里还没有）。编号和 C2-deployment-ibkr 的 ⑧-㉖ 对应（㉔-㉖ 是收盘后的表现评估请求）。
+' records/ibkr-orders.json、ibkr-equity.csv 只有券商是 IBKR 时才有（D2 OrderLedger / EquityLedger）。
 
-title <size:24>D5 数据生命周期：一次定时任务 + S3 保留规则</size>
+title <size:24>D5 数据生命周期：调仓请求 + 表现评估请求 + S3 保留规则</size>
 
 skinparam shadowing false
 skinparam defaultFontName sans-serif
@@ -23,8 +24,8 @@ skinparam note {
 
 |#FFFFFF|EventBridge / ECS|
 start
-:每个工作日 15:00 America/New_York
-启动 ECS Fargate 任务;
+:调仓请求（收盘前，可以多次）
+启动 ECS Fargate 任务（rebalance）;
 note right
   计划：另有一个<b>共享下载任务</b>（每个供应商一个），
   在供应商更新后运行（Sharadar：交易日晚上），
@@ -36,7 +37,7 @@ end note
 
 |#F5F5F5|Amazon S3|
 :下载 strategy/{name}/ 全部对象
-到容器本地磁盘;
+到容器本地磁盘（包括 IBKR 的两个账本）;
 note right
   计划：先读最新的 _meta/audit/{run_id}.json，
   用 sha256 核对下载内容
@@ -44,6 +45,15 @@ end note
 
 |#FFFFFF|容器本地磁盘 strategy/{name}/|
 :⑧ 启动策略包，读 config.yaml;
+:⑭ 连接券商（账户、持仓、最新价、时钟）;
+note right
+  IBKR：一连上就
+  · 同步 records/ibkr-orders.json：账本里的订单
+    用 IBKR 当前状态、成交覆盖（IBKR 还查得到的）
+  · records/ibkr-equity.csv 写上一交易日净值
+    （PreviousDayEquityWithLoanValue，覆盖旧值）
+  Alpaca：不写本地文件
+end note
 :⑨ 读 data/sync_state.json，
 算出本地缺的数据;
 note right
@@ -78,12 +88,23 @@ end note
 回测算不出来就 blocked，跳到写 JSON）;
 :⑰-⑳ Pre-trade 风控与订单执行;
 if (--submit 且通过所有检查?) then (是)
-  |#FFFFFF|Alpaca|
-  :㉑ POST 收盘市价单;
+  :㉑ 去重：读 records/ibkr-orders.json，并补进 IBKR 上
+  同前缀、账本里没有的订单；已发过的 client_order_id 跳过
+  （Alpaca：直接问券商）;
+  :㉒ IBKR：每笔先写进 ibkr-orders.json
+  （status = pending_new），再发单;
+  note right
+    先写账本再发单：发完就崩溃，
+    重跑也知道这笔发过，不会发第二次
+  end note
+  |#FFFFFF|券商 Alpaca / IBKR|
+  :㉒ 提交收盘市价单;
   |#FFFFFF|容器本地磁盘 strategy/{name}/|
-  :㉒ 写 records/{exec_session}-rebalance.json;
+  :IBKR：确认后写回状态（accepted…）；
+  发送直接失败 = IBKR 没收到 → 从账本删掉这条;
+  :㉓ 写 records/{exec_session}-rebalance.json;
 else (否：dry run 或 blocked)
-  :㉒ 写 records/{exec_session}-rebalance.json（mode = dry_run；不覆盖已提交的）;
+  :㉓ 写 records/{exec_session}-rebalance.json（mode = dry_run；不覆盖已提交的）;
 endif
 
 |#F5F5F5|Amazon S3|
@@ -98,6 +119,36 @@ end note
 
 |#FFFFFF|EventBridge / ECS|
 :任务结束，容器磁盘清空;
+
+:表现评估请求（每个交易日一次，收盘后）
+启动 ECS Fargate 任务（performance）;
+
+|#F5F5F5|Amazon S3|
+:下载 strategy/{name}/ 全部对象
+（调仓请求上传的账本和调仓请求记录 JSON）;
+
+|#FFFFFF|容器本地磁盘 strategy/{name}/|
+:㉔.1 连接券商;
+note right
+  IBKR：再同步一次 ibkr-orders.json
+  （收盘成交在这里写进账本），
+  ibkr-equity.csv 写当天净值
+  （NetLiquidation，当天已有就不改）
+end note
+:㉖.1 读 records/*-rebalance.json
+→ 上线日 = 最早一次 submitted / partial 的 exec_session;
+:㉖.3 上线以来的净值
+（IBKR 读 ibkr-equity.csv；Alpaca 问券商 portfolio history）;
+:㉖.2 上线以来的订单和成交
+（IBKR 读 ibkr-orders.json；Alpaca 问券商）
++ ㉔ 收盘价;
+:㉕ 写 records/{last_session}-live-trading.pdf;
+
+|#F5F5F5|Amazon S3|
+:上传 strategy/{name}/（同调仓请求的规则）;
+
+|#FFFFFF|EventBridge / ECS|
+:任务结束，容器磁盘清空;
 stop
 
 legend right
@@ -106,7 +157,7 @@ legend right
   | */bronze/、providers/*/bronze/ | 30 天 → Standard-IA；180 天 → Glacier Instant Retrieval | 永不过期（原始记录） |
   | providers/*/metadata/ | Standard | 永不过期（数据字典按 as_of 另存） |
   | */gold/、sync_state.json、instrument_map.csv | Standard | 旧版本 90 天后删除 |
-  | */records/ | 90 天 → Standard-IA | 永不过期（审计） |
+  | */records/ | 90 天 → Standard-IA（IBKR 账本每次任务都重写，实际一直在 Standard） | 永不过期，旧版本也保留（审计；账本丢了会重复下单、缺净值，靠旧版本找回） |
   | */_meta/audit/、providers/*/_meta/audit/ | Standard | 永不过期（体积很小） |
   | 全桶 | — | 未完成的分段上传 7 天后清理 |
 endlegend

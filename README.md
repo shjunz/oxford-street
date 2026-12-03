@@ -1,4 +1,4 @@
-# factor-based-strategies
+# Oxford Street
 
 因子策略研究项目。研究方法见 [research_spec.md](research_spec.md)，各章节对应的代码文件见 [architecture.md](architecture.md)。
 
@@ -6,28 +6,34 @@
 
 图由 [docs/C4_Architecture/workspace.dsl](docs/C4_Architecture/workspace.dsl)（Structurizr DSL）生成。改图只改这个文件，然后运行 `make diagrams` 重新生成 `docs/C4_Architecture/` 下的 SVG。每往下一层，就到对应文件夹的 README 里看。设计细节见 [architecture_new.md](architecture_new.md)。
 
-### L1 系统上下文
+### C1 系统上下文
 
-![L1 系统上下文](docs/C4_Architecture/L1-context.svg)
+![C1 系统上下文](docs/C4_Architecture/C1-context.svg)
 
-Quant Researcher 在本系统里研究因子，并把自研的通用函数移植到 QuantConnect；在 QuantConnect 上用 QC Data 做因子挖掘和策略回测，表现好的策略购买 Oxford Street 的数据，由 Quant Researcher 移植到 `strategy/`。两种回测分工不同：Quant Researcher 负责 QuantConnect 上的回测，Quant Developer 负责本系统上的回测与实盘交易（Alpaca）。
+Quant Researcher 在本系统里研究因子，并把自研的通用函数移植到 IBKR TWS；在 IBKR TWS 上用 IBKR 行情数据做因子挖掘和策略回测，表现好的策略购买 Oxford Street 的数据，由 Quant Researcher 移植到 `strategy/`。两种回测分工不同：Quant Researcher 负责 IBKR TWS 上的回测，Quant Developer 负责本系统上的回测与实盘交易（IBKR）。
 
-### L2 容器
+### C2 容器
 
-![L2 容器](docs/C4_Architecture/L2-containers.svg)
+![C2 容器](docs/C4_Architecture/C2-containers.svg)
 
-箭头表示数据流向，编号是先后顺序：① 在本系统研究、评价因子 → ② 把自研的通用函数移植到 QuantConnect → ③ QuantConnect 取 QC Data → ④ 在 QuantConnect 做因子挖掘、策略回测 → ⑤ 表现好的策略购买数据 → ⑥ 移植策略 → ⑦ Quant Developer 做回测与实盘交易 → ⑧ 启动策略包 → ⑨–⑫ 缺数据时增量下载、写入、读取 → ⑬ 返回每日权重 → ⑭ GET 账户、持仓和时钟 → ⑮ 先回测（rebalance 的第一道门槛）→ ⑯ 回测报告 PDF 写入运行记录（回测算不出来就整次停下）→ ⑰ 回测通过，Pre-trade 风控检查数据、调仓权重、账户 → ⑱ 通过检查的调仓权重进入订单执行 → ⑲ 整股订单回到 Pre-trade 检查订单数、金额、换手 → ⑳ 通过检查的订单 → ㉑ 订单执行 POST 收盘市价单（干跑跳过）→ ㉒ 写运行记录 JSON；收盘后定时运行 performance：㉓ Post-trade 风控 GET 成交、收盘价、净值 → ㉔ 实盘报告 PDF 写入运行记录 → ㉕ 运行记录回到实盘交易（performance 找上线日；IBKR 的订单和净值账本供下次调仓去重）。L1 图上的编号和这里一致。API 箭头：GET 从 API 指向读取方，POST 从发送方指向 API。
+箭头表示数据流向，编号是先后顺序，分三段：
+
+- **研究、策略移植与上线（①–⑦，人工）**：① Quant Researcher 在 QuantConnect 研究、回测策略（规则策略、因子策略）→ ② 从 QuantConnect 移植策略通用函数到 `src/fbs/research/` → ③ QuantConnect Data Provider API 给 QuantConnect 提供行情与基本面数据 → ④ IBKR Market Data 给 IBKR TWS 提供实时行情 → ⑤ 表现好的策略：确定并购买它需要的数据（Oxford Street Data Provider API）→ ⑥ 移植策略到 `strategy/` → ⑦ Quant Developer 让策略实盘交易上线 / 下线。
+- **rebalance 调仓请求（⑧–㉓，交易日盘中按策略频率，`python -m fbs.live rebalance {name}`）**：⑧ 启动策略包 → ⑨–⑫ 缺数据时增量下载、写入、读取 → ⑬ 返回每日权重 → ⑭ GET 账户、持仓和时钟 → ⑮ 先回测（rebalance 的第一道门槛）→ ⑯ 回测报告 PDF 写入运行记录（回测算不出来就整次停下）→ ⑰ 回测通过，Pre-trade 风控检查数据、调仓权重、账户、上一轮核对结果 → ⑱ 通过检查的调仓权重进入订单生成与提交 → ⑲ 整股订单回到 Pre-trade 检查订单数、金额、换手 → ⑳ 通过检查的订单进入订单提交 → ㉑ 下单前读 IBKR 订单账本，已发过的 client_order_id 跳过 → ㉒ 提交订单（干跑跳过）→ ㉓ 写运行记录 JSON。
+- **performance 核对上一轮（㉔–㉗，每轮调仓前，在同一个 rebalance 命令里先跑）**：㉔ 读调仓请求记录 JSON，找策略上线第一天（最早一次真正下单的执行日，实盘和回测的对比从这天开始）→ ㉕ GET 上一轮订单最新状态、最新价、净值，仍未成交的订单撤单，追加写进 IBKR 订单账本、IBKR 净值账本 → ㉖ 读两个账本，得到上线以来的订单成交和每日净值，交给 Post-trade 风控 → ㉗ Post-trade 风控对比实盘与同期回测、核对成交，表现评估报告 PDF 写入运行记录。performance 跑同期回测时也会重新加载策略、取数、算权重，走的是 ⑧–⑬ 同一条路径。
+
+编号按一轮订单从下单（⑧–㉓）到核对（㉔–㉗）的顺序排；实际运行时，每轮 rebalance 命令先对上一轮做 ㉔–㉗，再做本轮的 ⑧–㉓。C1 图上的编号和这里一致。API 箭头：GET 从 API 指向读取方，POST 从发送方指向 API。
 
 ### 各容器的 README
 
-| 容器 | 类型 | 代码 | L3 / L4 在哪看 |
+| 容器 | 类型 | 代码 | C3 / C4 在哪看 |
 | --- | --- | --- | --- |
 | 策略包 | 每个策略一个，被 live 和回测加载 | `strategy/{name}/` | [strategy/README.md](strategy/README.md) |
 | 数据下载 | 由策略的 data.py 调用 | `src/fbs/etl/` | [src/fbs/etl/README.md](src/fbs/etl/README.md) |
 | 回测 | 被 live 的报告调用 | `src/fbs/backtesting/` | [src/fbs/backtesting/README.md](src/fbs/backtesting/README.md) |
 | 实盘交易 | 命令行，AWS 上定时运行 | `src/fbs/live/` | [src/fbs/live/README.md](src/fbs/live/README.md)（含一次 rebalance 的流程图和 AWS 部署图） |
 | 风控 | 共享库 | `src/fbs/risk/` | [src/fbs/risk/README.md](src/fbs/risk/README.md) |
-| 订单执行 | 共享库 | `src/fbs/execution/` | [src/fbs/execution/README.md](src/fbs/execution/README.md) |
+| 订单生成与提交 | 共享库 | `src/fbs/execution/` | [src/fbs/execution/README.md](src/fbs/execution/README.md) |
 | 策略研究 | 研究用的函数库 | `src/fbs/research/` | [src/fbs/research/README.md](src/fbs/research/README.md) |
 
 图中灰色虚线的框和箭头是已经设计、还没实现的部分（architecture_new.md §5.15）。
@@ -122,12 +128,11 @@ Windows 下对应的 PowerShell 命令：
 |---|---|
 | `src/fbs/etl/` | 数据下载：抽取、代码映射、格式统一、写入（[README](src/fbs/etl/README.md)） |
 | `src/fbs/factor/` | 因子算子：`delay`、`ts_mean`、`ts_spearman` 等时间序列和逐元素运算 |
-| `src/fbs/sample/` | 样本构建：前向收益、波动率调整收益 |
 | `src/fbs/backtesting/` | 回测（[README](src/fbs/backtesting/README.md)） |
 | `src/fbs/live/` | 实盘交易：Alpaca paper trading（[README](src/fbs/live/README.md)） |
 | `src/fbs/risk/` | 风控（[README](src/fbs/risk/README.md)） |
 | `src/fbs/execution/` | 执行：调仓日、订单（[README](src/fbs/execution/README.md)） |
-| `src/fbs/research/` | 策略研究：`eval/` 因子评价、`combination_factor/` 因子组合（[README](src/fbs/research/README.md)） |
+| `src/fbs/research/` | 策略研究：`sample/` 样本构建（前向收益、波动率调整收益）、`eval/` 因子评价、`combination_factor/` 因子组合（[README](src/fbs/research/README.md)） |
 | `strategy/` | 每个策略一个文件夹（[README](strategy/README.md)） |
 | `docs/C4_Architecture/` | C4 架构图：`workspace.dsl` 和生成的 SVG |
 | `docs/Data_architecture/` | 数据架构：实体关系、数据字典、S3 布局、JSON Schema、生命周期（[README](docs/Data_architecture/README.md)） |

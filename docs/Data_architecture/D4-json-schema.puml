@@ -90,6 +90,27 @@ package "已有（代码写出）" {
     + client_order_id : string
     + status : string
   }
+
+  class "OrderLedger（只有 IBKR）\nurn:fbs:schema:order-ledger:1" as OL {
+    + { client_order_id: OrderRecord }
+  }
+  note bottom of OL
+    strategy/{name}/records/ibkr-orders.json
+    写入：fbs.live.brokers.ibkr（submit_moc 发单前先写，
+    _sync_orders 用 IBKR 当前状态覆盖）
+    净值账本 ibkr-equity.csv 是 CSV（session, equity），见 D2
+  end note
+
+  class "OrderRecord" as OR {
+    + client_order_id : string
+    + symbol : string
+    + side : buy | sell
+    + qty : number > 0
+    + filled_qty : number ≥ 0
+    + filled_avg_price : number | null
+    + status : string
+    + submitted_at : date-time, New York | null
+  }
 }
 
 package "计划（S3 元数据）" {
@@ -145,11 +166,14 @@ endlegend
 RR *-- "0..*" OI : orders
 RR *-- "0..*" SU : submitted
 OI .. SU : client_order_id
+OL *-- "0..*" OR : 每笔订单
+OI .. OR : client_order_id
 UM *-- "1..*" OE : objects
 OE ..> DR : key 指向
 OE ..> CR : key 指向
 OE ..> SS : key 指向
 OE ..> RR : key 指向
+OE ..> OL : key 指向
 UM ..> RR : run_record
 OM ..> UM : run-id
 CR ..> DR : sources（同名 .zip）

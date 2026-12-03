@@ -55,7 +55,9 @@ wbsDiagram {
 *** records/
 **** {exec_session}-rebalance.json\n运行记录 RunRecord（dry run 和 --submit 同名，mode 区分） <<meta>>
 **** {exec_session}-backtest_IS-{起止}_OOS-{起止}.pdf\n回测报告（历史回测）
-**** {last_session}-live-trading.pdf\n实盘报告（实盘 vs 同期回测、成交质量）
+**** {last_session}-live-trading.pdf\n表现评估报告（实盘 vs 同期回测、成交质量）
+**** ibkr-orders.json\n订单账本 OrderLedger（只有 IBKR）：发单前先写，去重和成交统计的依据；只增不删 <<meta>>
+**** ibkr-equity.csv\n净值账本 EquityLedger（只有 IBKR）：每个交易日的收盘净值 <<meta>>
 *** _meta/ <<planned>>
 **** audit/{run_id}.json\n审计日志 AuditLog：每个对象的 sha256、size、version_id <<planned>>
 

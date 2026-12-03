@@ -17,7 +17,6 @@ DOT   ?= $(firstword $(wildcard /opt/anaconda3/envs/diagrams/bin/dot $(shell com
 LAYOUT := $(if $(DOT),-graphvizdot $(DOT),-Playout=smetana)
 STRUCTURIZR_VERSION := 2025.11.09
 PLANTUML_VERSION    := 1.2025.10
-
 .PHONY: help install lock upgrade env clean clean-bronze diagram-tools diagrams diagrams-preview data-diagrams
 
 help:  ## List available commands
@@ -52,16 +51,26 @@ diagrams:  ## Render docs/C4_Architecture/workspace.dsl to the SVGs in docs/C4_A
 	rm -f $(PUML)/structurizr-*.puml $(PUML)/structurizr-*.svg
 	PATH="$(dir $(JAVA)):$$PATH" bash $(TOOLS)/structurizr-cli/structurizr.sh export \
 		-workspace $(ARCH)/workspace.dsl -format plantuml/structurizr -output $(PUML)
+	# Every view: arrows show only the step number (next to the arrow's start), full text in a key table
+	python3 $(ARCH)/render/compact-labels.py $$(ls $(PUML)/structurizr-*.puml | grep -v -- '-key.puml')
+	# C4 code views (one per C3 container) are drawn from the .py files, not from workspace.dsl
+	python3 $(ARCH)/render/code-diagrams.py . $(PUML)
 	$(JAVA) -Djava.awt.headless=true -jar $(TOOLS)/plantuml.jar -tsvg -charset UTF-8 $(LAYOUT) \
-		$$(ls $(PUML)/structurizr-*.puml | grep -v -- '-key.puml')
-	for f in $(PUML)/structurizr-*.svg; do \
+		$$(ls $(PUML)/structurizr-*.puml | grep -v -- '-key.puml') $(PUML)/code-*.puml
+	# C1 / C2 go in docs/C4_Architecture/; each container's C3 and C4 go together in its own folder
+	# (C3-etl, C4-etl -> etl/; C3-live-rebalance -> live/)
+	for f in $(PUML)/structurizr-*.svg $(PUML)/code-*.svg; do \
 		n=$$(basename $$f .svg); case $$n in *-key) continue;; esac; \
-		cp $$f $(ARCH)/$${n#structurizr-}.svg; \
+		v=$${n#structurizr-}; v=$${v#code-}; \
+		case $$v in C3-*|C4-*) d=$${v#C?-}; d=$${d%-rebalance}/;; *) d=;; esac; \
+		mkdir -p $(ARCH)/$$d; cp $$f $(ARCH)/$$d$$v.svg; \
+		if grep -q 'layout-elk.puml' $(PUML)/$$n.puml; then \
+			python3 $(ARCH)/render/fix-elk-arrowheads.py $(ARCH)/$$d$$v.svg; fi; \
 	done
 
 diagrams-preview: diagrams  ## Also render PNGs into build/diagrams/ for reviewing layouts
 	$(JAVA) -Djava.awt.headless=true -jar $(TOOLS)/plantuml.jar -tpng -charset UTF-8 $(LAYOUT) \
-		$$(ls $(PUML)/structurizr-*.puml | grep -v -- '-key.puml')
+		$$(ls $(PUML)/structurizr-*.puml | grep -v -- '-key.puml') $(PUML)/code-*.puml
 
 data-diagrams:  ## Render the PlantUML data diagrams in docs/Data_architecture/ to SVG
 	$(JAVA) -Djava.awt.headless=true -jar $(TOOLS)/plantuml.jar -tsvg -charset UTF-8 $(LAYOUT) \
