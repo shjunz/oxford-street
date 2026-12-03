@@ -491,7 +491,7 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
         #     }
         # }
 
-        deployment fbs "AWS-IBKR" "C2-deployment-ibkr" "C2 部署图：AWS 定时运行，券商 IBKR（共 2 个 Docker 容器：临时的 fbs-live task + 常驻的 ib-gateway service）｜{steps}｜每轮先 ㉔-㉗ 核对上一轮，再 ⑧-㉓ 本轮调仓；①-⑦ 见 C2-containers" {
+        deployment fbs "AWS-IBKR" "C2-deployment-ibkr" "C2 部署图：AWS 定时运行，券商 IBKR（共 2 个 Docker 容器：临时的 fbs-live task + 常驻的 ib-gateway service）｜{steps}｜每轮先 ㉔-㉗ 核对上一轮，再 ⑧-㉓ 本轮调仓（设计，尚未实现；现在 performance 收盘后单独运行）；①-⑦ 见 C2-containers" {
             include *
             exclude "relationship.tag==Planned"
             exclude "live -> preTradeRisk"

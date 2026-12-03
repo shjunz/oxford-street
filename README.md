@@ -24,7 +24,7 @@ Quant Researcher 在 QuantConnect 上用 QuantConnect Data Provider API 的数�
 
 带小数点的是同一根箭头上的几个子步骤：㉕.1–㉕.3 都在「IBKR TWS → Post-trade 风控」这根箭头上，㉖.1、㉖.2 和 ㉔ 共用「运行记录 → 实盘交易」这根箭头（颜色按 ㉖），㉖.3 是「实盘交易 → Post-trade 风控」。
 
-编号按一轮订单从下单（⑧–㉓）到核对（㉔–㉗）的顺序排；实际运行时，每轮 rebalance 命令先对上一轮做 ㉔–㉗，再做本轮的 ⑧–㉓。C1 图上的编号和这里一致。API 箭头：GET 从 API 指向读取方，POST 从发送方指向 API。
+编号按一轮订单从下单（⑧–㉓）到核对（㉔–㉗）的顺序排；实际运行时，每轮 rebalance 命令先对上一轮做 ㉔–㉗，再做本轮的 ⑧–㉓（设计，尚未实现；现在 `performance` 收盘后单独运行）。C1 图上的编号和这里一致。API 箭头：GET 从 API 指向读取方，POST 从发送方指向 API。
 
 ### 各容器的 README
 

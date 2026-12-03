@@ -33,6 +33,24 @@ PHASES = [
     ("㉔", "performance 核对上一轮（㉔–㉗，每轮调仓前）"),
 ]
 OTHER_PHASE = "其他（无编号）"
+# C2 container view only: (text, text with a note) for what the code does not do yet, in the key table
+# and the container boxes. A text that is no longer in the view stops the run, so a stale note is noticed.
+NOT_BUILT = "设计，尚未实现"
+C2_NOTES = [
+    # Performance runs as its own command after the close, not before every rebalance
+    ("**performance 核对上一轮（㉔–㉗，每轮调仓前）**",
+     f"**performance 核对上一轮（㉔–㉗，每轮调仓前）**（{NOT_BUILT}；现在 performance 收盘后单独运行）"),
+    ("每轮调仓前（表现评估请求）", f"每轮调仓前（表现评估请求；{NOT_BUILT}）"),
+    # No scheduler in the repo yet: both commands are run by hand
+    ("1：rebalance 调仓（定时）\\n2：performance 表现评估（定时）",
+     f"1：rebalance 调仓（定时）\\n2：performance 表现评估（定时）\\n（定时运行：{NOT_BUILT}）"),
+    # Pre-trade checks data, weights and account only
+    ("上一轮核对结果（未成交订单已撤、未成交比例）",
+     f"上一轮核对结果（未成交订单已撤、未成交比例；{NOT_BUILT}）"),
+    # Performance does not cancel the previous round's open orders
+    ("上一轮仍未成交的本策略订单撤单（只撤 client_order_id 前缀是本策略的单，不动人工下的单）",
+     f"上一轮仍未成交的本策略订单撤单（只撤 client_order_id 前缀是本策略的单，不动人工下的单；{NOT_BUILT}）"),
+]
 PHASE_BG = "#EEEEEE"
 # Boundary titles in container and component views: Oxford Street, and each container with its code path
 SYSTEM_TITLE = "Oxford Street /src/fbs"
@@ -262,7 +280,14 @@ def compact(puml: str) -> str:
     table.append("endlegend")
 
     end = lines.index("@enduml")
-    return fill_title("\n".join(lines[:end] + table + lines[end:]), rows)
+    out = fill_title("\n".join(lines[:end] + table + lines[end:]), rows)
+    # C2 container view: mark what the code does not do yet
+    if "Container View:" in puml:
+        for text, noted in C2_NOTES:
+            if text not in out:
+                sys.exit(f"compact-labels.py: C2_NOTES text not in the C2 container view: {text}")
+            out = out.replace(text, noted)
+    return out
 
 
 def compact_sequence(puml: str) -> str:
