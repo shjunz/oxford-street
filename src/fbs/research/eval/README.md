@@ -1,12 +1,12 @@
-# fbs.research.eval：因子评价（C4 L4）
+# fbs.research.eval：因子评价（C4）
 
 横截面因子的标准评价指标，用于因子研究。它是共享库，自己不运行；计划让 [fbs.backtesting](../../backtesting/README.md) 和 [fbs.live](../../live/README.md) 的报告也改用这里的指标，现在还没接上。
 
-上级图（策略研究的 L3）见 [src/fbs/research/README.md](../README.md)。
+上级图（策略研究的 C3）见 [src/fbs/research/README.md](../README.md)。
 
-## L4 函数
+## C4 函数
 
-全部在 [cs/metrics.py](cs/metrics.py)（cs = 横截面）。输入的前向收益由 [fbs.sample](../../sample/returns.py) 的 `forward_returns`、`vol_adjusted_returns` 算出。
+全部在 [cs/metrics.py](cs/metrics.py)（cs = 横截面）。输入的前向收益由 [fbs.research.sample](../sample/returns.py) 的 `forward_returns`、`vol_adjusted_returns` 算出。
 
 | 指标 | 函数 | 做什么 |
 | --- | --- | --- |

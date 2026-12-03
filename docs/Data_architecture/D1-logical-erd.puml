@@ -1,15 +1,16 @@
 @startuml D1-logical-erd
 ' D1 Logical ERD - 逻辑实体关系图（crow's foot 表示法）
-' 13 个实体，三大块：
+' 15 个实体，三大块：
 '   P 数据供应商层 providers/{provider}/：每个供应商一份，所有策略共享（Sharadar 是第一个例子）。
 '   A 策略数据 strategy/{name}/data/：引擎的输入，引擎只读 gold。
-'   B 运行记录 strategy/{name}/records/：引擎的输出。
+'   B 运行记录 strategy/{name}/records/：引擎的输出，加上 IBKR 的两个本地账本（订单、净值）。
 ' 文件内部的细节（DD 里的字段和代码表、sync_state 的 coverage、RunRecord 里的 orders 等）不单独画框，见 D2。
 ' 每个框：上格 = 主键（PK），下格 = 其他字段；* = 必填；灰色小字 = 示例值。UK = 表内唯一（可以被外键指向）。
 ' 示例值：DD、配置、下载记录来自仓库里的真实文件；价格、订单等数字是示意。
 ' 每条线都是外键，线上括号里是外键列：实线 = 已有；虚线 = 计划中。
 ' 所有键都是文件里真实的一列（gold 的 strategy / provider / dataset / clean_date 也写进 parquet），可以直接用 SQL join。
-' 唯一例外：BronzeFile 是供应商原样的 zip，不改内容，它的 strategy 从 filename（路径）解析。
+' 例外：BronzeFile 是供应商原样的 zip，不改内容；OrderLedger / EquityLedger 是券商接口的本地账本，
+'   文件里只有订单 / 净值。它们的 strategy 都从路径（strategy/{name}/...）解析。
 ' 灰色框 = 计划中（代码里还没有），见 README.md「现状与计划」。
 ' 阅读顺序：框标题的「步骤N.x」和线上的 [N] 对应图例里的步骤 1-5（数据流顺序）。
 
@@ -44,7 +45,7 @@ legend top left
   <b>步骤2</b>  策略要什么：Strategy（universe、data.field）
   <b>步骤3</b>  下载原始数据：RawFile（计划）→ BronzeFile，每个文件旁一份 DownloadRecord
   <b>步骤4</b>  清洗成 gold：FieldMap 改列名 + InstrumentMap 换 FIGI → GoldTable（每张供应商表一张）；SyncState 记进度
-  <b>步骤5</b>  运行并留痕：RunRecord → Report；AuditLog 记上传
+  <b>步骤5</b>  运行并留痕：RunRecord；IBKR 另记 OrderLedger（去重）、EquityLedger（净值）→ Report；AuditLog 记上传
   框标题里的「步骤N.x」= 第 N 步里的第 x 个框；线上的 [N] = 这条关系属于第 N 步
 endlegend
 
@@ -174,13 +175,34 @@ package "B 运行记录  strategy/{name}/records/  —  fbs.live 写" #FDF1E6 {
     --
     输入 = gold 的 data.field 列，透视成 date × ticker → weights.py（不是外键）
   }
-  entity "<b>步骤5.2</b>  Report 报告\nrecords/*.pdf" as Report {
+  entity "<b>步骤5.2</b>  OrderLedger 订单账本（只有 IBKR）\nrecords/ibkr-orders.json（一个 JSON 对象，key = client_order_id）" as OrderLedger {
+    * strategy : string <<PK,FK>>（从路径解析）  <color:#888888><size:10>例 strategy_example</size></color>
+    * client_order_id : string <<PK>>  <color:#888888><size:10>例 strategy_example-2026-11-21-AAPL-adjust</size></color>
+    --
+    * symbol : string  <color:#888888><size:10>例 AAPL</size></color>
+    * side : buy | sell  <color:#888888><size:10>例 buy</size></color>
+    * qty / filled_qty : number  <color:#888888><size:10>例 27.0 / 27.0</size></color>
+    filled_avg_price : number | null  <color:#888888><size:10>例 228.52</size></color>
+    * status : string（Alpaca 的状态词）  <color:#888888><size:10>例 filled</size></color>
+    submitted_at : datetime | null  <color:#888888><size:10>例 2026-11-21T15:00:14-05:00</size></color>
+    --
+    发单前先写（pending_new），每次连 IBKR 用券商当前状态覆盖；永不删除（发送直接失败的除外）
+  }
+  entity "<b>步骤5.3</b>  EquityLedger 净值账本（只有 IBKR）\nrecords/ibkr-equity.csv（列 session, equity）" as EquityLedger {
+    * strategy : string <<PK,FK>>（从路径解析）  <color:#888888><size:10>例 strategy_example</size></color>
+    * session : date <<PK>>  <color:#888888><size:10>例 2026-11-21</size></color>
+    --
+    * equity : number（USD）  <color:#888888><size:10>例 100412.37</size></color>
+    --
+    收盘后记当天 NetLiquidation；第二天开盘后用 PreviousDayEquityWithLoanValue 覆盖
+  }
+  entity "<b>步骤5.4</b>  Report 报告\nrecords/*.pdf" as Report {
     * filename : string <<PK>>（完整路径 = S3 key）  <color:#888888><size:10>例 strategy/strategy_example/records/2026-11-20-backtest_IS-20260901-20260930_OOS-20261008-20261119.pdf</size></color>
     --
-    * kind : run | performance  <color:#888888><size:10>例 run</size></color>
-    run : RunRecord <<FK>>（只有 run 类型有）  <color:#888888><size:10>例 strategy_example / 2026-11-21 / rebalance</size></color>
+    * kind : backtest | live_trading  <color:#888888><size:10>例 backtest</size></color>
+    run : RunRecord <<FK>>（只有 backtest 类型有）  <color:#888888><size:10>例 strategy_example / 2026-11-21 / rebalance</size></color>
   }
-  entity "<b>步骤5.3</b>  AuditLog 审计日志\n_meta/audit/{run_id}.json（策略任务或共享下载任务写）" as AuditLog <<planned>> {
+  entity "<b>步骤5.5</b>  AuditLog 审计日志\n_meta/audit/{run_id}.json（策略任务或共享下载任务写）" as AuditLog <<planned>> {
     * run_id : string <<PK>>  <color:#888888><size:10>例 20261121T200012Z</size></color>
     --
     strategy | provider : string <<FK>>（二选一）  <color:#888888><size:10>例 strategy_example</size></color>
@@ -213,6 +235,9 @@ ProviderDataset ||--o{ GoldTable : [4] 清洗自哪张表（provider, dataset）
 ' ---- B 运行记录 ----
 Strategy ||--o{ RunRecord : [5] 每次 rebalance 一条（strategy）
 RunRecord ||--o| Report : [5] 回测报告（backtest）
+Strategy ||--o{ OrderLedger : [5] IBKR 发过的每笔订单（strategy，从路径解析）
+RunRecord |o--o{ OrderLedger : [5] 提交的订单（client_order_id = {strategy}-{exec_session}-...）
+Strategy ||--o{ EquityLedger : [5] IBKR 每个交易日的收盘净值（strategy，从路径解析）
 Strategy |o--o{ AuditLog : [5] 每个 ECS 任务一份（strategy）
 Provider |o..o{ AuditLog : [5] 共享下载任务一份（provider，计划）
 

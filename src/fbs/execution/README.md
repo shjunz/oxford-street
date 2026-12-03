@@ -1,4 +1,4 @@
-# fbs.execution：执行（C4 L3 + L4）
+# fbs.execution：执行（C3 + C4）
 
 执行回答一个问题：**通过风控的目标权重，怎么变成订单并且提交？** 它从不改目标权重，只决定怎么下单、什么时候下。改权重是 [fbs.risk](../risk/README.md) 的事。
 
@@ -6,13 +6,17 @@
 
 它是共享库，自己不运行；只有 `order_submit.py` 接触券商（runner 把券商对象传进来）。由 [fbs.live](../live/README.md) 调用，`rebalance_sessions.py` 也被 [fbs.backtesting](../backtesting/README.md) 用来保证回测按同一个调仓日历。设计和决定见 [architecture_new.md §5.15](../../../architecture_new.md)。
 
-## L3 组件
+## C3 组件
 
-![L3 fbs.execution](../../../docs/C4_Architecture/L3-execution.svg)
+![C3 fbs.execution](../../../docs/C4_Architecture/execution/C3-execution.svg)
+
+C4 代码（`make diagrams` 从 .py 文件自动生成：每个文件的公开函数和类，虚线箭头 = import）：
+
+![C4-execution](../../../docs/C4_Architecture/execution/C4-execution.svg)
 
 灰色虚线框是计划中的文件，还没写。
 
-## L4 函数
+## C4 函数
 
 | 顺序 | 文件 | 函数 | 做什么 |
 | --- | --- | --- | --- |

@@ -1,10 +1,14 @@
-# strategy：策略包（C4 L3）
+# strategy：策略包（C3）
 
-## 1. 组件（L3）
+## 1. 组件（C3）
 
-一个策略文件夹 `strategy/{name}/` 是一个 C4 container：[fbs.live](../src/fbs/live/README.md) 加载它，回测用同一个 `weights.py`；它通过 [fbs.etl](../src/fbs/etl/README.md) 下载数据。上级架构图（L1、L2）见 [根目录 README](../README.md#架构c4)；一次 rebalance 怎么跑、AWS 定时运行和上线后评估，见 [src/fbs/live/README.md](../src/fbs/live/README.md)。
+一个策略文件夹 `strategy/{name}/` 是一个 C4 container：[fbs.live](../src/fbs/live/README.md) 加载它，回测用同一个 `weights.py`；它通过 [fbs.etl](../src/fbs/etl/README.md) 下载数据。上级架构图（C1、C2）见 [根目录 README](../README.md#架构c4)；一次 rebalance 怎么跑、AWS 定时运行和上线后评估，见 [src/fbs/live/README.md](../src/fbs/live/README.md)。
 
-![L3 Strategy package](../docs/C4_Architecture/L3-strategy.svg)
+![C3 Strategy package](../docs/C4_Architecture/strategy/C3-strategy.svg)
+
+C4 代码（`make diagrams` 从 .py 文件自动生成：每个文件的公开函数和类，虚线箭头 = import）：
+
+![C4-strategy](../docs/C4_Architecture/strategy/C4-strategy.svg)
 
 | 文件 | 谁读 / 谁调用 | 做什么 |
 | --- | --- | --- |

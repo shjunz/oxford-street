@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:fbs:schema:order-ledger:1",
+  "title": "OrderLedger 订单账本（只有 IBKR）",
+  "description": "IBKR 券商接口的本地订单账本，由 fbs.live.brokers.ibkr 写入（submit_moc 发单前先写，_sync_orders 用 IBKR 当前状态覆盖）。IBKR 不检查 orderRef 重复、几天后查不到已完成订单，所以去重和成交统计以它为准。外层 key = client_order_id。S3 key: strategy/{name}/records/ibkr-orders.json",
+  "type": "object",
+  "propertyNames": {
+    "pattern": "^.+-\\d{4}-\\d{2}-\\d{2}-.+$",
+    "description": "client_order_id：{strategy}-{exec_session}-{symbol}-{reason}"
+  },
+  "additionalProperties": {"$ref": "#/$defs/orderRecord"},
+  "$defs": {
+    "orderRecord": {
+      "type": "object",
+      "description": "一笔发给 IBKR 的订单（fbs.live.brokers.base.OrderRecord），任何状态",
+      "required": ["client_order_id", "symbol", "side", "qty", "filled_qty", "filled_avg_price", "status", "submitted_at"],
+      "properties": {
+        "client_order_id": {"type": "string", "description": "和外层 key 相同；作为 orderRef 发给 IBKR"},
+        "symbol": {"type": "string", "description": "config.yaml 里的写法，例 BRK.B"},
+        "side": {"enum": ["buy", "sell"]},
+        "qty": {"type": "number", "exclusiveMinimum": 0, "description": "下单股数"},
+        "filled_qty": {"type": "number", "minimum": 0, "description": "已成交股数"},
+        "filled_avg_price": {"type": ["number", "null"], "exclusiveMinimum": 0, "description": "成交均价；没成交为 null"},
+        "status": {
+          "type": "string",
+          "description": "Alpaca 词汇的小写状态",
+          "examples": ["pending_new", "accepted", "new", "partially_filled", "filled", "pending_cancel", "canceled", "expired", "rejected"]
+        },
+        "submitted_at": {"type": ["string", "null"], "format": "date-time", "description": "发单时间，America/New_York，带时区偏移"}
+      },
+      "additionalProperties": false
+    }
+  }
+}

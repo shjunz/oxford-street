@@ -1,20 +1,24 @@
-# fbs.live：实盘交易（C4 L3）
+# fbs.live：实盘交易（C3）
 
-入口是 `python -m fbs.live 命令 策略名`（[__main__.py](__main__.py)）。上级架构图（L1、L2）见 [根目录 README](../../../README.md#架构c4)。
+入口是 `python -m fbs.live 命令 策略名`（[__main__.py](__main__.py)）。上级架构图（C1、C2）见 [根目录 README](../../../README.md#架构c4)。
 
 | 命令 | 选项 | 做什么 |
 | --- | --- | --- |
 | `rebalance` | `--submit`、`--asof YYYY-MM-DD`、`--force` | 先回测并写回测报告 PDF（回测跑不出来就整次停下），再做 pre-trade 风控、算计划订单，写运行记录 JSON。默认干跑，不下单；`--submit` 提交到 `paper.broker` 的 paper 账户；`--asof` 用过去某个信号日干跑；`--force` 不是调仓日也照跑 |
 | `status` | — | 账户、持仓和最近的订单 |
-| `performance` | `--start YYYY-MM-DD` | **Post-trade，收盘后定时运行**：核对成交，写实盘报告 PDF 到 `records/`（实盘和同期回测对比、成交质量，见第 3 节） |
+| `performance` | `--start YYYY-MM-DD` | **Post-trade，收盘后定时运行（表现评估请求）**：核对成交，写表现评估报告 PDF 到 `records/`（实盘和同期回测对比、成交质量，见第 3 节） |
 | `halt` | — | 撤销全部未成交订单 |
 | `flatten` | `--yes`（必填） | 撤单并清空全部持仓 |
 
 图由 [docs/C4_Architecture/workspace.dsl](../../../docs/C4_Architecture/workspace.dsl) 生成，改图请改这个文件，然后运行 `make diagrams`。
 
-## 1. 组件（L3）
+## 1. 组件（C3）
 
-![L3 Live trading](../../../docs/C4_Architecture/L3-live.svg)
+![C3 Live trading](../../../docs/C4_Architecture/live/C3-live.svg)
+
+C4 代码（`make diagrams` 从 .py 文件自动生成：每个文件的公开函数和类，虚线箭头 = import）：
+
+![C4-live](../../../docs/C4_Architecture/live/C4-live.svg)
 
 | 文件 | 职责 |
 | --- | --- |
@@ -28,9 +32,9 @@
 
 ## 2. 一次 rebalance（动态图）
 
-![一次 rebalance](../../../docs/C4_Architecture/L3-live-rebalance.svg)
+![一次 rebalance](../../../docs/C4_Architecture/live/C3-live-rebalance.svg)
 
-`rebalance` 由 `runner.py` 的 `rebalance` 依次执行（L4）：
+`rebalance` 由 `runner.py` 的 `rebalance` 依次执行（C4）：
 
 | 步骤 | 文件 | 函数 | 做什么 |
 | --- | --- | --- | --- |
@@ -91,27 +95,27 @@ PDF 由 `fbs/risk/post_trade/live_report.py` 的 `write_live_report` 写。上�
 | PDF | 谁生成 | 何时 | 内容 |
 | --- | --- | --- | --- |
 | `执行日-backtest_IS-起止_OOS-起止.pdf` | rebalance 第 4 步（fbs.backtesting） | 每次运行，风控和下单之前 | 回测报告：历史回测（IS / Embargo / OOS） |
-| `最后交易日-live-trading.pdf` | performance（fbs.risk.post_trade） | 上线后每个交易日收盘后 | 实盘报告：实盘收益 vs 同期回测、成交质量 |
+| `最后交易日-live-trading.pdf` | performance（fbs.risk.post_trade） | 上线后每个交易日收盘后 | 表现评估报告：实盘收益 vs 同期回测、成交质量 |
 
 ## 4. 部署：AWS 定时运行
 
 两个券商的部署不一样，各画了一张图。下面的触发、数据、重复运行两家相同；密钥和 IBKR 额外要求按券商分开。
 
-**Alpaca**（`paper.broker: alpaca`）：只有一个临时任务，交易日之间 AWS 上什么都不运行。
-
-![AWS 定时运行：Alpaca](../../../docs/C4_Architecture/L2-deployment-alpaca.svg)
+**Alpaca**（`paper.broker: alpaca`）：**暂停使用**，现在实盘交易用 IBKR。只有一个临时任务，交易日之间 AWS 上什么都不运行。旧图：[legacy/C2-deployment-alpaca.svg](../../../docs/C4_Architecture/legacy/C2-deployment-alpaca.svg)
 
 **IBKR**（`paper.broker: ibkr`）：多一个常驻的 IB Gateway 服务，runner 在 VPC 内网连它，由它转发到 IBKR。
 
-![AWS 定时运行：IBKR](../../../docs/C4_Architecture/L2-deployment-ibkr.svg)
+![AWS 定时运行：IBKR](../../../docs/C4_Architecture/C2-deployment-ibkr.svg)
 
-- **触发**：EventBridge Scheduler 每个工作日启动两次 ECS Fargate 任务：15:00（America/New_York）运行 `rebalance --submit`；16:30 收盘后运行 `performance`（post-trade：核对当天的成交，写实盘报告）。rebalance 不按调仓频率分别设 cron。原因是 cron 表达不了"每月 / 每周最后一个交易日"（遇到节假日会错开），所以由第 2 步按 config.yaml 的 `rebalance` 判断：不是调仓日就直接结束。15:00 离收盘还有 60 分钟，留出下载数据的时间，也远早于 `paper.moc_cutoff_minutes`
-- **数据**：Fargate 任务的磁盘在任务结束后清空，所以 `data/` 和 `records/` 长期存在 S3：① 任务开始时从 S3 下载 `data/` 到容器磁盘里的 `strategy/策略名/` 下（rebalance 只写 records/、不读，所以不用下载）；② runner 像在本机一样运行；③ runner 结束后（无论下单成功、被拦下还是报错）把 `data/` 和本次新写的 `records/` 上传回 S3，下次运行 data.py 仍然只增量下载。16:30 的 performance 任务开始时还要从 S3 下载 records/（它读已提交的 -rebalance.json）；在本机跑 performance 前也一样
+- **触发**：EventBridge Scheduler 发两种请求，每个请求启动一次 ECS Fargate 任务：
+  - **调仓请求**：运行 `rebalance --submit`。每个交易日可以发多次（例如失败后重试），但同一天只下一次单（见“重复运行”）。要放在收盘前足够早的时间：留出下载数据的时间，并且早于 `paper.moc_cutoff_minutes` 规定的收盘市价单截止时间。不按调仓频率分别设 cron，因为 cron 表达不了"每月 / 每周最后一个交易日"（遇到节假日会错开），所以由第 2 步按 config.yaml 的 `rebalance` 判断：不是调仓日就直接结束
+  - **表现评估请求**：运行 `performance`（post-trade：核对当天的成交，写表现评估报告）。每个交易日一次，必须在收盘之后：要用收盘价、收盘市价单的成交和当天净值
+- **数据**：Fargate 任务的磁盘在任务结束后清空，所以 `data/` 和 `records/` 长期存在 S3：① 任务开始时从 S3 下载整个 `strategy/策略名/`（`data/` 和 `records/`）到容器磁盘。两种请求都要读 `records/`：调仓请求在 IBKR 下要读 `records/ibkr-orders.json` 去重、往 `ibkr-equity.csv` 写净值；表现评估请求要读调仓请求记录 JSON（`-rebalance.json`）和两个 IBKR 账本；② runner 像在本机一样运行；③ runner 结束后（无论下单成功、被拦下还是报错）把 `data/` 和 `records/` 上传回 S3，下次运行 data.py 仍然只增量下载。在本机跑之前也要先同步一次 `records/`
 - **密钥**：存在 Secrets Manager，作为环境变量注入，不用 .env。Alpaca：`ALPACA_账户名_KEY / _SECRET` 注入任务。IBKR：`IBKR_账户名_ACCOUNT_ID / _HOST / _PORT` 注入任务（`_HOST` 是 Gateway 服务的内网地址），IBKR 用户名、密码注入 Gateway 服务。两家都要注入 `NASDAQ_DATA_LINK_API_KEY`
 - **重复运行**：同一执行日跑两次不会重复下单（订单的 `client_order_id` 相同，已发出的会跳过）
 - **IBKR 额外要求**：
-  - **常驻 Gateway**：一个 ECS 服务（desired count = 1）运行 IB Gateway + IBC 镜像，一直保持登录；每天自动重启的时间设在收盘后，避开 15:00 的运行。Gateway 只放行 VPC 内网连接，不暴露公网
-  - **账本同步**：任务开始时还要从 S3 下载 `records/ibkr-orders.json` 和 `records/ibkr-equity.csv`，结束时上传。IBKRBroker 靠它们去重和算净值，丢了会重复下单或缺净值
+  - **常驻 Gateway**：一个 ECS 服务（desired count = 1）运行 IB Gateway + IBC 镜像，一直保持登录；每天自动重启的时间设在收盘后、表现评估请求之后，避开调仓请求。Gateway 只放行 VPC 内网连接，不暴露公网
+  - **账本同步**：`records/ibkr-orders.json` 和 `records/ibkr-equity.csv` 随 `records/` 一起在任务开始时下载、结束时上传（见“数据”）。IBKRBroker 靠它们去重和算净值，丢了会重复下单或缺净值
   - **登录**：Gateway 没登录时 runner 连不上，会报错退出、不下单。paper 账户一般没有两步验证；真钱账户大约每周要在 IBKR Mobile 上批准一次登录（见第 5 节）
 
 ## 5. 券商：Alpaca 和 IBKR

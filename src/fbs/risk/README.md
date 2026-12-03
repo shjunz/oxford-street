@@ -1,25 +1,33 @@
-# fbs.risk：风控（C4 L3 + L4）
+# fbs.risk：风控（C3 + C4）
 
 风控回答两个问题：下单前，**这次调仓允许长什么样？** 下单后，**订单成交得怎么样？** 下单前的每个函数读 config.yaml `paper.limits` 里的上限，返回一个失败原因列表。只要有一条失败，runner 就**整次不下单**，失败原因写进运行记录 JSON 的 `failures`。所以坏数据、代码 bug 或者不正常的账户都不会变成真实订单。
 
 按订单是否已经提交分成两块：
 
-| 子包 | 什么时候跑 | 检查什么 | L2 箭头 |
+| 子包 | 什么时候跑 | 检查什么 | C2 箭头 |
 | --- | --- | --- | --- |
 | [pre_trade/](pre_trade/) | 回测通过之后、**提交订单之前**（rebalance 第 5、6 步） | 数据、调仓权重、账户；订单执行算出整股订单后，再查订单数、金额、换手 | ⑰ 回测 → Pre-trade 风控，⑱ → 订单执行，⑲ 整股订单回来检查，⑳ → 订单执行 |
-| [post_trade/](post_trade/) | **收盘后**（performance 命令） | 每笔订单的成交、成交价 vs 收盘价；写实盘报告 PDF。计划：按实盘回撤降仓 | ㉓ 券商 → Post-trade 风控，㉔ 实盘报告 PDF → 运行记录 |
+| [post_trade/](post_trade/) | **performance 表现评估请求**（现在收盘后单独运行） | 上一轮每笔订单的成交、成交价 vs 收盘价；写表现评估报告 PDF。计划：按实盘回撤降仓 | ㉕.1–㉕.3 IBKR TWS → Post-trade 风控（上一轮订单状态、撤单、写账本），㉖.3 实盘交易 → Post-trade 风控（上线以来的成交、收盘价、每日净值），㉗ 表现评估报告 PDF → 运行记录 |
 
 它是共享库，自己不运行。pre_trade 全部是纯函数；post_trade 的 `fills.py` 是纯函数，`live_report.py` 写 PDF（要 matplotlib）。检查函数都可以直接 `from fbs.risk import ...`。现在由 [fbs.live](../live/README.md) 调用；等 adjust 和回撤降仓做好后，[fbs.backtesting](../backtesting/README.md) 也要调用同一套函数，回测才和实盘一致。设计和决定见 [architecture_new.md §5.15](../../../architecture_new.md)。
 
-## L3 组件
+## C3 组件
 
-![L3 Pre-trade 风控](../../../docs/C4_Architecture/L3-risk-pre-trade.svg)
+![C3 Pre-trade 风控](../../../docs/C4_Architecture/risk-pre-trade/C3-risk-pre-trade.svg)
 
-![L3 Post-trade 风控](../../../docs/C4_Architecture/L3-risk-post-trade.svg)
+C4 代码（`make diagrams` 从 .py 文件自动生成：每个文件的公开函数和类，虚线箭头 = import）：
+
+![C4-risk-pre-trade](../../../docs/C4_Architecture/risk-pre-trade/C4-risk-pre-trade.svg)
+
+![C3 Post-trade 风控](../../../docs/C4_Architecture/risk-post-trade/C3-risk-post-trade.svg)
+
+C4 代码（`make diagrams` 从 .py 文件自动生成：每个文件的公开函数和类，虚线箭头 = import）：
+
+![C4-risk-post-trade](../../../docs/C4_Architecture/risk-post-trade/C4-risk-post-trade.svg)
 
 灰色虚线框是计划中的文件，还没写。
 
-## L4 函数
+## C4 函数
 
 按 runner 的调用顺序：
 
@@ -30,13 +38,13 @@
 | ③ 第 6 步，读账户后 | [pre_trade/account_status.py](pre_trade/account_status.py) | `risk_account(account, capital)` | 券商账户状态（`AccountState`） | `paper.capital` | 账户不是 active、被冻结，或 capital > 账户净值 → 停 |
 | ④ 第 6 步，订单执行算出订单后 | [pre_trade/order_limits.py](pre_trade/order_limits.py) | `risk_orders(orders, prices, turnover, limits)` | 计划订单、最新价、换手率 | `max_orders`、`max_order_notional`、`max_turnover` | 订单数超限、单笔金额超限、单边换手超限 → 停 |
 
-收盘后（performance 命令）：
+performance 表现评估请求（现在是收盘后单独运行的 `performance` 命令）：
 
 | 文件 | 函数 | 做什么 |
 | --- | --- | --- |
 | [post_trade/fills.py](post_trade/fills.py) | `risk_fills(orders, closes, name)` | 每笔订单一行：下单股数、成交股数、成交价、当天收盘价、滑点（正数 = 比收盘价差） |
 | [post_trade/fills.py](post_trade/fills.py) | `risk_fill_summary(ex)` | 订单数、全部成交 / 没全部成交的笔数、按股数的成交率、按金额加权的滑点 |
-| [post_trade/live_report.py](post_trade/live_report.py) | `write_live_report(path, strategy, info, cmp, ex)` | 实盘报告 PDF：第 1 页实盘 vs 同期回测，第 2 页跟踪误差和成交 |
+| [post_trade/live_report.py](post_trade/live_report.py) | `write_live_report(path, strategy, info, cmp, ex)` | 表现评估报告 PDF：第 1 页实盘 vs 同期回测，第 2 页跟踪误差和成交 |
 
 ## 计划中（§5.15 第 4 步）
 
