@@ -7,7 +7,9 @@
 | 策略的 `data.py` | `download_table`、`read_table`、`rename_fields`、`bronze_path` | 策略自己的 `strategy/{name}/data/`（gold 由 data.py 自己写，见 [strategy/README.md](../../../strategy/README.md)） |
 | [provider/sharadar/pipeline.py](provider/sharadar/pipeline.py) | 本包全部步骤 | 仓库共享的 `data/bronze/`、`data/gold/` |
 
-上级架构图（C1、C2）见 [根目录 README](../../../README.md#架构c4)；数据实体、文件布局和元数据见 [docs/Data_architecture/](../../../docs/Data_architecture/README.md)。
+上级架构图（C1、C2）见 [根目录 README](../../../README.md#架构c4)；数据实体、文件布局和元数据见 [docs/D4_architecture/](../../../docs/D4_architecture/README.md)。
+
+计划中的数据更新任务 `data_update_{provider}` 也用本包：Ⅰ 采集（原始数据下载）、Ⅲ 标准化（数据清洗）由本包执行；Ⅱ 建证券主表、Ⅳ 写公有 gold 也画在本包的数据清洗上（代码未定义）。Ⅰ-Ⅳ 的说明见 C3 图的编号表和 [docs/D4_architecture/registry.md](../../../docs/D4_architecture/registry.md) R4。
 
 ## C3 组件
 
@@ -72,7 +74,7 @@ src/fbs/etl/
 .venv/bin/python -m fbs.etl.provider.sharadar.pipeline
 ```
 
-下载需要 `.env` 里的 `NASDAQ_DATA_LINK_API_KEY`。接一个新数据商的步骤见 [docs/Data_architecture/README.md](../../../docs/Data_architecture/README.md#数据供应商层sharadar-是例子)。
+下载需要 `.env` 里的 `NASDAQ_DATA_LINK_API_KEY`。接一个新数据商的步骤见 [docs/D4_architecture/README.md](../../../docs/D4_architecture/README.md#7-接入新数据供应商)。
 
 ## 已知差异
 

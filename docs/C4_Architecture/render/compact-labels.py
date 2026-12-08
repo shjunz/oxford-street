@@ -1,7 +1,7 @@
 """Move arrow descriptions out of a Structurizr-exported PlantUML diagram into a key table.
 
-Each arrow keeps only its step number (①-㉚, or a sub-step such as ㉔.1, or just ㉖ when
-㉖.1, ㉖.2, ... share one arrow; unnumbered arrows get A, B, ...), drawn as a
+Each arrow keeps only its step number (①-㉚ or a data platform step Ⅰ-Ⅸ, or a sub-step such as ㉓.1, or just ㉕ when
+㉕.1, ㉕.2, ... share one arrow; unnumbered arrows get A, B, ...), drawn as a
 tail label so it sits next to the arrow's start. The full text and technology go into a
 table in the top-left corner, grouped under a heading row per phase (PHASES). Arrows tagged "Undirected" in workspace.dsl are drawn without
 an arrowhead; arrows tagged "HeadLabel" carry their number at the arrow's end instead; arrows tagged "NoKey" are
@@ -17,43 +17,28 @@ import base64
 import re
 import sys
 
-STEPS = "①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳㉑㉒㉓㉔㉕㉖㉗㉘㉙㉚"
+# ①-㉚ = trading round steps; Ⅰ-Ⅸ = data platform steps (docs/D4_architecture/common/steps.iuml), sorted after them
+STEPS = "①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳㉑㉒㉓㉔㉕㉖㉗㉘㉙㉚ⅠⅡⅢⅣⅤⅥⅦⅧⅨ"
 REL = re.compile(r'^(\S+) --> (\S+) <<(Relationship-([A-Za-z0-9+/=]+))>>(?: : "(.*)")?$')
 TECH = re.compile(r'\\n<size:\d+>\[(.*)\]</size>$')
 LABEL_SIZE = 26  # step number on the arrow
 KEY_SIZE = 22  # key table text
-# Dynamic (sequence) views: "a -> b <<style>> : 3: ⑭ text"
+# Dynamic (sequence) views: "a -> b <<style>> : 3: ⑬ text"
 SEQ = re.compile(r'^(\S+) (-+>) (\S+) <<(Relationship-[A-Za-z0-9+/=]+)>> : (\d+): (.*)$')
 SEQ_ALIGN = "direction"  # message number sits at the sending end of the arrow
 STYLE = re.compile(r"^\s*\.(\S+) \{\n(.*?)^\s*\}", re.M | re.S)
-# Key table phases: (first step, heading); lettered arrows go under OTHER_PHASE
+# Key table phases in execution order: (first step, heading); lettered arrows go under OTHER_PHASE
 PHASES = [
-    ("①", "研究、策略移植与上线（①–⑦，人工）"),
-    ("⑧", "rebalance 调仓请求（⑧–㉓，交易日盘中）"),
-    ("㉔", "performance 核对上一轮（㉔–㉗，每轮调仓前）"),
+    ("①", "研究、策略移植与上线（①–⑥，人工）"),
+    ("⑦", "rebalance 调仓请求（⑦–㉔，EventBridge 按调仓频率定时触发）"),
+    ("㉕", "performance 表现评估请求（㉕–㉘，每个交易日收盘后）"),
+    ("Ⅰ", "数据更新（Ⅰ–Ⅴ，每个数据供应商：fbs-live 调仓前增量，fbs-data-update 每日休市后全量对账）"),
+    ("Ⅵ", "任务开始、股票池、任务结束、本机取数（Ⅵ–Ⅸ）"),
 ]
 OTHER_PHASE = "其他（无编号）"
-# C2 container view only: (text, text with a note) for what the code does not do yet, in the key table
-# and the container boxes. A text that is no longer in the view stops the run, so a stale note is noticed.
-NOT_BUILT = "设计，尚未实现"
-C2_NOTES = [
-    # Performance runs as its own command after the close, not before every rebalance
-    ("**performance 核对上一轮（㉔–㉗，每轮调仓前）**",
-     f"**performance 核对上一轮（㉔–㉗，每轮调仓前）**（{NOT_BUILT}；现在 performance 收盘后单独运行）"),
-    ("每轮调仓前（表现评估请求）", f"每轮调仓前（表现评估请求；{NOT_BUILT}）"),
-    # No scheduler in the repo yet: both commands are run by hand
-    ("1：rebalance 调仓（定时）\\n2：performance 表现评估（定时）",
-     f"1：rebalance 调仓（定时）\\n2：performance 表现评估（定时）\\n（定时运行：{NOT_BUILT}）"),
-    # Pre-trade checks data, weights and account only
-    ("上一轮核对结果（未成交订单已撤、未成交比例）",
-     f"上一轮核对结果（未成交订单已撤、未成交比例；{NOT_BUILT}）"),
-    # Performance does not cancel the previous round's open orders
-    ("上一轮仍未成交的本策略订单撤单（只撤 client_order_id 前缀是本策略的单，不动人工下的单）",
-     f"上一轮仍未成交的本策略订单撤单（只撤 client_order_id 前缀是本策略的单，不动人工下的单；{NOT_BUILT}）"),
-]
 PHASE_BG = "#EEEEEE"
 # Boundary titles in container and component views: Oxford Street, and each container with its code path
-SYSTEM_TITLE = "Oxford Street /src/fbs"
+SYSTEM_TITLE = "Oxford Street"
 CONTAINER_PATHS = {
     "策略包": "/strategy/{name}",
     "数据ETL": "/src/fbs/etl",
@@ -66,30 +51,44 @@ CONTAINER_PATHS = {
 }
 # Container boxes in the C2 container and deployment views also show their folder under the name
 STORE_PATHS = {
-    "策略数据": "/strategy/{name}/data",
     "运行记录": "/strategy/{name}/records",
+    "共享数据": "/providers、/gold",
 }
-# Views (C1 / C2) whose key gets the 分类 column
+# Views (C1 / C2) whose key gets the 代码位置 column
 CATEGORISED_VIEWS = ("System Context View:", "Container View:", "Deployment View:")
-# C1 / C2 key: one rough category per step (the container doing the work), shown with its folder
-EXTERNAL = "外部系统"
+# C1 / C2 key, 代码位置 column: one entry per step, the container whose code does it: the arrow's end; the arrow's start
+# when the step writes to a store or sends to an external system
+EXTERNAL = "外部系统（暂无代码）"
 STEP_CATEGORIES = [
     ("①", EXTERNAL),
-    ("②", "策略研究"),
-    ("③", EXTERNAL),
-    ("⑥", "策略包"),
+    ("③", "策略研究"),
+    ("④", EXTERNAL),
+    ("⑤", "策略包"),
+    ("⑥", "实盘交易"),
     ("⑦", "实盘交易"),
-    ("⑧", "策略包"),
     ("⑨", "数据ETL"),
     ("⑫", "策略包"),
-    ("⑭", "实盘交易"),
-    ("⑮", "回测"),
-    ("⑰", "Pre-trade 风控"),
+    ("⑬", "实盘交易"),
+    ("⑭", "回测"),
+    ("⑯", "Pre-trade 风控"),
+    ("⑰", "实盘交易"),
+    ("⑱", "Pre-trade 风控"),
+    ("⑲", "订单生成与提交"),
+    ("⑳", "Pre-trade 风控"),
     ("㉑", "订单生成与提交"),
-    ("㉓", "实盘交易"),
-    ("㉔", "Post-trade 风控"),
+    ("㉔", "实盘交易"),
+    ("㉕", "实盘交易"),
+    ("㉖", "Pre-trade 风控"),
+    ("㉗", "Post-trade 风控"),
+    ("Ⅰ", "数据ETL"),
+    ("Ⅵ", "ECS 任务（暂无代码）"),
+    ("Ⅶ", "策略包"),
+    ("Ⅷ", "ECS 任务（暂无代码）"),
+    ("Ⅸ", "共享数据（暂无代码）"),
 ]
-# Written in a view description in workspace.dsl; replaced by the steps the view draws ("本图步骤：⑧-⑬、⑮")
+# Sub-steps whose arrow ends in another container than their step's
+SUBSTEP_CATEGORIES = {"㉖.4": "实盘交易", "㉗.1": "实盘交易", "㉗.2": "实盘交易"}
+# Written in a view description in workspace.dsl; replaced by the steps the view draws ("本图步骤：⑦-⑫、⑭")
 STEPS_PLACEHOLDER = "{steps}"
 # IBKR username boxes (tag "Username") and the dashed group drawn around them
 USERNAME_STYLE = "<<Element-" + base64.b64encode("Element,Username".encode()).decode() + ">>"
@@ -98,7 +97,7 @@ GROUP_STYLE = "Group-" + base64.b64encode(USERNAME_GROUP.encode()).decode()
 
 
 def phase_of(key: str) -> str:
-    """'⑮' -> rebalance heading, '㉔.1' -> performance heading, 'A' -> OTHER_PHASE."""
+    """'⑭' -> rebalance heading, '㉓.1' -> performance heading, 'A' -> OTHER_PHASE."""
     if key[0] not in STEPS:
         return OTHER_PHASE
     heading = PHASES[0][1]
@@ -109,22 +108,23 @@ def phase_of(key: str) -> str:
 
 
 def category_of(key: str) -> str:
-    """'⑩' -> '数据ETL /src/fbs/etl', '①' -> '外部系统', 'A' -> ''."""
+    """'⑨' -> '数据ETL', '①' -> '外部系统', 'A' -> ''."""
     if key[0] not in STEPS:
         return ""
+    if key in SUBSTEP_CATEGORIES:
+        return SUBSTEP_CATEGORIES[key]
     name = STEP_CATEGORIES[0][1]
     for first, text in STEP_CATEGORIES:
         if STEPS.index(key[0]) >= STEPS.index(first):
             name = text
-    path = CONTAINER_PATHS.get(name)
-    return f"{name} {path}" if path else name
+    return name
 
 
 def path_containers(puml: str) -> str:
     """Container and deployment views: add each container's folder under its name ('==策略包\\n/strategy/{name}')."""
     for name, path in {**CONTAINER_PATHS, **STORE_PATHS}.items():
         puml = re.sub(rf'(rectangle|database) "=={re.escape(name)}\\n(<size:16>\[Container)',
-                      lambda m: f'{m.group(1)} "=={name}\\n<size:20>{path}</size>\\n{m.group(2)}', puml, count=1)
+                      lambda m: f'{m.group(1)} "=={name}\\n<size:20>{path}</size>\\n{m.group(2)}', puml)
     return puml
 
 
@@ -136,7 +136,7 @@ STEP = re.compile(rf"([{STEPS}](?:\.\d+)?)\s*")
 
 
 def split_steps(text: str) -> list[tuple[str, str]]:
-    """'⑭ a / ㉓.1 b' -> [('⑭', 'a'), ('㉓.1', 'b')]; text without a leading step -> [('', text)]."""
+    """'⑬ a / ㉒.1 b' -> [('⑬', 'a'), ('㉒.1', 'b')]; text without a leading step -> [('', text)]."""
     out = []
     for part in re.split(rf"\s*/\s*(?=[{STEPS}])", text):
         m = STEP.match(part)
@@ -147,8 +147,18 @@ def split_steps(text: str) -> list[tuple[str, str]]:
     return out
 
 
+# Written between the data and its effect in a relationship description: "⑲ 通过检查的调仓权重 >> 算整股订单"
+EFFECT_SEP = " >> "
+
+
+def data_effect(text: str) -> tuple[str, str]:
+    """'a >> b｜c' -> ('a', 'b｜c'); text without the separator -> (text, '')."""
+    data, _, effect = text.partition(EFFECT_SEP)
+    return data.strip(), effect.strip()
+
+
 def arrow_keys(keys: list[str]) -> list[str]:
-    """Sub-steps that share an arrow show as their step: ['㉖.1', '㉖.2'] -> ['㉖']; a lone '㉔.1' stays."""
+    """Sub-steps that share an arrow show as their step: ['㉕.1', '㉕.2'] -> ['㉕']; a lone '㉓.1' stays."""
     mains = [k.split(".")[0] for k in keys]
     out = []
     for key, main in zip(keys, mains):
@@ -175,6 +185,77 @@ def add_username_group(puml: str) -> str:
     return puml
 
 
+# Deployment views: AWS service icons from PlantUML's bundled awslib14, in AWS category colours,
+# written above the title of each node whose title starts with the key; aws-icons.py then moves
+# them to the box's top-left corner
+AWS_INCLUDES = [
+    "!include <awslib14/AWSCommon>",
+    "!include <awslib14/ApplicationIntegration/EventBridge>",
+    "!include <awslib14/SecurityIdentityCompliance/SecretsManager>",
+    "!include <awslib14/Storage/SimpleStorageService>",
+    "!include <awslib14/Containers/Fargate>",
+]
+AWS_ICONS = {
+    "==EventBridge Scheduler": "<$EventBridge{scale=0.35,color=#E7157B}>",
+    "==Secrets Manager": "<$SecretsManager{scale=0.35,color=#DD344C}>",
+    "Amazon S3\\n": "<$SimpleStorageService{scale=0.35,color=#7AA116}>",
+    "ECS task: ": "<$Fargate{scale=0.35,color=#ED7100}>",
+    "ECS service: ": "<$Fargate{scale=0.35,color=#ED7100}>",
+}
+# Deployment nodes tagged "Unwrapped" in workspace.dsl: their box is dropped, their contents stay
+UNWRAPPED = re.compile(r'^rectangle "[^"]*" <<DeploymentNode-([A-Za-z0-9+/=]+)>> as \S+ \{$')
+
+
+def add_aws_icons(puml: str) -> str:
+    """Deployment views: put the AWS service icon above the title of each AWS node."""
+    if "Deployment View:" not in puml:
+        return puml
+    for title, icon in AWS_ICONS.items():
+        puml = re.sub(rf'^(\s*rectangle "){re.escape(title)}',
+                      lambda m: f"{m.group(1)}{icon}\\n{title}", puml, flags=re.M)
+    return puml.replace("@startuml", "@startuml\n" + "\n".join(AWS_INCLUDES), 1)
+
+
+def node_notes(puml: str) -> str:
+    """Deployment views: a node technology 'X｜note' shows the note on its own line under '[Deployment Node: X]' (#C00001: aws-icons.py centres it and turns it red)."""
+    return re.sub(r'(<size:22>\[Deployment Node: [^\]｜]*)｜([^\]]*)\]</size>',
+                  r'\1]</size>\\n<size:26><color:#C00001>\2</color></size>', puml)
+
+
+def unwrap_nodes(puml: str) -> str:
+    """Deployment views: drop the box of each node tagged Unwrapped, keeping what is inside; its arrows go to the box inside."""
+    lines = puml.split("\n")
+    out = []
+    depth = None  # brace depth of the node being dropped
+    level = 0
+    dropped = {}  # alias of a dropped node -> alias of the first box inside it
+    node = None
+    for line in lines:
+        m = UNWRAPPED.match(line.strip())
+        if depth is None and m and "Unwrapped" in tags_of(m.group(1)):
+            depth = level
+            level += 1
+            node = line.strip().split()[-2]
+            continue
+        if depth is not None and node not in dropped:
+            inner = re.search(r" as (\S+)", line)
+            if inner:
+                dropped[node] = inner.group(1).rstrip("{").strip()
+        if line.strip().endswith("{"):
+            level += 1
+        elif line.strip() == "}":
+            level -= 1
+            if depth is not None and level == depth:
+                depth = None
+                continue
+        out.append(line[2:] if depth is not None and line.startswith("  ") else line)
+    puml = "\n".join(out)
+    for alias, inner in dropped.items():
+        puml = re.sub(rf"(?m)^({re.escape(alias)})( \S*-\S*> )", rf"{inner}\2", puml)
+        puml = re.sub(rf"(?m)^(\S+ \S*-\S*> ){re.escape(alias)}\b", rf"\1{inner}", puml)
+    return puml
+
+
 def title_boundaries(puml: str) -> str:
     """Container and component views: show the boundary titles (exported white on white) with their code paths."""
     if "Container View:" not in puml and "Component View:" not in puml:
@@ -190,7 +271,7 @@ def title_boundaries(puml: str) -> str:
 
 
 def step_ranges(keys) -> str:
-    """{'⑧', '⑨', '⑪', '㉕.1'} -> '⑧-⑨、⑪、㉕'; lettered keys are left out."""
+    """{'⑦', '⑧', '⑩', '㉔.1'} -> '⑦-⑧、⑩、㉔'; lettered keys are left out."""
     idx = sorted({STEPS.index(k[0]) for k in keys if k[0] in STEPS})
     runs = []
     for i in idx:
@@ -208,6 +289,9 @@ def fill_title(puml: str, keys) -> str:
 
 
 def compact(puml: str) -> str:
+    puml = unwrap_nodes(puml)
+    puml = add_aws_icons(puml)
+    puml = node_notes(puml)
     puml = add_username_group(puml)
     puml = title_boundaries(puml)
     if "Container View:" in puml or "Deployment View:" in puml:
@@ -257,14 +341,14 @@ def compact(puml: str) -> str:
             lines.append(f"{src} {number} {arrow} {dst} <<{style}>>")
 
     def order(key: str) -> tuple[int, int, str]:
-        """㉔ < ㉔.1 < ㉔.2 < ㉕; lettered arrows (A, B, ...) last."""
+        """㉓ < ㉓.1 < ㉓.2 < ㉔; lettered arrows (A, B, ...) last."""
         if key[0] in STEPS:
             return (STEPS.index(key[0]), int(key[2:] or 0), "")
         return (len(STEPS), 0, key)
 
-    # C1 / C2 views: extra 分类 column (which container does the step, with its folder)
+    # C1 / C2 views: extra 代码位置 column (the container whose code does the step)
     categorised = any(view in puml for view in CATEGORISED_VIEWS)
-    header = "|= 编号 |= 分类 |= 说明 |= 协议 |" if categorised else "|= 编号 |= 说明 |= 协议 |"
+    header = "|= 编号 |= 代码位置 |= 转移数据 |= 作用 |= 协议 |" if categorised else "|= 编号 |= 转移数据 |= 作用 |= 协议 |"
     table = [f"skinparam legendFontSize {KEY_SIZE}", "legend top left", header]
     phase = None
     for key in sorted(rows, key=order):
@@ -273,25 +357,20 @@ def compact(puml: str) -> str:
         if current != phase:
             phase = current
             blank = f"|<{PHASE_BG}> " * (2 if categorised else 1)
-            table.append(f"{blank}|<{PHASE_BG}> **{phase}** |<{PHASE_BG}> |")
+            table.append(f"{blank}|<{PHASE_BG}> **{phase}** |<{PHASE_BG}> |<{PHASE_BG}> |")
         colour, text, tech = rows[key]
         category = f" {category_of(key)} |" if categorised else ""
-        table.append(f"| <color:{colour}>**{key}**</color> |{category} {text.replace('|', '/')} | {tech} |")
+        data, effect = data_effect(text.replace("|", "/"))
+        table.append(f"| <color:{colour}>**{key}**</color> |{category} {data} | {effect} | {tech} |")
     table.append("endlegend")
 
     end = lines.index("@enduml")
     out = fill_title("\n".join(lines[:end] + table + lines[end:]), rows)
-    # C2 container view: mark what the code does not do yet
-    if "Container View:" in puml:
-        for text, noted in C2_NOTES:
-            if text not in out:
-                sys.exit(f"compact-labels.py: C2_NOTES text not in the C2 container view: {text}")
-            out = out.replace(text, noted)
     return out
 
 
 def compact_sequence(puml: str) -> str:
-    """Dynamic views: each message shows its order and step ('3 ⑭'), text goes into the key table."""
+    """Dynamic views: each message shows its order and step ('3 ⑬'), text goes into the key table."""
     rows = []
     lines = []
     for line in puml.split("\n"):
@@ -314,14 +393,15 @@ def compact_sequence(puml: str) -> str:
         f"skinparam legendFontSize {KEY_SIZE}",
         f"skinparam sequenceMessageAlign {SEQ_ALIGN}",
         "legend top left",
-        "|= 序号 |= 步骤 |= 说明 |= 协议 |",
+        "|= 序号 |= 步骤 |= 转移数据 |= 作用 |= 协议 |",
     ]
     for order, step, text, tech in rows:
         shown = f"**{step}**" if step else ""
-        table.append(f"| **{order}** | {shown} | {text.replace('|', '/')} | {tech} |")
+        data, effect = data_effect(text.replace("|", "/"))
+        table.append(f"| **{order}** | {shown} | {data} | {effect} | {tech} |")
     table.append("endlegend")
 
-    # '⑨-⑬' on one message counts as ⑨, ⑩, ..., ⑬
+    # '⑧-⑫' on one message counts as ⑧, ⑨, ..., ⑫
     keys = set()
     for _, step, _, _ in rows:
         if step:

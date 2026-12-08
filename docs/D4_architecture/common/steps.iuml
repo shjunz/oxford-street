@@ -1,0 +1,14 @@
+' steps.iuml - Ⅰ-Ⅸ 步骤说明：数据平台步骤，C4 图和 D 图共用同一套编号（Ⅴ 不画在 C4 上）。用到罗马数字的图在 legend 里 !include 它。
+' 文字不写技术（各级图都会引用）；每一步的物理做法见 D3。改这里时同步 registry.md R4。
+' ①-㉘ 和 C4 图同一步，含义见 C4 图和 registry.md R4。
+  **罗马数字 = 数据平台步骤（C4 和 D 图共用）**（①-㉘ 和 C4 图同一步；全部步骤见 registry.md R4）
+  |= 编号 |= 步骤 |= C4 中出现在 |
+  | Ⅰ | 采集：按表增量取供应商数据，原样保存（bronze），记下载记录；fbs-live 调仓前在 ⑨-⑪ 里增量跑 Ⅰ-Ⅳ，data_update 每日休市后全量对账 | C2、C3-etl、C2-deployment |
+  | Ⅱ | 建证券主表：证券代码表 → Instrument、InstrumentIdentifier；调仓前只补新出现、有变化的证券，全量重建只在 data_update 里做 | C2、C3-etl、C2-deployment |
+  | Ⅲ | 标准化：按字段映射改列名、时间换成 UTC、代码换成 instrument_id（silver，不保存） | C3-etl |
+  | Ⅳ | 建公有 gold：按主键合并，值变了加新版本；全系统一份，所有策略读同一份；写之前先建 gold/_meta/lock 写锁 | C2、C3-etl、C2-deployment |
+  | Ⅴ | 算共享特征：由公有 gold 按时点算出多个策略共用的特征，按特征集和版本保存；策略专属信号不在这里（仍在 ⑬） | 不画在 C4 上 |
+  | Ⅵ | 任务开始：取回本策略上次保存的文件 | C2-deployment |
+  | Ⅶ | 股票池有效期：策略配置的 universe → UniverseMembership | C3-strategy |
+  | Ⅷ | 任务结束：保存本策略的文件（成功和失败都保存），写运行审计 | C2-deployment |
+  | Ⅸ | 使用者本机：Quant Researcher / Developer 取 gold、bronze 到自己电脑 | C2 |

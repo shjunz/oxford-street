@@ -1,0 +1,53 @@
+' style.iuml - 所有 D1-D4 图共用的颜色和边框样式。每张 @startuml 图 !include 它；
+' 每张图用同一套颜色变量；颜色只看这里。
+' 颜色只表示「属于哪个域」；橙色点线框只表示「未定义」。
+
+' ---- 域颜色（registry.md R1）----
+' REF 参考数据 / MKT 市场数据 / STR 策略与调仓 / EXE 执行与账户 / CAT 数据目录与运行元数据
+' EXT 系统外部（来源、使用方）/ PIPE 数据层和基础设施（不属于某个域）
+!$C_REF  = "#EEF7EE"
+!$C_MKT  = "#EAF3FB"
+!$C_STR  = "#FDF1E6"
+!$C_EXE  = "#FBEFF3"
+!$C_CAT  = "#F1EEF8"
+!$C_EXT  = "#FFF8E1"
+!$C_PIPE = "#F5F5F5"
+
+skinparam shadowing false
+skinparam defaultFontName sans-serif
+skinparam ArrowColor #444444
+skinparam ArrowFontSize 11
+skinparam legendBackgroundColor #FFFFFF
+skinparam legendBorderColor #999999
+
+' ---- 边框 ----
+skinparam rectangle {
+  BackgroundColor #FFFFFF
+  BorderColor #444444
+  RoundCorner 6
+}
+skinparam entity {
+  BackgroundColor #FFFFFF
+  BorderColor #444444
+}
+skinparam database {
+  BackgroundColor #FFFFFF
+  BorderColor #444444
+}
+skinparam actor {
+  BackgroundColor #FFFFFF
+  BorderColor #444444
+}
+' 橙色点线框 = 信息缺失、未定义（规则：不猜，明确标出）
+skinparam rectangle<<unknown>> {
+  BorderColor #D08A00
+  BorderStyle dotted
+  BorderThickness 2
+  FontColor #8A5A00
+}
+' ERD 实体走 class 的样式：背景统一白色
+skinparam class {
+  BackgroundColor #FFFFFF
+  BorderColor #444444
+  HeaderBackgroundColor #FFFFFF
+}

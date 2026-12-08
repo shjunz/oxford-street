@@ -1,0 +1,183 @@
+@startuml D3-1-storage-layout
+' D3.1 Storage - 目标存储布局：每个 D2 实体存在 S3 的哪个文件
+' 左边 = D2 的实体，按存放的 S3 文件夹分组；右边 = S3 桶的文件夹和文件；一根线 = 实体存在这个文件里。
+' 图上只画对应关系；格式、分区、排序、读写步骤见图例的表。
+' 由使用方的读法推出：回测 = 一段日期 × 一组证券按时点取数 → 事实按年分区、文件内按 (instrument_id, 事件时间, known_from) 排序；
+'   实盘调仓 = 最近 lookback_sessions 天 → 只读最近一两个年分区。为什么按年：SEP 全市场一年 Parquet 约几十 MB，按月会变成很多小文件。
+' feature/ 同样按年分区；定义版本 v{n} 放在年分区上面，改定义 = 写新前缀，旧版本不动，老回测可以复现。
+' 账本写法、容器怎么读、可复现的规则见 README「D3 物理规则」。
+
+!include ../common/style.iuml
+left to right direction
+skinparam nodesep 12
+skinparam ranksep 140
+skinparam packageStyle rectangle
+skinparam linetype ortho
+
+title
+<size:22><b>D3.1 存储布局：每个实体存在 s3://{FBS_S3_BUCKET}/ 的哪个文件</b></size>
+<b>级别</b> D3 物理　<b>视角</b> 存储布局
+<b>范围</b> 一个 S3 桶里的全部对象；本机的供应商代码目录 src/fbs/etl/provider/{provider}/ 是 providers/ 的镜像
+<b>问题</b> 每个实体存在哪个文件，什么格式、怎么分区和排序、由哪一步写？
+<b>上级</b> D2.1 / D2.2 的实体；颜色 = D1 的域
+<b>C4</b> 对应 C2-containers 的 Store "共享数据"（providers/、gold/；feature/ 不画在 C4 上）和 C2-deployment-ibkr 的 Amazon S3
+end title
+
+skinparam rectangle<<ref>> {
+  BackgroundColor $C_REF
+}
+skinparam rectangle<<mkt>> {
+  BackgroundColor $C_MKT
+}
+skinparam rectangle<<str>> {
+  BackgroundColor $C_STR
+}
+skinparam rectangle<<exe>> {
+  BackgroundColor $C_EXE
+}
+skinparam rectangle<<cat>> {
+  BackgroundColor $C_CAT
+}
+hide stereotype
+
+' 左右按 S3 文件夹分成同样的四组，组内顺序一一对应，所以线基本是水平的。
+' 实体框和文件框都按域上色；实体框前面写域名。AuditLog、ObjectEntry 在 providers/ 和 strategy/ 各存一份，所以画两次。
+
+' ---------------- providers/ ----------------
+package "存在 providers/ 的实体" as LP {
+  rectangle "CAT · Provider" as e_Provider <<cat>>
+  rectangle "CAT · DataDictionary" as e_DataDictionary <<cat>>
+  rectangle "CAT · ProviderDataset" as e_ProviderDataset <<cat>>
+  rectangle "CAT · ProviderField" as e_ProviderField <<cat>>
+  rectangle "CAT · FieldMap" as e_FieldMap <<cat>>
+  rectangle "CAT · DataFile" as e_DataFile <<cat>>
+  rectangle "CAT · DownloadRecord" as e_DownloadRecord <<cat>>
+  rectangle "CAT · AuditLog" as e_AuditLog_p <<cat>>
+  rectangle "CAT · ObjectEntry" as e_ObjectEntry_p <<cat>>
+}
+' ---------------- gold/ ----------------
+package "存在 gold/ 的实体" as LG {
+  rectangle "REF · Instrument" as e_Instrument <<ref>>
+  rectangle "REF · InstrumentIdentifier" as e_InstrumentIdentifier <<ref>>
+  rectangle "MKT · DailyBar" as e_DailyBar <<mkt>>
+  rectangle "MKT · Fundamental" as e_Fundamental <<mkt>>
+  rectangle "MKT · CorporateAction" as e_CorporateAction <<mkt>>
+  rectangle "CAT · CleanRecord" as e_CleanRecord <<cat>>
+}
+' ---------------- feature/ ----------------
+package "存在 feature/ 的实体" as LF {
+  rectangle "MKT · FeatureValue" as e_FeatureValue <<mkt>>
+  rectangle "CAT · FeatureRecord" as e_FeatureRecord <<cat>>
+}
+' ---------------- strategy/ ----------------
+package "存在 strategy/ 的实体" as LS {
+  rectangle "STR · Strategy" as e_Strategy <<str>>
+  rectangle "STR · UniverseMembership" as e_UniverseMembership <<str>>
+  rectangle "STR · Run" as e_Run <<str>>
+  rectangle "STR · TargetWeight" as e_TargetWeight <<str>>
+  rectangle "EXE · Order" as e_Order <<exe>>
+  rectangle "EXE · Fill" as e_Fill <<exe>>
+  rectangle "EXE · EquitySnapshot" as e_EquitySnapshot <<exe>>
+  rectangle "CAT · Report" as e_Report <<cat>>
+  rectangle "CAT · AuditLog" as e_AuditLog_s <<cat>>
+  rectangle "CAT · ObjectEntry" as e_ObjectEntry_s <<cat>>
+}
+
+' ---------------- 右：S3 文件 ----------------
+package "s3://{FBS_S3_BUCKET}/　版本控制开启，SSE-S3 加密，禁止公开访问" as S3 $C_PIPE {
+  package "providers/{provider}/　所有策略共享" as P {
+    rectangle "metadata/provider.yaml" as f_provider_yaml <<cat>>
+    rectangle "metadata/DD_{as_of}_ALL.csv" as f_dd <<cat>>
+    rectangle "metadata/field_map.csv" as f_field_map <<cat>>
+    rectangle "bronze/{dataset}/{download_date}_{filters}.zip" as f_bronze_zip <<cat>>
+    rectangle "bronze/{dataset}/{download_date}_{filters}.json" as f_bronze_json <<cat>>
+    rectangle "_meta/audit/{run_id}.json" as f_p_audit <<cat>>
+  }
+  package "gold/　公有 gold，全系统一份，所有策略只读" as G {
+    rectangle "instrument/instrument.parquet" as f_instrument <<ref>>
+    rectangle "instrument_identifier/instrument_identifier.parquet" as f_instrument_identifier <<ref>>
+    rectangle "daily_bar/year={YYYY}/daily_bar.parquet" as f_daily_bar <<mkt>>
+    rectangle "fundamental/year={YYYY}/fundamental.parquet" as f_fundamental <<mkt>>
+    rectangle "corporate_action/corporate_action.parquet" as f_corporate_action <<mkt>>
+    rectangle "每个 .parquet 旁边的同名 .json" as f_gold_json <<cat>>
+    rectangle "_meta/lock　（写锁，不存实体）" as f_gold_lock
+  }
+  package "feature/　共享特征，全系统一份，所有策略只读" as F {
+    rectangle "{feature_set}/v{n}/year={YYYY}/feature.parquet" as f_feature <<mkt>>
+    rectangle "每个 .parquet 旁边的同名 .json" as f_feature_json <<cat>>
+  }
+  package "strategy/{name}/　每个策略一份" as S {
+    rectangle "config.yaml" as f_config <<str>>
+    rectangle "records/{exec_session}-rebalance.json" as f_rebalance <<str>>
+    rectangle "records/ibkr-orders.json" as f_orders <<exe>>
+    rectangle "records/ibkr-fills.json" as f_fills <<exe>>
+    rectangle "records/ibkr-equity.csv" as f_equity <<exe>>
+    rectangle "records/{exec_session}-backtest_IS-{起止}_OOS-{起止}.pdf" as f_backtest_pdf <<cat>>
+    rectangle "records/{last_session}-live-trading.pdf" as f_live_pdf <<cat>>
+    rectangle "_meta/audit/{run_id}.json" as f_s_audit <<cat>>
+    rectangle "_meta/lock　（任务锁，不存实体）" as f_s_lock
+  }
+}
+
+' ---------------- 实体 → 文件 ----------------
+e_Provider --> f_provider_yaml
+e_DataDictionary --> f_dd
+e_ProviderDataset --> f_dd
+e_ProviderField --> f_dd
+e_FieldMap --> f_field_map
+e_DataFile --> f_bronze_zip
+e_DownloadRecord --> f_bronze_json
+e_AuditLog_p --> f_p_audit
+e_ObjectEntry_p --> f_p_audit
+
+e_Instrument --> f_instrument
+e_InstrumentIdentifier --> f_instrument_identifier
+e_DailyBar --> f_daily_bar
+e_Fundamental --> f_fundamental
+e_CorporateAction --> f_corporate_action
+e_CleanRecord --> f_gold_json
+
+e_FeatureValue --> f_feature
+e_FeatureRecord --> f_feature_json
+
+e_Strategy --> f_config
+e_UniverseMembership --> f_config
+e_Run --> f_rebalance
+e_TargetWeight --> f_rebalance
+e_Order --> f_orders
+e_Fill --> f_fills
+e_EquitySnapshot --> f_equity
+e_Report --> f_backtest_pdf
+e_Report --> f_live_pdf
+e_AuditLog_s --> f_s_audit
+e_ObjectEntry_s --> f_s_audit
+
+legend bottom
+  **颜色 = 域**（框里也写了域名）：绿 = REF，蓝 = MKT，橙 = STR，粉 = EXE，紫 = CAT，白 = 不存实体
+  **每个实体的物理设计**
+  |= 实体 |= 格式 |= 分区 |= 文件内排序 |= 写 |= 读 |= 写入方式 |
+  | Provider、DataDictionary、ProviderDataset、ProviderField、FieldMap | YAML / CSV | 供应商 | — | 人工 | Ⅰ、Ⅲ | 人工改，git 为准，S3 留副本 |
+  | DataFile + DownloadRecord（bronze） | zip（CSV）+ JSON | 供应商 / 表 / 下载日期 | — | Ⅰ、⑪ | ⑨、Ⅱ、Ⅲ、Ⅸ | 只增不改；json 和 zip 同名 |
+  | Instrument | Parquet | 不分区 | 主键 | Ⅱ | Ⅲ | data_update 每天全量重写；调仓前只补新出现、有变化的证券 |
+  | InstrumentIdentifier | Parquet | 不分区 | id_type, id_value, valid_from | Ⅱ | Ⅲ、Ⅶ | data_update 每天全量重写；调仓前只补有变化的行 |
+  | DailyBar | Parquet | 年（timestamp） | instrument_id, timestamp, known_from | Ⅳ、⑪ | ⑫、Ⅴ | 只重写有变化的年份 |
+  | Fundamental | Parquet | 年（report_period） | instrument_id, dimension, report_period, known_from | Ⅳ、⑪ | ⑫、Ⅴ | 只重写有变化的年份 |
+  | CorporateAction | Parquet | 不分区（每年几千行） | instrument_id, effective_date, known_from | Ⅳ、⑪ | ⑫、Ⅴ | 每天全量重写 |
+  | CleanRecord | JSON | 同旁边的 gold 文件 | — | Ⅱ、Ⅳ | — | 和 gold 文件一起写 |
+  | FeatureValue + FeatureRecord | Parquet + JSON | 特征集 / 定义版本 / 年（timestamp） | instrument_id, timestamp | Ⅴ | ⑫ | gold 有变化的年份重算；改定义写新版本 v{n} |
+  | Strategy、UniverseMembership | YAML（config.yaml） | 策略 | — | 人工 | ⑦、Ⅶ | 人工改，git 为准，S3 留副本；universe 每个成员加 valid_from / valid_to |
+  | Run + TargetWeight | JSON | 策略 | — | ㉔ | ㉕ | 一次调仓一个文件；带 data_as_of、gold_inputs |
+  | Order | JSON | 策略 | — | ⑯.3、㉓、㉖.3 | ㉒、㉗.1 | 写完立刻上传 |
+  | Fill | JSON | 策略 | — | ⑯.3、㉖.3 | ㉗.1 | 写完立刻上传 |
+  | EquitySnapshot | CSV | 策略 | — | ㉖.4 | ㉗.2 | 写完立刻上传；加 known_from 列留版本 |
+  | Report | PDF | 策略 | — | ⑮、㉘ | 未定义 | 一次运行一个文件 |
+  | AuditLog + ObjectEntry | JSON | 供应商 / 策略 | — | Ⅷ | Ⅵ | 每个任务一个文件 |
+  **两把锁**：gold/_meta/lock 是公有 gold 的写锁，Ⅱ、Ⅳ 写之前条件写（If-None-Match），拿不到就等待重试，锁里写持有者和过期时间，过期的锁可以接管，写完删除；
+  strategy/{name}/_meta/lock 是任务锁，任务开始条件写，已存在就退出，任务结束删除。strategy/{name}/ 的 S3 key = 仓库里的相对路径，Ⅵ 任务开始取回、Ⅷ 任务结束保存。
+  <b>读完应知道</b>：D2 的每个实体在这里有且只有一个存放位置（AuditLog、Report 按供应商 / 策略各一份）；
+  市场数据只有 gold/ 一份，共享特征只有 feature/ 一份，策略文件夹里不再有数据副本；账本写完立刻上传，靠 _meta/lock 防并发
+
+!include ../common/steps.iuml
+endlegend
+
+@enduml

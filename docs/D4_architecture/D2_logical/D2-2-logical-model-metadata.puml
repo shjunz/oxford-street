@@ -1,0 +1,133 @@
+@startuml D2-2-logical-model-metadata
+' D2.2 Logical Data Model - Metadata 逻辑数据模型：数据目录与运行元数据（crow's foot）
+' 把 D1 的 CAT 域展开成逻辑实体。
+' DataFile.key 是存储位置，属于物理层，这里只把它当作一个不透明的 ID，规则见 D3.1。
+
+!include ../common/style.iuml
+set separator none
+hide circle
+hide empty members
+hide stereotype
+top to bottom direction
+skinparam nodesep 50
+skinparam ranksep 70
+
+title
+<size:22><b>D2.2 逻辑数据模型：数据目录与运行元数据</b></size>
+<b>级别</b> D2 逻辑　<b>视角</b> 实体关系（ERD）
+<b>范围</b> D1 的 CAT 域
+<b>问题</b> 怎么记录每份数据从哪个供应商、哪张表、哪次采集或清洗来，哪次任务写了它？
+<b>上级</b> D1 领域模型 CAT 域：Provider、ProviderDataset、FieldMap、DataFile、AuditLog、Report 和 D1 同名；
+其余实体是它们的细化（DataDictionary、ProviderField 细化 ProviderDataset；DownloadRecord、CleanRecord 细化 DataFile；ObjectEntry 细化 AuditLog）
+end title
+
+package "CAT 数据目录与运行元数据" $C_CAT {
+  package "供应商目录（人工维护）" {
+    entity "Provider 数据供应商" as Provider {
+      * provider : string <<PK>>
+      --
+      * vendor : string
+      * api : string
+      * api_key_env : string（环境变量名，不是 key）
+      * extractor : string
+    }
+    entity "DataDictionary 数据字典快照" as DataDictionary {
+      * provider : string <<PK,FK>>
+      * as_of : date <<PK>>
+    }
+    entity "ProviderDataset 供应商数据表" as ProviderDataset {
+      * provider : string <<PK,FK>>
+      * dataset : string <<PK>>
+      --
+      * title : string
+      * primary_key : string[]
+      date_filter : string（空 = 参考表，全量）
+      asset_class / category / frequency : string
+    }
+    entity "ProviderField 字段" as ProviderField {
+      * provider / dataset : string <<PK,FK>>
+      * source_field : string <<PK>>
+      --
+      * title : string
+      unittype : string
+      * isfilter / isprimarykey : Y | N
+    }
+    entity "FieldMap 字段映射（契约）" as FieldMap #FFFFFF;line:1F5FA8;line.bold {
+      * provider / dataset : string <<PK,FK>>
+      * source_field : string <<PK,FK>>
+      --
+      * field : string（标准字段 = D2.1 事实的列）
+    }
+  }
+  package "数据文件目录（写文件时生成）" {
+    entity "DataFile 数据文件" as DataFile {
+      * key : string <<PK>>（不透明 ID，规则见 D3.1）
+      --
+      * layer : bronze | gold
+      * provider / dataset : string <<FK>>
+      sha256 : string
+    }
+    entity "DownloadRecord 下载记录" as DownloadRecord {
+      * key : string <<PK,FK>>（bronze 文件）
+      --
+      provider : string
+      * table : string
+      * filters : object
+      * columns : string[] | null
+      * downloaded_at : datetime（这批行最早的 known_from）
+    }
+    entity "CleanRecord 清洗记录" as CleanRecord {
+      * key : string <<PK,FK>>（gold 文件）
+      --
+      * start / end : date
+      * sources : DataFile key[] <<FK>>（用到的 bronze 文件）
+    }
+  }
+  package "运行元数据（每次任务生成）" {
+    entity "AuditLog 运行审计" as AuditLog {
+      * run_id : string <<PK>>
+      --
+      strategy | provider : string（二选一）
+      * command : string
+      * started_at / finished_at : datetime
+      * exit_code : int
+      * git_sha : string
+    }
+    entity "ObjectEntry 写入对象" as ObjectEntry {
+      * run_id : string <<PK,FK>>
+      * key : string <<PK,FK>>
+      --
+      * sha256 : string
+      * size : int
+      * version_id : string
+    }
+    entity "Report 报告" as Report {
+      * key : string <<PK>>
+      --
+      * kind : backtest | live_trading
+      strategy / exec_session : <<FK>>（D2.1 Run，backtest 才有）
+    }
+  }
+}
+
+Provider ||--o{ DataDictionary : 每一版字典
+Provider ||--|{ ProviderDataset : 提供
+ProviderDataset ||--|{ ProviderField : 字段
+ProviderField ||--o| FieldMap : 映射到标准字段
+ProviderDataset ||--o{ DataFile : 文件
+DataFile ||--o| DownloadRecord : bronze 文件的记录
+DataFile ||--o| CleanRecord : gold 文件的记录
+CleanRecord }o--|{ DataFile : 用到的 bronze（sources）
+AuditLog ||--|{ ObjectEntry : 本次写入
+ObjectEntry }o--|| DataFile : 哪个文件
+
+FieldMap -[hidden]-> DataFile
+
+legend top left
+  <b>契约</b>　蓝色粗框的实体改了，D2.1 事实的列就变
+  <b>和 D2.1 的连接</b>　DailyBar / Fundamental 的 provider、dataset → ProviderDataset；Report 的 strategy、exec_session → Run
+  <b>读完应知道</b>：任何一份 gold 都能沿 CleanRecord.sources → DownloadRecord 追到供应商的哪张表、哪次下载；
+  任何一次任务写了哪些文件、哪个版本，查 AuditLog / ObjectEntry
+endlegend
+
+@enduml

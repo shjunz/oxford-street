@@ -1,0 +1,92 @@
+@startuml D4-2-pipeline-dag
+' D4.2 Pipeline DAG - 可执行任务 DAG：有哪些定时任务，每个任务里步骤的顺序，任务之间怎么衔接
+' 数据更新有两处：data_update 每日休市后全量对账；rebalance 调仓前在 ⑨-⑪ 里增量补本策略缺的数据。两处写公有 gold 共用一个写锁。
+' 每一步内部读写什么见 D4.3；步骤对应的逻辑转换见 D4.1；部署（ECS、网络、镜像）见 docs/C4_Architecture/C2-deployment-ibkr.svg。
+
+!include ../common/style.iuml
+hide stereotype
+left to right direction
+skinparam nodesep 25
+skinparam ranksep 60
+skinparam rectangle<<trigger>> {
+  BackgroundColor #FFF8E1
+  BorderColor #C9A227
+}
+skinparam rectangle<<task>> {
+  BorderThickness 2
+}
+
+title
+<size:22><b>D4.2 任务 DAG：数据更新（每个供应商）+ 实盘交易轮（每个策略）</b></size>
+<b>级别</b> D4 数据血缘　<b>视角</b> 可执行流水线 DAG
+<b>范围</b> 所有定时任务：data_update_{provider}、trading_round_{strategy}
+<b>问题</b> D4.1 的每个转换由哪个任务的哪一步执行？任务按什么顺序跑，相互等不等？
+<b>上级</b> D4.1 数据集血缘（框里的 Ⅰ-Ⅴ、⑦-㉘ = D4.1 线上的转换）；D3.1 目标存储布局（任务读写的对象）
+end title
+
+rectangle "<b>EventBridge</b>\n每个数据供应商一条规则\n每日休市后，供应商数据更新后\n具体时间：未定义" as TRd
+
+rectangle "<b>data_update_{provider}</b> 数据更新\n一个 ECS 任务；全量对账：补上供应商的修订和补发，全量重建证券主表\n失败整体重跑（每一步幂等）\nC2-deployment-ibkr 里是 ECS task fbs-data-update；CPU / 内存：未定义" as DataTask {
+  rectangle "<b>Ⅰ 采集</b>\n各表按 date_filter 增量；代码表全量\n写 providers/{provider}/bronze/ + DownloadRecord\n代码：fbs.etl.provider.{provider}.extract" as S1
+  rectangle "<b>Ⅱ 建证券主表</b>\n代码表 → gold/instrument*/\n代码：未定义" as S3
+  rectangle "<b>Ⅲ 标准化</b>（silver，不落盘）\n代码：fbs.etl.unify" as S2
+  rectangle "<b>Ⅳ 写公有 gold</b>\n先建 gold/_meta/lock 写锁\n按主键合并，值变了加新版本\n只重写有变化的年分区\n代码：未定义" as S4
+  rectangle "<b>Ⅴ 算共享特征</b>\n读本次更新后的 gold，按时点算\n只重算 gold 有变化的年分区\n写 feature/{feature_set}/v{n}/ + FeatureRecord\n代码：未定义" as S9
+}
+
+database "<b>gold/</b>\nD3.1 公有 gold" as Gold
+database "<b>feature/</b>\nD3.1 共享特征" as Feature
+
+rectangle "<b>EventBridge</b>\n⑥ rebalance：每个策略一条规则\n按调仓频率定时触发；失败可以重触发" as TR
+rectangle "<b>EventBridge</b>\n⑥ performance：每个策略一条规则\n每个交易日收盘后" as TRp
+
+rectangle "<b>trading_round_{strategy}</b> 实盘交易轮\n两个请求，各自定时，各启动一次 ECS Fargate 任务（C2-deployment-ibkr），互不等待" as TradeTask {
+  rectangle "<b>请求 1　rebalance</b>（Ⅵ ⑦ ⑧ ⑨-⑪ ⑫-㉔ Ⅷ）\n⑨-⑪ 增量跑 Ⅰ-Ⅳ，只补本策略缺的数据（同一个写锁）\n读公有 gold、回测、⑯ 核对上一轮并撤单、风控、下单\n产出 rebalance.json、回测 PDF、订单\n代码：fbs.live rebalance" as Rebalance
+  rectangle "<b>请求 2　performance</b>（Ⅵ ㉕-㉘ Ⅷ）\n㉖ 核对上一轮并撤单、写订单账本和净值账本\n产出 live-trading.pdf\n代码：fbs.live performance" as Performance
+}
+
+TRd --> S1
+S1 --> S3 : 代码表
+S3 --> S2 : ticker → instrument_id
+S1 --> S2 : 其他表的 bronze
+S2 --> S4
+S4 --> Gold : Ⅳ 写
+S4 --> S9 : 本次更新的年份
+S9 --> Feature : Ⅴ 写
+
+TR --> Rebalance
+TRp --> Performance
+Rebalance --> Gold : ⑪ 增量写\n（同一个写锁）
+Gold ..> Rebalance : ⑫ 读公有 gold\n（不等 data_update）
+Feature ..> Rebalance : ⑫ 读最近一次成功的共享特征
+
+legend bottom
+  <b>任务之间</b>　实线 = 等上游成功才跑；虚线 = 用上游最近一次成功的结果，不等
+  **两个任务**
+  |= 任务 |= 步骤 |= 每个 |= 什么时候 |= 读 |= 写 |= 碰券商 |= 调供应商 API |
+  | data_update_{provider} | Ⅰ → Ⅱ → Ⅲ → Ⅳ → Ⅴ（全量对账） | 数据供应商 | 每日休市后 | 供应商 API、bronze、gold/ | providers/{provider}/、gold/、feature/ | 否 | 是 |
+  | trading_round_{strategy} | rebalance、performance（各自定时） | 策略 | rebalance：EventBridge 按调仓频率定时触发；performance：每个交易日收盘后 | 供应商 API、gold/、feature/、strategy/{name}/、IBKR | strategy/{name}/；rebalance ⑪：providers/{provider}/bronze/、gold/ | 是 | rebalance ⑩：是（只下本策略缺的数据） |
+  data_update 失败：不影响 trading_round，调仓用最近一次成功的公有 gold，在 rebalance.json 的 notes 里记 gold 的数据日期
+  Ⅴ 失败：已写好的 gold 不回滚；feature 停在上一次成功的结果，rebalance.json 的 notes 里记 feature 的数据日期
+  performance 失败：不影响 rebalance（rebalance 在 ⑯ 自己核对上一轮）；当天的净值和表现评估报告缺失（IBKR 补不回历史净值）
+  **不定时的操作**（不需要单独的任务）
+  · 回补历史：手动运行 data_update，带起止日期；Ⅰ 重新下载这段日期写成新的 bronze 文件（只增），Ⅳ 只重写涉及的年分区；
+    回补写进来的行 known_from = 这次的下载时间，所以过去某一时刻的按时点结果不变
+  · 新加字段或新表：data_update 跳过 Ⅰ，从已有 bronze 重放 Ⅲ → Ⅳ
+  · 新特征或改特征定义：只跑 Ⅴ，从 gold 全量算，写新的 v{n}；旧版本不动，老回测可以复现
+  · Ⅸ 使用者本机下载：Quant Researcher / Developer 自己从 S3 拉，不经过 ECS
+  **幂等（重跑不出错）**
+  · Ⅰ：同一天、同样的过滤条件 → 同一个文件名，重跑覆盖成同样的内容
+  · Ⅳ：按主键合并，值没变不加新版本
+  · Ⅴ：同一定义版本、同样的 gold → 同样的结果，重跑覆盖同一个年分区
+  · 订单：client_order_id 由 (strategy, exec_session, symbol, reason) 决定，先写账本再发单，已有的跳过
+  · rebalance.json：dry run 不覆盖已提交的记录
+  · 并发：任务开始时用 S3 条件写建 strategy/{name}/_meta/lock，同一策略同一时间只跑一个请求；
+    写公有 gold（Ⅱ、Ⅳ、⑪）前条件写建 gold/_meta/lock，拿不到就等待重试，过期的锁可以接管
+  <b>读完应知道</b>：只有 trading_round 碰券商；data_update 每日全量对账，rebalance 调仓前增量补本策略缺的数据，
+  两者写公有 gold 共用一个写锁，互不等待
+
+!include ../common/steps.iuml
+endlegend
+
+@enduml

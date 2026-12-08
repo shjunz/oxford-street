@@ -1,0 +1,103 @@
+@startuml D4-1-dataset-lineage
+' D4.1 Dataset Lineage - 数据集级血缘
+' 只画逻辑数据集（框）和逻辑转换（线）。不画文件路径、格式、存储（D3.1），不画任务、调度和代码模块（D4.2、registry.md R4）。
+' 数据集 ID = 层.名字，和 registry.md R3、D3.1 节点里的 [ID] 一致；每个数据集对应 D2.1 / D2.2 的哪个实体写在框里。
+
+!include ../common/style.iuml
+hide stereotype
+left to right direction
+skinparam nodesep 30
+skinparam ranksep 60
+
+title
+<size:22><b>D4.1 数据集血缘：来源 → bronze → silver → gold → feature → 策略输入 → 运行输出</b></size>
+<b>级别</b> D4 数据血缘　<b>视角</b> 数据集级血缘
+<b>范围</b> C1 的 Oxford Street 内全部数据集，以及 C1 的三个外部来源
+<b>问题</b> 每个数据集由哪些数据集经过什么转换得到？粒度和更新频率是什么？
+<b>上级</b> D1 领域模型（颜色 = 域）；每个数据集实现 D2.1 / D2.2 的一个实体，见框里的 → 实体
+end title
+
+package "来源（C1 外部）" $C_EXT {
+  rectangle "<b>src.provider_api</b>\nData Provider API 证券代码、日线、财报、公司行动\n交易日晚上更新" as SrcDP
+  rectangle "<b>src.strategy_config</b>\nQuantConnect ⑤、Quant Developer ⑥ 每个策略一份\n人工修改时" as SrcCfg
+}
+
+package "来源：券商（C1 外部）" $C_EXT {
+  rectangle "<b>src.ibkr</b>\nIBKR 账户、订单状态、成交、净值\n实时" as SrcIBKR
+}
+
+package "bronze：供应商原样，只增不改" $C_PIPE {
+  rectangle "<b>bronze.{provider}.{dataset}</b>\n一行 = 供应商的一行（原样）\n每个交易日一次\n→ CAT DataFile + DownloadRecord" as Bronze
+}
+
+package "silver：标准列名 + UTC + instrument_id，不保存" $C_PIPE {
+  rectangle "<b>silver.{provider}.{dataset}</b>\n一行 = 供应商的一行（已标准化）\n随 bronze" as Silver
+}
+
+package "公有 gold：REF 参考数据（全系统一份）" $C_REF {
+  rectangle "<b>gold.instrument</b>\n一行 = 一个证券\n每个交易日（代码表全量）\n→ Instrument" as GIns
+  rectangle "<b>gold.instrument_identifier</b>\n一行 = 一个代码的一段有效期\n每个交易日\n→ InstrumentIdentifier" as GId
+}
+
+package "公有 gold：MKT 市场数据（全系统一份，带 known_from / known_to）" $C_MKT {
+  rectangle "<b>gold.daily_bar</b>\n一行 = 证券 × 交易日 × 版本\n每个交易日\n→ DailyBar" as GBar
+  rectangle "<b>gold.fundamental</b>\n一行 = 证券 × dimension × 报告期 × 版本\n每个交易日\n→ Fundamental" as GFund
+  rectangle "<b>gold.corporate_action</b>\n一行 = 证券 × 生效日 × 行动类型 × 版本\n每个交易日\n→ CorporateAction" as GAct
+}
+
+package "feature：MKT 共享特征（全系统一份，由 gold 算出）" $C_MKT {
+  rectangle "<b>feature.{feature_set}</b>\n一行 = 证券 × 交易日（每个特征集的每个定义版本一份）\n每个交易日，gold 更新后\n→ FeatureValue" as Feat
+}
+
+package "策略输入：STR" $C_STR {
+  rectangle "<b>strategy_input.universe_membership</b>\n一行 = 策略 × 证券 × 有效期\n修改策略配置时\n→ UniverseMembership" as Univ
+  rectangle "<b>strategy_input.signal_panel</b>\n交易日 × 证券 的矩阵（data.field）\n每次调仓，不保存\n→ 不对应实体（中间结果）" as Panel
+}
+
+package "运行输出：STR、EXE、CAT" $C_STR {
+  rectangle "<b>run_output.target_weight</b>\n一行 = 策略 × 执行日 × 证券\n每次调仓\n→ TargetWeight" as Target
+  rectangle "<b>run_output.run</b>\n一行 = 策略 × 执行日\n每次调仓\n→ Run" as Run
+  rectangle "<b>run_output.order</b>\n一行 = 一个 client_order_id\n发单时写；每次同步券商时更新\n→ Order" as Order $C_EXE
+  rectangle "<b>run_output.fill</b>\n一行 = 券商的一笔成交\n每次同步券商\n→ Fill" as Fill $C_EXE
+  rectangle "<b>run_output.equity_snapshot</b>\n一行 = 策略 × 交易日 × 版本\n每个交易日收盘后\n→ EquitySnapshot" as Equity $C_EXE
+  rectangle "<b>run_output.report</b>\n一份报告\n回测：每次调仓；表现评估：每个交易日\n→ CAT Report" as Report $C_CAT
+}
+
+SrcDP --> Bronze : Ⅰ 按表增量采集
+Bronze --> Silver : Ⅲ 字段映射改列名、时间换 UTC、\n代码换 instrument_id
+Bronze --> GIns : Ⅱ 代码表全量 → 证券
+Bronze --> GId : Ⅱ 代码表全量 → 代码有效期
+GId --> Silver : Ⅲ 按日期查 ticker → instrument_id
+Silver --> GBar : Ⅳ 按主键合并；值变了 → 关旧版本、加新版本
+Silver --> GFund : Ⅳ 同上
+Silver --> GAct : Ⅳ 同上
+SrcCfg --> Univ : Ⅶ universe 列表 → 有效期
+GId --> Univ : Ⅶ ticker → instrument_id
+Univ --> Panel : ⑫ 选证券
+GBar --> Panel : ⑫ 按时点 data_as_of 取 data.field，透视
+GFund --> Panel : ⑫ 按时点取
+GAct --> Panel : ⑫ 按时点取
+GBar --> Feat : Ⅴ 按时点算共享特征
+GFund --> Feat : Ⅴ 按财报发布日 datekey 对齐
+Feat --> Panel : ⑫ 按时点取
+Panel --> Target : ⑬ 算每日权重
+Target --> Run : ⑭-㉑ 回测、风控、算订单；㉔ 记录
+Run --> Order : ㉒-㉓ 去重后发单（先记订单再发）
+SrcIBKR --> Order : ⑯.1-⑯.3、㉖.1-㉖.3 同步状态
+SrcIBKR --> Fill : ⑯.1、㉖.1 同步成交
+Order --> Fill : 一笔订单多笔成交
+SrcIBKR --> Equity : ㉖.4 当天收盘净值
+Run --> Report : ⑮ 回测报告
+Order --> Report : ㉗.1 → ㉘ 表现评估
+Equity --> Report : ㉗.2 → ㉘ 表现评估
+Target -[hidden]-> SrcIBKR
+
+legend bottom
+  <b>读完应知道</b>：所有市场数据只经过一条路径 Ⅰ → Ⅲ → Ⅳ 进入 gold；共享特征只由 gold 算出（Ⅴ），
+  策略专属信号仍在 ⑬ 里算；策略只读 gold 和 feature，不直接读供应商；
+  订单、成交、净值的状态从 IBKR 同步进来；报告由 Run、Order、EquitySnapshot 产生
+
+!include ../common/steps.iuml
+endlegend
+
+@enduml

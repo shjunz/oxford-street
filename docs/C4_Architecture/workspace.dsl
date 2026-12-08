@@ -10,7 +10,6 @@
  * C3-live-rebalance.svg):
  *   C1-context            people, this system, external systems
  *   C2-containers         runnable parts, shared libraries, data stores
- *   C2-deployment-alpaca  paused (live trading uses IBKR); view commented out, last render in legacy/
  *   C2-deployment-ibkr    same, paper.broker: ibkr (2 Docker containers: fbs-live task + always-on ib-gateway service)
  *   Note: a C4 "container" (box inside a deployment node) is a Python package, not a Docker container;
  *   the Docker containers are the "ECS ..." deployment nodes, one container each.
@@ -24,8 +23,12 @@
  *   Boxes are named by what they do, never by file name. C3 boxes and arrows carry no file or function
  *   names either: those are in C4.
  *   Tag "Library" = shared code, never run on its own (dashed border).
- *   Tag "Planned" = designed in architecture_new.md §5.15, not built yet (grey, dashed).
- *   Steps: C1, C2 and C3 share one numbering (①-㉗) and one text per step; a C3 arrow reads
+ *   Tag "Aside" = unnumbered link between containers, left out of C1 / C2 and the busier C3 views.
+ *   Every box and arrow is the decided design; what the code does not do yet is listed in docs/src_next_update/.
+ *   Steps: C1, C2 and C3 share one numbering (①-㉘) and one text per step, numbered in execution order
+ *   (①-⑥ by hand before going live; rebalance ⑦-㉔ before the close on rebalance days, performance ㉕-㉘
+ *   after the close every trading day); data platform
+ *   steps Ⅰ-Ⅸ are numbered in their own execution order (docs/D4_architecture/common/steps.iuml). A C3 arrow reads
  *   "<C2 step text>｜<what happens inside the container>" and carries the same StepNN tag (same colour) as at C2.
  *   View titles: "<level> <name>｜{steps}｜<note>"; make diagrams fills {steps} with the steps the view draws.
  */
@@ -43,9 +46,8 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
         # QuantConnect: research and backtests of rule / factor strategies; IBKR TWS: trading only
         qc = softwareSystem "QuantConnect" "量化研究平台\n研究、回测策略（规则策略、因子策略）" "External"
         qcDp = softwareSystem "QuantConnect Data Provider API" "QuantConnect 的行情与基本面数据" "External"
-        dp = softwareSystem "Oxford Street Data Provider API" "行情与基本面数据\n例：Nasdaq Data Link（Sharadar）" "External"
-        qcData = softwareSystem "IBKR Market Data" "IBKR 的实时行情（交易用）" "External"
-        broker = softwareSystem "IBKR TWS" "盈透证券（IBKR）平台\n交易：经 TWS / IB Gateway 下单\n现在 paper trading，之后 live" "External"
+        dp = softwareSystem "Oxford Street Data Provider API" "行情与基本面数据\n例：Nasdaq Data Link（Sharadar）、IBKR Market Data" "External"
+        broker = softwareSystem "IBKR TWS" "盈透证券（IBKR）平台\n交易：经 TWS / IB Gateway 下单\npaper trading 和 live 账户" "External"
 
         # IBKR usernames: one IBKR account (money and positions), one username per purpose; shown in C1 and C2 only
         group "IBKR 账户的用户名（1 个账户，同一用户名同时只能登录一处）" {
@@ -58,15 +60,16 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
         # ----------------------------------------------------------- the system
         fbs = softwareSystem "Oxford Street" "数据ETL · 回测 · 实盘交易" {
 
+            group "/src/fbs" {
             strategy = container "策略包" "每个策略一个文件夹\n1：策略配置\n2：原始数据ETL配置\n3：策略数据读取配置\n4：每日权重计算" "Python package" {
                 config = component "策略配置" "资产集、调仓频率、回看长度、样本划分、参数、风控上限" "YAML"
-                dataPy = component "数据获取" "数据缺失时调用数据ETL增量下载，返回策略要用的价格表" "Python"
+                dataPy = component "数据获取" "调用数据ETL 补齐缺失数据，再从公有 gold 读本策略股票池的价格表（按 data_as_of 过滤，不落盘）" "Python"
                 weightsPy = component "权重计算" "用价格表和策略参数算每个交易日的目标权重" "Python"
             }
 
-            etl = container "数据ETL" "1：从数据商下载原始数据（bronze）\n2：统一格式，存成清洗数据（gold）" "Python package" {
-                download = component "原始数据下载" "按数据商、表和过滤条件下载原始数据（bronze）并写下载记录；也负责读回已下载的文件。每个数据商一套（现在只有 Sharadar），API 代码和 key 的变量名在数据商配置里" "Python, YAML"
-                clean = component "数据清洗" "原始数据 → 清洗数据（gold）：加 instrument_id、字段改成标准名、日期换成收盘时间戳，检查主键唯一后写 Parquet 和同名 .json" "Python, CSV"
+            etl = container "数据ETL" "Ⅰ 从数据商下载原始数据（bronze）\nⅡ 建证券主表\nⅢ 标准化\nⅣ 写公有 gold\n\nfbs-live 调仓前增量\nfbs-data-update 休市后全量对账" "Python package" {
+                download = component "原始数据下载" "按数据商、表和过滤条件下载原始数据（bronze）并写下载记录；也负责读回已下载的文件。每个数据商一套，API 代码和 key 的变量名在数据商配置里" "Python, YAML"
+                clean = component "数据清洗" "原始数据 → 公有 gold：Ⅱ 建证券主表（fbs-live 只补新出现、有变化的证券）；Ⅲ 标准化：加 instrument_id、字段改成标准名、日期换成收盘时间戳；Ⅳ 先加写锁，按主键合并，值变了加新版本（known_from），写 Parquet 和同名 .json" "Python, CSV"
                 layout = component "文件布局" "bronze、gold 的目录和文件名规则，下载、清洗和策略取数都按它找文件" "Python"
             }
 
@@ -77,65 +80,71 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
 
             live = container "实盘交易" "命令行\n1：rebalance 调仓（定时）\n2：performance 表现评估（定时）" "Python CLI" {
                 cli = component "命令行入口" "解析命令和参数，交给对应的运行流程" "Python"
-                runner = component "运行流程" "每个命令的步骤：rebalance 按顺序调用回测、pre-trade 风控、订单生成与提交；performance 调用 post-trade" "Python"
+                runner = component "运行流程" "每个命令的步骤：rebalance 按顺序调用回测、pre-trade 风控（先核对上一轮订单）、订单生成与提交；performance 调用上一轮订单核对、post-trade" "Python"
                 loader = component "策略加载" "读取并校验策略配置，导入取数和算权重的代码" "Python"
-                brokerPy = component "券商接口" "唯一连接券商的地方（账户、持仓、价格、下单），按策略配置选券商：现用 IBKR（经 IB Gateway，同时读写 IBKR 订单账本、净值账本），Alpaca 暂停" "Python, ib_async / alpaca-py"
+                brokerPy = component "券商接口" "唯一连接券商的地方（账户、持仓、价格、下单），按策略配置选券商：IBKR（经 IB Gateway，同时读写 IBKR 订单账本、净值账本），Alpaca 暂停" "Python, ib_async / alpaca-py"
             }
 
-            preTradeRisk = container "Pre-trade 风控" "下单前检查，不通过就不下单\n1：回测后：数据、权重、账户\n2：算出订单后：整股订单" "Python library" "Library" {
-                weightCheck = component "调仓权重检查" "回测之后：数据不为空且包含信号日；权重不超过 gross / net / 单票 / 做空上限；账户正常、资金不超过净值。任何一项不通过就整次停下" "Python"
+            preTradeRisk = container "Pre-trade 风控" "下单前检查，不通过就不下单\n1：回测后：核对上一轮订单（撤单、写账本），再查数据、权重、账户\n2：算出订单后：整股订单" "Python library" "Library" {
+                prevOrders = component "上一轮订单核对" "rebalance 回测之后、performance 开头都运行：GET 上一轮本策略订单的最新状态，撤掉仍未成交的（只撤 client_order_id 前缀是本策略的单），订单状态追加写进 IBKR 订单账本；核对结果（未成交单是否已撤、未成交比例）交给调仓权重检查" "Python"
+                weightCheck = component "调仓权重检查" "回测之后：上一轮核对结果正常（未成交单已撤、未成交比例不超上限）；数据不为空且包含信号日；权重不超过 gross / net / 单票 / 做空上限；账户正常、资金不超过净值。任何一项不通过就整次停下" "Python"
                 orderCheck = component "整股订单检查" "算出订单之后：订单数、单笔金额、换手率不超上限，不通过就不下单" "Python"
             }
 
-            postTradeRisk = container "Post-trade 风控" "每轮调仓前（表现评估请求）\n1：核对上一轮订单的成交\n2：写表现评估报告" "Python library" "Library" {
+            postTradeRisk = container "Post-trade 风控" "每个交易日收盘后（表现评估请求）\n1：成交质量：成交价 vs 收盘价、滑点\n2：写表现评估报告" "Python library" "Library" {
                 fills = component "成交核对" "每笔订单的成交股数、成交价 vs 收盘价、滑点" "Python"
                 liveReport = component "表现评估报告" "PDF：实盘 vs 同期回测、跟踪误差、成交质量" "Python, matplotlib"
-                drawdown = component "回撤降仓" "实盘回撤超过阈值后按比例降低仓位" "Python" "Planned"
+                drawdown = component "回撤降仓" "实盘回撤超过阈值后按比例降低仓位" "Python"
             }
 
             execution = container "订单生成与提交" "1：调仓权重 → 整股订单\n2：去重后提交给券商" "Python library" "Library" {
                 rebalanceSessions = component "调仓日历" "按调仓频率（D / W / M）判断哪天调仓，实盘和回测共用" "Python"
                 orderPlan = component "订单生成" "去掉不能交易或不能做空的标的，目标权重 → 整股订单（先卖后买，购买力不够就缩小买单），并算换手" "Python"
-                orderSubmit = component "订单提交" "能否提交（enabled、开盘、下单截止前）；按 client_order_id 去重后逐笔提交。计划：订单类型从 config 读、临时错误重试" "Python"
-                costEstimate = component "成本估算" "下单前估算每笔订单的成本" "Python" "Planned"
+                orderSubmit = component "订单提交" "能否提交（enabled、开盘、下单截止前）；按 client_order_id 去重后逐笔提交；订单类型从 config 读，临时错误重试" "Python"
+                costEstimate = component "成本估算" "下单前估算每笔订单的成本" "Python"
             }
 
             research = container "策略研究" "研究阶段用的函数，实盘不调用" "Python library" "Library" {
                 factorOps = component "因子算子" "构造因子用的时间序列和截面算子：滞后、滚动最小 / 最大 / 均值、滚动相关、条件选择等，输入输出都是 日期 × 股票 的宽表" "Python, numba"
                 sampleReturns = component "样本收益" "从收盘价算前向收益和按目标波动率调整后的收益，作为评价因子的标签" "Python"
                 factorEval = component "因子评价" "Rank IC、分组收益、Fama-MacBeth、IC 衰减、换手、尾部风险" "Python"
-                factorCombo = component "因子组合" "多个因子组合成一个信号" "Python" "Planned"
+                factorCombo = component "因子组合" "多个因子组合成一个信号" "Python"
             }
 
-            strategyData = container "策略数据" "1：原始数据 bronze（+ 下载记录）\n2：清洗数据 gold（+ 代码映射）\n3：下载进度 sync_state\n具体字段见 docs/Data_architecture" "Files" "Store"
-            records = container "运行记录" "1：调仓请求记录 JSON\n2：回测报告 PDF\n3：表现评估报告 PDF\n4：IBKR 订单账本\n5：IBKR 净值账本\n具体字段见 docs/Data_architecture" "Files" "Store"
+            }
+
+            # Stores on S3, drawn outside the code; 策略数据 (each strategy's own bronze / gold) was folded into 共享数据 on 2026-12-08
+            group "AWS S3 · Oxford Street 云数据" {
+            records = container "运行记录" "1：调仓请求记录 JSON\n2：回测报告 PDF\n3：表现评估报告 PDF\n4：IBKR 订单账本\n5：IBKR 净值账本\n具体字段见 docs/D4_architecture" "Files" "Store"
+            sharedData = container "共享数据" "1：原始数据 bronze（+ 下载记录）\n2：清洗数据 gold：所有策略共用一份公有 gold（证券主表、日线、财报、公司行动，带 known_from / known_to），写入前加写锁\n具体字段见 docs/D4_architecture" "Files" "Store"
+            }
         }
 
         # ID padding, drawn in no view. C1 / C2 are frozen: their SVGs must not change. Structurizr numbers
         # elements and relationships in the order they are written, and the PlantUML export sorts arrows by
         # that number as text, which changes the Graphviz layout. C3 components were merged from 32 to 25;
-        # these 7 placeholders keep every C1 / C2 arrow's number, so C1 / C2 render byte-identical.
-        # Adding or removing a C3 component: remove or add one placeholder (C3 components + placeholders = 32,
-        # Planned ones included; `make diagrams` stops with an error if they do not add up, see ID_SLOTS in the Makefile).
+        # these placeholders keep every C1 arrow's number, so the C1 layout stays the same. C2 was unfrozen on
+        # 2026-12-05 to add the data platform steps (共享数据 took idPad7's slot); on 2026-12-08 all steps were
+        # renumbered in execution order, which changed the C1 / C2 labels but not their arrows.
+        # Adding or removing a C3 component (or a container after 共享数据): remove or add one placeholder
+        # (C3 components + 共享数据 + placeholders = 32,
+        # `make diagrams` stops with an error if they do not add up, see ID_SLOTS in the Makefile).
         # When C1 / C2 are unfrozen, delete them and accept one re-layout of C2-containers.
         idPad1 = element "ID 占位 1"
         idPad2 = element "ID 占位 2"
         idPad3 = element "ID 占位 3"
         idPad4 = element "ID 占位 4"
         idPad5 = element "ID 占位 5"
-        idPad6 = element "ID 占位 6"
-        idPad7 = element "ID 占位 7"
 
         # ------------------------------------------------- C1 relationships
         # Numbers = order of the steps, shared with the C2 container view. No file names at C1 / C2.
         # Arrows show data flow: GET points from the API to the reader, POST from the sender to the API.
-        qr -> qc "① 研究、回测策略（规则策略、因子策略）" "" "Step01"
-        qc -> fbs "② 从 QuantConnect 移植策略通用函数到 src/fbs/research/" "" "Step02"
-        qcDp -> qc "③ 提供行情与基本面数据" "" "Step03"
-        qcData -> broker "④ 实时行情（IBKR 市场数据订阅）" "" "Step04"
-        qc -> dp "⑤ 表现好的策略：确定并购买它需要的数据" "" "Step05"
-        qc -> fbs "⑥ 移植策略到 strategy/" "" "Step06"
-        qd -> fbs "⑦ 策略实盘交易上线 / 下线" "" "Step07"
+        qr -> qc "② 研究和回测代码 >> 在 QuantConnect 研究、回测策略（规则策略、因子策略）" "" "Step02"
+        qc -> fbs "③ 策略通用函数 >> 移植到 src/fbs/research/" "" "Step03"
+        qcDp -> qc "① 行情与基本面数据 >> 在 QuantConnect 上研究、回测" "" "Step01"
+        qc -> dp "④ 表现好的策略需要的数据清单 >> 确定并购买这些数据" "" "Step04"
+        qc -> fbs "⑤ 表现好的策略 >> 移植到 strategy/" "" "Step05"
+        qd -> fbs "⑥ 上线 / 下线指令 >> 策略实盘交易上线 / 下线" "" "Step06"
         # usernames: unlabelled lines (NoKey), role -> username -> IBKR TWS; master creates the other usernames
         owner -> masterUser "" "" "NoKey"
         masterUser -> apiUser "" "" "NoKey"
@@ -148,170 +157,163 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
         apiUser -> broker "" "" "NoKey"
         tradingUser -> broker "" "" "NoKey"
         readUser -> broker "" "" "NoKey"
-        dp -> fbs "⑩ GET 行情与基本面数据" "HTTPS / REST" "Step10"
-        broker -> fbs "⑭ GET 账户、持仓、最新价、可借券、时钟和交易日历 / ㉕.1 核对上一轮：GET 上一轮订单最新状态、最新价、账户净值 / ㉕.2 上一轮仍未成交的本策略订单撤单（只撤 client_order_id 前缀是本策略的单，不动人工下的单） / ㉕.3 订单状态追加写进 IBKR 订单账本，账户净值追加写进 IBKR 净值账本" "TWS API socket（ib_async）" "Step14"
-        fbs -> broker "㉒ 提交订单（--submit；干跑跳过；order_submit.py 经 brokers/）" "TWS API socket（ib_async）" "Step22"
+        dp -> fbs "⑩ GET 行情与基本面数据 >> 增量下载缺的原始数据 bronze，并通过 ETL 管道生成清洗数据 gold" "HTTPS / REST" "Step10"
+        broker -> fbs "⑧ GET 时钟和交易日历 >> 判断今天是不是调仓日，不是就结束 / ⑯.1 GET 上一轮本策略订单的最新状态 >> 核对上一轮：哪些已成交、哪些仍未成交 / ⑯.2 撤单请求 >> 上一轮仍未成交的本策略订单撤单（只撤 client_order_id 前缀是本策略的单，不动人工下的单） / ⑰ GET 账户、持仓、最新价、可借券 >> 撤单之后的账户快照，交给 Pre-trade 检查账户、交给订单生成算订单 / ㉖.1 GET 上一轮本策略订单的最新状态 >> 核对上一轮：哪些已成交、哪些仍未成交 / ㉖.2 撤单请求 >> 上一轮仍未成交的本策略订单撤单（只撤 client_order_id 前缀是本策略的单，不动人工下的单） / ㉖.4 GET 账户净值和收盘价 >> 净值追加写进 IBKR 净值账本" "TWS API socket（ib_async）" "Step08"
+        fbs -> broker "㉓ 整股订单 >> 提交订单（--submit；干跑跳过；order_submit.py 经 brokers/）" "TWS API socket（ib_async）" "Step23"
 
         # ------------------------------------------------- C2 relationships
         # Arrows show data flow, numbered in order.
-        qc -> research "② 从 QuantConnect 移植策略通用函数到 src/fbs/research/" "" "Step02"
-        qc -> strategy "⑥ 移植策略到 strategy/" "" "Step06"
-        qd -> live "⑦ 策略实盘交易上线 / 下线" "" "Step07"
-        live -> strategy "⑧ 启动策略包" "" "Step08"
-        strategy -> etl "⑨ 数据缺失：调用数据ETL增量更新策略数据" "" "Step09"
-        dp -> etl "⑩ GET 行情与基本面数据" "HTTPS / REST" "Step10,HeadLabel"
-        etl -> strategyData "⑪ 读取、清洗、写入策略数据" "" "Step11"
-        strategyData -> strategy "⑫ 读取策略数据" "" "Step12"
-        strategy -> live "⑬ 返回每日权重" "" "Step13"
-        broker -> live "⑭ GET 账户、持仓、最新价、可借券、时钟和交易日历" "TWS API socket（ib_async）" "Step14"
-        live -> backtesting "⑮ 回测：历史价格与每日权重（调仓的第一步）" "" "Step15"
-        backtesting -> records "⑯ 写回测报告 PDF（回测算不出来就整次停下）" "" "Step16"
-        backtesting -> preTradeRisk "⑰ 检查数据、信号日调仓权重、账户、上一轮核对结果（未成交订单已撤、未成交比例）" "" "Step17"
-        preTradeRisk -> execution "⑱ 通过检查的调仓权重" "" "Step18"
-        execution -> preTradeRisk "⑲ 整股订单：检查订单数、金额、换手" "" "Step19"
-        preTradeRisk -> execution "⑳ 通过检查的整股订单：能否提交（enabled、开盘、下单截止前）" "" "Step20"
-        execution -> broker "㉒ 提交订单（--submit；干跑跳过；order_submit.py 经 brokers/）" "TWS API socket（ib_async）" "Step22"
-        live -> records "㉓ 写调仓请求记录 JSON" "" "Step23"
-        # ㉓ as 订单生成与提交 -> 运行记录 is only shown in C2-deployment-ibkr (in code runner.py writes the JSON);
+        qc -> research "③ 策略通用函数 >> 移植到 src/fbs/research/" "" "Step03"
+        qc -> strategy "⑤ 表现好的策略 >> 移植到 strategy/" "" "Step05"
+        qd -> live "⑥ 上线 / 下线指令 >> 策略实盘交易上线 / 下线" "" "Step06"
+        strategy -> live "⑦ 策略配置、取数和算权重的代码 >> 加载并校验这个策略" "" "Step07"
+        sharedData -> etl "⑨ 已有数据、下载记录 >> 看下载记录，识别出本次交易策略缺失的数据" "" "Step09"
+        dp -> etl "⑩ GET 行情与基本面数据 >> 增量下载缺的原始数据 bronze，并通过 ETL 管道生成清洗数据 gold｜按 Ⅰ 只下本策略缺的数据，日内调仓也可以" "HTTPS / REST" "Step10"
+        etl -> sharedData "⑪ 原始数据（bronze）、清洗数据（gold） >> 存进共享数据，供策略读取｜按 Ⅱ-Ⅳ 写进公有 gold，先加写锁，按主键合并、值变了加新版本" "" "Step11"
+        sharedData -> strategy "⑫ 策略数据（价格表） >> 策略包算每日权重的输入｜直接读公有 gold，按股票池和 data_as_of 过滤" "" "Step12"
+        strategy -> live "⑬ 每日权重 >> 交给实盘交易，用来回测和调仓" "" "Step13"
+        broker -> live "⑧ GET 时钟和交易日历 >> 判断今天是不是调仓日，不是就结束 / ⑰ GET 账户、持仓、最新价、可借券 >> 撤单之后的账户快照，交给 Pre-trade 检查账户、交给订单生成算订单 / ㉖.4 GET 账户净值和收盘价 >> 净值追加写进 IBKR 净值账本" "TWS API socket（ib_async）" "Step08"
+        # ⑰ the account snapshot live fetched, handed on to the pre-trade weight check
+        live -> preTradeRisk "⑰ GET 账户、持仓、最新价、可借券 >> 撤单之后的账户快照，交给 Pre-trade 检查账户、交给订单生成算订单｜账户状态" "" "Step17"
+        live -> backtesting "⑭ 历史价格、每日权重 >> 回测（调仓的第一步）" "" "Step14"
+        backtesting -> records "⑮ 回测报告 PDF >> 存进运行记录；回测算不出来就整次停下" "" "Step15"
+        backtesting -> preTradeRisk "⑱ 数据、信号日调仓权重、账户、上一轮核对结果（未成交订单已撤、未成交比例） >> 检查，任何一项不通过就整次停下" "" "Step18"
+        preTradeRisk -> execution "⑲ 通过检查的调仓权重 >> 算整股订单" "" "Step19"
+        execution -> preTradeRisk "⑳ 整股订单 >> 检查订单数、单笔金额、换手不超上限" "" "Step20"
+        preTradeRisk -> execution "㉑ 通过检查的整股订单 >> 判断能否提交（enabled、开盘、下单截止前）" "" "Step21"
+        execution -> broker "㉓ 整股订单 >> 提交订单（--submit；干跑跳过；order_submit.py 经 brokers/）" "TWS API socket（ib_async）" "Step23"
+        live -> records "㉔ 调仓请求记录 JSON >> 存进运行记录，performance 从中找策略上线第一天" "" "Step24"
+        # ㉔ as 订单生成与提交 -> 运行记录 is only shown in C2-deployment-ibkr (in code runner.py writes the JSON);
         # deployment views cannot draw instance -> instance arrows, so it is defined here and excluded from the other views
-        execution -> records "㉓ 写调仓请求记录 JSON" "" "Step23"
-        broker -> postTradeRisk "㉕.1 核对上一轮：GET 上一轮订单最新状态、最新价、账户净值 / ㉕.2 上一轮仍未成交的本策略订单撤单（只撤 client_order_id 前缀是本策略的单，不动人工下的单） / ㉕.3 订单状态追加写进 IBKR 订单账本，账户净值追加写进 IBKR 净值账本" "TWS API socket（ib_async）" "Step25"
-        # ㉖.3 is shown in C2-containers and C2-deployment-ibkr (ledger history reaches post-trade through the live runner);
+        execution -> records "㉔ 调仓请求记录 JSON >> 存进运行记录，performance 从中找策略上线第一天" "" "Step24"
+        broker -> preTradeRisk "⑯.1 GET 上一轮本策略订单的最新状态 >> 核对上一轮：哪些已成交、哪些仍未成交 / ⑯.2 撤单请求 >> 上一轮仍未成交的本策略订单撤单（只撤 client_order_id 前缀是本策略的单，不动人工下的单） / ⑯.3 上一轮订单的最新状态 >> 追加写进 IBKR 订单账本 / ㉖.1 GET 上一轮本策略订单的最新状态 >> 核对上一轮：哪些已成交、哪些仍未成交 / ㉖.2 撤单请求 >> 上一轮仍未成交的本策略订单撤单（只撤 client_order_id 前缀是本策略的单，不动人工下的单） / ㉖.3 上一轮订单的最新状态 >> 追加写进 IBKR 订单账本" "TWS API socket（ib_async）" "Step16"
+        # ㉗.3 is shown in C2-containers and C2-deployment-ibkr (ledger history reaches post-trade through the live runner);
         # deployment views cannot draw instance -> instance arrows, so it is defined here
-        live -> postTradeRisk "㉖.3 上线以来的订单成交、收盘价、每日净值交给 Post-trade 风控" "" "Step26"
-        postTradeRisk -> records "㉗ 写表现评估报告 PDF" "" "Step27"
-        records -> execution "㉑ 下单前去重：读 IBKR 订单账本（本地 JSON，每笔发过的订单一条：client_order_id、股票、方向、股数、成交、状态）+ IBKR 当前订单（IBKR 上还查得到的订单，client_order_id 在 orderRef 字段）；已在其中的 client_order_id 跳过不发" "" "Step21,HeadLabel"
-        records -> live "㉔ 读调仓请求记录 JSON → 找策略上线第一天（最早一次真正下单的 exec_session，实盘和回测的对比从这天开始） / ㉖.1 读 IBKR 订单账本 → 上线以来的订单成交 / ㉖.2 读 IBKR 净值账本 → 上线以来的每日净值" "" "Step26"
-        backtesting -> preTradeRisk "同一套权重调整（计划）" "" "Planned"
-        backtesting -> research "评价指标（计划）" "" "Planned"
+        live -> postTradeRisk "㉗.3 上线以来的订单成交、收盘价、每日净值 >> Post-trade 风控对比实盘与同期回测、核对成交质量" "" "Step27"
+        postTradeRisk -> records "㉘ 表现评估报告 PDF >> 存进运行记录" "" "Step28"
+        records -> execution "㉒ IBKR 订单账本 + IBKR 当前订单 >> 下单前去重：已在其中的 client_order_id 跳过不发" "" "Step22"
+        records -> live "㉕ 调仓请求记录 JSON >> 找策略上线第一天（最早一次真正下单的 exec_session，实盘和回测的对比从这天开始） / ㉗.1 IBKR 订单账本 >> 得到上线以来的订单成交 / ㉗.2 IBKR 净值账本 >> 得到上线以来的每日净值" "" "Step27"
+        backtesting -> preTradeRisk "权重调整规则 >> 回测和 Pre-trade 用同一套" "" "Aside"
+        research -> backtesting "评价指标 >> 回测复用研究的评价指标" "" "Aside"
 
         # ------------------------------------------------- C3 relationships
         # Same data flow, step numbers, step text and colours (Step tags) as C1 / C2, one level down:
         # "<C2 step text>｜<what happens inside>". Unnumbered arrows are flows inside a container (A, B, ... in the key).
 
-        # strategy package: ⑧ load, ⑨-⑫ data, ⑬ weights
-        loader -> config "⑧ 启动策略包｜读取并校验策略配置" "" "Step08"
-        loader -> dataPy "⑧ 启动策略包｜导入取数代码" "" "Step08"
-        loader -> weightsPy "⑧ 启动策略包｜导入算权重代码" "" "Step08"
-        dataPy -> config "读资产集和数据字段"
-        weightsPy -> config "读策略参数"
-        dataPy -> download "⑨ 数据缺失：调用数据ETL增量更新策略数据｜下载缺的原始数据，读回已下载的文件" "" "Step09"
-        dataPy -> clean "价格表改成标准字段名"
-        dataPy -> layout "找原始数据文件的位置"
-        download -> strategyData "⑪ 读取、清洗、写入策略数据｜原始数据写进 data/bronze/，附下载记录" "" "Step11"
-        dataPy -> strategyData "⑪ 读取、清洗、写入策略数据｜调仓时由策略包自己把原始数据整理成价格表，写进 data/gold/" "" "Step11"
-        strategyData -> dataPy "⑫ 读取策略数据｜读 data/ 下的价格表" "" "Step12"
-        dataPy -> weightsPy "价格表"
-        weightsPy -> runner "⑬ 返回每日权重" "" "Step13"
+        # strategy package: ⑦ load, ⑨-⑫ data, ⑬ weights
+        config -> loader "⑦ 策略配置、取数和算权重的代码 >> 加载并校验这个策略｜读取并校验策略配置" "" "Step07"
+        dataPy -> loader "⑦ 策略配置、取数和算权重的代码 >> 加载并校验这个策略｜导入取数代码" "" "Step07"
+        weightsPy -> loader "⑦ 策略配置、取数和算权重的代码 >> 加载并校验这个策略｜导入算权重代码" "" "Step07"
+        config -> dataPy "资产集、数据字段 >> 决定取哪些数据"
+        config -> weightsPy "策略参数 >> 算每日权重"
+        # the strategy package asks the ETL for its data; drawn in the C3 views only
+        dataPy -> download "本策略要用的数据（资产集、数据字段） >> 调用数据ETL 取数"
+        sharedData -> download "⑨ 已有数据、下载记录 >> 看下载记录，识别出本次交易策略缺失的数据｜读回下载记录" "" "Step09"
+        layout -> dataPy "公有 gold 的文件位置 >> 找到要读的文件"
+        download -> sharedData "⑪ 原始数据（bronze）、清洗数据（gold） >> 存进共享数据，供策略读取｜原始数据写进 providers/{provider}/bronze/，附下载记录" "" "Step11"
+        sharedData -> dataPy "⑫ 策略数据（价格表） >> 策略包算每日权重的输入｜直接读公有 gold，按股票池和 data_as_of 过滤，不落盘" "" "Step12"
+        dataPy -> weightsPy "价格表 >> 算每日权重"
+        weightsPy -> runner "⑬ 每日权重 >> 交给实盘交易，用来回测和调仓" "" "Step13"
 
         # etl: ⑩ download, then clean (data flow: bronze -> clean -> gold)
-        dp -> download "⑩ GET 行情与基本面数据｜按表和过滤条件下载" "HTTPS / REST" "Step10"
-        download -> clean "原始数据（bronze）"
-        clean -> strategyData "⑪ 读取、清洗、写入策略数据｜清洗数据写进 data/gold/（现在要单独运行，调仓时不调用）" "" "Step11"
-        clean -> layout "清洗数据的存放位置"
+        dp -> download "⑩ GET 行情与基本面数据 >> 增量下载缺的原始数据 bronze，并通过 ETL 管道生成清洗数据 gold｜按表和过滤条件下载" "HTTPS / REST" "Step10"
+        download -> clean "Ⅲ 原始数据（bronze） >> 标准化：按字段映射改列名、时间换 UTC、代码换 instrument_id（silver，不落盘）｜读回原始数据（bronze）" "" "StepR3"
+        clean -> sharedData "⑪ 原始数据（bronze）、清洗数据（gold） >> 存进共享数据，供策略读取｜先加写锁，按主键合并写进公有 gold，值变了加新版本" "" "Step11"
+        layout -> clean "清洗数据的存放位置 >> 决定写到哪里"
 
-        # live: ⑦ command, ⑧ load, ⑭ / ㉕ broker data, ⑮ start the backtest, ㉓ / ㉔ run records, ㉕.3 / ㉖ IBKR ledgers
+        # live: ⑥ command, ⑦ load, ⑧ / ⑯ / ⑰ / ㉖ broker data, ⑭ start the backtest, ㉔ / ㉕ run records, ⑯.3 / ㉖ / ㉗ IBKR ledgers
         # (the two ledgers in records/ are read and written by the broker adapter)
-        qd -> cli "⑦ 策略实盘交易上线 / 下线｜启用 / 停用定时任务，它按时运行 performance、rebalance 命令" "" "Step07"
-        cli -> runner "⑦ 策略实盘交易上线 / 下线｜命令交给对应的运行流程" "" "Step07"
-        runner -> loader "⑧ 启动策略包｜加载这个策略" "" "Step08"
-        broker -> brokerPy "⑭ GET 账户、持仓、最新价、可借券、时钟和交易日历｜经 IB Gateway / ㉕.1 核对上一轮：GET 上一轮订单最新状态、最新价、账户净值 / ㉕.2 上一轮仍未成交的本策略订单撤单（只撤 client_order_id 前缀是本策略的单，不动人工下的单）" "TWS API socket（ib_async）" "Step14"
-        brokerPy -> runner "⑭ GET 账户、持仓、最新价、可借券、时钟和交易日历｜时钟和交易日历 → 信号日和执行日 / ㉕.1 核对上一轮：GET 上一轮订单最新状态、最新价、账户净值｜上一轮订单、收盘价、净值历史" "" "Step14"
-        brokerPy -> records "㉕.3 订单状态追加写进 IBKR 订单账本，账户净值追加写进 IBKR 净值账本" "" "Step25"
-        records -> brokerPy "㉖.1 读 IBKR 订单账本 → 上线以来的订单成交 / ㉖.2 读 IBKR 净值账本 → 上线以来的每日净值" "" "Step26"
-        runner -> rebalanceSessions "今天不是调仓日就结束"
-        runner -> engine "⑮ 回测：历史价格与每日权重（调仓的第一步）" "" "Step15"
-        runner -> records "㉓ 写调仓请求记录 JSON｜每次调仓请求一个文件" "" "Step23"
-        records -> runner "㉔ 读调仓请求记录 JSON → 找策略上线第一天（最早一次真正下单的 exec_session，实盘和回测的对比从这天开始）" "" "Step24"
-        brokerPy -> broker "㉒ 提交订单（--submit；干跑跳过；order_submit.py 经 brokers/）｜先写进 IBKR 订单账本再发" "TWS API socket（ib_async）" "Step22"
+        qd -> cli "⑥ 上线 / 下线指令 >> 策略实盘交易上线 / 下线｜启用 / 停用定时任务：rebalance 由 EventBridge 按调仓频率定时触发，performance 每个交易日收盘后运行" "" "Step06"
+        cli -> runner "⑥ 上线 / 下线指令 >> 策略实盘交易上线 / 下线｜命令交给对应的运行流程" "" "Step06"
+        runner -> loader "⑦ 策略配置、取数和算权重的代码 >> 加载并校验这个策略｜加载这个策略" "" "Step07"
+        broker -> brokerPy "⑧ GET 时钟和交易日历 >> 判断今天是不是调仓日，不是就结束｜经 IB Gateway / ⑯.1 GET 上一轮本策略订单的最新状态 >> 核对上一轮：哪些已成交、哪些仍未成交 / ⑯.2 撤单请求 >> 上一轮仍未成交的本策略订单撤单（只撤 client_order_id 前缀是本策略的单，不动人工下的单） / ⑰ GET 账户、持仓、最新价、可借券 >> 撤单之后的账户快照，交给 Pre-trade 检查账户、交给订单生成算订单 / ㉖.1 GET 上一轮本策略订单的最新状态 >> 核对上一轮：哪些已成交、哪些仍未成交 / ㉖.2 撤单请求 >> 上一轮仍未成交的本策略订单撤单（只撤 client_order_id 前缀是本策略的单，不动人工下的单） / ㉖.4 GET 账户净值和收盘价 >> 净值追加写进 IBKR 净值账本" "TWS API socket（ib_async）" "Step08"
+        brokerPy -> runner "⑧ GET 时钟和交易日历 >> 判断今天是不是调仓日，不是就结束｜时钟和交易日历 → 信号日和执行日" "" "Step08"
+        brokerPy -> records "⑯.3 上一轮订单的最新状态 >> 追加写进 IBKR 订单账本 / ㉖.3 上一轮订单的最新状态 >> 追加写进 IBKR 订单账本 / ㉖.4 GET 账户净值和收盘价 >> 净值追加写进 IBKR 净值账本" "" "Step16"
+        records -> brokerPy "㉗.1 IBKR 订单账本 >> 得到上线以来的订单成交 / ㉗.2 IBKR 净值账本 >> 得到上线以来的每日净值" "" "Step27"
+        rebalanceSessions -> runner "调仓日历 >> 今天不是调仓日就结束"
+        runner -> engine "⑭ 历史价格、每日权重 >> 回测（调仓的第一步）" "" "Step14"
+        runner -> records "㉔ 调仓请求记录 JSON >> 存进运行记录，performance 从中找策略上线第一天｜每次调仓请求一个文件" "" "Step24"
+        records -> runner "㉕ 调仓请求记录 JSON >> 找策略上线第一天（最早一次真正下单的 exec_session，实盘和回测的对比从这天开始）" "" "Step25"
+        brokerPy -> broker "㉓ 整股订单 >> 提交订单（--submit；干跑跳过；order_submit.py 经 brokers/）｜先写进 IBKR 订单账本再发" "TWS API socket（ib_async）" "Step23"
 
-        # backtesting: ⑯ report, ⑰ gate passed
-        engine -> backtestReport "回测收益 → 分段算指标、画图"
-        backtestReport -> records "⑯ 写回测报告 PDF（回测算不出来就整次停下）｜回测曲线、回撤、IS / OOS 指标" "" "Step16"
-        engine -> weightCheck "⑰ 检查数据、信号日调仓权重、账户、上一轮核对结果（未成交订单已撤、未成交比例）" "" "Step17"
-        engine -> rebalanceSessions "按同一个调仓日历决定哪天换仓"
-        engine -> drawdown "逐日降仓（计划）" "" "Planned"
+        # backtesting: ⑮ report, ⑱ gate passed
+        engine -> backtestReport "回测收益 >> 分段算指标、画图"
+        backtestReport -> records "⑮ 回测报告 PDF >> 存进运行记录；回测算不出来就整次停下｜回测曲线、回撤、IS / OOS 指标" "" "Step15"
+        engine -> weightCheck "⑱ 数据、信号日调仓权重、账户、上一轮核对结果（未成交订单已撤、未成交比例） >> 检查，任何一项不通过就整次停下" "" "Step18"
+        rebalanceSessions -> engine "调仓日历 >> 按同一个调仓日历决定哪天换仓"
+        engine -> drawdown "每日净值 >> 逐日降仓" "" "Aside"
 
-        # pre-trade: ⑰ data / weights / account, ⑱ approved weights, ⑲ orders back for the order check, ⑳ approved orders
-        brokerPy -> weightCheck "⑭ GET 账户、持仓、最新价、可借券、时钟和交易日历｜账户状态" "" "Step14"
-        weightCheck -> orderPlan "⑱ 通过检查的调仓权重" "" "Step18"
-        orderPlan -> orderCheck "⑲ 整股订单：检查订单数、金额、换手" "" "Step19"
-        orderCheck -> orderSubmit "⑳ 通过检查的整股订单：能否提交（enabled、开盘、下单截止前）" "" "Step20"
+        # pre-trade: ⑱ data / weights / account, ⑲ approved weights, ⑳ orders back for the order check, ㉑ approved orders
+        brokerPy -> weightCheck "⑰ GET 账户、持仓、最新价、可借券 >> 撤单之后的账户快照，交给 Pre-trade 检查账户、交给订单生成算订单｜账户状态" "" "Step17"
+        weightCheck -> orderPlan "⑲ 通过检查的调仓权重 >> 算整股订单" "" "Step19"
+        orderPlan -> orderCheck "⑳ 整股订单 >> 检查订单数、单笔金额、换手不超上限" "" "Step20"
+        orderCheck -> orderSubmit "㉑ 通过检查的整股订单 >> 判断能否提交（enabled、开盘、下单截止前）" "" "Step21"
 
-        # execution: ⑭ broker data, ㉑ already-sent ids in, ㉒ orders out
-        brokerPy -> orderPlan "⑭ GET 账户、持仓、最新价、可借券、时钟和交易日历｜可交易、可做空、持仓、最新价、购买力" "" "Step14"
-        records -> orderSubmit "㉑ 下单前去重：读 IBKR 订单账本（本地 JSON，每笔发过的订单一条：client_order_id、股票、方向、股数、成交、状态）+ IBKR 当前订单（IBKR 上还查得到的订单，client_order_id 在 orderRef 字段）；已在其中的 client_order_id 跳过不发" "" "Step21"
-        orderSubmit -> brokerPy "㉒ 提交订单（--submit；干跑跳过；order_submit.py 经 brokers/）｜逐笔提交" "" "Step22"
-        orderPlan -> costEstimate "成本估算（计划）" "" "Planned"
+        # execution: ⑰ broker data, ㉒ already-sent ids in, ㉓ orders out
+        brokerPy -> orderPlan "⑰ GET 账户、持仓、最新价、可借券 >> 撤单之后的账户快照，交给 Pre-trade 检查账户、交给订单生成算订单｜可交易、可做空、持仓、最新价、购买力" "" "Step17"
+        records -> orderSubmit "㉒ IBKR 订单账本 + IBKR 当前订单 >> 下单前去重：已在其中的 client_order_id 跳过不发" "" "Step22"
+        orderSubmit -> brokerPy "㉓ 整股订单 >> 提交订单（--submit；干跑跳过；order_submit.py 经 brokers/）｜逐笔提交" "" "Step23"
+        orderPlan -> costEstimate "整股订单 >> 下单前估算成本" "" "Aside"
 
-        # post-trade (performance, run first in every round): ㉖.3 in from the live runner, ㉗ live report out
-        runner -> fills "㉖.3 上线以来的订单成交、收盘价、每日净值交给 Post-trade 风控｜订单和收盘价 → 成交核对" "" "Step26"
-        runner -> liveReport "㉖.3 上线以来的订单成交、收盘价、每日净值交给 Post-trade 风控｜每日净值和同期回测收益 → 表现评估报告" "" "Step26"
-        fills -> liveReport "每笔成交和滑点"
-        liveReport -> backtestReport "复用绩效指标和 PDF 表格样式"
-        liveReport -> records "㉗ 写表现评估报告 PDF" "" "Step27"
+        # post-trade (performance, every trading day after the close): ㉗.3 in from the live runner, ㉘ live report out
+        runner -> fills "㉗.3 上线以来的订单成交、收盘价、每日净值 >> Post-trade 风控对比实盘与同期回测、核对成交质量｜订单和收盘价 → 成交核对" "" "Step27"
+        runner -> liveReport "㉗.3 上线以来的订单成交、收盘价、每日净值 >> Post-trade 风控对比实盘与同期回测、核对成交质量｜每日净值和同期回测收益 → 表现评估报告" "" "Step27"
+        fills -> liveReport "每笔成交和滑点 >> 写进表现评估报告"
+        backtestReport -> liveReport "绩效指标、PDF 表格样式 >> 表现评估报告复用"
+        liveReport -> records "㉘ 表现评估报告 PDF >> 存进运行记录" "" "Step28"
 
-        # research: ② port from QuantConnect; operators build factors, sample returns are the labels, eval scores them
-        qc -> factorOps "② 从 QuantConnect 移植策略通用函数到 src/fbs/research/｜构造因子的算子" "" "Step02"
-        qc -> sampleReturns "② 从 QuantConnect 移植策略通用函数到 src/fbs/research/｜前向收益" "" "Step02"
-        qc -> factorEval "② 从 QuantConnect 移植策略通用函数到 src/fbs/research/｜因子评价指标" "" "Step02"
-        factorOps -> factorEval "因子值"
-        sampleReturns -> factorEval "前向收益（标签）"
-        qr -> factorCombo "combination_factor：组合因子（计划）" "Python" "Planned"
+        # research: ③ port from QuantConnect; operators build factors, sample returns are the labels, eval scores them
+        qc -> factorOps "③ 策略通用函数 >> 移植到 src/fbs/research/｜构造因子的算子" "" "Step03"
+        qc -> sampleReturns "③ 策略通用函数 >> 移植到 src/fbs/research/｜前向收益" "" "Step03"
+        qc -> factorEval "③ 策略通用函数 >> 移植到 src/fbs/research/｜因子评价指标" "" "Step03"
+        factorOps -> factorEval "因子值 >> 评价因子"
+        sampleReturns -> factorEval "前向收益（标签） >> 评价因子"
+        qr -> factorCombo "多个因子 >> combination_factor 组合成一个信号" "Python" "Aside"
 
 
-        # ------------------------------------------- deployment (AWS, paper.broker: alpaca)
-        # Alpaca = REST + API key: one short-lived task, nothing else runs between trading days.
-        deploymentEnvironment "AWS-Alpaca" {
-            deploymentNode "Amazon Web Services" "" "AWS" {
-                alpacaScheduler = infrastructureNode "EventBridge Scheduler" "请求 1：调仓请求（rebalance）\n每个交易日可以多次\n\n请求 2：表现评估请求（performance）\n每个交易日一次，收盘后" "Amazon EventBridge"
-                alpacaSecrets = infrastructureNode "Secrets Manager" "Alpaca 和 Nasdaq 的密钥" "AWS Secrets Manager"
+        # ------------------------------------------------- data platform steps Ⅰ-Ⅳ、Ⅵ-Ⅸ (added 2026-12-05)
+        # Written after every other relationship so the existing ones keep their numbers (C1 stays byte-identical).
+        # Ⅰ-Ⅳ、Ⅵ-Ⅸ are the data platform's own numbering (docs/D4_architecture/common/steps.iuml), next to ①-㉘.
+        # DataPlatform = Ⅰ-Ⅳ in data_update: run by fbs-live before ⑫ (incremental, ⑨-⑪) and by the nightly fbs-data-update task (full reconcile);
+        # the deployment view draws ⑨-⑪ on fbs-live and Ⅰ-Ⅳ on the fbs-data-update task instead.
+        dp -> etl "Ⅰ 原始数据（bronze）、下载记录 >> 采集：按表增量下载，原样保存｜fbs-live 调仓前增量；fbs-data-update 每日休市后全量对账" "HTTPS / REST" "StepR1,DataPlatform"
+        etl -> sharedData "Ⅰ 原始数据（bronze）、下载记录 >> 采集：按表增量下载，原样保存｜写进 providers/{provider}/bronze/ / Ⅱ 证券代码表（ticker 列表） >> 建证券主表 / Ⅳ 公有 gold >> 按主键合并，值变了加新版本" "" "StepR4,DataPlatform"
+        sharedData -> qr "Ⅸ gold、bronze >> 取到本机研究、排查" "" "StepR9"
+        sharedData -> qd "Ⅸ gold、bronze >> 取到本机研究、排查" "" "StepR9"
+        # C3: etl
+        dp -> download "Ⅰ 原始数据（bronze）、下载记录 >> 采集：按表增量下载，原样保存｜按表的 date_filter 增量，证券代码表全量" "HTTPS / REST" "StepR1,DataPlatform"
+        download -> sharedData "Ⅰ 原始数据（bronze）、下载记录 >> 采集：按表增量下载，原样保存｜写进 providers/{provider}/bronze/，附下载记录" "" "StepR1,DataPlatform"
+        clean -> sharedData "Ⅱ 证券代码表（ticker 列表） >> 建证券主表｜证券代码表 → gold/instrument、gold/instrument_identifier / Ⅳ 公有 gold >> 按主键合并，值变了加新版本｜只重写有变化的年分区" "" "StepR4,DataPlatform"
+        # C3: strategy package
+        config -> dataPy "Ⅶ 股票池有效期 >> 按日期选出当时的股票池｜universe 每个成员带 valid_from / valid_to，按日期换成 instrument_id" "" "StepR7"
 
-                deploymentNode "ECS task: fbs-live" "唯一的 Docker 容器（共 1 个）：1 个 task definition、1 个容器、无 sidecar，镜像 fbs；EventBridge 的每个请求启动一次（同一 task definition，每次独立运行、互不重叠）。开始时从 S3 下载数据，结束时（失败也一样）上传数据和运行记录，然后磁盘清空。下面 7 个方框是同一个 Python 进程里的包，不是 7 个容器" "Fargate, 1 container, image: fbs" {
-                    instances 1
-                    alpacaLive = containerInstance live
-                    containerInstance strategy
-                    containerInstance etl
-                    containerInstance preTradeRisk
-                    containerInstance postTradeRisk
-                    containerInstance execution
-                    containerInstance backtesting
-                }
-
-                deploymentNode "Amazon S3" "策略数据和运行记录的长期副本；订单去重和净值历史都在 Alpaca 服务器上，不靠这里" "Amazon S3" {
-                    containerInstance strategyData
-                    containerInstance records
-                }
-            }
-            deploymentNode "Alpaca" "" "外部服务" {
-                softwareSystemInstance broker
-            }
-            deploymentNode "Nasdaq Data Link" "" "外部服务" {
-                softwareSystemInstance dp
-            }
-
-            alpacaScheduler -> alpacaLive "调仓请求（rebalance）：python -m fbs.live rebalance {name} --submit。每个交易日可以发多次（例如失败后重试），但同一天只下一次单：已发过的 client_order_id 在 ㉑ 跳过；必须在当天下单截止时间之前" "" "RunRebalance"
-            alpacaScheduler -> alpacaLive "表现评估请求（performance）：python -m fbs.live performance {name}。每个交易日一次，放在收盘之后：要用收盘价、订单成交和当天净值" "" "RunPerformance"
-            alpacaSecrets -> alpacaLive "注入环境变量 ALPACA_*、NASDAQ_DATA_LINK_API_KEY" "" "Infra"
-        }
+        # ------------------------------------------------- previous-round order check ⑯ / ㉖ (added 2026-12-08)
+        # Rebalance runs it after the backtest, performance at its start; same component, same ledger
+        brokerPy -> prevOrders "⑯.1 GET 上一轮本策略订单的最新状态 >> 核对上一轮：哪些已成交、哪些仍未成交 / ㉖.1 GET 上一轮本策略订单的最新状态 >> 核对上一轮：哪些已成交、哪些仍未成交" "" "Step16"
+        prevOrders -> brokerPy "⑯.2 撤单请求 >> 上一轮仍未成交的本策略订单撤单（只撤 client_order_id 前缀是本策略的单，不动人工下的单） / ⑯.3 上一轮订单的最新状态 >> 追加写进 IBKR 订单账本 / ㉖.2 撤单请求 >> 上一轮仍未成交的本策略订单撤单（只撤 client_order_id 前缀是本策略的单，不动人工下的单） / ㉖.3 上一轮订单的最新状态 >> 追加写进 IBKR 订单账本" "" "Step16"
+        prevOrders -> weightCheck "⑱ 数据、信号日调仓权重、账户、上一轮核对结果（未成交订单已撤、未成交比例） >> 检查，任何一项不通过就整次停下｜上一轮核对结果" "" "Step18"
 
         # --------------------------------------------- deployment (AWS, paper.broker: ibkr)
         # IBKR = TWS API socket to a logged-in IB Gateway: the Gateway is a second, always-on service,
         # and the order / equity ledgers in records/ must round-trip through S3 on every run.
         deploymentEnvironment "AWS-IBKR" {
-            deploymentNode "Amazon Web Services" "" "AWS" {
-                ibkrScheduler = infrastructureNode "EventBridge Scheduler" "（1）策略上线\nQuant Developer 启用 EventBridge，\n不同的策略按不同频率定时调度；\n每次触发先提交 performance 请求，\n再提交 rebalance 请求\n----\n（2）策略下线\n1：Quant Developer 停用 EventBridge\n2：Quant Developer 停掉 ECS live task\n3：Trader 在 TWS 撤单、平仓" "Amazon EventBridge"
-                ibkrSecrets = infrastructureNode "Secrets Manager" "1：IBKR API 用户名、密码（Gateway 登录）\n2：IBKR 账户 ID、Gateway 地址\n3：Nasdaq Data Link API key" "AWS Secrets Manager"
+            # Two groups so the nightly 数据ETL copy does not inherit the rebalance arrows (⑨-⑪) of the fbs-live one
+            ibkrLiveGroup = deploymentGroup "live"
+            ibkrDataGroup = deploymentGroup "data-update"
 
-                deploymentNode "ECS task: fbs-live" "Docker 容器 1/2，临时任务：1 个 task definition、1 个容器、无 sidecar，镜像 fbs；EventBridge 的每个请求启动一次（同一 task definition，每次独立运行、互不重叠）。开始时从 S3 下载 strategy/{name}/（data/ 和 records/，含 IBKR 两个账本），结束时（失败也一样）全部上传，然后磁盘清空。下面 7 个方框是同一个 Python 进程里的包，不是 7 个容器" "Fargate, 1 container, image: fbs" {
+            deploymentNode "Amazon Web Services" "" "AWS" {
+                ibkrScheduler = infrastructureNode "EventBridge Scheduler" "（1）策略上线\nQuant Developer 启用 EventBridge，\n每个策略两条规则：\nrebalance 按调仓频率定时触发；\nperformance 每个交易日，收盘后\n----\n（2）策略下线\n1：Quant Developer 停用 EventBridge\n2：Quant Developer 停掉 ECS live task\n3：Trader 在 TWS 撤单、平仓" "Amazon EventBridge"
+                ibkrSecrets = infrastructureNode "Secrets Manager" "1：IBKR API 用户名、密码\n2：IBKR 账户 ID、Gateway 地址\n3：Oxford Street Data Provider API key" "AWS Secrets Manager"
+
+                ibkrLiveTask = deploymentNode "ECS task: fbs-live" "Docker 容器 1/2，临时任务：1 个 task definition、1 个容器、无 sidecar，镜像 fbs；EventBridge 的每个请求启动一次（同一 task definition，每次独立运行、互不重叠）。开始时建 _meta/lock，从 S3 取回 strategy/{name}/（records/，含 IBKR 两个账本），行情数据直接读写公有 gold；结束时（失败也一样）全部上传、删除 _meta/lock，然后磁盘清空。下面 7 个方框是同一个 Python 进程里的包，不是 7 个容器" "Fargate, 1 container, image: fbs" {
                     instances 1
-                    ibkrLive = containerInstance live
-                    containerInstance strategy
-                    containerInstance etl
-                    containerInstance preTradeRisk
-                    containerInstance postTradeRisk
-                    ibkrExecution = containerInstance execution
-                    containerInstance backtesting
+                    ibkrLive = containerInstance live ibkrLiveGroup
+                    containerInstance strategy ibkrLiveGroup
+                    containerInstance etl ibkrLiveGroup
+                    containerInstance preTradeRisk ibkrLiveGroup
+                    containerInstance postTradeRisk ibkrLiveGroup
+                    ibkrExecution = containerInstance execution ibkrLiveGroup
+                    containerInstance backtesting ibkrLiveGroup
                 }
 
                 deploymentNode "ECS service: ib-gateway" "Docker 容器 2/2，常驻服务：1 个 task definition、1 个容器，desired count = 1（同一 IBKR 账号同时只能有一个会话），一直保持登录；每天自动重启，时间设在收盘后、远离调仓请求" "Fargate, 1 container, IB Gateway" {
@@ -319,35 +321,55 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
                     gateway = infrastructureNode "IB Gateway" "1：IB Gateway：IBKR 的无界面登录程序\n2：IBC：自动填用户名、密码\n3：Xvfb：虚拟显示\n只接受 VPC 内网的 API 连接" "IB Gateway, IBC"
                 }
 
-                deploymentNode "Amazon S3" "策略数据和运行记录的长期副本；ibkr-orders.json（订单去重）和 ibkr-equity.csv（每日净值）只存在这里，丢了就会重复下单 / 缺净值" "Amazon S3" {
-                    containerInstance strategyData
-                    containerInstance records
+                ibkrS3 = deploymentNode "Amazon S3" "运行记录和共享数据的长期副本；ibkr-orders.json（订单去重）和 ibkr-equity.csv（每日净值）只存在这里，丢了就会重复下单 / 缺净值" "Amazon S3" {
+                    containerInstance records ibkrLiveGroup
+                    ibkrShared = containerInstance sharedData ibkrLiveGroup
+                }
+
+                # The nightly full reconcile (Ⅰ → Ⅱ → Ⅲ → Ⅳ), one task per data provider: same image and 数据ETL code as fbs-live, another command;
+                # fbs-live runs the same steps incrementally before ⑫ (⑨-⑪)
+                ibkrDataTask = deploymentNode "ECS task: fbs-data-update" "镜像 fbs（和 fbs-live 同一个），启动命令 data_update_{provider}；每个数据供应商一条 EventBridge 规则，每日休市后启动一次，全量对账：补上供应商的修订和补发，全量重建证券主表；fbs-live 调仓前只做增量；两边写公有 gold 共用一个写锁；失败整体重跑（每一步幂等）。task definition、CPU / 内存、具体时间：未定义" "Fargate, 1 container, image: fbs｜每日休市执行" {
+                    dataUpdate = containerInstance etl ibkrDataGroup
                 }
             }
             deploymentNode "Interactive Brokers" "" "外部服务" {
                 ibkrServers = infrastructureNode "IBKR 交易服务器" "账户、持仓、行情、订单\n真钱账户每周要在 IBKR Mobile 批准一次登录（2FA）\nGateway 用 API 用户名登录；交易、只读用户名在 TWS 同时登录，不会挤掉 Gateway" "IBKR"
             }
-            deploymentNode "Nasdaq Data Link" "" "外部服务" {
-                softwareSystemInstance dp
+            # Drawn without its node box: the data provider API is one box on its own (compact-labels.py, "Unwrapped")
+            ibkrDpNode = deploymentNode "Oxford Street Data Provider API" "" "外部服务" "Unwrapped" {
+                ibkrDp = softwareSystemInstance dp ibkrLiveGroup
             }
 
-            ibkrScheduler -> ibkrLive "启动一轮实盘交易\n第一步：performance 表现评估请求（㉔-㉗）\n第二步：rebalance 调仓请求（⑧-㉓）" "" "RunRebalance"
-            ibkrSecrets -> ibkrLive "注入环境变量 IBKR_*_ACCOUNT_ID / _HOST / _PORT、NASDAQ_DATA_LINK_API_KEY" "" "Infra"
-            ibkrSecrets -> gateway "注入 IBKR 用户名、密码（IBC 自动登录）" "" "Infra"
-            # one undirected line: ⑭ / ㉕ flow Gateway -> fbs through brokers/ in the live runner
-            ibkrExecution -> gateway "㉒ 提交订单（--submit；干跑跳过；order_submit.py 经 brokers/）" "TWS API socket（VPC 内网，ib_async）" "Step22"
-            ibkrLive -> gateway "⑭ GET 账户、持仓、最新价、可借券、时钟和交易日历 / ㉕.1 核对上一轮：GET 上一轮订单最新状态、最新价、账户净值 / ㉕.2 上一轮仍未成交的本策略订单撤单（只撤 client_order_id 前缀是本策略的单，不动人工下的单） / ㉕.3 订单状态追加写进 IBKR 订单账本，账户净值追加写进 IBKR 净值账本" "TWS API socket（VPC 内网，ib_async）" "Step14,Undirected"
-            gateway -> ibkrServers "登录；转发请求和订单，取回账户、行情、成交" "IBKR 专有协议，出站 TLS" "Infra,Undirected"
+            # Data platform steps on the deployment: Ⅰ-Ⅳ in the data update task, Ⅵ / Ⅷ around every fbs-live run
+            # Ⅰ-Ⅳ run between the node boxes: instances in different deployment groups cannot be linked directly
+            ibkrScheduler -> ibkrDataTask "启动请求 >> 每个数据供应商一条规则，每日休市后启动全量对账" "" "Infra"
+            ibkrSecrets -> ibkrDataTask "Oxford Street Data Provider API key >> 每个数据供应商一个 key，按 provider.yaml 的 api_key_env 作为同名环境变量注入数据更新任务" "" "Infra"
+            ibkrDpNode -> ibkrDataTask "Ⅰ 原始数据（bronze）、下载记录 >> 采集：按表增量下载，原样保存｜每个供应商，每日休市后全量对账" "HTTPS / REST" "StepR1"
+            ibkrDataTask -> ibkrS3 "Ⅰ 原始数据（bronze）、下载记录 >> 采集：按表增量下载，原样保存｜写进 providers/{provider}/bronze/ / Ⅱ 证券代码表（ticker 列表） >> 建证券主表 / Ⅳ 公有 gold >> 按主键合并，值变了加新版本 / Ⅷ 本策略的文件、运行审计 >> 任务结束时保存｜写 providers/{provider}/_meta/audit/" "" "StepR4"
+            ibkrS3 -> ibkrLiveTask "Ⅵ 本策略上次保存的文件 >> 任务开始时取回｜建 _meta/lock，取回 strategy/{name}/（records/、账本）" "" "StepR6"
+            ibkrLiveTask -> ibkrS3 "Ⅷ 本策略的文件、运行审计 >> 任务结束时保存｜保存 strategy/{name}/（成功和失败都保存），写 strategy/{name}/_meta/audit/，删除 _meta/lock" "" "StepR8"
+
+            ibkrScheduler -> ibkrLive "调仓请求 rebalance（⑦-㉔） >> EventBridge 按调仓频率定时触发" "" "RunRebalance"
+            ibkrScheduler -> ibkrLive "表现评估请求 performance（㉕-㉘） >> 每个交易日收盘后启动" "" "RunPerformance"
+            ibkrSecrets -> ibkrLive "环境变量 IBKR_*_ACCOUNT_ID / _HOST / _PORT、Oxford Street Data Provider API key >> 注入 fbs-live 任务；数据供应商的 key 按 provider.yaml 的 api_key_env 作为同名环境变量注入，⑩ 增量下载时用" "" "Infra"
+            ibkrSecrets -> gateway "IBKR 用户名、密码 >> 注入 ib-gateway，IBC 自动登录" "" "Infra"
+            # one undirected line: ⑧ / ⑯ / ⑰ / ㉖ flow Gateway -> fbs through brokers/ in the live runner
+            ibkrExecution -> gateway "㉓ 整股订单 >> 提交订单（--submit；干跑跳过；order_submit.py 经 brokers/）" "TWS API socket（VPC 内网，ib_async）" "Step23"
+            ibkrLive -> gateway "⑧ GET 时钟和交易日历 >> 判断今天是不是调仓日，不是就结束 / ⑯.1 GET 上一轮本策略订单的最新状态 >> 核对上一轮：哪些已成交、哪些仍未成交 / ⑯.2 撤单请求 >> 上一轮仍未成交的本策略订单撤单（只撤 client_order_id 前缀是本策略的单，不动人工下的单） / ⑰ GET 账户、持仓、最新价、可借券 >> 撤单之后的账户快照，交给 Pre-trade 检查账户、交给订单生成算订单 / ㉖.1 GET 上一轮本策略订单的最新状态 >> 核对上一轮：哪些已成交、哪些仍未成交 / ㉖.2 撤单请求 >> 上一轮仍未成交的本策略订单撤单（只撤 client_order_id 前缀是本策略的单，不动人工下的单） / ㉖.4 GET 账户净值和收盘价 >> 净值追加写进 IBKR 净值账本" "TWS API socket（VPC 内网，ib_async）" "Step08,Undirected"
+            gateway -> ibkrServers "登录信息、请求、订单 >> 登录 IBKR，转发请求和订单，取回账户、行情、成交" "IBKR 专有协议，出站 TLS" "Infra,Undirected"
         }
     }
 
     views {
 
-        systemContext fbs "C1-context" "C1 系统上下文｜{steps}｜⑧-⑨、⑪-⑬、⑮-㉑、㉓-㉔、㉖-㉗ 在系统内部，见 C2-containers" {
+        systemContext fbs "C1-context" "C1 系统上下文｜{steps}｜⑦、⑨、⑪-⑮、⑱-㉒、㉔-㉕、㉗-㉘ 在系统内部，见 C2-containers" {
             include *
-            include qcData qcDp
+            include qcDp
             include owner trader masterUser apiUser tradingUser readUser
-            exclude "relationship.tag==Planned"
+            exclude "relationship.tag==Aside"
+            # Ⅸ (共享数据 -> Quant Researcher / Developer) would add an implied arrow; C1 does not draw it
+            exclude "fbs -> qr"
+            exclude "fbs -> qd"
             autoLayout lr
             properties {
                 # path is relative to build/diagrams/, where the .puml files are rendered
@@ -355,57 +377,71 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
             }
         }
 
-        container fbs "C2-containers" "C2 容器｜{steps}｜箭头 = 数据流向，编号 = 先后顺序；每个容器的内部见 C3-*" {
+        container fbs "C2-containers" "C2 容器｜{steps}｜箭头起点 = 数据源，终点 = 代码位置（写进存储、提交给外部系统时代码在起点），编号 = 先后顺序；每个容器的内部见 C3-*" {
             include *
+            exclude "preTradeRisk -> live"
             exclude "execution -> records"
-            exclude "relationship.tag==Planned"
+            exclude "relationship.tag==Aside"
             # implied by component-level calls; C2 shows the numbered data flow instead
-            exclude "live -> preTradeRisk"
             exclude "live -> execution"
             exclude "execution -> live"
             exclude "backtesting -> execution"
+            exclude "execution -> backtesting"
             exclude "postTradeRisk -> backtesting"
+            exclude "backtesting -> postTradeRisk"
             exclude "live -> broker"
-            exclude "strategy -> strategyData"
-            include qcData qcDp
+            exclude "strategy -> sharedData"
+            exclude "etl -> strategy"
+            exclude "strategy -> etl"
+            include qcDp
             autoLayout tb
+            properties {
+                # path is relative to build/diagrams/, where the .puml files are rendered
+                "plantuml.includes" "../../docs/C4_Architecture/render/layout-elk.puml"
+            }
         }
 
-        component live "C3-live" "C3 组件：实盘交易 /src/fbs/live｜{steps}｜每轮先 performance（㉔-㉗）再 rebalance（⑦-㉓）；⑨-⑫ 见 C3-strategy、C3-etl" {
+        component live "C3-live" "C3 组件：实盘交易 /src/fbs/live｜{steps}｜rebalance（⑥-㉔）EventBridge 按调仓频率定时触发，performance（㉕-㉘）收盘后；⑨-⑫ 见 C3-strategy、C3-etl；⑯ 上一轮订单核对见 C3-risk-pre-trade" {
             include *
             exclude "execution -> records"
-            exclude "relationship.tag==Planned"
-            # C3 shows ㉒ / ㉕ through 券商接口, so drop the C2 shortcuts; and code-only dependencies
+            exclude "relationship.tag==Aside"
+            # C3 shows ㉓ / ⑯ / ㉖ through 券商接口, so drop the C2 shortcuts; and code-only dependencies
             exclude "execution -> broker"
-            exclude "broker -> postTradeRisk"
+            exclude "broker -> preTradeRisk"
             exclude "backtesting -> execution"
+            exclude "execution -> backtesting"
             exclude "postTradeRisk -> backtesting"
+            exclude "backtesting -> postTradeRisk"
             autoLayout tb
         }
 
-        component preTradeRisk "C3-risk-pre-trade" "C3 组件：Pre-trade 风控 /src/fbs/risk/pre_trade｜{steps}｜rebalance 调仓请求里，回测之后、下单之前" {
+        component preTradeRisk "C3-risk-pre-trade" "C3 组件：Pre-trade 风控 /src/fbs/risk/pre_trade｜{steps}｜rebalance 调仓请求里，回测之后、下单之前；上一轮订单核对 performance（㉖）也调用" {
             include *
             exclude "execution -> records"
             exclude "live -> execution"
             exclude "backtesting -> execution"
+            exclude "execution -> backtesting"
             exclude "execution -> live"
             autoLayout lr
         }
 
-        component postTradeRisk "C3-risk-post-trade" "C3 组件：Post-trade 风控 /src/fbs/risk/post_trade｜{steps}｜performance 请求，每轮调仓前；㉕ 券商数据和 IBKR 账本读写在券商接口里，见 C3-live" {
+        component postTradeRisk "C3-risk-post-trade" "C3 组件：Post-trade 风控 /src/fbs/risk/post_trade｜{steps}｜performance 请求，每个交易日收盘后；㉖ 上一轮订单核对见 C3-risk-pre-trade，券商数据和 IBKR 账本读写见 C3-live" {
             include *
+            exclude "preTradeRisk -> live"
             exclude "execution -> records"
             exclude "live -> backtesting"
             exclude "backtesting -> records"
             exclude "live -> records"
             exclude "postTradeRisk -> backtesting"
+            exclude "backtesting -> postTradeRisk"
             autoLayout lr
         }
 
         component execution "C3-execution" "C3 组件：订单生成与提交 /src/fbs/execution｜{steps}｜rebalance 调仓请求的最后一段" {
             include *
+            exclude "preTradeRisk -> live"
             exclude "execution -> records"
-            exclude "relationship.tag==Planned"
+            exclude "relationship.tag==Aside"
             exclude "live -> backtesting"
             exclude "backtesting -> records"
             exclude "live -> records"
@@ -415,8 +451,9 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
 
         component backtesting "C3-backtesting" "C3 组件：回测 /src/fbs/backtesting｜{steps}｜输入是策略包算出的原始每日权重，不经过风控和整股取整" {
             include *
+            exclude "preTradeRisk -> live"
             exclude "execution -> records"
-            exclude "relationship.tag==Planned"
+            exclude "relationship.tag==Aside"
             exclude "live -> execution"
             exclude "live -> preTradeRisk"
             exclude "live -> postTradeRisk"
@@ -424,6 +461,7 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
             exclude "preTradeRisk -> execution"
             exclude "execution -> preTradeRisk"
             exclude "postTradeRisk -> backtesting"
+            exclude "backtesting -> postTradeRisk"
             exclude "live -> records"
             exclude "postTradeRisk -> records"
             exclude "records -> live"
@@ -431,77 +469,69 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
             autoLayout lr
         }
 
-        component etl "C3-etl" "C3 组件：数据ETL /src/fbs/etl｜{steps}｜只在策略数据缺失时由策略包调用" {
+        component etl "C3-etl" "C3 组件：数据ETL /src/fbs/etl｜{steps}｜fbs-live 调仓前增量运行 Ⅰ-Ⅳ，fbs-data-update 每日休市后全量对账" {
             include *
             autoLayout lr
         }
 
-        component strategy "C3-strategy" "C3 组件：策略包 /strategy/{name}｜{steps}｜⑩ 见 C3-etl" {
+        component strategy "C3-strategy" "C3 组件：策略包 /strategy/{name}｜{steps}｜⑩、Ⅰ-Ⅳ 见 C3-etl" {
+            include *
+            exclude "etl -> sharedData"
+            autoLayout lr
+        }
+
+        component research "C3-research" "C3 组件：策略研究 /src/fbs/research｜{steps}｜① 数据、④ 购买数据、⑤ 移植策略见 C1-context、C2-containers" {
             include *
             autoLayout lr
         }
 
-        component research "C3-research" "C3 组件：策略研究 /src/fbs/research｜{steps}｜③ 数据、⑤ 购买数据、⑥ 移植策略见 C1-context、C2-containers" {
-            include *
-            autoLayout lr
-        }
-
-        dynamic live "C3-live-rebalance" "C3 动态图：一次 python -m fbs.live rebalance {name} --submit｜{steps}｜同一轮里先运行的 performance（㉔-㉗）见 C3-risk-post-trade" {
-            qd -> cli "⑦ 策略实盘交易上线 / 下线｜定时任务启动 rebalance {name} --submit"
-            cli -> runner "⑦ 策略实盘交易上线 / 下线｜交给调仓流程"
-            runner -> loader "⑧ 启动策略包｜加载策略配置、取数和算权重的代码"
-            broker -> brokerPy "⑭ GET 账户、持仓、最新价、可借券、时钟和交易日历｜只取时钟、交易日历"
-            brokerPy -> runner "⑭ GET 账户、持仓、最新价、可借券、时钟和交易日历｜信号日 t、执行日 t+1"
-            runner -> execution "今天不是调仓日就结束"
-            strategy -> runner "⑨-⑬ 数据缺失时调用数据ETL增量更新、读取策略数据、返回每日权重｜取数、算每日权重"
-            runner -> backtesting "⑮ 回测：历史价格与每日权重（调仓的第一步）"
-            backtesting -> records "⑯ 写回测报告 PDF（回测算不出来就整次停下）｜算不出来就跳到 ㉓ 写 JSON"
-            backtesting -> preTradeRisk "⑰ 检查数据、信号日调仓权重、账户、上一轮核对结果（未成交订单已撤、未成交比例）｜数据、权重不通过就停"
-            broker -> brokerPy "⑭ GET 账户、持仓、最新价、可借券、时钟和交易日历｜账户、持仓、可交易性、最新价"
-            brokerPy -> preTradeRisk "⑭ GET 账户、持仓、最新价、可借券、时钟和交易日历｜账户不正常就停"
-            preTradeRisk -> execution "⑱ 通过检查的调仓权重｜生成整股订单"
-            execution -> preTradeRisk "⑲ 整股订单：检查订单数、金额、换手｜订单超限就停"
-            preTradeRisk -> execution "⑳ 通过检查的整股订单：能否提交（enabled、开盘、下单截止前）｜干跑到此为止"
-            records -> execution "㉑ 下单前去重：读 IBKR 订单账本（本地 JSON，每笔发过的订单一条：client_order_id、股票、方向、股数、成交、状态）+ IBKR 当前订单（IBKR 上还查得到的订单，client_order_id 在 orderRef 字段）；已在其中的 client_order_id 跳过不发｜跳过已发过的订单"
-            execution -> brokerPy "㉒ 提交订单（--submit；干跑跳过；order_submit.py 经 brokers/）｜逐笔提交"
-            brokerPy -> broker "㉒ 提交订单（--submit；干跑跳过；order_submit.py 经 brokers/）｜先写进 IBKR 订单账本再发"
-            runner -> records "㉓ 写调仓请求记录 JSON｜每次调仓请求一个文件"
+        dynamic live "C3-live-rebalance" "C3 动态图：一次 python -m fbs.live rebalance {name} --submit｜{steps}｜收盘后单独运行的 performance（㉕-㉘）见 C3-risk-post-trade" {
+            qd -> cli "⑥ 上线 / 下线指令 >> 策略实盘交易上线 / 下线｜定时任务启动 rebalance {name} --submit"
+            cli -> runner "⑥ 上线 / 下线指令 >> 策略实盘交易上线 / 下线｜交给调仓流程"
+            runner -> loader "⑦ 策略配置、取数和算权重的代码 >> 加载并校验这个策略｜加载策略配置、取数和算权重的代码"
+            broker -> brokerPy "⑧ GET 时钟和交易日历 >> 判断今天是不是调仓日，不是就结束｜经 IB Gateway"
+            brokerPy -> runner "⑧ GET 时钟和交易日历 >> 判断今天是不是调仓日，不是就结束｜信号日 t、执行日 t+1"
+            execution -> runner "调仓日历 >> 今天不是调仓日就结束"
+            strategy -> runner "⑨-⑬ 取数请求、策略数据、每日权重 >> 数据缺失时增量更新，读取策略数据，返回每日权重｜取数、算每日权重"
+            runner -> backtesting "⑭ 历史价格、每日权重 >> 回测（调仓的第一步）"
+            backtesting -> records "⑮ 回测报告 PDF >> 存进运行记录；回测算不出来就整次停下｜算不出来就跳到 ㉔ 写 JSON"
+            broker -> brokerPy "⑯ 上一轮本策略订单 >> 核对上一轮｜GET 上一轮本策略订单的最新状态"
+            brokerPy -> preTradeRisk "⑯ 上一轮本策略订单 >> 核对上一轮｜交给上一轮订单核对"
+            preTradeRisk -> brokerPy "⑯ 上一轮本策略订单 >> 核对上一轮｜撤掉仍未成交的本策略订单，订单状态追加写进订单账本"
+            brokerPy -> broker "⑯ 上一轮本策略订单 >> 核对上一轮｜撤单"
+            brokerPy -> records "⑯ 上一轮本策略订单 >> 核对上一轮｜订单状态追加写进 IBKR 订单账本"
+            broker -> brokerPy "⑰ GET 账户、持仓、最新价、可借券 >> 撤单之后的账户快照，交给 Pre-trade 检查账户、交给订单生成算订单｜撤单之后的账户、持仓、可交易性、最新价"
+            brokerPy -> preTradeRisk "⑰ GET 账户、持仓、最新价、可借券 >> 撤单之后的账户快照，交给 Pre-trade 检查账户、交给订单生成算订单｜账户状态"
+            backtesting -> preTradeRisk "⑱ 数据、信号日调仓权重、账户、上一轮核对结果（未成交订单已撤、未成交比例） >> 检查，任何一项不通过就整次停下｜任何一项不通过就停"
+            preTradeRisk -> execution "⑲ 通过检查的调仓权重 >> 算整股订单｜生成整股订单"
+            execution -> preTradeRisk "⑳ 整股订单 >> 检查订单数、单笔金额、换手不超上限｜订单超限就停"
+            preTradeRisk -> execution "㉑ 通过检查的整股订单 >> 判断能否提交（enabled、开盘、下单截止前）｜干跑到此为止"
+            records -> execution "㉒ IBKR 订单账本 + IBKR 当前订单 >> 下单前去重：已在其中的 client_order_id 跳过不发｜跳过已发过的订单"
+            execution -> brokerPy "㉓ 整股订单 >> 提交订单（--submit；干跑跳过；order_submit.py 经 brokers/）｜逐笔提交"
+            brokerPy -> broker "㉓ 整股订单 >> 提交订单（--submit；干跑跳过；order_submit.py 经 brokers/）｜先写进 IBKR 订单账本再发"
+            runner -> records "㉔ 调仓请求记录 JSON >> 存进运行记录，performance 从中找策略上线第一天｜每次调仓请求一个文件"
             properties {
                 "plantuml.sequenceDiagram" "true"
             }
         }
 
-        # Paused: live trading uses IBKR for now; the last render is in legacy/C2-deployment-alpaca.svg.
-        # To bring it back, uncomment this view and move the SVG out of legacy/.
-        # deployment fbs "AWS-Alpaca" "C2-deployment-alpaca" "C2 部署图：AWS 定时运行，券商 Alpaca（共 1 个 Docker 容器：临时的 fbs-live task）｜本图步骤：⑧-㉗（①-⑦ 见 C2-containers）" {
-        #     include *
-        #     exclude "relationship.tag==Planned"
-        #     exclude "live -> preTradeRisk"
-        #     exclude "live -> postTradeRisk"
-        #     exclude "live -> execution"
-        #     exclude "execution -> live"
-        #     exclude "backtesting -> execution"
-        #     exclude "postTradeRisk -> backtesting"
-        #     exclude "live -> broker"
-        #     exclude "strategy -> strategyData"
-        #     autoLayout lr
-        #     properties {
-        #         # path is relative to build/diagrams/, where the .puml files are rendered
-        #         "plantuml.includes" "../../docs/C4_Architecture/render/layout-elk.puml"
-        #     }
-        # }
-
-        deployment fbs "AWS-IBKR" "C2-deployment-ibkr" "C2 部署图：AWS 定时运行，券商 IBKR（共 2 个 Docker 容器：临时的 fbs-live task + 常驻的 ib-gateway service）｜{steps}｜每轮先 ㉔-㉗ 核对上一轮，再 ⑧-㉓ 本轮调仓（设计，尚未实现；现在 performance 收盘后单独运行）；①-⑦ 见 C2-containers" {
+        deployment fbs "AWS-IBKR" "C2-deployment-ibkr" "C2 部署图：AWS 定时运行，券商 IBKR（共 2 个 Docker 容器：临时的 fbs-live task + 常驻的 ib-gateway service）｜{steps}｜rebalance ⑦-㉔ EventBridge 按调仓频率定时触发，performance ㉕-㉘ 每个交易日收盘后；①-⑥ 见 C2-containers" {
             include *
-            exclude "relationship.tag==Planned"
+            exclude "preTradeRisk -> live"
+            exclude "relationship.tag==Aside"
+            exclude "relationship.tag==DataPlatform"
             exclude "live -> preTradeRisk"
             exclude "live -> execution"
             exclude "live -> records"
             exclude "execution -> live"
             exclude "backtesting -> execution"
+            exclude "execution -> backtesting"
             exclude "postTradeRisk -> backtesting"
+            exclude "backtesting -> postTradeRisk"
             exclude "live -> broker"
-            exclude "strategy -> strategyData"
+            exclude "strategy -> sharedData"
+            exclude "etl -> strategy"
+            exclude "strategy -> etl"
             autoLayout lr
             properties {
                 # path is relative to build/diagrams/, where the .puml files are rendered
@@ -542,10 +572,9 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
             element "Store" {
                 shape Cylinder
             }
-            element "Planned" {
-                border dashed
-                background #e6e6e6
-                color #555555
+            # Exported only when a tag has a style; compact-labels.py drops this node's box
+            element "Unwrapped" {
+                opacity 100
             }
             element "Infrastructure Node" {
                 background #ffffff
@@ -563,28 +592,28 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
             # Each numbered arrow gets its own colour (line + label), so a label can be matched to its line
             # where arrows run side by side. Colours repeat, but never between arrows that meet at the same box.
             relationship "Step01" {
-                color #637939
-            }
-            relationship "Step02" {
-                color #843c39
-            }
-            relationship "Step03" {
                 color #3182bd
             }
-            relationship "Step04" {
-                color #7b4173
+            relationship "Step02" {
+                color #637939
             }
-            relationship "Step05" {
+            relationship "Step03" {
+                color #843c39
+            }
+            relationship "Step04" {
                 color #d6616b
             }
-            relationship "Step06" {
+            relationship "Step05" {
                 color #31a354
             }
-            relationship "Step07" {
+            relationship "Step06" {
                 color #e6550d
             }
-            relationship "Step08" {
+            relationship "Step07" {
                 color #1f77b4
+            }
+            relationship "Step08" {
+                color #0e8fa0
             }
             relationship "Step09" {
                 color #2ca02c
@@ -602,45 +631,48 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
                 color #c2489f
             }
             relationship "Step14" {
-                color #0e8fa0
+                color #8c8c00
             }
             relationship "Step15" {
-                color #8c8c00
-            }
-            relationship "Step16" {
                 color #1f77b4
             }
+            relationship "Step16" {
+                color #a55194
+            }
             relationship "Step17" {
-                color #2ca02c
+                color #7f3b08
             }
             relationship "Step18" {
-                color #e06c00
+                color #2ca02c
             }
             relationship "Step19" {
-                color #9467bd
-            }
-            relationship "Step20" {
-                color #8c564b
-            }
-            relationship "Step21" {
-                color #d62728
-            }
-            relationship "Step22" {
-                color #c2489f
-            }
-            relationship "Step23" {
-                color #b8860b
-            }
-            relationship "Step24" {
-                color #8c8c00
-            }
-            relationship "Step25" {
                 color #e06c00
             }
-            relationship "Step26" {
+            relationship "Step20" {
                 color #9467bd
             }
+            relationship "Step21" {
+                color #8c564b
+            }
+            relationship "Step22" {
+                color #d62728
+            }
+            relationship "Step23" {
+                color #c2489f
+            }
+            relationship "Step24" {
+                color #b8860b
+            }
+            relationship "Step25" {
+                color #8c8c00
+            }
+            relationship "Step26" {
+                color #e06c00
+            }
             relationship "Step27" {
+                color #9467bd
+            }
+            relationship "Step28" {
                 color #6b6ecf
             }
             relationship "NoKey" {
@@ -663,9 +695,30 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
             relationship "HeadLabel" {
                 style solid
             }
-            relationship "Planned" {
-                style dashed
-                color #999999
+            # Data platform steps Ⅰ-Ⅳ、Ⅵ-Ⅸ: one colour each, like ①-㉘
+            relationship "StepR1" {
+                color #17becf
+            }
+            relationship "StepR2" {
+                color #8c6d31
+            }
+            relationship "StepR3" {
+                color #2ca02c
+            }
+            relationship "StepR4" {
+                color #d6616b
+            }
+            relationship "StepR6" {
+                color #3182bd
+            }
+            relationship "StepR7" {
+                color #ce6dbd
+            }
+            relationship "StepR8" {
+                color #e6550d
+            }
+            relationship "StepR9" {
+                color #bcbd22
             }
         }
     }

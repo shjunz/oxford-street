@@ -7,7 +7,7 @@ BIN    := $(VENV)/bin
 # C4 diagrams: Structurizr DSL -> PlantUML -> SVG. Tools are plain Java jars (no brew needed);
 # `make diagram-tools` downloads pinned versions once into TOOLS.
 ARCH  := docs/C4_Architecture
-DATA  := docs/Data_architecture
+DATA  := docs/D4_architecture
 PUML  := build/diagrams
 TOOLS ?= $(HOME)/.local/share/fbs-diagram-tools
 JAVA  ?= $(firstword $(wildcard /opt/homebrew/opt/openjdk/bin/java) java)
@@ -17,7 +17,7 @@ DOT   ?= $(firstword $(wildcard /opt/anaconda3/envs/diagrams/bin/dot $(shell com
 LAYOUT := $(if $(DOT),-graphvizdot $(DOT),-Playout=smetana)
 # Render scripts use only the standard library; uv supplies a real interpreter (python3 is the Store stub on Windows)
 PY    := uv run --no-project python
-# C1 / C2 are frozen: C3 components + idPad placeholders in workspace.dsl must add up to this (see the idPad comment there)
+# C1 is frozen: C3 components + 共享数据 + idPad placeholders in workspace.dsl must add up to this (see the idPad comment there)
 ID_SLOTS := 32
 STRUCTURIZR_VERSION := 2025.11.09
 PLANTUML_VERSION    := 1.2025.10
@@ -51,10 +51,10 @@ diagram-tools:  ## Download Structurizr CLI and PlantUML (pinned versions) into 
 	curl -fsSL -o $(TOOLS)/plantuml.jar https://github.com/plantuml/plantuml/releases/download/v$(PLANTUML_VERSION)/plantuml-$(PLANTUML_VERSION).jar
 
 diagrams:  ## Render docs/C4_Architecture/workspace.dsl to the SVGs in docs/C4_Architecture/
-	@n=$$(grep -cE '^[[:space:]]*[A-Za-z0-9]+ = (component |element "ID 占位)' $(ARCH)/workspace.dsl); \
+	@n=$$(grep -cE '^[[:space:]]*[A-Za-z0-9]+ = (component |container "共享数据"|element "ID 占位)' $(ARCH)/workspace.dsl); \
 	if [ "$$n" != $(ID_SLOTS) ]; then \
-		echo "workspace.dsl: C3 components + idPad placeholders = $$n, must be $(ID_SLOTS)." \
-			"Add or remove idPad placeholders so C1 / C2 keep their arrow numbers."; exit 1; fi
+		echo "workspace.dsl: C3 components + 共享数据 + idPad placeholders = $$n, must be $(ID_SLOTS)." \
+			"Add or remove idPad placeholders so C1 keeps its arrow numbers."; exit 1; fi
 	mkdir -p $(PUML)
 	rm -f $(PUML)/structurizr-*.puml $(PUML)/structurizr-*.svg
 	PATH="$(dir $(JAVA)):$$PATH" bash $(TOOLS)/structurizr-cli/structurizr.sh export \
@@ -73,16 +73,17 @@ diagrams:  ## Render docs/C4_Architecture/workspace.dsl to the SVGs in docs/C4_A
 		case $$v in C3-*|C4-*) d=$${v#C?-}; d=$${d%-rebalance}/;; *) d=;; esac; \
 		mkdir -p $(ARCH)/$$d; cp $$f $(ARCH)/$$d$$v.svg; \
 		if grep -q 'layout-elk.puml' $(PUML)/$$n.puml; then \
-			$(PY) $(ARCH)/render/fix-elk-arrowheads.py $(ARCH)/$$d$$v.svg; fi; \
+			$(PY) $(ARCH)/render/fix-elk-arrowheads.py $(ARCH)/$$d$$v.svg; \
+			$(PY) $(ARCH)/render/aws-icons.py $(ARCH)/$$d$$v.svg; fi; \
 	done
 
 diagrams-preview: diagrams  ## Also render PNGs into build/diagrams/ for reviewing layouts
 	$(JAVA) -Djava.awt.headless=true -jar $(TOOLS)/plantuml.jar -tpng -charset UTF-8 $(LAYOUT) \
 		$$(ls $(PUML)/structurizr-*.puml | grep -v -- '-key.puml') $(PUML)/code-*.puml
 
-data-diagrams:  ## Render the PlantUML data diagrams in docs/Data_architecture/ to SVG
+data-diagrams:  ## Render the PlantUML data diagrams in docs/D4_architecture/D*/ (D1-D4) to SVG
 	$(JAVA) -Djava.awt.headless=true -jar $(TOOLS)/plantuml.jar -tsvg -charset UTF-8 $(LAYOUT) \
-		$(DATA)/*.puml
+		$(wildcard $(DATA)/D*/*.puml)
 
 clean-bronze:  ## Delete all downloaded data in data/bronze
 	@read -p "Delete everything in data/bronze? [y/N] " ans && [ "$$ans" = y ]

@@ -25,7 +25,10 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest"]
+dev = [
+    "pytest",
+    "jsonschema",   # tests/test_record_schemas.py checks written JSON against docs/D4_architecture/D4_physical/schemas
+]
 live = [            # paper trading runner (src/fbs/live): uv sync --extra live
     "alpaca-py",
     "ib_async",     # IBKR via TWS / IB Gateway (src/fbs/live/brokers/ibkr.py)
@@ -38,6 +41,12 @@ where = ["src"]
 # Ship each data provider's metadata (field_map.csv, vendor dictionary, provider.yaml) with the package
 [tool.setuptools.package-data]
 "fbs.etl" = ["*/metadata/*.csv", "*/metadata/*.yaml"]
+
+# Import fbs from src/ directly, so tests run even when the editable install's
+# .pth file is skipped (macOS can mark it hidden, and Python then ignores it)
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
 
 [tool.uv]
 # Use the CPython that uv downloads and manages, not a system or Anaconda Python,

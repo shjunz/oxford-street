@@ -6,8 +6,8 @@
 
 | 子包 | 什么时候跑 | 检查什么 | C2 箭头 |
 | --- | --- | --- | --- |
-| [pre_trade/](pre_trade/) | 回测通过之后、**提交订单之前**（rebalance 第 5、6 步） | 数据、调仓权重、账户；订单执行算出整股订单后，再查订单数、金额、换手 | ⑰ 回测 → Pre-trade 风控，⑱ → 订单执行，⑲ 整股订单回来检查，⑳ → 订单执行 |
-| [post_trade/](post_trade/) | **performance 表现评估请求**（现在收盘后单独运行） | 上一轮每笔订单的成交、成交价 vs 收盘价；写表现评估报告 PDF。计划：按实盘回撤降仓 | ㉕.1–㉕.3 IBKR TWS → Post-trade 风控（上一轮订单状态、撤单、写账本），㉖.3 实盘交易 → Post-trade 风控（上线以来的成交、收盘价、每日净值），㉗ 表现评估报告 PDF → 运行记录 |
+| [pre_trade/](pre_trade/) | 回测通过之后、**提交订单之前**（rebalance 第 5、6 步） | 上一轮订单核对（撤单、写账本，performance 也调用）；数据、调仓权重、账户；订单执行算出整股订单后，再查订单数、金额、换手 | ⑯ 核对上一轮（performance 里是 ㉖），⑱ 回测 → Pre-trade 风控，⑲ → 订单执行，⑳ 整股订单回来检查，㉑ → 订单执行 |
+| [post_trade/](post_trade/) | **performance 表现评估请求**（现在收盘后单独运行） | 上一轮每笔订单的成交、成交价 vs 收盘价；写表现评估报告 PDF。计划：按实盘回撤降仓 | ㉗.3 实盘交易 → Post-trade 风控（上线以来的成交、收盘价、每日净值），㉘ 表现评估报告 PDF → 运行记录 |
 
 它是共享库，自己不运行。pre_trade 全部是纯函数；post_trade 的 `fills.py` 是纯函数，`live_report.py` 写 PDF（要 matplotlib）。检查函数都可以直接 `from fbs.risk import ...`。现在由 [fbs.live](../live/README.md) 调用；等 adjust 和回撤降仓做好后，[fbs.backtesting](../backtesting/README.md) 也要调用同一套函数，回测才和实盘一致。设计和决定见 [architecture_new.md §5.15](../../../architecture_new.md)。
 

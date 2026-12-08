@@ -101,7 +101,7 @@ PDF 由 `fbs/risk/post_trade/live_report.py` 的 `write_live_report` 写。上�
 
 两个券商的部署不一样，各画了一张图。下面的触发、数据、重复运行两家相同；密钥和 IBKR 额外要求按券商分开。
 
-**Alpaca**（`paper.broker: alpaca`）：**暂停使用**，现在实盘交易用 IBKR。只有一个临时任务，交易日之间 AWS 上什么都不运行。旧图：[legacy/C2-deployment-alpaca.svg](../../../docs/C4_Architecture/legacy/C2-deployment-alpaca.svg)
+**Alpaca**（`paper.broker: alpaca`）：**暂停使用**，现在实盘交易用 IBKR。只有一个临时任务，交易日之间 AWS 上什么都不运行。
 
 **IBKR**（`paper.broker: ibkr`）：多一个常驻的 IB Gateway 服务，runner 在 VPC 内网连它，由它转发到 IBKR。
 
