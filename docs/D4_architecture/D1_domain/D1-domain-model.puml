@@ -10,6 +10,9 @@ skinparam nodesep 35
 skinparam ranksep 55
 skinparam packageStyle rectangle
 skinparam linetype ortho
+' 布局：业务链从上到下 STR → EXE → REF → MKT，CAT 单独放右边。
+' 跨域到 CAT/MKT 的箭头用 [norank]，不参与分层，否则 Graphviz 会把 CAT 拉到中间、箭头穿过别的域。
+' Order→Instrument 同理；Instrument ----> CorporateAction 加长，避免三条到 MKT 的线交叉。
 
 title
 <size:22><b>D1 领域模型：五个域、概念实体和真相来源</b></size>
@@ -18,17 +21,6 @@ title
 <b>问题</b> 系统里有哪些业务对象，分属哪个域，彼此什么关系，每个对象以谁为准？
 <b>上级</b> C1 系统上下文（docs/C4_Architecture/C1-context.svg）：Oxford Street 的内部；C1 的外部系统在这里写成真相来源
 end title
-
-package "REF 参考数据\n真相来源：Data Provider API　写入：Ⅱ　负责人：未定义" as REF $C_REF {
-  rectangle "<b>Instrument</b> 证券\n一个可交易的证券，ID 不随改名变" as Instrument
-  rectangle "<b>InstrumentIdentifier</b> 代码有效期\n某个代码在某段时间指向哪个证券" as InstrumentIdentifier
-}
-
-package "MKT 市场数据\n真相来源：Data Provider API　写入：Ⅳ　负责人：未定义" as MKT $C_MKT {
-  rectangle "<b>DailyBar</b> 日线\n证券每个交易日的价格和成交量" as DailyBar
-  rectangle "<b>Fundamental</b> 财报\n证券每个报告期的财务指标" as Fundamental
-  rectangle "<b>CorporateAction</b> 公司行动\n拆股、分红、并购、换代码" as CorporateAction
-}
 
 package "STR 策略与调仓\n真相来源：策略配置（QuantConnect ⑤ 移植、Quant Developer ⑥ 上线 / 下线）；调仓结果由本系统产生　负责人：未定义" as STR $C_STR {
   rectangle "<b>Strategy</b> 策略\n参数、调仓频率、股票池\n以策略配置为准" as Strategy
@@ -44,38 +36,49 @@ package "EXE 执行与账户\n真相来源见框内　负责人：未定义" as 
 }
 
 package "CAT 数据目录与运行元数据（关于数据的数据）\n真相来源：供应商目录以人工维护的版本为准（维护人未定义）；其余由写数据的步骤产生　负责人：未定义" as CAT $C_CAT {
+  rectangle "<b>Report</b> 报告\n回测报告、表现评估报告" as Report
   rectangle "<b>Provider</b> 数据供应商" as Provider
   rectangle "<b>ProviderDataset</b> 供应商数据表\n含字段和数据字典" as ProviderDataset
+  rectangle "<b>AuditLog</b> 运行审计\n一次任务写了哪些文件" as AuditLog
   rectangle "<b>FieldMap</b> 字段映射\n供应商字段 → 标准字段（契约）" as FieldMap
   rectangle "<b>DataFile</b> 数据文件\n每个保存下来的数据文件和它的来源记录" as DataFile
-  rectangle "<b>AuditLog</b> 运行审计\n一次任务写了哪些文件" as AuditLog
-  rectangle "<b>Report</b> 报告\n回测报告、表现评估报告" as Report
 }
+
+package "REF 参考数据\n真相来源：Data Provider API　写入：Ⅱ　负责人：未定义" as REF $C_REF {
+  rectangle "<b>Instrument</b> 证券\n一个可交易的证券，ID 不随改名变" as Instrument
+  rectangle "<b>InstrumentIdentifier</b> 代码有效期\n某个代码在某段时间指向哪个证券" as InstrumentIdentifier
+}
+
+package "MKT 市场数据\n真相来源：Data Provider API　写入：Ⅳ　负责人：未定义" as MKT $C_MKT {
+  rectangle "<b>DailyBar</b> 日线\n证券每个交易日的价格和成交量" as DailyBar
+  rectangle "<b>Fundamental</b> 财报\n证券每个报告期的财务指标" as Fundamental
+  rectangle "<b>CorporateAction</b> 公司行动\n拆股、分红、并购、换代码" as CorporateAction
+}
+
+Strategy --> UniverseMembership : 股票池
+Strategy --> Run : 每次调仓一次
+Run --> TargetWeight : 产生
+Run --> Order : 发出
+Order --> Fill : 成交为
+Strategy --> EquitySnapshot : 每个交易日一个
+
+UniverseMembership --> Instrument : 指向
+TargetWeight --> Instrument : 指向
+Order -[norank]-> Instrument : 买卖
 
 Instrument --> InstrumentIdentifier : 有多个代码（随时间变化）
 Instrument --> DailyBar : 被描述
 Instrument --> Fundamental : 被描述
-Instrument --> CorporateAction : 发生
+Instrument ----> CorporateAction : 发生
 
-Strategy --> UniverseMembership : 股票池
-UniverseMembership --> Instrument : 指向
-Strategy --> Run : 每次调仓一次
-Run --> TargetWeight : 产生
-TargetWeight --> Instrument : 指向
-Run --> Order : 发出
-Order --> Instrument : 买卖
-Order --> Fill : 成交为
-Strategy --> EquitySnapshot : 每个交易日一个
-
+Run -[norank]-> Report : 回测报告
+EquitySnapshot -[norank]-> Report : 表现评估报告
 Provider --> ProviderDataset : 提供
 ProviderDataset --> FieldMap : 字段映射到标准字段
-FieldMap ..> MKT : 定义 MKT、REF 的标准字段
 ProviderDataset --> DataFile : 每次采集产生
 AuditLog --> DataFile : 记录写了哪些
-Run --> Report : 回测报告
-EquitySnapshot --> Report : 表现评估报告
+FieldMap .[norank].> MKT : 定义 MKT、REF 的标准字段
 
-REF -[hidden]-> STR
 
 legend bottom
   <b>真相来源</b>　两个来源冲突时以它为准；来源名字和 C1 的外部系统一致
