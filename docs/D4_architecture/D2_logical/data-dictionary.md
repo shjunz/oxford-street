@@ -256,7 +256,7 @@ Sharadar 的 DD 是一张长表，列为 `table, indicator, isfilter, isprimaryk
 | split | | object | | `is_end`（date）、`embargo_sessions`（int） | |
 | params | | object | | 策略自己的参数，`weights.py` 读 | |
 | data.field | | string | ✓ | 传给 `weights.py` 的 DailyBar 列 | `close_adj` |
-| paper | | object | | `enabled`、`mode`、`account`、`capital`、`moc_cutoff_minutes`、`limits` | |
+| paper | | object | | `enabled`、`mode`、`account`、`capital`、`order_type`、`moc_cutoff_minutes`、`submit_retries`、`submit_retry_seconds`、`limits` | |
 
 <a id="run"></a>
 ## Run 调仓请求记录
@@ -292,23 +292,24 @@ Sharadar 的 DD 是一张长表，列为 `table, indicator, isfilter, isprimaryk
 | 字段 | 键 | 类型 | 必填 | 说明 | 示例 |
 |---|---|---|---|---|---|
 | client_order_id | PK | string | ✓ | `{strategy}-{exec_session}-{symbol}-{reason}`，重跑不变，保证同一订单不会发两次 | `strategy_example-2026-01-02-AAPL-adjust` |
-| symbol | | string | ✓ | Alpaca 代码 | `AAPL` |
+| symbol | | string | ✓ | 股票代码，股票类别用点号（`BRK.B`） | `AAPL` |
 | side | | `buy` \| `sell` | ✓ | | `buy` |
 | qty | | int ≥ 1 | ✓ | 整股 | `27` |
 | target_weight | | float | ✓ | | `0.095` |
 | reason | | `open` \| `close` \| `adjust` | ✓ | | `adjust` |
+| limit_price | | float \| null | | 限价，来自策略的 `weights.limit_prices`；`paper.order_type` 不是 `limit` 时为 null | `512.35` |
 
 **Submission**
 
 | 字段 | 键 | 类型 | 必填 | 说明 | 示例 |
 |---|---|---|---|---|---|
 | client_order_id | PK, FK→OrderIntent | string | ✓ | | |
-| status | | string | ✓ | Alpaca 订单状态、`already_present`，或 `rejected: {原因}` | `accepted` |
+| status | | string | ✓ | 券商订单状态（小写）、`already_present`，或 `rejected: {原因}` | `accepted` |
 
 <a id="order"></a>
 ## Order 订单
 
-`records/ibkr-orders.json`，下单意图和券商状态都在这里，也是 ㉒ 去重的依据。**为什么需要它**：Alpaca 会拒绝重复的 `client_order_id`，而且一直查得到历史订单，所以不需要账本；IBKR 把 `client_order_id` 放在 `orderRef` 里，**不检查重复**，**已完成的订单几天后就查不到**。只问 IBKR 的话，重跑或崩溃后再跑可能把同一笔单发两次，performance 也会少统计成交。Schema：[order-ledger.schema.json](../D3_physical/schemas/order-ledger.schema.json)。
+`records/ibkr-orders.json`，下单意图和券商状态都在这里，也是 ㉒ 去重的依据。**为什么需要它**：IBKR 把 `client_order_id` 放在 `orderRef` 里，**不检查重复**，**已完成的订单几天后就查不到**。只问 IBKR 的话，重跑或崩溃后再跑可能把同一笔单发两次，performance 也会少统计成交。Schema：[order-ledger.schema.json](../D3_physical/schemas/order-ledger.schema.json)。
 
 文件是一个 JSON 对象，key = `client_order_id`，value = 一条订单（按 key 排序，缩进 2）：
 
@@ -334,7 +335,7 @@ Sharadar 的 DD 是一张长表，列为 `table, indicator, isfilter, isprimaryk
 | qty | | number > 0 | ✓ | 下单股数 | `27.0` |
 | filled_qty | | number ≥ 0 | ✓ | 已成交股数 | `27.0` |
 | filled_avg_price | | number \| null | ✓ | 成交均价；没成交为 null | `228.52` |
-| status | | string | ✓ | 统一用 Alpaca 的小写状态：`pending_new`、`accepted`、`new`、`partially_filled`、`filled`、`canceled`、`rejected`… | `filled` |
+| status | | string | ✓ | 统一用小写状态：`pending_new`、`accepted`、`new`、`partially_filled`、`filled`、`canceled`、`rejected`… | `filled` |
 | submitted_at | | datetime \| null | ✓ | 发单时间（America/New_York）；IBKR 同步回来的订单保留账本里的原值 | `2026-11-21T15:00:14.218000-05:00` |
 | exec_session | FK→Run | date | ✓ | 下单的交易日 | `2026-11-21` |
 | instrument_id | FK→Instrument | string | ✓ | | `BBG000B9XRY4` |

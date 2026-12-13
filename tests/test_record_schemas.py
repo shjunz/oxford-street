@@ -24,7 +24,7 @@ import pytest
 from jsonschema import Draft202012Validator, FormatChecker
 
 from oxs.live import runner
-from oxs.live.brokers.base import AccountState, AssetInfo, MarketClock, OrderRecord
+from oxs.live.brokers.base import ORDER_TYPES, AccountState, AssetInfo, MarketClock, OrderRecord
 from oxs.live.loader import load_strategy
 
 # %%
@@ -192,10 +192,12 @@ class FakeBroker:
 
         return [c for c in client_order_ids if c in {o.client_order_id for o in self.previous}]
 
-    def submit_moc(self, intent):
+    def submit(self, intent, order_type):
         """
-        Accept every order.
+        Accept every order of a known order type.
         """
+
+        assert order_type in ORDER_TYPES
 
         return "accepted"
 
@@ -230,6 +232,10 @@ def _strategy(tmp_path, weight):
     def compute(data, params):
         return pd.DataFrame(weight, index=data.index, columns=data.columns)
 
+    # Limit prices 1% below the price
+    def limit_prices(data, params):
+        return data * 0.99
+
     folder = tmp_path / "strategy" / "demo"
     folder.mkdir(parents=True)
     strategy = load_strategy("strategy_example")
@@ -237,7 +243,7 @@ def _strategy(tmp_path, weight):
     return replace(strategy, name="demo", folder=folder,
                    paper={**strategy.paper, "enabled": True},
                    data=SimpleNamespace(fetch=fetch),
-                   weights=SimpleNamespace(compute=compute))
+                   weights=SimpleNamespace(compute=compute, limit_prices=limit_prices))
 
 # Offline rebalance() returning the run record it wrote
 @pytest.fixture
@@ -248,14 +254,17 @@ def run(tmp_path, monkeypatch):
     Returns
     -------
     run : callable
-        run(weight=0.05, previous=(), **kwargs) passes kwargs to rebalance(),
-        with `previous` as the earlier rounds' orders at the broker, and returns
-        the parsed records/{exec_session}-rebalance.json.
+        run(weight=0.05, previous=(), paper=None, minute=0, **kwargs) passes
+        kwargs to rebalance(), with `previous` as the earlier rounds' orders at
+        the broker, `paper` as overrides of config.yaml paper and the clock at
+        15:{minute} instead of 14:00 if `minute` is given, and returns the
+        parsed records/{exec_session}-rebalance.json.
     """
 
-    def _run(weight=0.05, previous=(), **kwargs):
+    def _run(weight=0.05, previous=(), paper=None, minute=None, **kwargs):
         strategy = _strategy(tmp_path, weight)
-        now = datetime(2024, 12, 31, 14, 0, tzinfo=NY)
+        strategy = replace(strategy, paper={**strategy.paper, **(paper or {})})
+        now = datetime(2024, 12, 31, 14 if minute is None else 15, minute or 0, tzinfo=NY)
         monkeypatch.setattr(runner, "load_strategy", lambda name: strategy)
         monkeypatch.setattr(runner, "make_broker", lambda s: FakeBroker(now, previous))
 
@@ -327,6 +336,38 @@ def _earlier(symbol, status, filled):
 
     return OrderRecord(f"demo-2024-12-30-{symbol}-open", symbol, "buy", 10.0, filled, 100.0 if filled else None,
                        status, datetime(2024, 12, 30, 15, 0, tzinfo=NY))
+
+# Market orders near the close
+def test_market_order_near_close(run):
+    """
+    Five minutes before the close, market orders are still sent.
+    """
+
+    record = run(submit=True, paper={"order_type": "market"}, minute=55)
+    assert record["status"] == "submitted"
+    assert schema_errors("run-record", record) == []
+
+# Limit orders
+def test_limit_orders(run):
+    """
+    Limit orders carry the strategy's limit price of the signal session.
+    """
+
+    record = run(submit=True, paper={"order_type": "limit"})
+    assert record["status"] == "submitted"
+    assert {(o["symbol"], o["limit_price"]) for o in record["orders"]} == {("SPY", 495.0), ("QQQ", 396.0)}
+    assert schema_errors("run-record", record) == []
+
+# Market-on-close orders near the close
+def test_moc_order_near_close(run):
+    """
+    Five minutes before the close, market-on-close orders are blocked by the
+    MOC cut-off.
+    """
+
+    record = run(submit=True, paper={"order_type": "moc"}, minute=55)
+    assert record["status"] == "blocked" and "MOC cut-off" in record["failures"][0]
+    assert schema_errors("run-record", record) == []
 
 # Submitted run cancels the open earlier order
 def test_previous_round_cancelled(run):

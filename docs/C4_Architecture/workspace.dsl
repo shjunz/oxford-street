@@ -82,7 +82,7 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
                 cli = component "命令行入口" "解析命令和参数，交给对应的运行流程" "Python"
                 runner = component "运行流程" "每个命令的步骤：rebalance 按顺序调用回测、pre-trade 风控（先核对上一轮订单）、订单生成与提交；performance 调用上一轮订单核对、post-trade" "Python"
                 loader = component "策略加载" "读取并校验策略配置，导入取数和算权重的代码" "Python"
-                brokerPy = component "券商接口" "唯一连接券商的地方（账户、持仓、价格、下单），按策略配置选券商：IBKR（经 IB Gateway，同时读写 IBKR 订单账本、净值账本），Alpaca 暂停" "Python, ib_async / alpaca-py"
+                brokerPy = component "券商接口" "唯一连接券商的地方（账户、持仓、价格、下单），券商为 IBKR（经 IB Gateway，同时读写 IBKR 订单账本、净值账本）" "Python, ib_async"
             }
 
             preTradeRisk = container "Pre-trade 风控" "下单前检查，不通过就不下单\n1：回测后：核对上一轮订单（撤单、写账本），再查数据、权重、账户\n2：算出订单后：整股订单" "Python library" "Library" {

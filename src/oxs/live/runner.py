@@ -18,7 +18,9 @@ Timing of rebalance (matches a close-to-close backtest with a one-session
 execution lag):
     signal session t  = the last completed session; data must include it
     exec session t+1  = today (if the market is open) or the next session
-    orders            = market-on-close (time_in_force=cls) on t+1
+    orders            = config.yaml paper.order_type on t+1: market (fills when
+                        sent), moc (fills at the t+1 close, as the backtest assumes)
+                        or limit (at the strategy's weights.limit_prices)
 
 rebalance runs these steps in order; a failure in steps 4 to 6 blocks the run
 (no orders) and goes straight to step 7:
@@ -62,24 +64,29 @@ rebalance runs these steps in order; a failure in steps 4 to 6 blocks the run
     Step 6: Orders (oxs.execution), then the pre-trade order check.
         From the account snapshot of step 5: drop assets the broker cannot
         trade, then compare target and current shares and plan whole-share
-        buy and sell orders. Block the run if the orders break the limits
+        buy and sell orders. For limit orders, put the strategy's
+        weights.limit_prices of the signal session on each order. Block the
+        run if an order has no limit price or the orders break the limits
         (count, size, turnover).
 
     Step 7: Dry run or blocked: write records/{exec_session}-rebalance.json
         (mode dry_run or submit, status dry_run or blocked) and stop.
 
     Step 8: Submit the orders (oxs.execution, --submit only).
-        Check that config.yaml `paper.enabled` is true, the market is open, and
-        there are more than `moc_cutoff_minutes` before the close. Skip
+        Check that config.yaml `paper.enabled` is true, the market is open,
+        and, for moc orders, there are more than `moc_cutoff_minutes` before
+        the close. Skip
         orders already sent for this execution session (same
         client_order_id), so running twice never trades twice. Send the rest
-        as market-on-close orders, filled at today's closing price; retry a
+        as paper.order_type orders (market, market-on-close filled at
+        today's closing price, or limit); retry a
         temporary error up to paper.submit_retries times, after checking the
         order did not arrive. Write records/{exec_session}-rebalance.json. The after-close
         `performance` command reads it.
 
-Post-trade (oxs.risk.post_trade) is not part of rebalance: the orders fill at
-the close, after this run ends. Schedule `performance` after the close.
+Post-trade (oxs.risk.post_trade) is not part of rebalance: moc orders fill at
+the close, after this run ends, and market orders may still be filling.
+Schedule `performance` after the close.
 '''
 
 # %%
@@ -94,7 +101,7 @@ import pandas as pd
 
 from oxs import risk
 from oxs.backtesting import BARS_PER_YEAR, backtest
-from oxs.execution import (execution_plan_orders, execution_rebalance_sessions,
+from oxs.execution import (execution_limit_prices, execution_plan_orders, execution_rebalance_sessions,
                            execution_remove_invalid_assets, execution_submit,
                            execution_submit_gate, execution_turnover)
 from oxs.live.brokers import make_broker
@@ -478,6 +485,44 @@ def _account_snapshot(broker, weights):
 
     return snapshot
 
+# Step 6: the strategy's limit prices on the signal session
+def _limit_prices(strategy, data, signal):
+    """
+    Limit price per symbol on the signal session, from weights.limit_prices.
+
+    Parameters
+    ----------
+    strategy : Strategy
+        The loaded strategy; its weights.py defines limit_prices(data, params).
+    data : pd.DataFrame
+        Output of data.fetch.
+    signal : date
+        Signal session.
+
+    Returns
+    -------
+    limit_prices : dict of str to float
+        Limit price per symbol; empty if the signal session has no row.
+
+    Examples
+    --------
+    >>> from datetime import date
+    >>> from types import SimpleNamespace as Strategy
+    >>> idx = pd.to_datetime(["2024-12-30", "2024-12-31"])
+    >>> data = pd.DataFrame({"SPY": [500.0, 502.0]}, index=idx)
+    >>> demo = Strategy(config={"params": {}},
+    ...                 weights=Strategy(limit_prices=lambda data, params: data * 0.99))
+    >>> _limit_prices(demo, data, date(2024, 12, 31))
+    {'SPY': 496.98}
+    """
+
+    frame = strategy.weights.limit_prices(data, strategy.config["params"])
+    if pd.Timestamp(signal) not in frame.index:
+        return {}
+    row = frame.loc[pd.Timestamp(signal)].dropna()
+
+    return {k: float(v) for k, v in row.items()}
+
 # Step 6: account snapshot -> orders
 def _plan(strategy, snapshot, weights, exec_session):
     """
@@ -626,6 +671,9 @@ def rebalance(name, submit=False, asof=None, force=False):
     # 6. Execution: account snapshot -> orders; then pre-trade: the orders
     if not failures:
         orders, notes = _plan(s, snapshot, weights, exec_session)
+        if s.paper.get("order_type") == "limit":
+            orders, limit_failures = execution_limit_prices(orders, _limit_prices(s, data, signal))
+            failures += limit_failures
         prices = snapshot["prices"]
         to = execution_turnover(orders, prices, float(s.paper["capital"]))
         record["turnover"] = round(to, 4)
@@ -652,6 +700,7 @@ def rebalance(name, submit=False, asof=None, force=False):
         return 1
     record["submitted"] = execution_submit(broker, orders, f"{name}-{exec_session.isoformat()}-",
                                            clock.timestamp - timedelta(days=3),
+                                           s.paper.get("order_type") or "market",
                                            int(s.paper.get("submit_retries") or 0),
                                            float(s.paper.get("submit_retry_seconds") or 0))
     rejected = [x for x in record["submitted"] if x["status"].startswith("rejected")]
@@ -680,7 +729,7 @@ def status(name):
     Needs the account's broker connection:
 
     >>> status("strategy_example")  # doctest: +SKIP
-    strategy_example · alpaca account STRATEGY_EXAMPLE · equity 100,412.37 · buying power 191,204.11 · status ACTIVE
+    strategy_example · ibkr account STRATEGY_EXAMPLE · equity 100,412.37 · buying power 191,204.11 · status ACTIVE
     positions (2): QQQ 125, SPY 100
       strategy_example-2024-12-31-QQQ-adjust: filled filled 125.0 @ 511.2
     0
@@ -691,7 +740,7 @@ def status(name):
 
     # Account
     acct = broker.account()
-    print(f"{name} · {s.paper.get('broker', 'alpaca')} account {s.paper['account']} · equity {acct.equity:,.2f} · buying power {acct.buying_power:,.2f}"
+    print(f"{name} · {s.paper.get('broker', 'ibkr')} account {s.paper['account']} · equity {acct.equity:,.2f} · buying power {acct.buying_power:,.2f}"
           f" · status {acct.status}")
 
     # Positions

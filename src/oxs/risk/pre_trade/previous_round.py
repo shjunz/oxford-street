@@ -13,7 +13,7 @@ from datetime import date
 # %%
 # Constants
 
-# Order statuses that can still fill (Alpaca's vocabulary, as in OrderRecord)
+# Order statuses that can still fill (as in OrderRecord.status)
 OPEN_STATUSES = ("pending_new", "accepted", "new", "partially_filled", "pending_cancel",
                  "accepted_for_bidding", "pending_replace", "held")
 

@@ -3,7 +3,7 @@ ibkr.py - Interactive Brokers paper trading adapter, the only code in the repo
 that talks to IBKR. Connects to a running TWS or IB Gateway with ib_async and
 returns the records in base.py.
 
-Where IBKR differs from Alpaca, and what this file does about it:
+What IBKR lacks or does differently, and what this file does about it:
     connection  TWS / IB Gateway must be running and logged into a paper
                 account (account id DU...). Every connected account must be a
                 paper account, or construction fails.
@@ -21,7 +21,7 @@ Where IBKR differs from Alpaca, and what this file does about it:
                 NetLiquidation, in records/ibkr-equity.csv. A changed value
                 adds a new version (known_from / known_to); nothing is
                 overwritten.
-    symbols     config.yaml uses Alpaca's BRK.B; IBKR writes BRK B.
+    symbols     config.yaml uses dotted share classes (BRK.B); IBKR writes BRK B.
 '''
 
 # %%
@@ -59,6 +59,9 @@ DEFAULT_MARKET_DATA_TYPE = 3
 SHORTABLE_WAIT = 2.0
 ORDER_WAIT = 5.0
 
+# config.yaml paper.order_type -> IBKR orderType
+IB_ORDER_TYPES = {"market": "MKT", "moc": "MOC", "limit": "LMT"}
+
 # Generic tick 236 sets Ticker.shortable: > 2.5 easy to borrow, > 1.5 hard to borrow
 TICK_SHORTABLE = "236"
 SHORTABLE_LEVEL = 1.5
@@ -72,7 +75,7 @@ EQUITY_FILE = "ibkr-equity.csv"
 # Columns of records/ibkr-equity.csv
 EQUITY_COLUMNS = ["session", "known_from", "known_to", "equity", "source"]
 
-# IBKR order status -> OrderRecord status (Alpaca's vocabulary)
+# IBKR order status -> OrderRecord status (lower-case, see base.OrderRecord)
 IB_STATUS = {
     "PendingSubmit": "pending_new",
     "ApiPending": "pending_new",
@@ -1048,17 +1051,20 @@ class IBKRBroker:
 
         return closes
 
-    # Market-on-close order
-    def submit_moc(self, intent):
+    # Market or market-on-close order
+    def submit(self, intent, order_type):
         """
-        Submit one market-on-close order, with client_order_id as orderRef.
-        The order goes into the local ledger before it is sent, so a crash
-        after sending never leads to a second send.
+        Submit one market (MKT), market-on-close (MOC) or limit (LMT) order,
+        with client_order_id as orderRef. The order goes into the local ledger
+        before it is sent, so a crash after sending never leads to a second
+        send.
 
         Parameters
         ----------
         intent : OrderIntent
             The order to send.
+        order_type : {"market", "moc", "limit"}
+            config.yaml paper.order_type; "limit" uses intent.limit_price.
 
         Returns
         -------
@@ -1068,6 +1074,8 @@ class IBKRBroker:
         Raises
         ------
         ValueError
+            If order_type is not one of IB_ORDER_TYPES.
+            If a limit order has no limit price.
             If IBKR does not know the symbol.
         RuntimeError
             If IBKR rejects or cancels the order.
@@ -1078,12 +1086,16 @@ class IBKRBroker:
         >>> broker = IBKRBroker("STRATEGY_EXAMPLE")  # doctest: +SKIP
         >>> intent = OrderIntent("SPY", "buy", 10,
         ...                      "strategy_example-2024-12-31-SPY-open", 0.06, "open")
-        >>> broker.submit_moc(intent)  # doctest: +SKIP
+        >>> broker.submit(intent, "market")  # doctest: +SKIP
         'accepted'
         """
 
         from ib_async import Order
 
+        if order_type not in IB_ORDER_TYPES:
+            raise ValueError(f"order_type must be one of {tuple(IB_ORDER_TYPES)}")
+        if order_type == "limit" and not intent.limit_price:
+            raise ValueError(f"{intent.client_order_id}: limit order without a limit price")
         contract = self._qualified([intent.symbol]).get(intent.symbol)
         if contract is None:
             raise ValueError(f"{intent.symbol} is not a US stock IBKR knows")
@@ -1097,7 +1109,9 @@ class IBKRBroker:
 
         # Send; a send that fails outright leaves nothing at IBKR, so drop it from the ledger
         order = Order(action="BUY" if intent.side == "buy" else "SELL", totalQuantity=intent.qty,
-                      orderType="MOC", tif="DAY", orderRef=intent.client_order_id, account=self._account)
+                      orderType=IB_ORDER_TYPES[order_type], tif="DAY", orderRef=intent.client_order_id, account=self._account)
+        if order_type == "limit":
+            order.lmtPrice = intent.limit_price
         try:
             trade = self._ib.placeOrder(contract, order)
         except Exception:

@@ -1,7 +1,8 @@
 '''
-order_submit.py - Send the planned orders to the broker as market-on-close.
+order_submit.py - Send the planned orders to the broker, as market,
+market-on-close or limit orders (config.yaml paper.order_type).
 
-execution_submit_gate  reasons orders cannot be sent now (disabled, closed, too late)
+execution_submit_gate  reasons orders cannot be sent now (disabled, closed, too late for MOC)
 execution_submit       send each order once; skip any already sent for the session;
                        retry temporary errors after checking the order did not arrive
 
@@ -25,13 +26,13 @@ TEMPORARY_ERRORS = (ConnectionError, TimeoutError)
 # May orders be sent now?
 def execution_submit_gate(paper, clock):
     """
-    Reasons orders cannot be sent now: strategy disabled, market closed, or too
-    close to the market-on-close cut-off.
+    Reasons orders cannot be sent now: strategy disabled, market closed, or,
+    for market-on-close orders, too close to the MOC cut-off.
 
     Parameters
     ----------
     paper : dict
-        config.yaml paper: enabled, moc_cutoff_minutes.
+        config.yaml paper: enabled, order_type, moc_cutoff_minutes.
     clock : MarketClock
         Market clock.
 
@@ -52,8 +53,13 @@ def execution_submit_gate(paper, clock):
     []
     >>> late = Clock(timestamp=datetime(2024, 12, 31, 15, 50, tzinfo=NY), is_open=True,
     ...              next_close=datetime(2024, 12, 31, 16, 0, tzinfo=NY))
-    >>> execution_submit_gate({"enabled": False, "moc_cutoff_minutes": 15}, late)
+    >>> execution_submit_gate({"enabled": False, "order_type": "moc", "moc_cutoff_minutes": 15}, late)
     ['config.yaml paper.enabled is false', 'only 10 min to the close; MOC cut-off buffer is 15 min']
+
+    Market orders have no cut-off:
+
+    >>> execution_submit_gate({"enabled": True, "order_type": "market", "moc_cutoff_minutes": 15}, late)
+    []
     """
 
     gate = []
@@ -61,17 +67,18 @@ def execution_submit_gate(paper, clock):
         gate.append("config.yaml paper.enabled is false")
     if not clock.is_open:
         gate.append("market is closed")
+    # MOC orders only: enough time before the exchange's MOC cut-off
     minutes_left = (clock.next_close - clock.timestamp).total_seconds() / 60
-    cutoff = float(paper.get("moc_cutoff_minutes", 15))
-    if clock.is_open and minutes_left < cutoff:
+    cutoff = float(paper.get("moc_cutoff_minutes") or 15)
+    if paper.get("order_type", "market") == "moc" and clock.is_open and minutes_left < cutoff:
         gate.append(f"only {minutes_left:.0f} min to the close; MOC cut-off buffer is {cutoff:.0f} min")
 
     return gate
 
 # Send orders
-def execution_submit(broker, orders, prefix, since, retries=0, retry_seconds=0.0):
+def execution_submit(broker, orders, prefix, since, order_type="market", retries=0, retry_seconds=0.0):
     """
-    Send the orders as market-on-close, skipping any already sent. A
+    Send the orders as `order_type` orders, skipping any already sent. A
     temporary error (connection dropped, timeout) is retried up to `retries`
     times; before each retry the broker is asked again for the order, and an
     order it already has is not sent again.
@@ -86,6 +93,8 @@ def execution_submit(broker, orders, prefix, since, retries=0, retry_seconds=0.0
         client_order_id prefix of this strategy and session.
     since : datetime
         Look for already-sent orders after this time.
+    order_type : {"market", "moc", "limit"}
+        config.yaml paper.order_type.
     retries : int
         config.yaml paper.submit_retries: retries per order after a temporary error.
     retry_seconds : float
@@ -104,7 +113,7 @@ def execution_submit(broker, orders, prefix, since, retries=0, retry_seconds=0.0
     >>> broker = Broker(
     ...     orders_with_prefix=lambda prefix, since: [
     ...         Broker(client_order_id="demo-2024-12-31-SPY-adjust")],
-    ...     submit_moc=lambda order: "accepted")
+    ...     submit=lambda order, order_type: "accepted")
     >>> orders = [OrderIntent("SPY", "buy", 10, "demo-2024-12-31-SPY-adjust", 0.5, "adjust"),
     ...           OrderIntent("QQQ", "buy", 125, "demo-2024-12-31-QQQ-adjust", 0.5, "adjust")]
     >>> execution_submit(broker, orders, "demo-2024-12-31-", datetime(2024, 12, 28))
@@ -114,12 +123,12 @@ def execution_submit(broker, orders, prefix, since, retries=0, retry_seconds=0.0
     A timeout whose order did reach the broker is not sent again:
 
     >>> sent = []
-    >>> def submit(order):
+    >>> def submit(order, order_type):
     ...     sent.append(order.client_order_id)
     ...     raise TimeoutError("no answer")
     >>> def orders_with_prefix(prefix, since):
     ...     return [Broker(client_order_id=c, status="accepted") for c in sent]
-    >>> broker = Broker(orders_with_prefix=orders_with_prefix, submit_moc=submit)
+    >>> broker = Broker(orders_with_prefix=orders_with_prefix, submit=submit)
     >>> execution_submit(broker, orders[1:], "demo-2024-12-31-", datetime(2024, 12, 28), retries=2)
       demo-2024-12-31-QQQ-adjust: accepted
     [{'client_order_id': 'demo-2024-12-31-QQQ-adjust', 'status': 'accepted'}]
@@ -133,14 +142,14 @@ def execution_submit(broker, orders, prefix, since, retries=0, retry_seconds=0.0
         if o.client_order_id in existing:
             submitted.append({"client_order_id": o.client_order_id, "status": "already_present"})
             continue
-        status = _submit_one(broker, o, prefix, since, retries, retry_seconds)
+        status = _submit_one(broker, o, prefix, since, order_type, retries, retry_seconds)
         submitted.append({"client_order_id": o.client_order_id, "status": status})
         print(f"  {o.client_order_id}: {status}")
 
     return submitted
 
 # Send one order with retries
-def _submit_one(broker, order, prefix, since, retries, retry_seconds):
+def _submit_one(broker, order, prefix, since, order_type, retries, retry_seconds):
     """
     Send one order; after a temporary error, ask the broker for it and retry
     only if it is not there.
@@ -155,6 +164,8 @@ def _submit_one(broker, order, prefix, since, retries, retry_seconds):
         client_order_id prefix of this strategy and session.
     since : datetime
         Look for already-sent orders after this time.
+    order_type : {"market", "moc", "limit"}
+        config.yaml paper.order_type.
     retries : int
         Retries after a temporary error.
     retry_seconds : float
@@ -171,17 +182,17 @@ def _submit_one(broker, order, prefix, since, retries, retry_seconds):
     >>> from types import SimpleNamespace as Broker
     >>> from oxs.live.brokers import OrderIntent
     >>> calls = []
-    >>> def submit(order):
+    >>> def submit(order, order_type):
     ...     calls.append(1)
     ...     if len(calls) < 2:
     ...         raise ConnectionError("socket closed")
     ...     return "accepted"
-    >>> broker = Broker(orders_with_prefix=lambda prefix, since: [], submit_moc=submit)
+    >>> broker = Broker(orders_with_prefix=lambda prefix, since: [], submit=submit)
     >>> order = OrderIntent("SPY", "buy", 10, "demo-2024-12-31-SPY-adjust", 0.5, "adjust")
-    >>> _submit_one(broker, order, "demo-2024-12-31-", datetime(2024, 12, 28), 1, 0)
+    >>> _submit_one(broker, order, "demo-2024-12-31-", datetime(2024, 12, 28), "market", 1, 0)
     'accepted'
     >>> calls.clear()
-    >>> _submit_one(broker, order, "demo-2024-12-31-", datetime(2024, 12, 28), 0, 0)
+    >>> _submit_one(broker, order, "demo-2024-12-31-", datetime(2024, 12, 28), "market", 0, 0)
     'rejected: socket closed'
     """
 
@@ -199,7 +210,7 @@ def _submit_one(broker, order, prefix, since, retries, retry_seconds):
             if found:
                 return found[-1].status
         try:
-            return broker.submit_moc(order)
+            return broker.submit(order, order_type)
         except TEMPORARY_ERRORS as exc:
             status = f"rejected: {exc}"
         except Exception as exc:   # one rejected order must not stop the others

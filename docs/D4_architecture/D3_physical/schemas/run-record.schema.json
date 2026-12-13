@@ -40,7 +40,8 @@
           "description": "{strategy}-{exec_session}-{symbol}-{reason}，重跑不变，保证不重复下单"
         },
         "target_weight": {"type": "number"},
-        "reason": {"enum": ["open", "close", "adjust"]}
+        "reason": {"enum": ["open", "close", "adjust"]},
+        "limit_price": {"type": ["number", "null"], "exclusiveMinimum": 0, "description": "限价，来自策略的 weights.limit_prices；paper.order_type 不是 limit 时为 null"}
       },
       "additionalProperties": false
     },
@@ -63,7 +64,7 @@
       "required": ["client_order_id", "status"],
       "properties": {
         "client_order_id": {"type": "string"},
-        "status": {"type": "string", "description": "Alpaca 订单状态、already_present，或 rejected: {原因}"}
+        "status": {"type": "string", "description": "券商订单状态（小写）、already_present，或 rejected: {原因}"}
       },
       "additionalProperties": false
     }
