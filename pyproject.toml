@@ -27,7 +27,7 @@ dependencies = [
 [project.optional-dependencies]
 dev = [
     "pytest",
-    "jsonschema",   # tests/test_record_schemas.py checks written JSON against docs/D4_architecture/D4_physical/schemas
+    "jsonschema",   # tests/test_record_schemas.py checks written JSON against docs/D4_architecture/D3_physical/schemas
 ]
 live = [            # paper trading runner (src/oxs/live): uv sync --extra live
     "alpaca-py",
