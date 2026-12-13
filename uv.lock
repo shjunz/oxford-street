@@ -485,7 +485,7 @@ wheels = [
 ]
 
 [[package]]
-name = "fbs"
+name = "oxs"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [

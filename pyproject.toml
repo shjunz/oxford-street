@@ -3,7 +3,7 @@ requires = ["setuptools>=69"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "fbs"
+name = "oxs"
 version = "0.1.0"
 description = "Factor-based strategies research"
 readme = "README.md"
@@ -21,7 +21,7 @@ dependencies = [
     "fastapi",
     "uvicorn",
     "python-dotenv",
-    "pyyaml",       # src/fbs/etl/provider/{provider}/metadata/provider.yaml, strategy config.yaml
+    "pyyaml",       # src/oxs/etl/provider/{provider}/metadata/provider.yaml, strategy config.yaml
 ]
 
 [project.optional-dependencies]
@@ -29,10 +29,10 @@ dev = [
     "pytest",
     "jsonschema",   # tests/test_record_schemas.py checks written JSON against docs/D4_architecture/D4_physical/schemas
 ]
-live = [            # paper trading runner (src/fbs/live): uv sync --extra live
+live = [            # paper trading runner (src/oxs/live): uv sync --extra live
     "alpaca-py",
-    "ib_async",     # IBKR via TWS / IB Gateway (src/fbs/live/brokers/ibkr.py)
-    "matplotlib",   # backtest / live trading report PDFs (src/fbs/backtesting/backtest_report.py, src/fbs/risk/post_trade/live_report.py)
+    "ib_async",     # IBKR via TWS / IB Gateway (src/oxs/live/brokers/ibkr.py)
+    "matplotlib",   # backtest / live trading report PDFs (src/oxs/backtesting/backtest_report.py, src/oxs/risk/post_trade/live_report.py)
 ]
 
 [tool.setuptools.packages.find]
@@ -40,9 +40,9 @@ where = ["src"]
 
 # Ship each data provider's metadata (field_map.csv, vendor dictionary, provider.yaml) with the package
 [tool.setuptools.package-data]
-"fbs.etl" = ["*/metadata/*.csv", "*/metadata/*.yaml"]
+"oxs.etl" = ["*/metadata/*.csv", "*/metadata/*.yaml"]
 
-# Import fbs from src/ directly, so tests run even when the editable install's
+# Import oxs from src/ directly, so tests run even when the editable install's
 # .pth file is skipped (macOS can mark it hidden, and Python then ignores it)
 [tool.pytest.ini_options]
 pythonpath = ["src"]

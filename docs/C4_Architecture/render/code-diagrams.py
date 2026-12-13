@@ -24,19 +24,19 @@ from pathlib import Path
 
 # C4 view key -> (container name, folder shown in the title, source folder, module prefix, C3 view key)
 DIAGRAMS = {
-    "C4-live": ("实盘交易", "/src/fbs/live", "src/fbs/live", "fbs.live", "C3-live"),
-    "C4-risk-pre-trade": ("Pre-trade 风控", "/src/fbs/risk/pre_trade", "src/fbs/risk/pre_trade",
-                          "fbs.risk.pre_trade", "C3-risk-pre-trade"),
-    "C4-risk-post-trade": ("Post-trade 风控", "/src/fbs/risk/post_trade", "src/fbs/risk/post_trade",
-                           "fbs.risk.post_trade", "C3-risk-post-trade"),
-    "C4-execution": ("订单生成与提交", "/src/fbs/execution", "src/fbs/execution", "fbs.execution",
+    "C4-live": ("实盘交易", "/src/oxs/live", "src/oxs/live", "oxs.live", "C3-live"),
+    "C4-risk-pre-trade": ("Pre-trade 风控", "/src/oxs/risk/pre_trade", "src/oxs/risk/pre_trade",
+                          "oxs.risk.pre_trade", "C3-risk-pre-trade"),
+    "C4-risk-post-trade": ("Post-trade 风控", "/src/oxs/risk/post_trade", "src/oxs/risk/post_trade",
+                           "oxs.risk.post_trade", "C3-risk-post-trade"),
+    "C4-execution": ("订单生成与提交", "/src/oxs/execution", "src/oxs/execution", "oxs.execution",
                      "C3-execution"),
-    "C4-backtesting": ("回测", "/src/fbs/backtesting", "src/fbs/backtesting", "fbs.backtesting",
+    "C4-backtesting": ("回测", "/src/oxs/backtesting", "src/oxs/backtesting", "oxs.backtesting",
                        "C3-backtesting"),
-    "C4-etl": ("数据ETL", "/src/fbs/etl", "src/fbs/etl", "fbs.etl", "C3-etl"),
+    "C4-etl": ("数据ETL", "/src/oxs/etl", "src/oxs/etl", "oxs.etl", "C3-etl"),
     "C4-strategy": ("策略包", "/strategy/{name}（示例：strategy_example）", "strategy/strategy_example",
                     "", "C3-strategy"),
-    "C4-research": ("策略研究", "/src/fbs/research", "src/fbs/research", "fbs.research", "C3-research"),
+    "C4-research": ("策略研究", "/src/oxs/research", "src/oxs/research", "oxs.research", "C3-research"),
 }
 # C4 view key -> {C3 component name: files or folders (ending in "/") relative to the source folder}.
 # Each C3 component becomes a folder box around its files, so a box in C3 maps to a group of files here.
@@ -146,7 +146,7 @@ hide empty members
 # %%
 # Source Reading
 
-# Module name of a file: src/fbs/live/brokers/ibkr.py -> fbs.live.brokers.ibkr; strategy files -> data
+# Module name of a file: src/oxs/live/brokers/ibkr.py -> oxs.live.brokers.ibkr; strategy files -> data
 def module_name(path, root, prefix):
     rel = path.relative_to(root).with_suffix("")
     parts = list(rel.parts)
@@ -379,13 +379,13 @@ def build(key, repo):
         if module not in drawn:
             continue
         for source, names in imports_of(tree, module, path.name == "__init__.py").items():
-            # "from fbs.live import runner" imports the module fbs.live.runner
+            # "from oxs.live import runner" imports the module oxs.live.runner
             if len(names) == 1 and f"{source}.{names[0]}" in modules:
                 source, names = f"{source}.{names[0]}", []
             target = owner(source)
             if target is None:
                 # Other containers of this system only; standard and third-party libraries are left out
-                if not source.startswith("fbs.") or (prefix and source.startswith(prefix + ".")):
+                if not source.startswith("oxs.") or (prefix and source.startswith(prefix + ".")):
                     continue
                 target = source
                 others.add(source)

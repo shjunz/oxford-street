@@ -52,13 +52,13 @@
 
 每个数据供应商一份，所有策略共享。**Sharadar 是第一个例子**，之后接别的数据 API 照同样结构加一个 `providers/{provider}/`，下面的实体都不用改。
 
-- 本地：`src/fbs/etl/provider/{provider}/`。`metadata/` 进 git；`Raw_Data_Sample/` 是 bronze 的本地小样本，不 commit（`.gitignore`）
+- 本地：`src/oxs/etl/provider/{provider}/`。`metadata/` 进 git；`Raw_Data_Sample/` 是 bronze 的本地小样本，不 commit（`.gitignore`）
 - S3：`providers/{provider}/`。这是唯一一个 **S3 key ≠ 仓库路径** 的前缀：代码和小样本留在 `src/`，S3 上只放 `metadata/` 和完整的 `bronze/`
 
 <a id="provider"></a>
 ## Provider 数据供应商
 
-`src/fbs/etl/provider/{provider}/metadata/provider.yaml`，`fbs.etl.provider.{provider}.extract` 下载时读取。一个供应商 = `src/fbs/etl/provider/{provider}/` 一个文件夹（Python 子包），至少有 `extract.py`（下载和读取）和 `metadata/`。
+`src/oxs/etl/provider/{provider}/metadata/provider.yaml`，`oxs.etl.provider.{provider}.extract` 下载时读取。一个供应商 = `src/oxs/etl/provider/{provider}/` 一个文件夹（Python 子包），至少有 `extract.py`（下载和读取）和 `metadata/`。
 
 **这里不放任何密钥。** `api_key_env` 只是环境变量的名字；key 的值本地放仓库根目录 `.env`（gitignore），生产放 AWS Secrets Manager，作为同名环境变量注入 ECS 任务。代码只按名字读环境变量，不管值从哪来。
 
@@ -68,7 +68,7 @@
 | vendor | | string | ✓ | 数据从哪个平台来 | Nasdaq Data Link |
 | api | | string | ✓ | 接口 | datatables `SHARADAR/{dataset}`，`export_table` 导出 zip |
 | api_key_env | | string | ✓ | API key 的**环境变量名**（不是 key）。值：本地 `.env`，生产 Secrets Manager | `NASDAQ_DATA_LINK_API_KEY` |
-| extractor | | string | ✓ | 下载代码 | `fbs.etl.provider.sharadar.extract.download_table` |
+| extractor | | string | ✓ | 下载代码 | `oxs.etl.provider.sharadar.extract.download_table` |
 
 <a id="datadictionary"></a>
 ## DataDictionary 数据字典快照
@@ -168,7 +168,7 @@ Sharadar 的 DD 是一张长表，列为 `table, indicator, isfilter, isprimaryk
 <a id="fieldmap"></a>
 ## FieldMap 字段映射
 
-供应商字段名 → 标准字段名。`fbs.etl.unify.rename_fields` 读取。本地 `src/fbs/etl/provider/{provider}/metadata/field_map.csv`。接新供应商时，只要在它自己的 `field_map.csv` 里把字段映射到同一组标准字段，gold 和引擎都不用改。
+供应商字段名 → 标准字段名。`oxs.etl.unify.rename_fields` 读取。本地 `src/oxs/etl/provider/{provider}/metadata/field_map.csv`。接新供应商时，只要在它自己的 `field_map.csv` 里把字段映射到同一组标准字段，gold 和引擎都不用改。
 
 | 字段 | 键 | 类型 | 必填 | 说明 | 示例 |
 |---|---|---|---|---|---|
@@ -190,7 +190,7 @@ Sharadar 的 DD 是一张长表，列为 `table, indicator, isfilter, isprimaryk
 | filters_token | | string | ✓ | 过滤条件按列名排序，`列=值` 用 `_` 连接；范围写 `起-止`，列表用 `,` 连接；不过滤写 `ALL` | `date=20260621-`、`date=20240101-_ticker=QQQ,SPY` |
 | suffix | | string | ✓ | | `.zip` |
 
-> 本地样本 `src/fbs/etl/provider/sharadar/Raw_Data_Sample/{dataset}/` 只用来测试，文件名是 `{dataset}_{date_filter}={起}-{止}.zip`（例 `SEP_date=20260621-20261121.zip`）。
+> 本地样本 `src/oxs/etl/provider/sharadar/Raw_Data_Sample/{dataset}/` 只用来测试，文件名是 `{dataset}_{date_filter}={起}-{止}.zip`（例 `SEP_date=20260621-20261121.zip`）。
 
 <a id="downloadrecord"></a>
 ## DownloadRecord 下载记录
@@ -418,11 +418,11 @@ session,known_from,known_to,equity,source
 
 | 字段 | 键 | 类型 | 必填 | 说明 | 示例 |
 |---|---|---|---|---|---|
-| schema | | const | ✓ | `urn:fbs:schema:audit-log:1` | |
+| schema | | const | ✓ | `urn:oxs:schema:audit-log:1` | |
 | run_id | PK | string | ✓ | 任务开始时间 UTC，`YYYYMMDDTHHMMSSZ` | `20260102T200012Z` |
 | strategy | FK→Strategy | string | 二选一 | 策略任务写 | `strategy_example` |
 | provider | FK→Provider | string | 二选一 | 数据更新任务写 | `sharadar` |
-| command | | string | | 容器命令 | `python -m fbs.live rebalance strategy_example --submit` |
+| command | | string | | 容器命令 | `python -m oxs.live rebalance strategy_example --submit` |
 | started_at / finished_at | | datetime | ✓ | | |
 | exit_code | | int | ✓ | 0 正常；1 blocked 或部分拒单；其他 = 异常 | `0` |
 | git_sha | | string | ✓ | 镜像里的代码版本 | `3eaab8d` |
@@ -450,10 +450,10 @@ session,known_from,known_to,equity,source
 | 头 | 必填 | 说明 | 示例 |
 |---|---|---|---|
 | `x-amz-meta-sha256` | ✓ | 文件内容 SHA-256 | `9f86d0…` |
-| `x-amz-meta-producer` | ✓ | 写出文件的模块 | `fbs.etl.provider.sharadar.extract` |
+| `x-amz-meta-producer` | ✓ | 写出文件的模块 | `oxs.etl.provider.sharadar.extract` |
 | `x-amz-meta-run-id` | ✓ | 对应 AuditLog.run_id | `20260102T200012Z` |
 | `x-amz-meta-git-sha` | ✓ | | `3eaab8d` |
-| `x-amz-meta-schema` | | JSON 文件对应的 schema `$id` | `urn:fbs:schema:run-record:1` |
+| `x-amz-meta-schema` | | JSON 文件对应的 schema `$id` | `urn:oxs:schema:run-record:1` |
 | `x-amz-meta-layer` | | `bronze` \| `gold` \| `state` \| `records` \| `meta` \| `config` \| `metadata`（供应商层的 DD、field_map） | `bronze` |
 | `x-amz-meta-sidecar` | | 同名 `.json` 元数据的 key | |
 
@@ -504,7 +504,7 @@ ticker 会改名、会被别的公司复用，所以 ticker → instrument_id �
 <a id="dailybar"></a>
 ## DailyBar 日线
 
-全系统一份，策略读的时候按股票池过滤；标准字段由 `fbs.etl.unify.STANDARD_FIELDS["EQ"]` 定义。
+全系统一份，策略读的时候按股票池过滤；标准字段由 `oxs.etl.unify.STANDARD_FIELDS["EQ"]` 定义。
 
 | 字段 | 键 | 类型 | 必填 | 说明 |
 |---|---|---|---|---|

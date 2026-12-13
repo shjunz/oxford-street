@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:fbs:schema:clean-record:1",
+  "$id": "urn:oxs:schema:clean-record:1",
   "title": "CleanRecord 清洗记录",
-  "description": "gold 清洗文件旁的同名 .json，由 fbs.etl.loading.save_clean 写入。S3 key: **/gold/{asset_class}/{category}/{frequency}/{source}_{dataset}_{clean_date}.json",
+  "description": "gold 清洗文件旁的同名 .json，由 oxs.etl.loading.save_clean 写入。S3 key: **/gold/{asset_class}/{category}/{frequency}/{source}_{dataset}_{clean_date}.json",
   "type": "object",
   "required": ["start", "end", "sources"],
   "properties": {

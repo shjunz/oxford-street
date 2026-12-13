@@ -19,7 +19,7 @@ skinparam rectangle<<expire>> {
 title
 <size:22><b>D3.2 保留规则：S3 生命周期</b></size>
 <b>级别</b> D3 物理　<b>视角</b> 数据生命周期
-<b>范围</b> D3.1 里 s3://{FBS_S3_BUCKET}/ 的全部前缀
+<b>范围</b> D3.1 里 s3://{OXS_S3_BUCKET}/ 的全部前缀
 <b>问题</b> 每类对象（含被覆盖的旧版本）在哪种存储类别里放多久，什么时候删？
 <b>上级</b> D3.1 目标存储布局（每一行对应 D3.1 的前缀）；D4.1 的层（bronze 只增不改、gold 可从 bronze 重建）
 end title

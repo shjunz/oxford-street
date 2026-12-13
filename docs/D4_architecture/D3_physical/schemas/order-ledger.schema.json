@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:fbs:schema:order-ledger:1",
+  "$id": "urn:oxs:schema:order-ledger:1",
   "title": "OrderLedger 订单账本（只有 IBKR）",
-  "description": "IBKR 券商接口的本地订单账本，由 fbs.live.brokers.ibkr 写入（submit_moc 发单前先写，_sync_orders 用 IBKR 当前状态覆盖）。IBKR 不检查 orderRef 重复、几天后查不到已完成订单，所以去重和成交统计以它为准。外层 key = client_order_id。S3 key: strategy/{name}/records/ibkr-orders.json",
+  "description": "IBKR 券商接口的本地订单账本，由 oxs.live.brokers.ibkr 写入（submit_moc 发单前先写，_sync_orders 用 IBKR 当前状态覆盖）。IBKR 不检查 orderRef 重复、几天后查不到已完成订单，所以去重和成交统计以它为准。外层 key = client_order_id。S3 key: strategy/{name}/records/ibkr-orders.json",
   "type": "object",
   "propertyNames": {
     "pattern": "^.+-\\d{4}-\\d{2}-\\d{2}-.+$",
@@ -12,7 +12,7 @@
   "$defs": {
     "orderRecord": {
       "type": "object",
-      "description": "一笔发给 IBKR 的订单（fbs.live.brokers.base.OrderRecord），任何状态",
+      "description": "一笔发给 IBKR 的订单（oxs.live.brokers.base.OrderRecord），任何状态",
       "required": ["client_order_id", "symbol", "side", "qty", "filled_qty", "filled_avg_price", "status", "submitted_at"],
       "properties": {
         "client_order_id": {"type": "string", "description": "和外层 key 相同；作为 orderRef 发给 IBKR"},

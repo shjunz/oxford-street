@@ -9,7 +9,7 @@ universe: []
 #   M = 每月最后一个交易日收盘后调仓一次（例如 10 月 31 日是周六，就在 10 月 30 日）
 # 订单在下一个交易日收盘时成交；其余日子运行器直接结束，不下单
 # 取值范围：D / W / M 三选一
-# 读取文件：loader.py（校验）、runner.py 和 fbs/execution（判断是否调仓日）、report.py（回测按同一频率调仓）
+# 读取文件：loader.py（校验）、runner.py 和 oxs/execution（判断是否调仓日）、report.py（回测按同一频率调仓）
 rebalance:
 
 # 回看长度：每次计算信号要往前下载多少个交易日的数据
@@ -55,20 +55,20 @@ data:
 # 改动这个块需要一位 QD 和一位 QR review
 paper:
   enabled: false              # 开关；取值范围：true / false，提交订单前的安全开关，只在加了 --submit 的时候才会被检查, 只有为true时才能实盘下单；读取文件：runner.py
-  broker: alpaca              # 券商；取值范围：alpaca / ibkr（不填即 alpaca）；读取文件：loader.py（校验）、fbs/live/brokers（make_broker）
-  mode: paper                 # 交易模式；取值范围：只接受 paper，后期增加Live 真钱交易；读取文件：loader.py（校验）、fbs/live/brokers
-  account:                    # paper 账户名，一个策略一个账户；取值范围：字母、数字、下划线；.env 中要有 alpaca：ALPACA_<账户名大写>_KEY / _SECRET，ibkr：IBKR_<账户名大写>_ACCOUNT_ID（DU 开头，另可选 _HOST / _PORT / _CLIENT_ID / _MARKET_DATA_TYPE）；读取文件：fbs/live/brokers
-  capital:                    # 策略资金（美元）；取值范围：> 0 且不超过 paper 账户净值；读取文件：runner.py、fbs/risk（risk_account）、fbs/execution（算整股数量和换手率）
+  broker: alpaca              # 券商；取值范围：alpaca / ibkr（不填即 alpaca）；读取文件：loader.py（校验）、oxs/live/brokers（make_broker）
+  mode: paper                 # 交易模式；取值范围：只接受 paper，后期增加Live 真钱交易；读取文件：loader.py（校验）、oxs/live/brokers
+  account:                    # paper 账户名，一个策略一个账户；取值范围：字母、数字、下划线；.env 中要有 alpaca：ALPACA_<账户名大写>_KEY / _SECRET，ibkr：IBKR_<账户名大写>_ACCOUNT_ID（DU 开头，另可选 _HOST / _PORT / _CLIENT_ID / _MARKET_DATA_TYPE）；读取文件：oxs/live/brokers
+  capital:                    # 策略资金（美元）；取值范围：> 0 且不超过 paper 账户净值；读取文件：runner.py、oxs/risk（risk_account）、oxs/execution（算整股数量和换手率）
   moc_cutoff_minutes:         # 距收盘不足这么多分钟就不再提交收盘市价单；取值范围：正数（分钟）；读取文件：runner.py（--submit 前检查）
 
   # 风控上限：先按策略设计填初值，dry run 后参考 Dry-run 报告里的换手率和持仓集中度收紧并留余量；任何一项超限，整次运行不下单
-  # 读取文件：loader.py（校验齐全）、fbs/risk（risk_weights、risk_orders）、fbs/execution（allow_shorts、min_order_notional）
+  # 读取文件：loader.py（校验齐全）、oxs/risk（risk_weights、risk_orders）、oxs/execution（allow_shorts、min_order_notional）
   limits:
-    max_gross:                # 权重绝对值之和上限；取值范围：> 0，不低于策略设计的总杠杆；读取文件：fbs/risk（risk_weights）
-    max_net:                  # 权重之和的绝对值上限；取值范围：0 到 max_gross；读取文件：fbs/risk（risk_weights）
-    max_weight:               # 单只股票权重绝对值上限；取值范围：> 0 且不超过 max_gross；读取文件：fbs/risk（risk_weights）
-    max_turnover:             # 每次调仓单边成交额 / capital 上限；取值范围：> 0，全部换仓时约为 2 × max_gross；读取文件：fbs/risk（risk_orders）
-    max_order_notional:       # 单笔订单金额上限（美元）；取值范围：> min_order_notional 且不超过 capital；读取文件：fbs/risk（risk_orders）
-    max_orders:               # 每次调仓订单数上限；取值范围：正整数，一般不少于会持有的股票数；读取文件：fbs/risk（risk_orders）
-    min_order_notional:       # 小于这个金额（美元）的调整直接跳过；取值范围：≥ 0 且小于 max_order_notional；读取文件：fbs/execution（execution_plan_orders）
-    allow_shorts:             # 是否允许做空；取值范围：true / false；读取文件：fbs/risk（risk_weights）、fbs/execution（execution_remove_invalid_assets）
+    max_gross:                # 权重绝对值之和上限；取值范围：> 0，不低于策略设计的总杠杆；读取文件：oxs/risk（risk_weights）
+    max_net:                  # 权重之和的绝对值上限；取值范围：0 到 max_gross；读取文件：oxs/risk（risk_weights）
+    max_weight:               # 单只股票权重绝对值上限；取值范围：> 0 且不超过 max_gross；读取文件：oxs/risk（risk_weights）
+    max_turnover:             # 每次调仓单边成交额 / capital 上限；取值范围：> 0，全部换仓时约为 2 × max_gross；读取文件：oxs/risk（risk_orders）
+    max_order_notional:       # 单笔订单金额上限（美元）；取值范围：> min_order_notional 且不超过 capital；读取文件：oxs/risk（risk_orders）
+    max_orders:               # 每次调仓订单数上限；取值范围：正整数，一般不少于会持有的股票数；读取文件：oxs/risk（risk_orders）
+    min_order_notional:       # 小于这个金额（美元）的调整直接跳过；取值范围：≥ 0 且小于 max_order_notional；读取文件：oxs/execution（execution_plan_orders）
+    allow_shorts:             # 是否允许做空；取值范围：true / false；读取文件：oxs/risk（risk_weights）、oxs/execution（execution_remove_invalid_assets）

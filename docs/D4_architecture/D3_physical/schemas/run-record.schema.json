@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:fbs:schema:run-record:1",
+  "$id": "urn:oxs:schema:run-record:1",
   "title": "RunRecord 运行记录",
-  "description": "一次 fbs.live rebalance 运行的结果，由 fbs.live.runner._write_record 写入。S3 key: strategy/{name}/records/{exec_session}-rebalance.json",
+  "description": "一次 oxs.live rebalance 运行的结果，由 oxs.live.runner._write_record 写入。S3 key: strategy/{name}/records/{exec_session}-rebalance.json",
   "type": "object",
   "required": ["strategy", "mode", "signal_session", "exec_session", "run_at", "status",
                "failures", "notes", "targets", "orders", "submitted"],

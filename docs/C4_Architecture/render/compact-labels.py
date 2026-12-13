@@ -32,7 +32,7 @@ PHASES = [
     ("①", "研究、策略移植与上线（①–⑥，人工）"),
     ("⑦", "rebalance 调仓请求（⑦–㉔，EventBridge 按调仓频率定时触发）"),
     ("㉕", "performance 表现评估请求（㉕–㉘，每个交易日收盘后）"),
-    ("Ⅰ", "数据更新（Ⅰ–Ⅴ，每个数据供应商：fbs-live 调仓前增量，fbs-data-update 每日休市后全量对账）"),
+    ("Ⅰ", "数据更新（Ⅰ–Ⅴ，每个数据供应商：oxs-live 调仓前增量，oxs-data-update 每日休市后全量对账）"),
     ("Ⅵ", "任务开始、股票池、任务结束、本机取数（Ⅵ–Ⅸ）"),
 ]
 OTHER_PHASE = "其他（无编号）"
@@ -41,13 +41,13 @@ PHASE_BG = "#EEEEEE"
 SYSTEM_TITLE = "Oxford Street"
 CONTAINER_PATHS = {
     "策略包": "/strategy/{name}",
-    "数据ETL": "/src/fbs/etl",
-    "回测": "/src/fbs/backtesting",
-    "实盘交易": "/src/fbs/live",
-    "Pre-trade 风控": "/src/fbs/risk/pre_trade",
-    "Post-trade 风控": "/src/fbs/risk/post_trade",
-    "订单生成与提交": "/src/fbs/execution",
-    "策略研究": "/src/fbs/research",
+    "数据ETL": "/src/oxs/etl",
+    "回测": "/src/oxs/backtesting",
+    "实盘交易": "/src/oxs/live",
+    "Pre-trade 风控": "/src/oxs/risk/pre_trade",
+    "Post-trade 风控": "/src/oxs/risk/post_trade",
+    "订单生成与提交": "/src/oxs/execution",
+    "策略研究": "/src/oxs/research",
 }
 # Container boxes in the C2 container and deployment views also show their folder under the name
 STORE_PATHS = {

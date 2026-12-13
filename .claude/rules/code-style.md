@@ -21,7 +21,7 @@ paths:
   例如：
 
   ```python
-  from fbs.backtesting.sample_split import split_segments
+  from oxs.backtesting.sample_split import split_segments
   ```
 
 - 类和异常按大驼峰命名。
@@ -51,8 +51,8 @@ paths:
 
   import pandas as pd
 
-  from fbs.live.brokers import make_broker
-  from fbs.live.loader import load_strategy
+  from oxs.live.brokers import make_broker
+  from oxs.live.loader import load_strategy
   ```
 
 - 特殊格式的导入按以下规定写：

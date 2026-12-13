@@ -10,12 +10,12 @@
  * C3-live-rebalance.svg):
  *   C1-context            people, this system, external systems
  *   C2-containers         runnable parts, shared libraries, data stores
- *   C2-deployment-ibkr    same, paper.broker: ibkr (2 Docker containers: fbs-live task + always-on ib-gateway service)
+ *   C2-deployment-ibkr    same, paper.broker: ibkr (2 Docker containers: oxs-live task + always-on ib-gateway service)
  *   Note: a C4 "container" (box inside a deployment node) is a Python package, not a Docker container;
  *   the Docker containers are the "ECS ..." deployment nodes, one container each.
  *   C3-<container>        one per container, components grouped by responsibility (what each part does,
  *                         in what order); which .py files make up each component is in C4
- *   C3-live-rebalance     one `fbs.live rebalance` run, as a sequence diagram
+ *   C3-live-rebalance     one `oxs.live rebalance` run, as a sequence diagram
  *   C4-<container>        not in this workspace: render/code-diagrams.py draws one per C3 from the .py files
  *                         (public functions and classes per file, imports between files)
  *
@@ -58,18 +58,18 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
         }
 
         # ----------------------------------------------------------- the system
-        fbs = softwareSystem "Oxford Street" "数据ETL · 回测 · 实盘交易" {
+        oxs = softwareSystem "Oxford Street" "数据ETL · 回测 · 实盘交易" {
 
-            group "/src/fbs" {
+            group "/src/oxs" {
             strategy = container "策略包" "每个策略一个文件夹\n1：策略配置\n2：原始数据ETL配置\n3：策略数据读取配置\n4：每日权重计算" "Python package" {
                 config = component "策略配置" "资产集、调仓频率、回看长度、样本划分、参数、风控上限" "YAML"
                 dataPy = component "数据获取" "调用数据ETL 补齐缺失数据，再从公有 gold 读本策略股票池的价格表（按 data_as_of 过滤，不落盘）" "Python"
                 weightsPy = component "权重计算" "用价格表和策略参数算每个交易日的目标权重" "Python"
             }
 
-            etl = container "数据ETL" "Ⅰ 从数据商下载原始数据（bronze）\nⅡ 建证券主表\nⅢ 标准化\nⅣ 写公有 gold\n\nfbs-live 调仓前增量\nfbs-data-update 休市后全量对账" "Python package" {
+            etl = container "数据ETL" "Ⅰ 从数据商下载原始数据（bronze）\nⅡ 建证券主表\nⅢ 标准化\nⅣ 写公有 gold\n\noxs-live 调仓前增量\noxs-data-update 休市后全量对账" "Python package" {
                 download = component "原始数据下载" "按数据商、表和过滤条件下载原始数据（bronze）并写下载记录；也负责读回已下载的文件。每个数据商一套，API 代码和 key 的变量名在数据商配置里" "Python, YAML"
-                clean = component "数据清洗" "原始数据 → 公有 gold：Ⅱ 建证券主表（fbs-live 只补新出现、有变化的证券）；Ⅲ 标准化：加 instrument_id、字段改成标准名、日期换成收盘时间戳；Ⅳ 先加写锁，按主键合并，值变了加新版本（known_from），写 Parquet 和同名 .json" "Python, CSV"
+                clean = component "数据清洗" "原始数据 → 公有 gold：Ⅱ 建证券主表（oxs-live 只补新出现、有变化的证券）；Ⅲ 标准化：加 instrument_id、字段改成标准名、日期换成收盘时间戳；Ⅳ 先加写锁，按主键合并，值变了加新版本（known_from），写 Parquet 和同名 .json" "Python, CSV"
                 layout = component "文件布局" "bronze、gold 的目录和文件名规则，下载、清洗和策略取数都按它找文件" "Python"
             }
 
@@ -140,11 +140,11 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
         # Numbers = order of the steps, shared with the C2 container view. No file names at C1 / C2.
         # Arrows show data flow: GET points from the API to the reader, POST from the sender to the API.
         qr -> qc "② 研究和回测代码 >> 在 QuantConnect 研究、回测策略（规则策略、因子策略）" "" "Step02"
-        qc -> fbs "③ 策略通用函数 >> 移植到 src/fbs/research/" "" "Step03"
+        qc -> oxs "③ 策略通用函数 >> 移植到 src/oxs/research/" "" "Step03"
         qcDp -> qc "① 行情与基本面数据 >> 在 QuantConnect 上研究、回测" "" "Step01"
         qc -> dp "④ 表现好的策略需要的数据清单 >> 确定并购买这些数据" "" "Step04"
-        qc -> fbs "⑤ 表现好的策略 >> 移植到 strategy/" "" "Step05"
-        qd -> fbs "⑥ 上线 / 下线指令 >> 策略实盘交易上线 / 下线" "" "Step06"
+        qc -> oxs "⑤ 表现好的策略 >> 移植到 strategy/" "" "Step05"
+        qd -> oxs "⑥ 上线 / 下线指令 >> 策略实盘交易上线 / 下线" "" "Step06"
         # usernames: unlabelled lines (NoKey), role -> username -> IBKR TWS; master creates the other usernames
         owner -> masterUser "" "" "NoKey"
         masterUser -> apiUser "" "" "NoKey"
@@ -157,13 +157,13 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
         apiUser -> broker "" "" "NoKey"
         tradingUser -> broker "" "" "NoKey"
         readUser -> broker "" "" "NoKey"
-        dp -> fbs "⑩ GET 行情与基本面数据 >> 增量下载缺的原始数据 bronze，并通过 ETL 管道生成清洗数据 gold" "HTTPS / REST" "Step10"
-        broker -> fbs "⑧ GET 时钟和交易日历 >> 判断今天是不是调仓日，不是就结束 / ⑯.1 GET 上一轮本策略订单的最新状态 >> 核对上一轮：哪些已成交、哪些仍未成交 / ⑯.2 撤单请求 >> 上一轮仍未成交的本策略订单撤单（只撤 client_order_id 前缀是本策略的单，不动人工下的单） / ⑰ GET 账户、持仓、最新价、可借券 >> 撤单之后的账户快照，交给 Pre-trade 检查账户、交给订单生成算订单 / ㉖.1 GET 上一轮本策略订单的最新状态 >> 核对上一轮：哪些已成交、哪些仍未成交 / ㉖.2 撤单请求 >> 上一轮仍未成交的本策略订单撤单（只撤 client_order_id 前缀是本策略的单，不动人工下的单） / ㉖.4 GET 账户净值和收盘价 >> 净值追加写进 IBKR 净值账本" "TWS API socket（ib_async）" "Step08"
-        fbs -> broker "㉓ 整股订单 >> 提交订单（--submit；干跑跳过；order_submit.py 经 brokers/）" "TWS API socket（ib_async）" "Step23"
+        dp -> oxs "⑩ GET 行情与基本面数据 >> 增量下载缺的原始数据 bronze，并通过 ETL 管道生成清洗数据 gold" "HTTPS / REST" "Step10"
+        broker -> oxs "⑧ GET 时钟和交易日历 >> 判断今天是不是调仓日，不是就结束 / ⑯.1 GET 上一轮本策略订单的最新状态 >> 核对上一轮：哪些已成交、哪些仍未成交 / ⑯.2 撤单请求 >> 上一轮仍未成交的本策略订单撤单（只撤 client_order_id 前缀是本策略的单，不动人工下的单） / ⑰ GET 账户、持仓、最新价、可借券 >> 撤单之后的账户快照，交给 Pre-trade 检查账户、交给订单生成算订单 / ㉖.1 GET 上一轮本策略订单的最新状态 >> 核对上一轮：哪些已成交、哪些仍未成交 / ㉖.2 撤单请求 >> 上一轮仍未成交的本策略订单撤单（只撤 client_order_id 前缀是本策略的单，不动人工下的单） / ㉖.4 GET 账户净值和收盘价 >> 净值追加写进 IBKR 净值账本" "TWS API socket（ib_async）" "Step08"
+        oxs -> broker "㉓ 整股订单 >> 提交订单（--submit；干跑跳过；order_submit.py 经 brokers/）" "TWS API socket（ib_async）" "Step23"
 
         # ------------------------------------------------- C2 relationships
         # Arrows show data flow, numbered in order.
-        qc -> research "③ 策略通用函数 >> 移植到 src/fbs/research/" "" "Step03"
+        qc -> research "③ 策略通用函数 >> 移植到 src/oxs/research/" "" "Step03"
         qc -> strategy "⑤ 表现好的策略 >> 移植到 strategy/" "" "Step05"
         qd -> live "⑥ 上线 / 下线指令 >> 策略实盘交易上线 / 下线" "" "Step06"
         strategy -> live "⑦ 策略配置、取数和算权重的代码 >> 加载并校验这个策略" "" "Step07"
@@ -263,9 +263,9 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
         liveReport -> records "㉘ 表现评估报告 PDF >> 存进运行记录" "" "Step28"
 
         # research: ③ port from QuantConnect; operators build factors, sample returns are the labels, eval scores them
-        qc -> factorOps "③ 策略通用函数 >> 移植到 src/fbs/research/｜构造因子的算子" "" "Step03"
-        qc -> sampleReturns "③ 策略通用函数 >> 移植到 src/fbs/research/｜前向收益" "" "Step03"
-        qc -> factorEval "③ 策略通用函数 >> 移植到 src/fbs/research/｜因子评价指标" "" "Step03"
+        qc -> factorOps "③ 策略通用函数 >> 移植到 src/oxs/research/｜构造因子的算子" "" "Step03"
+        qc -> sampleReturns "③ 策略通用函数 >> 移植到 src/oxs/research/｜前向收益" "" "Step03"
+        qc -> factorEval "③ 策略通用函数 >> 移植到 src/oxs/research/｜因子评价指标" "" "Step03"
         factorOps -> factorEval "因子值 >> 评价因子"
         sampleReturns -> factorEval "前向收益（标签） >> 评价因子"
         qr -> factorCombo "多个因子 >> combination_factor 组合成一个信号" "Python" "Aside"
@@ -274,9 +274,9 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
         # ------------------------------------------------- data platform steps Ⅰ-Ⅳ、Ⅵ-Ⅸ (added 2026-12-05)
         # Written after every other relationship so the existing ones keep their numbers (C1 stays byte-identical).
         # Ⅰ-Ⅳ、Ⅵ-Ⅸ are the data platform's own numbering (docs/D4_architecture/common/steps.iuml), next to ①-㉘.
-        # DataPlatform = Ⅰ-Ⅳ in data_update: run by fbs-live before ⑫ (incremental, ⑨-⑪) and by the nightly fbs-data-update task (full reconcile);
-        # the deployment view draws ⑨-⑪ on fbs-live and Ⅰ-Ⅳ on the fbs-data-update task instead.
-        dp -> etl "Ⅰ 原始数据（bronze）、下载记录 >> 采集：按表增量下载，原样保存｜fbs-live 调仓前增量；fbs-data-update 每日休市后全量对账" "HTTPS / REST" "StepR1,DataPlatform"
+        # DataPlatform = Ⅰ-Ⅳ in data_update: run by oxs-live before ⑫ (incremental, ⑨-⑪) and by the nightly oxs-data-update task (full reconcile);
+        # the deployment view draws ⑨-⑪ on oxs-live and Ⅰ-Ⅳ on the oxs-data-update task instead.
+        dp -> etl "Ⅰ 原始数据（bronze）、下载记录 >> 采集：按表增量下载，原样保存｜oxs-live 调仓前增量；oxs-data-update 每日休市后全量对账" "HTTPS / REST" "StepR1,DataPlatform"
         etl -> sharedData "Ⅰ 原始数据（bronze）、下载记录 >> 采集：按表增量下载，原样保存｜写进 providers/{provider}/bronze/ / Ⅱ 证券代码表（ticker 列表） >> 建证券主表 / Ⅳ 公有 gold >> 按主键合并，值变了加新版本" "" "StepR4,DataPlatform"
         sharedData -> qr "Ⅸ gold、bronze >> 取到本机研究、排查" "" "StepR9"
         sharedData -> qd "Ⅸ gold、bronze >> 取到本机研究、排查" "" "StepR9"
@@ -297,7 +297,7 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
         # IBKR = TWS API socket to a logged-in IB Gateway: the Gateway is a second, always-on service,
         # and the order / equity ledgers in records/ must round-trip through S3 on every run.
         deploymentEnvironment "AWS-IBKR" {
-            # Two groups so the nightly 数据ETL copy does not inherit the rebalance arrows (⑨-⑪) of the fbs-live one
+            # Two groups so the nightly 数据ETL copy does not inherit the rebalance arrows (⑨-⑪) of the oxs-live one
             ibkrLiveGroup = deploymentGroup "live"
             ibkrDataGroup = deploymentGroup "data-update"
 
@@ -305,7 +305,7 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
                 ibkrScheduler = infrastructureNode "EventBridge Scheduler" "（1）策略上线\nQuant Developer 启用 EventBridge，\n每个策略两条规则：\nrebalance 按调仓频率定时触发；\nperformance 每个交易日，收盘后\n----\n（2）策略下线\n1：Quant Developer 停用 EventBridge\n2：Quant Developer 停掉 ECS live task\n3：Trader 在 TWS 撤单、平仓" "Amazon EventBridge"
                 ibkrSecrets = infrastructureNode "Secrets Manager" "1：IBKR API 用户名、密码\n2：IBKR 账户 ID、Gateway 地址\n3：Oxford Street Data Provider API key" "AWS Secrets Manager"
 
-                ibkrLiveTask = deploymentNode "ECS task: fbs-live" "Docker 容器 1/2，临时任务：1 个 task definition、1 个容器、无 sidecar，镜像 fbs；EventBridge 的每个请求启动一次（同一 task definition，每次独立运行、互不重叠）。开始时建 _meta/lock，从 S3 取回 strategy/{name}/（records/，含 IBKR 两个账本），行情数据直接读写公有 gold；结束时（失败也一样）全部上传、删除 _meta/lock，然后磁盘清空。下面 7 个方框是同一个 Python 进程里的包，不是 7 个容器" "Fargate, 1 container, image: fbs" {
+                ibkrLiveTask = deploymentNode "ECS task: oxs-live" "Docker 容器 1/2，临时任务：1 个 task definition、1 个容器、无 sidecar，镜像 oxs；EventBridge 的每个请求启动一次（同一 task definition，每次独立运行、互不重叠）。开始时建 _meta/lock，从 S3 取回 strategy/{name}/（records/，含 IBKR 两个账本），行情数据直接读写公有 gold；结束时（失败也一样）全部上传、删除 _meta/lock，然后磁盘清空。下面 7 个方框是同一个 Python 进程里的包，不是 7 个容器" "Fargate, 1 container, image: oxs" {
                     instances 1
                     ibkrLive = containerInstance live ibkrLiveGroup
                     containerInstance strategy ibkrLiveGroup
@@ -326,9 +326,9 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
                     ibkrShared = containerInstance sharedData ibkrLiveGroup
                 }
 
-                # The nightly full reconcile (Ⅰ → Ⅱ → Ⅲ → Ⅳ), one task per data provider: same image and 数据ETL code as fbs-live, another command;
-                # fbs-live runs the same steps incrementally before ⑫ (⑨-⑪)
-                ibkrDataTask = deploymentNode "ECS task: fbs-data-update" "镜像 fbs（和 fbs-live 同一个），启动命令 data_update_{provider}；每个数据供应商一条 EventBridge 规则，每日休市后启动一次，全量对账：补上供应商的修订和补发，全量重建证券主表；fbs-live 调仓前只做增量；两边写公有 gold 共用一个写锁；失败整体重跑（每一步幂等）。task definition、CPU / 内存、具体时间：未定义" "Fargate, 1 container, image: fbs｜每日休市执行" {
+                # The nightly full reconcile (Ⅰ → Ⅱ → Ⅲ → Ⅳ), one task per data provider: same image and 数据ETL code as oxs-live, another command;
+                # oxs-live runs the same steps incrementally before ⑫ (⑨-⑪)
+                ibkrDataTask = deploymentNode "ECS task: oxs-data-update" "镜像 oxs（和 oxs-live 同一个），启动命令 data_update_{provider}；每个数据供应商一条 EventBridge 规则，每日休市后启动一次，全量对账：补上供应商的修订和补发，全量重建证券主表；oxs-live 调仓前只做增量；两边写公有 gold 共用一个写锁；失败整体重跑（每一步幂等）。task definition、CPU / 内存、具体时间：未定义" "Fargate, 1 container, image: oxs｜每日休市执行" {
                     dataUpdate = containerInstance etl ibkrDataGroup
                 }
             }
@@ -340,7 +340,7 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
                 ibkrDp = softwareSystemInstance dp ibkrLiveGroup
             }
 
-            # Data platform steps on the deployment: Ⅰ-Ⅳ in the data update task, Ⅵ / Ⅷ around every fbs-live run
+            # Data platform steps on the deployment: Ⅰ-Ⅳ in the data update task, Ⅵ / Ⅷ around every oxs-live run
             # Ⅰ-Ⅳ run between the node boxes: instances in different deployment groups cannot be linked directly
             ibkrScheduler -> ibkrDataTask "启动请求 >> 每个数据供应商一条规则，每日休市后启动全量对账" "" "Infra"
             ibkrSecrets -> ibkrDataTask "Oxford Street Data Provider API key >> 每个数据供应商一个 key，按 provider.yaml 的 api_key_env 作为同名环境变量注入数据更新任务" "" "Infra"
@@ -351,9 +351,9 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
 
             ibkrScheduler -> ibkrLive "调仓请求 rebalance（⑦-㉔） >> EventBridge 按调仓频率定时触发" "" "RunRebalance"
             ibkrScheduler -> ibkrLive "表现评估请求 performance（㉕-㉘） >> 每个交易日收盘后启动" "" "RunPerformance"
-            ibkrSecrets -> ibkrLive "环境变量 IBKR_*_ACCOUNT_ID / _HOST / _PORT、Oxford Street Data Provider API key >> 注入 fbs-live 任务；数据供应商的 key 按 provider.yaml 的 api_key_env 作为同名环境变量注入，⑩ 增量下载时用" "" "Infra"
+            ibkrSecrets -> ibkrLive "环境变量 IBKR_*_ACCOUNT_ID / _HOST / _PORT、Oxford Street Data Provider API key >> 注入 oxs-live 任务；数据供应商的 key 按 provider.yaml 的 api_key_env 作为同名环境变量注入，⑩ 增量下载时用" "" "Infra"
             ibkrSecrets -> gateway "IBKR 用户名、密码 >> 注入 ib-gateway，IBC 自动登录" "" "Infra"
-            # one undirected line: ⑧ / ⑯ / ⑰ / ㉖ flow Gateway -> fbs through brokers/ in the live runner
+            # one undirected line: ⑧ / ⑯ / ⑰ / ㉖ flow Gateway -> oxs through brokers/ in the live runner
             ibkrExecution -> gateway "㉓ 整股订单 >> 提交订单（--submit；干跑跳过；order_submit.py 经 brokers/）" "TWS API socket（VPC 内网，ib_async）" "Step23"
             ibkrLive -> gateway "⑧ GET 时钟和交易日历 >> 判断今天是不是调仓日，不是就结束 / ⑯.1 GET 上一轮本策略订单的最新状态 >> 核对上一轮：哪些已成交、哪些仍未成交 / ⑯.2 撤单请求 >> 上一轮仍未成交的本策略订单撤单（只撤 client_order_id 前缀是本策略的单，不动人工下的单） / ⑰ GET 账户、持仓、最新价、可借券 >> 撤单之后的账户快照，交给 Pre-trade 检查账户、交给订单生成算订单 / ㉖.1 GET 上一轮本策略订单的最新状态 >> 核对上一轮：哪些已成交、哪些仍未成交 / ㉖.2 撤单请求 >> 上一轮仍未成交的本策略订单撤单（只撤 client_order_id 前缀是本策略的单，不动人工下的单） / ㉖.4 GET 账户净值和收盘价 >> 净值追加写进 IBKR 净值账本" "TWS API socket（VPC 内网，ib_async）" "Step08,Undirected"
             gateway -> ibkrServers "登录信息、请求、订单 >> 登录 IBKR，转发请求和订单，取回账户、行情、成交" "IBKR 专有协议，出站 TLS" "Infra,Undirected"
@@ -362,14 +362,14 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
 
     views {
 
-        systemContext fbs "C1-context" "C1 系统上下文｜{steps}｜⑦、⑨、⑪-⑮、⑱-㉒、㉔-㉕、㉗-㉘ 在系统内部，见 C2-containers" {
+        systemContext oxs "C1-context" "C1 系统上下文｜{steps}｜⑦、⑨、⑪-⑮、⑱-㉒、㉔-㉕、㉗-㉘ 在系统内部，见 C2-containers" {
             include *
             include qcDp
             include owner trader masterUser apiUser tradingUser readUser
             exclude "relationship.tag==Aside"
             # Ⅸ (共享数据 -> Quant Researcher / Developer) would add an implied arrow; C1 does not draw it
-            exclude "fbs -> qr"
-            exclude "fbs -> qd"
+            exclude "oxs -> qr"
+            exclude "oxs -> qd"
             autoLayout lr
             properties {
                 # path is relative to build/diagrams/, where the .puml files are rendered
@@ -377,7 +377,7 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
             }
         }
 
-        container fbs "C2-containers" "C2 容器｜{steps}｜箭头起点 = 数据源，终点 = 代码位置（写进存储、提交给外部系统时代码在起点），编号 = 先后顺序；每个容器的内部见 C3-*" {
+        container oxs "C2-containers" "C2 容器｜{steps}｜箭头起点 = 数据源，终点 = 代码位置（写进存储、提交给外部系统时代码在起点），编号 = 先后顺序；每个容器的内部见 C3-*" {
             include *
             exclude "preTradeRisk -> live"
             exclude "execution -> records"
@@ -401,7 +401,7 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
             }
         }
 
-        component live "C3-live" "C3 组件：实盘交易 /src/fbs/live｜{steps}｜rebalance（⑥-㉔）EventBridge 按调仓频率定时触发，performance（㉕-㉘）收盘后；⑨-⑫ 见 C3-strategy、C3-etl；⑯ 上一轮订单核对见 C3-risk-pre-trade" {
+        component live "C3-live" "C3 组件：实盘交易 /src/oxs/live｜{steps}｜rebalance（⑥-㉔）EventBridge 按调仓频率定时触发，performance（㉕-㉘）收盘后；⑨-⑫ 见 C3-strategy、C3-etl；⑯ 上一轮订单核对见 C3-risk-pre-trade" {
             include *
             exclude "execution -> records"
             exclude "relationship.tag==Aside"
@@ -415,7 +415,7 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
             autoLayout tb
         }
 
-        component preTradeRisk "C3-risk-pre-trade" "C3 组件：Pre-trade 风控 /src/fbs/risk/pre_trade｜{steps}｜rebalance 调仓请求里，回测之后、下单之前；上一轮订单核对 performance（㉖）也调用" {
+        component preTradeRisk "C3-risk-pre-trade" "C3 组件：Pre-trade 风控 /src/oxs/risk/pre_trade｜{steps}｜rebalance 调仓请求里，回测之后、下单之前；上一轮订单核对 performance（㉖）也调用" {
             include *
             exclude "execution -> records"
             exclude "live -> execution"
@@ -425,7 +425,7 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
             autoLayout lr
         }
 
-        component postTradeRisk "C3-risk-post-trade" "C3 组件：Post-trade 风控 /src/fbs/risk/post_trade｜{steps}｜performance 请求，每个交易日收盘后；㉖ 上一轮订单核对见 C3-risk-pre-trade，券商数据和 IBKR 账本读写见 C3-live" {
+        component postTradeRisk "C3-risk-post-trade" "C3 组件：Post-trade 风控 /src/oxs/risk/post_trade｜{steps}｜performance 请求，每个交易日收盘后；㉖ 上一轮订单核对见 C3-risk-pre-trade，券商数据和 IBKR 账本读写见 C3-live" {
             include *
             exclude "preTradeRisk -> live"
             exclude "execution -> records"
@@ -437,7 +437,7 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
             autoLayout lr
         }
 
-        component execution "C3-execution" "C3 组件：订单生成与提交 /src/fbs/execution｜{steps}｜rebalance 调仓请求的最后一段" {
+        component execution "C3-execution" "C3 组件：订单生成与提交 /src/oxs/execution｜{steps}｜rebalance 调仓请求的最后一段" {
             include *
             exclude "preTradeRisk -> live"
             exclude "execution -> records"
@@ -449,7 +449,7 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
             autoLayout lr
         }
 
-        component backtesting "C3-backtesting" "C3 组件：回测 /src/fbs/backtesting｜{steps}｜输入是策略包算出的原始每日权重，不经过风控和整股取整" {
+        component backtesting "C3-backtesting" "C3 组件：回测 /src/oxs/backtesting｜{steps}｜输入是策略包算出的原始每日权重，不经过风控和整股取整" {
             include *
             exclude "preTradeRisk -> live"
             exclude "execution -> records"
@@ -469,7 +469,7 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
             autoLayout lr
         }
 
-        component etl "C3-etl" "C3 组件：数据ETL /src/fbs/etl｜{steps}｜fbs-live 调仓前增量运行 Ⅰ-Ⅳ，fbs-data-update 每日休市后全量对账" {
+        component etl "C3-etl" "C3 组件：数据ETL /src/oxs/etl｜{steps}｜oxs-live 调仓前增量运行 Ⅰ-Ⅳ，oxs-data-update 每日休市后全量对账" {
             include *
             autoLayout lr
         }
@@ -480,12 +480,12 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
             autoLayout lr
         }
 
-        component research "C3-research" "C3 组件：策略研究 /src/fbs/research｜{steps}｜① 数据、④ 购买数据、⑤ 移植策略见 C1-context、C2-containers" {
+        component research "C3-research" "C3 组件：策略研究 /src/oxs/research｜{steps}｜① 数据、④ 购买数据、⑤ 移植策略见 C1-context、C2-containers" {
             include *
             autoLayout lr
         }
 
-        dynamic live "C3-live-rebalance" "C3 动态图：一次 python -m fbs.live rebalance {name} --submit｜{steps}｜收盘后单独运行的 performance（㉕-㉘）见 C3-risk-post-trade" {
+        dynamic live "C3-live-rebalance" "C3 动态图：一次 python -m oxs.live rebalance {name} --submit｜{steps}｜收盘后单独运行的 performance（㉕-㉘）见 C3-risk-post-trade" {
             qd -> cli "⑥ 上线 / 下线指令 >> 策略实盘交易上线 / 下线｜定时任务启动 rebalance {name} --submit"
             cli -> runner "⑥ 上线 / 下线指令 >> 策略实盘交易上线 / 下线｜交给调仓流程"
             runner -> loader "⑦ 策略配置、取数和算权重的代码 >> 加载并校验这个策略｜加载策略配置、取数和算权重的代码"
@@ -515,7 +515,7 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
             }
         }
 
-        deployment fbs "AWS-IBKR" "C2-deployment-ibkr" "C2 部署图：AWS 定时运行，券商 IBKR（共 2 个 Docker 容器：临时的 fbs-live task + 常驻的 ib-gateway service）｜{steps}｜rebalance ⑦-㉔ EventBridge 按调仓频率定时触发，performance ㉕-㉘ 每个交易日收盘后；①-⑥ 见 C2-containers" {
+        deployment oxs "AWS-IBKR" "C2-deployment-ibkr" "C2 部署图：AWS 定时运行，券商 IBKR（共 2 个 Docker 容器：临时的 oxs-live task + 常驻的 ib-gateway service）｜{steps}｜rebalance ⑦-㉔ EventBridge 按调仓频率定时触发，performance ㉕-㉘ 每个交易日收盘后；①-⑥ 见 C2-containers" {
             include *
             exclude "preTradeRisk -> live"
             exclude "relationship.tag==Aside"

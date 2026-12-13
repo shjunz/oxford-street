@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:fbs:schema:download-record:1",
+  "$id": "urn:oxs:schema:download-record:1",
   "title": "DownloadRecord 下载记录",
-  "description": "bronze 原始文件旁的同名 .json，由 fbs.etl.provider.{provider}.extract.download_table 写入（现在只有 sharadar）。S3 key: strategy/{name}/data/bronze/{source}_{product}/{dataset}/{download_date}_{filters}.json，或供应商共享层 providers/{provider}/bronze/{dataset}/{download_date}_{filters}.json（计划）",
+  "description": "bronze 原始文件旁的同名 .json，由 oxs.etl.provider.{provider}.extract.download_table 写入（现在只有 sharadar）。S3 key: strategy/{name}/data/bronze/{source}_{product}/{dataset}/{download_date}_{filters}.json，或供应商共享层 providers/{provider}/bronze/{dataset}/{download_date}_{filters}.json（计划）",
   "type": "object",
   "required": ["table", "filters", "columns", "downloaded_at"],
   "properties": {

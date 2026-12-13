@@ -231,7 +231,7 @@ strategy/*/data/*
 !strategy/*/data/README.md
 
 # Sharadar raw data samples for local testing stay on the researcher's machine
-/src/fbs/etl/provider/sharadar/Raw_Data_Sample/
+/src/oxs/etl/provider/sharadar/Raw_Data_Sample/
 
 # macOS Finder metadata, anywhere in the repo
 .DS_Store

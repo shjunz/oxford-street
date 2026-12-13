@@ -15,9 +15,9 @@ skinparam packageStyle rectangle
 skinparam linetype ortho
 
 title
-<size:22><b>D3.1 存储布局：每个实体存在 s3://{FBS_S3_BUCKET}/ 的哪个文件</b></size>
+<size:22><b>D3.1 存储布局：每个实体存在 s3://{OXS_S3_BUCKET}/ 的哪个文件</b></size>
 <b>级别</b> D3 物理　<b>视角</b> 存储布局
-<b>范围</b> 一个 S3 桶里的全部对象；本机的供应商代码目录 src/fbs/etl/provider/{provider}/ 是 providers/ 的镜像
+<b>范围</b> 一个 S3 桶里的全部对象；本机的供应商代码目录 src/oxs/etl/provider/{provider}/ 是 providers/ 的镜像
 <b>问题</b> 每个实体存在哪个文件，什么格式、怎么分区和排序、由哪一步写？
 <b>上级</b> D2.1 / D2.2 的实体；颜色 = D1 的域
 <b>C4</b> 对应 C2-containers 的 Store "共享数据"（providers/、gold/；feature/ 不画在 C4 上）和 C2-deployment-ibkr 的 Amazon S3
@@ -84,7 +84,7 @@ package "存在 strategy/ 的实体" as LS {
 }
 
 ' ---------------- 右：S3 文件 ----------------
-package "s3://{FBS_S3_BUCKET}/　版本控制开启，SSE-S3 加密，禁止公开访问" as S3 $C_PIPE {
+package "s3://{OXS_S3_BUCKET}/　版本控制开启，SSE-S3 加密，禁止公开访问" as S3 $C_PIPE {
   package "providers/{provider}/　所有策略共享" as P {
     rectangle "metadata/provider.yaml" as f_provider_yaml <<cat>>
     rectangle "metadata/DD_{as_of}_ALL.csv" as f_dd <<cat>>

@@ -9,7 +9,7 @@ BIN    := $(VENV)/bin
 ARCH  := docs/C4_Architecture
 DATA  := docs/D4_architecture
 PUML  := build/diagrams
-TOOLS ?= $(HOME)/.local/share/fbs-diagram-tools
+TOOLS ?= $(HOME)/.local/share/oxs-diagram-tools
 JAVA  ?= $(firstword $(wildcard /opt/homebrew/opt/openjdk/bin/java) java)
 # Graphviz gives much better layouts; without it PlantUML falls back to its built-in Smetana engine
 # (macOS 14 has no brew bottle: conda create -n diagrams -c conda-forge graphviz)

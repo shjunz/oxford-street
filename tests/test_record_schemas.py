@@ -23,9 +23,9 @@ import pandas as pd
 import pytest
 from jsonschema import Draft202012Validator, FormatChecker
 
-from fbs.live import runner
-from fbs.live.brokers.base import AccountState, AssetInfo, MarketClock
-from fbs.live.loader import load_strategy
+from oxs.live import runner
+from oxs.live.brokers.base import AccountState, AssetInfo, MarketClock
+from oxs.live.loader import load_strategy
 
 # %%
 # Constants

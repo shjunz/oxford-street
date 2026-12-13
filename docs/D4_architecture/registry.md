@@ -149,7 +149,7 @@
 | 组件 | 用途 | 出处 |
 |---|---|---|
 | Git 仓库 | 策略配置、供应商目录的真相来源 | D3.1 |
-| Amazon S3 桶 `{FBS_S3_BUCKET}` | 全部数据（版本控制、SSE-S3） | D3.1、D3.2、C2-deployment-ibkr |
+| Amazon S3 桶 `{OXS_S3_BUCKET}` | 全部数据（版本控制、SSE-S3） | D3.1、D3.2、C2-deployment-ibkr |
 | ECS Fargate | 运行 trading_round 的两个请求 | C2-deployment-ibkr |
 | ECS 任务（data_update） | 运行 data_update；任务定义：未定义 | D4.2、C2-deployment-ibkr |
 | EventBridge | 定时触发两个任务 | D4.2、C2-deployment-ibkr |

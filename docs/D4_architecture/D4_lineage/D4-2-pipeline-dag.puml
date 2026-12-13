@@ -26,10 +26,10 @@ end title
 
 rectangle "<b>EventBridge</b>\n每个数据供应商一条规则\n每日休市后，供应商数据更新后\n具体时间：未定义" as TRd
 
-rectangle "<b>data_update_{provider}</b> 数据更新\n一个 ECS 任务；全量对账：补上供应商的修订和补发，全量重建证券主表\n失败整体重跑（每一步幂等）\nC2-deployment-ibkr 里是 ECS task fbs-data-update；CPU / 内存：未定义" as DataTask {
-  rectangle "<b>Ⅰ 采集</b>\n各表按 date_filter 增量；代码表全量\n写 providers/{provider}/bronze/ + DownloadRecord\n代码：fbs.etl.provider.{provider}.extract" as S1
+rectangle "<b>data_update_{provider}</b> 数据更新\n一个 ECS 任务；全量对账：补上供应商的修订和补发，全量重建证券主表\n失败整体重跑（每一步幂等）\nC2-deployment-ibkr 里是 ECS task oxs-data-update；CPU / 内存：未定义" as DataTask {
+  rectangle "<b>Ⅰ 采集</b>\n各表按 date_filter 增量；代码表全量\n写 providers/{provider}/bronze/ + DownloadRecord\n代码：oxs.etl.provider.{provider}.extract" as S1
   rectangle "<b>Ⅱ 建证券主表</b>\n代码表 → gold/instrument*/\n代码：未定义" as S3
-  rectangle "<b>Ⅲ 标准化</b>（silver，不落盘）\n代码：fbs.etl.unify" as S2
+  rectangle "<b>Ⅲ 标准化</b>（silver，不落盘）\n代码：oxs.etl.unify" as S2
   rectangle "<b>Ⅳ 写公有 gold</b>\n先建 gold/_meta/lock 写锁\n按主键合并，值变了加新版本\n只重写有变化的年分区\n代码：未定义" as S4
   rectangle "<b>Ⅴ 算共享特征</b>\n读本次更新后的 gold，按时点算\n只重算 gold 有变化的年分区\n写 feature/{feature_set}/v{n}/ + FeatureRecord\n代码：未定义" as S9
 }
@@ -41,8 +41,8 @@ rectangle "<b>EventBridge</b>\n⑥ rebalance：每个策略一条规则\n按调�
 rectangle "<b>EventBridge</b>\n⑥ performance：每个策略一条规则\n每个交易日收盘后" as TRp
 
 rectangle "<b>trading_round_{strategy}</b> 实盘交易轮\n两个请求，各自定时，各启动一次 ECS Fargate 任务（C2-deployment-ibkr），互不等待" as TradeTask {
-  rectangle "<b>请求 1　rebalance</b>（Ⅵ ⑦ ⑧ ⑨-⑪ ⑫-㉔ Ⅷ）\n⑨-⑪ 增量跑 Ⅰ-Ⅳ，只补本策略缺的数据（同一个写锁）\n读公有 gold、回测、⑯ 核对上一轮并撤单、风控、下单\n产出 rebalance.json、回测 PDF、订单\n代码：fbs.live rebalance" as Rebalance
-  rectangle "<b>请求 2　performance</b>（Ⅵ ㉕-㉘ Ⅷ）\n㉖ 核对上一轮并撤单、写订单账本和净值账本\n产出 live-trading.pdf\n代码：fbs.live performance" as Performance
+  rectangle "<b>请求 1　rebalance</b>（Ⅵ ⑦ ⑧ ⑨-⑪ ⑫-㉔ Ⅷ）\n⑨-⑪ 增量跑 Ⅰ-Ⅳ，只补本策略缺的数据（同一个写锁）\n读公有 gold、回测、⑯ 核对上一轮并撤单、风控、下单\n产出 rebalance.json、回测 PDF、订单\n代码：oxs.live rebalance" as Rebalance
+  rectangle "<b>请求 2　performance</b>（Ⅵ ㉕-㉘ Ⅷ）\n㉖ 核对上一轮并撤单、写订单账本和净值账本\n产出 live-trading.pdf\n代码：oxs.live performance" as Performance
 }
 
 TRd --> S1

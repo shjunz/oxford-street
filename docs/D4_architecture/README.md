@@ -46,7 +46,7 @@ C4 图（`docs/C4_Architecture/`）讲**程序**怎么分；这里的图讲**数
 | D3.1 目标存储布局 | [C2-containers](../C4_Architecture/C2-containers.svg) 的 Store "共享数据"；箭头 Ⅰ、Ⅱ、Ⅳ、⑪（写）、Ⅸ 和 ⑫（读公有 gold） | "共享数据" = D3.1 的 `providers/` 和 `gold/` |
 | D4.1、D4.2 | [C3-etl](../C4_Architecture/etl/C3-etl.svg) 的三个组件：原始数据下载、数据清洗、文件布局；箭头 Ⅰ-Ⅳ | 原始数据下载 = Ⅰ；数据清洗 = Ⅱ、Ⅲ、Ⅳ；文件布局 = D3.1 的路径规则 |
 | D4.1 | [C3-strategy](../C4_Architecture/strategy/C3-strategy.svg) 的策略配置 → 数据获取；箭头 Ⅶ | Ⅶ 由策略包的数据获取在 rebalance 里执行 |
-| D4.2、D4.3 | [C2-deployment-ibkr](../C4_Architecture/C2-deployment-ibkr.svg) 的 EventBridge、ECS Fargate（fbs-live、fbs-data-update）、S3、Secrets Manager、IB Gateway；步骤 Ⅰ-Ⅱ、Ⅳ、Ⅵ、Ⅷ、⑥-㉘ | 部署不另画；D4.2 的 data_update = ECS task fbs-data-update；D4.3 的每一步编号和 C2-deployment-ibkr 相同 |
+| D4.2、D4.3 | [C2-deployment-ibkr](../C4_Architecture/C2-deployment-ibkr.svg) 的 EventBridge、ECS Fargate（oxs-live、oxs-data-update）、S3、Secrets Manager、IB Gateway；步骤 Ⅰ-Ⅱ、Ⅳ、Ⅵ、Ⅷ、⑥-㉘ | 部署不另画；D4.2 的 data_update = ECS task oxs-data-update；D4.3 的每一步编号和 C2-deployment-ibkr 相同 |
 | 全部 | C4 的 ①-㉘ 和 Ⅰ-Ⅳ、Ⅵ-Ⅸ 编号 | 同一个编号在 C4 和数据图里是同一步；Ⅰ-Ⅸ 是数据平台步骤，每一步出现在哪张 C4 图见 registry.md R4（Ⅴ 不画在 C4 上） |
 
 ## 4. 读图约定
@@ -101,18 +101,18 @@ C4 图（`docs/C4_Architecture/`）讲**程序**怎么分；这里的图讲**数
 
 | 放什么 | 本地 | S3 | 进 git |
 |---|---|---|---|
-| 数据字典快照 DataDictionary | `src/fbs/etl/provider/{provider}/metadata/DD_{as_of}_ALL.csv` | `providers/{provider}/metadata/DD_{as_of}_ALL.csv` | 是 |
-| 字段映射 FieldMap | `src/fbs/etl/provider/{provider}/metadata/field_map.csv` | `providers/{provider}/metadata/field_map.csv` | 是 |
-| 供应商信息 Provider（只有 key 的变量名） | `src/fbs/etl/provider/{provider}/metadata/provider.yaml` | `providers/{provider}/metadata/provider.yaml` | 是 |
+| 数据字典快照 DataDictionary | `src/oxs/etl/provider/{provider}/metadata/DD_{as_of}_ALL.csv` | `providers/{provider}/metadata/DD_{as_of}_ALL.csv` | 是 |
+| 字段映射 FieldMap | `src/oxs/etl/provider/{provider}/metadata/field_map.csv` | `providers/{provider}/metadata/field_map.csv` | 是 |
+| 供应商信息 Provider（只有 key 的变量名） | `src/oxs/etl/provider/{provider}/metadata/provider.yaml` | `providers/{provider}/metadata/provider.yaml` | 是 |
 | API key 的值 | 本地 `.env`；生产 AWS Secrets Manager | 不上 S3 | 否 |
-| 原始下载（bronze） | `src/fbs/etl/provider/{provider}/Raw_Data_Sample/{dataset}/`（小样本，测试用） | `providers/{provider}/bronze/{dataset}/`（完整，只增不改） | 否 |
-| 下载代码 | `src/fbs/etl/provider/{provider}/extract.py` | — | 是 |
+| 原始下载（bronze） | `src/oxs/etl/provider/{provider}/Raw_Data_Sample/{dataset}/`（小样本，测试用） | `providers/{provider}/bronze/{dataset}/`（完整，只增不改） | 否 |
+| 下载代码 | `src/oxs/etl/provider/{provider}/extract.py` | — | 是 |
 
 `providers/` 是唯一一个 S3 key ≠ 仓库路径的前缀：代码留在 `src/`，S3 上只放数据。
 
 接一个新供应商的步骤：
 
-1. 新建 `src/fbs/etl/provider/{provider}/`，写 `extract.py`（`download_table`、`read_table`，下载时写 DownloadRecord）。
+1. 新建 `src/oxs/etl/provider/{provider}/`，写 `extract.py`（`download_table`、`read_table`，下载时写 DownloadRecord）。
 2. 把供应商的数据字典存成 `metadata/DD_{as_of}_ALL.csv`，对应 ProviderDataset、ProviderField（数据字典）。
 3. 写 `metadata/field_map.csv`，把字段映射到标准字段（D2.1 事实的列）。
 4. 写 `metadata/provider.yaml`：provider、vendor、api、**api_key_env（只写环境变量的名字，不写 key）**、extractor。

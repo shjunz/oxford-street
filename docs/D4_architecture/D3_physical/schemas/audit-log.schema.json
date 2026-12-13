@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:fbs:schema:audit-log:1",
+  "$id": "urn:oxs:schema:audit-log:1",
   "title": "AuditLog 审计日志（计划）",
   "description": "每个 ECS 任务结束时（失败也一样）写一份，列出这次上传到 S3 的每个对象。用 version_id 可以把文件夹还原到任意一次运行结束时的状态。S3 key: strategy/{name}/_meta/audit/{run_id}.json（策略任务），或 providers/{provider}/_meta/audit/{run_id}.json（共享下载任务）",
   "type": "object",
@@ -16,7 +16,7 @@
   ],
   "properties": {
     "schema": {
-      "const": "urn:fbs:schema:audit-log:1"
+      "const": "urn:oxs:schema:audit-log:1"
     },
     "run_id": {
       "type": "string",
@@ -33,7 +33,7 @@
     },
     "command": {
       "type": "string",
-      "description": "容器执行的命令，例如 python -m fbs.live rebalance {name} --submit"
+      "description": "容器执行的命令，例如 python -m oxs.live rebalance {name} --submit"
     },
     "started_at": {
       "type": "string",
