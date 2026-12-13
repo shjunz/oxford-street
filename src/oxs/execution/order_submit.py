@@ -2,11 +2,22 @@
 order_submit.py - Send the planned orders to the broker as market-on-close.
 
 execution_submit_gate  reasons orders cannot be sent now (disabled, closed, too late)
-execution_submit       send each order once; skip any already sent for the session
+execution_submit       send each order once; skip any already sent for the session;
+                       retry temporary errors after checking the order did not arrive
 
 The only file in oxs.execution that talks to the broker; it gets the broker
 passed in, so it works with any adapter in oxs.live.brokers.
 '''
+
+# %%
+# Imports
+import time
+
+# %%
+# Constants
+
+# Errors worth a retry: the connection dropped or the broker did not answer in time
+TEMPORARY_ERRORS = (ConnectionError, TimeoutError)
 
 # %%
 # Submit
@@ -58,9 +69,12 @@ def execution_submit_gate(paper, clock):
     return gate
 
 # Send orders
-def execution_submit(broker, orders, prefix, since):
+def execution_submit(broker, orders, prefix, since, retries=0, retry_seconds=0.0):
     """
-    Send the orders as market-on-close, skipping any already sent.
+    Send the orders as market-on-close, skipping any already sent. A
+    temporary error (connection dropped, timeout) is retried up to `retries`
+    times; before each retry the broker is asked again for the order, and an
+    order it already has is not sent again.
 
     Parameters
     ----------
@@ -72,6 +86,10 @@ def execution_submit(broker, orders, prefix, since):
         client_order_id prefix of this strategy and session.
     since : datetime
         Look for already-sent orders after this time.
+    retries : int
+        config.yaml paper.submit_retries: retries per order after a temporary error.
+    retry_seconds : float
+        config.yaml paper.submit_retry_seconds: wait before each retry.
 
     Returns
     -------
@@ -92,6 +110,19 @@ def execution_submit(broker, orders, prefix, since):
     >>> execution_submit(broker, orders, "demo-2024-12-31-", datetime(2024, 12, 28))
       demo-2024-12-31-QQQ-adjust: accepted
     [{'client_order_id': 'demo-2024-12-31-SPY-adjust', 'status': 'already_present'}, {'client_order_id': 'demo-2024-12-31-QQQ-adjust', 'status': 'accepted'}]
+
+    A timeout whose order did reach the broker is not sent again:
+
+    >>> sent = []
+    >>> def submit(order):
+    ...     sent.append(order.client_order_id)
+    ...     raise TimeoutError("no answer")
+    >>> def orders_with_prefix(prefix, since):
+    ...     return [Broker(client_order_id=c, status="accepted") for c in sent]
+    >>> broker = Broker(orders_with_prefix=orders_with_prefix, submit_moc=submit)
+    >>> execution_submit(broker, orders[1:], "demo-2024-12-31-", datetime(2024, 12, 28), retries=2)
+      demo-2024-12-31-QQQ-adjust: accepted
+    [{'client_order_id': 'demo-2024-12-31-QQQ-adjust', 'status': 'accepted'}]
     """
 
     # Orders already sent for this session, e.g. by an earlier run
@@ -102,11 +133,76 @@ def execution_submit(broker, orders, prefix, since):
         if o.client_order_id in existing:
             submitted.append({"client_order_id": o.client_order_id, "status": "already_present"})
             continue
-        try:
-            status = broker.submit_moc(o)
-        except Exception as exc:   # one rejected order must not stop the others
-            status = f"rejected: {exc}"
+        status = _submit_one(broker, o, prefix, since, retries, retry_seconds)
         submitted.append({"client_order_id": o.client_order_id, "status": status})
         print(f"  {o.client_order_id}: {status}")
 
     return submitted
+
+# Send one order with retries
+def _submit_one(broker, order, prefix, since, retries, retry_seconds):
+    """
+    Send one order; after a temporary error, ask the broker for it and retry
+    only if it is not there.
+
+    Parameters
+    ----------
+    broker : Broker
+        The strategy's broker.
+    order : OrderIntent
+        Order to send.
+    prefix : str
+        client_order_id prefix of this strategy and session.
+    since : datetime
+        Look for already-sent orders after this time.
+    retries : int
+        Retries after a temporary error.
+    retry_seconds : float
+        Wait before each retry.
+
+    Returns
+    -------
+    status : str
+        Broker status, or "rejected: {reason}".
+
+    Examples
+    --------
+    >>> from datetime import datetime
+    >>> from types import SimpleNamespace as Broker
+    >>> from oxs.live.brokers import OrderIntent
+    >>> calls = []
+    >>> def submit(order):
+    ...     calls.append(1)
+    ...     if len(calls) < 2:
+    ...         raise ConnectionError("socket closed")
+    ...     return "accepted"
+    >>> broker = Broker(orders_with_prefix=lambda prefix, since: [], submit_moc=submit)
+    >>> order = OrderIntent("SPY", "buy", 10, "demo-2024-12-31-SPY-adjust", 0.5, "adjust")
+    >>> _submit_one(broker, order, "demo-2024-12-31-", datetime(2024, 12, 28), 1, 0)
+    'accepted'
+    >>> calls.clear()
+    >>> _submit_one(broker, order, "demo-2024-12-31-", datetime(2024, 12, 28), 0, 0)
+    'rejected: socket closed'
+    """
+
+    for attempt in range(int(retries) + 1):
+        # Before a retry: did the earlier attempt reach the broker after all?
+        if attempt:
+            time.sleep(float(retry_seconds))
+            # Cannot tell whether it arrived: do not risk a second send on this attempt
+            try:
+                found = [r for r in broker.orders_with_prefix(prefix, since)
+                         if r.client_order_id == order.client_order_id]
+            except TEMPORARY_ERRORS as exc:
+                status = f"rejected: {exc}"
+                continue
+            if found:
+                return found[-1].status
+        try:
+            return broker.submit_moc(order)
+        except TEMPORARY_ERRORS as exc:
+            status = f"rejected: {exc}"
+        except Exception as exc:   # one rejected order must not stop the others
+            return f"rejected: {exc}"
+
+    return status

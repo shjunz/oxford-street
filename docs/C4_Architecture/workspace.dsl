@@ -86,8 +86,8 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
             }
 
             preTradeRisk = container "Pre-trade 风控" "下单前检查，不通过就不下单\n1：回测后：核对上一轮订单（撤单、写账本），再查数据、权重、账户\n2：算出订单后：整股订单" "Python library" "Library" {
-                prevOrders = component "上一轮订单核对" "rebalance 回测之后、performance 开头都运行：GET 上一轮本策略订单的最新状态，撤掉仍未成交的（只撤 client_order_id 前缀是本策略的单），订单状态追加写进 IBKR 订单账本；核对结果（未成交单是否已撤、未成交比例）交给调仓权重检查" "Python"
-                weightCheck = component "调仓权重检查" "回测之后：上一轮核对结果正常（未成交单已撤、未成交比例不超上限）；数据不为空且包含信号日；权重不超过 gross / net / 单票 / 做空上限；账户正常、资金不超过净值。任何一项不通过就整次停下" "Python"
+                prevOrders = component "上一轮订单核对" "rebalance 回测之后、performance 开头都运行：GET 上一轮本策略订单的最新状态，撤掉仍未成交的（只撤 client_order_id 前缀是本策略的单），订单状态追加写进 IBKR 订单账本；核对结果（未成交单是否已撤）交给调仓权重检查，未成交比例只写进记录" "Python"
+                weightCheck = component "调仓权重检查" "回测之后：上一轮未成交单已撤；数据不为空且包含信号日；权重不超过 gross / net / 单票 / 做空上限；账户正常、资金不超过净值。任何一项不通过就整次停下" "Python"
                 orderCheck = component "整股订单检查" "算出订单之后：订单数、单笔金额、换手率不超上限，不通过就不下单" "Python"
             }
 

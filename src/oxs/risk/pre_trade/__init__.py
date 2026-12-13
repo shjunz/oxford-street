@@ -6,6 +6,9 @@ whole-share orders inside the limits. Any failure blocks the whole rebalance.
 Files (in the order runner.py calls them):
     data_freshness.py  risk_input_data  data not empty, reaches the signal session
     weight_limits.py   risk_weights     gross / net / single-name / shorts
+    previous_round.py  risk_previous_round, risk_previous_round_check
+                                        status of the strategy's earlier orders, cancel the
+                                        open ones; then no open order left
     account_status.py  risk_account     account active, not blocked, capital <= equity
     order_limits.py    risk_orders      order count / order size / turnover (after oxs.execution plans them)
 '''
@@ -13,6 +16,8 @@ Files (in the order runner.py calls them):
 from oxs.risk.pre_trade.account_status import risk_account
 from oxs.risk.pre_trade.data_freshness import risk_input_data
 from oxs.risk.pre_trade.order_limits import risk_orders
+from oxs.risk.pre_trade.previous_round import risk_previous_round, risk_previous_round_check
 from oxs.risk.pre_trade.weight_limits import risk_weights
 
-__all__ = ["risk_input_data", "risk_weights", "risk_account", "risk_orders"]
+__all__ = ["risk_input_data", "risk_weights", "risk_previous_round", "risk_previous_round_check",
+           "risk_account", "risk_orders"]

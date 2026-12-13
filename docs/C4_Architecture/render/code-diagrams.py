@@ -51,6 +51,7 @@ COMPONENT_FILES = {
         "券商接口": ["brokers/"],
     },
     "C4-risk-pre-trade": {
+        "上一轮订单核对": ["previous_round.py"],
         "调仓权重检查": ["data_freshness.py", "weight_limits.py", "account_status.py"],
         "整股订单检查": ["order_limits.py"],
     },

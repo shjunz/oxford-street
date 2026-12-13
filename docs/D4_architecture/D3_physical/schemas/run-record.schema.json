@@ -23,7 +23,8 @@
     "orders": {"type": "array", "items": {"$ref": "#/$defs/orderIntent"}},
     "submitted": {"type": "array", "items": {"$ref": "#/$defs/submission"}},
     "turnover": {"type": "number", "minimum": 0, "description": "单边换手 / capital；数据检查失败时没有这个字段"},
-    "backtest_report": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}-backtest_.+\\.pdf$", "description": "同一次运行的回测报告文件名（records/ 下）；回测没通过时没有这个字段"}
+    "backtest_report": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}-backtest_.+\\.pdf$", "description": "同一次运行的回测报告文件名（records/ 下）；回测没通过时没有这个字段"},
+    "previous_round": {"$ref": "#/$defs/previousRound"}
   },
   "additionalProperties": false,
   "$defs": {
@@ -40,6 +41,20 @@
         },
         "target_weight": {"type": "number"},
         "reason": {"enum": ["open", "close", "adjust"]}
+      },
+      "additionalProperties": false
+    },
+    "previousRound": {
+      "type": "object",
+      "description": "⑯ 上一轮订单核对的结果（oxs.risk.risk_previous_round）；回测没通过时没有这个字段",
+      "required": ["round", "orders", "unfilled_ratio", "cancelled", "open", "cancel"],
+      "properties": {
+        "round": {"type": ["string", "null"], "format": "date", "description": "上一轮的执行日；没有上一轮为 null"},
+        "orders": {"type": "integer", "minimum": 0, "description": "上一轮的订单数"},
+        "unfilled_ratio": {"type": "number", "minimum": 0, "maximum": 1, "description": "上一轮未成交股数 / 下单股数"},
+        "cancelled": {"type": "array", "items": {"type": "string"}, "description": "发了撤单请求的 client_order_id"},
+        "open": {"type": "array", "items": {"type": "string"}, "description": "核对结束时仍未完成的更早订单"},
+        "cancel": {"type": "boolean", "description": "true = 这次运行会撤单（--submit 且 paper.enabled）；dry run 为 false，只报告"}
       },
       "additionalProperties": false
     },

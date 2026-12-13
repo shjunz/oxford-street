@@ -6,9 +6,11 @@ Commands:
                  the target weights; dry run by default, --submit sends them.
                  The first run on an empty account is the initial build.
     status       print the account, positions and the last week's orders
-    performance  post-trade, after the close: fills of the submitted orders and
-                 live results against the backtest of the same sessions, as
-                 the live report PDF in records/
+    performance  post-trade, after the close: reconcile the previous round
+                 (latest order status, cancel what is still open), then fills
+                 of the submitted orders and live results against the
+                 backtest of the same sessions, as the live report PDF in
+                 records/
     halt         cancel all open orders; with flatten=True also close every
                  position (the CLI's `flatten` command)
 
@@ -46,17 +48,22 @@ rebalance runs these steps in order; a failure in steps 4 to 6 blocks the run
         dates are in the name). Block the run if the
         backtest cannot be computed or the report cannot be written.
 
-    Step 5: Pre-trade checks (oxs.risk.pre_trade) on the data and weights.
-        Keep the signal session's non-zero weights. Block the run if the data
-        does not reach the signal session or a weight breaks the limits in
-        config.yaml paper.
+    Step 5: Pre-trade (oxs.risk.pre_trade): previous round, account, checks.
+        Reconcile the previous round: get the latest status of this
+        strategy's orders from earlier sessions and, with --submit and
+        paper.enabled, cancel the ones still open (a dry run only reports
+        them). Then read the account, positions, trading permissions and
+        latest prices from the broker (config.yaml paper.broker). Block the
+        run if the data does not reach the signal session, a signal-session
+        weight breaks the limits in config.yaml paper, the account is not
+        usable, or an earlier order is still open after the cancel. The
+        previous round's unfilled ratio is only recorded.
 
     Step 6: Orders (oxs.execution), then the pre-trade order check.
-        Read the account, the current positions and the latest prices from
-        the broker (config.yaml paper.broker). Block if the account is not
-        usable. Drop assets the broker cannot trade, then compare target and
-        current shares and plan whole-share buy and sell orders. Block the
-        run if the orders break the limits (count, size, turnover).
+        From the account snapshot of step 5: drop assets the broker cannot
+        trade, then compare target and current shares and plan whole-share
+        buy and sell orders. Block the run if the orders break the limits
+        (count, size, turnover).
 
     Step 7: Dry run or blocked: write records/{exec_session}-rebalance.json
         (mode dry_run or submit, status dry_run or blocked) and stop.
@@ -66,8 +73,9 @@ rebalance runs these steps in order; a failure in steps 4 to 6 blocks the run
         there are more than `moc_cutoff_minutes` before the close. Skip
         orders already sent for this execution session (same
         client_order_id), so running twice never trades twice. Send the rest
-        as market-on-close orders, filled at today's closing price, and
-        write records/{exec_session}-rebalance.json. The after-close
+        as market-on-close orders, filled at today's closing price; retry a
+        temporary error up to paper.submit_retries times, after checking the
+        order did not arrive. Write records/{exec_session}-rebalance.json. The after-close
         `performance` command reads it.
 
 Post-trade (oxs.risk.post_trade) is not part of rebalance: the orders fill at
@@ -97,6 +105,9 @@ from oxs.live.loader import load_strategy
 
 # Exchange time zone: sessions are New York dates
 NY = ZoneInfo("America/New_York")
+
+# Days of orders the previous-round reconciliation reads; covers a monthly rebalance
+PREVIOUS_ROUND_DAYS = 40
 
 # %%
 # Helpers
@@ -425,17 +436,59 @@ def _signal_weights(strategy, data, frame, signal):
 
     return weights, failures
 
-# Step 6: account, positions, prices -> orders
-def _plan(strategy, broker, weights, exec_session):
+# Step 5: account snapshot after the previous round is reconciled
+def _account_snapshot(broker, weights):
     """
-    Read the account and plan the orders that move it to the target weights.
+    Read the account, positions, trading permissions and latest prices of
+    the target and held symbols.
+
+    Parameters
+    ----------
+    broker : Broker
+        The strategy's broker.
+    weights : pd.Series
+        Target weight per symbol.
+
+    Returns
+    -------
+    snapshot : dict
+        account : AccountState
+        positions : dict of str to int
+        assets : dict of str to AssetInfo
+        prices : dict of str to float
+
+    Examples
+    --------
+    >>> from types import SimpleNamespace as Broker
+    >>> from oxs.live.brokers import AccountState, AssetInfo
+    >>> broker = Broker(
+    ...     account=lambda: AccountState(100_000, 200_000, True, False, False, "ACTIVE"),
+    ...     positions=lambda: {"SPY": 100},
+    ...     assets=lambda symbols: {s: AssetInfo(True, True, True) for s in symbols},
+    ...     latest_prices=lambda symbols: {"SPY": 500.0, "QQQ": 400.0})
+    >>> sorted(_account_snapshot(broker, pd.Series({"QQQ": 0.5}))["assets"])
+    ['QQQ', 'SPY']
+    """
+
+    account = broker.account()
+    positions = broker.positions()
+    symbols = sorted(set(weights.index) | set(positions))
+    snapshot = {"account": account, "positions": positions,
+                "assets": broker.assets(symbols), "prices": broker.latest_prices(symbols)}
+
+    return snapshot
+
+# Step 6: account snapshot -> orders
+def _plan(strategy, snapshot, weights, exec_session):
+    """
+    Plan the orders that move the account to the target weights.
 
     Parameters
     ----------
     strategy : Strategy
         The loaded strategy.
-    broker : Broker
-        The strategy's broker.
+    snapshot : dict
+        Output of _account_snapshot.
     weights : pd.Series
         Target weights of the signal session.
     exec_session : date
@@ -445,52 +498,38 @@ def _plan(strategy, broker, weights, exec_session):
     -------
     orders : list of OrderIntent
         Planned orders.
-    prices : dict of str to float
-        Latest price per symbol.
     notes : list of str
         Dropped symbols, skipped trades and scaling.
-    failures : list of str
-        Account check failures.
 
     Examples
     --------
     >>> from dataclasses import replace
     >>> from datetime import date
-    >>> from types import SimpleNamespace as Broker
     >>> from oxs.live.brokers import AccountState, AssetInfo
-    >>> broker = Broker(
-    ...     account=lambda: AccountState(100_000, 200_000, True, False, False, "ACTIVE"),
-    ...     positions=lambda: {"SPY": 100},
-    ...     assets=lambda symbols: {s: AssetInfo(True, True, True) for s in symbols},
-    ...     latest_prices=lambda symbols: {"SPY": 500.0, "QQQ": 400.0})
+    >>> snapshot = {"account": AccountState(100_000, 200_000, True, False, False, "ACTIVE"),
+    ...             "positions": {"SPY": 100},
+    ...             "assets": {s: AssetInfo(True, True, True) for s in ("QQQ", "SPY")},
+    ...             "prices": {"SPY": 500.0, "QQQ": 400.0}}
     >>> s = load_strategy("strategy_example")
     >>> demo = replace(s, name="demo", paper={**s.paper, "capital": 100_000})
-    >>> orders, prices, notes, failures = _plan(demo, broker, pd.Series({"SPY": 0.5, "QQQ": 0.5}),
-    ...                                         date(2024, 12, 31))
-    >>> [(o.side, o.symbol, o.qty, o.client_order_id) for o in orders], failures
-    ([('buy', 'QQQ', 125, 'demo-2024-12-31-QQQ-adjust')], [])
+    >>> orders, notes = _plan(demo, snapshot, pd.Series({"SPY": 0.5, "QQQ": 0.5}), date(2024, 12, 31))
+    >>> [(o.side, o.symbol, o.qty, o.client_order_id) for o in orders]
+    [('buy', 'QQQ', 125, 'demo-2024-12-31-QQQ-adjust')]
     """
 
     limits = strategy.paper["limits"]
     capital = float(strategy.paper["capital"])
 
-    # Account
-    account = broker.account()
-    failures = risk.risk_account(account, capital)
-
     # Targets that can be traded at the broker
-    positions = broker.positions()
-    symbols = sorted(set(weights.index) | set(positions))
-    assets = broker.assets(symbols)
-    targets, notes = execution_remove_invalid_assets(weights, assets, limits["allow_shorts"])
+    targets, notes = execution_remove_invalid_assets(weights, snapshot["assets"], limits["allow_shorts"])
 
     # Whole-share orders at the latest prices
-    prices = broker.latest_prices(symbols)
-    orders, plan_notes = execution_plan_orders(targets, positions, prices, capital, account.buying_power,
-                                     float(limits["min_order_notional"]), strategy.name, exec_session)
+    orders, plan_notes = execution_plan_orders(targets, snapshot["positions"], snapshot["prices"], capital,
+                                               snapshot["account"].buying_power,
+                                               float(limits["min_order_notional"]), strategy.name, exec_session)
     notes += plan_notes
 
-    return orders, prices, notes, failures
+    return orders, notes
 
 # %%
 # Commands
@@ -566,18 +605,32 @@ def rebalance(name, submit=False, asof=None, force=False):
     # 4. Backtest and its report: the gate to everything after it
     failures = _backtest_gate(s, record, signal, data, frame)
 
-    # 5. Pre-trade: data and the signal session's weights
+    # 5. Pre-trade: reconcile the previous round (cancel only when orders may be sent),
+    #    read the account, then check data, weights, account and previous round together
     if not failures:
         weights, failures = _signal_weights(s, data, frame, signal)
         record["targets"] = {k: round(float(v), 6) for k, v in weights.items()}
+        since = clock.timestamp - timedelta(days=PREVIOUS_ROUND_DAYS)
+        previous = risk.risk_previous_round(broker, name, exec_session, since,
+                                            cancel=submit and bool(s.paper["enabled"]))
+        record["previous_round"] = previous
+        if previous["cancelled"]:
+            print("cancelled previous-round orders: " + ", ".join(previous["cancelled"]))
+        if previous["open"] and not previous["cancel"]:
+            record["notes"].append("previous round still open (not cancelled in a dry run): "
+                                   + ", ".join(previous["open"]))
+        snapshot = _account_snapshot(broker, weights)
+        failures += risk.risk_account(snapshot["account"], float(s.paper["capital"]))
+        failures += risk.risk_previous_round_check(previous)
 
-    # 6. Execution: account, positions, prices -> orders; then pre-trade: the orders
+    # 6. Execution: account snapshot -> orders; then pre-trade: the orders
     if not failures:
-        orders, prices, notes, failures = _plan(s, broker, weights, exec_session)
+        orders, notes = _plan(s, snapshot, weights, exec_session)
+        prices = snapshot["prices"]
         to = execution_turnover(orders, prices, float(s.paper["capital"]))
         record["turnover"] = round(to, 4)
         record["orders"] = [asdict(o) for o in orders]
-        record["notes"] = notes
+        record["notes"] += notes
         failures += risk.risk_orders(orders, prices, to, s.paper["limits"])
     record["failures"] = failures
 
@@ -598,7 +651,9 @@ def rebalance(name, submit=False, asof=None, force=False):
         _write_record(s, record)
         return 1
     record["submitted"] = execution_submit(broker, orders, f"{name}-{exec_session.isoformat()}-",
-                                           clock.timestamp - timedelta(days=3))
+                                           clock.timestamp - timedelta(days=3),
+                                           int(s.paper.get("submit_retries") or 0),
+                                           float(s.paper.get("submit_retry_seconds") or 0))
     rejected = [x for x in record["submitted"] if x["status"].startswith("rejected")]
     record["status"] = "partial" if rejected else "submitted"
     _write_record(s, record)
@@ -734,6 +789,14 @@ def performance(name, start=None):
     clock = broker.clock()
     now = clock.timestamp.astimezone(NY)
     capital = float(s.paper["capital"])
+
+    # Previous round (㉖.1-㉖.3): latest status of this strategy's orders, cancel the ones still
+    # open; while the market is open, today's orders are left alone
+    after = now.date() if clock.is_open else now.date() + timedelta(days=1)
+    previous = risk.risk_previous_round(broker, name, after, clock.timestamp - timedelta(days=PREVIOUS_ROUND_DAYS),
+                                        cancel=bool(s.paper["enabled"]))
+    if previous["cancelled"]:
+        print(f"{name}: cancelled previous-round orders: " + ", ".join(previous["cancelled"]))
 
     # Live period: first trade to the last completed session
     first = start or _first_exec(s)

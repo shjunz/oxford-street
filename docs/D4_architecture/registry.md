@@ -156,6 +156,7 @@
 | AWS Secrets Manager | 供应商 API key、IBKR 凭据 | C2-deployment-ibkr |
 | IB Gateway | 连接 IBKR | C2-deployment-ibkr |
 | 容器磁盘 `/tmp/` | 任务内的临时文件，任务结束清空 | D4.3 |
+| AWS CDK（Python） | 定义上面的 AWS 资源，部署成 CloudFormation stack；代码在仓库根目录 `infra/`，每个策略的两条 EventBridge 规则从 `strategy/*/config.yaml` 生成 | — |
 
 ## R6 追溯矩阵
 

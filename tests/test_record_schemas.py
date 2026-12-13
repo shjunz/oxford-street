@@ -24,7 +24,7 @@ import pytest
 from jsonschema import Draft202012Validator, FormatChecker
 
 from oxs.live import runner
-from oxs.live.brokers.base import AccountState, AssetInfo, MarketClock
+from oxs.live.brokers.base import AccountState, AssetInfo, MarketClock, OrderRecord
 from oxs.live.loader import load_strategy
 
 # %%
@@ -120,11 +120,14 @@ class FakeBroker:
     ----------
     now : datetime
         Clock time, America/New_York.
+    previous : list of OrderRecord
+        Orders of earlier rounds; cancel_orders marks open ones canceled.
     """
 
-    def __init__(self, now):
+    def __init__(self, now, previous=()):
         self.now = now
         self.cal = xcals.get_calendar("XNYS")
+        self.previous = list(previous)
 
     def clock(self):
         """
@@ -174,10 +177,20 @@ class FakeBroker:
 
     def orders_with_prefix(self, prefix, since):
         """
-        No orders sent before.
+        Earlier rounds' orders with the prefix.
         """
 
-        return []
+        return [o for o in self.previous if o.client_order_id.startswith(prefix)]
+
+    def cancel_orders(self, client_order_ids):
+        """
+        Mark the listed earlier orders canceled.
+        """
+
+        self.previous = [replace(o, status="canceled") if o.client_order_id in client_order_ids else o
+                         for o in self.previous]
+
+        return [c for c in client_order_ids if c in {o.client_order_id for o in self.previous}]
 
     def submit_moc(self, intent):
         """
@@ -235,15 +248,16 @@ def run(tmp_path, monkeypatch):
     Returns
     -------
     run : callable
-        run(weight=0.05, **kwargs) passes kwargs to rebalance() and returns
+        run(weight=0.05, previous=(), **kwargs) passes kwargs to rebalance(),
+        with `previous` as the earlier rounds' orders at the broker, and returns
         the parsed records/{exec_session}-rebalance.json.
     """
 
-    def _run(weight=0.05, **kwargs):
+    def _run(weight=0.05, previous=(), **kwargs):
         strategy = _strategy(tmp_path, weight)
         now = datetime(2024, 12, 31, 14, 0, tzinfo=NY)
         monkeypatch.setattr(runner, "load_strategy", lambda name: strategy)
-        monkeypatch.setattr(runner, "make_broker", lambda s: FakeBroker(now))
+        monkeypatch.setattr(runner, "make_broker", lambda s: FakeBroker(now, previous))
 
         # The real backtest gate needs matplotlib (the live extra) for the PDF,
         # so set only the report name it would record
@@ -287,3 +301,79 @@ def test_submitted_record(run):
     record = run(submit=True)
     assert record["status"] == "submitted" and record["submitted"]
     assert schema_errors("run-record", record) == []
+
+# %%
+# Previous Round
+
+# An earlier order of strategy "demo"
+def _earlier(symbol, status, filled):
+    """
+    One 10-share buy of the 2024-12-30 round.
+
+    Parameters
+    ----------
+    symbol : str
+        Symbol.
+    status : str
+        Order status.
+    filled : float
+        Filled shares.
+
+    Returns
+    -------
+    order : OrderRecord
+        The order.
+    """
+
+    return OrderRecord(f"demo-2024-12-30-{symbol}-open", symbol, "buy", 10.0, filled, 100.0 if filled else None,
+                       status, datetime(2024, 12, 30, 15, 0, tzinfo=NY))
+
+# Submitted run cancels the open earlier order
+def test_previous_round_cancelled(run):
+    """
+    A --submit run cancels the earlier round's open order and trades.
+    """
+
+    record = run(submit=True, previous=[_earlier("SPY", "filled", 10.0), _earlier("QQQ", "new", 8.0)])
+    assert record["previous_round"]["cancelled"] == ["demo-2024-12-30-QQQ-open"]
+    assert record["previous_round"]["open"] == [] and record["status"] == "submitted"
+    assert schema_errors("run-record", record) == []
+
+# Unfilled previous round is only recorded
+def test_previous_round_unfilled_recorded(run):
+    """
+    An earlier round that did not fill is recorded with its unfilled ratio
+    and does not block the run.
+    """
+
+    record = run(submit=True, previous=[_earlier("SPY", "canceled", 0.0)])
+    assert record["previous_round"]["unfilled_ratio"] == 1.0
+    assert record["status"] == "submitted" and record["failures"] == []
+    assert schema_errors("run-record", record) == []
+
+# %%
+# IBKR Ledgers
+
+# Order ledger written by the IBKR adapter
+def test_order_ledger_matches_schema(tmp_path):
+    """
+    records/ibkr-orders.json written by the IBKR adapter, including a record
+    from before exec_session / reason / updated_at, matches
+    order-ledger.schema.json.
+    """
+
+    from oxs.live.brokers.ibkr import _load_orders, _save_orders
+
+    path = tmp_path / "ibkr-orders.json"
+    old = {"demo-2024-12-30-SPY-open": {
+        "client_order_id": "demo-2024-12-30-SPY-open", "symbol": "SPY", "side": "buy", "qty": 10.0,
+        "filled_qty": 10.0, "filled_avg_price": 100.0, "status": "filled",
+        "submitted_at": "2024-12-30T15:00:00-05:00"}}
+    path.write_text(json.dumps(old))
+    ledger = _load_orders(path)
+    new = replace(_earlier("QQQ", "accepted", 0.0), exec_session="2024-12-30", reason="open",
+                  updated_at=datetime(2024, 12, 30, 15, 1, tzinfo=NY))
+    _save_orders(path, {**ledger, new.client_order_id: new})
+    document = json.loads(path.read_text())
+    assert document["demo-2024-12-30-SPY-open"]["exec_session"] == "2024-12-30"
+    assert schema_errors("order-ledger", document) == []
