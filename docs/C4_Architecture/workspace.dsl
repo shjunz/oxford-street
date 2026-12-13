@@ -86,8 +86,8 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
             }
 
             preTradeRisk = container "Pre-trade 风控" "下单前检查，不通过就不下单\n1：回测后：核对上一轮订单（撤单、写账本），再查数据、权重、账户\n2：算出订单后：整股订单" "Python library" "Library" {
-                prevOrders = component "上一轮订单核对" "rebalance 回测之后、performance 开头都运行：GET 上一轮本策略订单的最新状态，撤掉仍未成交的（只撤 client_order_id 前缀是本策略的单），订单状态追加写进 IBKR 订单账本；核对结果（未成交单是否已撤、未成交比例）交给调仓权重检查" "Python"
-                weightCheck = component "调仓权重检查" "回测之后：上一轮核对结果正常（未成交单已撤、未成交比例不超上限）；数据不为空且包含信号日；权重不超过 gross / net / 单票 / 做空上限；账户正常、资金不超过净值。任何一项不通过就整次停下" "Python"
+                prevOrders = component "上一轮订单核对" "rebalance 回测之后、performance 开头都运行：GET 上一轮本策略订单的最新状态，撤掉仍未成交的（只撤 client_order_id 前缀是本策略的单），订单状态追加写进 IBKR 订单账本；核对结果（未成交单是否已撤）交给调仓权重检查，未成交比例只写进记录" "Python"
+                weightCheck = component "调仓权重检查" "回测之后：上一轮未成交单已撤；数据不为空且包含信号日；权重不超过 gross / net / 单票 / 做空上限；账户正常、资金不超过净值。任何一项不通过就整次停下" "Python"
                 orderCheck = component "整股订单检查" "算出订单之后：订单数、单笔金额、换手率不超上限，不通过就不下单" "Python"
             }
 
@@ -177,7 +177,7 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
         live -> preTradeRisk "⑰ GET 账户、持仓、最新价、可借券 >> 撤单之后的账户快照，交给 Pre-trade 检查账户、交给订单生成算订单｜账户状态" "" "Step17"
         live -> backtesting "⑭ 历史价格、每日权重 >> 回测（调仓的第一步）" "" "Step14"
         backtesting -> records "⑮ 回测报告 PDF >> 存进运行记录；回测算不出来就整次停下" "" "Step15"
-        backtesting -> preTradeRisk "⑱ 数据、信号日调仓权重、账户、上一轮核对结果（未成交订单已撤、未成交比例） >> 检查，任何一项不通过就整次停下" "" "Step18"
+        backtesting -> preTradeRisk "⑱ 数据、信号日调仓权重、账户、上一轮核对结果（未成交订单已撤） >> 检查，任何一项不通过就整次停下" "" "Step18"
         preTradeRisk -> execution "⑲ 通过检查的调仓权重 >> 算整股订单" "" "Step19"
         execution -> preTradeRisk "⑳ 整股订单 >> 检查订单数、单笔金额、换手不超上限" "" "Step20"
         preTradeRisk -> execution "㉑ 通过检查的整股订单 >> 判断能否提交（enabled、开盘、下单截止前）" "" "Step21"
@@ -239,7 +239,7 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
         # backtesting: ⑮ report, ⑱ gate passed
         engine -> backtestReport "回测收益 >> 分段算指标、画图"
         backtestReport -> records "⑮ 回测报告 PDF >> 存进运行记录；回测算不出来就整次停下｜回测曲线、回撤、IS / OOS 指标" "" "Step15"
-        engine -> weightCheck "⑱ 数据、信号日调仓权重、账户、上一轮核对结果（未成交订单已撤、未成交比例） >> 检查，任何一项不通过就整次停下" "" "Step18"
+        engine -> weightCheck "⑱ 数据、信号日调仓权重、账户、上一轮核对结果（未成交订单已撤） >> 检查，任何一项不通过就整次停下" "" "Step18"
         rebalanceSessions -> engine "调仓日历 >> 按同一个调仓日历决定哪天换仓"
         engine -> drawdown "每日净值 >> 逐日降仓" "" "Aside"
 
@@ -291,7 +291,7 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
         # Rebalance runs it after the backtest, performance at its start; same component, same ledger
         brokerPy -> prevOrders "⑯.1 GET 上一轮本策略订单的最新状态 >> 核对上一轮：哪些已成交、哪些仍未成交 / ㉖.1 GET 上一轮本策略订单的最新状态 >> 核对上一轮：哪些已成交、哪些仍未成交" "" "Step16"
         prevOrders -> brokerPy "⑯.2 撤单请求 >> 上一轮仍未成交的本策略订单撤单（只撤 client_order_id 前缀是本策略的单，不动人工下的单） / ⑯.3 上一轮订单的最新状态 >> 追加写进 IBKR 订单账本 / ㉖.2 撤单请求 >> 上一轮仍未成交的本策略订单撤单（只撤 client_order_id 前缀是本策略的单，不动人工下的单） / ㉖.3 上一轮订单的最新状态 >> 追加写进 IBKR 订单账本" "" "Step16"
-        prevOrders -> weightCheck "⑱ 数据、信号日调仓权重、账户、上一轮核对结果（未成交订单已撤、未成交比例） >> 检查，任何一项不通过就整次停下｜上一轮核对结果" "" "Step18"
+        prevOrders -> weightCheck "⑱ 数据、信号日调仓权重、账户、上一轮核对结果（未成交订单已撤） >> 检查，任何一项不通过就整次停下｜上一轮核对结果" "" "Step18"
 
         # --------------------------------------------- deployment (AWS, paper.broker: ibkr)
         # IBKR = TWS API socket to a logged-in IB Gateway: the Gateway is a second, always-on service,
@@ -502,7 +502,7 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
             brokerPy -> records "⑯ 上一轮本策略订单 >> 核对上一轮｜订单状态追加写进 IBKR 订单账本"
             broker -> brokerPy "⑰ GET 账户、持仓、最新价、可借券 >> 撤单之后的账户快照，交给 Pre-trade 检查账户、交给订单生成算订单｜撤单之后的账户、持仓、可交易性、最新价"
             brokerPy -> preTradeRisk "⑰ GET 账户、持仓、最新价、可借券 >> 撤单之后的账户快照，交给 Pre-trade 检查账户、交给订单生成算订单｜账户状态"
-            backtesting -> preTradeRisk "⑱ 数据、信号日调仓权重、账户、上一轮核对结果（未成交订单已撤、未成交比例） >> 检查，任何一项不通过就整次停下｜任何一项不通过就停"
+            backtesting -> preTradeRisk "⑱ 数据、信号日调仓权重、账户、上一轮核对结果（未成交订单已撤） >> 检查，任何一项不通过就整次停下｜任何一项不通过就停"
             preTradeRisk -> execution "⑲ 通过检查的调仓权重 >> 算整股订单｜生成整股订单"
             execution -> preTradeRisk "⑳ 整股订单 >> 检查订单数、单笔金额、换手不超上限｜订单超限就停"
             preTradeRisk -> execution "㉑ 通过检查的整股订单 >> 判断能否提交（enabled、开盘、下单截止前）｜干跑到此为止"

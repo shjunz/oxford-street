@@ -11,7 +11,7 @@ from datetime import datetime, time
 
 from dotenv import load_dotenv
 
-from oxs.live.brokers.base import NY, AccountState, AssetInfo, MarketClock, OrderRecord
+from oxs.live.brokers.base import NY, AccountState, AssetInfo, MarketClock, OrderRecord, order_id_parts
 
 # %%
 # Constants
@@ -68,15 +68,17 @@ def _order_record(o):
     >>> from types import SimpleNamespace as Order
     >>> _order_record(Order(client_order_id="demo-2024-12-31-SPY-open", symbol="SPY", side="buy",
     ...                     qty="10", filled_qty="10", filled_avg_price="586.37", status="filled",
-    ...                     submitted_at=None))
-    OrderRecord(client_order_id='demo-2024-12-31-SPY-open', symbol='SPY', side='buy', qty=10.0, filled_qty=10.0, filled_avg_price=586.37, status='filled', submitted_at=None)
+    ...                     submitted_at=None, updated_at=None))
+    OrderRecord(client_order_id='demo-2024-12-31-SPY-open', symbol='SPY', side='buy', qty=10.0, filled_qty=10.0, filled_avg_price=586.37, status='filled', submitted_at=None, exec_session='2024-12-31', reason='open', updated_at=None)
     """
 
+    session, reason = order_id_parts(o.client_order_id or "")
     record = OrderRecord(
         client_order_id=o.client_order_id or "", symbol=o.symbol, side=_text(o.side),
         qty=float(o.qty or 0), filled_qty=float(o.filled_qty or 0),
         filled_avg_price=float(o.filled_avg_price) if o.filled_avg_price else None,
         status=_text(o.status), submitted_at=o.submitted_at,
+        exec_session=session, reason=reason, updated_at=o.updated_at,
     )
 
     return record
@@ -542,6 +544,40 @@ class AlpacaBroker:
         status = _text(order.status)
 
         return status
+
+    # Cancel some open orders
+    def cancel_orders(self, client_order_ids):
+        """
+        Cancel the open orders with these client_order_ids.
+
+        Parameters
+        ----------
+        client_order_ids : list of str
+            Orders to cancel.
+
+        Returns
+        -------
+        cancelled : list of str
+            client_order_id of each open order a cancel was sent for.
+
+        Examples
+        --------
+        >>> broker = AlpacaBroker("STRATEGY_EXAMPLE")  # doctest: +SKIP
+        >>> broker.cancel_orders(["strategy_example-2024-12-30-SPY-adjust"])  # doctest: +SKIP
+        ['strategy_example-2024-12-30-SPY-adjust']
+        """
+
+        from alpaca.trading.enums import QueryOrderStatus
+        from alpaca.trading.requests import GetOrdersRequest
+
+        wanted = set(client_order_ids)
+        cancelled = []
+        for o in self._trading.get_orders(GetOrdersRequest(status=QueryOrderStatus.OPEN, limit=500)):
+            if o.client_order_id in wanted:
+                self._trading.cancel_order_by_id(o.id)
+                cancelled.append(o.client_order_id)
+
+        return cancelled
 
     # Cancel open orders
     def cancel_all(self):

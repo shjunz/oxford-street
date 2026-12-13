@@ -7,6 +7,7 @@ they work with any broker in oxs.live.brokers.
 # %%
 # Imports
 
+import re
 from dataclasses import dataclass
 from datetime import date, datetime
 from typing import Protocol
@@ -20,6 +21,9 @@ NY = ZoneInfo("America/New_York")
 
 # Exchange calendar for brokers without a clock or calendar API
 CALENDAR = "XNYS"
+
+# client_order_id = {strategy}-{exec_session}-{symbol}-{reason}
+ORDER_ID = re.compile(r"^.+-(?P<session>\d{4}-\d{2}-\d{2})-.+-(?P<reason>open|close|adjust)$")
 
 # %%
 # Records
@@ -152,6 +156,13 @@ class OrderRecord:
         "expired", "rejected", ...
     submitted_at : datetime or None
         When the order was sent, time zone aware.
+    exec_session : str or None
+        Execution session (YYYY-MM-DD) from the client_order_id; None if
+        the id does not follow {strategy}-{exec_session}-{symbol}-{reason}.
+    reason : str or None
+        "open", "close" or "adjust" from the client_order_id; None as above.
+    updated_at : datetime or None
+        Last time the status was read from the broker, time zone aware.
     """
 
     client_order_id: str
@@ -162,6 +173,42 @@ class OrderRecord:
     filled_avg_price: float | None
     status: str
     submitted_at: datetime | None
+    exec_session: str | None = None
+    reason: str | None = None
+    updated_at: datetime | None = None
+
+# %%
+# Client Order Id
+
+# Execution session and reason in a client_order_id
+def order_id_parts(client_order_id):
+    """
+    Execution session and reason written in a client_order_id.
+
+    Parameters
+    ----------
+    client_order_id : str
+        {strategy}-{exec_session}-{symbol}-{reason}.
+
+    Returns
+    -------
+    exec_session : str or None
+        YYYY-MM-DD, None if the id does not follow the pattern.
+    reason : str or None
+        "open", "close" or "adjust", None if the id does not follow the pattern.
+
+    Examples
+    --------
+    >>> order_id_parts("strategy_example-2024-12-31-BRK.B-adjust")
+    ('2024-12-31', 'adjust')
+    >>> order_id_parts("flatten-2024-12-31-SPY")
+    (None, None)
+    """
+
+    match = ORDER_ID.match(client_order_id)
+    parts = (match["session"], match["reason"]) if match else (None, None)
+
+    return parts
 
 # %%
 # Broker Interface
@@ -202,6 +249,9 @@ class Broker(Protocol):
 
     def submit_moc(self, intent: OrderIntent) -> str:
         """Send one market-on-close order; returns its OrderRecord-style status."""
+
+    def cancel_orders(self, client_order_ids: list[str]) -> list[str]:
+        """Cancel the open orders with these client_order_ids; returns the ones a cancel was sent for."""
 
     def cancel_all(self) -> None:
         """Cancel every open order in the account."""

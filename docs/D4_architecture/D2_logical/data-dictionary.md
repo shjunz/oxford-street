@@ -280,6 +280,7 @@ Sharadar 的 DD 是一张长表，列为 `table, indicator, isfilter, isprimaryk
 | turnover | | float | | 单边换手 / capital；数据检查失败时没有 | `0.4766` |
 | data_as_of | | datetime | ✓ | 读 gold 的截止时刻（⑪ 写完、⑫ 开始读的时刻），只取 known_from ≤ 它的版本 | `2026-01-02T20:00:05Z` |
 | gold_inputs | | GoldInput[] | ✓ | 读过的 gold 对象，`key`、`version_id`、`clean_run_id` | |
+| previous_round | | object | | ⑯ 上一轮订单核对的结果：`round`、`orders`、`unfilled_ratio`、`cancelled`、`open`、`cancel`；回测没通过时没有 | |
 
 <a id="orderintent"></a>
 ## OrderIntent / Submission
@@ -372,7 +373,7 @@ Sharadar 的 DD 是一张长表，列为 `table, indicator, isfilter, isprimaryk
 <a id="equitysnapshot"></a>
 ## EquitySnapshot 账户净值
 
-`records/ibkr-equity.csv`。IBKR 没有“历史净值”接口，所以 performance 在 ㉖.4 把净值记下来，㉗.2 算实盘收益只读这个文件。次日修正不覆盖，而是加一个新版本，所以能看到当天收盘后记的数和结算后的数各是多少。
+`records/ibkr-equity.csv`。IBKR 没有“历史净值”接口，所以每次连接 IBKR（调仓请求、status、表现评估请求的 ㉖.4）都把净值记下来，㉗.2 算实盘收益只读这个文件。次日修正不覆盖，而是加一个新版本，所以能看到当天收盘后记的数和结算后的数各是多少。
 
 文件是 CSV，按 (session, known_from) 升序：
 
@@ -392,11 +393,11 @@ session,known_from,known_to,equity,source
 | equity | | number > 0 | ✓ | 收盘后的账户净值，USD | `100412.37` |
 | source | | `NetLiquidation` \| `PreviousDayEquityWithLoanValue` | ✓ | | `NetLiquidation` |
 
-**写入规则**（㉖.4，每个交易日收盘后）
+**写入规则**（每次在交易日开盘后连接 IBKR）
 
-- 当天写一行 `NetLiquidation`。
+- 收盘后连接、当天还没有当前版本时，写一行 `NetLiquidation`。
 - 上一个交易日用 IBKR 的 `PreviousDayEquityWithLoanValue`（结算后的数）：和当前版本不同就给当前版本写 `known_to`，再加一行新版本；相同就不写。
-- 只有 performance 跑过的交易日才有行；连续几天没跑，就会缺那几天。
+- 只有连接过 IBKR 的交易日才有行；连续几天没连接，就会缺那几天。
 
 没有 JSON Schema（CSV 的定义就是上表）。丢了的后果：performance 算不出丢失那段的收益，IBKR 也补不回来，所以写完立刻上传、S3 上永不过期。`x-amz-meta-layer` = `state`。
 

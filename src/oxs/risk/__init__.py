@@ -12,6 +12,7 @@ Two parts, split by whether the orders have been sent:
 Order runner.py calls them in:
     pre_trade/data_freshness.py  risk_input_data
     pre_trade/weight_limits.py   risk_weights
+    pre_trade/previous_round.py  risk_previous_round, risk_previous_round_check
     pre_trade/account_status.py  risk_account
     pre_trade/order_limits.py    risk_orders      (after oxs.execution plans the orders)
     post_trade/fills.py          risk_fills, risk_fill_summary
@@ -19,7 +20,8 @@ Order runner.py calls them in:
 '''
 
 from oxs.risk.post_trade import risk_fill_summary, risk_fills
-from oxs.risk.pre_trade import risk_account, risk_input_data, risk_orders, risk_weights
+from oxs.risk.pre_trade import (risk_account, risk_input_data, risk_orders, risk_previous_round,
+                                risk_previous_round_check, risk_weights)
 
-__all__ = ["risk_input_data", "risk_weights", "risk_account", "risk_orders",
-           "risk_fills", "risk_fill_summary"]
+__all__ = ["risk_input_data", "risk_weights", "risk_previous_round", "risk_previous_round_check",
+           "risk_account", "risk_orders", "risk_fills", "risk_fill_summary"]

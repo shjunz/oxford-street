@@ -13,10 +13,14 @@ Where IBKR differs from Alpaca, and what this file does about it:
                 unique orderRefs and forgets finished orders after a few days,
                 so every order sent is also kept in records/ibkr-orders.json;
                 re-runs skip any client_order_id found there or at IBKR.
+                Each execution of those orders is kept in
+                records/ibkr-fills.json.
     equity      No portfolio history API: each connection during or after a
                 session records the previous session's closing equity
                 (PreviousDayEquityWithLoanValue) and, after the close, today's
-                NetLiquidation, in records/ibkr-equity.csv.
+                NetLiquidation, in records/ibkr-equity.csv. A changed value
+                adds a new version (known_from / known_to); nothing is
+                overwritten.
     symbols     config.yaml uses Alpaca's BRK.B; IBKR writes BRK B.
 '''
 
@@ -34,7 +38,7 @@ from datetime import datetime, time, timedelta, timezone
 from dotenv import load_dotenv
 
 from oxs.live.brokers.base import (NY, AccountState, AssetInfo, OrderRecord, calendar_clock,
-                                   calendar_sessions)
+                                   calendar_sessions, order_id_parts)
 
 # %%
 # Constants
@@ -62,7 +66,11 @@ EASY_TO_BORROW_LEVEL = 2.5
 
 # Local state under strategy/{name}/records/
 ORDERS_FILE = "ibkr-orders.json"
+FILLS_FILE = "ibkr-fills.json"
 EQUITY_FILE = "ibkr-equity.csv"
+
+# Columns of records/ibkr-equity.csv
+EQUITY_COLUMNS = ["session", "known_from", "known_to", "equity", "source"]
 
 # IBKR order status -> OrderRecord status (Alpaca's vocabulary)
 IB_STATUS = {
@@ -288,7 +296,8 @@ def _load_orders(path):
     >>> _load_orders(path)
     {}
     >>> r = OrderRecord("demo-2024-12-31-SPY-open", "SPY", "buy", 10.0, 10.0, 586.37, "filled",
-    ...                 datetime(2024, 12, 31, 15, 0, tzinfo=NY))
+    ...                 datetime(2024, 12, 31, 15, 0, tzinfo=NY), "2024-12-31", "open",
+    ...                 datetime(2024, 12, 31, 16, 5, tzinfo=NY))
     >>> _save_orders(path, {r.client_order_id: r})
     >>> _load_orders(path) == {r.client_order_id: r}
     True
@@ -298,8 +307,9 @@ def _load_orders(path):
         return {}
     orders = {}
     for cid, row in json.loads(path.read_text()).items():
-        at = row.get("submitted_at")
-        orders[cid] = OrderRecord(**{**row, "submitted_at": datetime.fromisoformat(at) if at else None})
+        times = {k: datetime.fromisoformat(row[k]) if row.get(k) else None for k in ("submitted_at", "updated_at")}
+        session, reason = order_id_parts(cid)
+        orders[cid] = OrderRecord(**{"exec_session": session, "reason": reason, **row, **times})
 
     return orders
 
@@ -327,7 +337,8 @@ def _save_orders(path, orders):
     if path is None:
         return
     path.parent.mkdir(parents=True, exist_ok=True)
-    rows = {cid: {**asdict(r), "submitted_at": r.submitted_at.isoformat() if r.submitted_at else None}
+    rows = {cid: {**asdict(r), **{k: getattr(r, k).isoformat() if getattr(r, k) else None
+                                  for k in ("submitted_at", "updated_at")}}
             for cid, r in sorted(orders.items())}
     path.write_text(json.dumps(rows, indent=2))
 
@@ -367,60 +378,57 @@ def _merge(ledger, live):
     return merged
 
 # %%
-# Local Equity History
+# Local Fill Ledger
 
-# Read records/ibkr-equity.csv
-def _load_equity(path):
+# Read records/ibkr-fills.json
+def _load_fills(path):
     """
-    Closing equity per session recorded so far.
+    Executions kept in the local fill ledger.
 
     Parameters
     ----------
     path : Path or None
-        records/ibkr-equity.csv. None for no file.
+        records/ibkr-fills.json. None for no ledger.
 
     Returns
     -------
-    equity : pd.Series
-        Index = session dates (Timestamp), values = equity in USD.
+    fills : dict of str to dict
+        Keyed by IBKR execId; each value has broker, exec_id,
+        client_order_id, qty, price, filled_at, commission. Empty if the
+        file does not exist.
 
     Examples
     --------
     >>> import tempfile
-    >>> import pandas as pd
     >>> from pathlib import Path
-    >>> path = Path(tempfile.mkdtemp()) / EQUITY_FILE
-    >>> len(_load_equity(path))
-    0
-    >>> _save_equity(path, pd.Series({pd.Timestamp("2024-12-31"): 100412.37,
-    ...                               pd.Timestamp("2024-12-30"): 100000.0}))
-    >>> _load_equity(path)
-    session
-    2024-12-30    100000.00
-    2024-12-31    100412.37
-    Name: equity, dtype: float64
+    >>> path = Path(tempfile.mkdtemp()) / FILLS_FILE
+    >>> _load_fills(path)
+    {}
+    >>> row = {"broker": "ibkr", "exec_id": "0000e0d5.6763b1c2.01.01",
+    ...        "client_order_id": "demo-2024-12-31-SPY-open", "qty": 10.0, "price": 586.37,
+    ...        "filled_at": "2024-12-31T21:00:01+00:00", "commission": 1.0}
+    >>> _save_fills(path, {row["exec_id"]: row})
+    >>> _load_fills(path)[row["exec_id"]]["price"]
+    586.37
     """
-
-    import pandas as pd
 
     if path is None or not path.exists():
-        return pd.Series(dtype=float, name="equity", index=pd.DatetimeIndex([], name="session"))
-    df = pd.read_csv(path, parse_dates=["session"])
-    equity = df.set_index("session")["equity"].astype(float).sort_index()
+        return {}
+    fills = json.loads(path.read_text())
 
-    return equity
+    return fills
 
-# Write records/ibkr-equity.csv
-def _save_equity(path, equity):
+# Write records/ibkr-fills.json
+def _save_fills(path, fills):
     """
-    Write the equity history, one row per session, ascending.
+    Write the local fill ledger, sorted by execId.
 
     Parameters
     ----------
     path : Path or None
-        records/ibkr-equity.csv. None for no file.
-    equity : pd.Series
-        Index = session dates (Timestamp), values = equity in USD.
+        records/ibkr-fills.json. None for no ledger.
+    fills : dict of str to dict
+        Keyed by IBKR execId.
 
     Returns
     -------
@@ -428,15 +436,154 @@ def _save_equity(path, equity):
 
     Examples
     --------
-    See _load_equity.
+    See _load_fills.
     """
 
     if path is None:
         return
     path.parent.mkdir(parents=True, exist_ok=True)
-    out = equity.sort_index().rename("equity")
-    out.index = out.index.strftime("%Y-%m-%d")
-    out.rename_axis("session").to_csv(path)
+    path.write_text(json.dumps(dict(sorted(fills.items())), indent=2))
+
+# %%
+# Local Equity History
+
+# Read records/ibkr-equity.csv
+def _load_equity(path):
+    """
+    Every recorded version of the closing equity. A file from before
+    versioning (columns session, equity) is read with empty known_from /
+    known_to and source "legacy".
+
+    Parameters
+    ----------
+    path : Path or None
+        records/ibkr-equity.csv. None for no file.
+
+    Returns
+    -------
+    versions : pd.DataFrame
+        Equity versions. Index = row number, Columns = session, known_from,
+        known_to, equity, source. session is a Timestamp; known_from and
+        known_to are UTC Timestamps, NaT for none.
+
+    Examples
+    --------
+    >>> import tempfile
+    >>> from pathlib import Path
+    >>> path = Path(tempfile.mkdtemp()) / EQUITY_FILE
+    >>> len(_load_equity(path))
+    0
+    >>> _ = path.write_text("session,equity\\n2024-12-30,100000.0\\n")
+    >>> _load_equity(path)[["session", "equity", "source"]]
+         session    equity  source
+    0 2024-12-30  100000.0  legacy
+    """
+
+    import pandas as pd
+
+    if path is None or not path.exists():
+        return pd.DataFrame({"session": pd.Series(dtype="datetime64[ns]"),
+                             "known_from": pd.Series(dtype="datetime64[ns, UTC]"),
+                             "known_to": pd.Series(dtype="datetime64[ns, UTC]"),
+                             "equity": pd.Series(dtype=float), "source": pd.Series(dtype=str)})
+    df = pd.read_csv(path, parse_dates=["session"])
+    if "known_from" not in df.columns:
+        df = df.assign(known_from=None, known_to=None, source="legacy")
+    for col in ("known_from", "known_to"):
+        df[col] = pd.to_datetime(df[col], utc=True)
+    df["equity"] = df["equity"].astype(float)
+    versions = df[EQUITY_COLUMNS].sort_values(["session", "known_from"], na_position="first").reset_index(drop=True)
+
+    return versions
+
+# Write records/ibkr-equity.csv
+def _save_equity(path, versions):
+    """
+    Write every equity version, sorted by (session, known_from).
+
+    Parameters
+    ----------
+    path : Path or None
+        records/ibkr-equity.csv. None for no file.
+    versions : pd.DataFrame
+        Equity versions. Index = row number, Columns = session, known_from,
+        known_to, equity, source.
+
+    Returns
+    -------
+    None
+
+    Examples
+    --------
+    See _equity_versions.
+    """
+
+    if path is None:
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    out = versions.sort_values(["session", "known_from"], na_position="first").copy()
+    out["session"] = out["session"].dt.strftime("%Y-%m-%d")
+    for col in ("known_from", "known_to"):
+        out[col] = out[col].dt.strftime("%Y-%m-%dT%H:%M:%SZ")
+    out[EQUITY_COLUMNS].to_csv(path, index=False)
+
+# Add a version if the value changed
+def _equity_versions(versions, session, equity, source, now):
+    """
+    Equity versions with a new value for one session: unchanged if the
+    session's current version already holds it; else the current version
+    gets known_to = now and a new version is added.
+
+    Parameters
+    ----------
+    versions : pd.DataFrame
+        Equity versions. Index = row number, Columns = session, known_from,
+        known_to, equity, source.
+    session : pd.Timestamp
+        The session.
+    equity : float
+        Closing equity in USD.
+    source : str
+        "NetLiquidation" or "PreviousDayEquityWithLoanValue".
+    now : pd.Timestamp
+        Write time, UTC.
+
+    Returns
+    -------
+    versions : pd.DataFrame
+        Same columns, with at most one row added.
+
+    Examples
+    --------
+    >>> import tempfile
+    >>> import pandas as pd
+    >>> from pathlib import Path
+    >>> v = _load_equity(None)
+    >>> day = pd.Timestamp("2024-12-30")
+    >>> v = _equity_versions(v, day, 100000.0, "NetLiquidation", pd.Timestamp("2024-12-30 21:05", tz="UTC"))
+    >>> v = _equity_versions(v, day, 100000.0, "PreviousDayEquityWithLoanValue", pd.Timestamp("2024-12-31 15:00", tz="UTC"))
+    >>> v = _equity_versions(v, day, 100003.5, "PreviousDayEquityWithLoanValue", pd.Timestamp("2024-12-31 21:05", tz="UTC"))
+    >>> path = Path(tempfile.mkdtemp()) / EQUITY_FILE
+    >>> _save_equity(path, v)
+    >>> print(path.read_text().strip())
+    session,known_from,known_to,equity,source
+    2024-12-30,2024-12-30T21:05:00Z,2024-12-31T21:05:00Z,100000.0,NetLiquidation
+    2024-12-30,2024-12-31T21:05:00Z,,100003.5,PreviousDayEquityWithLoanValue
+    """
+
+    import pandas as pd
+
+    current = (versions["session"] == session) & versions["known_to"].isna()
+    if current.any() and abs(float(versions.loc[current, "equity"].iloc[-1]) - equity) < 0.005:
+        return versions
+    versions = versions.copy()
+    versions.loc[current, "known_to"] = now
+    row = pd.DataFrame({"session": [session], "known_from": [now],
+                        "known_to": pd.Series([pd.NaT], dtype="datetime64[ns, UTC]"),
+                        "equity": [float(equity)], "source": [source]})
+    versions = pd.concat([versions, row], ignore_index=True) if len(versions) else row
+
+    return versions
 
 # %%
 # Connection
@@ -532,8 +679,8 @@ class IBKRBroker:
     mode : str
         Must be "paper".
     state_dir : Path or None
-        Folder for ibkr-orders.json and ibkr-equity.csv, normally
-        strategy/{name}/records. None keeps no local state.
+        Folder for ibkr-orders.json, ibkr-fills.json and ibkr-equity.csv,
+        normally strategy/{name}/records. None keeps no local state.
     """
 
     def __init__(self, account, mode="paper", state_dir=None):
@@ -581,6 +728,7 @@ class IBKRBroker:
         self._ib = _connect(s)
         self._contracts = {}
         self._orders_path = state_dir / ORDERS_FILE if state_dir is not None else None
+        self._fills_path = state_dir / FILLS_FILE if state_dir is not None else None
         self._equity_path = state_dir / EQUITY_FILE if state_dir is not None else None
 
         # Bring the local state up to date while IBKR still remembers
@@ -814,9 +962,9 @@ class IBKRBroker:
     # Daily account equity
     def equity_history(self, start):
         """
-        Closing equity of the account on each session since a date, from
-        records/ibkr-equity.csv. Only sessions on which (or the day after
-        which) the broker connected are present.
+        Closing equity of the account on each session since a date: the
+        current version in records/ibkr-equity.csv. Only sessions on which
+        (or the day after which) the broker connected are present.
 
         Parameters
         ----------
@@ -841,7 +989,9 @@ class IBKRBroker:
 
         import pandas as pd
 
-        equity = _load_equity(self._equity_path)
+        versions = _load_equity(self._equity_path)
+        current = versions[versions["known_to"].isna()]
+        equity = current.groupby("session")["equity"].last().astype(float).rename("equity")
         equity = equity[(equity.index >= pd.Timestamp(start)) & (equity > 0)]
 
         return equity
@@ -939,8 +1089,10 @@ class IBKRBroker:
             raise ValueError(f"{intent.symbol} is not a US stock IBKR knows")
 
         # Ledger first
+        now = datetime.now(NY)
+        session, _ = order_id_parts(intent.client_order_id)
         pending = OrderRecord(intent.client_order_id, intent.symbol, intent.side, float(intent.qty), 0.0, None,
-                              "pending_new", datetime.now(NY))
+                              "pending_new", now, session, intent.reason, now)
         self._put(pending)
 
         # Send; a send that fails outright leaves nothing at IBKR, so drop it from the ledger
@@ -957,12 +1109,48 @@ class IBKRBroker:
         while trade.orderStatus.status in ("", "PendingSubmit", "ApiPending") and clock_time.monotonic() < deadline:
             self._ib.sleep(0.2)
         status = _status(trade.orderStatus.status, trade.orderStatus.filled, intent.qty)
-        self._put(replace(pending, status=status))
+        self._put(replace(pending, status=status, updated_at=datetime.now(NY)))
         if status in ("rejected", "canceled"):
             errors = "; ".join(f"{e.errorCode} {e.message}" for e in trade.log if e.errorCode)
             raise RuntimeError(errors or trade.orderStatus.status)
 
         return status
+
+    # Cancel some open orders
+    def cancel_orders(self, client_order_ids):
+        """
+        Cancel the open orders of the account whose orderRef is one of
+        these client_order_ids, then update the local ledger.
+
+        Parameters
+        ----------
+        client_order_ids : list of str
+            Orders to cancel.
+
+        Returns
+        -------
+        cancelled : list of str
+            client_order_id of each open order a cancel was sent for.
+
+        Examples
+        --------
+        >>> broker = IBKRBroker("STRATEGY_EXAMPLE")  # doctest: +SKIP
+        >>> broker.cancel_orders(["strategy_example-2024-12-30-SPY-adjust"])  # doctest: +SKIP
+        ['strategy_example-2024-12-30-SPY-adjust']
+        """
+
+        wanted = set(client_order_ids)
+        cancelled = []
+        for t in self._ib.openTrades():
+            o = t.order
+            if o.orderRef in wanted and (not o.account or o.account == self._account):
+                self._ib.cancelOrder(o)
+                cancelled.append(o.orderRef)
+        if cancelled:
+            self._ib.sleep(1)
+            self._sync_orders(None)
+
+        return cancelled
 
     # Cancel open orders
     def cancel_all(self):
@@ -1115,6 +1303,7 @@ class IBKRBroker:
         """
 
         # Filled shares and notional per orderRef, from the executions
+        now = datetime.now(NY)
         fills = {}
         for f in self._ib.fills():
             ex = f.execution
@@ -1135,11 +1324,13 @@ class IBKRBroker:
             shares, notional = fills.get(ref, (0.0, 0.0))
             if shares:
                 filled, avg = max(filled, shares), notional / shares
+            session, reason = order_id_parts(ref)
             orders[ref] = OrderRecord(
                 client_order_id=ref, symbol=_symbol(t.contract.symbol),
                 side="buy" if o.action == "BUY" else "sell", qty=qty, filled_qty=filled,
                 filled_avg_price=avg if filled else None, status=_status(st.status, filled, qty),
                 submitted_at=t.log[0].time if t.log else None,
+                exec_session=session, reason=reason, updated_at=now,
             )
 
         return orders
@@ -1166,8 +1357,45 @@ class IBKRBroker:
                 if cid in ledger or (prefix is not None and cid.startswith(prefix))}
         ledger = _merge(ledger, live)
         _save_orders(self._orders_path, ledger)
+        self._sync_fills(ledger)
 
         return ledger
+
+    # Fill ledger updated from IBKR
+    def _sync_fills(self, ledger):
+        """
+        Add each execution IBKR reports now for an order in the ledger to
+        records/ibkr-fills.json; executions already there are kept as they
+        are.
+
+        Parameters
+        ----------
+        ledger : dict of str to OrderRecord
+            The order ledger.
+
+        Returns
+        -------
+        None
+        """
+
+        if self._fills_path is None:
+            return
+        fills = _load_fills(self._fills_path)
+        added = False
+        for f in self._ib.fills():
+            ex = f.execution
+            if ex.orderRef not in ledger or ex.execId in fills or (ex.acctNumber and ex.acctNumber != self._account):
+                continue
+            report = getattr(f, "commissionReport", None)
+            commission = _number(getattr(report, "commission", None))
+            fills[ex.execId] = {
+                "broker": "ibkr", "exec_id": ex.execId, "client_order_id": ex.orderRef,
+                "qty": float(ex.shares), "price": float(ex.price),
+                "filled_at": (f.time or ex.time).isoformat(), "commission": commission,
+            }
+            added = True
+        if added:
+            _save_fills(self._fills_path, fills)
 
     # Add or replace one ledger entry
     def _put(self, record):
@@ -1212,7 +1440,9 @@ class IBKRBroker:
         """
         On a session day, during or after the session: record the previous
         session's closing equity (PreviousDayEquityWithLoanValue) and, after
-        the close, today's NetLiquidation, in records/ibkr-equity.csv.
+        the close, today's NetLiquidation, in records/ibkr-equity.csv. A
+        value different from the session's current version adds a new
+        version; the old one gets known_to.
 
         Parameters
         ----------
@@ -1236,10 +1466,13 @@ class IBKRBroker:
             return
 
         values = self._summary()
-        equity = _load_equity(self._equity_path)
+        versions = _load_equity(self._equity_path)
+        stamp = pd.Timestamp.now(tz="UTC").floor("s")
         previous = max(d for d in sessions if d < today)
         if values.get("PreviousDayEquityWithLoanValue", 0) > 0:
-            equity.loc[pd.Timestamp(previous)] = values["PreviousDayEquityWithLoanValue"]
-        if done_today and values.get("NetLiquidation", 0) > 0 and pd.Timestamp(today) not in equity.index:
-            equity.loc[pd.Timestamp(today)] = values["NetLiquidation"]
-        _save_equity(self._equity_path, equity)
+            versions = _equity_versions(versions, pd.Timestamp(previous), values["PreviousDayEquityWithLoanValue"],
+                                        "PreviousDayEquityWithLoanValue", stamp)
+        has_today = ((versions["session"] == pd.Timestamp(today)) & versions["known_to"].isna()).any()
+        if done_today and values.get("NetLiquidation", 0) > 0 and not has_today:
+            versions = _equity_versions(versions, pd.Timestamp(today), values["NetLiquidation"], "NetLiquidation", stamp)
+        _save_equity(self._equity_path, versions)
