@@ -43,12 +43,12 @@ def main(argv=None):
     """
 
     # One sub-command per action, each taking the strategy folder name
-    parser = argparse.ArgumentParser(prog="python -m oxs.live", description="Alpaca paper trading runner")
+    parser = argparse.ArgumentParser(prog="python -m oxs.live", description="Paper trading runner")
     sub = parser.add_subparsers(dest="command", required=True)
 
     p = sub.add_parser("rebalance", help="plan orders (dry run by default); --submit sends them")
     p.add_argument("strategy")
-    p.add_argument("--submit", action="store_true", help="send market-on-close orders to Alpaca paper")
+    p.add_argument("--submit", action="store_true", help="send orders to the paper account")
     p.add_argument("--asof", help="dry run for a past signal session, YYYY-MM-DD")
     p.add_argument("--force", action="store_true", help="run even if today is not a rebalance session")
 

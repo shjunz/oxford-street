@@ -1,6 +1,8 @@
 '''
-weights.py - Target weights of this strategy. Fill in the body of compute;
-keep its name and arguments. strategy_example/weights.py is a full example.
+weights.py - Target weights of this strategy, and limit prices for limit
+orders. Fill in the body of compute (and of limit_prices if paper.order_type is
+limit); keep their names and arguments. strategy_example/weights.py is a full
+example.
 '''
 
 # %%
@@ -43,3 +45,27 @@ def compute(data, params):
     # selected_asset_rebalance_weights =
 
     raise NotImplementedError("fill in compute in weights.py")
+
+# Limit prices of every session
+def limit_prices(data, params):
+    """
+    Limit price of every session. Called only when config.yaml
+    paper.order_type is "limit"; delete it otherwise.
+
+    Parameters
+    ----------
+    data : pd.DataFrame
+        Prices from data.fetch. Index = session dates, Columns = symbols,
+        values = config data.field.
+    params : dict
+        config.yaml params. Every parameter comes from here.
+
+    Returns
+    -------
+    limits : pd.DataFrame
+        Limit price in USD, same index and columns as `data`, e.g.
+        data * (1 - params["limit_discount"]). Row t uses data up to
+        session t only; the orders of session t+1 use row t.
+    """
+
+    raise NotImplementedError("fill in limit_prices in weights.py, or delete it if paper.order_type is not limit")

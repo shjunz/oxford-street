@@ -1,5 +1,6 @@
 '''
 order_plan.py - execution_plan_orders: target weights -> whole-share orders;
+execution_limit_prices: the strategy's limit price on each order;
 execution_turnover: one-way turnover of those orders.
 '''
 
@@ -124,6 +125,44 @@ def execution_plan_orders(targets, positions, prices, capital, buying_power, min
     orders = sells + buys
 
     return orders, notes
+
+# Limit prices on the orders
+def execution_limit_prices(orders, limit_prices):
+    """
+    Put the strategy's limit price, rounded to the cent, on each order.
+
+    Parameters
+    ----------
+    orders : list of OrderIntent
+        Planned orders.
+    limit_prices : dict of str to float
+        Limit price per symbol, from weights.limit_prices on the signal session.
+
+    Returns
+    -------
+    priced : list of OrderIntent
+        Orders that have a positive limit price, with limit_price set.
+    failures : list of str
+        One line per order without a positive limit price.
+
+    Examples
+    --------
+    >>> orders = [OrderIntent("IWM", "sell", 10, "demo-2024-01-03-IWM-close", 0.0, "close"),
+    ...           OrderIntent("QQQ", "buy", 125, "demo-2024-01-03-QQQ-adjust", 0.5, "adjust")]
+    >>> priced, failures = execution_limit_prices(orders, {"QQQ": 399.504})
+    >>> [(o.symbol, o.limit_price) for o in priced], failures
+    ([('QQQ', 399.5)], ['IWM: no limit price for a limit order'])
+    """
+
+    priced, failures = [], []
+    for o in orders:
+        price = limit_prices.get(o.symbol)
+        if price is None or not float(price) > 0:
+            failures.append(f"{o.symbol}: no limit price for a limit order")
+            continue
+        priced.append(replace(o, limit_price=round(float(price), 2)))
+
+    return priced, failures
 
 # One-way turnover
 def execution_turnover(orders, prices, capital):

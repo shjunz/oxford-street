@@ -14,7 +14,7 @@ from types import ModuleType
 
 import yaml
 
-from oxs.live.brokers import BROKERS
+from oxs.live.brokers import BROKERS, ORDER_TYPES
 
 # %%
 # Constants
@@ -260,7 +260,8 @@ def load_strategy(name):
         If a required key is missing, a value is not allowed (including
         the optional split block).
     TypeError
-        If data.py or weights.py lacks its function.
+        If data.py or weights.py lacks its function, including
+        weights.limit_prices when paper.order_type is "limit".
 
     Examples
     --------
@@ -295,8 +296,10 @@ def load_strategy(name):
     _require(paper["limits"], REQUIRED_LIMITS, "config.yaml paper.limits")
     if paper.get("mode", "paper") != "paper":
         raise ValueError("config.yaml paper.mode must be 'paper'; real-money trading is not supported")
-    if paper.get("broker", "alpaca") not in BROKERS:
+    if paper.get("broker", "ibkr") not in BROKERS:
         raise ValueError(f"config.yaml paper.broker must be one of {BROKERS}")
+    if paper.get("order_type", ORDER_TYPES[0]) not in ORDER_TYPES:
+        raise ValueError(f"config.yaml paper.order_type must be one of {ORDER_TYPES}")
 
     # data.py and weights.py
     data = _import(folder / "data.py", f"oxs_strategy_{name}_data")
@@ -305,6 +308,8 @@ def load_strategy(name):
         raise TypeError(f"strategy/{name}/data.py must define fetch(config, start, end)")
     if not callable(getattr(weights, "compute", None)):
         raise TypeError(f"strategy/{name}/weights.py must define compute(data, params)")
+    if paper.get("order_type") == "limit" and not callable(getattr(weights, "limit_prices", None)):
+        raise TypeError(f"strategy/{name}/weights.py must define limit_prices(data, params) for limit orders")
 
     strategy = Strategy(name=name, folder=folder, config=config, paper=paper, data=data, weights=weights)
 

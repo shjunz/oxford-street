@@ -25,6 +25,9 @@ CALENDAR = "XNYS"
 # client_order_id = {strategy}-{exec_session}-{symbol}-{reason}
 ORDER_ID = re.compile(r"^.+-(?P<session>\d{4}-\d{2}-\d{2})-.+-(?P<reason>open|close|adjust)$")
 
+# config.yaml paper.order_type values: market order now, market-on-close, or limit; the first is the default
+ORDER_TYPES = ("market", "moc", "limit")
+
 # %%
 # Records
 
@@ -49,6 +52,9 @@ class OrderIntent:
         Target fraction of capital for the symbol.
     reason : {"open", "close", "adjust"}
         Why the order exists.
+    limit_price : float or None
+        Limit price from the strategy's weights.limit_prices; None unless
+        config.yaml paper.order_type is "limit".
     """
 
     symbol: str
@@ -57,6 +63,7 @@ class OrderIntent:
     client_order_id: str
     target_weight: float
     reason: str
+    limit_price: float | None = None
 
 # Account summary
 @dataclass(frozen=True)
@@ -151,7 +158,7 @@ class OrderRecord:
     filled_avg_price : float or None
         Average fill price, None if nothing is filled.
     status : str
-        Lower-case status in Alpaca's vocabulary: "pending_new", "accepted",
+        Lower-case broker-neutral status: "pending_new", "accepted",
         "new", "partially_filled", "filled", "pending_cancel", "canceled",
         "expired", "rejected", ...
     submitted_at : datetime or None
@@ -216,8 +223,8 @@ def order_id_parts(client_order_id):
 # Methods runner.py calls on a broker
 class Broker(Protocol):
     """
-    What runner.py needs from a broker. AlpacaBroker and IBKRBroker implement
-    it; see either one for the full docstrings.
+    What runner.py needs from a broker. IBKRBroker implements it;
+    see it for the full docstrings.
     """
 
     def clock(self) -> MarketClock:
@@ -247,8 +254,10 @@ class Broker(Protocol):
     def daily_closes(self, symbols: list[str], start: date, end: date):
         """Daily closing price per session and symbol, as a pd.DataFrame."""
 
-    def submit_moc(self, intent: OrderIntent) -> str:
-        """Send one market-on-close order; returns its OrderRecord-style status."""
+    def submit(self, intent: OrderIntent, order_type: str) -> str:
+        """
+        Send one order of the given ORDER_TYPES type; returns its OrderRecord-style status.
+        """
 
     def cancel_orders(self, client_order_ids: list[str]) -> list[str]:
         """Cancel the open orders with these client_order_ids; returns the ones a cancel was sent for."""

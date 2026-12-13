@@ -30,7 +30,6 @@ dev = [
     "jsonschema",   # tests/test_record_schemas.py checks written JSON against docs/D4_architecture/D3_physical/schemas
 ]
 live = [            # paper trading runner (src/oxs/live): uv sync --extra live
-    "alpaca-py",
     "ib_async",     # IBKR via TWS / IB Gateway (src/oxs/live/brokers/ibkr.py)
     "matplotlib",   # backtest / live trading report PDFs (src/oxs/backtesting/backtest_report.py, src/oxs/risk/post_trade/live_report.py)
 ]

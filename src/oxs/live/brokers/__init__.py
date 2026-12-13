@@ -5,20 +5,19 @@ everything else in the repo only sees the records and methods in base.py.
 Files:
     base.py    records (OrderIntent, AccountState, AssetInfo, MarketClock,
                OrderRecord) and the Broker interface
-    alpaca.py  AlpacaBroker: Alpaca paper, REST via alpaca-py
     ibkr.py    IBKRBroker: Interactive Brokers paper, via TWS / IB Gateway and ib_async
 '''
 
-from oxs.live.brokers.base import (AccountState, AssetInfo, Broker, MarketClock, OrderIntent,
+from oxs.live.brokers.base import (ORDER_TYPES, AccountState, AssetInfo, Broker, MarketClock, OrderIntent,
                                    OrderRecord)
 
 # config.yaml paper.broker values
-BROKERS = ("alpaca", "ibkr")
+BROKERS = ("ibkr",)
 
 # Broker of one strategy
 def make_broker(strategy):
     """
-    Connect the broker named by config.yaml paper.broker (default "alpaca").
+    Connect the broker named by config.yaml paper.broker (default "ibkr").
 
     Parameters
     ----------
@@ -28,7 +27,7 @@ def make_broker(strategy):
     Returns
     -------
     broker : Broker
-        AlpacaBroker or IBKRBroker.
+        IBKRBroker.
 
     Raises
     ------
@@ -41,21 +40,18 @@ def make_broker(strategy):
     >>> make_broker(Strategy(paper={"broker": "schwab", "account": "X"}))
     Traceback (most recent call last):
     ...
-    ValueError: config.yaml paper.broker must be one of ('alpaca', 'ibkr'), got 'schwab'
+    ValueError: config.yaml paper.broker must be one of ('ibkr',), got 'schwab'
     """
 
     paper = strategy.paper
-    name = paper.get("broker", "alpaca")
+    name = paper.get("broker", "ibkr")
     mode = paper.get("mode", "paper")
 
-    if name == "alpaca":
-        from oxs.live.brokers.alpaca import AlpacaBroker
-        return AlpacaBroker(paper["account"], mode)
     if name == "ibkr":
         from oxs.live.brokers.ibkr import IBKRBroker
         return IBKRBroker(paper["account"], mode, state_dir=strategy.folder / "records")
     raise ValueError(f"config.yaml paper.broker must be one of {BROKERS}, got {name!r}")
 
 
-__all__ = ["BROKERS", "make_broker", "Broker", "OrderIntent", "AccountState", "AssetInfo",
+__all__ = ["BROKERS", "ORDER_TYPES", "make_broker", "Broker", "OrderIntent", "AccountState", "AssetInfo",
            "MarketClock", "OrderRecord"]

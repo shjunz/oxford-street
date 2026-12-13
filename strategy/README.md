@@ -14,7 +14,7 @@ C4 代码（`make diagrams` 从 .py 文件自动生成：每个文件的公开�
 | --- | --- | --- |
 | `config.yaml` | loader.py 校验；data.py 读 universe 和 data.field；runner 把 params 传给 weights.py；[oxs.risk](../src/oxs/risk/README.md) 读 paper.limits | 资产集、调仓频率、回看长度、样本划分、params、paper trading 设置和风控上限 |
 | `data.py` | runner 调用 `fetch(config, start, end)` | 调 oxs.etl 增量下载 bronze，合并成自己的 gold，都在 `data/` 下；返回价格表（每只股票一列） |
-| `weights.py` | runner 调用 `compute(data, params)`；回测用同一个函数 | 每个交易日的目标权重 |
+| `weights.py` | runner 调用 `compute(data, params)`；回测用同一个函数；`paper.order_type: limit` 时还调用 `limit_prices(data, params)` | 每个交易日的目标权重；限价单的限价 |
 | `data/` | data.py 读写 | 下载的数据，不提交到 git；AWS 上长期存在 S3 |
 | `records/` | oxs.live 写 | 每次运行的 JSON 和 PDF |
 | `README.md` | 人读 | 策略假设、参数含义、已知局限 |
@@ -48,7 +48,7 @@ C4 代码（`make diagrams` 从 .py 文件自动生成：每个文件的公开�
 
    | 顺序 | 参数 | 填什么 |
    | --- | --- | --- |
-   | 1 | paper.account | Alpaca paper 账户名，.env 中填 ALPACA_账户名_KEY / _SECRET |
+   | 1 | paper.account | IBKR paper 账户名，.env 中填 IBKR_账户名_ACCOUNT_ID（DU 开头） |
    | 2 | paper.capital | 策略资金，不超过账户净值 |
    | 3 | paper.limits | 风控上限；先按策略设计填一个初值，第 7 步再按 回测报告收紧 |
    | 4 | paper.enabled | 保持 false，第 7 步再改 |
@@ -57,7 +57,7 @@ C4 代码（`make diagrams` 从 .py 文件自动生成：每个文件的公开�
 
    > 干跑和 paper trading 的区别：两者都走完 [一次 rebalance](../src/oxs/live/README.md#2-一次-rebalance动态图) 的第 0→5 步（读真实的 paper 账户、算出真实订单、做全部检查），区别只在第 6 步。
    > - 干跑（不加 `--submit`）：不下单，只写 records/ 记录和 回测报告（计划订单 + 回测），可用 `--asof` 指定任意信号日，随时可跑，用来在上线前检查策略和配置
-   > - paper trading（加 `--submit`）：要求 `paper.enabled: true`、市场开盘且离收盘超过 `moc_cutoff_minutes`，把订单作为收盘市价单真正提交到 Alpaca paper 账户（模拟资金，不涉及真钱），之后可用 `performance` 对比实盘与回测
+   > - paper trading（加 `--submit`）：要求 `paper.enabled: true`、市场开盘（`paper.order_type: moc` 时还要离收盘超过 `moc_cutoff_minutes`），把订单按 `paper.order_type` 真正提交到 IBKR paper 账户（模拟资金，不涉及真钱），之后可用 `performance` 对比实盘与回测
 
 7. 核对 回测报告：按报告里的换手率和持仓收紧 paper.limits 并留余量，再干跑一次确认全部检查通过；无误后把 paper.enabled 改为 true
 8. 上线：把策略的 data/、records/ 上传到 S3，为策略建一个 EventBridge Scheduler 定时任务（见 [部署：AWS 定时运行](../src/oxs/live/README.md#4-部署aws-定时运行)），任务每个工作日运行 `python -m oxs.live rebalance 策略名 --submit`，非调仓日自动跳过
