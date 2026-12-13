@@ -38,9 +38,9 @@ import nasdaqdatalink
 import pandas as pd
 from dotenv import load_dotenv
 
-from fbs.etl.paths import BRONZE_DIR, bronze_path
-from fbs.etl.provider.sharadar.extract import download_table, read_table
-from fbs.etl.unify import rename_fields
+from oxs.etl.paths import BRONZE_DIR, bronze_path
+from oxs.etl.provider.sharadar.extract import download_table, read_table
+from oxs.etl.unify import rename_fields
 
 # %%
 # Constants

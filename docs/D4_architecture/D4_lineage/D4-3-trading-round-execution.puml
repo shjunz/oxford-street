@@ -1,0 +1,154 @@
+@startuml D4-3-trading-round-execution
+' D4.3 Task Execution - trading_round_{strategy} 内部执行流程：每一步读写哪个物理对象
+' ⑨-⑪ 在调仓前增量跑 Ⅰ-Ⅳ，只补本策略缺的数据，写公有 gold 前加 gold/_meta/lock 写锁；⑫ 直接读公有 gold/。
+
+!include ../common/style.iuml
+skinparam activity {
+  BackgroundColor #FFFFFF
+  BorderColor #444444
+}
+skinparam swimlane {
+  BorderColor #999999
+  TitleFontStyle bold
+}
+skinparam note {
+  BackgroundColor #F5F5F5
+  BorderColor #999999
+}
+
+title
+<size:22><b>D4.3 实盘交易轮执行流程：rebalance（按调仓频率定时触发）、performance（收盘后）</b></size>
+<b>级别</b> D4 数据血缘　<b>视角</b> 任务内部执行流程
+<b>范围</b> D4.2 的 trading_round_{strategy}：两个请求，各自定时，各一次 ECS Fargate 任务
+<b>问题</b> 一轮里每一步按什么顺序、在哪里（S3、容器磁盘、IBKR）读写哪个对象？
+<b>上级</b> D4.2 任务 DAG 的 trading_round_{strategy}；读写的对象见 D3.1；编号和 C2-deployment-ibkr 一致
+end title
+
+|#FFFFFF|EventBridge / ECS|
+start
+:⑥ EventBridge 触发 rebalance（按调仓频率定时触发）
+启动 ECS 任务 rebalance;
+
+|#F5F5F5|Amazon S3|
+:Ⅵ 条件写建 strategy/{name}/_meta/lock（已存在就退出）
+下载 strategy/{name}/（config、records/、账本）;
+
+|#FFFFFF|容器本地磁盘|
+:⑦ 启动策略包，读 config.yaml;
+
+|#FFFFFF|IBKR（经 IB Gateway）|
+:⑧ 时钟和交易日历（不是调仓日就跳到 Ⅷ）;
+
+|#F5F5F5|Amazon S3|
+:⑨ 读 providers/{provider}/bronze/ 的下载记录，
+找出本策略 universe 缺的数据;
+
+|#FFF8E1|Oxford Street Data Provider API|
+:⑩ Ⅰ 增量下载缺的原始数据;
+
+|#F5F5F5|Amazon S3|
+:⑪ 写 providers/{provider}/bronze/ + 下载记录;
+:⑪ 条件写建 gold/_meta/lock（拿不到就等待重试）
+Ⅱ 补新出现、有变化的证券 → Ⅲ 标准化 → Ⅳ 按主键合并写公有 gold，值变了加新版本
+删除 gold/_meta/lock;
+:⑫ 直接读公有 gold/{表}/year=YYYY/ 下的对象，
+按 universe 的 instrument_id 和日期过滤，只取 known_from ≤ data_as_of 的版本;
+note right
+  data_as_of = ⑪ 写完、⑫ 开始读的时刻
+  不落盘；要落盘放 /tmp/gold/，不放 strategy/{name}/
+  （否则 Ⅷ 会把它上传成私有 gold）
+  记下读过的对象 key、version_id → gold_inputs
+end note
+
+|#FFFFFF|容器本地磁盘|
+:⑬ 每日权重 → ⑭ 回测;
+:⑮ 写 records/{exec_session}-backtest_IS-{起止}_OOS-{起止}.pdf
+（回测算不出来就 blocked，跳到 ㉔）;
+
+|#FFFFFF|IBKR（经 IB Gateway）|
+:⑯.1 上一轮本策略订单的最新状态、成交;
+:⑯.2 撤掉上一轮仍未成交的本策略订单
+（只撤 client_order_id 前缀是本策略的单）;
+
+|#FFFFFF|容器本地磁盘|
+:⑯.3 写 records/ibkr-orders.json（Order）、ibkr-fills.json（Fill）;
+
+|#F5F5F5|Amazon S3|
+:写完立刻上传这两个账本，不等 Ⅷ;
+
+|#FFFFFF|IBKR（经 IB Gateway）|
+:⑰ 撤单之后的账户、持仓、最新价、可借券;
+
+|#FFFFFF|容器本地磁盘|
+:⑱ Pre-trade 风控：上一轮核对结果、数据、权重、账户
+⑲-㉑ 整股订单与检查;
+if (--submit 且通过所有检查?) then (是)
+  :㉒ 去重：读 records/ibkr-orders.json，补进 IBKR 上同前缀、账本里没有的订单
+  已发过的 client_order_id 跳过;
+  :㉓ 每笔先写进 ibkr-orders.json（status = pending_new）;
+  |#F5F5F5|Amazon S3|
+  :立刻上传 ibkr-orders.json;
+  |#FFFFFF|IBKR（经 IB Gateway）|
+  :㉓ 提交整股订单;
+  |#FFFFFF|容器本地磁盘|
+  :写回状态（accepted…）；发送直接失败 = IBKR 没收到 → 从账本删掉这条;
+  :㉔ 写 records/{exec_session}-rebalance.json（含 data_as_of、gold_inputs）;
+else (否：dry run 或 blocked)
+  :㉔ 写 records/{exec_session}-rebalance.json（mode = dry_run；不覆盖已提交的）;
+endif
+
+|#F5F5F5|Amazon S3|
+:Ⅷ 上传 strategy/{name}/（成功和失败都上传；跳过 *.part、*.tmp）
+每个对象带 x-amz-meta-*（sha256、producer、run-id、git-sha）
+写 _meta/audit/{run_id}.json，删除 _meta/lock;
+
+|#FFFFFF|EventBridge / ECS|
+:rebalance 任务结束，容器磁盘清空;
+:⑥ EventBridge 触发 performance（每个交易日收盘后）
+启动 ECS 任务 performance;
+
+|#F5F5F5|Amazon S3|
+:Ⅵ 建 _meta/lock，下载 strategy/{name}/
+（包括 rebalance 上传的账本和 rebalance.json）;
+
+|#FFFFFF|容器本地磁盘|
+:㉕ 读 records/*-rebalance.json
+→ 上线日 = 最早一次 submitted / partial 的 exec_session;
+
+|#FFFFFF|IBKR（经 IB Gateway）|
+:㉖.1 上一轮本策略订单的最新状态、成交（收盘后，当日有效的订单已成交或失效）;
+:㉖.2 撤掉仍未成交的本策略订单
+（只撤 client_order_id 前缀是本策略的单）;
+
+|#FFFFFF|容器本地磁盘|
+:㉖.3 写 records/ibkr-orders.json（Order）、ibkr-fills.json（Fill）;
+
+|#FFFFFF|IBKR（经 IB Gateway）|
+:㉖.4 账户净值、收盘价;
+
+|#FFFFFF|容器本地磁盘|
+:㉖.4 写 records/ibkr-equity.csv（EquitySnapshot，加新版本，不覆盖）;
+
+|#F5F5F5|Amazon S3|
+:写完立刻上传这三个账本，不等 Ⅷ;
+
+|#FFFFFF|容器本地磁盘|
+:㉗.1 读订单和成交、㉗.2 读每日净值
+㉗.3 交给 Post-trade 风控;
+:㉘ 写 records/{last_session}-live-trading.pdf;
+
+|#F5F5F5|Amazon S3|
+:Ⅷ 上传 strategy/{name}/，写 _meta/audit/{run_id}.json，删除 _meta/lock;
+
+|#FFFFFF|EventBridge / ECS|
+:performance 任务结束，容器磁盘清空;
+stop
+
+legend right
+  <b>读完应知道</b>：两个请求各自定时，都先核对上一轮订单（⑯、㉖）、撤掉未成交单；账本先写再发单、写完立刻上传；
+  调仓前增量补本策略缺的数据，再读公有 gold 并记下 data_as_of、gold_inputs，以后能复现当时用的数据
+
+!include ../common/steps.iuml
+endlegend
+
+@enduml

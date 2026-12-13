@@ -1,0 +1,177 @@
+@startuml D2-1-logical-model-business
+' D2.1 Logical Data Model - Business 逻辑数据模型：业务实体（crow's foot）
+' 把 D1 的 REF、MKT、STR、EXE 四个域的概念实体展开成逻辑实体：主键、外键、字段、基数、两个时间。
+' 不写文件、格式、存储（D3）。
+' 字段的完整定义见 data-dictionary.md「D 业务实体」。
+
+!include ../common/style.iuml
+set separator none
+hide circle
+hide empty members
+hide stereotype
+top to bottom direction
+skinparam nodesep 50
+skinparam ranksep 70
+
+title
+<size:22><b>D2.1 逻辑数据模型：业务实体</b></size>
+<b>级别</b> D2 逻辑　<b>视角</b> 实体关系（ERD）
+<b>范围</b> D1 的 REF、MKT、STR、EXE 四个域（CAT 域见 D2.2）
+<b>问题</b> 每个业务实体用什么主键唯一确定，有哪些字段，实体之间的基数是什么，按时点取数怎么做？
+<b>上级</b> D1 领域模型：实体名和 D1 一一对应，D1 的每个概念实体在这里都有一个同名逻辑实体
+end title
+
+package "REF 参考数据" $C_REF {
+  entity "Instrument 证券" as Instrument {
+    * instrument_id : string <<PK>>（composite FIGI）
+    --
+    * permaticker : int <<UK>>（供应商永久 ID）
+    * name : string
+    * asset_class : string（EQ / ETF …）
+    exchange : string
+    listed_date / delisted_date : date
+  }
+  entity "InstrumentIdentifier 代码有效期" as InstrumentIdentifier {
+    * id_type : string <<PK>>（ticker）
+    * id_value : string <<PK>>
+    * valid_from : date <<PK>>
+    --
+    * instrument_id : string <<FK>>
+    valid_to : date（空 = 现在还有效）
+    * known_from : datetime
+  }
+}
+
+package "MKT 市场数据（事实，带两个时间）" $C_MKT {
+  entity "DailyBar 日线" as DailyBar {
+    * instrument_id : string <<PK,FK>>
+    * timestamp : datetime <<PK>>（事件时间：收盘时刻 UTC）
+    * known_from : datetime <<PK>>
+    --
+    known_to : datetime
+    open / high / low / close : float
+    close_raw / close_adj : float
+    volume : float
+    * provider / dataset : string（→ D2.2 ProviderDataset）
+  }
+  entity "Fundamental 财报" as Fundamental {
+    * instrument_id : string <<PK,FK>>
+    * dimension : string <<PK>>（ARQ / ART …）
+    * report_period : date <<PK>>（事件时间）
+    * known_from : datetime <<PK>>
+    --
+    known_to : datetime
+    指标列：FieldMap 定义的标准字段（具体列：未定义）
+    * provider / dataset : string
+  }
+  entity "CorporateAction 公司行动" as CorporateAction {
+    * instrument_id : string <<PK,FK>>
+    * effective_date : date <<PK>>（事件时间；可以在未来）
+    * action : string <<PK>>（行动类型代码）
+    * known_from : datetime <<PK>>
+    --
+    known_to : datetime
+    value : float（比例或金额）
+    contra_instrument_id : string <<FK>>
+  }
+}
+
+package "STR 策略与调仓" $C_STR {
+  entity "Strategy 策略" as Strategy {
+    * strategy : string <<PK>>
+    --
+    * rebalance : D | W | M
+    * lookback_sessions : int
+    * data.field : string
+    params / split / paper : object
+  }
+  entity "UniverseMembership 股票池成员" as UniverseMembership {
+    * strategy : string <<PK,FK>>
+    * instrument_id : string <<PK,FK>>
+    * valid_from : date <<PK>>
+    --
+    valid_to : date
+  }
+  entity "Run 调仓运行" as Run {
+    * strategy : string <<PK,FK>>
+    * exec_session : date <<PK>>（事件时间：下单的交易日）
+    --
+    * signal_session : date（信号用到哪一天的数据）
+    data_as_of : datetime（读 gold 的时点 t）
+    * run_at : datetime
+    * mode : dry_run | submit
+    * status : dry_run | blocked | submitted | partial
+    turnover : float
+    failures / notes : string[]
+  }
+  entity "TargetWeight 目标权重" as TargetWeight {
+    * strategy : string <<PK,FK>>
+    * exec_session : date <<PK,FK>>
+    * instrument_id : string <<PK,FK>>
+    --
+    * weight : float
+  }
+}
+
+package "EXE 执行与账户" $C_EXE {
+  entity "Order 订单" as Order {
+    * client_order_id : string <<PK>>（{strategy}-{exec_session}-{symbol}-{reason}）
+    --
+    * strategy / exec_session : <<FK>>（Run）
+    * instrument_id : string <<FK>>
+    * side : buy | sell
+    * qty : number
+    * reason : open | close | adjust
+    * status : string（最新状态）
+    submitted_at : datetime（事件时间）
+    updated_at : datetime（最后一次和券商同步）
+  }
+  entity "Fill 成交" as Fill {
+    * broker : string <<PK>>
+    * exec_id : string <<PK>>（券商的成交编号）
+    --
+    * client_order_id : string <<FK>>
+    * qty : number
+    * price : number
+    * filled_at : datetime（事件时间）
+    commission : number
+  }
+  entity "EquitySnapshot 账户净值" as EquitySnapshot {
+    * strategy : string <<PK,FK>>
+    * session : date <<PK>>（事件时间）
+    * known_from : datetime <<PK>>
+    --
+    known_to : datetime
+    * equity : number（USD）
+    * source : NetLiquidation | PreviousDayEquityWithLoanValue
+  }
+}
+
+Instrument ||--|{ InstrumentIdentifier : 代码历史
+Instrument ||--o{ DailyBar : 日线
+Instrument ||--o{ Fundamental : 财报
+Instrument ||--o{ CorporateAction : 公司行动
+Instrument ||--o{ UniverseMembership : 属于哪些策略
+Strategy ||--o{ UniverseMembership : 股票池
+Strategy ||--o{ Run : 每次调仓一条
+Run ||--o{ TargetWeight : 目标权重
+Instrument ||--o{ TargetWeight
+Run ||--o{ Order : 发出的订单
+Instrument ||--o{ Order
+Order ||--o{ Fill : 一笔订单多笔成交
+Strategy ||--o{ EquitySnapshot : 每个交易日的净值
+
+InstrumentIdentifier -[hidden]-> Fundamental
+CorporateAction -[hidden]-> Run
+DailyBar -[hidden]-> Strategy
+
+legend top left
+  <b>两个时间</b>　事件时间 = 值描述的时刻；known_from / known_to = 系统知道这个值的区间（UTC）
+  供应商改历史时不覆盖：给旧版本写 known_to，再加一个新版本
+  按时点 t 取数：known_from ≤ t 且（known_to 为空 或 t < known_to）
+  <b>instrument_id</b> = composite FIGI，所有事实都用它，不用 ticker（ticker 会改名、会复用）
+  <b>读完应知道</b>：每个实体的主键；Instrument 是所有事实的外键；
+  MKT 的三个事实和 EquitySnapshot 带 known_from，回测可以按时点取数，不会用到事后修订的值
+endlegend
+
+@enduml

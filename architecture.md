@@ -5,20 +5,20 @@
 ## 约定
 
 - 存储：面板数据为长表，一行一个 (instrument_id, timestamp)；所有表都存 parquet。
-- 截面 / 时序：截面代码放 `src/fbs/eval/cs/`、`src/fbs/model/cs/`，时序代码放 `src/fbs/eval/ts/`、`src/fbs/model/ts/`，两者互不 import
+- 截面 / 时序：截面代码放 `src/oxs/eval/cs/`、`src/oxs/model/cs/`，时序代码放 `src/oxs/eval/ts/`、`src/oxs/model/ts/`，两者互不 import
 
-## M0 — 工程基础（Makefile、src/fbs/api/）
+## M0 — 工程基础（Makefile、src/oxs/api/）
 
-项目的工程基础：开发命令和后端 API，不包含研究方法，所以 research_spec.md 中没有对应章节（research_spec.md 的 M0 是研究框架，不含代码）。后端 API 是 M1 之上的一层薄封装，只调用 `fbs.etl`。
+项目的工程基础：开发命令和后端 API，不包含研究方法，所以 research_spec.md 中没有对应章节（research_spec.md 的 M0 是研究框架，不含代码）。后端 API 是 M1 之上的一层薄封装，只调用 `oxs.etl`。
 
 ### 开发命令（仓库根目录）
 
 | 文件 | 章节 | 用途 | 描述 |
 | --- | --- | --- | --- |
 | `Makefile` | M0 | 常用命令 | 虚拟环境、安装、`.env`、启动后端、清理数据，`make help` 列出全部 |
-| `pyproject.toml` | M0 | 依赖 | fbs 包及其依赖，研究代码和后端共用 |
+| `pyproject.toml` | M0 | 依赖 | oxs 包及其依赖，研究代码和后端共用 |
 
-### 后端 API（src/fbs/api/）
+### 后端 API（src/oxs/api/）
 
 routers、schemas 按资源一一对应，routers 只处理 HTTP，业务逻辑放在 services。
 
@@ -32,11 +32,11 @@ routers、schemas 按资源一一对应，routers 只处理 HTTP，业务逻辑�
 | `services/jobs.py` | M0、M1.1.3 | 下载任务 | 内存中的任务登记；同一文件正在下载或当天已下载时不重复下载；后台调用 `download_table` |
 | `services/catalog.py` | M0 | 表结构 | 从最新的 INDICATORS 下载读取各表的列、可过滤列、主键；没有时先自动下载 |
 
-## M1 — 数据ETL（src/fbs/etl/）
+## M1 — 数据ETL（src/oxs/etl/）
 
 每个数据源一个包，放该数据源专用的代码；通用模块放在 `etl/` 下，所有数据源共用。
 
-### 数据源包（src/fbs/etl/provider/sharadar/）
+### 数据源包（src/oxs/etl/provider/sharadar/）
 
 | 文件 | 章节 | 用途 | 描述 |
 | --- | --- | --- | --- |
@@ -44,7 +44,7 @@ routers、schemas 按资源一一对应，routers 只处理 HTTP，业务逻辑�
 | `identifiers.py` | M1.2.1 | 标识符 | 按 ticker 从 TICKERS 取 permaticker 作为 instrument_id |
 | `pipeline.py` | M1 | 流程 | 串起 Sharadar 的提取、变换、加载 |
 
-### 通用模块（src/fbs/etl/）
+### 通用模块（src/oxs/etl/）
 
 | 文件 | 章节 | 用途 | 描述 |
 | --- | --- | --- | --- |
@@ -59,7 +59,7 @@ routers、schemas 按资源一一对应，routers 只处理 HTTP，业务逻辑�
 | 文件 | 章节 | 用途 | 描述 |
 | --- | --- | --- | --- |
 | `data_library.md` | M1.1.2 | 数据卡片 | 每个数据集一张卡片，文件开头为目录 |
-| （已移走） | M1.2.2 | 映射表 | field_map.csv 和供应商字典 DD_*_ALL.csv 现在在 `src/fbs/etl/provider/sharadar/metadata/`，随代码提交 |
+| （已移走） | M1.2.2 | 映射表 | field_map.csv 和供应商字典 DD_*_ALL.csv 现在在 `src/oxs/etl/provider/sharadar/metadata/`，随代码提交 |
 | `bronze/{source}_{product}/{dataset}/` | M1.1.3 | 原始数据 | 数据提取的结果，原样保存，文件名为下载日期和过滤条件，旁有同名 `.json` |
 | `silver/` | M1.2 | 中间数据 | 数据变换过程中的中间结果 |
 | `gold/{分类}/` | M1.3.1、M1.3.2 | 清洗数据 | 数据变换的结果，研究直接读取，可选择上传到 S3，旁有同名 `.json` |
@@ -71,15 +71,15 @@ routers、schemas 按资源一一对应，routers 只处理 HTTP，业务逻辑�
 | `factor_library.md` | M2.2.2 | 因子卡片 | 每条因子一张卡片，文件开头为因子目录 |
 | `code/{factor_id}.py` | M2.2.2 | 因子代码 | 读取清洗数据，输出因子值 |
 
-## M3 — 研究样本（src/fbs/research/sample/）
+## M3 — 研究样本（src/oxs/research/sample/）
 
 | 文件 | 章节 | 用途 | 描述 |
 | --- | --- | --- | --- |
 | `returns.py` | M3.2 | 未来收益率 | 未来收益率、超额收益、波动率调整 |
 
-## M4 — 因子研究与评价（src/fbs/eval/）
+## M4 — 因子研究与评价（src/oxs/eval/）
 
-### M4.1 — 截面（src/fbs/eval/cs/）
+### M4.1 — 截面（src/oxs/eval/cs/）
 
 | 文件 | 章节 | 用途 | 描述 |
 | --- | --- | --- | --- |
@@ -91,11 +91,11 @@ routers、schemas 按资源一一对应，routers 只处理 HTTP，业务逻辑�
 | `selection.py` | M4.1.7 | 因子选择 | 因子排名、因子互补性、因子交易表现 |
 | `pipeline.py` | M4.1 | 流程 | 串起 M4.1.1–M4.1.7 因子截面研究流程 |
 
-### M4.2 — 时序（src/fbs/eval/ts/）
+### M4.2 — 时序（src/oxs/eval/ts/）
 
-## M5 — 信号合成（src/fbs/model/）
+## M5 — 信号合成（src/oxs/model/）
 
-### M5.1 — 截面（src/fbs/model/cs/）
+### M5.1 — 截面（src/oxs/model/cs/）
 
 | 文件 | 章节 | 用途 | 描述 |
 | --- | --- | --- | --- |
@@ -107,4 +107,4 @@ routers、schemas 按资源一一对应，routers 只处理 HTTP，业务逻辑�
 | `eval_model.py` | M5.1.6 | 模型检验 | 在 OOS Test 上评价一次，与等权加法对比 |
 | `pipeline.py` | M5.1 | 流程 | 串起 M5.1.1–M5.1.6 截面信号合成流程 |
 
-### M5.2 — 时序（src/fbs/model/ts/）
+### M5.2 — 时序（src/oxs/model/ts/）

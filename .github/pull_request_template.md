@@ -34,15 +34,15 @@ PR 标题格式：<JIRA 编号> <一句话说明改动>
 - 
 
 ### 回测模块
-<!-- src/fbs/backtesting：收益计算、调仓频率、绩效指标、样本划分 -->
+<!-- src/oxs/backtesting：收益计算、调仓频率、绩效指标、样本划分 -->
 - 
 
 ### 实盘交易模块
-<!-- src/fbs/live：策略加载、rebalance / status / performance / halt / flatten、报告 -->
+<!-- src/oxs/live：策略加载、rebalance / status / performance / halt / flatten、报告 -->
 - 
 
 ### 风控与订单执行
-<!-- src/fbs/risk（pre-trade / post-trade）、src/fbs/execution -->
+<!-- src/oxs/risk（pre-trade / post-trade）、src/oxs/execution -->
 - 
 
 ### 策略体系
@@ -50,11 +50,11 @@ PR 标题格式：<JIRA 编号> <一句话说明改动>
 - 
 
 ### 研究模块
-<!-- src/fbs/research、src/fbs/research/eval -->
+<!-- src/oxs/research、src/oxs/research/eval -->
 - 
 
 ### 数据与安全
-<!-- src/fbs/etl、Bronze → Gold 数据流程、.gitignore、.env / 密钥处理 -->
+<!-- src/oxs/etl、Bronze → Gold 数据流程、.gitignore、.env / 密钥处理 -->
 - 
 
 ### 其他
