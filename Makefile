@@ -36,9 +36,9 @@ upgrade:  ## Upgrade every package to the newest allowed version and rewrite uv.
 	uv lock --upgrade
 	uv sync --locked --extra live
 
-env:  ## Create .env with an empty NASDAQ_DATA_LINK_API_KEY if it does not exist yet
+env:  ## Create .env from .env.example if it does not exist yet
 	@if [ -f .env ]; then echo ".env already exists, left unchanged"; \
-	else printf 'NASDAQ_DATA_LINK_API_KEY=\n' > .env && echo "Created .env, fill in NASDAQ_DATA_LINK_API_KEY"; fi
+	else cp .env.example .env && echo "Created .env, fill in your IBKR paper account IDs"; fi
 
 clean:  ## Remove the virtual environment and build artifacts
 	rm -rf $(VENV) build dist src/*.egg-info

@@ -222,16 +222,12 @@ __marimo__/
 .streamlit/secrets.toml
 
 # The repo-root data/ folder stays on the researcher's machine only and is
-# never committed; engine data lives under strategy/{name}/ and on S3
+# never committed; bronze and the public gold live here, laid out like the S3 bucket
 /data/
 
-# Each strategy's own data files stay on the researcher's machine;
-# only the README that reserves the data folder is committed
-strategy/*/data/*
-!strategy/*/data/README.md
-
-# Sharadar raw data samples for local testing stay on the researcher's machine
-/src/oxs/etl/provider/sharadar/Raw_Data_Sample/
+# Strategies read the public gold and keep no data of their own;
+# local leftovers in strategy/{name}/data/ are never committed
+strategy/*/data/
 
 # macOS Finder metadata, anywhere in the repo
 .DS_Store

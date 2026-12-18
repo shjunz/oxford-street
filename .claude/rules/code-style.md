@@ -83,7 +83,7 @@ paths:
 
   ```python
   """
-  extract.py - Download and read data from Sharadar products on Nasdaq Data Link.
+  extract.py - Download IBKR futures data into bronze and read it back.
   """
   ```
 
@@ -97,9 +97,9 @@ paths:
       ...
       """
 
-  def add_instrument_id(raw, tickers, table):
+  def build_instruments(details):
       """
-      Add instrument IDs to Sharadar raw data by permaticker.
+      Build the instrument tables from IBKR contract details.
       ...
       """
   ```
@@ -222,8 +222,8 @@ paths:
 
   ```python
   # %%
-  # Sharadar table download
-  def download_table(table, path, /, columns=None, overwrite=False, **filters):
+  # Contract details download
+  def download_contracts(ib, symbol, exchange, download_date=None):
       ...
   ```
 

@@ -111,8 +111,8 @@ IBKR（`paper.broker: ibkr`）需要一个常驻的 IB Gateway 服务，runner �
 - **触发**：EventBridge Scheduler 发两种请求，每个请求启动一次 ECS Fargate 任务：
   - **调仓请求**：运行 `rebalance --submit`。config.yaml `rebalance.times` 的每个时间点一条 EventBridge Scheduler 规则（`python -m oxs.live schedule 策略名` 打印 cron 表达式和时区），所以可以一天调仓多次。同一个时间点可以重发（例如失败后重试），但只下一次单（见“重复运行”）。cron 表达不了"每月 / 每周最后一个交易日"（遇到节假日会错开），所以规则每个工作日都触发，由第 2 步按 config.yaml 的 `rebalance.days` 判断：不是调仓日就直接结束
   - **表现评估请求**：运行 `performance`（post-trade：核对当天的成交，写表现评估报告）。每个交易日一次，必须在收盘之后：要用收盘价、当天的成交和当天净值
-- **数据**：Fargate 任务的磁盘在任务结束后清空，所以 `data/` 和 `records/` 长期存在 S3：① 任务开始时从 S3 下载整个 `strategy/策略名/`（`data/` 和 `records/`）到容器磁盘。两种请求都要读 `records/`：调仓请求在 IBKR 下要读 `records/ibkr-orders.json` 去重、往 `ibkr-equity.csv` 写净值；表现评估请求要读调仓请求记录 JSON（`-rebalance.json`）和两个 IBKR 账本；② runner 像在本机一样运行；③ runner 结束后（无论下单成功、被拦下还是报错）把 `data/` 和 `records/` 上传回 S3，下次运行 data.py 仍然只增量下载。在本机跑之前也要先同步一次 `records/`
-- **密钥**：存在 Secrets Manager，作为环境变量注入，不用 .env。`IBKR_账户名_ACCOUNT_ID / _HOST / _PORT` 注入任务（`_HOST` 是 Gateway 服务的内网地址），IBKR 用户名、密码注入 Gateway 服务，`NASDAQ_DATA_LINK_API_KEY` 也注入任务
+- **数据**：Fargate 任务的磁盘在任务结束后清空，所以共享数据（bronze、公有 gold）和 `records/` 长期存在 S3：① 任务开始时从 S3 下载 `strategy/策略名/`（含 `records/`）到容器磁盘，行情数据直接读写 S3 上的公有 gold，策略文件夹里不保存数据。两种请求都要读 `records/`：调仓请求在 IBKR 下要读 `records/ibkr-orders.json` 去重、往 `ibkr-equity.csv` 写净值；表现评估请求要读调仓请求记录 JSON（`-rebalance.json`）和两个 IBKR 账本；② runner 像在本机一样运行；③ runner 结束后（无论下单成功、被拦下还是报错）把 `records/` 上传回 S3；下次运行时数据更新按下载记录仍然只增量下载。在本机跑之前也要先同步一次 `records/`
+- **密钥**：存在 Secrets Manager，作为环境变量注入，不用 .env。`IBKR_账户名_ACCOUNT_ID / _HOST / _PORT` 注入任务（`_HOST` 是 Gateway 服务的内网地址），IBKR 用户名、密码注入 Gateway 服务；行情数据也经 Gateway 下载，不需要另外的数据 API key
 - **重复运行**：同一个调仓时间点跑两次不会重复下单（订单的 `client_order_id` 相同，已发出的会跳过）
 - **IBKR 额外要求**：
   - **常驻 Gateway**：一个 ECS 服务（desired count = 1）运行 IB Gateway + IBC 镜像，一直保持登录；每天自动重启的时间设在收盘后、表现评估请求之后，避开调仓请求。Gateway 只放行 VPC 内网连接，不暴露公网
