@@ -4,11 +4,13 @@
 
 | 命令 | 选项 | 做什么 |
 | --- | --- | --- |
-| `rebalance` | `--submit`、`--asof YYYY-MM-DD`、`--force` | 先回测并写回测报告 PDF（回测跑不出来就整次停下），再做 pre-trade 风控、算计划订单，写运行记录 JSON。默认干跑，不下单；`--submit` 提交到 `paper.broker` 的 paper 账户；`--asof` 用过去某个信号日干跑；`--force` 不是调仓日也照跑 |
+| `rebalance` | `--submit`、`--asof YYYY-MM-DD`、`--force` | 做 pre-trade 风控、算计划订单，写运行记录 JSON（不跑回测）。默认干跑，不下单；`--submit` 提交到 `paper.broker` 的 paper 账户；`--asof` 用过去某个信号日干跑；`--force` 不是调仓日也照跑 |
 | `status` | — | 账户、持仓和最近的订单 |
-| `performance` | `--start YYYY-MM-DD` | **Post-trade，收盘后定时运行（表现评估请求）**：核对成交，写表现评估报告 PDF 到 `records/`（实盘和同期回测对比、成交质量，见第 3 节） |
+| `performance` | `--start YYYY-MM-DD` | **Post-trade，收盘后定时运行（表现评估请求）**：核对成交，写表现评估报告 PDF 到 `records/`（实盘收益、成交质量；paper 账户另和已保存的回测收益对比，见第 3 节） |
 | `halt` | — | 撤销全部未成交订单 |
 | `flatten` | `--yes`（必填） | 撤单并清空全部持仓 |
+
+回测不在这里：它是独立的命令 `python -m oxs.backtesting 策略名`，由 Quant Developer 在 paper 阶段手动运行（[oxs.backtesting](../backtesting/README.md)）。oxs.live 和 oxs.backtesting 互不调用；两边都要用的 `loader.py` 各放一份，内容相同，要一起改。
 
 图由 [docs/C4_Architecture/workspace.dsl](../../../docs/C4_Architecture/workspace.dsl) 生成，改图请改这个文件，然后运行 `make diagrams`。
 
@@ -23,7 +25,7 @@ C4 代码（`make diagrams` 从 .py 文件自动生成：每个文件的公开�
 | 文件 | 职责 |
 | --- | --- |
 | [__main__.py](__main__.py) | 命令行入口，解析参数后调用 runner |
-| [runner.py](runner.py) | 每个命令的步骤；rebalance 按顺序调用 [oxs.backtesting](../backtesting/README.md)、[oxs.risk](../risk/README.md) pre_trade 和 [oxs.execution](../execution/README.md)，performance 调用 oxs.risk post_trade |
+| [runner.py](runner.py) | 每个命令的步骤；rebalance 按顺序调用 [oxs.risk](../risk/README.md) pre_trade 和 [oxs.execution](../execution/README.md)，performance 调用 oxs.risk post_trade |
 | [loader.py](loader.py) | 读取并校验 `strategy/{name}/config.yaml`，导入策略的 `data.py` 和 `weights.py` |
 | [brokers/](brokers/__init__.py) | **唯一连接券商的地方**，按 config.yaml `paper.broker` 选一个：账户、持仓、价格、下单、净值和成交都通过它（见第 5 节） |
 | [brokers/base.py](brokers/base.py) | 所有券商共用的记录（`OrderIntent`、`AccountState`、`AssetInfo`、`MarketClock`、`OrderRecord`）和 `Broker` 接口；runner、oxs.execution、oxs.risk 只认这些 |
@@ -41,13 +43,12 @@ C4 代码（`make diagrams` 从 .py 文件自动生成：每个文件的公开�
 | 1 | runner.py、brokers/；oxs/execution/rebalance_schedule.py | `_pick_sessions`、`_pick_slot`、`clock`、`sessions` | 读券商时钟和品种池交易所的日历（CME 期货用 `CMES`：前一天 17:00 到当天 16:00 芝加哥时间），定出执行日（正在交易的交易日，收盘了就是下一个）、信号日（执行日的前一个交易日）和调仓时间点（slot） |
 | 2 | oxs/execution/rebalance_sessions.py | `execution_rebalance_sessions` | `--submit` 时没有到期的调仓时间点就结束；信号日不是调仓日（按 config.yaml `rebalance.days`）也结束 |
 | 3 | 策略的 data.py、weights.py | `_strategy_weights`：`fetch`、`compute` | 补下载并读公有 gold 到运行时刻为止的日线（包括执行日当天到目前为止的那一根），算出每个交易日的权重 |
-| 4 | oxs/backtesting/backtest_engine.py、backtest_report.py | `_backtest_gate`：`backtest`、`write_backtest_report` | **回测门槛**：从 config.yaml `backtest_start`（没有就用本次数据）回测到信号日，写回测报告 PDF。回测算不出来（没有权重、不到 2 个持仓日）或 PDF 写不出来就整次停下 |
-| 5 | brokers/；oxs/risk/pre_trade/data_freshness.py、weight_limits.py、previous_round.py、account_status.py；oxs/execution/futures_contracts.py | `_signal_weights`：`risk_input_data`、`risk_weights`；`risk_previous_round`；`_account_snapshot`：`execution_trade_contracts`；`risk_account`、`risk_previous_round_check` | 取最后一行的非零权重；核对更早的调仓时间点和交易日的订单（--submit 且 paper.enabled 时撤掉没成交的单，未成交比例写进记录）；按换月规则选每个品种的到期月合约；读账户、持仓、合约能否交易、最新价；数据不新鲜、权重超限、品种没有可交易的合约、账户不正常、撤单后仍有挂单就停 |
-| 6 | oxs/risk/pre_trade/order_limits.py、margin_limits.py；oxs/execution/tradable_assets.py、order_plan.py | `_plan`：`execution_remove_invalid_assets`、`execution_plan_orders`；`_limit_prices`、`execution_limit_prices`；`execution_turnover`；然后 `risk_orders`、`margin`、`risk_margin` | 用第 5 步的账户快照：算出整数手的买卖（先卖后买，换月的旧合约平仓）；`limit` 时填上按 `min_tick` 取整的限价；用 IBKR what-if 订单估算下单后的初始保证金；缺限价、订单数 / 名义金额 / 换手超限、IBKR 拒绝订单类型、保证金超过 `max_margin × capital` 就停 |
-| 7 | runner.py | `_write_record` | **dry run**（不加 --submit）或被拦下：写运行记录 JSON，不下单 |
-| 8 | oxs/execution/order_submit.py、brokers/ | `execution_submit_gate`、`execution_submit`、`submit` | **paper trading**（--submit）：确认 paper.enabled、市场开盘；`paper.order_type` 是 `moc` 时还要离收盘超过 moc_cutoff_minutes；`orders_with_prefix` 跳过今天已发过的订单，再用 `submit` 按 `paper.order_type` 逐笔提交（`market` 市价单、`moc` 收盘市价单或 `limit` 限价单），然后写运行记录 JSON。**live trading**（真实资金）暂不实现 |
+| 4 | brokers/；oxs/risk/pre_trade/data_freshness.py、weight_limits.py、previous_round.py、account_status.py；oxs/execution/futures_contracts.py | `_signal_weights`：`risk_input_data`、`risk_weights`；`risk_previous_round`；`_account_snapshot`：`execution_trade_contracts`；`risk_account`、`risk_previous_round_check` | 取最后一行的非零权重；核对更早的调仓时间点和交易日的订单（--submit 且 paper.enabled 时撤掉没成交的单，未成交比例写进记录）；按换月规则选每个品种的到期月合约；读账户、持仓、合约能否交易、最新价；数据不新鲜、权重超限、品种没有可交易的合约、账户不正常、撤单后仍有挂单就停 |
+| 5 | oxs/risk/pre_trade/order_limits.py、margin_limits.py；oxs/execution/tradable_assets.py、order_plan.py | `_plan`：`execution_remove_invalid_assets`、`execution_plan_orders`；`_limit_prices`、`execution_limit_prices`；`execution_turnover`；然后 `risk_orders`、`margin`、`risk_margin` | 用第 4 步的账户快照：算出整数手的买卖（先卖后买，换月的旧合约平仓）；`limit` 时填上按 `min_tick` 取整的限价；用 IBKR what-if 订单估算下单后的初始保证金；缺限价、订单数 / 名义金额 / 换手超限、IBKR 拒绝订单类型、保证金超过 `max_margin × capital` 就停 |
+| 6 | runner.py | `_write_record` | **dry run**（不加 --submit）或被拦下：写运行记录 JSON，不下单 |
+| 7 | oxs/execution/order_submit.py、brokers/ | `execution_submit_gate`、`execution_submit`、`submit` | **paper trading**（--submit）：确认 paper.enabled、市场开盘；`paper.order_type` 是 `moc` 时还要离收盘超过 moc_cutoff_minutes；`orders_with_prefix` 跳过今天已发过的订单，再用 `submit` 按 `paper.order_type` 逐笔提交（`market` 市价单、`moc` 收盘市价单或 `limit` 限价单），然后写运行记录 JSON。**live trading**（真实资金）暂不实现 |
 
-每次运行（包括被拦下的）都写一条运行记录 JSON；回测通过时还有一份回测报告 PDF。dry run 和 --submit 写的文件名相同：运行记录 `records/执行日T时间点-rebalance.json`（例如 `2026-12-14T1445-rebalance.json`；里面的 `mode` 区分干跑和提交，`backtest_report` 指向同一次的回测报告），回测报告 `records/执行日T时间点-backtest_IS-起止_OOS-起止.pdf`（没有 split 时是 `_FULL-起止`）。文件名带 IS / OOS 日期，换一种样本划分重跑会另存一份。干跑不会覆盖同一调仓时间点已经提交（submitted / partial）的记录。回测报告只有历史回测；当天的目标权重、检查结果和订单在 JSON 里。
+每次运行（包括被拦下的）都写一条运行记录 JSON：`records/执行日T时间点-rebalance.json`（例如 `2026-12-14T1445-rebalance.json`）。dry run 和 --submit 的文件名相同，里面的 `mode` 区分干跑和提交。干跑不会覆盖同一调仓时间点已经提交（submitted / partial）的记录。
 
 成交核对（post-trade）不在 rebalance 里：限价单在这次运行结束后可能还在挂着。它由收盘后的 `performance` 完成（第 3 节）。
 
@@ -82,7 +83,7 @@ C4 代码（`make diagrams` 从 .py 文件自动生成：每个文件的公开�
 flowchart LR
     A["① 起始日<br/><small>首份已提交记录</small>"]
     B["② 实盘净值<br/><small>券商</small>"]
-    C["③ 同期回测<br/><small>data.py + weights.py</small>"]
+    C["③ 已保存的回测收益<br/><small>仅 paper 账户</small>"]
     D["④ 成交质量<br/><small>成交价 vs 收盘价</small>"]
     P(["⚙️ oxs.live performance"])
     LIVE[["📄 live-trading.pdf"]]
@@ -91,15 +92,15 @@ flowchart LR
 
 - **① 起始日**：`records/` 里最早一份已提交的 `-rebalance.json`，或用 `--start` 指定
 - **② 实盘净值**：券商的账户净值历史（IBKR 读 `records/ibkr-equity.csv`，见第 5 节），每日变化 ÷ `paper.capital`
-- **③ 同期回测**：用同一套 data.py + weights.py 从起始日重跑到今天（[oxs.backtesting](../backtesting/README.md)）
+- **③ 已保存的回测收益**：只在 paper 账户读 `records/backtest-returns.csv`（最近一次手动回测写的，[oxs.backtesting](../backtesting/README.md)），这里不跑回测。只能对比到那次回测的最后一个交易日，要延长就重跑回测；没有这个文件时报告只有实盘收益和成交质量
 - **④ 成交质量**：GET 本策略订单和每日收盘价，对比成交价与收盘价（[oxs.risk.post_trade](../risk/README.md) 的 `risk_fills`）
 
 PDF 由 `oxs/risk/post_trade/live_report.py` 的 `write_live_report` 写。上线后每个交易日收盘后定时运行一次（第 4 节），也可以在本机手动运行。
 
 | PDF | 谁生成 | 何时 | 内容 |
 | --- | --- | --- | --- |
-| `执行日-backtest_IS-起止_OOS-起止.pdf` | rebalance 第 4 步（oxs.backtesting） | 每次运行，风控和下单之前 | 回测报告：历史回测（IS / Embargo / OOS） |
-| `最后交易日-live-trading.pdf` | performance（oxs.risk.post_trade） | 上线后每个交易日收盘后 | 表现评估报告：实盘收益 vs 同期回测、成交质量 |
+| `最后交易日-backtest_IS-起止_OOS-起止.pdf` | `python -m oxs.backtesting`（oxs.backtesting） | paper 阶段，Quant Developer 手动运行 | 回测报告：历史回测（IS / Embargo / OOS） |
+| `最后交易日-live-trading.pdf` | performance（oxs.risk.post_trade） | 上线后每个交易日收盘后 | 表现评估报告：实盘收益、成交质量；paper 账户另和已保存的回测对比 |
 
 ## 4. 部署：AWS 定时运行
 

@@ -24,7 +24,7 @@
     "orders": {"type": "array", "items": {"$ref": "#/$defs/orderIntent"}},
     "submitted": {"type": "array", "items": {"$ref": "#/$defs/submission"}},
     "turnover": {"type": "number", "minimum": 0, "description": "单边换手 / capital；数据检查失败时没有这个字段"},
-    "backtest_report": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{4}-backtest_.+\\.pdf$", "description": "同一次运行的回测报告文件名（records/ 下）；回测没通过时没有这个字段"},
+    "backtest_report": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{4}-backtest_.+\\.pdf$", "description": "旧字段：2026-12-18 以前同一次运行的回测报告文件名（records/ 下）；现在回测是独立命令，新记录不写"},
     "previous_round": {"$ref": "#/$defs/previousRound"},
     "margin": {
       "type": "object",
@@ -76,7 +76,7 @@
     },
     "previousRound": {
       "type": "object",
-      "description": "⑯ 上一轮订单核对的结果（oxs.risk.risk_previous_round）；回测没通过时没有这个字段",
+      "description": "⑯ 上一轮订单核对的结果（oxs.risk.risk_previous_round）；旧记录里回测没通过时没有这个字段",
       "required": ["round", "orders", "unfilled_ratio", "cancelled", "open", "cancel"],
       "properties": {
         "round": {"type": ["string", "null"], "pattern": "^\\d{4}-\\d{2}-\\d{2}(T\\d{4})?$", "description": "上一轮的执行日和调仓时间点 {exec_session}T{HHMM}；没有上一轮为 null"},

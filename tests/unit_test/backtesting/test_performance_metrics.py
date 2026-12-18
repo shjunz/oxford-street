@@ -10,7 +10,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from oxs.backtesting import BARS_PER_YEAR, metrics
+from oxs.backtesting.performance_metrics import BARS_PER_YEAR, metrics
 
 # %%
 # Metrics

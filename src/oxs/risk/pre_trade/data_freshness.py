@@ -21,7 +21,7 @@ def risk_input_data(data, signal_session, exec_session=None):
 
     Parameters
     ----------
-    data : pd.DataFrame
+    data : pd.DataFrame or None
         Output of the strategy's data.fetch. Index = session dates.
     signal_session : date
         The session before the execution session.
@@ -50,7 +50,7 @@ def risk_input_data(data, signal_session, exec_session=None):
     """
 
     # No rows at all
-    if data.empty:
+    if data is None or data.empty:
         return ["data is empty"]
 
     # Last row must be the signal session, else the source has not published it yet

@@ -1,7 +1,7 @@
 """
 test_trading_round.py - Functional tests of a whole trading round through the
-command line: data update into gold, strategy weights, backtest report,
-pre-trade checks, orders and the run record, with IB Gateway and the broker
+command line: data update into gold, strategy weights, pre-trade checks,
+orders and the run record, plus the separate backtest command, with IB Gateway and the broker
 replaced by fakes and every file in a temporary folder.
 """
 
@@ -17,10 +17,13 @@ import yaml
 pytest.importorskip("ib_async")
 pytest.importorskip("matplotlib")
 
+from oxs.backtesting import __main__ as backtest_cli
+from oxs.backtesting import loader as backtest_loader
 from oxs.etl.gold import read_table
 from oxs.etl.provider.ibkr import pipeline
 from oxs.live import __main__ as cli
 from oxs.live import loader, runner
+from oxs.live.backtest_returns import read_backtest_returns
 from tests.fakes import CATALOG, CT, FIRST_BAR, FakeBroker, FakeIB
 from tests.schema_check import schema_errors
 
@@ -59,8 +62,9 @@ def round_env(tmp_path, data_dir, monkeypatch):
     folder.mkdir(parents=True)
     for name in STRATEGY_FILES:
         shutil.copy(source / name, folder / name)
-    monkeypatch.setattr(loader, "STRATEGY_ROOT", tmp_path / "strategy")
-    monkeypatch.setattr(loader, "REPO_ROOT", tmp_path)
+    for module in (loader, backtest_loader):
+        monkeypatch.setattr(module, "STRATEGY_ROOT", tmp_path / "strategy")
+        monkeypatch.setattr(module, "REPO_ROOT", tmp_path)
     monkeypatch.setattr(ibkr, "settings", lambda account: {"account": account})
     monkeypatch.setattr(ibkr, "connect", lambda s: FakeIB())
     brokers = []
@@ -102,8 +106,8 @@ def _record(folder):
 def test_dry_run_round(round_env, nightly):
     """
     rebalance --force on a non-month-end session downloads the universe into
-    gold, backtests from backtest_start, writes the PDF and a dry-run record
-    with whole-contract orders for top_n members and no order sent.
+    gold and writes a dry-run record with whole-contract orders for top_n
+    members; no order is sent and no backtest runs.
     """
 
     folder = round_env["folder"]
@@ -116,10 +120,7 @@ def test_dry_run_round(round_env, nightly):
     assert all(o["side"] == "buy" and o["reason"] == "open" and o["qty"] > 0 for o in record["orders"])
     assert all(o["client_order_id"].startswith("strategy_example-2026-12-14T1445-") for o in record["orders"])
     assert record["gold_inputs"] and record["data_as_of"]
-    name = record["backtest_report"]
-    assert name.startswith("2026-12-14T1445-backtest_IS-20240701-20250630_OOS-202507")
-    assert name.endswith("-20261211.pdf")
-    assert (folder / "records" / record["backtest_report"]).stat().st_size > 0
+    assert "backtest_report" not in record and list((folder / "records").glob("*backtest*")) == []
     assert schema_errors("run-record", record) == []
     assert round_env["brokers"][0].submitted == []
     ids = set(read_table("instrument")[0]["instrument_id"].astype(str))
@@ -144,16 +145,43 @@ def test_asof_dry_run(round_env):
     assert (record["signal_session"], record["exec_session"]) == ("2026-11-30", "2026-12-01")
     assert record["status"] == "dry_run"
 
-def test_first_round_on_empty_gold_backtests_from_backtest_start(round_env):
+def test_first_round_on_empty_gold(round_env):
     """
-    A round on an empty gold (no nightly update yet) still backtests from
-    config backtest_start.
+    A round on an empty gold (no nightly update yet) downloads the lookback
+    sessions it needs.
     """
 
-    cli.main(["rebalance", "strategy_example", "--force"])
+    assert cli.main(["rebalance", "strategy_example", "--force"]) == 0
     record = _record(round_env["folder"])
-    assert "_IS-" in record["backtest_report"]
-    assert schema_errors("run-record", record) == []
+    assert record["status"] == "dry_run" and schema_errors("run-record", record) == []
+
+# %%
+# Backtest Command
+
+def test_backtest_command_reads_gold_only(round_env, nightly, monkeypatch, capsys):
+    """
+    python -m oxs.backtesting writes the report PDF and the daily returns
+    from backtest_start to the last completed session, without IB Gateway.
+    """
+
+    from oxs.live.brokers import ibkr
+
+    def no_gateway(settings):
+        raise AssertionError("the backtest connected to IB Gateway")
+
+    monkeypatch.setattr(ibkr, "connect", no_gateway)
+    run = backtest_cli.backtest_run.run_backtest
+    monkeypatch.setattr(backtest_cli.backtest_run, "run_backtest", lambda name: run(name, now=NOW))
+    assert backtest_cli.main(["strategy_example"]) == 0
+    records = round_env["folder"] / "records"
+    report = next(records.glob("*.pdf"))
+    assert report.name.startswith("2026-12-11-backtest_IS-20240701-20250630_OOS-202507")
+    assert report.name.endswith("-20261211.pdf")
+    saved = read_backtest_returns(records)
+    assert list(saved.columns) == ["strategy", "benchmark", "turnover"]
+    assert saved.index[-1].date() == date(2026, 12, 11)
+    assert "WARNING" not in capsys.readouterr().out
+    assert round_env["brokers"] == []
 
 # %%
 # Submitted Round

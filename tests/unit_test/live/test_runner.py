@@ -1,6 +1,6 @@
 """
 test_runner.py - Unit tests of the oxs.live.runner helpers: dates, run
-records, session picking, the backtest gate and limit prices.
+records, session picking, weights and limit prices.
 """
 
 # %%
@@ -180,50 +180,18 @@ def test_strategy_weights_reads_lookback_sessions(strategy):
     assert calls == [(date(2026, 12, 10), date(2026, 12, 15)), (date(2026, 12, 9), date(2026, 12, 15))]
 
 # %%
-# Step 4: Backtest Gate
+# Step 4: Pre-Trade
 
-def test_backtest_gate_without_weights(strategy):
+def test_no_data_blocks_the_run(strategy):
     """
-    No weights blocks the run.
-    """
-
-    assert runner._backtest_gate(strategy, _record(), date(2026, 12, 11), None, None) == \
-        ["backtest: no weights to backtest"]
-
-def test_backtest_gate_reports_errors_as_failures(strategy, monkeypatch):
-    """
-    An exception in the backtest becomes one failure line; a backtest
-    shorter than 2 sessions blocks too.
+    data.fetch returning None is a failure line, not an exception.
     """
 
-    data = pd.DataFrame({"x": [1.0]}, index=pd.to_datetime(["2026-12-11"]))
-
-    def boom(*args):
-        raise KeyError("close")
-
-    monkeypatch.setattr(runner, "_backtest", boom)
-    assert runner._backtest_gate(strategy, _record(), date(2026, 12, 11), data, data) == \
-        ["backtest: KeyError: 'close'"]
-    monkeypatch.setattr(runner, "_backtest", lambda *args: data)
-    assert runner._backtest_gate(strategy, _record(), date(2026, 12, 11), data, data) == \
-        ["backtest: fewer than 2 sessions with positions"]
-
-def test_backtest_gate_cuts_at_signal_session(strategy, monkeypatch):
-    """
-    Rows after the signal session (the execution session's bar so far)
-    are not backtested.
-    """
-
-    seen = []
-    index = pd.to_datetime(["2026-12-10", "2026-12-11", "2026-12-14"])
-    data = pd.DataFrame({"x": [1.0, 2.0, 3.0]}, index=index)
-    monkeypatch.setattr(runner, "_backtest",
-                        lambda s, d, f: seen.append((d.index.max(), f.index.max())) or d.iloc[:1])
-    runner._backtest_gate(strategy, _record(), date(2026, 12, 11), data, data)
-    assert seen == [(pd.Timestamp("2026-12-11"), pd.Timestamp("2026-12-11"))]
+    weights, failures = runner._signal_weights(strategy, None, None, date(2026, 12, 11))
+    assert failures == ["data is empty"] and len(weights) == 0
 
 # %%
-# Step 6: Limit Prices
+# Step 5: Limit Prices
 
 def test_limit_prices_scale_to_contract_prices(strategy):
     """

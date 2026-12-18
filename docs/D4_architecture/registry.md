@@ -93,7 +93,7 @@
 | `run_output.order` | 运行输出 | Order | 一个 client_order_id | 发单、同步券商时 |
 | `run_output.fill` | 运行输出 | Fill | 券商的一笔成交 | 同步券商时 |
 | `run_output.equity_snapshot` | 运行输出 | EquitySnapshot | 策略 × 交易日 × 版本 | 每个交易日收盘后 |
-| `run_output.report` | 运行输出 | Report | 一份报告 | 回测：每次调仓；表现评估：每个交易日 |
+| `run_output.report` | 运行输出 | Report | 一份报告（含每日回测收益） | 回测：手动运行时（仅 paper 账户阶段）；表现评估：每个交易日 |
 
 ## R4 步骤
 
@@ -116,7 +116,7 @@
 | ⑨-⑪ | 调仓前看下载记录找出本策略缺的数据，增量跑 Ⅰ-Ⅳ 写进公有 gold | rebalance | C2、C3-etl |
 | ⑫ | gold、feature → signal_panel（按时点取数） | rebalance | C2、C3-strategy |
 | ⑬ | signal_panel → target_weight | rebalance | C2、C3-strategy |
-| ⑭、⑮ | 回测、写回测报告 | rebalance | C2、C3-backtesting |
+| ⑭、⑮ | 读 gold、算权重、回测，写回测报告和每日回测收益 | backtest（独立命令，手动；不属于 rebalance） | C2、C3-backtesting、C2-deployment |
 | ⑯.1-⑯.3 | src.ibkr → order、fill（核对上一轮、撤单） | rebalance | C2、C3-risk-pre-trade |
 | ⑰ | 读账户、持仓、最新价 | rebalance | C2、C3-execution |
 | ⑱-㉑ | 风控、整股订单 | rebalance | C2、C3-execution |
@@ -124,7 +124,7 @@
 | ㉔ | 写 run | rebalance | C2、C3-live |
 | ㉕ | 读 run，找上线日 | performance | C2、C3-risk-post-trade |
 | ㉖.1-㉖.4 | src.ibkr → order、fill、equity_snapshot | performance | C2、C3-risk-pre-trade、C3-live |
-| ㉗.1-㉗.3 | 读 order、equity_snapshot → Post-trade 风控 | performance | C2、C3-risk-post-trade |
+| ㉗.1-㉗.3 | 读 order、equity_snapshot（paper 账户另读每日回测收益） → Post-trade 风控 | performance | C2、C3-risk-post-trade |
 | ㉘ | order、equity_snapshot → report | performance | C2、C3-risk-post-trade |
 
 ## R5 任务和基础设施
@@ -136,8 +136,9 @@
 | 任务 | 每个 | 步骤 | 触发 |
 |---|---|---|---|
 | `data_update_{provider}` | 数据供应商 | Ⅰ → Ⅱ → Ⅲ → Ⅳ → Ⅴ，Ⅷ | EventBridge，每日休市后，全量对账（具体时间：未定义） |
-| `trading_round_{strategy}` · 请求 `rebalance` | 策略 | Ⅵ、⑦-㉔、Ⅷ | EventBridge ⑥，按调仓频率定时触发 |
+| `trading_round_{strategy}` · 请求 `rebalance` | 策略 | Ⅵ、⑦-⑬、⑯-㉔、Ⅷ | EventBridge ⑥，按调仓频率定时触发 |
 | `trading_round_{strategy}` · 请求 `performance` | 策略 | Ⅵ、㉕-㉘、Ⅷ | EventBridge ⑥，每个交易日收盘后 |
+| `backtest_{strategy}` | 策略 | ⑭、⑮ | Quant Developer 手动运行，仅 IBKR paper 账户阶段 |
 
 **基础设施组件**（只在 D3 出现）
 
@@ -145,9 +146,9 @@
 |---|---|---|
 | Git 仓库 | 策略配置、供应商目录的真相来源 | D3.1 |
 | Amazon S3 桶 `{OXS_S3_BUCKET}` | 全部数据（版本控制、SSE-S3） | D3.1、D3.2、C2-deployment-ibkr |
-| ECS Fargate | 运行 trading_round 的两个请求 | C2-deployment-ibkr |
+| ECS Fargate | 运行 trading_round 的两个请求、手动启动的 backtest | C2-deployment-ibkr |
 | ECS 任务（data_update） | 运行 data_update；任务定义：未定义 | D4.2、C2-deployment-ibkr |
-| EventBridge | 定时触发两个任务 | D4.2、C2-deployment-ibkr |
+| EventBridge | 定时触发 data_update、trading_round（backtest 没有规则） | D4.2、C2-deployment-ibkr |
 | AWS Secrets Manager | 供应商 API key、IBKR 凭据 | C2-deployment-ibkr |
 | IB Gateway | 连接 IBKR | C2-deployment-ibkr |
 | 容器磁盘 `/tmp/` | 任务内的临时文件，任务结束清空 | D4.3 |
@@ -175,7 +176,7 @@
 | DataFile + CleanRecord | `gold.*` | 每个 gold `.parquet` 旁的同名 `.json` | Ⅱ、Ⅳ | — |
 | DataFile + FeatureRecord | `feature.*` | 每个 feature `.parquet` 旁的同名 `.json`（特征定义版本、代码版本、用到的 gold 文件） | Ⅴ | — |
 | AuditLog + ObjectEntry | — | `providers/{provider}/_meta/audit/{run_id}.json`；`strategy/{name}/_meta/audit/{run_id}.json` | Ⅷ | Ⅵ |
-| Report | `run_output.report` | `strategy/{name}/records/*.pdf` | ㉘、⑮ | 未定义 |
+| Report | `run_output.report` | `strategy/{name}/records/*.pdf`、`records/backtest-returns.csv` | ㉘、⑮ | ㉗.2（每日回测收益）；PDF：未定义 |
 
 ## R7 术语统一
 

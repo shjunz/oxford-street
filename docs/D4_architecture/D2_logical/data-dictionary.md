@@ -131,7 +131,7 @@
 | universe | | list | ✓ | 品种池；每个成员带 `valid_from` / `valid_to`（[UniverseMembership](#universemembership)），YAML 写法：未定义 | |
 | rebalance | | object | ✓ | 调仓时间：`days`（`D` \| `W` \| `M`，哪些交易日调仓）、`times`（当天的时间点 `HH:MM` 列表）或 `every_minutes` + `start` / `end`、`timezone`（默认交易所日历的时区）、`window_minutes`（默认 10）；每个时间点是一次调仓 | `{days: M, times: ["14:45"]}` |
 | lookback_sessions | | int | ✓ | 每次往前取多少个交易日 | `300` |
-| backtest_start | | date | | 回测报告的回测起点 | `2018-01-01` |
+| backtest_start | | date | | 手动回测（`python -m oxs.backtesting`）的起点；不填则取最近 `lookback_sessions` 个交易日 | `2018-01-01` |
 | split | | object | | `is_end`（date）、`embargo_sessions`（int） | |
 | params | | object | | 策略自己的参数，`weights.py` 读 | |
 | data.download | | bool | | 调仓前是否先补下载品种池缺的数据（默认 true）；`data.fetch` 返回 DailyBar 的 open、high、low、close | `true` |
@@ -160,7 +160,7 @@
 | exec_session | PK | date | ✓ | 下单的交易日（CME 期货：前一天 17:00 到当天 16:00 芝加哥时间） | `2026-12-14` |
 | slot | PK | string `HH:MM` | ✓ | 执行日的哪个调仓时间点（`rebalance.times`，`rebalance.timezone` 时区） | `14:45` |
 | mode | | `dry_run` \| `submit` | ✓ | 干跑和提交共用一个文件名，靠它区分；干跑不覆盖已提交的记录 | `dry_run` |
-| backtest_report | | string | | 同一次运行的回测报告文件名；回测没通过时没有 | `2026-12-14T1445-backtest_IS-20240701-20250630_OOS-20250731-20261211.pdf` |
+| backtest_report | | string | | 旧字段：2026-12-18 以前每次 rebalance 先跑回测，这里是同一次运行的回测报告文件名；现在回测是独立命令，新记录不写 | `2026-12-14T1445-backtest_IS-20240701-20250630_OOS-20250731-20261211.pdf` |
 | signal_session | | date | ✓ | 算信号用的交易日 | `2025-12-31` |
 | run_at | | datetime | ✓ | 运行时间，America/New_York | `2026-01-02T15:00:12-05:00` |
 | status | | `dry_run` \| `blocked` \| `submitted` \| `partial` | ✓ | partial = 部分订单被拒 | `dry_run` |
@@ -173,7 +173,7 @@
 | margin | | object | | IBKR what-if 订单估算的初始保证金（不会真的下单），美元：`init_before`（现在的初始保证金）、`init_change`（每笔订单的变化之和）、`equity_with_loan`（含贷款净值）；账户基础货币不是美元时按 CME 微型外汇期货换算；没有订单或前面的检查失败时没有 | `{"init_before": 0.0, "init_change": 36277.62, "equity_with_loan": 1293714.88}` |
 | data_as_of | | datetime | ✓ | 读 gold 的截止时刻（⑪ 写完、⑫ 开始读的时刻），只取 known_from ≤ 它的版本 | `2026-01-02T20:00:05Z` |
 | gold_inputs | | GoldInput[] | ✓ | 读过的 gold 对象，`key`、`version_id`、`clean_run_id` | |
-| previous_round | | object | | ⑯ 上一轮订单核对的结果：`round`（上一个调仓时间点 `YYYY-MM-DDTHHMM`）、`orders`、`unfilled_ratio`、`cancelled`、`open`、`cancel`；回测没通过时没有 | |
+| previous_round | | object | | ⑯ 上一轮订单核对的结果：`round`（上一个调仓时间点 `YYYY-MM-DDTHHMM`）、`orders`、`unfilled_ratio`、`cancelled`、`open`、`cancel`；2026-12-18 以前的记录里，回测没通过时没有 | |
 
 <a id="orderintent"></a>
 ## OrderIntent / Submission
@@ -506,9 +506,18 @@ IBKR 没有可下载的数据字典，供应商目录按 IBKR TWS API 文档人�
 
 | 字段 | 键 | 类型 | 必填 | 说明 | 示例 |
 |---|---|---|---|---|---|
-| filename | PK | string | ✓ | 完整路径（= S3 key） | `strategy/{name}/records/2026-12-14T1445-backtest_IS-20240701-20250630_OOS-20250731-20261211.pdf` |
-| kind | | `backtest` \| `live_trading` | ✓ | backtest = 每次运行一份，`{exec_session}T{HHMM}-backtest_IS-{起止}_OOS-{起止}.pdf`；live_trading = `{last_session}-live-trading.pdf` | |
-| run | FK→Run | | | 只有 backtest 类型有 | |
+| filename | PK | string | ✓ | 完整路径（= S3 key） | `strategy/{name}/records/2026-12-11-backtest_IS-20240701-20250630_OOS-20250731-20261211.pdf` |
+| kind | | `backtest` \| `backtest_returns` \| `live_trading` | ✓ | backtest = 每次手动回测一份，`{last_session}-backtest_IS-{起止}_OOS-{起止}.pdf`（没有 split 时 `_FULL-{起止}`）；backtest_returns = `backtest-returns.csv`，每次回测覆盖；live_trading = `{last_session}-live-trading.pdf` | |
+| strategy | FK→Strategy | string | ✓ | 从路径解析；回测是独立命令，不对应 Run | `strategy_example` |
+
+`backtest-returns.csv` 的列（一行 = 一个交易日，升序）；paper 账户的 performance（㉗.2）用它和实盘收益对比：
+
+| 列 | 类型 | 说明 |
+|---|---|---|
+| session | date | 交易日 |
+| strategy | float | 策略当天的回测收益 |
+| benchmark | float | 品种池等权基准当天的收益 |
+| turnover | float | 当天的单边换手 |
 
 <a id="s3-object-metadata"></a>
 ## S3 对象元数据

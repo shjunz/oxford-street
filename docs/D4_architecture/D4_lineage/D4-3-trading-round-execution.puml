@@ -61,9 +61,8 @@ note right
 end note
 
 |#FFFFFF|容器本地磁盘|
-:⑬ 每日权重 → ⑭ 回测;
-:⑮ 写 records/{exec_session}-backtest_IS-{起止}_OOS-{起止}.pdf
-（回测算不出来就 blocked，跳到 ㉔）;
+:⑬ 每日权重
+（不跑回测：⑭-⑮ 是手动运行的独立命令，见 D4.2）;
 
 |#FFFFFF|IBKR（经 IB Gateway）|
 :⑯.1 上一轮本策略订单的最新状态、成交;
@@ -134,6 +133,7 @@ endif
 
 |#FFFFFF|容器本地磁盘|
 :㉗.1 读订单和成交、㉗.2 读每日净值
+（paper 账户另读 records/backtest-returns.csv，没有就不对比；不跑回测）
 ㉗.3 交给 Post-trade 风控;
 :㉘ 写 records/{last_session}-live-trading.pdf;
 

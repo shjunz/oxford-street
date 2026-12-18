@@ -36,7 +36,7 @@ package "EXE 执行与账户\n真相来源见框内　负责人：未定义" as 
 }
 
 package "CAT 数据目录与运行元数据（关于数据的数据）\n真相来源：供应商目录以人工维护的版本为准（维护人未定义）；其余由写数据的步骤产生　负责人：未定义" as CAT $C_CAT {
-  rectangle "<b>Report</b> 报告\n回测报告、表现评估报告" as Report
+  rectangle "<b>Report</b> 报告\n回测报告、每日回测收益、表现评估报告" as Report
   rectangle "<b>Provider</b> 数据供应商" as Provider
   rectangle "<b>ProviderDataset</b> 供应商数据表\n一种 API 请求返回的数据" as ProviderDataset
   rectangle "<b>ProviderField</b> 字段\n供应商表的一个字段和代码表" as ProviderField
@@ -71,7 +71,7 @@ Order -[norank]-> Instrument : 买卖
 Instrument --> InstrumentIdentifier : 有多个代码（随时间变化）
 Instrument --> DailyBar : 被描述
 
-Run -[norank]-> Report : 回测报告
+Strategy -[norank]-> Report : 回测报告（独立命令，手动）
 EquitySnapshot -[norank]-> Report : 表现评估报告
 Provider --> ProviderDataset : 提供
 ProviderDataset --> ProviderField : 字段

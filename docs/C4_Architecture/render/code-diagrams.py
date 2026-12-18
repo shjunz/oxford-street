@@ -46,31 +46,32 @@ DIAGRAMS = {
 COMPONENT_FILES = {
     "C4-live": {
         "命令行入口": ["__main__.py", "__init__.py"],
-        "运行流程": ["runner.py"],
+        "运行流程": ["runner.py", "backtest_returns.py"],
         "策略加载": ["loader.py"],
         "券商接口": ["brokers/"],
     },
     "C4-risk-pre-trade": {
         "上一轮订单核对": ["previous_round.py"],
         "调仓权重检查": ["data_freshness.py", "weight_limits.py", "account_status.py"],
-        "整股订单检查": ["order_limits.py"],
+        "整股订单检查": ["order_limits.py", "margin_limits.py"],
     },
     "C4-risk-post-trade": {
         "成交核对": ["fills.py"],
-        "表现评估报告": ["live_report.py"],
+        "表现评估报告": ["live_report.py", "performance_metrics.py", "report_table.py"],
     },
     "C4-execution": {
-        "调仓日历": ["rebalance_sessions.py"],
-        "订单生成": ["tradable_assets.py", "order_plan.py"],
+        "调仓日历": ["rebalance_sessions.py", "rebalance_schedule.py"],
+        "订单生成": ["tradable_assets.py", "futures_contracts.py", "order_plan.py"],
         "订单提交": ["order_submit.py"],
     },
     "C4-backtesting": {
+        "回测运行流程": ["__main__.py", "__init__.py", "backtest_run.py", "loader.py", "backtest_returns.py"],
         "回测引擎": ["backtest_engine.py"],
-        "回测报告": ["backtest_report.py", "performance_metrics.py", "sample_split.py"],
+        "回测报告": ["backtest_report.py", "performance_metrics.py", "report_table.py", "sample_split.py"],
     },
     "C4-etl": {
-        "原始数据下载": ["provider/sharadar/extract.py"],
-        "数据清洗": ["provider/sharadar/pipeline.py", "provider/sharadar/identifiers.py", "unify.py", "loading.py"],
+        "原始数据下载": ["provider/ibkr/extract.py"],
+        "数据清洗": ["provider/ibkr/pipeline.py", "provider/ibkr/instruments.py", "unify.py", "gold.py"],
         "文件布局": ["paths.py"],
     },
     "C4-strategy": {

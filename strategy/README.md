@@ -29,7 +29,7 @@ C4 代码（`make diagrams` 从 .py 文件自动生成：每个文件的公开�
    | 1 | universe | 期货品种的连续合约，写成 `CONTFUT:{代码}:{交易所}`，例如 `CONTFUT:MES:CME` |
    | 2 | rebalance | `days`：D 每个交易日 / W 每周第一个交易日 / M 每月第一个交易日；`times`：当天几点调仓（可多个，日内调仓），或 `every_minutes` + `start` / `end`；`timezone`、`window_minutes` |
    | 3 | lookback_sessions | 因子需要数据最长窗口 + 余量 |
-   | 4 | backtest_start | 回测报告的回测起始日 |
+   | 4 | backtest_start | 手动回测（第 6 步）的起始日 |
    | 5 | split | 样本划分：is_end 是 IS 最后一天，embargo_sessions 是 Embargo 的交易日数（不短于一个调仓周期：D 1 / W 5 / M 21），之后是 OOS |
    | 6 | params | weights.py 用到的全部参数，只按 IS 的结果选，不按 OOS 改 |
 
@@ -48,15 +48,20 @@ C4 代码（`make diagrams` 从 .py 文件自动生成：每个文件的公开�
    | --- | --- | --- |
    | 1 | paper.account | IBKR paper 账户名，.env 中填 IBKR_账户名_ACCOUNT_ID（DU 开头） |
    | 2 | paper.capital | 策略资金，不超过账户净值 |
-   | 3 | paper.limits | 风控上限；先按策略设计填一个初值，第 7 步再按 回测报告收紧 |
+   | 3 | paper.limits | 风控上限；先按策略设计填一个初值，第 7 步再按回测报告收紧 |
    | 4 | paper.enabled | 保持 false，第 7 步再改 |
 
-6. 干跑：`python -m oxs.live rebalance 策略名 --asof YYYY-MM-DD`，结果看 records/ 里的 回测报告；策略卡片 README.md 只写策略设定（研究问题到样本划分），不写任何干跑或 paper trading 结果
+6. 回测和干跑（两个独立的命令，互不调用）：
 
-   > 干跑和 paper trading 的区别：两者都走完 [一次 rebalance](../src/oxs/live/README.md#2-一次-rebalance动态图) 的第 0→5 步（读真实的 paper 账户、算出真实订单、做全部检查），区别只在第 6 步。
-   > - 干跑（不加 `--submit`）：不下单，只写 records/ 记录和 回测报告（计划订单 + 回测），可用 `--asof` 指定任意信号日，随时可跑，用来在上线前检查策略和配置
-   > - paper trading（加 `--submit`）：要求 `paper.enabled: true`、市场开盘（`paper.order_type: moc` 时还要离收盘超过 `moc_cutoff_minutes`），把订单按 `paper.order_type` 真正提交到 IBKR paper 账户（模拟资金，不涉及真钱），之后可用 `performance` 对比实盘与回测
+   - 回测：`python -m oxs.backtesting 策略名`，由 Quant Developer 手动运行，仅 paper 账户阶段；只读公有 gold、不连 IBKR，gold 不够新或不够长会打印 WARNING，先更新数据再重跑。结果是 records/ 里的回测报告 PDF 和 `backtest-returns.csv`（每日回测收益）
+   - 干跑：`python -m oxs.live rebalance 策略名 --asof YYYY-MM-DD`，结果看 records/ 里的运行记录 JSON（目标权重、检查结果、计划订单）
 
-7. 核对 回测报告：按报告里的换手率和持仓收紧 paper.limits 并留余量，再干跑一次确认全部检查通过；无误后把 paper.enabled 改为 true
+   策略卡片 README.md 只写策略设定（研究问题到样本划分），不写任何干跑或 paper trading 结果
+
+   > 干跑和 paper trading 的区别：两者都走完 [一次 rebalance](../src/oxs/live/README.md#2-一次-rebalance动态图) 的第 0→5 步（读真实的 paper 账户、算出真实订单、做全部检查），区别在第 6、7 步。
+   > - 干跑（不加 `--submit`）：不下单，只写 records/ 里的运行记录 JSON，可用 `--asof` 指定任意信号日，随时可跑，用来在上线前检查策略和配置
+   > - paper trading（加 `--submit`）：要求 `paper.enabled: true`、市场开盘（`paper.order_type: moc` 时还要离收盘超过 `moc_cutoff_minutes`），把订单按 `paper.order_type` 真正提交到 IBKR paper 账户（模拟资金，不涉及真钱），之后可用 `performance` 和最近一次回测保存的每日收益对比
+
+7. 核对回测报告和干跑记录：按报告里的换手率、记录里的计划订单收紧 paper.limits 并留余量，再干跑一次确认全部检查通过；无误后把 paper.enabled 改为 true
 8. 上线：把策略的 records/ 上传到 S3，为策略的每个调仓时间点建一条 EventBridge Scheduler 规则（`python -m oxs.live schedule 策略名` 打印 cron 表达式，见 [部署：AWS 定时运行](../src/oxs/live/README.md#4-部署aws-定时运行)），规则运行 `python -m oxs.live rebalance 策略名 --submit`，非调仓日或不在时间点窗口内自动跳过
-9. 上线后每个交易日收盘后定时运行 `python -m oxs.live performance 策略名`（post-trade），读实盘报告：实盘与回测的差距、滑点和成交率，据此修订策略
+9. 上线后每个交易日收盘后定时运行 `python -m oxs.live performance 策略名`（post-trade），读实盘报告：实盘与回测的差距、滑点和成交率，据此修订策略。对比只到最近一次回测的最后一个交易日，要延长就先重跑第 6 步的回测

@@ -19,11 +19,11 @@ rebalance:
 # 回看长度：每次读取 150 个交易日 = 动量要用的 126 个交易日 + 余量
 lookback_sessions: 150
 
-# 回测起始日：每次 dry run 的 PDF 报告从 2024-01-01 回测到信号日（所有品种都有数据之后）
+# 回测起始日：python -m oxs.backtesting strategy_example 从 2024-01-01 回测到最近一个已收盘的交易日（所有品种都有数据之后）
 backtest_start: 2024-01-01
 
 # 样本划分：IS 到 2025-06-30 用来选参数；之后 21 个交易日（一个月调仓周期）是 Embargo，不评价；
-# 再往后到信号日是 OOS，只做报告
+# 再往后到回测最后一天是 OOS，只做报告
 split:
   is_end: 2025-06-30      # IS 最后一天
   embargo_sessions: 21    # Embargo 长度（交易日），M 调仓至少 21

@@ -2,15 +2,15 @@
 runner.py - Paper-trading commands for one strategy, called by __main__.py.
 
 Commands:
-    rebalance    backtest, check and plan the orders that move the account to
+    rebalance    check and plan the orders that move the account to
                  the target weights; dry run by default, --submit sends them.
                  The first run on an empty account is the initial build.
     status       print the account, positions and the last week's orders
     performance  post-trade, after the close: reconcile the previous round
                  (latest order status, cancel what is still open), then fills
-                 of the submitted orders and live results against the
-                 backtest of the same sessions, as the live report PDF in
-                 records/
+                 of the submitted orders and live results, as the live report
+                 PDF in records/; a paper account is also compared with the
+                 returns saved by the last `python -m oxs.backtesting` run
     halt         cancel all open orders; with flatten=True also close every
                  position (the CLI's `flatten` command)
 
@@ -31,11 +31,11 @@ one --submit run per time):
                         last trade date), as config.yaml paper.order_type:
                         market (fills when sent) or limit (at the strategy's
                         weights.limit_prices); CME takes no moc orders
-The backtest stays daily and conservative: weights of session t are bought
-at the close of t+1, so it never uses a price a live run could not see.
+No command here runs a backtest: that is oxs.backtesting, started by hand.
+A paper and a real account would run the same steps.
 
-rebalance runs these steps in order; a failure in steps 4 to 6 blocks the run
-(no orders) and goes straight to step 7:
+rebalance runs these steps in order; a failure in step 4 or 5 blocks the run
+(no orders) and goes straight to step 6:
 
     Step 1: Pick the sessions and the slot.
         The execution session is the session trading now, otherwise the next
@@ -56,14 +56,7 @@ rebalance runs these steps in order; a failure in steps 4 to 6 blocks the run
         execution session (--asof: the signal session); its weights.py
         computes the target weight of every member on every session.
 
-    Step 4: Backtest (oxs.backtesting), the gate to everything after it.
-        Backtest the weights from config `backtest_start` (else on the run's
-        own data) to the signal session and write the backtest report,
-        records/{exec_session}T{HHMM}-backtest_IS-..._OOS-....pdf. Block the
-        run if the backtest cannot be computed or the report cannot be
-        written.
-
-    Step 5: Pre-trade (oxs.risk.pre_trade): previous round, account, checks.
+    Step 4: Pre-trade (oxs.risk.pre_trade): previous round, account, checks.
         Reconcile the previous round: the latest status of this strategy's
         orders from earlier slots and sessions and, with --submit and
         paper.enabled, cancel the ones still open (a dry run only reports
@@ -75,7 +68,7 @@ rebalance runs these steps in order; a failure in steps 4 to 6 blocks the run
         account is not usable, or an earlier order is still open after the
         cancel. The previous round's unfilled ratio is only recorded.
 
-    Step 6: Orders (oxs.execution), then the pre-trade order checks.
+    Step 5: Orders (oxs.execution), then the pre-trade order checks.
         Drop members whose contract cannot be traded, then compare target and
         current contracts and plan whole-contract buy and sell orders; an
         older contract of a member is closed as a roll. For limit orders, put
@@ -86,10 +79,10 @@ rebalance runs these steps in order; a failure in steps 4 to 6 blocks the run
         turnover), IBKR refuses an order, or the margin after the orders is
         above paper.limits.max_margin * capital or the equity.
 
-    Step 7: Dry run or blocked: write records/{exec_session}T{HHMM}-rebalance.json
+    Step 6: Dry run or blocked: write records/{exec_session}T{HHMM}-rebalance.json
         (mode dry_run or submit, status dry_run or blocked) and stop.
 
-    Step 8: Submit the orders (oxs.execution, --submit only).
+    Step 7: Submit the orders (oxs.execution, --submit only).
         Check that config.yaml `paper.enabled` is true, the market is open,
         and, for moc orders, there are more than `moc_cutoff_minutes` before
         the close. Skip orders already sent for this slot (same
@@ -114,15 +107,16 @@ from zoneinfo import ZoneInfo
 import pandas as pd
 
 from oxs import risk
-from oxs.backtesting import BARS_PER_YEAR, backtest
 from oxs.execution import (execution_contract_info, execution_limit_prices, execution_pick_slot,
                            execution_plan_orders, execution_rebalance_label, execution_rebalance_sessions,
                            execution_remove_invalid_assets, execution_schedule, execution_session_slots,
                            execution_submit, execution_submit_gate, execution_trade_contracts,
                            execution_turnover)
+from oxs.live.backtest_returns import read_backtest_returns
 from oxs.live.brokers import make_broker
 from oxs.live.brokers.base import is_strategy_order, session_hours
 from oxs.live.loader import load_strategy
+from oxs.risk.post_trade.performance_metrics import BARS_PER_YEAR
 
 # %%
 # Constants
@@ -247,113 +241,6 @@ def _write_record(strategy, record):
     print(f"record: {shown}")
 
     return path
-
-# Step 4: backtest gate
-def _backtest(strategy, data, frame):
-    """
-    Backtest of the weights with fills by paper.order_type; a limit-order
-    strategy's weights.limit_prices gives the limit prices.
-
-    Parameters
-    ----------
-    strategy : Strategy
-        The loaded strategy.
-    data : pd.DataFrame
-        Output of data.fetch (open, high, low, close per member).
-    frame : pd.DataFrame
-        Output of weights.compute.
-
-    Returns
-    -------
-    bt : pd.DataFrame
-        Output of oxs.backtesting.backtest.
-    """
-
-    order_type = strategy.paper.get("order_type", "market")
-    limits = strategy.weights.limit_prices(data, strategy.config["params"]) if order_type == "limit" else None
-    bt = backtest(data, frame, strategy.config["rebalance"]["days"], order_type, limits)
-
-    return bt
-
-def _backtest_gate(strategy, record, signal, data, frame):
-    """
-    Backtest the weights up to the signal session and write the backtest
-    report PDF. Any problem is a failure that blocks the run.
-
-    Parameters
-    ----------
-    strategy : Strategy
-        The loaded strategy.
-    record : dict
-        The run record: exec_session and slot name the PDF.
-    signal : date
-        Signal session, the backtest's last day.
-    data : pd.DataFrame
-        The run's data.
-    frame : pd.DataFrame or None
-        The run's weights, None if they could not be computed.
-
-    Returns
-    -------
-    failures : list of str
-        Empty if the backtest ran and its report was written.
-
-    Examples
-    --------
-    >>> import tempfile
-    >>> from dataclasses import replace
-    >>> from datetime import date
-    >>> from pathlib import Path
-    >>> import numpy as np
-    >>> folder = Path(tempfile.mkdtemp()) / "strategy" / "demo"
-    >>> folder.mkdir(parents=True)
-    >>> s = load_strategy("strategy_example")
-    >>> demo = replace(s, name="demo", folder=folder,
-    ...                config={k: v for k, v in s.config.items() if k not in ("backtest_start", "split")})
-    >>> record = {"mode": "dry_run", "exec_session": "2024-12-31", "slot": "14:45"}
-    >>> idx = pd.bdate_range("2024-10-01", periods=60)
-    >>> close = pd.DataFrame({"CONTFUT:MES:CME": np.linspace(5700, 5900, 60),
-    ...                       "CONTFUT:MGC:COMEX": np.linspace(2600, 2700, 60)}, index=idx)
-    >>> prices = pd.concat({f: close for f in ("open", "high", "low", "close")}, axis=1)
-    >>> weights = pd.DataFrame(0.45, index=idx, columns=close.columns)
-    >>> _backtest_gate(demo, record, date(2024, 12, 20), prices, weights)
-    report: strategy/demo/records/2024-12-31T1445-backtest_FULL-20241101-20241220.pdf
-    []
-
-    No weights, or too little history, blocks the run:
-
-    >>> _backtest_gate(demo, record, date(2024, 12, 20), prices, None)
-    ['backtest: no weights to backtest']
-    >>> _backtest_gate(demo, record, date(2024, 12, 20), prices.iloc[:2], weights.iloc[:2])
-    ['backtest: fewer than 2 sessions with positions']
-    """
-
-    if frame is None:
-        return ["backtest: no weights to backtest"]
-
-    try:
-        # Longer history for the backtest when config asks for it
-        start = strategy.config.get("backtest_start")
-        if start:
-            data = strategy.data.fetch(strategy.config, pd.Timestamp(start).date(), signal)
-            frame = strategy.weights.compute(data, strategy.config["params"])
-        data, frame = data[data.index <= pd.Timestamp(signal)], frame[frame.index <= pd.Timestamp(signal)]
-        bt = _backtest(strategy, data, frame)
-        if len(bt) < 2:
-            return ["backtest: fewer than 2 sessions with positions"]
-
-        from oxs.backtesting.backtest_report import backtest_report_name, write_backtest_report
-
-        folder = strategy.folder / "records"
-        folder.mkdir(exist_ok=True)
-        name = backtest_report_name(_round_key(record), bt, strategy.config.get("split"))
-        path = write_backtest_report(folder / name, strategy, bt)
-        record["backtest_report"] = name
-        print(f"report: {path.relative_to(strategy.folder.parents[1])}")
-    except Exception as exc:
-        return [f"backtest: {type(exc).__name__}: {exc}"]
-
-    return []
 
 # %%
 # Rebalance Steps
@@ -513,7 +400,7 @@ def _strategy_weights(strategy, sessions, signal, end):
 
     return data, frame
 
-# Step 5: pre-trade checks on the data and the last row's weights
+# Step 4: pre-trade checks on the data and the last row's weights
 def _signal_weights(strategy, data, frame, signal, exec_session=None):
     """
     Check the data, take the last row's non-zero weights and check them. The
@@ -569,7 +456,7 @@ def _signal_weights(strategy, data, frame, signal, exec_session=None):
 
     return weights, failures
 
-# Step 5: the gold instrument table
+# Step 4: the gold instrument table
 def _instruments():
     """
     The gold instrument table (dated contracts and continuous futures),
@@ -591,7 +478,7 @@ def _instruments():
 
     return instruments
 
-# Step 5: contracts and account snapshot after the previous round is reconciled
+# Step 4: contracts and account snapshot after the previous round is reconciled
 def _account_snapshot(strategy, broker, weights, exec_session):
     """
     Pick each target member's dated contract, then read the account,
@@ -653,7 +540,7 @@ def _account_snapshot(strategy, broker, weights, exec_session):
 
     return snapshot
 
-# Step 6: the strategy's limit prices, moved to the contracts traded
+# Step 5: the strategy's limit prices, moved to the contracts traded
 def _limit_prices(strategy, data, snapshot):
     """
     Limit price per contract: weights.limit_prices gives one per member on
@@ -702,7 +589,7 @@ def _limit_prices(strategy, data, snapshot):
 
     return limits
 
-# Step 6: account snapshot -> orders
+# Step 5: account snapshot -> orders
 def _plan(strategy, snapshot, weights, round_key):
     """
     Plan the whole-contract orders that move the account to the target
@@ -840,34 +727,30 @@ def rebalance(name, submit=False, asof=None, force=False):
     attrs = getattr(data, "attrs", {})
     record.update({k: attrs[k] for k in ("data_as_of", "gold_inputs") if k in attrs})
 
-    # 4. Backtest and its report: the gate to everything after it
-    failures = _backtest_gate(s, record, signal, data, frame)
-
-    # 5. Pre-trade: reconcile the previous round (cancel only when orders may be sent),
+    # 4. Pre-trade: reconcile the previous round (cancel only when orders may be sent),
     #    pick the contracts, read the account, then check data, weights, contracts,
     #    account and previous round together
+    weights, failures = _signal_weights(s, data, frame, signal, None if asof is not None else exec_session)
     if not failures:
-        weights, failures = _signal_weights(s, data, frame, signal, None if asof is not None else exec_session)
-        if not failures:
-            record["signal_session"] = pd.Timestamp(data.index.max()).date().isoformat()
-        record["targets"] = {k: round(float(v), 6) for k, v in weights.items()}
-        since = clock.timestamp - timedelta(days=PREVIOUS_ROUND_DAYS)
-        previous = risk.risk_previous_round(broker, name, round_key, since,
-                                            cancel=submit and bool(s.paper["enabled"]))
-        record["previous_round"] = previous
-        if previous["cancelled"]:
-            print("cancelled previous-round orders: " + ", ".join(previous["cancelled"]))
-        if previous["open"] and not previous["cancel"]:
-            record["notes"].append("previous round still open (not cancelled in a dry run): "
-                                   + ", ".join(previous["open"]))
-        if not failures:
-            snapshot = _account_snapshot(s, broker, weights, exec_session)
-            record["notes"] += snapshot["notes"]
-            failures += snapshot["failures"]
-            failures += risk.risk_account(snapshot["account"], float(s.paper["capital"]))
-        failures += risk.risk_previous_round_check(previous)
+        record["signal_session"] = pd.Timestamp(data.index.max()).date().isoformat()
+    record["targets"] = {k: round(float(v), 6) for k, v in weights.items()}
+    since = clock.timestamp - timedelta(days=PREVIOUS_ROUND_DAYS)
+    previous = risk.risk_previous_round(broker, name, round_key, since,
+                                        cancel=submit and bool(s.paper["enabled"]))
+    record["previous_round"] = previous
+    if previous["cancelled"]:
+        print("cancelled previous-round orders: " + ", ".join(previous["cancelled"]))
+    if previous["open"] and not previous["cancel"]:
+        record["notes"].append("previous round still open (not cancelled in a dry run): "
+                               + ", ".join(previous["open"]))
+    if not failures:
+        snapshot = _account_snapshot(s, broker, weights, exec_session)
+        record["notes"] += snapshot["notes"]
+        failures += snapshot["failures"]
+        failures += risk.risk_account(snapshot["account"], float(s.paper["capital"]))
+    failures += risk.risk_previous_round_check(previous)
 
-    # 6. Execution: account snapshot -> orders; then pre-trade: the orders and their margin
+    # 5. Execution: account snapshot -> orders; then pre-trade: the orders and their margin
     if not failures:
         orders, notes = _plan(s, snapshot, weights, round_key)
         order_type = s.paper.get("order_type") or "market"
@@ -890,7 +773,7 @@ def rebalance(name, submit=False, asof=None, force=False):
             failures += risk.risk_margin(impact, float(s.paper["capital"]), s.paper["limits"])
     record["failures"] = failures
 
-    # 7. Dry run or blocked: write the record, stop
+    # 6. Dry run or blocked: write the record, stop
     if failures or not submit:
         record["status"] = "blocked" if failures else "dry_run"
         if failures:
@@ -898,7 +781,7 @@ def rebalance(name, submit=False, asof=None, force=False):
         _write_record(s, record)
         return 1 if failures else 0
 
-    # 8. Execution: submit if enabled, inside the window, and never twice
+    # 7. Execution: submit if enabled, inside the window, and never twice
     gate = execution_submit_gate(s.paper, clock)
     if gate:
         record["status"] = "blocked"
@@ -1040,9 +923,10 @@ def _first_exec(strategy):
 # Performance
 def performance(name, start=None):
     """
-    Live results since the first submitted rebalance against the backtest of
-    the same sessions: print a summary and write
-    records/{last_session}-live-trading.pdf.
+    Live results since the first submitted rebalance: print a summary and
+    write records/{last_session}-live-trading.pdf. A paper account is also
+    compared with the returns the last `python -m oxs.backtesting` run saved,
+    on the sessions both have; no backtest is run here.
 
     Parameters
     ----------
@@ -1055,14 +939,15 @@ def performance(name, start=None):
     Returns
     -------
     code : int
-        0 if the PDF was written, 1 if there is nothing to compare yet.
+        0 if the PDF was written, 1 if there are no live results yet.
 
     Examples
     --------
-    Needs the broker connection and data API keys, so these calls are not run here:
+    Needs the broker connection, so these calls are not run here:
 
     >>> performance("strategy_example")  # doctest: +SKIP
-    strategy_example: live 0.41%, backtest 0.38%, equal-weight 0.12% over 2 sessions; tracking error 0.52%
+    strategy_example: live 0.41% over 2 sessions
+    against the backtest over 2 sessions: live 0.41%, backtest 0.38%, equal-weight 0.12%; tracking error 0.52%
     orders 2, not fully filled 0, slippage 0.6 bps (3 USD)
     report: strategy/strategy_example/records/2024-12-31-live-trading.pdf
     0
@@ -1091,8 +976,7 @@ def performance(name, start=None):
     if first is None:
         print(f"{name}: no submitted rebalance in records/; pass --start YYYY-MM-DD")
         return 1
-    lookback = int(s.config["lookback_sessions"])
-    sessions = broker.sessions(first - timedelta(days=int(lookback * 1.6) + 30), now.date())
+    sessions = broker.sessions(first - timedelta(days=10), now.date())
     done_today = (now.date() in sessions and not clock.is_open
                   and clock.next_open.astimezone(NY).date() > now.date())
     last = now.date() if done_today else max(d for d in sessions if d < now.date())
@@ -1101,18 +985,18 @@ def performance(name, start=None):
     # session after the first trade (the first one holding positions all day)
     equity = broker.equity_history(first)
     live = (equity.diff() / capital).dropna()
-    live = live[live.index > pd.Timestamp(first)]
+    live = live[(live.index > pd.Timestamp(first)) & (live.index <= pd.Timestamp(last))]
 
-    # Backtest of the same sessions, with lookback_sessions of history before the first trade
-    before = [d for d in sessions if d <= first]
-    data = s.data.fetch(s.config, before[max(0, len(before) - lookback)], last)
-    frame = s.weights.compute(data, s.config["params"])
-    bt = _backtest(s, data, frame)
-    # Live, backtest and benchmark returns on the sessions all of them have
-    cmp = pd.DataFrame({"live": live, "backtest": bt["strategy"], "benchmark": bt["benchmark"]}).dropna()
-    if len(cmp) < 2:
-        print(f"{name}: fewer than 2 sessions with both live and backtest returns since {first}; nothing to compare")
+    if len(live) < 2:
+        print(f"{name}: fewer than 2 sessions of live returns since {first}; nothing to report")
         return 1
+
+    # Paper account: backtest and benchmark returns saved by the last backtest run, NaN after its last session
+    cmp = pd.DataFrame({"live": live, "backtest": float("nan"), "benchmark": float("nan")})
+    saved = read_backtest_returns(s.folder / "records") if s.paper.get("mode", "paper") == "paper" else None
+    if saved is not None:
+        cmp["backtest"], cmp["benchmark"] = saved["strategy"], saved["benchmark"]
+    both = cmp.dropna()
 
     # Post-trade: fills against the close
     orders = broker.orders_with_prefix(f"{name}-", datetime.combine(first, datetime.min.time(), tzinfo=NY)
@@ -1124,16 +1008,24 @@ def performance(name, start=None):
 
     # Terminal summary
     acct = broker.account()
-    cum = (1 + cmp).prod() - 1
-    gap = cmp["live"] - cmp["backtest"]
     info = [
         f"Live since: close of {first}    Through: {cmp.index[-1].date()}    Sessions: {len(cmp)}",
         f"Account {s.paper['account']}    Equity {acct.equity:,.0f} USD    Capital {capital:,.0f} USD"
         f"    Rebalance {execution_rebalance_label(s.config['rebalance'], s.timezone)}",
         f"Run at: {now.isoformat()[:19]}",
     ]
-    print(f"{name}: live {cum['live']:.2%}, backtest {cum['backtest']:.2%}, equal-weight {cum['benchmark']:.2%}"
-          f" over {len(cmp)} sessions; tracking error {gap.std() * BARS_PER_YEAR ** 0.5:.2%}")
+    print(f"{name}: live {(1 + live).prod() - 1:.2%} over {len(live)} sessions")
+    if len(both) >= 2:
+        cum = (1 + both).prod() - 1
+        gap = both["live"] - both["backtest"]
+        info.append(f"Backtest comparison: {len(both)} sessions through {both.index[-1].date()}")
+        print(f"against the backtest over {len(both)} sessions: live {cum['live']:.2%}, backtest {cum['backtest']:.2%},"
+              f" equal-weight {cum['benchmark']:.2%}; tracking error {gap.std() * BARS_PER_YEAR ** 0.5:.2%}")
+        if both.index[-1] < cmp.index[-1]:
+            print(f"the last backtest ends {both.index[-1].date()}; run python -m oxs.backtesting {name} to extend it")
+    else:
+        info.append("No backtest comparison")
+        print("no backtest returns for these sessions: fills and live returns only")
     print(f"orders {summary['orders']}, not fully filled {summary['not_filled']}, "
           f"slippage {summary['slippage_bps']:.1f} bps ({summary['slippage_usd']:,.0f} USD)")
 

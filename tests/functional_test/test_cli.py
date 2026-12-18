@@ -79,6 +79,32 @@ def test_missing_command_is_a_usage_error():
     assert result.returncode == 2 and "usage:" in result.stderr
 
 # %%
+# oxs.backtesting
+
+def test_backtesting_help():
+    """
+    The backtest has its own command line.
+    """
+
+    result = _run("-m", "oxs.backtesting", "--help")
+    assert result.returncode == 0 and "usage: python -m oxs.backtesting" in result.stdout
+
+def test_live_and_backtesting_do_not_import_each_other():
+    """
+    Importing the live runner and the live report loads no oxs.backtesting
+    module; the backtest run loads neither the live runner nor IBKR.
+    """
+
+    code = ("import sys; import oxs.live.__main__, oxs.risk.post_trade.live_report; "
+            "print([m for m in sys.modules if m.startswith('oxs.backtesting')])")
+    result = _run("-c", code)
+    assert result.stdout.strip() == "[]", result.stderr
+    code = ("import sys; import oxs.backtesting.__main__, oxs.backtesting.backtest_report; "
+            "print([m for m in sys.modules if m in ('oxs.live.runner', 'oxs.live.brokers.ibkr')])")
+    result = _run("-c", code)
+    assert result.stdout.strip() == "[]", result.stderr
+
+# %%
 # Data Update
 
 def test_data_update_needs_account():

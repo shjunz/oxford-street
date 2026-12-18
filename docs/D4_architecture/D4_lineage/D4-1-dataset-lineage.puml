@@ -58,7 +58,7 @@ package "运行输出：STR、EXE、CAT" $C_STR {
   rectangle "<b>run_output.order</b>\n一行 = 一个 client_order_id\n发单时写；每次同步券商时更新\n→ Order" as Order $C_EXE
   rectangle "<b>run_output.fill</b>\n一行 = 券商的一笔成交\n每次同步券商\n→ Fill" as Fill $C_EXE
   rectangle "<b>run_output.equity_snapshot</b>\n一行 = 策略 × 交易日 × 版本\n每个交易日收盘后\n→ EquitySnapshot" as Equity $C_EXE
-  rectangle "<b>run_output.report</b>\n一份报告\n回测：每次调仓；表现评估：每个交易日\n→ CAT Report" as Report $C_CAT
+  rectangle "<b>run_output.report</b>\n一份报告，或一份每日回测收益\n回测：手动运行时（仅 paper 账户阶段）；表现评估：每个交易日\n→ CAT Report" as Report $C_CAT
 }
 
 SrcDP --> Bronze : Ⅰ 按表增量采集
@@ -74,13 +74,13 @@ GBar --> Panel : ⑫ 按时点 data_as_of 取 data.field，透视
 GBar --> Feat : Ⅴ 按时点算共享特征
 Feat --> Panel : ⑫ 按时点取
 Panel --> Target : ⑬ 算每日权重
-Target --> Run : ⑭-㉑ 回测、风控、算订单；㉔ 记录
+Target --> Run : ⑱-㉑ 风控、算订单；㉔ 记录
 Run --> Order : ㉒-㉓ 去重后发单（先记订单再发）
 SrcIBKR --> Order : ⑯.1-⑯.3、㉖.1-㉖.3 同步状态
 SrcIBKR --> Fill : ⑯.1、㉖.1 同步成交
 Order --> Fill : 一笔订单多笔成交
 SrcIBKR --> Equity : ㉖.4 当天收盘净值
-Run --> Report : ⑮ 回测报告
+Panel --> Report : ⑭-⑮ 回测（独立命令，手动）\n→ 回测报告、每日回测收益
 Order --> Report : ㉗.1 → ㉘ 表现评估
 Equity --> Report : ㉗.2 → ㉘ 表现评估
 Target -[hidden]-> SrcIBKR
@@ -88,7 +88,8 @@ Target -[hidden]-> SrcIBKR
 legend bottom
   <b>读完应知道</b>：所有市场数据只经过一条路径 Ⅰ → Ⅲ → Ⅳ 进入 gold；共享特征只由 gold 算出（Ⅴ），
   策略专属信号仍在 ⑬ 里算；策略只读 gold 和 feature，不直接读供应商；
-  订单、成交、净值的状态从 IBKR 同步进来；报告由 Run、Order、EquitySnapshot 产生
+  订单、成交、净值的状态从 IBKR 同步进来；表现评估报告由 Order、EquitySnapshot 产生（paper 账户另读每日回测收益 ㉗.2）；
+  回测报告由独立的回测命令从 gold 重新算权重产生，不经过 Run
 
 !include ../common/steps.iuml
 endlegend

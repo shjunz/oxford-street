@@ -124,16 +124,14 @@ def test_dry_run_keeps_submitted_record(run):
     assert run()["status"] == "submitted"
 
 # %%
-# Backtest Gate
+# No Backtest
 
-def test_real_backtest_gate_writes_report(run):
+def test_rebalance_runs_no_backtest(run):
     """
-    The real gate backtests from config backtest_start and writes the PDF
-    named in the record.
+    A round writes only its run record: no backtest report, no backtest
+    returns, and no backtest_report key in the record.
     """
 
-    pytest.importorskip("matplotlib")
-    record = run(asof=date(2026, 12, 10), force=True, real_gate=True)
-    assert record["status"] == "dry_run"
-    assert record["backtest_report"].startswith("2026-12-11T1445-backtest_")
-    assert (run.folder / "records" / record["backtest_report"]).stat().st_size > 0
+    record = run()
+    assert record["status"] == "dry_run" and "backtest_report" not in record
+    assert [p.name for p in (run.folder / "records").iterdir()] == ["2026-12-14T1445-rebalance.json"]

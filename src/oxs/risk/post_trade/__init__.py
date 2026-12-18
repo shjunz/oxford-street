@@ -7,7 +7,8 @@ drawdown, from realised equity).
 
 Files:
     fills.py        risk_fills, risk_fill_summary  fill, close and slippage per order
-    live_report.py  write_live_report              live vs backtest, fills (needs matplotlib)
+    live_report.py  write_live_report              live returns, fills, paper: vs backtest (needs matplotlib)
+    performance_metrics.py, report_table.py       same files as in oxs/backtesting
 '''
 
 from oxs.risk.post_trade.fills import risk_fill_summary, risk_fills

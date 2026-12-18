@@ -100,8 +100,8 @@ package "CAT 数据目录与运行元数据" $C_CAT {
     entity "Report 报告" as Report {
       * key : string <<PK>>
       --
-      * kind : backtest | live_trading
-      strategy / exec_session : <<FK>>（D2.1 Run，backtest 才有）
+      * kind : backtest | backtest_returns | live_trading
+      * strategy : <<FK>>（D2.1 Strategy）
     }
   }
 }
@@ -120,7 +120,7 @@ FieldMap -[hidden]-> DataFile
 
 legend top left
   <b>契约</b>　蓝色粗框的实体改了，D2.1 事实的列就变
-  <b>和 D2.1 的连接</b>　DailyBar 的 provider → Provider；Report 的 strategy、exec_session → Run
+  <b>和 D2.1 的连接</b>　DailyBar 的 provider → Provider；Report 的 strategy → Strategy
   <b>读完应知道</b>：任何一份 gold 都能沿 CleanRecord.sources → DownloadRecord 追到供应商的哪张表、哪次下载；
   任何一次任务写了哪些文件、哪个版本，查 AuditLog / ObjectEntry
 endlegend

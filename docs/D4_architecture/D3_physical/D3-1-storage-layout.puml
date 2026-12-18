@@ -108,7 +108,8 @@ package "s3://{OXS_S3_BUCKET}/　版本控制开启，SSE-S3 加密，禁止公�
     rectangle "records/ibkr-orders.json" as f_orders <<exe>>
     rectangle "records/ibkr-fills.json" as f_fills <<exe>>
     rectangle "records/ibkr-equity.csv" as f_equity <<exe>>
-    rectangle "records/{exec_session}-backtest_IS-{起止}_OOS-{起止}.pdf" as f_backtest_pdf <<cat>>
+    rectangle "records/{last_session}-backtest_IS-{起止}_OOS-{起止}.pdf" as f_backtest_pdf <<cat>>
+    rectangle "records/backtest-returns.csv" as f_backtest_csv <<cat>>
     rectangle "records/{last_session}-live-trading.pdf" as f_live_pdf <<cat>>
     rectangle "_meta/audit/{run_id}.json" as f_s_audit <<cat>>
     rectangle "_meta/lock　（任务锁，不存实体）" as f_s_lock
@@ -141,6 +142,7 @@ e_Order --> f_orders
 e_Fill --> f_fills
 e_EquitySnapshot --> f_equity
 e_Report --> f_backtest_pdf
+e_Report --> f_backtest_csv
 e_Report --> f_live_pdf
 e_AuditLog_s --> f_s_audit
 e_ObjectEntry_s --> f_s_audit
@@ -161,7 +163,7 @@ legend bottom
   | Order | JSON | 策略 | — | ⑯.3、㉓、㉖.3 | ㉒、㉗.1 | 写完立刻上传 |
   | Fill | JSON | 策略 | — | ⑯.3、㉖.3 | ㉗.1 | 写完立刻上传 |
   | EquitySnapshot | CSV | 策略 | — | ㉖.4 | ㉗.2 | 写完立刻上传；加 known_from 列留版本 |
-  | Report | PDF | 策略 | — | ⑮、㉘ | 未定义 | 一次运行一个文件 |
+  | Report | PDF；每日回测收益是 CSV | 策略 | — | ⑮、㉘ | 每日回测收益：㉗.2；PDF：未定义 | PDF 一次运行一个文件；backtest-returns.csv 每次回测覆盖 |
   | AuditLog + ObjectEntry | JSON | 供应商 / 策略 | — | Ⅷ | Ⅵ | 每个任务一个文件 |
   **两把锁**：gold/_meta/lock 是公有 gold 的写锁，Ⅱ、Ⅳ 写之前条件写（If-None-Match），拿不到就等待重试，锁里写持有者和过期时间，过期的锁可以接管，写完删除；
   strategy/{name}/_meta/lock 是任务锁，任务开始条件写，已存在就退出，任务结束删除。strategy/{name}/ 的 S3 key = 仓库里的相对路径，Ⅵ 任务开始取回、Ⅷ 任务结束保存。

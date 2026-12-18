@@ -21,13 +21,16 @@ from oxs.risk.post_trade.live_report import write_live_report  # noqa: E402
 # %%
 # PDF
 
-def test_write_live_report_futures_orders(tmp_path):
+@pytest.mark.parametrize("compared", [20, 12, 1, 0])
+def test_write_live_report_futures_orders(tmp_path, compared):
     """
-    The live report is written for futures orders, including one without a fill.
+    The live report is written for futures orders, including one without a
+    fill, whether the saved backtest covers all, some or none of the sessions.
     """
 
     cmp = pd.DataFrame(np.random.default_rng(0).normal(0.0005, 0.01, (20, 3)),
                        index=pd.bdate_range("2026-11-16", periods=20), columns=["live", "backtest", "benchmark"])
+    cmp.iloc[compared:, 1:] = np.nan
     orders = [SimpleNamespace(client_order_id="demo-2026-12-14T1445-MESH7-open", side="buy", symbol="MESH7",
                               instrument_id="1003", multiplier=5.0, qty=5, filled_qty=5, filled_avg_price=6050.25,
                               status="filled"),

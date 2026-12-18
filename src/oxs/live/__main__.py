@@ -59,7 +59,7 @@ def main(argv=None):
     p = sub.add_parser("status", help="account, positions and recent orders")
     p.add_argument("strategy")
 
-    p = sub.add_parser("performance", help="live results against the backtest, as a PDF in records/")
+    p = sub.add_parser("performance", help="live results and fills, as a PDF in records/; paper: also against the saved backtest")
     p.add_argument("strategy")
     p.add_argument("--start", help="execution session of the first live trade, YYYY-MM-DD; default from records/")
 

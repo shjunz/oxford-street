@@ -1,6 +1,10 @@
 '''
 loader.py - Load a strategy folder: config.yaml (research settings plus the
 paper block), data.py and weights.py.
+
+The same file is in oxs/live and oxs/backtesting, so that
+neither imports the other; change both together (tests/unit_test/test_copies.py
+checks that they are identical).
 '''
 
 # %%
@@ -23,7 +27,7 @@ from oxs.live.brokers import BROKERS, ORDER_TYPES
 # %%
 # Constants
 
-# Strategy folders live at <repo>/strategy/<name> (loader.py is at src/oxs/live/)
+# Strategy folders live at <repo>/strategy/<name> (this file is at src/oxs/live/ or src/oxs/backtesting/)
 REPO_ROOT = Path(__file__).resolve().parents[3]
 STRATEGY_ROOT = REPO_ROOT / "strategy"
 

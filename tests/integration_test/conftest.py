@@ -13,8 +13,8 @@ import exchange_calendars as xcals
 import pandas as pd
 import pytest
 
-from oxs.live import runner
 from oxs.live.loader import load_strategy
+from oxs.live import runner
 from tests.fakes import CT, FakeBroker
 
 # %%
@@ -97,8 +97,7 @@ class Runner:
         self.tmp_path, self.monkeypatch = tmp_path, monkeypatch
         self.code = self.broker = self.folder = None
 
-    def __call__(self, weight=0.05, previous=(), paper=None, rebalance=None, at=None, broker=None,
-                 real_gate=False, **kwargs):
+    def __call__(self, weight=0.05, previous=(), paper=None, rebalance=None, at=None, broker=None, **kwargs):
         """
         Run rebalance("demo", **kwargs).
 
@@ -114,9 +113,6 @@ class Runner:
             (hour, minute) Chicago time of the clock instead of 14:50.
         broker : dict or None
             Extra FakeBroker arguments.
-        real_gate : bool
-            True to run the real backtest gate and write the PDF; else only
-            the report name is recorded.
 
         Returns
         -------
@@ -134,14 +130,6 @@ class Runner:
         self.monkeypatch.setattr(runner, "load_strategy", lambda name: strategy)
         self.monkeypatch.setattr(runner, "make_broker", lambda s: self.broker)
         self.monkeypatch.setattr(runner, "_instruments", lambda: INSTRUMENTS)
-
-        # Without the real gate only the report name is recorded
-        def gate(s, record, signal, data, frame):
-            record["backtest_report"] = f"{runner._round_key(record)}-backtest_FULL-20261101-{signal:%Y%m%d}.pdf"
-            return []
-
-        if not real_gate:
-            self.monkeypatch.setattr(runner, "_backtest_gate", gate)
 
         self.code = runner.rebalance("demo", **kwargs)
         paths = sorted((strategy.folder / "records").glob("*-rebalance.json"))

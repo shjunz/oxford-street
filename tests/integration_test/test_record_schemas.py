@@ -15,8 +15,8 @@ from datetime import date, datetime
 import pytest
 from jsonschema import Draft202012Validator
 
-from oxs.live.brokers.base import OrderRecord
 from oxs.live.loader import load_strategy
+from oxs.live.brokers.base import OrderRecord
 from tests.fakes import CT
 from tests.schema_check import ROOT, SCHEMA_DIR, schema_errors
 

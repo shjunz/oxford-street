@@ -1,19 +1,15 @@
 '''
-backtest_report.py - The backtest report PDF, written by every rebalance run
-before any check or order. The same report for a dry run and a --submit
-run; the name carries the backtest's IS / OOS dates, so backtests with a
-different split sit side by side:
+backtest_report.py - The backtest report PDF, written by every backtest run
+(backtest_run.py). The name carries the backtest's IS / OOS dates, so
+backtests with a different split sit side by side:
 
-    records/{exec_session}-backtest_IS-{first}-{last}_OOS-{first}-{last}.pdf
-    records/{exec_session}-backtest_FULL-{first}-{last}.pdf        (no split)
+    records/{last_session}-backtest_IS-{first}-{last}_OOS-{first}-{last}.pdf
+    records/{last_session}-backtest_FULL-{first}-{last}.pdf        (no split)
 
 One page: equity curves of the strategy and the equal-weight universe,
 strategy drawdown, and a performance table per segment (IS / OOS when
-config.yaml has a split). It shows only the historical backtest; today's
-targets, checks and orders are in the rebalance JSON next to it.
-
-Also holds pdf_table and A4, shared with the live report in
-oxs.risk.post_trade.live_report.
+config.yaml has a split). It shows only the historical backtest; targets,
+checks and orders are in the rebalance JSON that oxs.live writes.
 '''
 
 # %%
@@ -28,68 +24,21 @@ import pandas as pd  # noqa: E402
 from matplotlib.backends.backend_pdf import PdfPages  # noqa: E402
 
 from oxs.backtesting.performance_metrics import BARS_PER_YEAR, metrics  # noqa: E402
+from oxs.backtesting.report_table import A4, pdf_table  # noqa: E402
 from oxs.backtesting.sample_split import split_segments  # noqa: E402
 
 # %%
 # Constants
 
-# Page size in inches
-A4 = (8.27, 11.69)
-
-# %%
-# Tables
-
-# Table on an axis
-def pdf_table(ax, rows, header, title, col_widths=None):
-    """
-    Draw a table with a title on an axis, or "none" if there are no rows.
-
-    Parameters
-    ----------
-    ax : matplotlib Axes
-        Axis to draw on.
-    rows : list of list
-        Table cells.
-    header : list of str
-        Column labels.
-    title : str
-        Title above the table.
-    col_widths : list of float, optional
-        Column widths as fractions of the axis width; equal widths if None.
-
-    Returns
-    -------
-    None
-
-    Examples
-    --------
-    >>> fig, ax = plt.subplots()
-    >>> pdf_table(ax, [["SPY", "50.00%"]], ["Symbol", "Weight"], "Target weights")
-    >>> len(ax.tables), ax.get_title(loc="left")
-    (1, 'Target weights')
-    >>> fig, ax = plt.subplots()
-    >>> pdf_table(ax, [], ["Checks"], "Checks")
-    >>> [t.get_text() for t in ax.texts]
-    ['none']
-    """
-
-    ax.axis("off")
-    ax.set_title(title, loc="left", fontsize=11, fontweight="bold")
-    if not rows:
-        ax.text(0, 0.9, "none", fontsize=9, transform=ax.transAxes)
-        return
-    t = ax.table(cellText=rows, colLabels=header, loc="upper left", cellLoc="left", colLoc="left",
-                 colWidths=col_widths)
-    t.auto_set_font_size(False)
-    t.set_fontsize(8)
-    t.scale(1, 1.25)
-
+# paper.order_type -> how the backtest fills, for the title (same rules as backtest_engine.py)
+FILL_LABELS = {"market": "filled at the t+1 open", "moc": "filled at the t+1 close",
+               "limit": "filled at the limit price on t+1"}
 
 # %%
 # Backtest report
 
 # Backtest report page
-def _backtest_page(pdf, bt, rule, split, name):
+def _backtest_page(pdf, bt, rule, split, name, order_type):
     """
     The one page: equity curves, drawdown and a performance table per segment.
     With a config.yaml split, the Embargo and OOS spans are shaded and the
@@ -107,6 +56,8 @@ def _backtest_page(pdf, bt, rule, split, name):
         config.yaml split, None for no split.
     name : str
         Strategy name, for the title.
+    order_type : {"market", "moc", "limit"}
+        config.yaml paper.order_type, for the fill price in the title.
 
     Returns
     -------
@@ -121,14 +72,14 @@ def _backtest_page(pdf, bt, rule, split, name):
     ...                    "benchmark": rng.normal(0.0003, 0.01, 60), "turnover": 0.0},
     ...                   index=pd.bdate_range("2023-01-02", periods=60))
     >>> with PdfPages(Path(tempfile.mkdtemp()) / "backtest.pdf") as pdf:
-    ...     _backtest_page(pdf, bt, "M", {"is_end": "2023-02-15", "embargo_sessions": 5}, "demo")
+    ...     _backtest_page(pdf, bt, "M", {"is_end": "2023-02-15", "embargo_sessions": 5}, "demo", "market")
     ...     pdf.get_pagecount()
     1
     """
 
     fig, (ax1, ax2, ax3) = plt.subplots(3, 1, figsize=A4, gridspec_kw={"height_ratios": [3, 1.3, 1.6]})
     fig.suptitle(f"{name} - backtest {bt.index[0].date()} to {bt.index[-1].date()}\n"
-                 f"rebalance {rule}, daily closes, filled at the t+1 close, no costs", fontsize=12,
+                 f"rebalance {rule}, daily bars, {FILL_LABELS[order_type]}, no costs", fontsize=12,
                  fontweight="bold")
     segments = split_segments(bt, split)
 
@@ -173,15 +124,15 @@ def _backtest_page(pdf, bt, rule, split, name):
     plt.close(fig)
 
 # Backtest report file name
-def backtest_report_name(exec_session, bt, split):
+def backtest_report_name(last_session, bt, split):
     """
     File name of the backtest report, with the first and last session of
     each evaluated segment (IS and OOS, or FULL without a split).
 
     Parameters
     ----------
-    exec_session : str
-        Execution session, YYYY-MM-DD.
+    last_session : str
+        Last session of the data, YYYY-MM-DD.
     bt : pd.DataFrame
         Output of backtest.
     split : dict or None
@@ -207,7 +158,7 @@ def backtest_report_name(exec_session, bt, split):
         days = segments.index[segments == seg]
         if len(days):
             spans.append(f"{seg.upper()}-{days[0]:%Y%m%d}-{days[-1]:%Y%m%d}")
-    name = f"{exec_session}-backtest_{'_'.join(spans)}.pdf"
+    name = f"{last_session}-backtest_{'_'.join(spans)}.pdf"
 
     return name
 
@@ -234,7 +185,7 @@ def write_backtest_report(path, strategy, bt):
     --------
     >>> import tempfile
     >>> from pathlib import Path
-    >>> from oxs.live.loader import load_strategy
+    >>> from oxs.backtesting.loader import load_strategy
     >>> strategy = load_strategy("strategy_example")
     >>> rng = np.random.default_rng(0)
     >>> bt = pd.DataFrame({"strategy": rng.normal(0.0005, 0.01, 60),
@@ -246,6 +197,7 @@ def write_backtest_report(path, strategy, bt):
     """
 
     with PdfPages(path) as pdf:
-        _backtest_page(pdf, bt, strategy.config["rebalance"]["days"], strategy.config.get("split"), strategy.name)
+        _backtest_page(pdf, bt, strategy.config["rebalance"]["days"], strategy.config.get("split"), strategy.name,
+                       strategy.paper.get("order_type", "market"))
 
     return path

@@ -70,7 +70,7 @@ C4 图（`docs/C4_Architecture/`）讲**程序**怎么分；这里的图讲**数
 
 **容器怎么读数据**：调仓前 ⑨-⑪ 增量补本策略缺的数据，⑫ 直接读公有 `gold/`；策略文件夹里没有数据副本。
 
-- 只读 gold，不读 bronze；按 universe 的 instrument_id 和日期范围（lookback_sessions、backtest_start）过滤。
+- 只读 gold，不读 bronze；按 universe 的 instrument_id 和日期范围（rebalance 用 lookback_sessions，手动回测用 backtest_start）过滤。
 - pyarrow 直接读 `s3://…/gold/{表}/year=YYYY/`，只拉需要的年分区和行，不落盘。
 - 需要落盘时放容器的 `/tmp/gold/`，不能放 `strategy/{name}/` 下（Ⅷ 会把那里整个上传，又变成私有 gold）。任务结束容器磁盘自动清空。
 - 使用者本机（Ⅸ）可以留一份本地缓存，只在自己电脑上，不上传。
