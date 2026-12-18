@@ -2,19 +2,19 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:oxs:schema:download-record:1",
   "title": "DownloadRecord 下载记录",
-  "description": "bronze 原始文件旁的同名 .json，由 oxs.etl.provider.{provider}.extract.download_table 写入（现在只有 sharadar）。S3 key: strategy/{name}/data/bronze/{source}_{product}/{dataset}/{download_date}_{filters}.json，或供应商共享层 providers/{provider}/bronze/{dataset}/{download_date}_{filters}.json（计划）",
+  "description": "bronze 原始文件旁的同名 .json，由 oxs.etl.provider.{provider}.extract.download_table 写入（MVP 只有 ibkr）。S3 key: strategy/{name}/data/bronze/{source}_{product}/{dataset}/{download_date}_{filters}.json，或供应商共享层 providers/{provider}/bronze/{dataset}/{download_date}_{filters}.json（计划）",
   "type": "object",
   "required": ["table", "filters", "columns", "downloaded_at"],
   "properties": {
     "provider": {
       "type": "string",
       "description": "数据供应商，小写；计划在接第二个供应商前开始写入",
-      "examples": ["sharadar"]
+      "examples": ["ibkr"]
     },
     "table": {
       "type": "string",
       "description": "供应商表名（= dataset）",
-      "examples": ["SEP", "SFP", "TICKERS"]
+      "examples": ["CONTRACT_DETAILS", "TRADES", "ADJUSTED_LAST", "CONTFUT"]
     },
     "filters": {
       "type": "object",

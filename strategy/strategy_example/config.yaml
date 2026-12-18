@@ -1,38 +1,47 @@
 # 策略的唯一配置文件：data.py、weights.py 和 paper trading 运行器都从这里读参数。
 
-# 资产集：30 只流动性好的美股大盘股，策略只在这些股票里选股
-# 注意：这是当前名单，拿来回测过去有幸存者偏差，只适合演示流程，不能用于真实研究
-universe: [AAPL, MSFT, NVDA, AMZN, GOOGL, META, AVGO, TSLA, JPM, V,
-           MA, UNH, XOM, JNJ, PG, HD, COST, LLY, ABBV, MRK,
-           PEP, KO, WMT, BAC, CVX, ADBE, CRM, NFLX, ORCL, AMD]
+# 品种池：6 个 CME 集团的微型期货（股指 4 个、黄金、原油），都用 IBKR 连续合约 CONTFUT:{代码}:{交易所}
+# 选微型合约是因为合约价值小（约 1 万到 4 万美元一手），30 万美元的资金按整数手下单误差不会太大
+# 注意：IBKR 连续合约的日线历史很短（MGC 从 2022-12-30，MES/MNQ/M2K 从 2023-09-18，
+# MCL 从 2023-10-23，MYM 从 2023-12-18），只适合演示流程，不能用于真实研究
+universe: [CONTFUT:MES:CME, CONTFUT:MNQ:CME, CONTFUT:M2K:CME,
+           CONTFUT:MYM:CBOT, CONTFUT:MGC:COMEX, CONTFUT:MCL:NYMEX]
 
-# 调仓频率：M = 每月最后一个交易日收盘后算一次权重，下一个交易日收盘时调仓
-# 其他可选值：D = 每个交易日调仓；W = 每周最后一个交易日调仓
-rebalance: M
+# 调仓频率：哪些交易日调仓（days）+ 当天几点调仓（times），每个时间点是一次调仓（slot）
+# 本策略：每月第一个交易日（上个月最后一个交易日之后的那个交易日）芝加哥时间 14:45 调仓一次
+# 时间点由 EventBridge Scheduler 按 times 触发 --submit 运行（python -m oxs.live schedule strategy_example 打印表达式）
+rebalance:
+  days: M                     # D = 每个交易日 / W = 每周第一个交易日 / M = 每月第一个交易日
+  times: ["14:45"]            # 交易所时区的时间，可写多个做日内调仓，例如 ["09:00", "12:00", "14:45"]
+  timezone: America/Chicago   # times 的时区；不写即品种池交易所日历的时区（CME 为芝加哥）
+  window_minutes: 10          # 定时运行在时间点后 10 分钟内启动才算这一次调仓，晚了就不下单
 
-# 回看长度：每次往前下载 300 个交易日 = 动量要用的 252 个交易日 + 余量
-lookback_sessions: 300
+# 回看长度：每次读取 150 个交易日 = 动量要用的 126 个交易日 + 余量
+lookback_sessions: 150
 
-# 回测起始日：每次 dry run 的 PDF 报告从 2018-01-01 回测到信号日
-backtest_start: 2018-01-01
+# 回测起始日：python -m oxs.backtesting strategy_example 从 2024-01-01 回测到最近一个已收盘的交易日（所有品种都有数据之后）
+backtest_start: 2024-01-01
 
-# 样本划分：IS 到 2022-12-30 用来选参数；之后 21 个交易日（一个月调仓周期）是 Embargo，不评价；
-# 再往后到信号日是 OOS，只做报告
+# 样本划分：IS 到 2025-06-30 用来选参数；之后 21 个交易日（一个月调仓周期）是 Embargo，不评价；
+# 再往后到回测最后一天是 OOS，只做报告
 split:
-  is_end: 2022-12-30      # IS 最后一天
+  is_end: 2025-06-30      # IS 最后一天
   embargo_sessions: 21    # Embargo 长度（交易日），M 调仓至少 21
 
-# 策略参数（12-1 动量，等权持有最强的 10 只）
+# 策略参数（6-1 动量，等权持有最强的 3 个品种）
+# 用 6 个月而不是 12 个月：连续合约历史太短，12 个月的回看会让回测再少半年
 params:
-  lookback: 252      # 动量起点：从 252 个交易日前（约一年）开始算涨幅
+  lookback: 126      # 动量起点：从 126 个交易日前（约半年）开始算涨幅
   skip: 21           # 动量终点：跳过最近 21 个交易日（约一个月），避开短期反转
-  top_n: 10          # 持有动量排名前 10 的股票
-  gross: 0.95        # 总共投入 95% 的资金，10 只等权即每只 9.5%；剩下 5% 现金用来吸收整股取整的误差
+  top_n: 3           # 持有动量排名前 3 的品种
+  gross: 0.90        # 名义金额合计 90% 的资金，3 个等权即每个 30%；剩下 10% 吸收整数手取整的误差
 
-# 数据：universe 中股票的 Sharadar SEP 日线保存在 ./data/（不提交到 git）。第一次运行下载全部历史，
-# 之后每次只增量下载新的交易日和被修订（拆股、分红调整）的历史行；删掉 data/sync_state.json 可重新全量下载
+# 数据：从公有 gold 读 universe 的日线（DailyBar），策略文件夹里不保存数据
+# 每次运行先通过 IB Gateway 补下载缺的合约信息和连续合约日线（paper.account 的连接设置），再读 gold
+# data.fetch 返回开盘价、最高价、最低价、收盘价（open / high / low / close）：weights.py 用 data["close"]，
+# 回测按 paper.order_type 用开盘价、收盘价或最高最低价算成交
 data:
-  field: close_adj   # 传给 weights.py 的价格：拆股和分红都调整过的收盘价，算动量用这个
+  download: true     # false = 不连 IBKR，只读 gold 里已有的数据（离线研究用）
 
 # Paper trading：dry run 也会用到（读账户持仓、做风控检查）。
 paper:
@@ -40,19 +49,20 @@ paper:
   broker: ibkr                # 券商：ibkr
   mode: paper                 # 只接受 paper，不支持真金白银交易
   account: STRATEGY_EXAMPLE   # 账户号从 IBKR_STRATEGY_EXAMPLE_ACCOUNT_ID 读取
-  capital: 100000             # 策略资金（美元），不超过 paper 账户净值
-  order_type: moc             # 收盘市价单，成交价和回测假设的收盘价一致
-  moc_cutoff_minutes: 15      # 距收盘不足 15 分钟就不再提交收盘市价单
+  capital: 300000             # 策略资金（美元），不超过 paper 账户净值
+  order_type: market          # 市价单；CME 期货不接受收盘市价单（moc），IBKR what-if 会直接拦下
+  roll_days: 5                # 距换月日不足 5 个交易日（含）就换到下一个合约：旧合约平仓、新合约开仓；换月日 = 最后交易日，MGC 等实物交割品种用第一通知日
   submit_retries: 2           # 提交订单遇到临时错误（连接断开、超时）时最多重试 2 次
   submit_retry_seconds: 5     # 每次重试前等 5 秒
 
   # 风控上限：任何一项超限，整次运行不下单
   limits:
-    max_gross: 1.0            # 权重绝对值之和
+    max_gross: 1.0            # 权重绝对值之和（权重 = 名义金额 / capital）
     max_net: 1.0              # 权重之和的绝对值
-    max_weight: 0.10          # 单只股票最大权重（本策略每只 9.5%）
-    max_turnover: 1.0         # 每次调仓单边成交额 / capital
-    max_order_notional: 15000 # 单笔订单金额上限（美元）
-    max_orders: 40            # 每次调仓订单数上限
+    max_weight: 0.35          # 单个品种最大权重（本策略每个 30%）
+    max_turnover: 2.0         # 每次调仓单边成交名义金额 / capital（换掉全部 3 个品种约 1.8）
+    max_order_notional: 120000 # 单笔订单名义金额上限（美元）
+    max_orders: 12            # 每次调仓订单数上限（含换月的平仓和开仓）
     min_order_notional: 50    # 小于 50 美元的调整直接跳过
+    max_margin: 0.25          # 下单后账户初始保证金 / capital 上限（IBKR what-if 估算；本策略约 0.07）
     allow_shorts: false       # 不做空

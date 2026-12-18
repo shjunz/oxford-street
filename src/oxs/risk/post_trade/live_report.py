@@ -2,9 +2,12 @@
 live_report.py - The live report PDF, written after the close by the
 `performance` command: records/{last_session}-live-trading.pdf.
 
-Page 1  live returns against the backtest of the same sessions and the
-        equal-weight universe: metrics, growth of 1, live drawdown.
-Page 2  cumulative live minus backtest, fill summary, most recent orders.
+Page 1  live returns: metrics, growth of 1, live drawdown.
+Page 2  fill summary, most recent orders.
+
+A paper account with a saved backtest is also compared with it and with the
+equal-weight universe on the sessions both have (page 1), and page 2 shows
+the cumulative live minus backtest. Otherwise the report is live only.
 
 Live daily return  = change in account equity / config.yaml paper.capital. One broker
                      paper account per strategy, so the account is the strategy.
@@ -24,8 +27,8 @@ import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 from matplotlib.backends.backend_pdf import PdfPages  # noqa: E402
 
-from oxs.backtesting import BARS_PER_YEAR, metrics  # noqa: E402
-from oxs.backtesting.backtest_report import A4, pdf_table  # noqa: E402
+from oxs.risk.post_trade.performance_metrics import BARS_PER_YEAR, metrics  # noqa: E402
+from oxs.risk.post_trade.report_table import A4, pdf_table  # noqa: E402
 from oxs.risk.post_trade.fills import risk_fill_summary, risk_fills  # noqa: E402,F401
 
 # %%
@@ -37,7 +40,35 @@ MAX_ORDER_ROWS = 28
 # %%
 # Live report
 
-# Live page 1: live against backtest
+# Sessions with both live and backtest returns
+def _compared(cmp):
+    """
+    The sessions on which live and backtest can be compared.
+
+    Parameters
+    ----------
+    cmp : pd.DataFrame
+        Daily returns, Columns = live, backtest, benchmark.
+
+    Returns
+    -------
+    both : pd.DataFrame
+        Rows without NaN; empty if there are fewer than 2.
+
+    Examples
+    --------
+    >>> cmp = pd.DataFrame({"live": [0.01, 0.02, 0.01], "backtest": [0.01, 0.01, np.nan],
+    ...                     "benchmark": [0.0, 0.01, np.nan]})
+    >>> len(_compared(cmp)), len(_compared(cmp.iloc[1:]))
+    (2, 0)
+    """
+
+    both = cmp.dropna()
+    both = both if len(both) >= 2 else both.iloc[0:0]
+
+    return both
+
+# Live page 1: live returns, against the backtest if there is one
 def _live_returns_page(pdf, strategy, info, cmp):
     """
     Page 1: run information, metrics table, growth curves and live drawdown.
@@ -51,7 +82,8 @@ def _live_returns_page(pdf, strategy, info, cmp):
     info : list of str
         Header lines.
     cmp : pd.DataFrame
-        Output of compare.
+        Daily returns, Columns = live, backtest, benchmark; the last two are
+        NaN on sessions without a saved backtest.
 
     Returns
     -------
@@ -78,24 +110,32 @@ def _live_returns_page(pdf, strategy, info, cmp):
     for i, line in enumerate(info):
         fig.text(0.06, 0.915 - i * 0.022, line, fontsize=9)
 
-    # Metrics, with tracking error and correlation of live against the backtest
-    gap = cmp["live"] - cmp["backtest"]
+    # Metrics of live; with a backtest, also both on the sessions they share
+    both = _compared(cmp)
+    series = [("Live", cmp["live"])]
+    title = f"Performance, {len(cmp)} sessions"
+    if len(both):
+        if len(both) < len(cmp):
+            series.append((f"Live, {len(both)} compared", both["live"]))
+        series += [("Backtest", both["backtest"]), ("Equal-weight", both["benchmark"])]
+        gap = both["live"] - both["backtest"]
+        title += (f"    tracking error {gap.std() * np.sqrt(BARS_PER_YEAR):.2%}"
+                  f"    correlation {both['live'].corr(both['backtest']):.2f}")
     rows = []
-    for col, label in (("live", "Live"), ("backtest", "Backtest"), ("benchmark", "Equal-weight")):
-        m = metrics(cmp[col])
-        cum = (1 + cmp[col]).prod() - 1
+    for label, r in series:
+        m = metrics(r)
+        cum = (1 + r).prod() - 1
         rows.append([label, f"{cum:.2%}", *(f"{v:.2f}" if k == "Sharpe" else f"{v:.2%}" for k, v in m.items())])
-    pdf_table(fig.add_axes([0.06, 0.72, 0.88, 0.10]), rows,
-           ["", "Cumulative", "Annual return", "Annual vol", "Sharpe", "Max drawdown"],
-           f"Performance, {len(cmp)} sessions    tracking error {gap.std() * np.sqrt(BARS_PER_YEAR):.2%}"
-           f"    correlation {cmp['live'].corr(cmp['backtest']):.2f}")
+    pdf_table(fig.add_axes([0.06, 0.70, 0.88, 0.11]), rows,
+              ["", "Cumulative", "Annual return", "Annual vol", "Sharpe", "Max drawdown"], title)
 
     # Growth of 1
     ax1 = fig.add_axes([0.10, 0.36, 0.84, 0.30])
-    growth = (1 + cmp).cumprod()
-    growth.plot(ax=ax1, lw=1.2)
+    growth = (1 + (cmp if len(both) else cmp[["live"]])).cumprod()
+    growth.rename(columns={"live": "Live", "backtest": "Backtest",
+                           "benchmark": "Equal-weight universe"}).plot(ax=ax1, lw=1.2)
     ax1.set_ylabel("Growth of 1")
-    ax1.legend(["Live", "Backtest", "Equal-weight universe"], fontsize=8)
+    ax1.legend(fontsize=8)
     ax1.grid(alpha=0.3)
 
     # Live drawdown
@@ -111,15 +151,16 @@ def _live_returns_page(pdf, strategy, info, cmp):
 # Live page 2: tracking and execution
 def _live_execution_page(pdf, cmp, ex, summary):
     """
-    Page 2: cumulative live minus backtest, execution summary and the most
-    recent orders.
+    Page 2: cumulative live minus backtest (if there is a backtest),
+    execution summary and the most recent orders.
 
     Parameters
     ----------
     pdf : PdfPages
         Open PDF.
     cmp : pd.DataFrame
-        Output of compare.
+        Daily returns, Columns = live, backtest, benchmark; the last two are
+        NaN on sessions without a saved backtest.
     ex : pd.DataFrame
         Output of risk_fills.
     summary : dict
@@ -157,11 +198,15 @@ def _live_execution_page(pdf, cmp, ex, summary):
     fig.text(0.06, 0.95, "Tracking and execution", fontsize=14, fontweight="bold")
 
     # Cumulative return gap: where live and backtest part ways
-    ax = fig.add_axes([0.13, 0.72, 0.81, 0.20])
-    ((1 + cmp["live"]).cumprod() - (1 + cmp["backtest"]).cumprod()).plot(ax=ax, lw=1.2, color="tab:purple")
-    ax.axhline(0, color="grey", lw=0.8)
-    ax.set_ylabel("Live - backtest\n(growth of 1)")
-    ax.grid(alpha=0.3)
+    both = _compared(cmp)
+    if len(both):
+        ax = fig.add_axes([0.13, 0.72, 0.81, 0.20])
+        ((1 + both["live"]).cumprod() - (1 + both["backtest"]).cumprod()).plot(ax=ax, lw=1.2, color="tab:purple")
+        ax.axhline(0, color="grey", lw=0.8)
+        ax.set_ylabel("Live - backtest\n(growth of 1)")
+        ax.grid(alpha=0.3)
+    else:
+        fig.text(0.06, 0.82, "No backtest comparison", fontsize=9)
 
     # Summary
     lines = [
@@ -200,7 +245,8 @@ def write_live_report(path, strategy, info, cmp, ex):
     info : list of str
         Header lines for page 1.
     cmp : pd.DataFrame
-        Output of compare.
+        Daily returns, Columns = live, backtest, benchmark; the last two are
+        NaN on sessions without a saved backtest.
     ex : pd.DataFrame
         Output of risk_fills.
 

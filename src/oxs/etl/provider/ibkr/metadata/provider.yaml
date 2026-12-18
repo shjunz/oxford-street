@@ -1,0 +1,10 @@
+# IBKR 数据供应商的基本信息：只放名字和约定，不放任何密钥。
+# IBKR 没有 API key；登录凭据只在 IB Gateway 里，下载代码只连 IB Gateway。
+# 连接设置按 connection_env 前缀从环境变量读：本地放仓库根目录的 dotenv 文件（不 commit），
+# 生产放 AWS Secrets Manager，作为同名环境变量注入 ECS 任务。
+
+provider: ibkr                            # 小写，用于目录名和文件名
+vendor: Interactive Brokers               # 数据从哪个平台来
+api: TWS API via IB Gateway (ib_async)    # reqContractDetails、reqHistoricalData
+connection_env: IBKR_{ACCOUNT}_           # 环境变量名前缀：HOST、PORT、CLIENT_ID、ACCOUNT_ID
+extractor: oxs.etl.provider.ibkr.extract  # 下载和读取代码

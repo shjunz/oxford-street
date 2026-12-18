@@ -16,7 +16,6 @@ dependencies = [
     "scipy",
     "statsmodels",
     "numba",
-    "nasdaq-data-link",
     "exchange-calendars",
     "fastapi",
     "uvicorn",
@@ -27,7 +26,7 @@ dependencies = [
 [project.optional-dependencies]
 dev = [
     "pytest",
-    "jsonschema",   # tests/test_record_schemas.py checks written JSON against docs/D4_architecture/D3_physical/schemas
+    "jsonschema",   # tests/integration_test/test_record_schemas.py checks written JSON against docs/D4_architecture/D3_physical/schemas
 ]
 live = [            # paper trading runner (src/oxs/live): uv sync --extra live
     "ib_async",     # IBKR via TWS / IB Gateway (src/oxs/live/brokers/ibkr.py)

@@ -9,6 +9,6 @@
   | Ⅳ | 建公有 gold：按主键合并，值变了加新版本；全系统一份，所有策略读同一份；写之前先建 gold/_meta/lock 写锁 | C2、C3-etl、C2-deployment |
   | Ⅴ | 算共享特征：由公有 gold 按时点算出多个策略共用的特征，按特征集和版本保存；策略专属信号不在这里（仍在 ⑬） | 不画在 C4 上 |
   | Ⅵ | 任务开始：取回本策略上次保存的文件 | C2-deployment |
-  | Ⅶ | 股票池有效期：策略配置的 universe → UniverseMembership | C3-strategy |
+  | Ⅶ | 品种池有效期：策略配置的 universe → UniverseMembership | C3-strategy |
   | Ⅷ | 任务结束：保存本策略的文件（成功和失败都保存），写运行审计 | C2-deployment |
   | Ⅸ | 使用者本机：Quant Researcher / Developer 取 gold、bronze 到自己电脑 | C2 |

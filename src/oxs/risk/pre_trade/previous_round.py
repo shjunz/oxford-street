@@ -8,7 +8,7 @@ risk_previous_round_check   ⑱: no open order left after the cancel (the unfill
 
 # %%
 # Imports
-from datetime import date
+from oxs.live.brokers.base import is_strategy_order, order_round
 
 # %%
 # Constants
@@ -20,46 +20,45 @@ OPEN_STATUSES = ("pending_new", "accepted", "new", "partially_filled", "pending_
 # %%
 # Previous Round
 
-# Execution session in a client_order_id
-def _exec_session(client_order_id, prefix):
+# Rebalance round of one of the strategy's orders
+def _round(client_order_id, strategy):
     """
-    Execution session written in a client_order_id after the strategy prefix.
+    Rebalance round (execution session and slot) of an order of the strategy.
 
     Parameters
     ----------
     client_order_id : str
-        {strategy}-{exec_session}-{symbol}-{reason}.
-    prefix : str
-        {strategy}-.
+        {strategy}-{exec_session}T{HHMM}-{symbol}-{reason}.
+    strategy : str
+        Strategy name.
 
     Returns
     -------
-    session : date or None
-        None if the id has no session date after the prefix.
+    round : str or None
+        YYYY-MM-DDTHHMM (YYYY-MM-DD for ids from before slots); None for an
+        order of another strategy (one named e.g. "demo-x" included) or an
+        id without a round.
 
     Examples
     --------
-    >>> _exec_session("demo-2024-12-30-SPY-adjust", "demo-")
-    datetime.date(2024, 12, 30)
-    >>> _exec_session("flatten-2024-12-30-SPY", "demo-") is None
+    >>> _round("demo-2026-12-14T0900-MESH7-adjust", "demo")
+    '2026-12-14T0900'
+    >>> _round("flatten-2026-12-14-MESH7", "demo") is None
+    True
+    >>> _round("demo-x-2026-12-14T0900-MESH7-adjust", "demo") is None
     True
     """
 
-    if not client_order_id.startswith(prefix):
-        return None
-    try:
-        session = date.fromisoformat(client_order_id[len(prefix):len(prefix) + 10])
-    except ValueError:
-        session = None
+    key = order_round(client_order_id) if is_strategy_order(client_order_id, strategy) else None
 
-    return session
+    return key
 
 # Reconcile the previous round
-def risk_previous_round(broker, strategy, exec_session, since, cancel):
+def risk_previous_round(broker, strategy, before, since, cancel):
     """
-    Get the latest status of the strategy's orders from sessions before
-    `exec_session` (⑯.1), cancel the ones still open (⑯.2) and get their
-    status again. The IBKR adapter writes every status it reads into
+    Get the latest status of the strategy's orders from rounds before this
+    one (⑯.1), earlier slots of the same session included, cancel the ones
+    still open (⑯.2) and get their status again. The IBKR adapter writes every status it reads into
     records/ibkr-orders.json (⑯.3).
 
     Parameters
@@ -68,8 +67,9 @@ def risk_previous_round(broker, strategy, exec_session, since, cancel):
         The strategy's broker.
     strategy : str
         Strategy name, the client_order_id prefix before "-".
-    exec_session : date
-        This run's execution session; its own orders are left alone.
+    before : str or date
+        This run's round, {exec_session}T{HHMM}; its own orders are left
+        alone. A date leaves alone every order of that session and later.
     since : datetime
         Only orders submitted after this time.
     cancel : bool
@@ -79,11 +79,11 @@ def risk_previous_round(broker, strategy, exec_session, since, cancel):
     -------
     result : dict
         round : str or None
-            Execution session of the latest earlier round, None if none.
+            The latest earlier round, {exec_session}T{HHMM}; None if none.
         orders : int
             Orders in that round.
         unfilled_ratio : float
-            Unfilled shares / ordered shares in that round, 0.0 if none.
+            Unfilled contracts / ordered contracts in that round, 0.0 if none.
         cancelled : list of str
             client_order_id of each order a cancel was sent for.
         open : list of str
@@ -96,10 +96,10 @@ def risk_previous_round(broker, strategy, exec_session, since, cancel):
     >>> from datetime import datetime
     >>> from types import SimpleNamespace as Broker
     >>> from oxs.live.brokers import OrderRecord
-    >>> rows = {"demo-2024-12-27-SPY-adjust": ("filled", 10.0),
-    ...         "demo-2024-12-30-SPY-adjust": ("filled", 10.0),
-    ...         "demo-2024-12-30-QQQ-open": ("partially_filled", 4.0),
-    ...         "demo-2024-12-31-SPY-adjust": ("accepted", 0.0)}
+    >>> rows = {"demo-2026-12-11T1445-MESZ6-adjust": ("filled", 10.0),
+    ...         "demo-2026-12-14T0900-MESH7-roll": ("filled", 10.0),
+    ...         "demo-2026-12-14T0900-MGCG7-open": ("partially_filled", 4.0),
+    ...         "demo-2026-12-14T1445-MESH7-adjust": ("accepted", 0.0)}
     >>> def orders(prefix, since):
     ...     return [OrderRecord(cid, cid.split("-")[4], "buy", 10.0, filled, None, status, None)
     ...             for cid, (status, filled) in rows.items()]
@@ -108,23 +108,24 @@ def risk_previous_round(broker, strategy, exec_session, since, cancel):
     ...         rows[cid] = ("canceled", rows[cid][1])
     ...     return ids
     >>> broker = Broker(orders_with_prefix=orders, cancel_orders=cancel_orders)
-    >>> result = risk_previous_round(broker, "demo", date(2024, 12, 31), datetime(2024, 12, 1), cancel=True)
+    >>> result = risk_previous_round(broker, "demo", "2026-12-14T1445", datetime(2026, 12, 1), cancel=True)
     >>> result["round"], result["orders"], result["unfilled_ratio"], result["cancelled"], result["open"]
-    ('2024-12-30', 2, 0.3, ['demo-2024-12-30-QQQ-open'], [])
+    ('2026-12-14T0900', 2, 0.3, ['demo-2026-12-14T0900-MGCG7-open'], [])
 
     A dry run only reports the open order:
 
-    >>> rows["demo-2024-12-30-QQQ-open"] = ("partially_filled", 4.0)
-    >>> risk_previous_round(broker, "demo", date(2024, 12, 31), datetime(2024, 12, 1), cancel=False)["open"]
-    ['demo-2024-12-30-QQQ-open']
+    >>> rows["demo-2026-12-14T0900-MGCG7-open"] = ("partially_filled", 4.0)
+    >>> risk_previous_round(broker, "demo", "2026-12-14T1445", datetime(2026, 12, 1), cancel=False)["open"]
+    ['demo-2026-12-14T0900-MGCG7-open']
     """
 
     prefix = f"{strategy}-"
+    before = before if isinstance(before, str) else before.isoformat()
 
     # Earlier orders of this strategy and their latest status
     def earlier():
         return [o for o in broker.orders_with_prefix(prefix, since)
-                if (s := _exec_session(o.client_order_id, prefix)) is not None and s < exec_session]
+                if (r := _round(o.client_order_id, strategy)) is not None and r < before]
 
     orders = earlier()
 
@@ -136,15 +137,15 @@ def risk_previous_round(broker, strategy, exec_session, since, cancel):
         orders = earlier()
     still_open = [o.client_order_id for o in orders if o.status in OPEN_STATUSES]
 
-    # Unfilled share of the latest earlier round
-    sessions = [_exec_session(o.client_order_id, prefix) for o in orders]
-    last = max(sessions) if sessions else None
-    in_round = [o for o, s in zip(orders, sessions) if s == last]
+    # Unfilled part of the latest earlier round
+    rounds = [_round(o.client_order_id, strategy) for o in orders]
+    last = max(rounds) if rounds else None
+    in_round = [o for o, r in zip(orders, rounds) if r == last]
     ordered = sum(o.qty for o in in_round)
     unfilled = sum(max(o.qty - o.filled_qty, 0.0) for o in in_round)
 
     result = {
-        "round": last.isoformat() if last else None,
+        "round": last,
         "orders": len(in_round),
         "unfilled_ratio": round(unfilled / ordered, 4) if ordered else 0.0,
         "cancelled": cancelled,

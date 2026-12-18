@@ -1,0 +1,73 @@
+{
+  "strategy": "strategy_example",
+  "mode": "dry_run",
+  "signal_session": "2026-12-11",
+  "exec_session": "2026-12-14",
+  "slot": "14:45",
+  "run_at": "2026-12-13T16:20:23.165143-05:00",
+  "status": "dry_run",
+  "failures": [],
+  "notes": [],
+  "targets": {
+    "CONTFUT:MES:CME": 0.3,
+    "CONTFUT:MYM:CBOT": 0.3,
+    "CONTFUT:MCL:NYMEX": 0.3
+  },
+  "orders": [
+    {
+      "instrument_id": "666754640",
+      "symbol": "MCLG7",
+      "side": "buy",
+      "qty": 12,
+      "client_order_id": "strategy_example-2026-12-14T1445-MCLG7-open",
+      "target_weight": 0.3,
+      "reason": "open",
+      "multiplier": 100.0,
+      "limit_price": null
+    },
+    {
+      "instrument_id": "840227391",
+      "symbol": "MESH7",
+      "side": "buy",
+      "qty": 3,
+      "client_order_id": "strategy_example-2026-12-14T1445-MESH7-open",
+      "target_weight": 0.3,
+      "reason": "open",
+      "multiplier": 5.0,
+      "limit_price": null
+    },
+    {
+      "instrument_id": "866514720",
+      "symbol": "MYMH7",
+      "side": "buy",
+      "qty": 4,
+      "client_order_id": "strategy_example-2026-12-14T1445-MYMH7-open",
+      "target_weight": 0.3,
+      "reason": "open",
+      "multiplier": 0.5,
+      "limit_price": null
+    }
+  ],
+  "submitted": [],
+  "data_as_of": "2026-12-13T21:20:28+00:00",
+  "gold_inputs": [
+    {
+      "key": "gold/daily_bar/year=2026/daily_bar.parquet",
+      "version_id": null
+    }
+  ],
+  "previous_round": {
+    "round": null,
+    "orders": 0,
+    "unfilled_ratio": 0.0,
+    "cancelled": [],
+    "open": [],
+    "cancel": false
+  },
+  "turnover": 0.4963,
+  "margin": {
+    "init_before": 0.0,
+    "init_change": 36277.62,
+    "equity_with_loan": 1293714.88
+  }
+}

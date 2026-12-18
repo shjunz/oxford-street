@@ -1,5 +1,5 @@
 '''
-__main__.py - Command line: python -m oxs.live {rebalance,status,performance,halt,flatten} STRATEGY [options].
+__main__.py - Command line: python -m oxs.live {rebalance,schedule,status,performance,halt,flatten} STRATEGY [options].
 '''
 
 # %%
@@ -50,12 +50,16 @@ def main(argv=None):
     p.add_argument("strategy")
     p.add_argument("--submit", action="store_true", help="send orders to the paper account")
     p.add_argument("--asof", help="dry run for a past signal session, YYYY-MM-DD")
-    p.add_argument("--force", action="store_true", help="run even if today is not a rebalance session")
+    p.add_argument("--force", action="store_true",
+                   help="run even if no rebalance time is due now or the session is not a rebalance session")
+
+    p = sub.add_parser("schedule", help="EventBridge Scheduler expressions of the rebalance times")
+    p.add_argument("strategy")
 
     p = sub.add_parser("status", help="account, positions and recent orders")
     p.add_argument("strategy")
 
-    p = sub.add_parser("performance", help="live results against the backtest, as a PDF in records/")
+    p = sub.add_parser("performance", help="live results and fills, as a PDF in records/; paper: also against the saved backtest")
     p.add_argument("strategy")
     p.add_argument("--start", help="execution session of the first live trade, YYYY-MM-DD; default from records/")
 
@@ -72,6 +76,8 @@ def main(argv=None):
     if args.command == "rebalance":
         code = runner.rebalance(args.strategy, submit=args.submit,
                                 asof=runner.parse_date(args.asof), force=args.force)
+    elif args.command == "schedule":
+        code = runner.schedule(args.strategy)
     elif args.command == "status":
         code = runner.status(args.strategy)
     elif args.command == "performance":

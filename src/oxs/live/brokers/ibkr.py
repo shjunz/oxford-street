@@ -1,14 +1,20 @@
 '''
 ibkr.py - Interactive Brokers paper trading adapter, the only code in the repo
-that talks to IBKR. Connects to a running TWS or IB Gateway with ib_async and
-returns the records in base.py.
+that opens IBKR connections (oxs.etl.provider.ibkr downloads data through
+connect). Connects to a running TWS or IB Gateway with ib_async and returns
+the records in base.py.
 
 What IBKR lacks or does differently, and what this file does about it:
     connection  TWS / IB Gateway must be running and logged into a paper
                 account (account id DU...). Every connected account must be a
                 paper account, or construction fails.
-    clock       No clock or calendar API: the NYSE calendar from
-                exchange_calendars (base.calendar_clock, calendar_sessions).
+    clock       No clock or calendar API: the strategy's exchange calendar
+                from exchange_calendars (CMES for CME Globex futures;
+                base.calendar_clock, calendar_sessions).
+    contracts   Futures only. A contract is named by its conId (instrument_id
+                in the public gold); positions, prices and orders are keyed
+                by it. MOC is not supported on CME futures: the what-if order
+                in margin() reports it before anything is sent.
     orders      client_order_id is sent as orderRef. IBKR does not enforce
                 unique orderRefs and forgets finished orders after a few days,
                 so every order sent is also kept in records/ibkr-orders.json;
@@ -21,7 +27,6 @@ What IBKR lacks or does differently, and what this file does about it:
                 NetLiquidation, in records/ibkr-equity.csv. A changed value
                 adds a new version (known_from / known_to); nothing is
                 overwritten.
-    symbols     config.yaml uses dotted share classes (BRK.B); IBKR writes BRK B.
 '''
 
 # %%
@@ -37,8 +42,8 @@ from datetime import datetime, time, timedelta, timezone
 
 from dotenv import load_dotenv
 
-from oxs.live.brokers.base import (NY, AccountState, AssetInfo, OrderRecord, calendar_clock,
-                                   calendar_sessions, order_id_parts)
+from oxs.live.brokers.base import (CALENDAR, NY, AccountState, AssetInfo, MarginImpact, OrderRecord,
+                                   calendar_clock, calendar_sessions, order_id_parts)
 
 # %%
 # Constants
@@ -55,17 +60,19 @@ CONNECT_TIMEOUT = 15
 # reqMarketDataType: 1 live only, 3 live if subscribed else 15-minute delayed
 DEFAULT_MARKET_DATA_TYPE = 3
 
-# Seconds to wait for short-availability ticks, and for an order to be acknowledged
-SHORTABLE_WAIT = 2.0
+# Seconds to wait for an order to be acknowledged
 ORDER_WAIT = 5.0
+
+# Seconds to wait for market data snapshots (latest_prices)
+TICKER_WAIT = 15.0
 
 # config.yaml paper.order_type -> IBKR orderType
 IB_ORDER_TYPES = {"market": "MKT", "moc": "MOC", "limit": "LMT"}
 
-# Generic tick 236 sets Ticker.shortable: > 2.5 easy to borrow, > 1.5 hard to borrow
-TICK_SHORTABLE = "236"
-SHORTABLE_LEVEL = 1.5
-EASY_TO_BORROW_LEVEL = 2.5
+# Account summary and what-if values are in the account's base currency.
+# Spot FX needs an IDEALPRO data subscription, so the USD rate is the last
+# close of the CME micro FX future (USD per unit of the base currency).
+FX_FUTURES = {"GBP": "M6B", "EUR": "M6E", "AUD": "M6A"}
 
 # Local state under strategy/{name}/records/
 ORDERS_FILE = "ibkr-orders.json"
@@ -157,56 +164,6 @@ def settings(account):
 
 # %%
 # Helpers
-
-# config.yaml symbol -> IBKR symbol
-def _ib_symbol(symbol):
-    """
-    IBKR spelling of a symbol: share classes use a space.
-
-    Parameters
-    ----------
-    symbol : str
-        Symbol as in config.yaml, e.g. "BRK.B".
-
-    Returns
-    -------
-    ib : str
-        e.g. "BRK B".
-
-    Examples
-    --------
-    >>> _ib_symbol("BRK.B"), _ib_symbol("AAPL")
-    ('BRK B', 'AAPL')
-    """
-
-    ib = symbol.replace(".", " ")
-
-    return ib
-
-# IBKR symbol -> config.yaml symbol
-def _symbol(ib):
-    """
-    config.yaml spelling of an IBKR symbol.
-
-    Parameters
-    ----------
-    ib : str
-        IBKR symbol, e.g. "BRK B".
-
-    Returns
-    -------
-    symbol : str
-        e.g. "BRK.B".
-
-    Examples
-    --------
-    >>> _symbol("BRK B"), _symbol("AAPL")
-    ('BRK.B', 'AAPL')
-    """
-
-    symbol = ib.replace(" ", ".")
-
-    return symbol
 
 # A usable number or None
 def _number(value):
@@ -592,7 +549,7 @@ def _equity_versions(versions, session, equity, source, now):
 # Connection
 
 # Shared socket to TWS / IB Gateway
-def _connect(s):
+def connect(s):
     """
     Connect to TWS / IB Gateway, reusing this process's open socket with the
     same host, port and client id.
@@ -616,7 +573,7 @@ def _connect(s):
     --------
     Needs a running IB Gateway logged into the paper account:
 
-    >>> ib = _connect(settings("STRATEGY_EXAMPLE"))  # doctest: +SKIP
+    >>> ib = connect(settings("STRATEGY_EXAMPLE"))  # doctest: +SKIP
     """
 
     from ib_async import IB
@@ -684,9 +641,11 @@ class IBKRBroker:
     state_dir : Path or None
         Folder for ibkr-orders.json, ibkr-fills.json and ibkr-equity.csv,
         normally strategy/{name}/records. None keeps no local state.
+    calendar : str
+        exchange_calendars name of the strategy's universe, e.g. "CMES".
     """
 
-    def __init__(self, account, mode="paper", state_dir=None):
+    def __init__(self, account, mode="paper", state_dir=None, calendar=CALENDAR):
         """
         Connect to the gateway, sync the local order ledger and record equity.
 
@@ -698,6 +657,8 @@ class IBKRBroker:
             Must be "paper".
         state_dir : Path or None
             Folder for the local order ledger and equity history.
+        calendar : str
+            exchange_calendars name for the clock and the sessions.
 
         Returns
         -------
@@ -728,7 +689,15 @@ class IBKRBroker:
 
         s = settings(account)
         self._account = s["account_id"]
-        self._ib = _connect(s)
+        self._calendar = calendar
+        self._ib = connect(s)
+
+        # Gateway time minus local time, read once: a second reqCurrentTime on
+        # the same socket never gets an answer (TWS 2026-12, ib_async 2.1.0)
+        server = self._ib.reqCurrentTime()
+        server = server if server.tzinfo else server.replace(tzinfo=timezone.utc)
+        self._offset = server - datetime.now(timezone.utc)
+        self._fx = None
         self._contracts = {}
         self._orders_path = state_dir / ORDERS_FILE if state_dir is not None else None
         self._fills_path = state_dir / FILLS_FILE if state_dir is not None else None
@@ -741,7 +710,8 @@ class IBKRBroker:
     # Market clock
     def clock(self):
         """
-        Market clock at the gateway's time, from the NYSE calendar.
+        Market clock at the gateway's time (local time plus the offset read
+        when connecting), from the strategy's exchange calendar.
 
         Parameters
         ----------
@@ -759,16 +729,15 @@ class IBKRBroker:
         False
         """
 
-        now = self._ib.reqCurrentTime()
-        now = (now if now.tzinfo else now.replace(tzinfo=timezone.utc)).astimezone(NY)
-        clock = calendar_clock(now)
+        now = (datetime.now(timezone.utc) + self._offset).astimezone(NY)
+        clock = calendar_clock(now, self._calendar)
 
         return clock
 
     # Trading sessions
     def sessions(self, start, end):
         """
-        NYSE trading sessions between two dates.
+        Sessions of the strategy's exchange calendar between two dates.
 
         Parameters
         ----------
@@ -788,7 +757,7 @@ class IBKRBroker:
         [datetime.date(2024, 12, 23), datetime.date(2024, 12, 24), datetime.date(2024, 12, 26), datetime.date(2024, 12, 27)]
         """
 
-        sessions = calendar_sessions(start, end)
+        sessions = calendar_sessions(start, end, self._calendar)
 
         return sessions
 
@@ -823,7 +792,7 @@ class IBKRBroker:
     # Open positions
     def positions(self):
         """
-        Open stock positions.
+        Open futures positions.
 
         Parameters
         ----------
@@ -832,101 +801,173 @@ class IBKRBroker:
         Returns
         -------
         positions : dict of str to int
-            Shares held per symbol, negative for shorts.
+            Contracts held per instrument_id (conId), negative for shorts.
 
         Examples
         --------
         >>> broker = IBKRBroker("STRATEGY_EXAMPLE")  # doctest: +SKIP
         >>> broker.positions()  # doctest: +SKIP
-        {'QQQ': 125, 'SPY': 100}
+        {'815824257': 3, '793356225': -1}
         """
 
-        positions = {_symbol(p.contract.symbol): int(p.position) for p in self._ib.positions(self._account)
-                     if p.contract.secType == "STK" and p.position}
+        positions = {str(p.contract.conId): int(p.position) for p in self._ib.positions(self._account)
+                     if p.contract.secType == "FUT" and p.position}
 
         return positions
 
-    # Trading permissions of each symbol
-    def assets(self, symbols):
+    # Trading permissions of each contract
+    def assets(self, instrument_ids):
         """
-        What IBKR allows for each symbol: tradable if IBKR knows the US stock,
-        shortable and easy to borrow from the short-availability tick (236).
+        What IBKR allows for each contract: tradable if IBKR resolves the
+        conId to a futures contract that has not expired. A futures position
+        can always be short.
 
         Parameters
         ----------
-        symbols : list of str
-            Symbols as in config.yaml.
+        instrument_ids : list of str
+            conIds.
 
         Returns
         -------
         assets : dict of str to AssetInfo
-            All False for a symbol IBKR does not know.
+            All False for a contract IBKR does not know or that has expired.
 
         Examples
         --------
         >>> broker = IBKRBroker("STRATEGY_EXAMPLE")  # doctest: +SKIP
-        >>> broker.assets(["SPY", "NOT_A_SYMBOL"])  # doctest: +SKIP
-        {'SPY': AssetInfo(tradable=True, shortable=True, easy_to_borrow=True), 'NOT_A_SYMBOL': AssetInfo(tradable=False, shortable=False, easy_to_borrow=False)}
+        >>> broker.assets(["815824257", "1"])  # doctest: +SKIP
+        {'815824257': AssetInfo(tradable=True, shortable=True, easy_to_borrow=True), '1': AssetInfo(tradable=False, shortable=False, easy_to_borrow=False)}
         """
 
-        # Short availability of every known symbol, streamed for a moment
-        contracts = self._qualified(symbols)
-        tickers = {sym: self._ib.reqMktData(c, TICK_SHORTABLE) for sym, c in contracts.items()}
-        if tickers:
-            self._ib.sleep(SHORTABLE_WAIT)
-
+        contracts = self._qualified(instrument_ids)
+        today = datetime.now(NY).strftime("%Y%m%d")
         assets = {}
-        for sym in symbols:
-            if sym not in contracts:
-                assets[sym] = AssetInfo(False, False, False)
-                continue
-            level = _number(tickers[sym].shortable) or 0.0
-            self._ib.cancelMktData(contracts[sym])
-            assets[sym] = AssetInfo(True, level > SHORTABLE_LEVEL, level > EASY_TO_BORROW_LEVEL)
+        for i in instrument_ids:
+            c = contracts.get(i)
+            live = c is not None and c.secType == "FUT" and c.lastTradeDateOrContractMonth[:8] >= today
+            assets[i] = AssetInfo(live, live, live)
 
         return assets
 
     # Latest prices
-    def latest_prices(self, symbols):
+    def latest_prices(self, instrument_ids):
         """
-        Latest trade price of each symbol (live or 15-minute delayed,
+        Latest trade price of each contract (live or 15-minute delayed,
         depending on the market data subscription); the midpoint or the last
-        close if there is no trade.
+        close if there is no trade. A contract the snapshot gives no price
+        for (delayed data is not always sent, e.g. at weekends) gets the
+        close of its latest daily bar from the historical data, which is free.
 
         Parameters
         ----------
-        symbols : list of str
-            Symbols as in config.yaml.
+        instrument_ids : list of str
+            conIds.
 
         Returns
         -------
         prices : dict of str to float
-            Latest price per symbol. Symbols without a price are left out.
+            Latest price per contract. Contracts without a price are left out.
 
         Examples
         --------
         >>> broker = IBKRBroker("STRATEGY_EXAMPLE")  # doctest: +SKIP
-        >>> broker.latest_prices(["SPY", "QQQ"])  # doctest: +SKIP
-        {'SPY': 591.15, 'QQQ': 515.29}
+        >>> broker.latest_prices(["815824257"])  # doctest: +SKIP
+        {'815824257': 7068.75}
         """
 
-        contracts = self._qualified(symbols)
+        contracts = self._qualified(instrument_ids)
         if not contracts:
             return {}
-        tickers = {t.contract.conId: t for t in self._ib.reqTickers(*contracts.values())}
+        # A delayed snapshot can stay unanswered (no timeout in reqTickers): wait TICKER_WAIT
+        # seconds, then use what arrived
+        import asyncio
+        from ib_async import util
+
+        try:
+            got = util.run(asyncio.wait_for(self._ib.reqTickersAsync(*contracts.values()), TICKER_WAIT))
+        except asyncio.TimeoutError:
+            got = [t for t in (self._ib.ticker(c) for c in contracts.values()) if t is not None]
+        tickers = {t.contract.conId: t for t in got}
 
         prices = {}
-        for sym, c in contracts.items():
+        for i, c in contracts.items():
             t = tickers.get(c.conId)
             if t is None:
                 continue
             for p in (t.last, t.marketPrice(), t.close):
                 p = _number(p)
                 if p and p > 0:
-                    prices[sym] = p
+                    prices[i] = p
                     break
 
+        # No snapshot price: close of the latest daily bar
+        for i, c in contracts.items():
+            if i not in prices:
+                bars = self._ib.reqHistoricalData(c, "", "5 D", "1 day", "TRADES", False)
+                p = _number(bars[-1].close) if bars else None
+                if p and p > 0:
+                    prices[i] = p
+
         return prices
+
+    # Margin of the planned orders
+    def margin(self, intents, order_type):
+        """
+        Initial margin of the account now and the change each planned order
+        would make, from IBKR what-if orders (nothing is sent). Each what-if
+        is priced against the current positions, so the changes are added up.
+
+        Parameters
+        ----------
+        intents : list of OrderIntent
+            Planned orders.
+        order_type : {"market", "moc", "limit"}
+            config.yaml paper.order_type.
+
+        Returns
+        -------
+        impact : MarginImpact
+            InitMarginReq as init_before, the sum of initMarginChange,
+            EquityWithLoanValue, and one error per order IBKR refused (for
+            example error 387, MOC on a CME future).
+
+        Examples
+        --------
+        >>> broker = IBKRBroker("STRATEGY_EXAMPLE")  # doctest: +SKIP
+        >>> broker.margin([intent], "market")  # doctest: +SKIP
+        MarginImpact(init_before=0.0, init_change=4933.59, equity_with_loan=1001714.97, errors=())
+        """
+
+        values = self._summary()
+        change, errors = 0.0, []
+        contracts = self._qualified([o.instrument_id for o in intents])
+
+        # IBKR answers a refused what-if with an error message, not an OrderState
+        messages = []
+        def on_error(req_id, code, text, contract):
+            messages.append(f"{code} {text}")
+
+        self._ib.errorEvent += on_error
+        try:
+            for o in intents:
+                contract = contracts.get(o.instrument_id)
+                if contract is None:
+                    errors.append(f"{o.symbol}: IBKR does not know conId {o.instrument_id}")
+                    continue
+                messages.clear()
+                state = self._ib.whatIfOrder(contract, self._order(o, order_type))
+                x = _number(getattr(state, "initMarginChange", None))
+                if x is None:
+                    errors.append(f"{o.symbol}: IBKR what-if refused the {order_type} order: "
+                                  + ("; ".join(messages) or "no margin returned"))
+                    continue
+                change += x * self._usd_rate()
+        finally:
+            self._ib.errorEvent -= on_error
+        impact = MarginImpact(values.get("InitMarginReq", 0.0), round(change, 2),
+                              values.get("EquityWithLoanValue", 0.0), tuple(errors))
+
+        return impact
 
     # Recent orders of one strategy
     def orders_with_prefix(self, prefix, since):
@@ -1000,62 +1041,61 @@ class IBKRBroker:
         return equity
 
     # Daily closing prices
-    def daily_closes(self, symbols, start, end):
+    def daily_closes(self, instrument_ids, start, end):
         """
-        Daily closing price of each symbol, from IBKR TRADES daily bars
-        (split-adjusted, not dividend-adjusted).
+        Daily closing price (settlement-day close) of each contract, from IBKR
+        TRADES daily bars over all trading hours.
 
         Parameters
         ----------
-        symbols : list of str
-            Symbols as in config.yaml.
+        instrument_ids : list of str
+            conIds.
         start, end : date
             First and last session, inclusive.
 
         Returns
         -------
         closes : pd.DataFrame
-            Index = session dates (Timestamp), Columns = symbols.
+            Index = session dates (Timestamp), Columns = instrument_ids.
 
         Examples
         --------
         >>> from datetime import date
         >>> broker = IBKRBroker("STRATEGY_EXAMPLE")  # doctest: +SKIP
-        >>> broker.daily_closes(["SPY", "QQQ"], date(2024, 12, 30),
-        ...                     date(2024, 12, 31))  # doctest: +SKIP
-        symbol         QQQ     SPY
+        >>> broker.daily_closes(["815824257"], date(2026, 12, 10),
+        ...                     date(2026, 12, 11))  # doctest: +SKIP
+        instrument_id  815824257
         day
-        2024-12-30  515.61  588.22
-        2024-12-31  511.23  586.08
+        2026-12-10       7053.00
+        2026-12-11       7068.75
         """
 
         import pandas as pd
 
-        contracts = self._qualified(symbols)
+        contracts = self._qualified(instrument_ids)
         if not contracts:
             return pd.DataFrame()
 
-        # One request per symbol, ending the day after `end`
+        # One request per contract, ending on `end`
         days = (end - start).days + 1
         duration = f"{days} D" if days <= 365 else f"{math.ceil(days / 365)} Y"
-        end_at = datetime.combine(end + timedelta(days=1), time(), tzinfo=NY)
         columns = {}
-        for sym, c in contracts.items():
-            bars = self._ib.reqHistoricalData(c, endDateTime=end_at, durationStr=duration,
-                                              barSizeSetting="1 day", whatToShow="TRADES", useRTH=True)
-            columns[sym] = pd.Series({pd.Timestamp(b.date): float(b.close) for b in bars}, dtype=float)
+        for i, c in contracts.items():
+            bars = self._ib.reqHistoricalData(c, endDateTime=f"{end:%Y%m%d} 23:59:59", durationStr=duration,
+                                              barSizeSetting="1 day", whatToShow="TRADES", useRTH=False)
+            columns[i] = pd.Series({pd.Timestamp(b.date): float(b.close) for b in bars}, dtype=float)
 
         closes = pd.DataFrame(columns)
         closes = closes[(closes.index >= pd.Timestamp(start)) & (closes.index <= pd.Timestamp(end))]
-        closes.index.name, closes.columns.name = "day", "symbol"
+        closes.index.name, closes.columns.name = "day", "instrument_id"
 
         return closes
 
     # Market or market-on-close order
     def submit(self, intent, order_type):
         """
-        Submit one market (MKT), market-on-close (MOC) or limit (LMT) order,
-        with client_order_id as orderRef. The order goes into the local ledger
+        Submit one market (MKT), market-on-close (MOC) or limit (LMT) order
+        for a futures contract, with client_order_id as orderRef. The order goes into the local ledger
         before it is sent, so a crash after sending never leads to a second
         send.
 
@@ -1076,7 +1116,7 @@ class IBKRBroker:
         ValueError
             If order_type is not one of IB_ORDER_TYPES.
             If a limit order has no limit price.
-            If IBKR does not know the symbol.
+            If IBKR does not know the contract.
         RuntimeError
             If IBKR rejects or cancels the order.
 
@@ -1084,34 +1124,30 @@ class IBKRBroker:
         --------
         >>> from oxs.live.brokers.base import OrderIntent
         >>> broker = IBKRBroker("STRATEGY_EXAMPLE")  # doctest: +SKIP
-        >>> intent = OrderIntent("SPY", "buy", 10,
-        ...                      "strategy_example-2024-12-31-SPY-open", 0.06, "open")
+        >>> intent = OrderIntent("815824257", "MESZ6", "buy", 2,
+        ...                      "strategy_example-2026-12-14T1445-MESZ6-open", 0.3, "open", 5.0)
         >>> broker.submit(intent, "market")  # doctest: +SKIP
         'accepted'
         """
-
-        from ib_async import Order
 
         if order_type not in IB_ORDER_TYPES:
             raise ValueError(f"order_type must be one of {tuple(IB_ORDER_TYPES)}")
         if order_type == "limit" and not intent.limit_price:
             raise ValueError(f"{intent.client_order_id}: limit order without a limit price")
-        contract = self._qualified([intent.symbol]).get(intent.symbol)
+        contract = self._qualified([intent.instrument_id]).get(intent.instrument_id)
         if contract is None:
-            raise ValueError(f"{intent.symbol} is not a US stock IBKR knows")
+            raise ValueError(f"{intent.symbol}: IBKR does not know conId {intent.instrument_id}")
 
         # Ledger first
         now = datetime.now(NY)
         session, _ = order_id_parts(intent.client_order_id)
         pending = OrderRecord(intent.client_order_id, intent.symbol, intent.side, float(intent.qty), 0.0, None,
-                              "pending_new", now, session, intent.reason, now)
+                              "pending_new", now, session, intent.reason, now, intent.instrument_id,
+                              float(intent.multiplier))
         self._put(pending)
 
         # Send; a send that fails outright leaves nothing at IBKR, so drop it from the ledger
-        order = Order(action="BUY" if intent.side == "buy" else "SELL", totalQuantity=intent.qty,
-                      orderType=IB_ORDER_TYPES[order_type], tif="DAY", orderRef=intent.client_order_id, account=self._account)
-        if order_type == "limit":
-            order.lmtPrice = intent.limit_price
+        order = self._order(intent, order_type)
         try:
             trade = self._ib.placeOrder(contract, order)
         except Exception:
@@ -1191,8 +1227,8 @@ class IBKRBroker:
     # Close all positions
     def close_all_positions(self):
         """
-        Cancel open orders and send a market order closing every stock
-        position. Outside the regular session the orders wait for the open.
+        Cancel open orders and send a market order closing every futures
+        position. Outside trading hours the orders wait for the open.
 
         Parameters
         ----------
@@ -1214,13 +1250,13 @@ class IBKRBroker:
         today = datetime.now(NY).date().isoformat()
         positions = self.positions()
         contracts = self._qualified(list(positions))
-        for sym, qty in positions.items():
-            if sym not in contracts:
-                print(f"  {sym}: IBKR cannot resolve the contract; close it in TWS")
+        for cid, qty in positions.items():
+            if cid not in contracts:
+                print(f"  conId {cid}: IBKR cannot resolve the contract; close it in TWS")
                 continue
             order = MarketOrder("SELL" if qty > 0 else "BUY", abs(qty), tif="DAY", account=self._account,
-                                orderRef=f"flatten-{today}-{sym}")
-            self._ib.placeOrder(contracts[sym], order)
+                                orderRef=f"flatten-{today}-{contracts[cid].localSymbol}")
+            self._ib.placeOrder(contracts[cid], order)
         self._ib.sleep(1)
 
     # Release the connection
@@ -1247,34 +1283,62 @@ class IBKRBroker:
                 ib.disconnect()
                 del _CONNECTIONS[key]
 
-    # Qualified stock contracts
-    def _qualified(self, symbols):
+    # Qualified futures contracts
+    def _qualified(self, instrument_ids):
         """
-        IBKR contract of each symbol IBKR knows (US stock, SMART routing),
-        cached for the life of the broker.
+        IBKR contract of each conId IBKR knows, cached for the life of the
+        broker.
 
         Parameters
         ----------
-        symbols : list of str
-            Symbols as in config.yaml.
+        instrument_ids : list of str
+            conIds.
 
         Returns
         -------
         contracts : dict of str to Contract
-            Symbols IBKR does not know are left out.
+            conIds IBKR does not know are left out.
         """
 
-        from ib_async import Stock
+        from ib_async import Contract
 
-        missing = [s for s in symbols if s not in self._contracts]
+        missing = [i for i in dict.fromkeys(instrument_ids) if i not in self._contracts]
         if missing:
-            contracts = [Stock(_ib_symbol(s), "SMART", "USD") for s in missing]
-            self._ib.qualifyContracts(*contracts)   # fills conId in place; unknown ones keep 0
-            for s, c in zip(missing, contracts):
-                self._contracts[s] = c if c.conId else None
-        contracts = {s: self._contracts[s] for s in symbols if self._contracts.get(s) is not None}
+            contracts = [Contract(conId=int(i)) for i in missing]
+            self._ib.qualifyContracts(*contracts)   # fills the contract in place; unknown ones keep no secType
+            for i, c in zip(missing, contracts):
+                self._contracts[i] = c if c.secType else None
+        contracts = {i: self._contracts[i] for i in instrument_ids if self._contracts.get(i) is not None}
 
         return contracts
+
+    # ib_async order of an intent
+    def _order(self, intent, order_type):
+        """
+        The IBKR order for an intent: DAY order, client_order_id as orderRef.
+
+        Parameters
+        ----------
+        intent : OrderIntent
+            The planned order.
+        order_type : {"market", "moc", "limit"}
+            config.yaml paper.order_type.
+
+        Returns
+        -------
+        order : ib_async.Order
+            Not sent.
+        """
+
+        from ib_async import Order
+
+        order = Order(action="BUY" if intent.side == "buy" else "SELL", totalQuantity=intent.qty,
+                      orderType=IB_ORDER_TYPES[order_type], tif="DAY", orderRef=intent.client_order_id,
+                      account=self._account)
+        if order_type == "limit":
+            order.lmtPrice = intent.limit_price
+
+        return order
 
     # Account summary values in USD
     def _summary(self):
@@ -1291,13 +1355,57 @@ class IBKRBroker:
             e.g. NetLiquidation, BuyingPower, PreviousDayEquityWithLoanValue.
         """
 
+        rate = self._usd_rate()
         values = {}
         for v in self._ib.accountSummary(self._account):
             x = _number(v.value)
-            if v.account == self._account and v.currency in ("USD", "BASE") and x is not None:
-                values.setdefault(v.tag, x)
+            if v.account == self._account and x is not None and v.tag not in values:
+                values[v.tag] = x if v.currency == "USD" else x * rate
 
         return values
+
+    # USD per unit of the account's base currency
+    def _usd_rate(self):
+        """
+        USD per unit of the account's base currency, read once per connection.
+        1.0 for a USD account; otherwise the last close of the CME micro FX
+        future in FX_FUTURES (IDEALPRO spot needs a data subscription).
+
+        Parameters
+        ----------
+        None
+
+        Returns
+        -------
+        rate : float
+            e.g. 1.2915 for a GBP account.
+
+        Raises
+        ------
+        RuntimeError
+            Base currency not in FX_FUTURES, or IBKR returned no price.
+        """
+
+        if self._fx is not None:
+            return self._fx
+
+        from ib_async import Contract
+
+        base = next((v.currency for v in self._ib.accountSummary(self._account)
+                     if v.account == self._account and v.tag == "NetLiquidation"), "USD")
+        if base in ("USD", "BASE"):
+            self._fx = 1.0
+            return self._fx
+        if base not in FX_FUTURES:
+            raise RuntimeError(f"account base currency {base} has no USD rate source; "
+                               f"add its CME FX future to FX_FUTURES")
+        contract = Contract(secType="CONTFUT", symbol=FX_FUTURES[base], exchange="CME")
+        bars = self._ib.reqHistoricalData(contract, "", "10 D", "1 day", "TRADES", False)
+        if not bars:
+            raise RuntimeError(f"IBKR returned no price for {FX_FUTURES[base]} ({base}/USD)")
+        self._fx = float(bars[-1].close)
+
+        return self._fx
 
     # Orders IBKR reports now
     def _live_orders(self):
@@ -1316,7 +1424,7 @@ class IBKRBroker:
             Keyed by client_order_id (= orderRef).
         """
 
-        # Filled shares and notional per orderRef, from the executions
+        # Filled contracts and price-weighted sum per orderRef, from the executions
         now = datetime.now(NY)
         fills = {}
         for f in self._ib.fills():
@@ -1340,11 +1448,13 @@ class IBKRBroker:
                 filled, avg = max(filled, shares), notional / shares
             session, reason = order_id_parts(ref)
             orders[ref] = OrderRecord(
-                client_order_id=ref, symbol=_symbol(t.contract.symbol),
+                client_order_id=ref, symbol=t.contract.localSymbol or t.contract.symbol,
                 side="buy" if o.action == "BUY" else "sell", qty=qty, filled_qty=filled,
                 filled_avg_price=avg if filled else None, status=_status(st.status, filled, qty),
                 submitted_at=t.log[0].time if t.log else None,
                 exec_session=session, reason=reason, updated_at=now,
+                instrument_id=str(t.contract.conId) if t.contract.conId else None,
+                multiplier=_number(t.contract.multiplier) or 1.0,
             )
 
         return orders

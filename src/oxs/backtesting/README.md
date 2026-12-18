@@ -1,6 +1,17 @@
 # oxs.backtesting：回测（C3 + C4）
 
-对策略 `weights.py` 算出的目标权重做日度回测，并按 config.yaml `split` 分 IS / Embargo / OOS 统计指标。它是每次 rebalance 的第一道门槛（[oxs.live](../live/README.md) 第 4 步）：回测算不出来或回测报告写不出来，这次运行就停下，不做风控、不下单。performance 命令也用它算表现评估报告里的同期回测。
+对策略 `weights.py` 算出的目标权重做日度回测，并按 config.yaml `split` 分 IS / Embargo / OOS 统计指标。它是独立的命令，由 Quant Developer 在策略处于 IBKR paper 账户阶段时手动运行；[oxs.live](../live/README.md) 不调用它，真实账户不需要它。
+
+```
+python -m oxs.backtesting strategy_example
+```
+
+从 config.yaml `backtest_start`（没有就取最近 `lookback_sessions` 个交易日）回测到最近一个已收盘的交易日。只读公有 gold，不连 IBKR、不下载；gold 没覆盖这段时间会打印 WARNING，先运行数据更新再重跑。写到 `records/`：
+
+| 文件 | 内容 |
+| --- | --- |
+| `最后交易日-backtest_IS-起止_OOS-起止.pdf`（没有 split 时是 `_FULL-起止`） | 回测报告，人看过后决定策略能否上真实账户。换一种样本划分重跑会另存一份 |
+| `backtest-returns.csv` | 策略、基准的日收益和换手，每次覆盖。paper 账户的 `python -m oxs.live performance` 用它和实盘对比 |
 
 ## C3 组件
 
@@ -12,24 +23,31 @@ C4 代码（`make diagrams` 从 .py 文件自动生成：每个文件的公开�
 
 | 文件 | 函数 | 做什么 |
 | --- | --- | --- |
-| [backtest_engine.py](backtest_engine.py) | `backtest(prices, weights, rule)` | 策略和等权基准的日收益，以及单边换手 |
-| [performance_metrics.py](performance_metrics.py) | `metrics(r)`、`BARS_PER_YEAR` | 年化收益、年化波动、Sharpe、最大回撤 |
+| [\_\_main\_\_.py](__main__.py)、[backtest_run.py](backtest_run.py) | `run_backtest(name)` | 命令行入口；一次回测：读 gold → 算权重 → 回测 → 写报告和日收益 |
+| [backtest_engine.py](backtest_engine.py) | `backtest(bars, weights, rule, order_type, limit_prices)` | 策略和等权基准的日收益，以及单边换手；按订单类型算成交 |
 | [sample_split.py](sample_split.py) | `split_segments(bt, split)` | 每个交易日标为 IS、Embargo 或 OOS |
-| [backtest_report.py](backtest_report.py) | `write_backtest_report(path, strategy, bt)` | 回测报告 PDF：回测曲线、回撤、按 IS / OOS 分段的指标；rebalance 第 4 步写进 records/。另有 `pdf_table`、`A4`，表现评估报告也用 |
+| [backtest_report.py](backtest_report.py) | `write_backtest_report(path, strategy, bt)` | 回测报告 PDF：回测曲线、回撤、按 IS / OOS 分段的指标 |
+
+[loader.py](loader.py) 和 [oxs/live/loader.py](../live/loader.py) 内容相同；[performance_metrics.py](performance_metrics.py)、[report_table.py](report_table.py) 和 [oxs/risk/post_trade/](../risk/post_trade/) 里的同名文件内容相同。改一份就要改另一份，`tests/unit_test/test_copies.py` 会检查。
 
 ## C4 时间模型
 
-和实盘 runner 完全一致：
+用连续合约 `CONTFUT` 的日线（data.fetch 返回的开盘价、最高价、最低价、收盘价）。信号日 t 的权重在 t+1（= 实盘的执行日）按 config.yaml `paper.order_type` 成交：
 
 ```
-收盘 t                         收盘 t+1                     收盘 t+2
-  │ 用到 t 为止的数据             │ 收盘市价单成交                │ 开始计入收益
-  │ 算出信号日 t 的权重            │ （= 实盘的执行日）             │
+收盘 t                    t+1                                         收盘 t+2
+  │ 用到 t 为止的数据        │ market：开盘价成交                          │
+  │ 算出信号日 t 的权重       │ moc：收盘价成交                             │
+  │                         │ limit：最低价 ≤ 限价（买）或最高价 ≥ 限价（卖）  │
+  │                         │        才成交，按限价；没成交保持原仓位          │
 ```
 
-- 权重只在 config.yaml `rebalance` 规定的调仓日更新（用 [oxs.execution](../execution/README.md) 的 `execution_rebalance_sessions`），其余日子沿用上次的权重。
+- t+1 当天，成交的品种收益 = 旧权重 × (成交价 / t 收盘价 − 1) + 新权重 × (t+1 收盘价 / 成交价 − 1)；没交易或没成交的品种按持有权重 × 收盘到收盘的收益。
+- 限价来自策略 `weights.limit_prices` 在信号日 t 那一行。
+- 实盘在 t+1 的某个调仓时间点（`rebalance.times`）下单，还能看到 t+1 到当时为止的日线；回测只用日线，不模拟日内时间点，也不用 t+1 当天的数据算权重。
+- 权重只在 config.yaml `rebalance.days` 规定的调仓日更新（用 [oxs.execution](../execution/README.md) 的 `execution_rebalance_sessions`），其余日子沿用上次的权重。
 - 不计交易成本；调仓日之间不考虑权重随价格漂移。
-- 从第一次有持仓的那天起统计。
+- 从第一次成交的那天起统计。
 
 样本划分：
 

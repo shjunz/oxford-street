@@ -70,7 +70,7 @@ C4 图（`docs/C4_Architecture/`）讲**程序**怎么分；这里的图讲**数
 
 **容器怎么读数据**：调仓前 ⑨-⑪ 增量补本策略缺的数据，⑫ 直接读公有 `gold/`；策略文件夹里没有数据副本。
 
-- 只读 gold，不读 bronze；按 universe 的 instrument_id 和日期范围（lookback_sessions、backtest_start）过滤。
+- 只读 gold，不读 bronze；按 universe 的 instrument_id 和日期范围（rebalance 用 lookback_sessions，手动回测用 backtest_start）过滤。
 - pyarrow 直接读 `s3://…/gold/{表}/year=YYYY/`，只拉需要的年分区和行，不落盘。
 - 需要落盘时放容器的 `/tmp/gold/`，不能放 `strategy/{name}/` 下（Ⅷ 会把那里整个上传，又变成私有 gold）。任务结束容器磁盘自动清空。
 - 使用者本机（Ⅸ）可以留一份本地缓存，只在自己电脑上，不上传。
@@ -97,13 +97,14 @@ C4 图（`docs/C4_Architecture/`）讲**程序**怎么分；这里的图讲**数
 
 ## 6. 接入新数据供应商
 
-供应商相关的东西都按同一结构放，Sharadar 是第一个例子。下表是一个供应商的文件放在哪：
+供应商相关的东西都按同一结构放，MVP 只有 IBKR 一个供应商。下表是一个供应商的文件放在哪：
 
 | 放什么 | 本地 | S3 | 进 git |
 |---|---|---|---|
-| 数据字典快照 DataDictionary | `src/oxs/etl/provider/{provider}/metadata/DD_{as_of}_ALL.csv` | `providers/{provider}/metadata/DD_{as_of}_ALL.csv` | 是 |
+| 数据表 ProviderDataset | `src/oxs/etl/provider/{provider}/metadata/datasets.csv` | `providers/{provider}/metadata/datasets.csv` | 是 |
+| 字段和代码表 ProviderField / ProviderCode | `src/oxs/etl/provider/{provider}/metadata/fields.csv`、`codes.csv` | `providers/{provider}/metadata/fields.csv`、`codes.csv` | 是 |
 | 字段映射 FieldMap | `src/oxs/etl/provider/{provider}/metadata/field_map.csv` | `providers/{provider}/metadata/field_map.csv` | 是 |
-| 供应商信息 Provider（只有 key 的变量名） | `src/oxs/etl/provider/{provider}/metadata/provider.yaml` | `providers/{provider}/metadata/provider.yaml` | 是 |
+| 供应商信息 Provider（只有连接设置的变量名） | `src/oxs/etl/provider/{provider}/metadata/provider.yaml` | `providers/{provider}/metadata/provider.yaml` | 是 |
 | API key 的值 | 本地 `.env`；生产 AWS Secrets Manager | 不上 S3 | 否 |
 | 原始下载（bronze） | `src/oxs/etl/provider/{provider}/Raw_Data_Sample/{dataset}/`（小样本，测试用） | `providers/{provider}/bronze/{dataset}/`（完整，只增不改） | 否 |
 | 下载代码 | `src/oxs/etl/provider/{provider}/extract.py` | — | 是 |

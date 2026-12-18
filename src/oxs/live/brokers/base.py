@@ -16,14 +16,18 @@ from zoneinfo import ZoneInfo
 # %%
 # Constants
 
-# Exchange time zone: sessions are New York dates
+# Time zone of run_at and of the order ledger's times
 NY = ZoneInfo("America/New_York")
 
-# Exchange calendar for brokers without a clock or calendar API
+# Exchange calendar when a strategy names none (exchange_calendars name)
 CALENDAR = "XNYS"
 
-# client_order_id = {strategy}-{exec_session}-{symbol}-{reason}
-ORDER_ID = re.compile(r"^.+-(?P<session>\d{4}-\d{2}-\d{2})-.+-(?P<reason>open|close|adjust)$")
+# client_order_id = {strategy}-{exec_session}T{HHMM}-{symbol}-{reason}; ids written
+# before rebalance slots have no T{HHMM}
+ORDER_ID = re.compile(r"^.+-(?P<session>\d{4}-\d{2}-\d{2})(?:T(?P<slot>\d{4}))?-.+-(?P<reason>open|close|adjust|roll)$")
+
+# What follows {strategy}- in a client_order_id
+ORDER_ID_REST = re.compile(r"^\d{4}-\d{2}-\d{2}(?:T\d{4})?-.+-(?:open|close|adjust|roll)$")
 
 # config.yaml paper.order_type values: market order now, market-on-close, or limit; the first is the default
 ORDER_TYPES = ("market", "moc", "limit")
@@ -35,34 +39,40 @@ ORDER_TYPES = ("market", "moc", "limit")
 @dataclass(frozen=True)
 class OrderIntent:
     """
-    One planned whole-share order.
+    One planned order of whole futures contracts.
 
     Attributes
     ----------
+    instrument_id : str
+        The dated contract's IBKR conId, e.g. "815824257".
     symbol : str
-        Symbol as written in config.yaml universe, e.g. "BRK.B".
+        The contract's IBKR localSymbol, e.g. "MESZ6".
     side : {"buy", "sell"}
         Order side.
     qty : int
-        Whole shares, > 0.
+        Whole contracts, > 0.
     client_order_id : str
-        {strategy}-{exec_session}-{symbol}-{reason}, the same on every re-run
-        for the same session, so an order is never sent twice.
+        {strategy}-{exec_session}T{HHMM}-{symbol}-{reason}, the same on every
+        re-run of the same rebalance slot, so an order is never sent twice.
     target_weight : float
-        Target fraction of capital for the symbol.
-    reason : {"open", "close", "adjust"}
-        Why the order exists.
+        Target notional / capital of the universe member the contract trades.
+    reason : {"open", "close", "adjust", "roll"}
+        Why the order exists; roll closes a contract the strategy rolls out of.
+    multiplier : float
+        Contract multiplier: notional = qty * price * multiplier.
     limit_price : float or None
-        Limit price from the strategy's weights.limit_prices; None unless
-        config.yaml paper.order_type is "limit".
+        Limit price on the contract's tick grid; None unless config.yaml
+        paper.order_type is "limit".
     """
 
+    instrument_id: str
     symbol: str
     side: str
     qty: int
     client_order_id: str
     target_weight: float
     reason: str
+    multiplier: float = 1.0
     limit_price: float | None = None
 
 # Account summary
@@ -94,20 +104,45 @@ class AccountState:
     account_blocked: bool
     status: str = ""
 
-# Trading permissions of one symbol
+# Margin the planned orders need
+@dataclass(frozen=True)
+class MarginImpact:
+    """
+    Initial margin of the account before and after the planned orders, from
+    the broker's what-if orders (nothing is sent).
+
+    Attributes
+    ----------
+    init_before : float
+        Initial margin the account needs now, in USD.
+    init_change : float
+        Sum of each order's initial margin change, in USD.
+    equity_with_loan : float
+        Equity that can carry margin, in USD.
+    errors : tuple of str
+        One line per order the broker refused to price, e.g. an order type
+        the exchange does not support.
+    """
+
+    init_before: float
+    init_change: float
+    equity_with_loan: float
+    errors: tuple = ()
+
+# Trading permissions of one contract
 @dataclass(frozen=True)
 class AssetInfo:
     """
-    What the broker allows for one symbol.
+    What the broker allows for one contract.
 
     Attributes
     ----------
     tradable : bool
         Active and tradable at the broker.
     shortable : bool
-        The broker allows short sales.
+        The broker allows short positions (always true for futures).
     easy_to_borrow : bool
-        Shares are easy to borrow for a short.
+        Nothing needs to be borrowed for a short (always true for futures).
     """
 
     tradable: bool
@@ -125,17 +160,21 @@ class MarketClock:
     timestamp : datetime
         Now, time zone aware.
     is_open : bool
-        True during the regular session.
+        True during the session's trading hours (exchange calendar).
     next_open : datetime
-        Next regular-session open.
+        Next session open.
     next_close : datetime
         Close of the current session if open, else of the next session.
+    session : date or None
+        Session trading now, else the next one (a CME Globex session opens
+        the evening before its date). None if the broker does not say.
     """
 
     timestamp: datetime
     is_open: bool
     next_open: datetime
     next_close: datetime
+    session: date | None = None
 
 # One sent order and its fills
 @dataclass(frozen=True)
@@ -148,13 +187,13 @@ class OrderRecord:
     client_order_id : str
         The OrderIntent's client_order_id.
     symbol : str
-        Symbol as written in config.yaml universe.
+        IBKR localSymbol of the contract, e.g. "MESZ6".
     side : {"buy", "sell"}
         Order side.
     qty : float
-        Ordered shares.
+        Ordered contracts.
     filled_qty : float
-        Filled shares so far.
+        Filled contracts so far.
     filled_avg_price : float or None
         Average fill price, None if nothing is filled.
     status : str
@@ -165,11 +204,15 @@ class OrderRecord:
         When the order was sent, time zone aware.
     exec_session : str or None
         Execution session (YYYY-MM-DD) from the client_order_id; None if
-        the id does not follow {strategy}-{exec_session}-{symbol}-{reason}.
+        the id does not follow {strategy}-{exec_session}T{HHMM}-{symbol}-{reason}.
     reason : str or None
-        "open", "close" or "adjust" from the client_order_id; None as above.
+        "open", "close", "adjust" or "roll" from the client_order_id; None as above.
     updated_at : datetime or None
         Last time the status was read from the broker, time zone aware.
+    instrument_id : str or None
+        The contract's IBKR conId; None in ledger rows written before futures.
+    multiplier : float
+        Contract multiplier, 1 in ledger rows written before futures.
     """
 
     client_order_id: str
@@ -183,6 +226,8 @@ class OrderRecord:
     exec_session: str | None = None
     reason: str | None = None
     updated_at: datetime | None = None
+    instrument_id: str | None = None
+    multiplier: float = 1.0
 
 # %%
 # Client Order Id
@@ -195,17 +240,20 @@ def order_id_parts(client_order_id):
     Parameters
     ----------
     client_order_id : str
-        {strategy}-{exec_session}-{symbol}-{reason}.
+        {strategy}-{exec_session}T{HHMM}-{symbol}-{reason}.
 
     Returns
     -------
     exec_session : str or None
         YYYY-MM-DD, None if the id does not follow the pattern.
     reason : str or None
-        "open", "close" or "adjust", None if the id does not follow the pattern.
+        "open", "close", "adjust" or "roll", None if the id does not follow
+        the pattern.
 
     Examples
     --------
+    >>> order_id_parts("strategy_example-2026-12-14T1445-MESZ6-roll")
+    ('2026-12-14', 'roll')
     >>> order_id_parts("strategy_example-2024-12-31-BRK.B-adjust")
     ('2024-12-31', 'adjust')
     >>> order_id_parts("flatten-2024-12-31-SPY")
@@ -216,6 +264,77 @@ def order_id_parts(client_order_id):
     parts = (match["session"], match["reason"]) if match else (None, None)
 
     return parts
+
+# Rebalance round of a client_order_id
+def order_round(client_order_id):
+    """
+    The rebalance round an order belongs to: execution session and slot.
+    Rounds sort in time order as strings.
+
+    Parameters
+    ----------
+    client_order_id : str
+        {strategy}-{exec_session}T{HHMM}-{symbol}-{reason}.
+
+    Returns
+    -------
+    round : str or None
+        YYYY-MM-DDTHHMM; YYYY-MM-DD for an id written before slots; None if
+        the id does not follow the pattern.
+
+    Examples
+    --------
+    >>> order_round("strategy_example-2026-12-14T1445-MESZ6-adjust")
+    '2026-12-14T1445'
+    >>> order_round("strategy_example-2024-12-31-SPY-open")
+    '2024-12-31'
+    >>> order_round("2026-12-14T1445") is None
+    True
+    """
+
+    match = ORDER_ID.match(client_order_id)
+    if not match:
+        return None
+    key = match["session"] + (f"T{match['slot']}" if match["slot"] else "")
+
+    return key
+
+# Whether an order belongs to one strategy
+def is_strategy_order(client_order_id, strategy):
+    """
+    True if the client_order_id is one of this strategy's rebalance orders:
+    {strategy}- followed directly by the execution session. A plain prefix
+    test would also take the orders of a strategy named e.g. "demo-x" as
+    orders of "demo".
+
+    Parameters
+    ----------
+    client_order_id : str
+        Order id.
+    strategy : str
+        Strategy name.
+
+    Returns
+    -------
+    flag : bool
+        True if the id is {strategy}-{exec_session}[T{HHMM}]-{symbol}-{reason}.
+
+    Examples
+    --------
+    >>> is_strategy_order("demo-2026-12-14T1445-MESH7-open", "demo")
+    True
+    >>> is_strategy_order("demo-x-2026-12-14T1445-MESH7-open", "demo")
+    False
+    >>> is_strategy_order("demo-x-2026-12-14T1445-MESH7-open", "demo-x")
+    True
+    >>> is_strategy_order("flatten-2026-12-14-MESH7", "flatten")
+    False
+    """
+
+    prefix = f"{strategy}-"
+    flag = client_order_id.startswith(prefix) and bool(ORDER_ID_REST.match(client_order_id[len(prefix):]))
+
+    return flag
 
 # %%
 # Broker Interface
@@ -237,13 +356,16 @@ class Broker(Protocol):
         """Current account summary."""
 
     def positions(self) -> dict[str, int]:
-        """Shares held per symbol, negative for shorts."""
+        """Contracts held per instrument_id (conId), negative for shorts."""
 
-    def assets(self, symbols: list[str]) -> dict[str, AssetInfo]:
-        """Trading permissions of each symbol; all False if unknown."""
+    def assets(self, instrument_ids: list[str]) -> dict[str, AssetInfo]:
+        """Trading permissions of each contract; all False if unknown."""
 
-    def latest_prices(self, symbols: list[str]) -> dict[str, float]:
-        """Latest price per symbol; symbols without a price are left out."""
+    def latest_prices(self, instrument_ids: list[str]) -> dict[str, float]:
+        """Latest price per contract; contracts without a price are left out."""
+
+    def margin(self, intents: list[OrderIntent], order_type: str) -> MarginImpact:
+        """Initial margin before and after the orders, from what-if orders; nothing is sent."""
 
     def orders_with_prefix(self, prefix: str, since: datetime) -> list[OrderRecord]:
         """Orders whose client_order_id starts with prefix, sent after since, oldest first."""
@@ -251,8 +373,8 @@ class Broker(Protocol):
     def equity_history(self, start: date):
         """Closing account equity per session since start, as a pd.Series."""
 
-    def daily_closes(self, symbols: list[str], start: date, end: date):
-        """Daily closing price per session and symbol, as a pd.DataFrame."""
+    def daily_closes(self, instrument_ids: list[str], start: date, end: date):
+        """Daily closing price per session and contract, as a pd.DataFrame."""
 
     def submit(self, intent: OrderIntent, order_type: str) -> str:
         """
@@ -275,15 +397,17 @@ class Broker(Protocol):
 # Calendar Helpers
 
 # Market clock from the exchange calendar
-def calendar_clock(now):
+def calendar_clock(now, calendar=CALENDAR):
     """
-    Market clock from the NYSE calendar, for brokers without a clock API.
+    Market clock from an exchange calendar, for brokers without a clock API.
     Holidays and early closes follow exchange_calendars.
 
     Parameters
     ----------
     now : datetime
         Time zone aware time.
+    calendar : str
+        exchange_calendars name, e.g. "CMES" for CME Globex futures.
 
     Returns
     -------
@@ -292,7 +416,7 @@ def calendar_clock(now):
 
     Examples
     --------
-    Christmas Eve 2024 closes at 13:00:
+    Christmas Eve 2024 closes at 13:00 at the NYSE:
 
     >>> c = calendar_clock(datetime(2024, 12, 24, 10, 0, tzinfo=NY))
     >>> c.is_open, c.next_close.astimezone(NY).strftime("%Y-%m-%d %H:%M")
@@ -300,29 +424,40 @@ def calendar_clock(now):
     >>> c = calendar_clock(datetime(2024, 12, 24, 15, 0, tzinfo=NY))
     >>> c.is_open, c.next_open.astimezone(NY).strftime("%Y-%m-%d %H:%M")
     (False, '2024-12-26 09:30')
+
+    CME Globex opens on Sunday at 17:00 Chicago time, for Monday's session:
+
+    >>> c = calendar_clock(datetime(2026, 12, 13, 18, 30, tzinfo=NY), "CMES")
+    >>> c.is_open, c.session, c.next_close.astimezone(NY).strftime("%Y-%m-%d %H:%M")
+    (True, datetime.date(2026, 12, 14), '2026-12-14 17:00')
+    >>> calendar_clock(datetime(2026, 12, 13, 15, 30, tzinfo=NY), "CMES").session
+    datetime.date(2026, 12, 14)
     """
 
     import exchange_calendars as xcals
     import pandas as pd
 
-    cal = xcals.get_calendar(CALENDAR)
+    cal = xcals.get_calendar(calendar)
     ts = pd.Timestamp(now).tz_convert("UTC").floor("min")
     clock = MarketClock(timestamp=now, is_open=bool(cal.is_open_on_minute(ts)),
                         next_open=cal.next_open(ts).to_pydatetime(),
-                        next_close=cal.next_close(ts).to_pydatetime())
+                        next_close=cal.next_close(ts).to_pydatetime(),
+                        session=cal.minute_to_session(ts, direction="next").date())
 
     return clock
 
 # Trading sessions from the exchange calendar
-def calendar_sessions(start, end):
+def calendar_sessions(start, end, calendar=CALENDAR):
     """
-    NYSE trading sessions between two dates, for brokers without a calendar
-    API.
+    Trading sessions of an exchange calendar between two dates, for brokers
+    without a calendar API.
 
     Parameters
     ----------
     start, end : date
         First and last calendar date, inclusive.
+    calendar : str
+        exchange_calendars name.
 
     Returns
     -------
@@ -337,6 +472,38 @@ def calendar_sessions(start, end):
 
     import exchange_calendars as xcals
 
-    sessions = xcals.get_calendar(CALENDAR).sessions_in_range(start, end).date.tolist()
+    sessions = xcals.get_calendar(calendar).sessions_in_range(start, end).date.tolist()
 
     return sessions
+
+# Trading hours of one session
+def session_hours(session, calendar=CALENDAR):
+    """
+    Open and close of one session of an exchange calendar.
+
+    Parameters
+    ----------
+    session : date
+        Session date.
+    calendar : str
+        exchange_calendars name.
+
+    Returns
+    -------
+    open, close : datetime
+        Time zone aware (UTC). A CME Globex session opens the evening before
+        its date.
+
+    Examples
+    --------
+    >>> o, c = session_hours(date(2026, 12, 14), "CMES")
+    >>> o.astimezone(NY).isoformat(), c.astimezone(NY).isoformat()
+    ('2026-12-13T18:00:00-05:00', '2026-12-14T17:00:00-05:00')
+    """
+
+    import exchange_calendars as xcals
+
+    cal = xcals.get_calendar(calendar)
+    hours = (cal.session_open(session).to_pydatetime(), cal.session_close(session).to_pydatetime())
+
+    return hours

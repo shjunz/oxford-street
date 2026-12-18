@@ -17,8 +17,7 @@ title
 <b>级别</b> D2 逻辑　<b>视角</b> 实体关系（ERD）
 <b>范围</b> D1 的 CAT 域
 <b>问题</b> 怎么记录每份数据从哪个供应商、哪张表、哪次采集或清洗来，哪次任务写了它？
-<b>上级</b> D1 领域模型 CAT 域：Provider、ProviderDataset、FieldMap、DataFile、AuditLog、Report 和 D1 同名；
-其余实体是它们的细化（DataDictionary、ProviderField 细化 ProviderDataset；DownloadRecord、CleanRecord 细化 DataFile；ObjectEntry 细化 AuditLog）
+<b>上级</b> D1 领域模型 CAT 域：实体和 D1 一一对应，这里加上字段、主键和基数
 end title
 
 package "CAT 数据目录与运行元数据" $C_CAT {
@@ -28,18 +27,15 @@ package "CAT 数据目录与运行元数据" $C_CAT {
       --
       * vendor : string
       * api : string
-      * api_key_env : string（环境变量名，不是 key）
+      * connection_env : string（环境变量名前缀，不是值）
       * extractor : string
-    }
-    entity "DataDictionary 数据字典快照" as DataDictionary {
-      * provider : string <<PK,FK>>
-      * as_of : date <<PK>>
     }
     entity "ProviderDataset 供应商数据表" as ProviderDataset {
       * provider : string <<PK,FK>>
       * dataset : string <<PK>>
       --
       * title : string
+      * request : string（API 请求和参数）
       * primary_key : string[]
       date_filter : string（空 = 参考表，全量）
       asset_class / category / frequency : string
@@ -104,13 +100,12 @@ package "CAT 数据目录与运行元数据" $C_CAT {
     entity "Report 报告" as Report {
       * key : string <<PK>>
       --
-      * kind : backtest | live_trading
-      strategy / exec_session : <<FK>>（D2.1 Run，backtest 才有）
+      * kind : backtest | backtest_returns | live_trading
+      * strategy : <<FK>>（D2.1 Strategy）
     }
   }
 }
 
-Provider ||--o{ DataDictionary : 每一版字典
 Provider ||--|{ ProviderDataset : 提供
 ProviderDataset ||--|{ ProviderField : 字段
 ProviderField ||--o| FieldMap : 映射到标准字段
@@ -125,7 +120,7 @@ FieldMap -[hidden]-> DataFile
 
 legend top left
   <b>契约</b>　蓝色粗框的实体改了，D2.1 事实的列就变
-  <b>和 D2.1 的连接</b>　DailyBar / Fundamental 的 provider、dataset → ProviderDataset；Report 的 strategy、exec_session → Run
+  <b>和 D2.1 的连接</b>　DailyBar 的 provider → Provider；Report 的 strategy → Strategy
   <b>读完应知道</b>：任何一份 gold 都能沿 CleanRecord.sources → DownloadRecord 追到供应商的哪张表、哪次下载；
   任何一次任务写了哪些文件、哪个版本，查 AuditLog / ObjectEntry
 endlegend

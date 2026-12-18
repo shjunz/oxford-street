@@ -1,55 +1,60 @@
-# 资产集：策略可以交易的股票代码列表，股票类别用点号写（例如 BRK.B，IBKR 下单时自动转成 BRK B）
-# 取值范围：非空列表，每个代码在 Sharadar SEP 有日线、在 IBKR 可交易
-# 读取文件：data.py（只下载这些股票）；weights.py 只能给这些股票分配权重
+# 品种池：策略可以交易的期货品种列表，每个写成 IBKR 连续合约 CONTFUT:{代码}:{交易所}（例如 CONTFUT:MES:CME）
+# 取值范围：非空列表，每个品种在 IBKR 有连续合约日线（历史大多只有约 3 年）
+# 读取文件：data.py（只下载这些品种）；weights.py 只能给这些品种分配权重
 universe: []
 
-# 调仓频率：
-#   D = 每个交易日收盘后都重新计算权重并调仓
-#   W = 每周最后一个交易日收盘后调仓一次（这周五休市就用周四）
-#   M = 每月最后一个交易日收盘后调仓一次（例如 10 月 31 日是周六，就在 10 月 30 日）
-# 订单在下一个交易日收盘时成交；其余日子运行器直接结束，不下单
-# 取值范围：D / W / M 三选一
-# 读取文件：loader.py（校验）、runner.py 和 oxs/execution（判断是否调仓日）、report.py（回测按同一频率调仓）
+# 调仓频率：哪些交易日调仓（days）+ 当天几点调仓（times 或 every_minutes），每个时间点是一次调仓（slot）
+#   days：
+#     D = 每个交易日都调仓
+#     W = 每周第一个交易日调仓（上周最后一个交易日之后的那个交易日）
+#     M = 每月第一个交易日调仓（例如 10 月 31 日是周六，上月最后一个交易日是 10 月 30 日，就在 11 月 2 日）
+#   times：交易所时区的时间列表，一个时间一次调仓；写多个就是日内调仓，例如 ["09:00", "12:00", "14:45"]
+#     CME 期货 17:00 开盘到次日 16:00 收盘，18:00 这样的晚上时间算下一个交易日的调仓
+#   every_minutes / start / end：和 times 二选一，从 start 到 end 每隔 N 分钟调仓一次，例如 30 / "08:30" / "15:00"
+#   timezone：times 的时区；不写即品种池交易所日历的时区（CME 为 America/Chicago）
+#   window_minutes：定时运行在时间点之后多少分钟内启动才算这一次调仓（不写即 10），晚了就不下单
+# 每次调仓先读到运行时刻为止的数据（包括当天到目前为止的日线），再算权重、下单
+# 时间点由 EventBridge Scheduler 触发 --submit 运行；python -m oxs.live schedule {策略名} 打印每个时间点的 cron 表达式
+# 取值范围：days 为 D / W / M 三选一；times 为 HH:MM（加引号）
+# 读取文件：loader.py（校验）、runner.py 和 oxs/execution（判断是否调仓日、属于哪个时间点）、oxs/backtesting（回测按 days 调仓）
 rebalance:
+  days:
+  times: []
 
-# 回看长度：每次计算信号要往前下载多少个交易日的数据
+# 回看长度：每次计算信号要往前读取多少个交易日的数据
 # 取值范围：正整数，= weights.py 用到的最长窗口 + 余量
 # 读取文件：runner.py（决定 data.py 的下载起点）
 lookback_sessions:
 
-# 回测起始日：每次 dry run 生成 PDF 报告时，从这天回测到信号日
+# 回测起始日：python -m oxs.backtesting {策略名}（手动运行）从这天回测到最近一个已收盘的交易日
 # 取值范围：日期 YYYY-MM-DD，早于 split.is_end；删掉这一行则只用最近 lookback_sessions 天回测，区间很短
-# 读取文件：runner.py（Dry-run 报告的回测区间）、loader.py（校验早于 split.is_end）
+# 读取文件：oxs/backtesting/backtest_run.py（回测区间）、loader.py（校验早于 split.is_end）
 backtest_start:
 
-# 样本划分：dry run 报告按这里把回测分成 IS / Embargo / OOS 三段，分别列指标
+# 样本划分：回测报告按这里把回测分成 IS / Embargo / OOS 三段，分别列指标
 #   IS      = backtest_start 到 is_end，用来选 params
 #   Embargo = is_end 之后的 embargo_sessions 个交易日，不参与评价，隔开 IS 和 OOS
-#   OOS     = Embargo 之后到信号日，只做报告，不能拿来改 params
+#   OOS     = Embargo 之后到回测最后一天，只做报告，不能拿来改 params
 # 删掉这个块则只按全区间回测，不分段
-# 读取文件：loader.py（校验）、report.py（分段列指标）
+# 读取文件：loader.py（校验）、oxs/backtesting（分段列指标）
 split:
-  is_end:                 # IS 最后一天；取值范围：日期 YYYY-MM-DD，晚于 backtest_start、早于信号日
+  is_end:                 # IS 最后一天；取值范围：日期 YYYY-MM-DD，晚于 backtest_start、早于回测最后一天
   embargo_sessions:       # Embargo 长度（交易日）；取值范围：整数，D ≥ 1 / W ≥ 5 / M ≥ 21
 
 # 策略参数：weights.py 里用到的每一个参数都写在这里，每个参数一行，注释写清含义、单位和取值范围
 # 只按 IS 的结果选，不按 OOS 改
-# 读取文件：weights.py（compute 的 params 参数，由 runner.py 传入）
+# 读取文件：weights.py（compute 的 params 参数，由 runner.py 和 backtest_run.py 传入）
 params:
   # 参数名:               # 含义（单位）；取值范围
 
-# 数据：universe 中股票的 Sharadar SEP 日线保存在 ./data/（不提交到 git）。第一次运行下载全部历史，
-# 之后每次只增量下载新的交易日和被修订（拆股、分红调整）的历史行；删掉 data/sync_state.json 可重新全量下载
+# 数据：从公有 gold 读 universe 的日线（DailyBar），策略文件夹里不保存数据
+# 每次运行先通过 IB Gateway 补下载缺的合约信息和连续合约日线（paper.account 的连接设置），再读 gold
+# data.fetch 返回连续合约的开盘价、最高价、最低价、收盘价，列分两层（价格字段、品种）：
+#   weights.py 里用 data["close"]、data["open"] 等取出一种价格，每个品种一列
+#   回测按 paper.order_type 算成交：market 用 t+1 开盘价，moc 用 t+1 收盘价，
+#   limit 用 t+1 的最高价和最低价判断是否成交、按限价成交
 data:
-  # 传给 weights.py 的价格列：
-  #   close_adj = 拆股和分红都调整过的收盘价，算收益率、动量时用这个
-  #   close     = 只按拆股调整的收盘价
-  #   close_raw = 未调整的原始收盘价，按价格门槛筛股时用这个
-  #   open / high / low = 拆股调整后的开盘价 / 最高价 / 最低价
-  #   volume    = 拆股调整后的成交量
-  # 取值范围：close_adj / close / close_raw / open / high / low / volume 七选一
-  # 读取文件：data.py
-  field:
+  download: true              # 是否先补下载；取值范围：true / false（不填即 true），false = 不连 IBKR，只读 gold 里已有的数据；读取文件：data.py
 
 # Paper trading：dry run 也会用到（读账户持仓、按资金算订单、做风控检查），干跑前就要填好
 # 改动这个块需要一位 QD 和一位 QR review
@@ -58,8 +63,9 @@ paper:
   broker: ibkr                # 券商；取值范围：ibkr（不填即 ibkr）；读取文件：loader.py（校验）、oxs/live/brokers（make_broker）
   mode: paper                 # 交易模式；取值范围：只接受 paper，后期增加Live 真钱交易；读取文件：loader.py（校验）、oxs/live/brokers
   account:                    # paper 账户名，一个策略一个账户；取值范围：字母、数字、下划线；.env 中要有 IBKR_<账户名大写>_ACCOUNT_ID（DU 开头，另可选 _HOST / _PORT / _CLIENT_ID / _MARKET_DATA_TYPE）；读取文件：oxs/live/brokers
-  capital:                    # 策略资金（美元）；取值范围：> 0 且不超过 paper 账户净值；读取文件：runner.py、oxs/risk（risk_account）、oxs/execution（算整股数量和换手率）
-  order_type:                 # 订单类型；取值范围：market（市价单，提交后立即成交，不填即 market）/ moc（收盘市价单，在执行日收盘集合竞价成交）/ limit（限价单，限价由 weights.py 的 limit_prices 给）；读取文件：loader.py（校验）、oxs/execution（execution_submit_gate、execution_limit_prices、execution_submit）、oxs/live/brokers
+  capital:                    # 策略资金（美元）；权重 = 名义金额 / capital，手数 = 权重 × capital /（价格 × 合约乘数）取整；取值范围：> 0 且不超过 paper 账户净值；读取文件：runner.py、oxs/risk（risk_account）、oxs/execution（算整数手和换手率）
+  order_type:                 # 订单类型；取值范围：market（市价单，提交后立即成交，不填即 market）/ moc（收盘市价单；CME 期货不支持，IBKR what-if 会拦下）/ limit（限价单：weights.py 的 limit_prices 给连续合约的限价，按同一比例换到实际下单的合约，再按 min_tick 取整，买单向下、卖单向上）；读取文件：loader.py（校验）、oxs/execution（execution_submit_gate、execution_limit_prices、execution_submit）、oxs/live/brokers
+  roll_days:                  # 换月：距换月日（最后交易日；MGC 等实物交割品种为第一通知日）不足这么多个交易日（含）就换到下一个合约，旧合约平仓（reason roll）、新合约开仓；取值范围：≥ 0 的整数（不填即 5）；读取文件：oxs/execution（execution_trade_contracts）
   moc_cutoff_minutes:         # 只在 order_type 是 moc 时使用：距收盘不足这么多分钟就不再提交；取值范围：正数（分钟，不填即 15）；读取文件：oxs/execution（execution_submit_gate）
   submit_retries:             # 提交订单遇到临时错误（连接断开、超时）时每笔最多重试几次，重试前先查券商有没有收到；取值范围：≥ 0 的整数（不填即 0）；读取文件：oxs/execution（execution_submit）
   submit_retry_seconds:       # 每次重试前等几秒；取值范围：≥ 0（不填即 0）；读取文件：oxs/execution（execution_submit）
@@ -69,9 +75,10 @@ paper:
   limits:
     max_gross:                # 权重绝对值之和上限；取值范围：> 0，不低于策略设计的总杠杆；读取文件：oxs/risk（risk_weights）
     max_net:                  # 权重之和的绝对值上限；取值范围：0 到 max_gross；读取文件：oxs/risk（risk_weights）
-    max_weight:               # 单只股票权重绝对值上限；取值范围：> 0 且不超过 max_gross；读取文件：oxs/risk（risk_weights）
-    max_turnover:             # 每次调仓单边成交额 / capital 上限；取值范围：> 0，全部换仓时约为 2 × max_gross；读取文件：oxs/risk（risk_orders）
-    max_order_notional:       # 单笔订单金额上限（美元）；取值范围：> min_order_notional 且不超过 capital；读取文件：oxs/risk（risk_orders）
-    max_orders:               # 每次调仓订单数上限；取值范围：正整数，一般不少于会持有的股票数；读取文件：oxs/risk（risk_orders）
-    min_order_notional:       # 小于这个金额（美元）的调整直接跳过；取值范围：≥ 0 且小于 max_order_notional；读取文件：oxs/execution（execution_plan_orders）
+    max_weight:               # 单个品种权重（名义金额 / capital）绝对值上限；取值范围：> 0 且不超过 max_gross；读取文件：oxs/risk（risk_weights）
+    max_turnover:             # 每次调仓单边成交名义金额 / capital 上限；取值范围：> 0，全部换仓时约为 2 × max_gross；读取文件：oxs/risk（risk_orders）
+    max_order_notional:       # 单笔订单名义金额上限（美元）；取值范围：> min_order_notional 且不超过 capital；读取文件：oxs/risk（risk_orders）
+    max_orders:               # 每次调仓订单数上限；取值范围：正整数，一般不少于会持有品种数的 2 倍（换月要先平后开）；读取文件：oxs/risk（risk_orders）
+    min_order_notional:       # 小于这个名义金额（美元）的调整直接跳过；取值范围：≥ 0 且小于 max_order_notional；读取文件：oxs/execution（execution_plan_orders）
+    max_margin:               # 下单后账户初始保证金 / capital 上限，由 IBKR what-if 订单估算（不会真的下单）；取值范围：> 0；读取文件：oxs/risk（risk_margin）
     allow_shorts:             # 是否允许做空；取值范围：true / false；读取文件：oxs/risk（risk_weights）、oxs/execution（execution_remove_invalid_assets）

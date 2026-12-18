@@ -5,15 +5,16 @@ unify.py - Unify raw data into the standard format.
 # %%
 # Imports
 from pathlib import Path
+
 import exchange_calendars as xcals
-from exchange_calendars.errors import NoSessionsError
 import pandas as pd
+from exchange_calendars.errors import NoSessionsError
 
 # %%
-# Standard fields of each asset class
+# Standard fields of each gold table (data dictionary: DailyBar)
 STANDARD_FIELDS = {
-    "EQ": ["instrument_id", "timestamp", "open", "high", "low", "close",
-           "close_raw", "close_adj", "volume"],
+    "daily_bar": ["instrument_id", "timestamp", "provider", "open", "high", "low", "close",
+                  "close_raw", "close_adj", "volume"],
 }
 
 # %%
@@ -30,7 +31,7 @@ def rename_fields(raw, provider, dataset):
         Raw data of one dataset from one data provider. Index = row number,
         Columns = source field names.
     provider : str
-        Data provider of `raw`, e.g. 'sharadar' (case-insensitive).
+        Data provider of `raw`, e.g. 'ibkr' (case-insensitive).
     dataset : str
         Dataset name of `raw`.
 
@@ -42,10 +43,10 @@ def rename_fields(raw, provider, dataset):
 
     Examples
     --------
-    >>> raw = pd.DataFrame({"ticker": ["AAPL"], "date": ["2024-01-02"],
-    ...                     "closeadj": [184.0], "closeunadj": [185.6]})
-    >>> rename_fields(raw, "Sharadar", "SEP").columns.tolist()
-    ['ticker', 'timestamp', 'close_adj', 'close_raw']
+    >>> raw = pd.DataFrame({"conId": ["515416632"], "date": ["2026-12-11"],
+    ...                     "close": [6012.25], "barCount": [1]})
+    >>> rename_fields(raw, "IBKR", "ADJUSTED_LAST").columns.tolist()
+    ['instrument_id', 'timestamp', 'close_adj', 'barCount']
     """
 
     # Look up the standard names of this dataset's fields in the provider's
@@ -61,9 +62,11 @@ def rename_fields(raw, provider, dataset):
 
 # %%
 # Close timestamps of dates
-def map_date_timestamps(dates, calendar):
+def map_date_timestamps(dates, calendar, strict=True):
     """
-    Map dates to UTC close timestamps.
+    Map dates to UTC close timestamps. Futures can trade on days the exchange
+    calendar has no session; with strict=False such a date gets the
+    calendar's most common close time on that date.
 
     Parameters
     ----------
@@ -71,6 +74,8 @@ def map_date_timestamps(dates, calendar):
         Date per row.
     calendar : str
         Exchange calendar code in exchange_calendars.
+    strict : bool
+        True to raise on a date that is not a session.
 
     Returns
     -------
@@ -100,6 +105,11 @@ def map_date_timestamps(dates, calendar):
     Traceback (most recent call last):
     ...
     ValueError: dates not XNYS sessions: ['2024-01-06', '2024-01-07']
+    >>> map_date_timestamps(pd.Series(pd.to_datetime(["2024-01-05", "2024-01-06"])),
+    ...                     "CMES", strict=False)
+    0   2024-01-05 22:00:00+00:00
+    1   2024-01-06 22:00:00+00:00
+    dtype: datetime64[ns, UTC]
     """
 
     # Get close timestamps of all sessions from the first date to one day after
@@ -115,8 +125,15 @@ def map_date_timestamps(dates, calendar):
     except NoSessionsError:
         timestamps = pd.Series(pd.NaT, index=dates.index, dtype="datetime64[ns, UTC]")
 
-    # Check every date is a session
+    # Check every date is a session, or give non-sessions the usual close time
     missing = timestamps.isna() & dates.notna()
+    if missing.any() and not strict:
+        cal = xcals.get_calendar(calendar)
+        usual = cal.closes.dt.tz_convert(cal.tz).dt.time.mode()[0]
+        local = (dates[missing].dt.normalize() + pd.Timedelta(hours=usual.hour, minutes=usual.minute))
+        timestamps = timestamps.copy()
+        timestamps[missing] = local.dt.tz_localize(cal.tz).dt.tz_convert("UTC")
+        return timestamps
     if missing.any():
         raise ValueError(f"dates not {calendar} sessions: {dates[missing].dt.strftime('%Y-%m-%d').unique().tolist()}")
 

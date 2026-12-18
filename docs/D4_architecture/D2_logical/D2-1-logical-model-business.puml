@@ -23,21 +23,23 @@ end title
 
 package "REF 参考数据" $C_REF {
   entity "Instrument 证券" as Instrument {
-    * instrument_id : string <<PK>>（composite FIGI）
+    * instrument_id : string <<PK>>（IBKR conId）
     --
-    * permaticker : int <<UK>>（供应商永久 ID）
+    * sec_type : string（FUT …）
+    * symbol / local_symbol / trading_class : string
     * name : string
-    * asset_class : string（EQ / ETF …）
-    exchange : string
-    listed_date / delisted_date : date
+    * exchange / currency : string
+    * multiplier / min_tick : float
+    * contract_month : string（YYYYMM）
+    * last_trade_date : date
   }
   entity "InstrumentIdentifier 代码有效期" as InstrumentIdentifier {
-    * id_type : string <<PK>>（ticker）
+    * id_type : string <<PK>>（local_symbol）
     * id_value : string <<PK>>
     * valid_from : date <<PK>>
     --
     * instrument_id : string <<FK>>
-    valid_to : date（空 = 现在还有效）
+    valid_to : date（最后交易日）
     * known_from : datetime
   }
 }
@@ -49,30 +51,11 @@ package "MKT 市场数据（事实，带两个时间）" $C_MKT {
     * known_from : datetime <<PK>>
     --
     known_to : datetime
-    open / high / low / close : float
-    close_raw / close_adj : float
-    volume : float
-    * provider / dataset : string（→ D2.2 ProviderDataset）
-  }
-  entity "Fundamental 财报" as Fundamental {
-    * instrument_id : string <<PK,FK>>
-    * dimension : string <<PK>>（ARQ / ART …）
-    * report_period : date <<PK>>（事件时间）
-    * known_from : datetime <<PK>>
-    --
-    known_to : datetime
-    指标列：FieldMap 定义的标准字段（具体列：未定义）
-    * provider / dataset : string
-  }
-  entity "CorporateAction 公司行动" as CorporateAction {
-    * instrument_id : string <<PK,FK>>
-    * effective_date : date <<PK>>（事件时间；可以在未来）
-    * action : string <<PK>>（行动类型代码）
-    * known_from : datetime <<PK>>
-    --
-    known_to : datetime
-    value : float（比例或金额）
-    contra_instrument_id : string <<FK>>
+    open / high / low / close : float（TRADES）
+    close_raw : float（TRADES）
+    close_adj : float（ADJUSTED_LAST）
+    volume : float（TRADES）
+    * provider : string（→ D2.2 Provider）
   }
 }
 
@@ -85,7 +68,7 @@ package "STR 策略与调仓" $C_STR {
     * data.field : string
     params / split / paper : object
   }
-  entity "UniverseMembership 股票池成员" as UniverseMembership {
+  entity "UniverseMembership 品种池成员" as UniverseMembership {
     * strategy : string <<PK,FK>>
     * instrument_id : string <<PK,FK>>
     * valid_from : date <<PK>>
@@ -149,10 +132,8 @@ package "EXE 执行与账户" $C_EXE {
 
 Instrument ||--|{ InstrumentIdentifier : 代码历史
 Instrument ||--o{ DailyBar : 日线
-Instrument ||--o{ Fundamental : 财报
-Instrument ||--o{ CorporateAction : 公司行动
 Instrument ||--o{ UniverseMembership : 属于哪些策略
-Strategy ||--o{ UniverseMembership : 股票池
+Strategy ||--o{ UniverseMembership : 品种池
 Strategy ||--o{ Run : 每次调仓一条
 Run ||--o{ TargetWeight : 目标权重
 Instrument ||--o{ TargetWeight
@@ -161,17 +142,16 @@ Instrument ||--o{ Order
 Order ||--o{ Fill : 一笔订单多笔成交
 Strategy ||--o{ EquitySnapshot : 每个交易日的净值
 
-InstrumentIdentifier -[hidden]-> Fundamental
-CorporateAction -[hidden]-> Run
+InstrumentIdentifier -[hidden]-> DailyBar
 DailyBar -[hidden]-> Strategy
 
 legend top left
   <b>两个时间</b>　事件时间 = 值描述的时刻；known_from / known_to = 系统知道这个值的区间（UTC）
   供应商改历史时不覆盖：给旧版本写 known_to，再加一个新版本
   按时点 t 取数：known_from ≤ t 且（known_to 为空 或 t < known_to）
-  <b>instrument_id</b> = composite FIGI，所有事实都用它，不用 ticker（ticker 会改名、会复用）
+  <b>instrument_id</b> = IBKR conId，所有事实都用它，不用合约代码（期货合约代码约十年重复一次）
   <b>读完应知道</b>：每个实体的主键；Instrument 是所有事实的外键；
-  MKT 的三个事实和 EquitySnapshot 带 known_from，回测可以按时点取数，不会用到事后修订的值
+  DailyBar 和 EquitySnapshot 带 known_from，回测可以按时点取数，不会用到事后修订的值
 endlegend
 
 @enduml

@@ -30,11 +30,14 @@ STYLE = re.compile(r"^\s*\.(\S+) \{\n(.*?)^\s*\}", re.M | re.S)
 # Key table phases in execution order: (first step, heading); lettered arrows go under OTHER_PHASE
 PHASES = [
     ("①", "研究、策略移植与上线（①–⑥，人工）"),
-    ("⑦", "rebalance 调仓请求（⑦–㉔，EventBridge 按调仓频率定时触发）"),
+    ("⑦", "rebalance 调仓请求（⑦–⑬、⑯–㉔，EventBridge 按调仓频率定时触发）"),
     ("㉕", "performance 表现评估请求（㉕–㉘，每个交易日收盘后）"),
     ("Ⅰ", "数据更新（Ⅰ–Ⅴ，每个数据供应商：oxs-live 调仓前增量，oxs-data-update 每日休市后全量对账）"),
     ("Ⅵ", "任务开始、股票池、任务结束、本机取数（Ⅵ–Ⅸ）"),
 ]
+# The backtest is a command of its own, not part of rebalance: its steps get their own heading after ㉘
+BACKTEST_STEPS = "⑭⑮"
+BACKTEST_PHASE = "backtest 回测请求（⑭–⑮，独立命令，仅 IBKR paper 账户阶段，Quant Developer 手动触发）"
 OTHER_PHASE = "其他（无编号）"
 PHASE_BG = "#EEEEEE"
 # Boundary titles in container and component views: Oxford Street, and each container with its code path
@@ -100,6 +103,8 @@ def phase_of(key: str) -> str:
     """'⑭' -> rebalance heading, '㉓.1' -> performance heading, 'A' -> OTHER_PHASE."""
     if key[0] not in STEPS:
         return OTHER_PHASE
+    if key[0] in BACKTEST_STEPS:
+        return BACKTEST_PHASE
     heading = PHASES[0][1]
     for first, text in PHASES:
         if STEPS.index(key[0]) >= STEPS.index(first):
@@ -340,8 +345,10 @@ def compact(puml: str) -> str:
         else:
             lines.append(f"{src} {number} {arrow} {dst} <<{style}>>")
 
-    def order(key: str) -> tuple[int, int, str]:
-        """㉓ < ㉓.1 < ㉓.2 < ㉔; lettered arrows (A, B, ...) last."""
+    def order(key: str) -> tuple[float, int, str]:
+        """㉓ < ㉓.1 < ㉓.2 < ㉔; the backtest steps ⑭, ⑮ after ㉚; lettered arrows (A, B, ...) last."""
+        if key[0] in BACKTEST_STEPS:
+            return (STEPS.index("㉚") + 0.1 * (1 + BACKTEST_STEPS.index(key[0])), int(key[2:] or 0), "")
         if key[0] in STEPS:
             return (STEPS.index(key[0]), int(key[2:] or 0), "")
         return (len(STEPS), 0, key)

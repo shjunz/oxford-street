@@ -1,0 +1,5 @@
+provider,dataset,title,request,primary_key,date_filter,asset_class,category,frequency
+ibkr,CONTRACT_DETAILS,合约信息，含已到期合约,"reqContractDetails(Future(symbol, exchange, includeExpired=True))",conId,,FUT,reference,
+ibkr,TRADES,成交价日线,"reqHistoricalData(whatToShow=""TRADES"", barSizeSetting=""1 day"")","conId,date",date,FUT,bar,daily
+ibkr,ADJUSTED_LAST,复权价日线,"reqHistoricalData(whatToShow=""ADJUSTED_LAST"", barSizeSetting=""1 day"")","conId,date",date,FUT,bar,daily
+ibkr,CONTFUT,连续合约日线，回测用,"reqHistoricalData(ContFuture(symbol, exchange), whatToShow=""TRADES"", barSizeSetting=""1 day"")","symbol,exchange,date",date,FUT,bar,daily
