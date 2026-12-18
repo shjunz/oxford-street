@@ -29,7 +29,7 @@
     },
     "provider": {
       "type": "string",
-      "description": "共享下载任务写，例如 sharadar；策略任务不写"
+      "description": "共享下载任务写，例如 ibkr；策略任务不写"
     },
     "command": {
       "type": "string",

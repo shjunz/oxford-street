@@ -1,0 +1,5 @@
+provider,code_set,code,title
+ibkr,secType,FUT,Future
+ibkr,secType,CONTFUT,Continuous future
+ibkr,whatToShow,TRADES,Trade prices
+ibkr,whatToShow,ADJUSTED_LAST,Adjusted last prices

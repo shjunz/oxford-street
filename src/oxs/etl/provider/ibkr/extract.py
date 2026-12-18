@@ -1,0 +1,385 @@
+'''
+extract.py - Download IBKR futures contract details and daily bars into the
+bronze layer (step Ⅰ), and read them back.
+
+Each download is one CSV under providers/ibkr/bronze/{dataset}/ with a
+DownloadRecord .json of the same name. Only data an account gets without
+market data subscriptions is downloaded (measured in
+docs/D4_architecture/provider/IBKR/). The datasets are the rows of
+metadata/datasets.csv:
+    CONTRACT_DETAILS  every contract of one product, expired ones included
+    TRADES            daily trade bars of one dated contract
+    ADJUSTED_LAST     daily adjusted closes of one live dated contract
+    CONTFUT           daily bars of one product's continuous future
+'''
+
+# %%
+# Imports
+import json
+import math
+from datetime import date, datetime, timezone
+
+import pandas as pd
+
+from oxs.etl.paths import PROVIDERS_DIR, bronze_path
+
+# %%
+# Constants
+
+# This provider
+PROVIDER = "ibkr"
+
+# Contract attributes kept from each ContractDetails.contract, then attributes of
+# the ContractDetails itself
+CONTRACT_FIELDS = ["conId", "secType", "symbol", "localSymbol", "tradingClass", "exchange",
+                   "currency", "multiplier", "lastTradeDateOrContractMonth"]
+DETAIL_FIELDS = ["longName", "minTick", "contractMonth"]
+
+# Bar attributes kept from each BarData
+BAR_FIELDS = ["date", "open", "high", "low", "close", "volume"]
+
+# Seconds to wait for one historical data request
+REQUEST_TIMEOUT = 60
+
+# %%
+# Bronze Files
+
+# Bronze file and its DownloadRecord write
+def _write(rows, dataset, filters, download_date):
+    """
+    Write one download as CSV and its DownloadRecord .json, each through a
+    .part file.
+
+    Parameters
+    ----------
+    rows : pd.DataFrame
+        Downloaded rows.
+    dataset : str
+        Dataset name.
+    filters : dict
+        Download filters, dates as ISO strings.
+    download_date : datetime.date
+        Download date in the file name.
+
+    Returns
+    -------
+    path : Path
+        The CSV file.
+    """
+
+    path = bronze_path(PROVIDER, dataset, download_date, filters)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(path.name + ".part")
+    rows.to_csv(tmp, index=False)
+    tmp.replace(path)
+
+    # DownloadRecord: what was asked for and when it was downloaded
+    record = {"provider": PROVIDER, "table": dataset, "filters": filters, "columns": None,
+              "downloaded_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+    record_path = path.with_suffix(".json")
+    tmp = record_path.with_name(record_path.name + ".part")
+    tmp.write_text(json.dumps(record, indent=2))
+    tmp.replace(record_path)
+
+    return path
+
+# Bronze file read
+def read_bronze(path):
+    """
+    One bronze CSV and the time it was downloaded.
+
+    Parameters
+    ----------
+    path : Path
+        Bronze CSV file.
+
+    Returns
+    -------
+    rows : pd.DataFrame
+        The downloaded rows, IBKR field names.
+    downloaded_at : pd.Timestamp
+        UTC download time from the DownloadRecord.
+    """
+
+    rows = pd.read_csv(path, dtype={"conId": "string", "lastTradeDateOrContractMonth": "string",
+                                    "contractMonth": "string"})
+    record = json.loads(path.with_suffix(".json").read_text())
+
+    return rows, pd.Timestamp(record["downloaded_at"])
+
+# Download records of one dataset
+def download_records(dataset):
+    """
+    DownloadRecords of one dataset, oldest download first.
+
+    Parameters
+    ----------
+    dataset : str
+        Dataset name.
+
+    Returns
+    -------
+    records : list of dict
+        Each record with "path", the CSV file next to it.
+    """
+
+    folder = PROVIDERS_DIR / PROVIDER / "bronze" / dataset
+    records = []
+    for json_path in sorted(folder.glob("*.json")):
+        record = json.loads(json_path.read_text())
+        record["path"] = json_path.with_suffix(".csv")
+        records.append(record)
+
+    return records
+
+# Last download of one contract or product
+def last_download(dataset, **identity):
+    """
+    Date of the latest download of a dataset whose filters match `identity`
+    (step ⑨ reads this to know what is missing).
+
+    Parameters
+    ----------
+    dataset : str
+        Dataset name.
+    **identity
+        Filter values that pick the contract or product, e.g. conId="515416632"
+        or symbol="ES", exchange="CME".
+
+    Returns
+    -------
+    last : datetime.date or None
+        UTC date of the latest matching download; None if never downloaded.
+    """
+
+    dates = [pd.Timestamp(r["downloaded_at"]).date() for r in download_records(dataset)
+             if all(str(r["filters"].get(k)) == str(v) for k, v in identity.items())]
+
+    return max(dates) if dates else None
+
+# Earliest date asked for of one contract or product
+def first_download(dataset, **identity):
+    """
+    Earliest start date (filters date.gte) among the downloads of a dataset
+    whose filters match `identity`: bronze holds nothing before it, so an
+    earlier start must be downloaded again from there.
+
+    Parameters
+    ----------
+    dataset : str
+        Dataset name.
+    **identity
+        Filter values that pick the contract or product, e.g. conId="515416632"
+        or symbol="ES", exchange="CME".
+
+    Returns
+    -------
+    first : datetime.date or None
+        Earliest date.gte of the matching downloads; None if never downloaded
+        or no download recorded a start.
+    """
+
+    starts = [date.fromisoformat(r["filters"]["date"]["gte"]) for r in download_records(dataset)
+              if all(str(r["filters"].get(k)) == str(v) for k, v in identity.items())
+              and isinstance(r["filters"].get("date"), dict) and "gte" in r["filters"]["date"]]
+
+    return min(starts) if starts else None
+
+# %%
+# Downloads
+
+# Duration text of a historical data request
+def _duration(start, end):
+    """
+    IBKR durationStr covering start to end: days up to a year, whole years
+    beyond.
+
+    Parameters
+    ----------
+    start, end : datetime.date
+        First and last date asked for.
+
+    Returns
+    -------
+    duration : str
+        e.g. '30 D' or '3 Y'.
+
+    Examples
+    --------
+    >>> _duration(date(2026, 12, 1), date(2026, 12, 11)), _duration(date(2024, 1, 1), date(2026, 12, 11))
+    ('11 D', '3 Y')
+    """
+
+    days = (end - start).days + 1
+
+    return f"{days} D" if days <= 365 else f"{math.ceil(days / 365)} Y"
+
+# Daily bars of one contract
+def _bars(ib, contract, what, start, end_date=None):
+    """
+    Daily bars of one contract from `start`, as a table.
+
+    Parameters
+    ----------
+    ib : ib_async.IB
+        Connected client.
+    contract : ib_async.Contract
+        Contract asked for.
+    what : str
+        whatToShow: 'TRADES' or 'ADJUSTED_LAST'.
+    start : datetime.date
+        First date wanted; earlier rows IBKR returns are dropped.
+    end_date : datetime.date
+        Last date asked for. None for now (required for ADJUSTED_LAST and
+        continuous futures). Bars include trading outside regular hours.
+
+    Returns
+    -------
+    bars : pd.DataFrame
+        Index = row number, Columns = BAR_FIELDS, date as YYYY-MM-DD.
+    """
+
+    end = "" if end_date is None else f"{end_date:%Y%m%d} 23:59:59"
+    bars = ib.reqHistoricalData(contract, endDateTime=end,
+                                durationStr=_duration(start, end_date or date.today()),
+                                barSizeSetting="1 day", whatToShow=what, useRTH=False,
+                                formatDate=1, timeout=REQUEST_TIMEOUT)
+    rows = pd.DataFrame([{f: getattr(b, f) for f in BAR_FIELDS} for b in bars], columns=BAR_FIELDS)
+    rows["date"] = pd.to_datetime(rows["date"]).dt.strftime("%Y-%m-%d")
+
+    return rows.loc[rows["date"] >= start.isoformat()].reset_index(drop=True)
+
+# Contract details of one product
+def download_contracts(ib, symbol, exchange, download_date=None):
+    """
+    Download every contract of one futures product, expired ones included
+    (IBKR keeps them for about 2 years after expiry).
+
+    Parameters
+    ----------
+    ib : ib_async.IB
+        Connected client.
+    symbol : str
+        Product symbol, e.g. 'ES'.
+    exchange : str
+        IBKR exchange code, e.g. 'CME'.
+    download_date : datetime.date
+        Download date in the file name. Today if None.
+
+    Returns
+    -------
+    path : Path
+        Bronze CSV of CONTRACT_DETAILS. Columns = CONTRACT_FIELDS,
+        DETAIL_FIELDS; lastTradeDateOrContractMonth as YYYYMMDD.
+
+    Raises
+    ------
+    ValueError
+        If IBKR returns no contract.
+    """
+
+    from ib_async import Future
+
+    details = ib.reqContractDetails(Future(symbol=symbol, exchange=exchange, includeExpired=True))
+    if not details:
+        raise ValueError(f"IBKR has no futures contract {symbol} on {exchange}")
+
+    # One row per contract; the last trade date may carry a time, which is dropped
+    rows = pd.DataFrame([{**{f: getattr(d.contract, f) for f in CONTRACT_FIELDS},
+                          **{f: getattr(d, f) for f in DETAIL_FIELDS}} for d in details])
+    rows["lastTradeDateOrContractMonth"] = rows["lastTradeDateOrContractMonth"].str[:8]
+    rows = rows.sort_values("lastTradeDateOrContractMonth", ignore_index=True)
+
+    return _write(rows, "CONTRACT_DETAILS", {"exchange": exchange, "symbol": symbol},
+                  download_date or date.today())
+
+# Daily bars of one dated contract
+def download_contract_bars(ib, dataset, contract_row, start, download_date=None):
+    """
+    Download daily bars of one dated contract from `start` to its last trade
+    date or today, whichever is earlier.
+
+    Parameters
+    ----------
+    ib : ib_async.IB
+        Connected client.
+    dataset : str
+        'TRADES' or 'ADJUSTED_LAST' (only for contracts not yet expired).
+    contract_row : pd.Series
+        The contract's CONTRACT_DETAILS row (IBKR field names); an expired
+        contract is only found with all its fields.
+    start : datetime.date
+        First date wanted.
+    download_date : datetime.date
+        Download date in the file name. Today if None.
+
+    Returns
+    -------
+    path : Path or None
+        Bronze CSV. Columns = conId, BAR_FIELDS. None if IBKR returned no
+        bar (nothing is written).
+    """
+
+    from ib_async import Future
+
+    today = download_date or date.today()
+    c = contract_row
+    last_trade_date = pd.Timestamp(c["lastTradeDateOrContractMonth"]).date()
+    contract = Future(conId=int(c["conId"]), symbol=c["symbol"], exchange=c["exchange"],
+                      currency=c["currency"], localSymbol=c["localSymbol"],
+                      tradingClass=c["tradingClass"], multiplier=str(c["multiplier"]),
+                      lastTradeDateOrContractMonth=c["lastTradeDateOrContractMonth"],
+                      includeExpired=last_trade_date < today)
+    end_date = None if dataset == "ADJUSTED_LAST" else min(last_trade_date, today)
+    rows = _bars(ib, contract, dataset, start, end_date)
+    if rows.empty:
+        return None
+    rows.insert(0, "conId", str(c["conId"]))
+    filters = {"conId": str(c["conId"]), "date": {"gte": start.isoformat()}}
+
+    return _write(rows, dataset, filters, today)
+
+# Daily bars of one continuous future
+def download_contfut_bars(ib, symbol, exchange, start, download_date=None):
+    """
+    Download daily bars of one product's continuous future from `start` to
+    today.
+
+    Parameters
+    ----------
+    ib : ib_async.IB
+        Connected client.
+    symbol : str
+        Product symbol.
+    exchange : str
+        IBKR exchange code.
+    start : datetime.date
+        First date wanted.
+    download_date : datetime.date
+        Download date in the file name. Today if None.
+
+    Returns
+    -------
+    path : Path or None
+        Bronze CSV of CONTFUT. Columns = symbol, exchange, BAR_FIELDS. None
+        if IBKR returned no bar (nothing is written).
+
+    Raises
+    ------
+    ValueError
+        If IBKR has no continuous future of the product.
+    """
+
+    from ib_async import ContFuture
+
+    qualified = ib.qualifyContracts(ContFuture(symbol=symbol, exchange=exchange))
+    if not qualified:
+        raise ValueError(f"IBKR has no continuous future {symbol} on {exchange}")
+    rows = _bars(ib, qualified[0], "TRADES", start)
+    if rows.empty:
+        return None
+    rows.insert(0, "exchange", exchange)
+    rows.insert(0, "symbol", symbol)
+    filters = {"date": {"gte": start.isoformat()}, "exchange": exchange, "symbol": symbol}
+
+    return _write(rows, "CONTFUT", filters, download_date or date.today())

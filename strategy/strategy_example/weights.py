@@ -1,6 +1,6 @@
 '''
 weights.py - strategy_example target weights: equal weight on the top_n
-stocks by 12-1 momentum, long only.
+products (continuous futures) by lookback-skip momentum, long only.
 '''
 
 # %%
@@ -9,30 +9,35 @@ stocks by 12-1 momentum, long only.
 # Target weights of every session
 def compute(data, params):
     """
-    Target weights of every session: equal weight on the top_n stocks by
+    Target weights of every session: equal weight on the top_n products by
     momentum from t-lookback to t-skip.
 
     Parameters
     ----------
     data : pd.DataFrame
-        Prices from data.fetch. Index = session dates, Columns = symbols.
+        Daily bars from data.fetch. Index = session dates, Columns = (field,
+        member); data["close"] has one column per universe member
+        (CONTFUT:{symbol}:{exchange}).
     params : dict
         config.yaml params: lookback, skip, top_n, gross.
 
     Returns
     -------
     weights : pd.DataFrame
-        Target fraction of capital, same index and columns as `data`. Row t
+        Target fraction of capital, same index as `data`, Columns =
+        universe members. Row t
         uses data up to session t only.
     """
 
-    # 1. Signal: Calculate 12-1 momentum signal
-    signal = data.shift(params["skip"]) / data.shift(params["lookback"]) - 1
+    close = data["close"]
 
-    # 2. Eligible: keep the signal only where the stock has a price at t
-    eligible_signal = signal.where(data.notna())
+    # 1. Signal: momentum from t-lookback to t-skip
+    signal = close.shift(params["skip"]) / close.shift(params["lookback"]) - 1
 
-    # 3. Select: True for the top_n stocks by eligible_signal each session
+    # 2. Eligible: keep the signal only where the product has a price at t
+    eligible_signal = signal.where(close.notna())
+
+    # 3. Select: True for the top_n products by eligible_signal each session
     selected_asset = eligible_signal.rank(axis=1, ascending=False, method="first") <= params["top_n"]
 
     # 4. Weights: equal weight on selected_asset, gross in total, 0 for the rest

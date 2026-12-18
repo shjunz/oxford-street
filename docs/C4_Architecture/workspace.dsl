@@ -63,7 +63,7 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
             group "/src/oxs" {
             strategy = container "策略包" "每个策略一个文件夹\n1：策略配置\n2：原始数据ETL配置\n3：策略数据读取配置\n4：每日权重计算" "Python package" {
                 config = component "策略配置" "资产集、调仓频率、回看长度、样本划分、参数、风控上限" "YAML"
-                dataPy = component "数据获取" "调用数据ETL 补齐缺失数据，再从公有 gold 读本策略股票池的价格表（按 data_as_of 过滤，不落盘）" "Python"
+                dataPy = component "数据获取" "调用数据ETL 补齐缺失数据，再从公有 gold 读本策略品种池的价格表（按 data_as_of 过滤，不落盘）" "Python"
                 weightsPy = component "权重计算" "用价格表和策略参数算每个交易日的目标权重" "Python"
             }
 
@@ -105,7 +105,7 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
             }
 
             research = container "策略研究" "研究阶段用的函数，实盘不调用" "Python library" "Library" {
-                factorOps = component "因子算子" "构造因子用的时间序列和截面算子：滞后、滚动最小 / 最大 / 均值、滚动相关、条件选择等，输入输出都是 日期 × 股票 的宽表" "Python, numba"
+                factorOps = component "因子算子" "构造因子用的时间序列和截面算子：滞后、滚动最小 / 最大 / 均值、滚动相关、条件选择等，输入输出都是 日期 × 品种 的宽表" "Python, numba"
                 sampleReturns = component "样本收益" "从收盘价算前向收益和按目标波动率调整后的收益，作为评价因子的标签" "Python"
                 factorEval = component "因子评价" "Rank IC、分组收益、Fama-MacBeth、IC 衰减、换手、尾部风险" "Python"
                 factorCombo = component "因子组合" "多个因子组合成一个信号" "Python"
@@ -211,7 +211,7 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
         sharedData -> download "⑨ 已有数据、下载记录 >> 看下载记录，识别出本次交易策略缺失的数据｜读回下载记录" "" "Step09"
         layout -> dataPy "公有 gold 的文件位置 >> 找到要读的文件"
         download -> sharedData "⑪ 原始数据（bronze）、清洗数据（gold） >> 存进共享数据，供策略读取｜原始数据写进 providers/{provider}/bronze/，附下载记录" "" "Step11"
-        sharedData -> dataPy "⑫ 策略数据（价格表） >> 策略包算每日权重的输入｜直接读公有 gold，按股票池和 data_as_of 过滤，不落盘" "" "Step12"
+        sharedData -> dataPy "⑫ 策略数据（价格表） >> 策略包算每日权重的输入｜直接读公有 gold，按品种池和 data_as_of 过滤，不落盘" "" "Step12"
         dataPy -> weightsPy "价格表 >> 算每日权重"
         weightsPy -> runner "⑬ 每日权重 >> 交给实盘交易，用来回测和调仓" "" "Step13"
 
@@ -285,7 +285,7 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
         download -> sharedData "Ⅰ 原始数据（bronze）、下载记录 >> 采集：按表增量下载，原样保存｜写进 providers/{provider}/bronze/，附下载记录" "" "StepR1,DataPlatform"
         clean -> sharedData "Ⅱ 证券代码表（ticker 列表） >> 建证券主表｜证券代码表 → gold/instrument、gold/instrument_identifier / Ⅳ 公有 gold >> 按主键合并，值变了加新版本｜只重写有变化的年分区" "" "StepR4,DataPlatform"
         # C3: strategy package
-        config -> dataPy "Ⅶ 股票池有效期 >> 按日期选出当时的股票池｜universe 每个成员带 valid_from / valid_to，按日期换成 instrument_id" "" "StepR7"
+        config -> dataPy "Ⅶ 品种池有效期 >> 按日期选出当时的品种池｜universe 每个成员带 valid_from / valid_to，按日期换成 instrument_id" "" "StepR7"
 
         # ------------------------------------------------- previous-round order check ⑯ / ㉖ (added 2026-12-08)
         # Rebalance runs it after the backtest, performance at its start; same component, same ledger

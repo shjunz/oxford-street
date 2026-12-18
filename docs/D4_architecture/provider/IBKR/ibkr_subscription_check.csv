@@ -1,0 +1,9 @@
+symbol,exchange,realtime_quote,contfut_bars,contfut_first
+ES,CME,no: 2186 Warning: Requested real-time market data requires additional subscription for AP,1404,20210607
+ZN,CBOT,no: no quote (market closed?),695,20240320
+CL,NYMEX,no: no quote (market closed?),2253,20180124
+GC,COMEX,no: no quote (market closed?),2014,20190102
+VIX,CFE,no: no quote (market closed?),685,20240325
+KC,NYBOT,no: no quote (market closed?),1241,20220104
+DAX,EUREX,no: no quote (market closed?),1119,20220725
+HSI,HKFE,no: no quote (market closed?),1652,20190502

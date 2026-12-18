@@ -1,6 +1,6 @@
 # 数据字典 实体数据字典
 
-这里给出 D2.1（业务实体）和 D2.2（数据目录与运行元数据）里每个实体的字段定义，并展开图里没有单独画框的文件内部结构：DD 里的 DataDictionary / DictionaryDataset / ProviderField / ProviderCode，Run 里的 TargetWeight / OrderIntent / Submission。分四块：P 数据供应商层、A gold 文件、B 策略文件与运行记录、D 业务实体。数据之间的转换见 [D4.1 数据集血缘](D4-1-dataset-lineage.svg)，实体之间的关系见 [D2.1 业务实体](D2-1-logical-model-business.svg)、[D2.2 数据目录与运行元数据](D2-2-logical-model-metadata.svg)，存在哪、怎么分区见 [D3.1 存储布局](../D3_physical/D3-1-storage-layout.svg)，JSON 文件的机器可读定义见 [schemas/](../D3_physical/schemas/)。
+这里给出 D1 和 D2 里每个实体的字段定义，分块和顺序跟 [D1 领域模型](../D1_domain/D1-domain-model.svg)、[D2.1 业务实体](D2-1-logical-model-business.svg)、[D2.2 数据目录与运行元数据](D2-2-logical-model-metadata.svg) 一致：REF、MKT、STR、EXE 是 D2.1，CAT 是 D2.2。图里没有单独画框的文件内部结构也写在这里，放在所属实体后面：ProviderField / ProviderCode、OrderIntent / Submission、gold 文件（通用）、S3 对象元数据。数据之间的转换见 [D4.1 数据集血缘](../D4_lineage/D4-1-dataset-lineage.svg)，存在哪、怎么分区见 [D3.1 存储布局](../D3_physical/D3-1-storage-layout.svg)，JSON 文件的机器可读定义见 [schemas/](../D3_physical/schemas/)。
 
 **读法**
 
@@ -8,7 +8,8 @@
 - **必填**：✓ = 必须有；空 = 可以没有或为 null
 - **类型**：`date` = `YYYY-MM-DD`；`datetime` = ISO 8601 带时区偏移；`timestamp UTC` = Parquet 里的 UTC 时间戳
 - **粒度**：一行（或一个文件）代表什么
-- **时间语义**：事件时间 = 值描述的时刻；知道时间 = 从什么时候起能知道这个值（D2.1 里的 `known_from` / `known_to`）。写"覆盖"的实体只留最新值，不能按时点回看
+- **时间语义**：事件时间 = 值描述的时刻；知道时间 = 从什么时候起能知道这个值。写"覆盖"的实体只留最新值，不能按时点回看
+- **两个时间**：带 `known_from` / `known_to` 的实体（InstrumentIdentifier、DailyBar、EquitySnapshot）不覆盖旧值。`known_from` 是从什么时候起能知道这个值，`known_to` 是它被新版本取代的时间（空 = 当前版本），两列都是 UTC datetime。合并新数据时，主键相同、值没变的行不动；值变了就给旧行写 `known_to`，再加一行新版本。在时刻 `t` 按时点取数 = `known_from ≤ t` 且（`known_to` 为空或 `t < known_to`）。各实体的 `known_from` 取值写在它自己的字段表里
 
 ## 目录
 
@@ -16,230 +17,108 @@
 
 | 实体 | 粒度 | 时间语义 |
 |---|---|---|
-| **P 数据供应商层** | | |
-| [Provider 数据供应商](#provider) | 一个供应商 | 无；变更看 git 历史 |
-| [DataDictionary 数据字典快照](#datadictionary) | 供应商 × 版本 | `as_of` = 供应商导出日期；旧版保留 |
-| [ProviderDataset 数据表](#providerdataset) | 供应商 × 表 | 以最新一版 DD 为准，覆盖 |
-| [ProviderField / ProviderCode 字段与代码表](#providerfield) | 表 × 字段；代码表 × 代码 | 以最新一版 DD 为准，覆盖 |
-| [FieldMap 字段映射](#fieldmap) | 表 × 供应商字段 | 无；变更看 git 历史 |
-| [DataFile 原始下载文件（bronze）](#bronze) | 一次下载 | `download_date` = 知道时间；只增不改 |
-| [DownloadRecord 下载记录](#downloadrecord) | 一个下载文件 | `downloaded_at` = 这批行的知道时间 |
-| **A gold 文件** | | |
-| [gold 文件（通用）](#goldfile) | 表 × 年分区 | 见各实体 |
-| [CleanRecord 清洗记录](#cleanrecord) | 一个 gold 文件 | `start` / `end` = 事件时间范围 |
-| **B 策略文件与运行记录** | | |
+| **REF 参考数据（D2.1）** | | |
+| [Instrument 证券](#instrument) | 一个证券 | 无（属性变化少，覆盖） |
+| [InstrumentIdentifier 代码有效期](#instrumentidentifier) | 代码 × 有效期起 | `valid_from` / `valid_to` = 事件时间；`known_from` |
+| **MKT 市场数据（D2.1）** | | |
+| [DailyBar 日线](#dailybar) | 证券 × 交易日 × 版本 | `timestamp` = 事件时间；`known_from` / `known_to` |
+| **STR 策略与调仓（D2.1）** | | |
 | [Strategy 策略配置](#strategy) | 一个策略 | 无；变更看 git 历史 |
-| [Run 调仓请求记录](#run) | 策略 × 执行日 | `exec_session` = 事件时间；`data_as_of` = 读 gold 的时点 |
+| [UniverseMembership 品种池成员](#universemembership) | 策略 × 证券 × 有效期起 | `valid_from` / `valid_to` |
+| [Run 调仓请求记录](#run) | 策略 × 执行日 × 调仓时间点 | `exec_session` + `slot` = 事件时间；`data_as_of` = 读 gold 的时点 |
 | [OrderIntent / Submission](#orderintent) | 一个 client_order_id | 随 Run |
+| [TargetWeight 目标权重](#targetweight) | 策略 × 执行日 × 调仓时间点 × 品种 | `exec_session` + `slot` = 事件时间 |
+| **EXE 执行与账户（D2.1）** | | |
 | [Order 订单](#order) | 策略 × client_order_id | `submitted_at` = 事件时间；`updated_at` = 最后同步；状态覆盖 |
 | [Fill 成交](#fill) | 券商 × 成交编号 | `filled_at` = 事件时间；只增不改 |
 | [EquitySnapshot 账户净值](#equitysnapshot) | 策略 × 交易日 × 版本 | `session` = 事件时间；`known_from` / `known_to` |
-| [Report 报告](#report) | 一个 PDF | 文件名里的日期 = 事件时间 |
+| **CAT 数据目录与运行元数据（D2.2）** | | |
+| [Provider 数据供应商](#provider) | 一个供应商 | 无；变更看 git 历史 |
+| [ProviderDataset 数据表](#providerdataset) | 供应商 × 表 | 无；变更看 git 历史 |
+| [ProviderField / ProviderCode 字段与代码表](#providerfield) | 表 × 字段；代码表 × 代码 | 无；变更看 git 历史 |
+| [FieldMap 字段映射](#fieldmap) | 表 × 供应商字段 | 无；变更看 git 历史 |
+| [DataFile 原始下载文件（bronze）](#bronze) | 一次下载 | `download_date` = 知道时间；只增不改 |
+| [DownloadRecord 下载记录](#downloadrecord) | 一个下载文件 | `downloaded_at` = 这批行的知道时间 |
+| [gold 文件（通用）](#goldfile) | 表 × 年分区 | 见各实体 |
+| [CleanRecord 清洗记录](#cleanrecord) | 一个 gold 文件 | `start` / `end` = 事件时间范围 |
 | [AuditLog / ObjectEntry 审计日志](#auditlog) | 一次任务；任务 × 对象 | `started_at` / `finished_at` |
+| [Report 报告](#report) | 一个 PDF | 文件名里的日期 = 事件时间 |
 | [S3 对象元数据](#s3-object-metadata) | 一个对象版本 | 上传时间 |
-| **D 业务实体（D2.1）** | | |
-| [Instrument 证券](#instrument) | 一个证券 | 无（属性变化少，覆盖） |
-| [InstrumentIdentifier 代码有效期](#instrumentidentifier) | 代码 × 有效期起 | `valid_from` / `valid_to` = 事件时间；`known_from` |
-| [DailyBar 日线](#dailybar) | 证券 × 交易日 × 版本 | `timestamp` = 事件时间；`known_from` / `known_to` |
-| [Fundamental 财报](#fundamental) | 证券 × dimension × 报告期 × 版本 | `report_period` = 事件时间；`known_from` / `known_to` |
-| [CorporateAction 公司行动](#corporateaction) | 证券 × 生效日 × 行动类型 × 版本 | `effective_date` = 事件时间；`known_from` / `known_to` |
-| [UniverseMembership 股票池成员](#universemembership) | 策略 × 证券 × 有效期起 | `valid_from` / `valid_to` |
-| [TargetWeight 目标权重](#targetweight) | 策略 × 执行日 × 证券 | `exec_session` = 事件时间 |
 
 ---
 
-# P 数据供应商层
+<a id="ref"></a>
+# REF 参考数据
 
-每个数据供应商一份，所有策略共享。**Sharadar 是第一个例子**，之后接别的数据 API 照同样结构加一个 `providers/{provider}/`，下面的实体都不用改。
+证券和代码，全系统一份，存在公有 gold，所有策略只读。由 Ⅱ 从 IBKR 合约信息写入。
 
-- 本地：`src/oxs/etl/provider/{provider}/`。`metadata/` 进 git；`Raw_Data_Sample/` 是 bronze 的本地小样本，不 commit（`.gitignore`）
-- S3：`providers/{provider}/`。这是唯一一个 **S3 key ≠ 仓库路径** 的前缀：代码和小样本留在 `src/`，S3 上只放 `metadata/` 和完整的 `bronze/`
+- **instrument_id 用 IBKR 的 `conId`**：IBKR 给每个合约的永久编号，一个期货合约（一个到期月）一个 `conId`；代码只出现在 Instrument 和 InstrumentIdentifier 里。
+- **连续合约的 instrument_id 是 `CONTFUT:{symbol}:{exchange}`**（例 `CONTFUT:ES:CME`）：IBKR 的 `ContFuture` 解析出来的 `conId` 是当前到期月合约的，换月后会变，所以不用它。
 
-<a id="provider"></a>
-## Provider 数据供应商
-
-`src/oxs/etl/provider/{provider}/metadata/provider.yaml`，`oxs.etl.provider.{provider}.extract` 下载时读取。一个供应商 = `src/oxs/etl/provider/{provider}/` 一个文件夹（Python 子包），至少有 `extract.py`（下载和读取）和 `metadata/`。
-
-**这里不放任何密钥。** `api_key_env` 只是环境变量的名字；key 的值本地放仓库根目录 `.env`（gitignore），生产放 AWS Secrets Manager，作为同名环境变量注入 ECS 任务。代码只按名字读环境变量，不管值从哪来。
-
-| 字段 | 键 | 类型 | 必填 | 说明 | 示例（Sharadar） |
-|---|---|---|---|---|---|
-| provider | PK | string | ✓ | 小写，用于目录名和文件名 | `sharadar` |
-| vendor | | string | ✓ | 数据从哪个平台来 | Nasdaq Data Link |
-| api | | string | ✓ | 接口 | datatables `SHARADAR/{dataset}`，`export_table` 导出 zip |
-| api_key_env | | string | ✓ | API key 的**环境变量名**（不是 key）。值：本地 `.env`，生产 Secrets Manager | `NASDAQ_DATA_LINK_API_KEY` |
-| extractor | | string | ✓ | 下载代码 | `oxs.etl.provider.sharadar.extract.download_table` |
-
-<a id="datadictionary"></a>
-## DataDictionary 数据字典快照
-
-供应商导出的数据字典，原样保存，**新版本另存一份**（文件名里带 `as_of`），旧的保留，方便查字段什么时候变过。
+<a id="instrument"></a>
+## Instrument 证券
 
 | 字段 | 键 | 类型 | 必填 | 说明 | 示例 |
 |---|---|---|---|---|---|
-| provider | PK, FK→Provider | string | ✓ | | `sharadar` |
-| as_of | PK | date | ✓ | 文件名里写成 `YYYYMMDD` | `20261101` |
-| filename | | string | ✓ | 完整路径（= S3 key） | `providers/sharadar/metadata/DD_20261101_ALL.csv` |
+| instrument_id | PK | string | ✓ | 到期月合约：IBKR `conId`；连续合约：`CONTFUT:{symbol}:{exchange}` | `515416632`、`CONTFUT:ES:CME` |
+| sec_type | | string | ✓ | IBKR `secType`：`FUT` = 单个到期月合约，`CONTFUT` = 连续合约（回测用） | `FUT` |
+| symbol | | string | ✓ | 品种代码，IBKR `symbol` | `ES` |
+| local_symbol | | string | ✓ | 交易所的合约代码，IBKR `localSymbol` | `ESH5` |
+| trading_class | | string | ✓ | IBKR `tradingClass` | `ES` |
+| name | | string | ✓ | IBKR `longName` | E-mini S&P 500 |
+| exchange | | string | ✓ | IBKR `exchange` | `CME` |
+| currency | | string | ✓ | IBKR `currency` | `USD` |
+| multiplier | | float | ✓ | 合约乘数，IBKR `multiplier` | `50` |
+| min_tick | | float | ✓ | 最小价格变动，IBKR `minTick` | `0.25` |
+| contract_month | | string | ✓ | 合约月份 `YYYYMM`，IBKR `contractMonth` | `202503` |
+| last_trade_date | | date | ✓ | 最后交易日，IBKR `lastTradeDateOrContractMonth` | `2025-03-21` |
 
-Sharadar 的 DD 是一张长表，列为 `table, indicator, isfilter, isprimarykey, title, description, unittype`。`table` 列有三种值：
+<a id="instrumentidentifier"></a>
+## InstrumentIdentifier 代码有效期
 
-- 数据表名（SF1、SEP…）：每行一个字段 → [ProviderField](#providerfield)
-- `TABLE-DESCRIPTIONS`：每行一张表 → [ProviderDataset](#providerdataset)
-- `ACTIONTYPES`、`EVENTCODES`：代码表 → [ProviderCode](#providerfield)
-
-别的供应商的数据字典格式不同时，转成同样四个实体即可。
-
-**DD 和表是多对多**：一张表（例 SEP）出现在每一版 DD 里，一版 DD 也列出很多张表。所以表归属于 Provider，不归属于某一版 DD；ProviderDataset / ProviderField 的内容以**最新一版** DD 为准，旧版 DD 只用来查字段什么时候变过。
-
-**DictionaryDataset 字典收录的表**（DD 和表之间的对照表）：每一版 DD 的 `TABLE-DESCRIPTIONS` 里的一行，记录"哪一版 DD 收录了哪张表"。
-
-| 字段 | 键 | 类型 | 必填 | 说明 | 示例 |
-|---|---|---|---|---|---|
-| provider | PK, FK→DataDictionary / ProviderDataset | string | ✓ | | `sharadar` |
-| as_of | PK, FK→DataDictionary | date | ✓ | 哪一版 DD | `2026-11-01` |
-| dataset | PK, FK→ProviderDataset | string | ✓ | 哪张表 | `SEP` |
-| title | | string | ✓ | 这一版 DD 里写的表名 | Sharadar Equity Prices Table (SEP) |
-
-<a id="providerdataset"></a>
-## ProviderDataset 数据表
-
-一张供应商数据表。取代原来 `data/data_library.md` 里的数据卡片（那里的 asset_class 等分类字段并到这里）。
+期货合约代码大约每十年重复一次（2015 年和 2025 年的 3 月 E-mini 标普合约都叫 `ESH5`），所以代码 → instrument_id 要带有效期，按交易日查。
 
 | 字段 | 键 | 类型 | 必填 | 说明 | 示例 |
 |---|---|---|---|---|---|
-| provider | PK, FK→Provider | string | ✓ | | `sharadar` |
-| dataset | PK | string | ✓ | 供应商表名 | `SEP` |
-| title | | string | ✓ | DD `TABLE-DESCRIPTIONS.title` | Sharadar Equity Prices Table (SEP) |
-| primary_key | | string[] | ✓ | DD 里 `isprimarykey=Y` 的字段 | `[ticker, date]` |
-| date_filter | | string | | 增量下载用的列，必须 `isfilter=Y`；空 = 参考表，每次全量 | `date` |
-| asset_class / category / frequency | | string | | 进 gold 时的目录层级 | `EQ` / `spot` / `daily` |
-
-**Sharadar 的 14 张表**（来自 `DD_20261101_ALL.csv`；样本 = `Raw_Data_Sample/` 里 2026-06-21 起 5 个月的下载）
-
-| dataset | 内容 | 字段数 | primary_key | date_filter | 样本行数 | 样本 zip |
-|---|---|---:|---|---|---:|---:|
-| SEP | 股票日线价格 | 10 | ticker, date | date | 682,771 | 14.3 MB |
-| SFP | 基金 / ETF 日线价格 | 10 | ticker, date | date | 676,678 | 14.1 MB |
-| DAILY | 每日估值指标（市值、PE 等） | 10 | ticker, date | date | 596,695 | 11.4 MB |
-| METRICS | 价格类指标（beta、均线、52 周高低） | 22 | ticker, date | date | 13,128 | 0.6 MB |
-| SF1 | 财报基本面 | 112 | ticker, dimension, datekey, reportperiod | lastupdated | 1,173,519 | 246.5 MB |
-| SF2 | 内部人交易 | 24 | ticker, filingdate, formtype, ownername, rownum | filingdate | 167,531 | 3.9 MB |
-| SF3 | 机构持仓明细（13F） | 6 | ticker, investorid, securitytype, date | date（季末） | 5,047,190 | 37.3 MB |
-| SF3A | 机构持仓按股票汇总 | 29 | date, ticker | date（季末） | 28,857 | 0.8 MB |
-| SF3B | 机构持仓按机构汇总 | 29 | date, investorid | date（季末） | 17,814 | 0.7 MB |
-| ACTIONS | 公司行动（拆股、分红、更名、退市…） | 7 | date, action, ticker, name, contraticker, contraname | date | 22,310 | 0.3 MB |
-| EVENTS | 8-K 重大事件 | 3 | date, ticker | date | 42,662 | 0.2 MB |
-| SP500 | S&P 500 成分变动 | 7 | date, action, ticker | date | 1,531 | <0.1 MB |
-| TICKERS | 证券代码和元数据（参考表） | 28 | table, permaticker, ticker | 无（全量） | 74,680 | 4.9 MB |
-| INDICATORS | 各表字段说明（参考表） | 7 | table, indicator | 无（全量） | 430 | <0.1 MB |
-
-从样本看到的注意事项：
-
-- **METRICS 实际上是快照**：每个 ticker 只有最新一行，不能当 5 个月的时间序列用。
-- **SF1 按 `lastupdated` 增量**：会带回有更新的旧报告期，不只是最近的季度。
-- **SF3 / SF3A / SF3B 的 `date` 是季末日**：5 个月只覆盖 2 个季度；SF3 行数最多。
-- **ACTIONS 有未来日期**：已公告、还没生效的公司行动。
-- **参考表（TICKERS、INDICATORS）没有日期维度**，每次全量下载，靠 `lastupdated` 判断变化。
-
-<a id="providerfield"></a>
-## ProviderField / ProviderCode 字段与代码表
-
-**ProviderField**（DD 里数据表的一行）
-
-| 字段 | 键 | 类型 | 必填 | 说明 | 示例 |
-|---|---|---|---|---|---|
-| provider / dataset | PK, FK→ProviderDataset | string | ✓ | | `sharadar` / `SEP` |
-| source_field | PK | string | ✓ | DD `indicator` | `closeadj` |
-| title | | string | ✓ | | Close Price (Adjusted) |
-| description | | string | | | |
-| unittype | | string | | 单位，例 `currency`、`USD millions`、`date (YYYY-MM-DD)`、`text` | `currency` |
-| isfilter | | `Y` \| `N` | ✓ | 下载时能不能按它过滤 | `N` |
-| isprimarykey | | `Y` \| `N` | ✓ | 是否主键的一部分 | `N` |
-
-**ProviderCode**（DD 里 `ACTIONTYPES`、`EVENTCODES` 的一行）：某些字段的取值是代码，含义要查这里。
-
-| 字段 | 键 | 类型 | 必填 | 说明 | 示例 |
-|---|---|---|---|---|---|
-| provider | PK, FK→Provider | string | ✓ | | `sharadar` |
-| code_set | PK | string | ✓ | 代码表名 | `ACTIONTYPES`（ACTIONS.action，75 个）、`EVENTCODES`（EVENTS.eventcodes，37 个） |
-| code | PK | string | ✓ | DD `indicator` | `acquisitionby`、`11` |
-| title | | string | ✓ | | Acquisition By |
-
-<a id="fieldmap"></a>
-## FieldMap 字段映射
-
-供应商字段名 → 标准字段名。`oxs.etl.unify.rename_fields` 读取。本地 `src/oxs/etl/provider/{provider}/metadata/field_map.csv`。接新供应商时，只要在它自己的 `field_map.csv` 里把字段映射到同一组标准字段，gold 和引擎都不用改。
-
-| 字段 | 键 | 类型 | 必填 | 说明 | 示例 |
-|---|---|---|---|---|---|
-| provider | PK, FK→ProviderDataset | string | ✓ | 数据供应商，小写 | `sharadar` |
-| dataset | PK, FK→ProviderDataset | string | ✓ | 数据表 | `SEP` |
-| source_field | PK | string | ✓ | 供应商字段名 | `closeadj` |
-| field | | string | ✓ | 标准字段名，成为 gold 表的列 | `close_adj` |
-
-<a id="bronze"></a>
-## DataFile 原始下载文件（bronze）
-
-供应商原样返回的文件，每张表一个文件夹，所有策略共享，**只增不改**：每次下载都是一个新文件，同一天同样的过滤条件才会覆盖。由 Ⅰ 写：data_update 每日休市后全量对账，rebalance 在 ⑩ 增量下载本策略缺的数据。
-
-| 字段 | 键 | 类型 | 必填 | 说明 | 示例 |
-|---|---|---|---|---|---|
-| filename | PK | string | ✓ | 完整路径（= S3 key） | `providers/sharadar/bronze/SEP/20261121_date=20260621-.zip` |
-| provider / dataset | FK→ProviderDataset | string | ✓ | | `sharadar` / `SEP` |
-| download_date | | date | ✓ | 文件名里写成 `YYYYMMDD` | `20261121` |
-| filters_token | | string | ✓ | 过滤条件按列名排序，`列=值` 用 `_` 连接；范围写 `起-止`，列表用 `,` 连接；不过滤写 `ALL` | `date=20260621-`、`date=20240101-_ticker=QQQ,SPY` |
-| suffix | | string | ✓ | | `.zip` |
-
-> 本地样本 `src/oxs/etl/provider/sharadar/Raw_Data_Sample/{dataset}/` 只用来测试，文件名是 `{dataset}_{date_filter}={起}-{止}.zip`（例 `SEP_date=20260621-20261121.zip`）。
-
-<a id="downloadrecord"></a>
-## DownloadRecord 下载记录
-
-每个 bronze 文件旁边的同名 `.json`，⑨ 靠它判断本策略缺哪些数据。Schema：[download-record.schema.json](../D3_physical/schemas/download-record.schema.json)。
-
-| 字段 | 键 | 类型 | 必填 | 说明 | 示例 |
-|---|---|---|---|---|---|
-| filename | PK, FK→DataFile | string | ✓ | 隐含：数据文件的 filename，扩展名换成 `.json` | |
-| provider | | string | ✓ | 供应商 | `sharadar` |
-| table | | string | ✓ | 供应商表名（= dataset） | `SEP` |
-| filters | | object | ✓ | 下载时的过滤条件，原样记录 | `{"ticker": ["AAPL"], "date": {"gte": "2024-01-01"}}` |
-| columns | | string[] \| null | ✓ | 选取的列；null = 全部 | `null` |
-| downloaded_at | | datetime | ✓ | UTC，精确到秒 | `2026-01-02T03:04:05+00:00` |
+| id_type | PK | string | ✓ | 代码类型，IBKR 合约信息里的字段名 | `local_symbol` |
+| id_value | PK | string | ✓ | | `ESH5` |
+| valid_from | PK | date | ✓ | 这个代码从哪天起指向这个合约 | |
+| valid_to | | date | | 这个合约的最后交易日；空 = 还没定 | `2025-03-21` |
+| instrument_id | FK→Instrument | string | ✓ | 这个合约的 IBKR `conId` | |
+| known_from | | datetime | ✓ | 第一次在 IBKR 合约信息里看到这个代码有效期的 `downloaded_at` | |
 
 ---
 
-# A gold 文件
+<a id="mkt"></a>
+# MKT 市场数据
 
-<a id="goldfile"></a>
-## gold 文件（通用）
+价格事实，全系统一份，存在公有 gold，所有策略只读。由 Ⅳ 从 IBKR 历史数据写入，带两个时间（见读法）。
 
-公有 gold：全系统一份，所有策略只读，读的时候按股票池和年份过滤。每张 gold 表是 [D 业务实体](#d-业务实体d31) 里的一个事实实体（DailyBar、Fundamental、CorporateAction）或参考实体（Instrument、InstrumentIdentifier），列定义见各实体。
+<a id="dailybar"></a>
+## DailyBar 日线
 
-规则（所有 gold 表共用）：
+全系统一份，策略读的时候按品种池过滤。单个到期月合约的一行由同一个合约、同一个交易日的两次 IBKR 历史数据请求合成：`TRADES`（成交价）和 `ADJUSTED_LAST`（复权价）。连续合约（`sec_type = CONTFUT`）的一行来自 `CONTFUT` 请求，回测用它。
 
-- 路径：`gold/{表}/year={YYYY}/{表}.parquet`（按事件时间的年分区）；行数少的表不分区，写成 `gold/{表}/{表}.parquet`
-- 数据列 = [FieldMap](#fieldmap) 里该 `(provider, dataset)` 的 `field`（标准字段名）
-- `timestamp` 按 frequency 对齐：日线 = 交易日收盘时间（XNYS 16:00 New York 换成 UTC）
-- 写之前先建 `gold/_meta/lock` 写锁；按主键合并，主键相同、值没变的行不动，值变了就给旧行写 `known_to`，再加一行新版本；只重写有变化的年分区
-- 每个 `.parquet` 旁边写一份同名 `.json`（[CleanRecord](#cleanrecord)）
+| 字段 | 键 | 类型 | 必填 | 说明 |
+|---|---|---|---|---|
+| instrument_id | PK, FK→Instrument | string | ✓ | IBKR `conId` |
+| timestamp | PK | timestamp UTC | ✓ | 交易日收盘时间，按合约交易所的交易日历，换成 UTC |
+| known_from | PK | datetime | ✓ | 第一次下载到这一行的 `downloaded_at`；IBKR 改了历史价格后（例如 `ADJUSTED_LAST` 重新复权），新版本取改动后那次下载的 `downloaded_at` |
+| known_to | | datetime | | 空 = 当前版本 |
+| provider | | string | ✓ | `ibkr` |
+| open / high / low / close | | float | | 成交价，`TRADES` 的开盘、最高、最低、收盘价 |
+| close_raw | | float | | 未调整收盘价，`TRADES` 的收盘价 |
+| close_adj | | float | | 复权收盘价，`ADJUSTED_LAST` 的收盘价 |
+| volume | | float | | 成交量，`TRADES` 的成交量 |
 
-<a id="cleanrecord"></a>
-## CleanRecord 清洗记录
-
-每个 gold `.parquet` 旁边的同名 `.json`，Ⅱ、Ⅳ 写。Schema：[clean-record.schema.json](../D3_physical/schemas/clean-record.schema.json)。
-
-| 字段 | 键 | 类型 | 必填 | 说明 | 示例 |
-|---|---|---|---|---|---|
-| filename | PK, FK→DataFile | string | ✓ | 隐含：gold 文件的 filename，扩展名换成 `.json` | |
-| start | | date | ✓ | 最早一行的日期 | `2018-01-02` |
-| end | | date | ✓ | 最晚一行的日期 | `2026-01-02` |
-| sources | FK→DataFile | string[] | ✓ | 用到的 bronze 文件 key | `["providers/sharadar/bronze/SEP/20260102_ALL.zip"]` |
+约束：主键唯一，行按 `(instrument_id, timestamp, known_from)` 排序。
 
 ---
 
-# B 策略文件与运行记录
+<a id="str"></a>
+# STR 策略与调仓
 
-每个策略一份，在 `strategy/{name}/`；S3 key = 仓库里的相对路径。
+每个策略一份，在 `strategy/{name}/`；S3 key = 仓库里的相对路径。策略配置以 git 为准，调仓结果由本系统产生。
 
 <a id="strategy"></a>
 ## Strategy 策略配置
@@ -249,55 +128,71 @@ Sharadar 的 DD 是一张长表，列为 `table, indicator, isfilter, isprimaryk
 | 字段 | 键 | 类型 | 必填 | 说明 | 示例 |
 |---|---|---|---|---|---|
 | strategy | PK | string | ✓ | 文件夹名 `{name}`；其他实体的 `strategy` 外键都指向这里 | `strategy_example` |
-| universe | | list | ✓ | 股票池；每个成员带 `valid_from` / `valid_to`（[UniverseMembership](#universemembership)），YAML 写法：未定义 | |
-| rebalance | | `D` \| `W` \| `M` | ✓ | 调仓频率 | `M` |
+| universe | | list | ✓ | 品种池；每个成员带 `valid_from` / `valid_to`（[UniverseMembership](#universemembership)），YAML 写法：未定义 | |
+| rebalance | | object | ✓ | 调仓时间：`days`（`D` \| `W` \| `M`，哪些交易日调仓）、`times`（当天的时间点 `HH:MM` 列表）或 `every_minutes` + `start` / `end`、`timezone`（默认交易所日历的时区）、`window_minutes`（默认 10）；每个时间点是一次调仓 | `{days: M, times: ["14:45"]}` |
 | lookback_sessions | | int | ✓ | 每次往前取多少个交易日 | `300` |
 | backtest_start | | date | | 回测报告的回测起点 | `2018-01-01` |
 | split | | object | | `is_end`（date）、`embargo_sessions`（int） | |
 | params | | object | | 策略自己的参数，`weights.py` 读 | |
-| data.field | | string | ✓ | 传给 `weights.py` 的 DailyBar 列 | `close_adj` |
-| paper | | object | | `enabled`、`mode`、`account`、`capital`、`order_type`、`moc_cutoff_minutes`、`submit_retries`、`submit_retry_seconds`、`limits` | |
+| data.download | | bool | | 调仓前是否先补下载品种池缺的数据（默认 true）；`data.fetch` 返回 DailyBar 的 open、high、low、close | `true` |
+| paper | | object | | `enabled`、`mode`、`account`、`capital`、`order_type`、`moc_cutoff_minutes`、`submit_retries`、`submit_retry_seconds`、`roll_days`（换月日前几个交易日换月，默认 5）、`limits`（含 `max_margin`：初始保证金上限 / capital） | |
+
+<a id="universemembership"></a>
+## UniverseMembership 品种池成员
+
+放在 `config.yaml` 里（2026-12-05 决定），`universe` 的每个成员带 `valid_from` / `valid_to`，每个成员是一个品种的连续合约（`sec_type = CONTFUT`），回测时按日期取当时的品种池，避免幸存者偏差；实盘下单时换成这个品种当前交易的到期月合约；YAML 的具体写法：未定义。
+
+| 字段 | 键 | 类型 | 必填 | 说明 |
+|---|---|---|---|---|
+| strategy | PK, FK→Strategy | string | ✓ | |
+| instrument_id | PK, FK→Instrument | string | ✓ | |
+| valid_from | PK | date | ✓ | 加入品种池的日期 |
+| valid_to | | date | | 空 = 还在品种池里 |
 
 <a id="run"></a>
 ## Run 调仓请求记录
 
-一次 rebalance 请求的结果，`records/{exec_session}-rebalance.json`。Schema：[run-record.schema.json](../D3_physical/schemas/run-record.schema.json)。
+一次 rebalance 请求（一个调仓时间点）的结果，`records/{exec_session}T{HHMM}-rebalance.json`。Schema：[run-record.schema.json](../D3_physical/schemas/run-record.schema.json)。
 
 | 字段 | 键 | 类型 | 必填 | 说明 | 示例 |
 |---|---|---|---|---|---|
 | strategy | PK, FK→Strategy | string | ✓ | | `strategy_example` |
-| exec_session | PK | date | ✓ | 下单（收盘市价）的交易日 | `2026-01-02` |
+| exec_session | PK | date | ✓ | 下单的交易日（CME 期货：前一天 17:00 到当天 16:00 芝加哥时间） | `2026-12-14` |
+| slot | PK | string `HH:MM` | ✓ | 执行日的哪个调仓时间点（`rebalance.times`，`rebalance.timezone` 时区） | `14:45` |
 | mode | | `dry_run` \| `submit` | ✓ | 干跑和提交共用一个文件名，靠它区分；干跑不覆盖已提交的记录 | `dry_run` |
-| backtest_report | | string | | 同一次运行的回测报告文件名；回测没通过时没有 | `2026-11-20-backtest_IS-20260901-20260930_OOS-20261008-20261119.pdf` |
+| backtest_report | | string | | 同一次运行的回测报告文件名；回测没通过时没有 | `2026-12-14T1445-backtest_IS-20240701-20250630_OOS-20250731-20261211.pdf` |
 | signal_session | | date | ✓ | 算信号用的交易日 | `2025-12-31` |
 | run_at | | datetime | ✓ | 运行时间，America/New_York | `2026-01-02T15:00:12-05:00` |
 | status | | `dry_run` \| `blocked` \| `submitted` \| `partial` | ✓ | partial = 部分订单被拒 | `dry_run` |
 | failures | | string[] | ✓ | 失败原因；非空 = 不下单 | `[]` |
 | notes | | string[] | ✓ | 提示，例如缩量、跳过的小单 | `[]` |
-| targets | | object | ✓ | instrument_id → 目标权重（每个键值对 = 一条 [TargetWeight](#targetweight)） | `{"BBG000B9XRY4": 0.095}` |
+| targets | | object | ✓ | 品种池成员 → 目标权重（名义金额 / capital；每个键值对 = 一条 [TargetWeight](#targetweight)）；键是连续合约 `CONTFUT:{symbol}:{exchange}`，下单时换成当前交易的到期月合约 | `{"CONTFUT:MES:CME": 0.3}` |
 | orders | | OrderIntent[] | ✓ | 计划订单 | |
 | submitted | | Submission[] | ✓ | 提交结果；dry run 为空 | |
-| turnover | | float | | 单边换手 / capital；数据检查失败时没有 | `0.4766` |
+| turnover | | float | | 单边换手（手数 × 价格 × 合约乘数之和 / 2 / capital）；数据检查失败时没有 | `0.4766` |
+| margin | | object | | IBKR what-if 订单估算的初始保证金（不会真的下单），美元：`init_before`（现在的初始保证金）、`init_change`（每笔订单的变化之和）、`equity_with_loan`（含贷款净值）；账户基础货币不是美元时按 CME 微型外汇期货换算；没有订单或前面的检查失败时没有 | `{"init_before": 0.0, "init_change": 36277.62, "equity_with_loan": 1293714.88}` |
 | data_as_of | | datetime | ✓ | 读 gold 的截止时刻（⑪ 写完、⑫ 开始读的时刻），只取 known_from ≤ 它的版本 | `2026-01-02T20:00:05Z` |
 | gold_inputs | | GoldInput[] | ✓ | 读过的 gold 对象，`key`、`version_id`、`clean_run_id` | |
-| previous_round | | object | | ⑯ 上一轮订单核对的结果：`round`、`orders`、`unfilled_ratio`、`cancelled`、`open`、`cancel`；回测没通过时没有 | |
+| previous_round | | object | | ⑯ 上一轮订单核对的结果：`round`（上一个调仓时间点 `YYYY-MM-DDTHHMM`）、`orders`、`unfilled_ratio`、`cancelled`、`open`、`cancel`；回测没通过时没有 | |
 
 <a id="orderintent"></a>
 ## OrderIntent / Submission
 
-内嵌在 Run 里。
+图里没有单独画框，内嵌在 [Run](#run) 里；[Order](#order) 由 OrderIntent 生成。
 
 **OrderIntent**
 
 | 字段 | 键 | 类型 | 必填 | 说明 | 示例 |
 |---|---|---|---|---|---|
-| client_order_id | PK | string | ✓ | `{strategy}-{exec_session}-{symbol}-{reason}`，重跑不变，保证同一订单不会发两次 | `strategy_example-2026-01-02-AAPL-adjust` |
-| symbol | | string | ✓ | 股票代码，股票类别用点号（`BRK.B`） | `AAPL` |
+| client_order_id | PK | string | ✓ | `{strategy}-{exec_session}T{HHMM}-{symbol}-{reason}`，同一个调仓时间点重跑不变，保证同一订单不会发两次 | `strategy_example-2026-12-14T1445-MESH7-open` |
+| instrument_id | FK→Instrument | string | ✓ | 下单的到期月合约的 IBKR `conId` | `840227391` |
+| symbol | | string | ✓ | 到期月合约代码，IBKR `localSymbol` | `ESZ6` |
 | side | | `buy` \| `sell` | ✓ | | `buy` |
-| qty | | int ≥ 1 | ✓ | 整股 | `27` |
-| target_weight | | float | ✓ | | `0.095` |
-| reason | | `open` \| `close` \| `adjust` | ✓ | | `adjust` |
-| limit_price | | float \| null | | 限价，来自策略的 `weights.limit_prices`；`paper.order_type` 不是 `limit` 时为 null | `512.35` |
+| qty | | int ≥ 1 | ✓ | 合约手数 | `2` |
+| target_weight | | float | ✓ | 这个合约所属品种的目标权重；平掉的合约为 0 | `0.3` |
+| reason | | `open` \| `close` \| `adjust` \| `roll` | ✓ | `roll` = 换月时平掉旧合约 | `open` |
+| multiplier | | float | ✓ | 合约乘数：名义金额 = 手数 × 价格 × 乘数 | `5.0` |
+| limit_price | | float \| null | | 限价，来自策略的 `weights.limit_prices`；`paper.order_type` 不是 `limit` 时为 null；按合约的 `min_tick` 取整 | `6012.25` |
 
 **Submission**
 
@@ -305,6 +200,24 @@ Sharadar 的 DD 是一张长表，列为 `table, indicator, isfilter, isprimaryk
 |---|---|---|---|---|---|
 | client_order_id | PK, FK→OrderIntent | string | ✓ | | |
 | status | | string | ✓ | 券商订单状态（小写）、`already_present`，或 `rejected: {原因}` | `accepted` |
+
+<a id="targetweight"></a>
+## TargetWeight 目标权重
+
+D2.1 里单独画框，文件里内嵌在 [Run](#run) 的 `targets` 里，以 instrument_id 为键。
+
+| 字段 | 键 | 类型 | 必填 | 说明 |
+|---|---|---|---|---|
+| strategy / exec_session / slot | PK, FK→Run | | ✓ | |
+| instrument_id | PK, FK→Instrument | string | ✓ | 品种池成员，连续合约 `CONTFUT:{symbol}:{exchange}` |
+| weight | | float | ✓ | |
+
+---
+
+<a id="exe"></a>
+# EXE 执行与账户
+
+每个策略一份，在 `strategy/{name}/records/`。下单意图和去重以本系统为准，订单状态、成交和净值以 IBKR 为准。三个文件丢了 IBKR 都补不回来，所以每次写完立刻上传 S3，S3 上永不过期。
 
 <a id="order"></a>
 ## Order 订单
@@ -315,13 +228,13 @@ Sharadar 的 DD 是一张长表，列为 `table, indicator, isfilter, isprimaryk
 
 ```json
 {
-  "strategy_example-2026-11-21-AAPL-adjust": {
-    "client_order_id": "strategy_example-2026-11-21-AAPL-adjust",
-    "symbol": "AAPL", "side": "buy", "qty": 27.0, "filled_qty": 27.0,
-    "filled_avg_price": 228.52, "status": "filled",
+  "strategy_example-2026-11-21T1445-ESZ6-adjust": {
+    "client_order_id": "strategy_example-2026-11-21T1445-ESZ6-adjust",
+    "symbol": "ESZ6", "side": "buy", "qty": 2.0, "filled_qty": 2.0,
+    "filled_avg_price": 6012.25, "status": "filled",
     "submitted_at": "2026-11-21T15:00:14.218000-05:00",
-    "exec_session": "2026-11-21", "instrument_id": "BBG000B9XRY4",
-    "reason": "adjust", "updated_at": "2026-11-21T16:05:02-05:00"
+    "exec_session": "2026-11-21", "instrument_id": "515416632",
+    "reason": "adjust", "multiplier": 50.0, "updated_at": "2026-11-21T16:05:02-05:00"
   }
 }
 ```
@@ -329,17 +242,18 @@ Sharadar 的 DD 是一张长表，列为 `table, indicator, isfilter, isprimaryk
 | 字段 | 键 | 类型 | 必填 | 说明 | 示例 |
 |---|---|---|---|---|---|
 | strategy | PK, FK→Strategy | string | ✓ | 不在文件里，从路径 `strategy/{name}/records/` 解析 | `strategy_example` |
-| client_order_id | PK, FK→OrderIntent | string | ✓ | 同时是外层 key；`{strategy}-{exec_session}-{symbol}-{reason}`，通过 exec_session 对应 Run | `strategy_example-2026-11-21-AAPL-adjust` |
-| symbol | | string | ✓ | config.yaml 里的写法（`BRK.B`，不是 IBKR 的 `BRK B`） | `AAPL` |
+| client_order_id | PK, FK→OrderIntent | string | ✓ | 同时是外层 key；`{strategy}-{exec_session}T{HHMM}-{symbol}-{reason}`，通过 exec_session 和时间点对应 Run | `strategy_example-2026-11-21T1445-ESZ6-adjust` |
+| symbol | | string | ✓ | 到期月合约代码，IBKR `localSymbol` | `ESZ6` |
 | side | | `buy` \| `sell` | ✓ | | `buy` |
-| qty | | number > 0 | ✓ | 下单股数 | `27.0` |
-| filled_qty | | number ≥ 0 | ✓ | 已成交股数 | `27.0` |
-| filled_avg_price | | number \| null | ✓ | 成交均价；没成交为 null | `228.52` |
+| qty | | number > 0 | ✓ | 下单手数 | `2.0` |
+| filled_qty | | number ≥ 0 | ✓ | 已成交手数 | `2.0` |
+| filled_avg_price | | number \| null | ✓ | 成交均价（每份合约的报价，不乘合约乘数）；没成交为 null | `6012.25` |
 | status | | string | ✓ | 统一用小写状态：`pending_new`、`accepted`、`new`、`partially_filled`、`filled`、`canceled`、`rejected`… | `filled` |
 | submitted_at | | datetime \| null | ✓ | 发单时间（America/New_York）；IBKR 同步回来的订单保留账本里的原值 | `2026-11-21T15:00:14.218000-05:00` |
 | exec_session | FK→Run | date | ✓ | 下单的交易日 | `2026-11-21` |
-| instrument_id | FK→Instrument | string | ✓ | | `BBG000B9XRY4` |
-| reason | | `open` \| `close` \| `adjust` | ✓ | 来自 OrderIntent | `adjust` |
+| instrument_id | FK→Instrument | string | ✓ | 到期月合约的 IBKR `conId` | `515416632` |
+| reason | | `open` \| `close` \| `adjust` \| `roll` | ✓ | 来自 OrderIntent | `adjust` |
+| multiplier | | float | | 合约乘数，来自 OrderIntent；算成交金额和滑点用 | `50.0` |
 | updated_at | | datetime | ✓ | 最后一次从券商同步的时间 | |
 
 **读写规则**
@@ -402,14 +316,157 @@ session,known_from,known_to,equity,source
 
 没有 JSON Schema（CSV 的定义就是上表）。丢了的后果：performance 算不出丢失那段的收益，IBKR 也补不回来，所以写完立刻上传、S3 上永不过期。`x-amz-meta-layer` = `state`。
 
-<a id="report"></a>
-## Report 报告
+---
+
+<a id="cat"></a>
+# CAT 数据目录与运行元数据
+
+关于数据的数据。本节按 D2.2 的三个包分为 3 部分：
+
+- **供应商目录**（人工维护）：Provider、ProviderDataset、ProviderField / ProviderCode、FieldMap
+- **数据文件目录**（写文件时生成）：DataFile（bronze）、DownloadRecord、gold 文件（通用）、CleanRecord
+- **运行元数据**（每次任务生成）：AuditLog / ObjectEntry、Report、S3 对象元数据
+
+供应商目录和 bronze 每个数据供应商一份，所有策略共享。**MVP 只有 IBKR 一个供应商**，以后接别的数据 API 照同样结构加一个 `providers/{provider}/`，下面的实体都不用改。
+
+- 本地：`src/oxs/etl/provider/{provider}/`。`metadata/` 进 git；`Raw_Data_Sample/` 是 bronze 的本地小样本，不 commit（`.gitignore`）
+- S3：`providers/{provider}/`。这是唯一一个 **S3 key ≠ 仓库路径** 的前缀：代码和小样本留在 `src/`，S3 上只放 `metadata/` 和完整的 `bronze/`
+
+IBKR 没有可下载的数据字典，供应商目录按 IBKR TWS API 文档人工维护；哪些数据账户免费能取到，见 [IBKR 期货数据报告](../provider/IBKR/ibkr_futures_data.pdf)。
+
+<a id="provider"></a>
+## Provider 数据供应商
+
+`src/oxs/etl/provider/{provider}/metadata/provider.yaml`，`oxs.etl.provider.{provider}.extract` 下载时读取。一个供应商 = `src/oxs/etl/provider/{provider}/` 一个文件夹（Python 子包），至少有 `extract.py`（下载和读取）和 `metadata/`。
+
+**这里不放任何密钥。** `connection_env` 只是环境变量名的前缀；值本地放仓库根目录 `.env`（gitignore），生产放 AWS Secrets Manager，作为同名环境变量注入 ECS 任务。代码只按名字读环境变量，不管值从哪来。IBKR 的登录凭据只在 IB Gateway 里，下载代码只连 IB Gateway。
+
+| 字段 | 键 | 类型 | 必填 | 说明 | 示例（IBKR） |
+|---|---|---|---|---|---|
+| provider | PK | string | ✓ | 小写，用于目录名和文件名 | `ibkr` |
+| vendor | | string | ✓ | 数据从哪个平台来 | Interactive Brokers |
+| api | | string | ✓ | 接口 | TWS API，经 IB Gateway（`ib_async`）：`reqContractDetails`、`reqHistoricalData` |
+| connection_env | | string | ✓ | 连接设置的**环境变量名前缀**（不是值） | `IBKR_{ACCOUNT}_`（`HOST`、`PORT`、`CLIENT_ID`、`ACCOUNT_ID`） |
+| extractor | | string | ✓ | 下载代码 | `oxs.etl.provider.ibkr.extract` |
+
+<a id="providerdataset"></a>
+## ProviderDataset 数据表
+
+一张供应商数据表，`src/oxs/etl/provider/{provider}/metadata/datasets.csv` 一行。对 IBKR 来说，一张表 = 一种请求：合约信息、一种 `whatToShow` 的日线，或连续合约的日线。
 
 | 字段 | 键 | 类型 | 必填 | 说明 | 示例 |
 |---|---|---|---|---|---|
-| filename | PK | string | ✓ | 完整路径（= S3 key） | `strategy/{name}/records/2026-01-02-backtest_IS-20180102-20221230_OOS-20230202-20251231.pdf` |
-| kind | | `backtest` \| `live_trading` | ✓ | backtest = 每次运行一份，`{exec_session}-backtest_IS-{起止}_OOS-{起止}.pdf`；live_trading = `{last_session}-live-trading.pdf` | |
-| run | FK→Run | | | 只有 backtest 类型有 | |
+| provider | PK, FK→Provider | string | ✓ | | `ibkr` |
+| dataset | PK | string | ✓ | 供应商表名 | `TRADES` |
+| title | | string | ✓ | 一句话说明 | 成交价日线 |
+| request | | string | ✓ | 下载用的 API 请求和参数 | `reqHistoricalData(whatToShow="TRADES", barSizeSetting="1 day")` |
+| primary_key | | string[] | ✓ | 一行的主键 | `[conId, date]` |
+| date_filter | | string | | 增量下载用的列；空 = 参考表，每次全量 | `date` |
+| asset_class / category / frequency | | string | | 进 gold 时的目录层级 | `FUT` / `bar` / `daily` |
+
+**IBKR 的 4 张表**（期货；2026-12-13 用 paper 账户实测，都不用订阅）
+
+| dataset | 内容 | 请求 | primary_key | date_filter | 写入 |
+|---|---|---|---|---|---|
+| CONTRACT_DETAILS | 合约信息，含已到期合约 | `reqContractDetails(Future(symbol, exchange, includeExpired=True))` | conId | 无（全量） | Instrument、InstrumentIdentifier |
+| TRADES | 成交价日线 | `reqHistoricalData(whatToShow="TRADES")` | conId, date | date | DailyBar 的 OHLC、`close_raw`、volume |
+| ADJUSTED_LAST | 复权价日线 | `reqHistoricalData(whatToShow="ADJUSTED_LAST")` | conId, date | date | DailyBar 的 `close_adj` |
+| CONTFUT | 连续合约日线，回测用 | `reqHistoricalData(ContFuture(symbol, exchange), whatToShow="TRADES")` | symbol, exchange, date | date | 连续合约的 DailyBar |
+
+注意事项：
+
+- **已到期合约只能查到期 2 年内的**：更早的合约取不到合约信息和日线，所以要按时下载，下载过的 bronze 不能删。
+- **一个请求只返回一个合约**：日线按 `conId` 逐个请求，IBKR 对历史数据请求有频率限制。
+
+<a id="providerfield"></a>
+## ProviderField / ProviderCode 字段与代码表
+
+**ProviderField**（一张表的一个字段，`metadata/fields.csv` 一行）：字段名用 `ib_async` 里的属性名，合约信息来自 `ContractDetails` 和它的 `contract`，日线来自 `BarData`。
+
+| 字段 | 键 | 类型 | 必填 | 说明 | 示例 |
+|---|---|---|---|---|---|
+| provider / dataset | PK, FK→ProviderDataset | string | ✓ | | `ibkr` / `CONTRACT_DETAILS` |
+| source_field | PK | string | ✓ | `ib_async` 的属性名 | `multiplier` |
+| title | | string | ✓ | | Contract multiplier |
+| description | | string | | | |
+| unittype | | string | | 单位，例 `currency`、`date (YYYYMMDD)`、`text` | `text` |
+| isfilter | | `Y` \| `N` | ✓ | 下载请求能不能按它过滤 | `N` |
+| isprimarykey | | `Y` \| `N` | ✓ | 是否主键的一部分 | `N` |
+
+**ProviderCode**（代码表的一个代码，`metadata/codes.csv` 一行）：某些字段和请求参数的取值是代码，含义要查这里。
+
+| 字段 | 键 | 类型 | 必填 | 说明 | 示例 |
+|---|---|---|---|---|---|
+| provider | PK, FK→Provider | string | ✓ | | `ibkr` |
+| code_set | PK | string | ✓ | 代码表名，即字段或参数名 | `secType`、`whatToShow` |
+| code | PK | string | ✓ | | `FUT`、`CONTFUT`、`TRADES`、`ADJUSTED_LAST` |
+| title | | string | ✓ | | Future |
+
+<a id="fieldmap"></a>
+## FieldMap 字段映射
+
+供应商字段名 → 标准字段名。`oxs.etl.unify.rename_fields` 读取。本地 `src/oxs/etl/provider/{provider}/metadata/field_map.csv`。接新供应商时，只要在它自己的 `field_map.csv` 里把字段映射到同一组标准字段，gold 和引擎都不用改。
+
+| 字段 | 键 | 类型 | 必填 | 说明 | 示例 |
+|---|---|---|---|---|---|
+| provider | PK, FK→ProviderDataset | string | ✓ | 数据供应商，小写 | `ibkr` |
+| dataset | PK, FK→ProviderDataset | string | ✓ | 数据表 | `ADJUSTED_LAST` |
+| source_field | PK | string | ✓ | 供应商字段名 | `close` |
+| field | | string | ✓ | 标准字段名，成为 gold 表的列 | `close_adj` |
+
+<a id="bronze"></a>
+## DataFile 原始下载文件（bronze）
+
+供应商原样返回的文件，每张表一个文件夹，所有策略共享，**只增不改**：每次下载都是一个新文件，同一天同样的过滤条件才会覆盖。由 Ⅰ 写：data_update 每日休市后全量对账，rebalance 在 ⑩ 增量下载本策略缺的数据。
+
+| 字段 | 键 | 类型 | 必填 | 说明 | 示例 |
+|---|---|---|---|---|---|
+| filename | PK | string | ✓ | 完整路径（= S3 key） | `providers/ibkr/bronze/TRADES/20261211_conId=515416632_date=20251215-.csv` |
+| provider / dataset | FK→ProviderDataset | string | ✓ | | `ibkr` / `TRADES` |
+| download_date | | date | ✓ | 文件名里写成 `YYYYMMDD` | `20261211` |
+| filters_token | | string | ✓ | 过滤条件按列名排序，`列=值` 用 `_` 连接；范围写 `起-止`，列表用 `,` 连接；不过滤写 `ALL` | `conId=515416632_date=20251215-`、`exchange=CME_symbol=ES` |
+| suffix | | string | ✓ | | `.csv` |
+
+> 本地样本 `src/oxs/etl/provider/ibkr/Raw_Data_Sample/{dataset}/` 只用来测试，文件名是 `{dataset}_{filters}.csv`（例 `TRADES_conId=515416632_date=20251215-20261211.csv`）。
+
+<a id="downloadrecord"></a>
+## DownloadRecord 下载记录
+
+每个 bronze 文件旁边的同名 `.json`，⑨ 靠它判断本策略缺哪些数据。Schema：[download-record.schema.json](../D3_physical/schemas/download-record.schema.json)。
+
+| 字段 | 键 | 类型 | 必填 | 说明 | 示例 |
+|---|---|---|---|---|---|
+| filename | PK, FK→DataFile | string | ✓ | 隐含：数据文件的 filename，扩展名换成 `.json` | |
+| provider | | string | ✓ | 供应商 | `ibkr` |
+| table | | string | ✓ | 供应商表名（= dataset） | `TRADES` |
+| filters | | object | ✓ | 下载时的过滤条件，原样记录 | `{"conId": 515416632, "date": {"gte": "2025-12-15"}}` |
+| columns | | string[] \| null | ✓ | 选取的列；null = 全部 | `null` |
+| downloaded_at | | datetime | ✓ | UTC，精确到秒 | `2026-01-02T03:04:05+00:00` |
+
+<a id="goldfile"></a>
+## gold 文件（通用）
+
+公有 gold：全系统一份，所有策略只读，读的时候按品种池和年份过滤。每张 gold 表是 [REF 参考数据](#ref) 里的一个参考实体（Instrument、InstrumentIdentifier）或 [MKT 市场数据](#mkt) 里的一个事实实体（DailyBar），列定义见各实体。
+
+规则（所有 gold 表共用）：
+
+- 路径：`gold/{表}/year={YYYY}/{表}.parquet`（按事件时间的年分区）；行数少的表不分区，写成 `gold/{表}/{表}.parquet`
+- 数据列 = [FieldMap](#fieldmap) 里该 `(provider, dataset)` 的 `field`（标准字段名）
+- `timestamp` 按 frequency 对齐：日线 = 交易日收盘时间（XNYS 16:00 New York 换成 UTC）
+- 写之前先建 `gold/_meta/lock` 写锁；按主键合并，主键相同、值没变的行不动，值变了就给旧行写 `known_to`，再加一行新版本；只重写有变化的年分区
+- 每个 `.parquet` 旁边写一份同名 `.json`（[CleanRecord](#cleanrecord)）
+
+<a id="cleanrecord"></a>
+## CleanRecord 清洗记录
+
+每个 gold `.parquet` 旁边的同名 `.json`，Ⅱ、Ⅳ 写。Schema：[clean-record.schema.json](../D3_physical/schemas/clean-record.schema.json)。
+
+| 字段 | 键 | 类型 | 必填 | 说明 | 示例 |
+|---|---|---|---|---|---|
+| filename | PK, FK→DataFile | string | ✓ | 隐含：gold 文件的 filename，扩展名换成 `.json` | |
+| start | | date | ✓ | 最早一行的日期 | `2018-01-02` |
+| end | | date | ✓ | 最晚一行的日期 | `2026-01-02` |
+| sources | FK→DataFile | string[] | ✓ | 用到的 bronze 文件 key | `["providers/ibkr/bronze/TRADES/20261211_conId=515416632_date=20251215-.csv"]` |
 
 <a id="auditlog"></a>
 ## AuditLog / ObjectEntry 审计日志
@@ -423,7 +480,7 @@ session,known_from,known_to,equity,source
 | schema | | const | ✓ | `urn:oxs:schema:audit-log:1` | |
 | run_id | PK | string | ✓ | 任务开始时间 UTC，`YYYYMMDDTHHMMSSZ` | `20260102T200012Z` |
 | strategy | FK→Strategy | string | 二选一 | 策略任务写 | `strategy_example` |
-| provider | FK→Provider | string | 二选一 | 数据更新任务写 | `sharadar` |
+| provider | FK→Provider | string | 二选一 | 数据更新任务写 | `ibkr` |
 | command | | string | | 容器命令 | `python -m oxs.live rebalance strategy_example --submit` |
 | started_at / finished_at | | datetime | ✓ | | |
 | exit_code | | int | ✓ | 0 正常；1 blocked 或部分拒单；其他 = 异常 | `0` |
@@ -444,6 +501,15 @@ session,known_from,known_to,equity,source
 | version_id | | string | ✓ | S3 PutObject 返回的 VersionId |
 | content_type | | string | | |
 
+<a id="report"></a>
+## Report 报告
+
+| 字段 | 键 | 类型 | 必填 | 说明 | 示例 |
+|---|---|---|---|---|---|
+| filename | PK | string | ✓ | 完整路径（= S3 key） | `strategy/{name}/records/2026-12-14T1445-backtest_IS-20240701-20250630_OOS-20250731-20261211.pdf` |
+| kind | | `backtest` \| `live_trading` | ✓ | backtest = 每次运行一份，`{exec_session}T{HHMM}-backtest_IS-{起止}_OOS-{起止}.pdf`；live_trading = `{last_session}-live-trading.pdf` | |
+| run | FK→Run | | | 只有 backtest 类型有 | |
+
 <a id="s3-object-metadata"></a>
 ## S3 对象元数据
 
@@ -452,121 +518,9 @@ session,known_from,known_to,equity,source
 | 头 | 必填 | 说明 | 示例 |
 |---|---|---|---|
 | `x-amz-meta-sha256` | ✓ | 文件内容 SHA-256 | `9f86d0…` |
-| `x-amz-meta-producer` | ✓ | 写出文件的模块 | `oxs.etl.provider.sharadar.extract` |
+| `x-amz-meta-producer` | ✓ | 写出文件的模块 | `oxs.etl.provider.ibkr.extract` |
 | `x-amz-meta-run-id` | ✓ | 对应 AuditLog.run_id | `20260102T200012Z` |
 | `x-amz-meta-git-sha` | ✓ | | `3eaab8d` |
 | `x-amz-meta-schema` | | JSON 文件对应的 schema `$id` | `urn:oxs:schema:run-record:1` |
-| `x-amz-meta-layer` | | `bronze` \| `gold` \| `state` \| `records` \| `meta` \| `config` \| `metadata`（供应商层的 DD、field_map） | `bronze` |
+| `x-amz-meta-layer` | | `bronze` \| `gold` \| `state` \| `records` \| `meta` \| `config` \| `metadata`（供应商目录：provider.yaml、field_map 等） | `bronze` |
 | `x-amz-meta-sidecar` | | 同名 `.json` 元数据的 key | |
-
----
-
-# D 业务实体（D2.1）
-
-D2.1 的业务实体（Order、Fill、EquitySnapshot 是文件，定义在 B 块）。
-
-- **instrument_id 用 composite FIGI**：ticker 只出现在 [InstrumentIdentifier](#instrumentidentifier) 里。
-- **事实表带两个时间**：`known_from` 是从什么时候起能知道这个值，`known_to` 是它被新版本取代的时间（空 = 当前版本），两列都是 UTC datetime。合并新数据时，主键相同、值没变的行不动；值变了就给旧行写 `known_to`，再加一行新版本。在时刻 `t` 按时点取数 = `known_from ≤ t` 且（`known_to` 为空或 `t < known_to`）。
-- **不出现路径**：存在哪见 [gold 文件](#goldfile)、D3.1 和 registry.md R6。
-
-各实体的 `known_from` 取值如下：
-
-- **DailyBar**：第一次下载到这一行的 `downloaded_at`；Sharadar 改历史价格后，新版本取改动后那次下载的 `downloaded_at`。
-- **Fundamental**：首版取 SF1 的 `datekey`（公告日）收盘后；修订版取 `lastupdated`。
-- **CorporateAction**：第一次下载到这一行的 `downloaded_at`（ACTIONS 里有生效日在未来、已经公告的行动）。
-- **InstrumentIdentifier**：第一次在 TICKERS 里看到这个代码有效期的 `downloaded_at`。
-- **EquitySnapshot**：写入时刻，见 [EquitySnapshot](#equitysnapshot)。
-
-<a id="instrument"></a>
-## Instrument 证券
-
-| 字段 | 键 | 类型 | 必填 | 说明 | 示例 |
-|---|---|---|---|---|---|
-| instrument_id | PK | string | ✓ | composite FIGI | `BBG000B9XRY4` |
-| permaticker | UK | int | ✓ | Sharadar 永久 ID，TICKERS `permaticker` | |
-| name | | string | ✓ | | Apple Inc |
-| asset_class | | string | ✓ | 和 ProviderDataset 的 `asset_class` 同一套值 | `EQ` |
-| exchange | | string | | | `NASDAQ` |
-| listed_date / delisted_date | | date | | 空 = 未知 / 未退市 | |
-
-<a id="instrumentidentifier"></a>
-## InstrumentIdentifier 代码有效期
-
-ticker 会改名、会被别的公司复用，所以 ticker → instrument_id 要带有效期，按交易日查。
-
-| 字段 | 键 | 类型 | 必填 | 说明 | 示例 |
-|---|---|---|---|---|---|
-| id_type | PK | string | ✓ | 代码类型 | `ticker` |
-| id_value | PK | string | ✓ | | `FB` |
-| valid_from | PK | date | ✓ | 这个代码从哪天起指向这个证券 | `2012-05-18` |
-| valid_to | | date | | 空 = 现在还有效 | `2022-06-08` |
-| instrument_id | FK→Instrument | string | ✓ | Meta 的 composite FIGI | |
-| known_from | | datetime | ✓ | | |
-
-<a id="dailybar"></a>
-## DailyBar 日线
-
-全系统一份，策略读的时候按股票池过滤；标准字段由 `oxs.etl.unify.STANDARD_FIELDS["EQ"]` 定义。
-
-| 字段 | 键 | 类型 | 必填 | 说明 |
-|---|---|---|---|---|
-| instrument_id | PK, FK→Instrument | string | ✓ | composite FIGI |
-| timestamp | PK | timestamp UTC | ✓ | 交易日收盘时间（XNYS 16:00 New York 换成 UTC） |
-| known_from | PK | datetime | ✓ | 见本节开头 |
-| known_to | | datetime | | 空 = 当前版本 |
-| provider / dataset | FK→ProviderDataset | string | ✓ | `sharadar` / `SEP` |
-| open / high / low / close | | float | | 原始价格（Sharadar 已做拆股调整） |
-| close_raw | | float | | 未调整收盘价（Sharadar `closeunadj`） |
-| close_adj | | float | | 拆股和分红都调整的收盘价（Sharadar `closeadj`） |
-| volume | | float | | 成交量 |
-
-约束：主键唯一，行按 `(instrument_id, timestamp, known_from)` 排序。
-
-<a id="fundamental"></a>
-## Fundamental 财报
-
-| 字段 | 键 | 类型 | 必填 | 说明 |
-|---|---|---|---|---|
-| instrument_id | PK, FK→Instrument | string | ✓ | |
-| dimension | PK | string | ✓ | SF1 `dimension`（ARQ、ART、MRQ…） |
-| report_period | PK | date | ✓ | 事件时间，SF1 `reportperiod` |
-| known_from | PK | datetime | ✓ | 见本节开头 |
-| known_to | | datetime | | |
-| provider / dataset | | string | ✓ | `sharadar` / `SF1` |
-| 指标列 | | float | | FieldMap 里 SF1 的标准字段 |
-
-<a id="corporateaction"></a>
-## CorporateAction 公司行动
-
-| 字段 | 键 | 类型 | 必填 | 说明 |
-|---|---|---|---|---|
-| instrument_id | PK, FK→Instrument | string | ✓ | |
-| effective_date | PK | date | ✓ | 事件时间，ACTIONS `date`，可以在未来 |
-| action | PK | string | ✓ | ProviderCode `ACTIONTYPES` 里的代码 |
-| known_from | PK | datetime | ✓ | 见本节开头 |
-| known_to | | datetime | | |
-| value | | float | | 拆股比例或分红金额 |
-| contra_instrument_id | FK→Instrument | string | | 并购、换代码时的对手证券 |
-
-<a id="universemembership"></a>
-## UniverseMembership 股票池成员
-
-放在 `config.yaml` 里（2026-12-05 决定），`universe` 的每个成员带 `valid_from` / `valid_to`，回测时按日期取当时的股票池，避免幸存者偏差；YAML 的具体写法：未定义。
-
-| 字段 | 键 | 类型 | 必填 | 说明 |
-|---|---|---|---|---|
-| strategy | PK, FK→Strategy | string | ✓ | |
-| instrument_id | PK, FK→Instrument | string | ✓ | |
-| valid_from | PK | date | ✓ | 加入股票池的日期 |
-| valid_to | | date | | 空 = 还在股票池里 |
-
-<a id="targetweight"></a>
-## TargetWeight 目标权重
-
-内嵌在 [Run](#run) 的 `targets` 里，以 instrument_id 为键。
-
-| 字段 | 键 | 类型 | 必填 | 说明 |
-|---|---|---|---|---|
-| strategy / exec_session | PK, FK→Run | | ✓ | |
-| instrument_id | PK, FK→Instrument | string | ✓ | |
-| weight | | float | ✓ | |

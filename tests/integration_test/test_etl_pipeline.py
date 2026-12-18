@@ -1,0 +1,139 @@
+"""
+test_etl_pipeline.py - Integration tests of the IBKR data update: FakeIB
+downloads into bronze, then instruments and daily bars into a temporary gold.
+"""
+
+# %%
+# Imports
+import json
+from datetime import date, datetime, timezone
+
+import pandas as pd
+import pytest
+
+pytest.importorskip("ib_async")
+
+from oxs.etl.gold import read_daily_bars, read_table
+from oxs.etl.provider.ibkr import pipeline
+from tests.fakes import SMALL, TODAY, FakeIB
+from tests.schema_check import schema_errors
+
+# %%
+# Constants
+
+# Earliest date asked for
+START = date(2026, 11, 2)
+
+# Download times of the first and second update
+FIRST = datetime(2026, 12, 11, 22, 30, tzinfo=timezone.utc)
+SECOND = datetime(2026, 12, 14, 22, 30, tzinfo=timezone.utc)
+
+# %%
+# Helpers
+
+# One data update at a fixed download time
+def _update(ib, today, moment, download_clock):
+    """
+    Download SMALL at `moment` (bronze files dated `today`) and build gold.
+
+    Returns
+    -------
+    counts : dict
+        Gold rows added or changed per table.
+    """
+
+    download_clock(moment)
+    paths = pipeline.download(ib, SMALL, START, today=today)
+    return pipeline.build_gold(paths)
+
+# Current close per session date of one instrument
+def _closes(instrument_id, as_of=None):
+    """
+    Close per session date read from gold.
+    """
+
+    bars, _ = read_daily_bars([instrument_id], START, TODAY, as_of)
+    dates = bars["timestamp"].dt.tz_convert("UTC").dt.tz_localize(None).dt.normalize()
+    return pd.Series(bars["close"].to_numpy(), index=dates)
+
+# %%
+# First Build
+
+def test_first_build_fills_gold(data_dir, download_clock):
+    """
+    The first update writes instruments (continuous and dated contracts) and
+    the continuous futures' bars, equal to what IBKR sent; the lock is gone
+    afterwards.
+    """
+
+    ib = FakeIB(SMALL)
+    counts = _update(ib, TODAY, FIRST, download_clock)
+    assert counts["instrument"] > 0 and counts["daily_bar"] > 0
+    ids = set(read_table("instrument")[0]["instrument_id"].astype(str))
+    assert {"CONTFUT:MES:CME", "CONTFUT:MGC:COMEX", "1002", "1402"} <= ids
+    closes = _closes("CONTFUT:MES:CME")
+    expected = ib.closes[("MES", "CME")]
+    expected = expected[(expected.index >= pd.Timestamp(START)) & (expected.index <= pd.Timestamp(TODAY))]
+    assert list(closes.index) == list(expected.index)
+    assert closes.to_numpy() == pytest.approx(expected.to_numpy())
+    assert not (data_dir / "gold" / "_meta" / "lock").exists()
+
+def test_dated_contract_has_raw_and_adjusted_close(data_dir, download_clock):
+    """
+    A live dated contract gets close_raw from TRADES and close_adj from
+    ADJUSTED_LAST (1% lower in FakeIB).
+    """
+
+    _update(FakeIB(SMALL), TODAY, FIRST, download_clock)
+    bars, _ = read_daily_bars(["1002"], START, TODAY)
+    assert len(bars) > 0
+    assert (bars["close_adj"] / bars["close_raw"]).to_numpy() == pytest.approx(0.99)
+
+def test_records_match_schemas(data_dir, download_clock):
+    """
+    Every DownloadRecord in bronze and CleanRecord in gold matches its schema.
+    """
+
+    _update(FakeIB(SMALL), TODAY, FIRST, download_clock)
+    bronze = sorted((data_dir / "providers").rglob("*.json"))
+    gold = sorted((data_dir / "gold").rglob("*.json"))
+    assert bronze and gold
+    for path in bronze:
+        assert schema_errors("download-record", json.loads(path.read_text())) == [], path
+    for path in gold:
+        assert schema_errors("clean-record", json.loads(path.read_text())) == [], path
+    record = json.loads((data_dir / "gold" / "daily_bar" / "year=2026" / "daily_bar.json").read_text())
+    assert record["start"] == "2026-11-02" and record["end"] == TODAY.isoformat()
+
+# %%
+# Later Updates
+
+def test_same_data_again_changes_nothing(data_dir, download_clock):
+    """
+    A later update that downloads the same prices adds no gold rows.
+    """
+
+    ib = FakeIB(SMALL)
+    _update(ib, TODAY, FIRST, download_clock)
+    counts = _update(ib, date(2026, 12, 14), SECOND, download_clock)
+    assert counts["daily_bar"] == 0 and counts["instrument"] == 0
+
+def test_revised_prices_are_versioned(data_dir, download_clock):
+    """
+    IBKR revising its prices adds new versions of the re-downloaded bars;
+    reading as of a time before the revision gives the old prices.
+    """
+
+    ib = FakeIB(SMALL)
+    _update(ib, TODAY, FIRST, download_clock)
+    before = _closes("CONTFUT:MES:CME")
+    ib.scale[("MES", "CME")] = 1.01
+    counts = _update(ib, date(2026, 12, 14), SECOND, download_clock)
+    assert counts["daily_bar"] > 0
+    after = _closes("CONTFUT:MES:CME")
+    revised = after.index[after.ne(before)]
+    assert len(revised) > 0 and revised.min() > pd.Timestamp(START)
+    assert (after[revised] / before[revised]).to_numpy() == pytest.approx(1.01)
+    as_of = pd.Timestamp("2026-12-12", tz="UTC")
+    pd.testing.assert_series_equal(_closes("CONTFUT:MES:CME", as_of), before)
+    pd.testing.assert_series_equal(_closes("CONTFUT:MGC:COMEX", as_of), _closes("CONTFUT:MGC:COMEX"))

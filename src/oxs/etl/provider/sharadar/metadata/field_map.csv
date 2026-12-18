@@ -1,9 +1,0 @@
-provider,dataset,source_field,field
-sharadar,SEP,date,timestamp
-sharadar,SEP,open,open
-sharadar,SEP,high,high
-sharadar,SEP,low,low
-sharadar,SEP,close,close
-sharadar,SEP,closeadj,close_adj
-sharadar,SEP,closeunadj,close_raw
-sharadar,SEP,volume,volume

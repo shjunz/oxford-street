@@ -12,24 +12,29 @@ C4 代码（`make diagrams` 从 .py 文件自动生成：每个文件的公开�
 
 | 文件 | 函数 | 做什么 |
 | --- | --- | --- |
-| [backtest_engine.py](backtest_engine.py) | `backtest(prices, weights, rule)` | 策略和等权基准的日收益，以及单边换手 |
+| [backtest_engine.py](backtest_engine.py) | `backtest(bars, weights, rule, order_type, limit_prices)` | 策略和等权基准的日收益，以及单边换手；按订单类型算成交 |
 | [performance_metrics.py](performance_metrics.py) | `metrics(r)`、`BARS_PER_YEAR` | 年化收益、年化波动、Sharpe、最大回撤 |
 | [sample_split.py](sample_split.py) | `split_segments(bt, split)` | 每个交易日标为 IS、Embargo 或 OOS |
 | [backtest_report.py](backtest_report.py) | `write_backtest_report(path, strategy, bt)` | 回测报告 PDF：回测曲线、回撤、按 IS / OOS 分段的指标；rebalance 第 4 步写进 records/。另有 `pdf_table`、`A4`，表现评估报告也用 |
 
 ## C4 时间模型
 
-和实盘 runner 完全一致：
+用连续合约 `CONTFUT` 的日线（data.fetch 返回的开盘价、最高价、最低价、收盘价）。信号日 t 的权重在 t+1（= 实盘的执行日）按 config.yaml `paper.order_type` 成交：
 
 ```
-收盘 t                         收盘 t+1                     收盘 t+2
-  │ 用到 t 为止的数据             │ 收盘市价单成交                │ 开始计入收益
-  │ 算出信号日 t 的权重            │ （= 实盘的执行日）             │
+收盘 t                    t+1                                         收盘 t+2
+  │ 用到 t 为止的数据        │ market：开盘价成交                          │
+  │ 算出信号日 t 的权重       │ moc：收盘价成交                             │
+  │                         │ limit：最低价 ≤ 限价（买）或最高价 ≥ 限价（卖）  │
+  │                         │        才成交，按限价；没成交保持原仓位          │
 ```
 
-- 权重只在 config.yaml `rebalance` 规定的调仓日更新（用 [oxs.execution](../execution/README.md) 的 `execution_rebalance_sessions`），其余日子沿用上次的权重。
+- t+1 当天，成交的品种收益 = 旧权重 × (成交价 / t 收盘价 − 1) + 新权重 × (t+1 收盘价 / 成交价 − 1)；没交易或没成交的品种按持有权重 × 收盘到收盘的收益。
+- 限价来自策略 `weights.limit_prices` 在信号日 t 那一行。
+- 实盘在 t+1 的某个调仓时间点（`rebalance.times`）下单，还能看到 t+1 到当时为止的日线；回测只用日线，不模拟日内时间点，也不用 t+1 当天的数据算权重。
+- 权重只在 config.yaml `rebalance.days` 规定的调仓日更新（用 [oxs.execution](../execution/README.md) 的 `execution_rebalance_sessions`），其余日子沿用上次的权重。
 - 不计交易成本；调仓日之间不考虑权重随价格漂移。
-- 从第一次有持仓的那天起统计。
+- 从第一次成交的那天起统计。
 
 样本划分：
 

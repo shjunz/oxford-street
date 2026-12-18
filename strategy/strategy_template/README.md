@@ -6,10 +6,10 @@
 | --- | --- |
 | 研究问题 | 待填写 |
 | 假设 | 待填写：背后的经济逻辑 |
-| 资产集 | 待填写：config.yaml 的 universe 是什么股票 |
-| 数据 | Sharadar SEP，待填写 data.field |
+| 资产集 | 待填写：config.yaml 的 universe 是哪些期货品种（连续合约 `CONTFUT:{代码}:{交易所}`） |
+| 数据 | 公有 gold 里 IBKR 连续合约 `CONTFUT` 的日线；待填写：weights.py 用哪种价格（如 `data["close"]`） |
 | 信号 | 待填写：公式和窗口 |
-| 选股与权重 | 待填写：选几只、怎么分配权重、是否做空 |
-| 调仓 | 待填写：rebalance 是 D、W 还是 M |
+| 选股与权重 | 待填写：选几个品种、怎么分配权重、是否做空 |
+| 调仓 | 待填写：rebalance.days（D、W、M）、rebalance.times（当天几点，可多个）、订单类型 |
 | Paper trading | 待填写：账户名、资金、enabled |
 | 样本划分 | 待填写：config.yaml split 的 IS 区间、Embargo 长度、OOS 区间 |

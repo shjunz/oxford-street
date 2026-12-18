@@ -14,6 +14,8 @@ risk_fill_summary  order counts, fill rate, notional-weighted slippage
 import numpy as np
 import pandas as pd
 
+from oxs.live.brokers.base import order_id_parts
+
 # %%
 # Fills
 
@@ -28,7 +30,7 @@ def risk_fills(orders, closes, name):
     orders : list of OrderRecord
         This strategy's orders, from broker.orders_with_prefix.
     closes : pd.DataFrame
-        Output of broker.daily_closes.
+        Output of broker.daily_closes: Columns = instrument_ids.
     name : str
         Strategy name, the client_order_id prefix.
 
@@ -36,39 +38,41 @@ def risk_fills(orders, closes, name):
     -------
     ex : pd.DataFrame
         Columns = session, symbol, side, qty, filled_qty, fill, close,
-        notional, slippage_bps, status. slippage_bps > 0 means the fill was
-        worse than the close.
+        notional (filled * fill * multiplier), slippage_bps, status.
+        slippage_bps > 0 means the fill was worse than the close.
 
     Examples
     --------
     >>> from types import SimpleNamespace as Order
-    >>> orders = [Order(client_order_id="demo-2024-12-31-SPY-open", side="buy",
-    ...                 symbol="SPY", qty="10", filled_qty="10",
-    ...                 filled_avg_price="586.37", status="filled"),
-    ...           Order(client_order_id="demo-2024-12-31-QQQ-open", side="sell",
-    ...                 symbol="QQQ", qty="5", filled_qty="0",
+    >>> orders = [Order(client_order_id="demo-2026-12-14T1445-MESH7-open", side="buy",
+    ...                 symbol="MESH7", instrument_id="2", multiplier=5.0, qty="5", filled_qty="5",
+    ...                 filled_avg_price="7071.5", status="filled"),
+    ...           Order(client_order_id="demo-2026-12-14T1445-MGCG7-open", side="sell",
+    ...                 symbol="MGCG7", instrument_id="3", multiplier=10.0, qty="2", filled_qty="0",
     ...                 filled_avg_price=None, status="canceled")]
-    >>> closes = pd.DataFrame({"SPY": [586.08], "QQQ": [511.23]},
-    ...                       index=pd.to_datetime(["2024-12-31"]))
+    >>> closes = pd.DataFrame({"2": [7068.75], "3": [3743.7]},
+    ...                       index=pd.to_datetime(["2026-12-14"]))
     >>> ex = risk_fills(orders, closes, "demo")
-    >>> ex[["symbol", "side", "fill", "close", "slippage_bps", "status"]].round(2)
-      symbol  side    fill   close  slippage_bps    status
-    0    SPY   buy  586.37  586.08          4.95    filled
-    1    QQQ  sell     NaN  511.23           NaN  canceled
+    >>> ex[["symbol", "side", "fill", "close", "notional", "slippage_bps", "status"]].round(2)
+      symbol  side    fill    close  notional  slippage_bps    status
+    0  MESH7   buy  7071.5  7068.75  176787.5          3.89    filled
+    1  MGCG7  sell     NaN  3743.70       0.0           NaN  canceled
     """
 
     rows = []
     for o in orders:
-        session = pd.Timestamp(o.client_order_id[len(name) + 1:len(name) + 11])
+        session = pd.Timestamp(order_id_parts(o.client_order_id)[0] or o.client_order_id[len(name) + 1:len(name) + 11])
         side = str(o.side).lower()
         fill = float(o.filled_avg_price) if o.filled_avg_price else np.nan
         filled = float(o.filled_qty or 0)
-        close = closes[o.symbol].get(session, np.nan) if o.symbol in closes else np.nan
+        key = getattr(o, "instrument_id", None) or o.symbol
+        close = closes[key].get(session, np.nan) if key in closes else np.nan
+        multiplier = float(getattr(o, "multiplier", 1.0) or 1.0)
         sign = 1 if side == "buy" else -1
         rows.append({
             "session": session, "symbol": o.symbol, "side": side,
             "qty": float(o.qty or 0), "filled_qty": filled, "fill": fill, "close": close,
-            "notional": filled * fill if filled else 0.0,
+            "notional": filled * fill * multiplier if filled else 0.0,
             "slippage_bps": sign * (fill / close - 1) * 1e4,
             "status": str(o.status),
         })
@@ -95,17 +99,17 @@ def risk_fill_summary(ex):
     Examples
     --------
     >>> from types import SimpleNamespace as Order
-    >>> orders = [Order(client_order_id="demo-2024-12-31-SPY-open", side="buy",
-    ...                 symbol="SPY", qty="10", filled_qty="10",
-    ...                 filled_avg_price="586.37", status="filled"),
-    ...           Order(client_order_id="demo-2024-12-31-QQQ-open", side="sell",
-    ...                 symbol="QQQ", qty="5", filled_qty="0",
+    >>> orders = [Order(client_order_id="demo-2026-12-14T1445-MESH7-open", side="buy",
+    ...                 symbol="MESH7", instrument_id="2", multiplier=5.0, qty="5", filled_qty="5",
+    ...                 filled_avg_price="7071.5", status="filled"),
+    ...           Order(client_order_id="demo-2026-12-14T1445-MGCG7-open", side="sell",
+    ...                 symbol="MGCG7", instrument_id="3", multiplier=10.0, qty="2", filled_qty="0",
     ...                 filled_avg_price=None, status="canceled")]
-    >>> closes = pd.DataFrame({"SPY": [586.08], "QQQ": [511.23]},
-    ...                       index=pd.to_datetime(["2024-12-31"]))
+    >>> closes = pd.DataFrame({"2": [7068.75], "3": [3743.7]},
+    ...                       index=pd.to_datetime(["2026-12-14"]))
     >>> s = risk_fill_summary(risk_fills(orders, closes, "demo"))
     >>> {k: round(float(v), 2) for k, v in s.items()}
-    {'orders': 2.0, 'filled': 1.0, 'not_filled': 1.0, 'fill_rate': 0.67, 'slippage_bps': 4.95, 'slippage_usd': 2.9}
+    {'orders': 2.0, 'filled': 1.0, 'not_filled': 1.0, 'fill_rate': 0.71, 'slippage_bps': 3.89, 'slippage_usd': 68.78}
     """
 
     priced = ex[ex["filled_qty"] > 0].dropna(subset=["slippage_bps"])

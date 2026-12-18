@@ -16,27 +16,29 @@ def compute(data, params):
     Parameters
     ----------
     data : pd.DataFrame
-        Prices from data.fetch. Index = session dates, Columns = symbols,
-        values = config data.field.
+        Daily bars from data.fetch. Index = session dates, Columns = (field,
+        member), fields open, high, low, close; e.g. close = data["close"]
+        has one column per universe member.
     params : dict
         config.yaml params. Every parameter comes from here.
 
     Returns
     -------
     weights : pd.DataFrame
-        Target fraction of capital, same index and columns as `data`: long > 0,
+        Target fraction of capital, same index as `data`, Columns = universe
+        members: long > 0,
         short < 0, no position = 0. Row t uses data up to session t only.
     """
 
-    # 1. Signal: one score per stock per session, e.g. signal = data.shift(skip) / data.shift(lookback) - 1
+    # 1. Signal: one score per product per session, e.g. close = data["close"]; signal = close.shift(skip) / close.shift(lookback) - 1
 
     # signal =
 
-    # 2. Eligible: drop stocks without a price today or enough history, e.g. eligible_signal = signal.where(data.notna())
+    # 2. Eligible: drop products without a price today or enough history, e.g. eligible_signal = signal.where(close.notna())
 
     # eligible_signal =
 
-    # 3. Select: the stocks to hold, e.g. selected_asset = eligible_signal.rank(axis=1, ascending=False) <= top_n
+    # 3. Select: the products to hold, e.g. selected_asset = eligible_signal.rank(axis=1, ascending=False) <= top_n
 
     # selected_asset =
 
@@ -55,16 +57,17 @@ def limit_prices(data, params):
     Parameters
     ----------
     data : pd.DataFrame
-        Prices from data.fetch. Index = session dates, Columns = symbols,
-        values = config data.field.
+        Daily bars from data.fetch. Index = session dates, Columns = (field,
+        member), fields open, high, low, close; e.g. close = data["close"]
+        has one column per universe member.
     params : dict
         config.yaml params. Every parameter comes from here.
 
     Returns
     -------
     limits : pd.DataFrame
-        Limit price in USD, same index and columns as `data`, e.g.
-        data * (1 - params["limit_discount"]). Row t uses data up to
+        Limit price in USD, same index as `data`, Columns = universe
+        members, e.g. data["close"] * (1 - params["limit_discount"]). Row t uses data up to
         session t only; the orders of session t+1 use row t.
     """
 

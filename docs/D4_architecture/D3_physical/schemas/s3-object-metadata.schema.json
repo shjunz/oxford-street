@@ -8,7 +8,7 @@
   "properties": {
     "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$", "description": "文件内容的 SHA-256"},
     "schema": {"type": "string", "description": "JSON 文件对应的 schema $id；非 JSON 文件不写"},
-    "producer": {"type": "string", "description": "写出这个文件的模块，例如 oxs.etl.provider.sharadar.extract"},
+    "producer": {"type": "string", "description": "写出这个文件的模块，例如 oxs.etl.provider.ibkr.extract"},
     "run-id": {"type": "string", "pattern": "^[0-9]{8}T[0-9]{6}Z$", "description": "对应 AuditLog.run_id"},
     "git-sha": {"type": "string", "pattern": "^[0-9a-f]{7,40}$"},
     "layer": {"enum": ["bronze", "gold", "state", "records", "meta", "config", "metadata"], "description": "metadata = 供应商层 providers/{provider}/metadata/（数据字典、字段映射）"},

@@ -3,13 +3,13 @@ oxs.live.brokers - Broker adapters. config.yaml paper.broker picks one;
 everything else in the repo only sees the records and methods in base.py.
 
 Files:
-    base.py    records (OrderIntent, AccountState, AssetInfo, MarketClock,
-               OrderRecord) and the Broker interface
-    ibkr.py    IBKRBroker: Interactive Brokers paper, via TWS / IB Gateway and ib_async
+    base.py    records (OrderIntent, AccountState, MarginImpact, AssetInfo,
+               MarketClock, OrderRecord) and the Broker interface
+    ibkr.py    IBKRBroker: Interactive Brokers paper futures, via TWS / IB Gateway and ib_async
 '''
 
-from oxs.live.brokers.base import (ORDER_TYPES, AccountState, AssetInfo, Broker, MarketClock, OrderIntent,
-                                   OrderRecord)
+from oxs.live.brokers.base import (ORDER_TYPES, AccountState, AssetInfo, Broker, MarginImpact, MarketClock,
+                                   OrderIntent, OrderRecord, is_strategy_order)
 
 # config.yaml paper.broker values
 BROKERS = ("ibkr",)
@@ -49,9 +49,10 @@ def make_broker(strategy):
 
     if name == "ibkr":
         from oxs.live.brokers.ibkr import IBKRBroker
-        return IBKRBroker(paper["account"], mode, state_dir=strategy.folder / "records")
+        return IBKRBroker(paper["account"], mode, state_dir=strategy.folder / "records",
+                          calendar=getattr(strategy, "calendar", "XNYS"))
     raise ValueError(f"config.yaml paper.broker must be one of {BROKERS}, got {name!r}")
 
 
-__all__ = ["BROKERS", "ORDER_TYPES", "make_broker", "Broker", "OrderIntent", "AccountState", "AssetInfo",
-           "MarketClock", "OrderRecord"]
+__all__ = ["BROKERS", "ORDER_TYPES", "make_broker", "Broker", "OrderIntent", "AccountState", "MarginImpact",
+           "AssetInfo", "MarketClock", "OrderRecord", "is_strategy_order"]

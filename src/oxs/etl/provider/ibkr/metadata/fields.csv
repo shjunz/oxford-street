@@ -1,0 +1,31 @@
+provider,dataset,source_field,title,description,unittype,isfilter,isprimarykey
+ibkr,CONTRACT_DETAILS,conId,Contract id,IBKR 给每个合约的永久编号,text,N,Y
+ibkr,CONTRACT_DETAILS,secType,Security type,FUT = 到期月合约,text,N,N
+ibkr,CONTRACT_DETAILS,symbol,Symbol,品种代码,text,Y,N
+ibkr,CONTRACT_DETAILS,localSymbol,Local symbol,交易所的合约代码,text,N,N
+ibkr,CONTRACT_DETAILS,tradingClass,Trading class,,text,N,N
+ibkr,CONTRACT_DETAILS,longName,Long name,,text,N,N
+ibkr,CONTRACT_DETAILS,exchange,Exchange,,text,Y,N
+ibkr,CONTRACT_DETAILS,currency,Currency,,text,N,N
+ibkr,CONTRACT_DETAILS,multiplier,Contract multiplier,合约乘数,text,N,N
+ibkr,CONTRACT_DETAILS,minTick,Minimum tick,最小价格变动,currency,N,N
+ibkr,CONTRACT_DETAILS,contractMonth,Contract month,YYYYMM,text,N,N
+ibkr,CONTRACT_DETAILS,lastTradeDateOrContractMonth,Last trade date,YYYYMMDD,date (YYYYMMDD),N,N
+ibkr,TRADES,conId,Contract id,,text,Y,Y
+ibkr,TRADES,date,Session date,,date (YYYY-MM-DD),Y,Y
+ibkr,TRADES,open,Open,,currency,N,N
+ibkr,TRADES,high,High,,currency,N,N
+ibkr,TRADES,low,Low,,currency,N,N
+ibkr,TRADES,close,Close,,currency,N,N
+ibkr,TRADES,volume,Volume,合约数,number,N,N
+ibkr,ADJUSTED_LAST,conId,Contract id,,text,Y,Y
+ibkr,ADJUSTED_LAST,date,Session date,,date (YYYY-MM-DD),Y,Y
+ibkr,ADJUSTED_LAST,close,Adjusted close,,currency,N,N
+ibkr,CONTFUT,symbol,Symbol,,text,Y,Y
+ibkr,CONTFUT,exchange,Exchange,,text,Y,Y
+ibkr,CONTFUT,date,Session date,,date (YYYY-MM-DD),Y,Y
+ibkr,CONTFUT,open,Open,,currency,N,N
+ibkr,CONTFUT,high,High,,currency,N,N
+ibkr,CONTFUT,low,Low,,currency,N,N
+ibkr,CONTFUT,close,Close,,currency,N,N
+ibkr,CONTFUT,volume,Volume,,number,N,N

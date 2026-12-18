@@ -102,7 +102,7 @@ def _backtest_page(pdf, bt, rule, split, name):
     bt : pd.DataFrame
         Output of backtest.
     rule : str
-        config.yaml rebalance, for the title.
+        config.yaml rebalance.days (D / W / M), for the title.
     split : dict or None
         config.yaml split, None for no split.
     name : str
@@ -128,7 +128,8 @@ def _backtest_page(pdf, bt, rule, split, name):
 
     fig, (ax1, ax2, ax3) = plt.subplots(3, 1, figsize=A4, gridspec_kw={"height_ratios": [3, 1.3, 1.6]})
     fig.suptitle(f"{name} - backtest {bt.index[0].date()} to {bt.index[-1].date()}\n"
-                 f"rebalance {rule}, MOC at t+1, no costs", fontsize=12, fontweight="bold")
+                 f"rebalance {rule}, daily closes, filled at the t+1 close, no costs", fontsize=12,
+                 fontweight="bold")
     segments = split_segments(bt, split)
 
     # Equity curves
@@ -245,6 +246,6 @@ def write_backtest_report(path, strategy, bt):
     """
 
     with PdfPages(path) as pdf:
-        _backtest_page(pdf, bt, strategy.config["rebalance"], strategy.config.get("split"), strategy.name)
+        _backtest_page(pdf, bt, strategy.config["rebalance"]["days"], strategy.config.get("split"), strategy.name)
 
     return path

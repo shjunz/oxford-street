@@ -97,13 +97,14 @@ C4 图（`docs/C4_Architecture/`）讲**程序**怎么分；这里的图讲**数
 
 ## 6. 接入新数据供应商
 
-供应商相关的东西都按同一结构放，Sharadar 是第一个例子。下表是一个供应商的文件放在哪：
+供应商相关的东西都按同一结构放，MVP 只有 IBKR 一个供应商。下表是一个供应商的文件放在哪：
 
 | 放什么 | 本地 | S3 | 进 git |
 |---|---|---|---|
-| 数据字典快照 DataDictionary | `src/oxs/etl/provider/{provider}/metadata/DD_{as_of}_ALL.csv` | `providers/{provider}/metadata/DD_{as_of}_ALL.csv` | 是 |
+| 数据表 ProviderDataset | `src/oxs/etl/provider/{provider}/metadata/datasets.csv` | `providers/{provider}/metadata/datasets.csv` | 是 |
+| 字段和代码表 ProviderField / ProviderCode | `src/oxs/etl/provider/{provider}/metadata/fields.csv`、`codes.csv` | `providers/{provider}/metadata/fields.csv`、`codes.csv` | 是 |
 | 字段映射 FieldMap | `src/oxs/etl/provider/{provider}/metadata/field_map.csv` | `providers/{provider}/metadata/field_map.csv` | 是 |
-| 供应商信息 Provider（只有 key 的变量名） | `src/oxs/etl/provider/{provider}/metadata/provider.yaml` | `providers/{provider}/metadata/provider.yaml` | 是 |
+| 供应商信息 Provider（只有连接设置的变量名） | `src/oxs/etl/provider/{provider}/metadata/provider.yaml` | `providers/{provider}/metadata/provider.yaml` | 是 |
 | API key 的值 | 本地 `.env`；生产 AWS Secrets Manager | 不上 S3 | 否 |
 | 原始下载（bronze） | `src/oxs/etl/provider/{provider}/Raw_Data_Sample/{dataset}/`（小样本，测试用） | `providers/{provider}/bronze/{dataset}/`（完整，只增不改） | 否 |
 | 下载代码 | `src/oxs/etl/provider/{provider}/extract.py` | — | 是 |

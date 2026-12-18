@@ -28,9 +28,9 @@ rectangle "<b>EventBridge</b>\n每个数据供应商一条规则\n每日休市�
 
 rectangle "<b>data_update_{provider}</b> 数据更新\n一个 ECS 任务；全量对账：补上供应商的修订和补发，全量重建证券主表\n失败整体重跑（每一步幂等）\nC2-deployment-ibkr 里是 ECS task oxs-data-update；CPU / 内存：未定义" as DataTask {
   rectangle "<b>Ⅰ 采集</b>\n各表按 date_filter 增量；代码表全量\n写 providers/{provider}/bronze/ + DownloadRecord\n代码：oxs.etl.provider.{provider}.extract" as S1
-  rectangle "<b>Ⅱ 建证券主表</b>\n代码表 → gold/instrument*/\n代码：未定义" as S3
+  rectangle "<b>Ⅱ 建证券主表</b>\n代码表 → gold/instrument*/\n代码：oxs.etl.provider.{provider}.instruments" as S3
   rectangle "<b>Ⅲ 标准化</b>（silver，不落盘）\n代码：oxs.etl.unify" as S2
-  rectangle "<b>Ⅳ 写公有 gold</b>\n先建 gold/_meta/lock 写锁\n按主键合并，值变了加新版本\n只重写有变化的年分区\n代码：未定义" as S4
+  rectangle "<b>Ⅳ 写公有 gold</b>\n先建 gold/_meta/lock 写锁\n按主键合并，值变了加新版本\n只重写有变化的年分区\n代码：oxs.etl.gold" as S4
   rectangle "<b>Ⅴ 算共享特征</b>\n读本次更新后的 gold，按时点算\n只重算 gold 有变化的年分区\n写 feature/{feature_set}/v{n}/ + FeatureRecord\n代码：未定义" as S9
 }
 
@@ -47,7 +47,7 @@ rectangle "<b>trading_round_{strategy}</b> 实盘交易轮\n两个请求，各�
 
 TRd --> S1
 S1 --> S3 : 代码表
-S3 --> S2 : ticker → instrument_id
+S3 --> S2 : 代码 → instrument_id
 S1 --> S2 : 其他表的 bronze
 S2 --> S4
 S4 --> Gold : Ⅳ 写

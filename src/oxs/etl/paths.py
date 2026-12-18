@@ -1,5 +1,10 @@
 '''
 paths.py - Directories and file paths of the data layers.
+
+The local data folder <repo>/data/ has the same layout as the S3 bucket, so a
+local path relative to it is the S3 key:
+    providers/{provider}/bronze/{dataset}/{download_date}_{filters}.csv
+    gold/{table}/{table}.parquet, or gold/{table}/year={YYYY}/{table}.parquet
 '''
 
 # %%
@@ -11,13 +16,15 @@ from pathlib import Path
 # %%
 # Data Directory
 
-# Root of the data folder: <repo>/data
+# Root of the local data folder: <repo>/data
 DATA_DIR = Path(__file__).resolve().parents[3] / "data"
 
-# Data layers
-BRONZE_DIR = DATA_DIR / "bronze"
-SILVER_DIR = DATA_DIR / "silver"
+# Provider folders (bronze) and the public gold
+PROVIDERS_DIR = DATA_DIR / "providers"
 GOLD_DIR = DATA_DIR / "gold"
+
+# Write lock of the public gold
+GOLD_LOCK = GOLD_DIR / "_meta" / "lock"
 
 # %%
 # Bronze Path
@@ -45,10 +52,10 @@ def _filter_token(value):
     --------
     >>> _filter_token({"gte": "2024-01-01", "lte": date(2024, 12, 31)})
     '20240101-20241231'
-    >>> _filter_token({"gte": "2024-01-01"}), _filter_token(["SPY", "QQQ"])
-    ('20240101-', 'QQQ,SPY')
-    >>> _filter_token("BRK/B")
-    'BRK-B'
+    >>> _filter_token({"gte": "2024-01-01"}), _filter_token(["NQ", "ES"])
+    ('20240101-', 'ES,NQ')
+    >>> _filter_token("OSE.JPN/X")
+    'OSE.JPN-X'
     """
 
     # Range or other operators: each value as a single value
@@ -70,34 +77,28 @@ def _filter_token(value):
     return re.sub(r"[/\\\s]+", "-", text)
 
 # Bronze file path
-def bronze_path(source, product, dataset, download_date, filters, suffix,
-                columns=None):
+def bronze_path(provider, dataset, download_date, filters, suffix=".csv"):
     """
-    Raw data file in the bronze layer, at
-    bronze/{source}_{product}/{dataset}/{download_date}_{filters}{suffix}, so a
-    dataset's files sort by download date.
+    Raw data file of one download, at
+    providers/{provider}/bronze/{dataset}/{download_date}_{filters}{suffix}, so
+    a dataset's files sort by download date.
 
     Filters are written as column=value joined by _, sorted by column, with
     dates as YYYYMMDD, a range as start-end (either side may be empty) and a
-    list joined by commas. Selected columns are written the same way under the
-    key columns. A download of the whole dataset is named ALL.
+    list joined by commas. A download without filters is named ALL.
 
     Parameters
     ----------
-    source : str
-        Data source name.
-    product : str
-        Product name of `source`.
+    provider : str
+        Data provider, lower case.
     dataset : str
-        Dataset name of `product`.
+        Dataset name of `provider`.
     download_date : datetime.date
         Download date.
     filters : dict
-        Row filters for the download. Empty for the whole dataset.
+        Row filters of the download. Empty for the whole dataset.
     suffix : str
         File extension of the downloaded file.
-    columns : list of str
-        Columns selected for the download. All columns if None.
 
     Returns
     -------
@@ -106,63 +107,49 @@ def bronze_path(source, product, dataset, download_date, filters, suffix,
 
     Examples
     --------
-    >>> bronze_path("Sharadar", "fund_prices", "SFP", date(2026, 11, 1),
-    ...             {"ticker": ["SPY", "QQQ"], "date": {"gte": "2024-01-01"}},
-    ...             ".zip").name
-    '20261101_date=20240101-_ticker=QQQ,SPY.zip'
-    >>> bronze_path("Sharadar", "fund_prices", "SFP", date(2026, 11, 1),
-    ...             {"ticker": "SPY"}, ".zip", columns=["date", "close"]).name
-    '20261101_columns=close,date_ticker=SPY.zip'
-    >>> bronze_path("Sharadar", "fund_prices", "SFP", date(2026, 11, 1), {},
-    ...             ".zip").name
-    '20261101_ALL.zip'
+    >>> bronze_path("ibkr", "TRADES", date(2026, 12, 11),
+    ...             {"conId": 515416632, "date": {"gte": "2025-12-15"}}).relative_to(DATA_DIR).as_posix()
+    'providers/ibkr/bronze/TRADES/20261211_conId=515416632_date=20251215-.csv'
+    >>> bronze_path("ibkr", "CONTRACT_DETAILS", date(2026, 12, 11), {}).name
+    '20261211_ALL.csv'
     """
 
-    # Name the file by its filters and columns and place it under
-    # bronze/{source}_{product}/{dataset}/
-    named = dict(filters) if columns is None else dict(filters, columns=columns)
-    tokens = [f"{col}={_filter_token(named[col])}" for col in sorted(named)]
+    # Name the file by its filters under providers/{provider}/bronze/{dataset}/
+    tokens = [f"{col}={_filter_token(filters[col])}" for col in sorted(filters)]
     name = f"{download_date:%Y%m%d}_{'_'.join(tokens) or 'ALL'}{suffix}"
-    path = BRONZE_DIR / f"{source.lower()}_{product}" / dataset / name
+    path = PROVIDERS_DIR / provider.lower() / "bronze" / dataset / name
 
     return path
 
 # %%
 # Gold file path
-def gold_path(asset_class, category, frequency, source, dataset, clean_date):
+def gold_path(table, year=None):
     """
-    Clean data file in the gold layer, at
-    gold/{asset_class}/{category}/{frequency}/{source}_{dataset}_{clean_date}.parquet,
-    so a dataset's files sort by clean date.
+    Public gold file of one table: gold/{table}/year={year}/{table}.parquet for
+    a table partitioned by year, gold/{table}/{table}.parquet otherwise.
 
     Parameters
     ----------
-    asset_class : str
-        Asset class code.
-    category : str
-        Instrument type code.
-    frequency : str
-        Data frequency.
-    source : str
-        Data source name.
-    dataset : str
-        Dataset name of `source`.
-    clean_date : datetime.date
-        Clean date.
+    table : str
+        Gold table name, e.g. 'daily_bar'.
+    year : int
+        Year partition. None for an unpartitioned table.
 
     Returns
     -------
     path : Path
-        Absolute path of the clean data file.
+        Path of the gold Parquet file.
 
     Examples
     --------
-    >>> gold_path("EQ", "spot", "daily", "Sharadar", "SEP", date(2026, 11, 16)).name
-    'sharadar_SEP_20261116.parquet'
+    >>> gold_path("daily_bar", 2026).relative_to(DATA_DIR).as_posix()
+    'gold/daily_bar/year=2026/daily_bar.parquet'
+    >>> gold_path("instrument").relative_to(DATA_DIR).as_posix()
+    'gold/instrument/instrument.parquet'
     """
 
-    # Name the file by source, dataset and clean date under the category directory
-    name = f"{source.lower()}_{dataset}_{clean_date:%Y%m%d}.parquet"
-    path = GOLD_DIR / asset_class / category / frequency / name
+    # Year partitions get their own folder
+    folder = GOLD_DIR / table if year is None else GOLD_DIR / table / f"year={year}"
+    path = folder / f"{table}.parquet"
 
     return path

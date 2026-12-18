@@ -24,10 +24,10 @@
 | 域 | ID | 实体 | 真相来源 | 写入步骤 | 负责人 |
 |---|---|---|---|---|---|
 | 参考数据 | `REF` | Instrument、InstrumentIdentifier | 数据供应商 | Ⅱ | 未定义 |
-| 市场数据 | `MKT` | DailyBar、Fundamental、CorporateAction、FeatureValue | DailyBar、Fundamental、CorporateAction：数据供应商；FeatureValue：本系统（由公有 gold 算出） | Ⅳ、Ⅴ | 未定义 |
+| 市场数据 | `MKT` | DailyBar、FeatureValue | DailyBar：数据供应商；FeatureValue：本系统（由公有 gold 算出） | Ⅳ、Ⅴ | 未定义 |
 | 策略与调仓 | `STR` | Strategy、UniverseMembership、Run、TargetWeight | Strategy、UniverseMembership：策略配置；Run、TargetWeight：本系统 | 人工、Ⅶ、㉔ | 未定义 |
 | 执行与账户 | `EXE` | Order、Fill、EquitySnapshot | 订单意图和去重：本系统；订单状态、成交、净值：IBKR | ⑯.3、㉓、㉖.3、㉖.4 | 未定义 |
-| 数据目录与运行元数据 | `CAT` | Provider、DataDictionary、ProviderDataset、ProviderField、FieldMap、DataFile、DownloadRecord、CleanRecord、FeatureRecord、AuditLog、ObjectEntry、Report | 供应商目录：人工维护的版本；其余：写数据的步骤 | 人工、Ⅰ、Ⅱ、Ⅳ、Ⅷ、Ⅴ、⑮、㉘ | 未定义 |
+| 数据目录与运行元数据 | `CAT` | Provider、ProviderDataset、ProviderField、FieldMap、DataFile、DownloadRecord、CleanRecord、FeatureRecord、AuditLog、ObjectEntry、Report | 供应商目录：人工维护的版本；其余：写数据的步骤 | 人工、Ⅰ、Ⅱ、Ⅳ、Ⅷ、Ⅴ、⑮、㉘ | 未定义 |
 
 外部系统的 ID 如下，名字和 C1-context 相同。C1 里不和本系统交换数据的元素和箭头（①-④、只登录 IBKR 的人）不列：
 
@@ -49,8 +49,6 @@
 | Instrument | REF | 一个证券 | 概念实体 |
 | InstrumentIdentifier | REF | 一个代码的一段有效期 | 概念实体 |
 | DailyBar | MKT | 证券 × 交易日 × 版本 | 概念实体 |
-| Fundamental | MKT | 证券 × dimension × 报告期 × 版本 | 概念实体 |
-| CorporateAction | MKT | 证券 × 生效日 × 行动类型 × 版本 | 概念实体 |
 | FeatureValue | MKT | 特征集 × 定义版本 × 证券 × 交易日 | 概念实体（D1、D2.1 还没画） |
 | Strategy | STR | 一个策略 | 概念实体 |
 | UniverseMembership | STR | 策略 × 证券 × 有效期 | 概念实体 |
@@ -60,16 +58,15 @@
 | Fill | EXE | 券商 × 成交编号 | 概念实体 |
 | EquitySnapshot | EXE | 策略 × 交易日 × 版本 | 概念实体 |
 | Provider | CAT | 一个供应商 | 概念实体 |
-| DataDictionary | CAT | 供应商 × 版本 | 细化 ProviderDataset |
 | ProviderDataset | CAT | 供应商 × 表 | 概念实体 |
-| ProviderField | CAT | 表 × 字段 | 细化 ProviderDataset |
+| ProviderField | CAT | 表 × 字段 | 概念实体 |
 | FieldMap | CAT | 表 × 供应商字段 | 概念实体 |
 | DataFile | CAT | 一个保存下来的数据文件 | 概念实体 |
-| DownloadRecord | CAT | 一个 bronze 文件 | 细化 DataFile |
-| CleanRecord | CAT | 一个 gold 文件 | 细化 DataFile |
+| DownloadRecord | CAT | 一个 bronze 文件 | 概念实体 |
+| CleanRecord | CAT | 一个 gold 文件 | 概念实体 |
 | FeatureRecord | CAT | 一个 feature 文件 | 细化 DataFile（D2.2 还没画） |
 | AuditLog | CAT | 一次任务 | 概念实体 |
-| ObjectEntry | CAT | 任务 × 写入的对象 | 细化 AuditLog |
+| ObjectEntry | CAT | 任务 × 写入的对象 | 概念实体 |
 | Report | CAT | 一份报告 | 概念实体 |
 
 **共享特征和策略专属信号的分界**：FeatureValue 只放多个策略都会用的特征（收益、波动率、ADV、市值、按财报发布日 `datekey` 对齐的基本面等），由 Ⅴ 从公有 gold 算出；只有一个策略用的信号（例如 strategy_example 的 12-1 动量）留在策略的 `weights.py`（⑬），不进 feature 层。
@@ -88,8 +85,6 @@
 | `gold.instrument` | gold | Instrument | 一个证券 | 每个交易日 |
 | `gold.instrument_identifier` | gold | InstrumentIdentifier | 一个代码的一段有效期 | 每个交易日 |
 | `gold.daily_bar` | gold | DailyBar | 证券 × 交易日 × 版本 | 每个交易日 |
-| `gold.fundamental` | gold | Fundamental | 证券 × dimension × 报告期 × 版本 | 每个交易日 |
-| `gold.corporate_action` | gold | CorporateAction | 证券 × 生效日 × 行动类型 × 版本 | 每个交易日 |
 | `feature.{feature_set}` | feature | FeatureValue | 特征集 × 定义版本 × 证券 × 交易日 | 每个交易日（gold 更新后） |
 | `strategy_input.universe_membership` | 策略输入 | UniverseMembership | 策略 × 证券 × 有效期 | 修改策略配置时 |
 | `strategy_input.signal_panel` | 策略输入 | 不对应实体（中间结果，不保存） | 交易日 × 证券 的矩阵 | 每次调仓 |
@@ -167,8 +162,6 @@
 | Instrument | `gold.instrument` | `gold/instrument/instrument.parquet` | Ⅱ | Ⅲ |
 | InstrumentIdentifier | `gold.instrument_identifier` | `gold/instrument_identifier/instrument_identifier.parquet` | Ⅱ | Ⅲ、Ⅶ |
 | DailyBar | `gold.daily_bar` | `gold/daily_bar/year={YYYY}/daily_bar.parquet` | Ⅳ、⑪ | ⑫、Ⅴ |
-| Fundamental | `gold.fundamental` | `gold/fundamental/year={YYYY}/fundamental.parquet` | Ⅳ、⑪ | ⑫、Ⅴ |
-| CorporateAction | `gold.corporate_action` | `gold/corporate_action/corporate_action.parquet` | Ⅳ、⑪ | ⑫、Ⅴ |
 | FeatureValue | `feature.{feature_set}` | `feature/{feature_set}/v{n}/year={YYYY}/feature.parquet` | Ⅴ | ⑫ |
 | Strategy | `src.strategy_config` | `strategy/{name}/config.yaml` | 人工 | ⑦ |
 | UniverseMembership | `strategy_input.universe_membership` | `strategy/{name}/config.yaml` 的 `universe`（每个成员加 valid_from / valid_to） | 人工 | Ⅶ |
@@ -177,8 +170,8 @@
 | Order | `run_output.order` | `strategy/{name}/records/ibkr-orders.json` | ⑯.3、㉓、㉖.3 | ㉒、㉗.1 |
 | Fill | `run_output.fill` | `strategy/{name}/records/ibkr-fills.json` | ⑯.3、㉖.3 | ㉗.1 |
 | EquitySnapshot | `run_output.equity_snapshot` | `strategy/{name}/records/ibkr-equity.csv` | ㉖.4 | ㉗.2 |
-| Provider、DataDictionary、ProviderDataset、ProviderField、FieldMap | — | `providers/{provider}/metadata/` | 人工 | Ⅰ、Ⅲ |
-| DataFile + DownloadRecord | `bronze.{provider}.{dataset}` | `providers/{provider}/bronze/{dataset}/{download_date}_{filters}.zip` + `.json` | Ⅰ、⑪ | ⑨、Ⅱ、Ⅲ、Ⅸ |
+| Provider、ProviderDataset、ProviderField、FieldMap | — | `providers/{provider}/metadata/` | 人工 | Ⅰ、Ⅲ |
+| DataFile + DownloadRecord | `bronze.{provider}.{dataset}` | `providers/{provider}/bronze/{dataset}/{download_date}_{filters}.csv` + `.json` | Ⅰ、⑪ | ⑨、Ⅱ、Ⅲ、Ⅸ |
 | DataFile + CleanRecord | `gold.*` | 每个 gold `.parquet` 旁的同名 `.json` | Ⅱ、Ⅳ | — |
 | DataFile + FeatureRecord | `feature.*` | 每个 feature `.parquet` 旁的同名 `.json`（特征定义版本、代码版本、用到的 gold 文件） | Ⅴ | — |
 | AuditLog + ObjectEntry | — | `providers/{provider}/_meta/audit/{run_id}.json`；`strategy/{name}/_meta/audit/{run_id}.json` | Ⅷ | Ⅵ |
@@ -216,8 +209,6 @@
 | 报告的读者 | R6 | 谁读回测报告和表现评估报告 |
 | 供应商目录的维护人 | D1 | 谁维护数据字典、字段映射、provider.yaml |
 | data_update 的部署 | D4.2、R5 | 触发时间、ECS 任务定义 |
-| Ⅱ、Ⅳ 的代码 | D4.2、R4 | 由哪个模块实现 |
-| Fundamental 的指标列 | D2.1 | FieldMap 里 SF1 映射哪些标准字段 |
 | 第一个特征集的内容 | R2 FeatureValue、D4.1 | 先放哪些共享特征；特征定义用什么格式写（代码 / 配置） |
 | feature 的版本保留 | D3.1 | 旧的 v{n} 保留多久 |
 | feature 是否双时态 | D3.1 | 特征只按最新 gold 算（gold 修订后重算），还是像 gold 一样带 known_from，可以还原过去某一时刻算出的值 |

@@ -40,10 +40,16 @@ def metrics(r):
     {'Annual return': 0.8336, 'Annual vol': 0.2468, 'Sharpe': 2.5529, 'Max drawdown': -0.02}
     >>> metrics(pd.Series([0.01]))["Sharpe"]
     nan
+
+    Constant returns have zero volatility, even when float rounding leaves
+    a tiny standard deviation:
+
+    >>> metrics(pd.Series([0.001] * 10))["Sharpe"]
+    nan
     """
 
-    # Not enough data
-    if len(r) < 2 or r.std() == 0:
+    # Not enough data, or zero volatility (a std within float rounding of the returns' size)
+    if len(r) < 2 or r.std() <= 1e-12 * r.abs().max():
         return {"Annual return": np.nan, "Annual vol": np.nan, "Sharpe": np.nan, "Max drawdown": np.nan}
 
     equity = (1 + r).cumprod()

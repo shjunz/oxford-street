@@ -1,15 +1,17 @@
-# oxs.etl：数据下载（C3）
+# oxs.etl：数据更新（C3）
 
-从数据商下载原始数据（bronze），统一格式后存成清洗数据（gold）。它是函数库，不单独运行，有两个调用方：
+从数据供应商下载原始数据（bronze），统一格式后合并进公有 gold。MVP 只有 IBKR 一家，数据范围是账户免费能拿到的期货数据：合约信息、到期月合约日线、连续合约 `CONTFUT` 日线。
 
-| 调用方 | 用到什么 | 写到哪 |
+本包有两个调用方，都执行 Ⅰ–Ⅳ：
+
+| 调用方 | 什么时候 | 下载什么 |
 | --- | --- | --- |
-| 策略的 `data.py` | `download_table`、`read_table`、`rename_fields`、`bronze_path` | 策略自己的 `strategy/{name}/data/`（gold 由 data.py 自己写，见 [strategy/README.md](../../../strategy/README.md)） |
-| [provider/sharadar/pipeline.py](provider/sharadar/pipeline.py) | 本包全部步骤 | 仓库共享的 `data/bronze/`、`data/gold/` |
+| 策略的 `data.py`（调仓第 ⑩ 步） | 每次调仓前 | 本策略品种池的合约信息和连续合约日线，只补缺的部分 |
+| `data_update_ibkr`（`oxs-data-update`） | 每天休市后 | 所有策略品种池的全部数据集，并重建公有 gold（全量对账） |
 
-上级架构图（C1、C2）见 [根目录 README](../../../README.md#架构c4)；数据实体、文件布局和元数据见 [docs/D4_architecture/](../../../docs/D4_architecture/README.md)。
+两个调用方写同一份公有 gold，用写锁 `gold/_meta/lock` 排队。策略在第 ⑫ 步用 `read_daily_bars` 按 `data_as_of` 读 gold，运行记录里写 `data_as_of` 和 `gold_inputs`。策略文件夹里不保存数据。
 
-计划中的数据更新任务 `data_update_{provider}` 也用本包：Ⅰ 采集（原始数据下载）、Ⅲ 标准化（数据清洗）由本包执行；Ⅱ 建证券主表、Ⅳ 写公有 gold 也画在本包的数据清洗上（代码未定义）。Ⅰ-Ⅳ 的说明见 C3 图的编号表和 [docs/D4_architecture/registry.md](../../../docs/D4_architecture/registry.md) R4。
+上级架构图（C1、C2）见 [根目录 README](../../../README.md#架构c4)；数据实体、文件布局和元数据见 [docs/D4_architecture/](../../../docs/D4_architecture/README.md)；IBKR 免费和付费数据的实测报告见 [docs/D4_architecture/provider/IBKR/](../../../docs/D4_architecture/provider/IBKR/)。
 
 ## C3 组件
 
@@ -21,61 +23,60 @@ C4 代码（`make diagrams` 从 .py 文件自动生成：每个文件的公开�
 
 ## 文件
 
-数据商专属的代码和元数据放在 `provider/{provider}/` 子文件夹（每个数据商一个子包），和数据商无关的放在根目录。现在只有 Sharadar 一家。
+数据供应商专属的代码和元数据放在 `provider/{provider}/`，每个供应商一个子包；和供应商无关的放在根目录。
 
 ```
 src/oxs/etl/
-├── paths.py              bronze、gold 的目录和文件名规则
+├── paths.py              bronze、gold 的目录和文件名规则（本地 data/ 的布局和 S3 桶一样）
 ├── unify.py              字段名改成标准名，日期换成收盘时间戳
-├── loading.py            写 gold Parquet 和同名 .json
-└── provider/             每个数据商一个子包；接新数据商 = 在这里新建一个文件夹
-    └── sharadar/
-        ├── extract.py        从 Nasdaq Data Link 下载、读取 Sharadar 表
-        ├── identifiers.py    按 permaticker 给每行加 instrument_id
-        ├── pipeline.py       SEP 从 bronze 到 gold 的完整流程
-        ├── metadata/         provider.yaml、field_map.csv、数据字典快照 DD_*.csv（进 git）
-        └── Raw_Data_Sample/  本地小样本，测试用（不进 git）
+├── gold.py               公有 gold：写锁、按主键合并加版本、按时点读
+└── provider/
+    └── ibkr/
+        ├── extract.py        Ⅰ 下载合约信息和日线到 bronze，读回 bronze
+        ├── instruments.py    Ⅱ 从合约信息建 Instrument、InstrumentIdentifier
+        ├── pipeline.py       Ⅰ–Ⅳ 的完整流程和命令行入口 data_update_ibkr
+        └── metadata/         provider.yaml、datasets.csv、fields.csv、codes.csv、field_map.csv（人工维护，进 git）
 ```
 
-## 函数
+## 步骤和函数
 
-按 ETL 的先后顺序：
-
-| 步骤 | 文件 | 函数 / 常量 | 做什么 |
+| 步骤 | 文件 | 函数 | 做什么 |
 | --- | --- | --- | --- |
-| 路径 | [paths.py](paths.py) | `DATA_DIR`、`BRONZE_DIR`、`SILVER_DIR`、`GOLD_DIR` | 仓库 `data/` 和三层数据的根目录 |
-| 路径 | [paths.py](paths.py) | `bronze_path` | 一次下载的文件路径：`bronze/{source}_{product}/{dataset}/{下载日期}_{过滤条件}.zip` |
-| 路径 | [paths.py](paths.py) | `gold_path` | 清洗文件的路径：`gold/{asset_class}/{category}/{frequency}/{source}_{dataset}_{清洗日期}.parquet` |
-| 抽取 | [provider/sharadar/extract.py](provider/sharadar/extract.py) | `download_table` | 按表、过滤条件和列下载一个 zip，旁边写一份同名 `.json` 下载记录；API 代码和 key 的环境变量名从 `metadata/provider.yaml` 读；文件已存在时默认不覆盖 |
-| 抽取 | [provider/sharadar/extract.py](provider/sharadar/extract.py) | `read_table` | 读下载好的 zip，日期列转成日期，按 ticker、日期排序 |
-| 代码映射 | [provider/sharadar/identifiers.py](provider/sharadar/identifiers.py) | `add_instrument_id` | 用 TICKERS 表把 ticker 换成 permaticker 作为 `instrument_id`；一对多或找不到就报错 |
-| 格式统一 | [unify.py](unify.py) | `STANDARD_FIELDS` | 每个资产类别 gold 的标准列，股票（EQ）是 `instrument_id`、`timestamp`、OHLC、`close_raw`、`close_adj`、`volume` |
-| 格式统一 | [unify.py](unify.py) | `rename_fields` | 按 `provider/{provider}/metadata/field_map.csv` 把数据商字段名改成标准名 |
-| 格式统一 | [unify.py](unify.py) | `map_date_timestamps` | 日期换成交易所当天收盘的 UTC 时间戳；不是交易日就报错 |
-| 写入 | [loading.py](loading.py) | `save_clean` | 检查 (`instrument_id`, `timestamp`) 唯一，排序后写 Parquet，旁边写一份同名 `.json` 清洗记录 |
-| 流程 | [provider/sharadar/pipeline.py](provider/sharadar/pipeline.py) | `clean_sep` | SEP 日线：读取 → 代码映射 → 格式统一 → 写到 `gold/EQ/spot/daily/` |
+| Ⅰ 下载 | [provider/ibkr/extract.py](provider/ibkr/extract.py) | `download_contracts` | 一个品种的全部合约信息（含已到期合约）→ `CONTRACT_DETAILS` |
+| Ⅰ 下载 | [provider/ibkr/extract.py](provider/ibkr/extract.py) | `download_contract_bars` | 一个到期月合约的日线：`TRADES`（原始收盘价）或 `ADJUSTED_LAST`（调整后收盘价） |
+| Ⅰ 下载 | [provider/ibkr/extract.py](provider/ibkr/extract.py) | `download_contfut_bars` | 一个品种的连续合约日线 → `CONTFUT` |
+| Ⅰ 缺什么 | [provider/ibkr/extract.py](provider/ibkr/extract.py) | `download_records`、`last_download`、`first_download` | 读下载记录（DownloadRecord）判断上次下载到哪天，只下载之后的部分；要的起点早于已下载的最早起点时，从起点重新下载（补历史） |
+| Ⅱ 证券主表 | [provider/ibkr/instruments.py](provider/ibkr/instruments.py) | `build_instruments` | 到期月合约以 `conId` 为 `instrument_id`；每个品种另加一行连续合约 `CONTFUT:{symbol}:{exchange}` |
+| Ⅱ 证券主表 | [provider/ibkr/instruments.py](provider/ibkr/instruments.py) | `contfut_id`、`contfut_product`、`universe_calendar` | 连续合约代码和品种互转；品种池用的交易所日历（CME 系为 `CMES`） |
+| Ⅲ 标准化 | [provider/ibkr/pipeline.py](provider/ibkr/pipeline.py) | `clean_bars` | bronze 日线 → DailyBar 行：`instrument_id`、`timestamp`（收盘 UTC 时间）、OHLC、`close_raw`、`close_adj`、`volume` |
+| Ⅲ 标准化 | [unify.py](unify.py) | `rename_fields`、`map_date_timestamps` | 按 `metadata/field_map.csv` 改字段名；日期换成交易所收盘的 UTC 时间戳 |
+| Ⅳ 公有 gold | [gold.py](gold.py) | `gold_lock`、`update_table` | 拿写锁后合并：`instrument`、`instrument_identifier` 按主键覆盖；`daily_bar` 值变了就加新版本（`known_from`、`known_to`），一年一个文件 |
+| 读 gold | [gold.py](gold.py) | `read_table`、`read_daily_bars`、`as_of_rows` | 读整张表；按 `data_as_of` 读某段时间的日线，返回用到的 gold 文件 |
+| 流程 | [provider/ibkr/pipeline.py](provider/ibkr/pipeline.py) | `update`、`data_update_ibkr` | 调仓时 `update` 只跑 `REBALANCE_DATASETS`（合约信息和连续合约）；每日更新跑全部数据集 |
 
-所有写文件的函数都先写 `.part` 临时文件再改名，中途中断不会留下半个文件。
+所有写文件的函数都先写 `.part` 临时文件再改名，中途中断不会留下半个文件。每个 bronze 文件旁边有一份同名 `.json` 下载记录，每个 gold 文件旁边有一份同名 `.json` 清洗记录（格式见 `docs/D4_architecture/D3_physical/schemas/`）。
 
 ## 文件名示例
 
 | 层 | 例子 | 含义 |
 | --- | --- | --- |
-| bronze | `bronze/sharadar_fund_prices/SFP/20261101_date=20240101-_ticker=QQQ,SPY.zip` | 2026-11-01 下载，QQQ 和 SPY 从 2024-01-01 起 |
-| bronze | `bronze/sharadar_fund_prices/SFP/20261101_ALL.zip` | 2026-11-01 下载的整张表 |
-| gold | `gold/EQ/spot/daily/sharadar_SEP_20261116.parquet` | 2026-11-16 清洗的 SEP 日线 |
+| bronze | `providers/ibkr/bronze/CONTFUT/20261213_date=20240101-_exchange=COMEX_symbol=MGC.csv` | 2026-12-13 下载，MGC 连续合约从 2024-01-01 起的日线 |
+| bronze | `providers/ibkr/bronze/TRADES/20261213_conId=815824241_date=20261210-.csv` | 2026-12-13 下载，一个到期月合约从 2026-12-10 起的日线 |
+| gold | `gold/instrument/instrument.parquet` | 证券主表 |
+| gold | `gold/daily_bar/year=2026/daily_bar.parquet` | 2026 年的日线，带版本 |
 
-过滤条件按列名排序，日期写成 `YYYYMMDD`，范围写成 `起-止`（一边可以空），多个值用逗号连接。
+路径都相对于仓库的 `data/`，和 S3 的 key 一样。过滤条件按名字排序，日期写成 `YYYYMMDD`，范围写成 `起-止`（一边可以空）。
 
 ## 运行
 
+需要 TWS 或 IB Gateway 登录 paper 账户，`.env` 里有 `IBKR_{ACCOUNT}_ACCOUNT_ID`（`_PORT`、`_CLIENT_ID` 可选）。
+
 ```bash
-# 把 data/bronze/ 下已下载的 SEP 和 TICKERS 清洗成 gold（输入文件名写在 pipeline.py 末尾）
-.venv/bin/python -m oxs.etl.provider.sharadar.pipeline
+# 每日更新：所有策略品种池的全部数据集，重建公有 gold
+.venv/bin/python -m oxs.etl.provider.ibkr.pipeline --account STRATEGY_EXAMPLE
+
+# 只更新几个品种，从指定日期起
+.venv/bin/python -m oxs.etl.provider.ibkr.pipeline --account STRATEGY_EXAMPLE --products ES:CME,GC:COMEX --start 2020-01-01
 ```
 
-下载需要 `.env` 里的 `NASDAQ_DATA_LINK_API_KEY`。接一个新数据商的步骤见 [docs/D4_architecture/README.md](../../../docs/D4_architecture/README.md#7-接入新数据供应商)。
-
-## 已知差异
-
-仓库共享的 gold 用 Sharadar `permaticker` 作 `instrument_id`，策略 `data.py` 写的 gold 用 composite FIGI，两边不能直接合并。
+接一个新数据供应商的步骤见 [docs/D4_architecture/README.md](../../../docs/D4_architecture/README.md#7-接入新数据供应商)。

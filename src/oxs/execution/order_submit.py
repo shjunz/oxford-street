@@ -1,6 +1,7 @@
 '''
 order_submit.py - Send the planned orders to the broker, as market,
-market-on-close or limit orders (config.yaml paper.order_type).
+market-on-close or limit orders (config.yaml paper.order_type). CME futures
+take no MOC orders; the margin what-if blocks such a run before this step.
 
 execution_submit_gate  reasons orders cannot be sent now (disabled, closed, too late for MOC)
 execution_submit       send each order once; skip any already sent for the session;
@@ -114,8 +115,8 @@ def execution_submit(broker, orders, prefix, since, order_type="market", retries
     ...     orders_with_prefix=lambda prefix, since: [
     ...         Broker(client_order_id="demo-2024-12-31-SPY-adjust")],
     ...     submit=lambda order, order_type: "accepted")
-    >>> orders = [OrderIntent("SPY", "buy", 10, "demo-2024-12-31-SPY-adjust", 0.5, "adjust"),
-    ...           OrderIntent("QQQ", "buy", 125, "demo-2024-12-31-QQQ-adjust", 0.5, "adjust")]
+    >>> orders = [OrderIntent("1", "SPY", "buy", 10, "demo-2024-12-31-SPY-adjust", 0.5, "adjust"),
+    ...           OrderIntent("2", "QQQ", "buy", 125, "demo-2024-12-31-QQQ-adjust", 0.5, "adjust")]
     >>> execution_submit(broker, orders, "demo-2024-12-31-", datetime(2024, 12, 28))
       demo-2024-12-31-QQQ-adjust: accepted
     [{'client_order_id': 'demo-2024-12-31-SPY-adjust', 'status': 'already_present'}, {'client_order_id': 'demo-2024-12-31-QQQ-adjust', 'status': 'accepted'}]
@@ -188,7 +189,7 @@ def _submit_one(broker, order, prefix, since, order_type, retries, retry_seconds
     ...         raise ConnectionError("socket closed")
     ...     return "accepted"
     >>> broker = Broker(orders_with_prefix=lambda prefix, since: [], submit=submit)
-    >>> order = OrderIntent("SPY", "buy", 10, "demo-2024-12-31-SPY-adjust", 0.5, "adjust")
+    >>> order = OrderIntent("1", "SPY", "buy", 10, "demo-2024-12-31-SPY-adjust", 0.5, "adjust")
     >>> _submit_one(broker, order, "demo-2024-12-31-", datetime(2024, 12, 28), "market", 1, 0)
     'accepted'
     >>> calls.clear()
