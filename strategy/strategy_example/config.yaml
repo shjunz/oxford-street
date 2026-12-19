@@ -19,7 +19,7 @@ rebalance:
 # 回看长度：每次读取 150 个交易日 = 动量要用的 126 个交易日 + 余量
 lookback_sessions: 150
 
-# 回测起始日：python -m oxs.backtesting strategy_example 从 2024-01-01 回测到最近一个已收盘的交易日（所有品种都有数据之后）
+# 回测起始日：python -m oxs.simulation backtest strategy_example 从 2024-01-01 回测到最近一个已收盘的交易日（所有品种都有数据之后）
 backtest_start: 2024-01-01
 
 # 样本划分：IS 到 2025-06-30 用来选参数；之后 21 个交易日（一个月调仓周期）是 Embargo，不评价；

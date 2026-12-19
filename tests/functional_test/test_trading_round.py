@@ -17,13 +17,13 @@ import yaml
 pytest.importorskip("ib_async")
 pytest.importorskip("matplotlib")
 
-from oxs.backtesting import __main__ as backtest_cli
-from oxs.backtesting import loader as backtest_loader
 from oxs.etl.gold import read_table
 from oxs.etl.provider.ibkr import pipeline
 from oxs.live import __main__ as cli
 from oxs.live import loader, runner
 from oxs.live.backtest_returns import read_backtest_returns
+from oxs.simulation import __main__ as backtest_cli
+from oxs.simulation import loader as backtest_loader
 from tests.fakes import CATALOG, CT, FIRST_BAR, FakeBroker, FakeIB
 from tests.schema_check import schema_errors
 
@@ -160,7 +160,7 @@ def test_first_round_on_empty_gold(round_env):
 
 def test_backtest_command_reads_gold_only(round_env, nightly, monkeypatch, capsys):
     """
-    python -m oxs.backtesting writes the report PDF and the daily returns
+    python -m oxs.simulation backtest writes the report PDF and the daily returns
     from backtest_start to the last completed session, without IB Gateway.
     """
 
@@ -172,7 +172,7 @@ def test_backtest_command_reads_gold_only(round_env, nightly, monkeypatch, capsy
     monkeypatch.setattr(ibkr, "connect", no_gateway)
     run = backtest_cli.backtest_run.run_backtest
     monkeypatch.setattr(backtest_cli.backtest_run, "run_backtest", lambda name: run(name, now=NOW))
-    assert backtest_cli.main(["strategy_example"]) == 0
+    assert backtest_cli.main(["backtest", "strategy_example"]) == 0
     records = round_env["folder"] / "records"
     report = next(records.glob("*.pdf"))
     assert report.name.startswith("2026-12-11-backtest_IS-20240701-20250630_OOS-202507")

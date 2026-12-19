@@ -1,5 +1,5 @@
 '''
-backtest_report.py - The backtest report PDF, written by every backtest run
+simulation_report.py - The backtest report PDF, written by every backtest run
 (backtest_run.py). The name carries the backtest's IS / OOS dates, so
 backtests with a different split sit side by side:
 
@@ -23,14 +23,14 @@ import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 from matplotlib.backends.backend_pdf import PdfPages  # noqa: E402
 
-from oxs.backtesting.performance_metrics import BARS_PER_YEAR, metrics  # noqa: E402
-from oxs.backtesting.report_table import A4, pdf_table  # noqa: E402
-from oxs.backtesting.sample_split import split_segments  # noqa: E402
+from oxs.simulation.performance_metrics import BARS_PER_YEAR, metrics  # noqa: E402
+from oxs.simulation.report_table import A4, pdf_table  # noqa: E402
+from oxs.simulation.sample_split import split_segments  # noqa: E402
 
 # %%
 # Constants
 
-# paper.order_type -> how the backtest fills, for the title (same rules as backtest_engine.py)
+# paper.order_type -> how the backtest fills, for the title (same rules as simulation_engine.py)
 FILL_LABELS = {"market": "filled at the t+1 open", "moc": "filled at the t+1 close",
                "limit": "filled at the limit price on t+1"}
 
@@ -185,7 +185,7 @@ def write_backtest_report(path, strategy, bt):
     --------
     >>> import tempfile
     >>> from pathlib import Path
-    >>> from oxs.backtesting.loader import load_strategy
+    >>> from oxs.simulation.loader import load_strategy
     >>> strategy = load_strategy("strategy_example")
     >>> rng = np.random.default_rng(0)
     >>> bt = pd.DataFrame({"strategy": rng.normal(0.0005, 0.01, 60),

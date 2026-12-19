@@ -1,5 +1,5 @@
 """
-test_backtest_run.py - Unit tests of oxs.backtesting.backtest_run on a fake
+test_backtest_run.py - Unit tests of oxs.simulation.backtest_run on a fake
 strategy.
 """
 
@@ -14,7 +14,7 @@ import pytest
 
 pytest.importorskip("matplotlib")
 
-from oxs.backtesting import backtest_run  # noqa: E402
+from oxs.simulation import backtest_run  # noqa: E402
 from tests.fakes import CT  # noqa: E402
 
 # %%

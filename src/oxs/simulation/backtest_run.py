@@ -1,6 +1,6 @@
 '''
-backtest_run.py - One backtest run, started by hand by the Quant Developer
-while a strategy is on an IBKR paper account: python -m oxs.backtesting STRATEGY.
+backtest_run.py - One backtest run, started by hand by the Quant Developer:
+python -m oxs.simulation backtest STRATEGY.
 
 oxs.live never calls this module. The run
     1. loads the strategy (load_strategy accepts only paper.mode: paper)
@@ -25,9 +25,9 @@ from datetime import datetime, timedelta, timezone
 import exchange_calendars as xcals
 import pandas as pd
 
-from oxs.backtesting.backtest_engine import backtest
-from oxs.backtesting.backtest_returns import write_backtest_returns
-from oxs.backtesting.loader import load_strategy
+from oxs.simulation.backtest_returns import write_backtest_returns
+from oxs.simulation.loader import load_strategy
+from oxs.simulation.simulation_engine import simulate
 
 # %%
 # Constants
@@ -105,7 +105,7 @@ def run_backtest(name, now=None):
     0
     """
 
-    from oxs.backtesting.backtest_report import backtest_report_name, write_backtest_report
+    from oxs.simulation.simulation_report import backtest_report_name, write_backtest_report
 
     s = load_strategy(name)
     params = s.config["params"]
@@ -132,7 +132,7 @@ def run_backtest(name, now=None):
     frame = s.weights.compute(data, params)
     order_type = s.paper.get("order_type", "market")
     limits = s.weights.limit_prices(data, params) if order_type == "limit" else None
-    bt = backtest(data, frame, s.config["rebalance"]["days"], order_type, limits)
+    bt = simulate(data, frame, s.config["rebalance"]["days"], order_type, limits)
     if len(bt) < 2:
         print(f"{name}: fewer than 2 sessions with positions; nothing written")
         return 1

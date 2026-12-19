@@ -370,8 +370,15 @@ class Broker(Protocol):
     def orders_with_prefix(self, prefix: str, since: datetime) -> list[OrderRecord]:
         """Orders whose client_order_id starts with prefix, sent after since, oldest first."""
 
+    def fills_with_prefix(self, prefix: str) -> list[dict]:
+        """Fill ledger rows of the orders whose client_order_id starts with prefix, oldest first."""
+
     def equity_history(self, start: date):
         """Closing account equity per session since start, as a pd.Series."""
+
+    def record_positions(self, taken_at: datetime, session: date, slot: str | None, positions: dict[str, int],
+                         multipliers: dict[str, float], prices: dict[str, float]) -> list[str]:
+        """Add one position snapshot to the records; returns the contracts left out for lack of a price."""
 
     def daily_closes(self, instrument_ids: list[str], start: date, end: date):
         """Daily closing price per session and contract, as a pd.DataFrame."""
@@ -507,3 +514,37 @@ def session_hours(session, calendar=CALENDAR):
     hours = (cal.session_open(session).to_pydatetime(), cal.session_close(session).to_pydatetime())
 
     return hours
+
+# Whether today's session has closed
+def session_closed(now, calendar=CALENDAR):
+    """
+    True if the New York date of `now` is a session and its close has passed.
+    Not the same as a closed market: CME Globex reopens an hour after the
+    close from Monday to Thursday, for the next session.
+
+    Parameters
+    ----------
+    now : datetime
+        Time zone aware time.
+    calendar : str
+        exchange_calendars name.
+
+    Returns
+    -------
+    flag : bool
+        True if today's session has closed.
+
+    Examples
+    --------
+    Monday before the close, in the daily break and after the reopening, then Saturday:
+
+    >>> times = [datetime(2026, 12, 14, 16, 59), datetime(2026, 12, 14, 17, 0), datetime(2026, 12, 14, 19, 0),
+    ...          datetime(2026, 12, 12, 12, 0)]
+    >>> [session_closed(t.replace(tzinfo=NY), "CMES") for t in times]
+    [False, True, True, False]
+    """
+
+    today = now.astimezone(NY).date()
+    flag = bool(calendar_sessions(today, today, calendar)) and now >= session_hours(today, calendar)[1]
+
+    return flag

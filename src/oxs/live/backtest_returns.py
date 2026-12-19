@@ -1,6 +1,6 @@
 '''
 backtest_returns.py - Reads the daily returns that the last
-`python -m oxs.backtesting` run saved to records/backtest-returns.csv; the
+`python -m oxs.simulation backtest` run saved to records/backtest-returns.csv; the
 file is the only link between the backtest and live trading.
 '''
 
@@ -12,7 +12,7 @@ import pandas as pd
 # %%
 # Constants
 
-# File name under strategy/{name}/records/; the same name is in oxs/backtesting/backtest_returns.py
+# File name under strategy/{name}/records/; the same name is in oxs/simulation/backtest_returns.py
 BACKTEST_RETURNS = "backtest-returns.csv"
 
 # %%

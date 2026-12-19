@@ -1,5 +1,5 @@
 """
-test_backtest_report.py - Unit tests of oxs.backtesting.backtest_report:
+test_simulation_report.py - Unit tests of oxs.simulation.simulation_report:
 report file names and the PDF.
 """
 
@@ -14,7 +14,7 @@ import pytest
 # The report draws with matplotlib (the live extra)
 pytest.importorskip("matplotlib")
 
-from oxs.backtesting.backtest_report import backtest_report_name, write_backtest_report  # noqa: E402
+from oxs.simulation.simulation_report import backtest_report_name, write_backtest_report  # noqa: E402
 
 # %%
 # Constants

@@ -79,6 +79,12 @@ end note
 :⑰ 撤单之后的账户、持仓、最新价、可借券;
 
 |#FFFFFF|容器本地磁盘|
+:⑰ 写 records/ibkr-positions.csv（PositionSnapshot，下单前的持仓和价格）;
+
+|#F5F5F5|Amazon S3|
+:写完立刻上传 ibkr-positions.csv;
+
+|#FFFFFF|容器本地磁盘|
 :⑱ Pre-trade 风控：上一轮核对结果、数据、权重、账户
 ⑲-㉑ 整股订单与检查;
 if (--submit 且通过所有检查?) then (是)
@@ -91,9 +97,9 @@ if (--submit 且通过所有检查?) then (是)
   :㉓ 提交整股订单;
   |#FFFFFF|容器本地磁盘|
   :写回状态（accepted…）；发送直接失败 = IBKR 没收到 → 从账本删掉这条;
-  :㉔ 写 records/{exec_session}-rebalance.json（含 data_as_of、gold_inputs）;
+  :㉔ 写 records/{exec_session}T{HHMM}-rebalance.json（含 data_as_of、gold_inputs）;
 else (否：dry run 或 blocked)
-  :㉔ 写 records/{exec_session}-rebalance.json（mode = dry_run；不覆盖已提交的）;
+  :㉔ 写 records/{exec_session}T{HHMM}-rebalance.json（mode = dry_run；不覆盖已提交的）;
 endif
 
 |#F5F5F5|Amazon S3|
@@ -110,32 +116,33 @@ endif
 :Ⅵ 建 _meta/lock，下载 strategy/{name}/
 （包括 rebalance 上传的账本和 rebalance.json）;
 
-|#FFFFFF|容器本地磁盘|
-:㉕ 读 records/*-rebalance.json
-→ 上线日 = 最早一次 submitted / partial 的 exec_session;
-
 |#FFFFFF|IBKR（经 IB Gateway）|
-:㉖.1 上一轮本策略订单的最新状态、成交（收盘后，当日有效的订单已成交或失效）;
-:㉖.2 撤掉仍未成交的本策略订单
+:㉕.1 上一轮本策略订单的最新状态、成交（收盘后，当日有效的订单已成交或失效）;
+:㉕.2 撤掉仍未成交的本策略订单
 （只撤 client_order_id 前缀是本策略的单）;
 
 |#FFFFFF|容器本地磁盘|
-:㉖.3 写 records/ibkr-orders.json（Order）、ibkr-fills.json（Fill）;
+:㉕.3 写 records/ibkr-orders.json（Order）、ibkr-fills.json（Fill）;
 
 |#FFFFFF|IBKR（经 IB Gateway）|
-:㉖.4 账户净值、收盘价;
+:㉕.4 账户净值、收盘后的持仓、收盘价;
 
 |#FFFFFF|容器本地磁盘|
-:㉖.4 写 records/ibkr-equity.csv（EquitySnapshot，加新版本，不覆盖）;
+:㉕.4 写 records/ibkr-equity.csv（EquitySnapshot，加新版本，不覆盖）
+和 ibkr-positions.csv（PositionSnapshot，收盘后的持仓，只增不改）;
 
 |#F5F5F5|Amazon S3|
-:写完立刻上传这三个账本，不等 Ⅷ;
+:写完立刻上传这四个账本，不等 Ⅷ;
 
 |#FFFFFF|容器本地磁盘|
-:㉗.1 读订单和成交、㉗.2 读每日净值
-（paper 账户另读 records/backtest-returns.csv，没有就不对比；不跑回测）
-㉗.3 交给 Post-trade 风控;
-:㉘ 写 records/{last_session}-live-trading.pdf;
+:㉖.1 读 records/*-rebalance.json
+→ 上线日 = 最早一次 submitted / partial 的 exec_session
+㉖.2 读订单、成交和手续费，算策略每日盈亏（不用账户净值）
+→ 写 records/strategy-pnl.csv（StrategyPnl，重算覆盖）
+㉖.3 读已有的 records/sim-pnl.csv（SimPnl）、sim-positions.csv（SimPosition）；不跑仿真
+㉖.4 交给 Post-trade 风控做收益归因：同一天的实盘减仿真
+→ 写 records/performance-attribution.csv（PerformanceAttribution，重算覆盖）;
+:㉗ 写 records/{last_session}-live-trading.pdf;
 
 |#F5F5F5|Amazon S3|
 :Ⅷ 上传 strategy/{name}/，写 _meta/audit/{run_id}.json，删除 _meta/lock;
@@ -145,7 +152,8 @@ endif
 stop
 
 legend right
-  <b>读完应知道</b>：两个请求各自定时，都先核对上一轮订单（⑯、㉖）、撤掉未成交单；账本先写再发单、写完立刻上传；
+  <b>读完应知道</b>：两个请求各自定时，都先核对上一轮订单（⑯、㉕）、撤掉未成交单；账本先写再发单、写完立刻上传；
+  下单前和收盘后各记一次持仓；每日仿真由另一个任务写（D4.2 的 daily_sim），这里只读；
   调仓前增量补本策略缺的数据，再读公有 gold 并记下 data_as_of、gold_inputs，以后能复现当时用的数据
 
 !include ../common/steps.iuml

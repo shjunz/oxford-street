@@ -27,12 +27,17 @@ package "STR 策略与调仓\n真相来源：策略配置（QuantConnect ⑤ 移
   rectangle "<b>UniverseMembership</b> 品种池成员\n某品种的连续合约在某段时间属于某策略\n以策略配置为准" as UniverseMembership
   rectangle "<b>Run</b> 调仓运行\n策略在一个交易日的一次调仓\n本系统产生" as Run
   rectangle "<b>TargetWeight</b> 目标权重\n一次调仓里每个证券的权重\n本系统产生" as TargetWeight
+  rectangle "<b>SimPnl</b> 仿真盈亏\n当天代码和数据算出的仿真收益\n本系统产生，写下后不改" as SimPnl
+  rectangle "<b>SimPosition</b> 仿真持仓\n仿真在收盘时的持仓和价格\n本系统产生，写下后不改" as SimPosition
 }
 
 package "EXE 执行与账户\n真相来源见框内　负责人：未定义" as EXE $C_EXE {
   rectangle "<b>Order</b> 订单\n下单意图和去重：以本系统为准\n状态：以 IBKR 为准" as Order
   rectangle "<b>Fill</b> 成交\n订单的一笔成交\n以 IBKR 为准" as Fill
   rectangle "<b>EquitySnapshot</b> 账户净值\n策略每个交易日的净值\n以 IBKR 为准" as EquitySnapshot
+  rectangle "<b>PositionSnapshot</b> 持仓快照\n下单前、收盘后的持仓和价格\n以 IBKR 为准" as PositionSnapshot
+  rectangle "<b>StrategyPnl</b> 策略每日盈亏\n按持仓和成交算的实盘收益\n本系统算出" as StrategyPnl
+  rectangle "<b>PerformanceAttribution</b> 收益归因\n实盘和仿真差多少、差在哪\n本系统算出" as PerformanceAttribution
 }
 
 package "CAT 数据目录与运行元数据（关于数据的数据）\n真相来源：供应商目录以人工维护的版本为准（维护人未定义）；其余由写数据的步骤产生　负责人：未定义" as CAT $C_CAT {
@@ -63,6 +68,14 @@ Run --> TargetWeight : 产生
 Run --> Order : 发出
 Order --> Fill : 成交为
 Strategy --> EquitySnapshot : 每个交易日一个
+Strategy --> SimPnl : 每个交易日一个
+Strategy --> SimPosition : 每个交易日收盘
+Strategy --> PositionSnapshot : 下单前、收盘后
+Fill --> StrategyPnl : 算出
+StrategyPnl --> PerformanceAttribution : 实盘收益
+SimPnl --> PerformanceAttribution : 仿真收益
+SimPosition --> PerformanceAttribution : 仿真持仓
+PositionSnapshot --> PerformanceAttribution : 下单前的持仓和价格
 
 UniverseMembership --> Instrument : 指向
 TargetWeight --> Instrument : 指向
@@ -72,7 +85,7 @@ Instrument --> InstrumentIdentifier : 有多个代码（随时间变化）
 Instrument --> DailyBar : 被描述
 
 Strategy -[norank]-> Report : 回测报告（独立命令，手动）
-EquitySnapshot -[norank]-> Report : 表现评估报告
+Fill -[norank]-> Report : 表现评估报告
 Provider --> ProviderDataset : 提供
 ProviderDataset --> ProviderField : 字段
 ProviderField --> FieldMap : 映射到标准字段
@@ -89,7 +102,8 @@ legend bottom
   <b>真相来源</b>　两个来源冲突时以它为准；来源名字和 C1 的外部系统一致
   <b>负责人</b>　每个域对哪个人负责：未定义（C1 只有角色，没有分配到域）
   <b>读完应知道</b>：业务对象分五个域；证券（Instrument）是 REF、MKT、STR、EXE 共同指向的中心；
-  市场数据以供应商为准，策略以配置为准，订单状态、成交、净值以 IBKR 为准，订单意图和去重以本系统为准
+  市场数据以供应商为准，策略以配置为准，订单状态、成交、净值、持仓以 IBKR 为准，
+  订单意图和去重以本系统为准；实盘收益（StrategyPnl）和仿真收益（SimPnl）每天各记一份、格式相同，差额的归因记在 PerformanceAttribution
 endlegend
 
 @enduml

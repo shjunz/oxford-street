@@ -65,7 +65,7 @@ src/oxs/etl/
 | gold | `gold/instrument/instrument.parquet` | 证券主表 |
 | gold | `gold/daily_bar/year=2026/daily_bar.parquet` | 2026 年的日线，带版本 |
 
-路径都相对于仓库的 `data/`，和 S3 的 key 一样。过滤条件按名字排序，日期写成 `YYYYMMDD`，范围写成 `起-止`（一边可以空）。
+路径都相对于仓库的 `data/`，和 S3 的 key 一样；设了环境变量 `OXS_S3_BUCKET` 时读写 S3（[storage.py](../storage.py)），gold 不落盘。过滤条件按名字排序，日期写成 `YYYYMMDD`，范围写成 `起-止`（一边可以空）。
 
 ## 运行
 

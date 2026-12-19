@@ -27,6 +27,9 @@ What IBKR lacks or does differently, and what this file does about it:
                 NetLiquidation, in records/ibkr-equity.csv. A changed value
                 adds a new version (known_from / known_to); nothing is
                 overwritten.
+    positions   IBKR only reports the positions held now: record_positions
+                adds a snapshot to records/ibkr-positions.csv before the
+                orders of a round and after each session's close.
 '''
 
 # %%
@@ -42,8 +45,9 @@ from datetime import datetime, time, timedelta, timezone
 
 from dotenv import load_dotenv
 
+from oxs import storage
 from oxs.live.brokers.base import (CALENDAR, NY, AccountState, AssetInfo, MarginImpact, OrderRecord,
-                                   calendar_clock, calendar_sessions, order_id_parts)
+                                   calendar_clock, calendar_sessions, order_id_parts, session_closed)
 
 # %%
 # Constants
@@ -78,9 +82,13 @@ FX_FUTURES = {"GBP": "M6B", "EUR": "M6E", "AUD": "M6A"}
 ORDERS_FILE = "ibkr-orders.json"
 FILLS_FILE = "ibkr-fills.json"
 EQUITY_FILE = "ibkr-equity.csv"
+POSITIONS_FILE = "ibkr-positions.csv"
 
 # Columns of records/ibkr-equity.csv
 EQUITY_COLUMNS = ["session", "known_from", "known_to", "equity", "source"]
+
+# Columns of records/ibkr-positions.csv
+POSITION_COLUMNS = ["taken_at", "instrument_id", "session", "slot", "qty", "price", "multiplier", "market_value"]
 
 # IBKR order status -> OrderRecord status (lower-case, see base.OrderRecord)
 IB_STATUS = {
@@ -296,11 +304,10 @@ def _save_orders(path, orders):
 
     if path is None:
         return
-    path.parent.mkdir(parents=True, exist_ok=True)
     rows = {cid: {**asdict(r), **{k: getattr(r, k).isoformat() if getattr(r, k) else None
                                   for k in ("submitted_at", "updated_at")}}
             for cid, r in sorted(orders.items())}
-    path.write_text(json.dumps(rows, indent=2))
+    storage.save(path, json.dumps(rows, indent=2), "oxs.live.brokers.ibkr")
 
 # Ledger updated with what IBKR reports now
 def _merge(ledger, live):
@@ -401,8 +408,7 @@ def _save_fills(path, fills):
 
     if path is None:
         return
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(dict(sorted(fills.items())), indent=2))
+    storage.save(path, json.dumps(dict(sorted(fills.items())), indent=2), "oxs.live.brokers.ibkr")
 
 # %%
 # Local Equity History
@@ -480,12 +486,11 @@ def _save_equity(path, versions):
 
     if path is None:
         return
-    path.parent.mkdir(parents=True, exist_ok=True)
     out = versions.sort_values(["session", "known_from"], na_position="first").copy()
     out["session"] = out["session"].dt.strftime("%Y-%m-%d")
     for col in ("known_from", "known_to"):
         out[col] = out[col].dt.strftime("%Y-%m-%dT%H:%M:%SZ")
-    out[EQUITY_COLUMNS].to_csv(path, index=False)
+    storage.save(path, out[EQUITY_COLUMNS].to_csv(index=False), "oxs.live.brokers.ibkr")
 
 # Add a version if the value changed
 def _equity_versions(versions, session, equity, source, now):
@@ -544,6 +549,49 @@ def _equity_versions(versions, session, equity, source, now):
     versions = pd.concat([versions, row], ignore_index=True) if len(versions) else row
 
     return versions
+
+# %%
+# Local Position History
+
+# Add rows to records/ibkr-positions.csv
+def _append_positions(path, rows):
+    """
+    Add position snapshot rows at the end of the file. The rows already there
+    are kept byte for byte.
+
+    Parameters
+    ----------
+    path : Path or None
+        records/ibkr-positions.csv. None for no file.
+    rows : pd.DataFrame
+        New rows. Index = row number, Columns = taken_at, instrument_id,
+        session, slot, qty, price, multiplier, market_value.
+
+    Returns
+    -------
+    None
+
+    Examples
+    --------
+    >>> import tempfile
+    >>> import pandas as pd
+    >>> from pathlib import Path
+    >>> path = Path(tempfile.mkdtemp()) / POSITIONS_FILE
+    >>> row = ["2026-12-14T20:45:03Z", "793356225", "2026-12-14", "14:45", 2, 7050.0, 5.0, 70500.0]
+    >>> _append_positions(path, pd.DataFrame([row], columns=POSITION_COLUMNS))
+    >>> row = ["2026-12-14T22:05:00Z", "793356225", "2026-12-14", None, 0, 7060.0, 5.0, 0.0]
+    >>> _append_positions(path, pd.DataFrame([row], columns=POSITION_COLUMNS))
+    >>> print(path.read_text().strip())
+    taken_at,instrument_id,session,slot,qty,price,multiplier,market_value
+    2026-12-14T20:45:03Z,793356225,2026-12-14,14:45,2,7050.0,5.0,70500.0
+    2026-12-14T22:05:00Z,793356225,2026-12-14,,0,7060.0,5.0,0.0
+    """
+
+    if path is None or rows.empty:
+        return
+    before = path.read_text() if path.exists() else ""
+    body = before + rows[POSITION_COLUMNS].to_csv(index=False, header=not before, lineterminator="\n")
+    storage.save(path, body, "oxs.live.brokers.ibkr")
 
 # %%
 # Connection
@@ -639,8 +687,9 @@ class IBKRBroker:
     mode : str
         Must be "paper".
     state_dir : Path or None
-        Folder for ibkr-orders.json, ibkr-fills.json and ibkr-equity.csv,
-        normally strategy/{name}/records. None keeps no local state.
+        Folder for ibkr-orders.json, ibkr-fills.json, ibkr-equity.csv and
+        ibkr-positions.csv, normally strategy/{name}/records. None keeps no
+        local state.
     calendar : str
         exchange_calendars name of the strategy's universe, e.g. "CMES".
     """
@@ -702,6 +751,7 @@ class IBKRBroker:
         self._orders_path = state_dir / ORDERS_FILE if state_dir is not None else None
         self._fills_path = state_dir / FILLS_FILE if state_dir is not None else None
         self._equity_path = state_dir / EQUITY_FILE if state_dir is not None else None
+        self._positions_path = state_dir / POSITIONS_FILE if state_dir is not None else None
 
         # Bring the local state up to date while IBKR still remembers
         self._sync_orders(None)
@@ -1003,6 +1053,35 @@ class IBKRBroker:
 
         return orders
 
+    # Fill ledger rows of some orders
+    def fills_with_prefix(self, prefix):
+        """
+        Executions in records/ibkr-fills.json of the orders whose
+        client_order_id starts with a prefix. orders_with_prefix updates the
+        file, so call it first.
+
+        Parameters
+        ----------
+        prefix : str
+            client_order_id prefix, e.g. "strategy_example-".
+
+        Returns
+        -------
+        fills : list of dict
+            Ledger rows, oldest first; see _load_fills.
+
+        Examples
+        --------
+        >>> broker = IBKRBroker("STRATEGY_EXAMPLE")  # doctest: +SKIP
+        >>> [f["commission"] for f in broker.fills_with_prefix("strategy_example-")]  # doctest: +SKIP
+        [1.24]
+        """
+
+        fills = [f for f in _load_fills(self._fills_path).values() if f["client_order_id"].startswith(prefix)]
+        fills.sort(key=lambda f: f["filled_at"])
+
+        return fills
+
     # Daily account equity
     def equity_history(self, start):
         """
@@ -1040,6 +1119,65 @@ class IBKRBroker:
 
         return equity
 
+    # Position snapshot
+    def record_positions(self, taken_at, session, slot, positions, multipliers, prices):
+        """
+        Add one snapshot to records/ibkr-positions.csv: a row per contract
+        held and per contract in `multipliers`, with qty 0 if it is not held.
+
+        Parameters
+        ----------
+        taken_at : datetime
+            When the positions were read, time zone aware.
+        session : date
+            Trading session.
+        slot : str or None
+            Rebalance time HH:MM of a snapshot before the orders. None after
+            the close.
+        positions : dict of str to int
+            Contracts held per instrument_id.
+        multipliers : dict of str to float
+            Contract multiplier per instrument_id. IBKR is asked for the
+            multiplier of a contract held that is not in here.
+        prices : dict of str to float
+            Price per instrument_id.
+
+        Returns
+        -------
+        left_out : list of str
+            instrument_ids not recorded because the price or the multiplier
+            is missing.
+
+        Examples
+        --------
+        >>> from datetime import date
+        >>> broker = IBKRBroker("STRATEGY_EXAMPLE")  # doctest: +SKIP
+        >>> broker.record_positions(datetime.now(timezone.utc), date(2026, 12, 14), "14:45", {"793356225": 2},
+        ...                         {"793356225": 5.0}, {"793356225": 7050.0})  # doctest: +SKIP
+        []
+        """
+
+        import pandas as pd
+
+        # Contracts held that gold does not know
+        unknown = [i for i in positions if i not in multipliers]
+        found = {i: _number(c.multiplier) for i, c in self._qualified(unknown, expired=True).items()} if unknown else {}
+        multipliers = {**multipliers, **found}
+
+        stamp = taken_at.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        rows, left_out = [], []
+        for i in sorted(set(multipliers) | set(positions)):
+            price, multiplier = _number(prices.get(i)), multipliers.get(i)
+            if not price or price <= 0 or not multiplier:
+                left_out.append(i)
+                continue
+            qty = positions.get(i, 0)
+            rows.append([stamp, i, session.isoformat(), slot, qty, price, multiplier,
+                         round(qty * price * multiplier, 2)])
+        _append_positions(self._positions_path, pd.DataFrame(rows, columns=POSITION_COLUMNS))
+
+        return left_out
+
     # Daily closing prices
     def daily_closes(self, instrument_ids, start, end):
         """
@@ -1072,7 +1210,7 @@ class IBKRBroker:
 
         import pandas as pd
 
-        contracts = self._qualified(instrument_ids)
+        contracts = self._qualified(instrument_ids, expired=True)
         if not contracts:
             return pd.DataFrame()
 
@@ -1144,7 +1282,16 @@ class IBKRBroker:
         pending = OrderRecord(intent.client_order_id, intent.symbol, intent.side, float(intent.qty), 0.0, None,
                               "pending_new", now, session, intent.reason, now, intent.instrument_id,
                               float(intent.multiplier))
-        self._put(pending)
+        try:
+            self._put(pending)
+        except storage.StorageError:
+            # Not saved in S3: do not send, and take the order out of the ledger again. If
+            # that upload fails too, the end of the task uploads the ledger once more
+            try:
+                self._drop(intent.client_order_id)
+            except storage.StorageError as exc:
+                print(f"  {intent.client_order_id}: ledger not uploaded yet: {exc}")
+            raise
 
         # Send; a send that fails outright leaves nothing at IBKR, so drop it from the ledger
         order = self._order(intent, order_type)
@@ -1159,7 +1306,11 @@ class IBKRBroker:
         while trade.orderStatus.status in ("", "PendingSubmit", "ApiPending") and clock_time.monotonic() < deadline:
             self._ib.sleep(0.2)
         status = _status(trade.orderStatus.status, trade.orderStatus.filled, intent.qty)
-        self._put(replace(pending, status=status, updated_at=datetime.now(NY)))
+        try:
+            self._put(replace(pending, status=status, updated_at=datetime.now(NY)))
+        except storage.StorageError as exc:
+            # The order is sent and S3 has it as pending_new; the end of the task uploads the ledger again
+            print(f"  {intent.client_order_id}: status not uploaded yet: {exc}")
         if status in ("rejected", "canceled"):
             errors = "; ".join(f"{e.errorCode} {e.message}" for e in trade.log if e.errorCode)
             raise RuntimeError(errors or trade.orderStatus.status)
@@ -1284,7 +1435,7 @@ class IBKRBroker:
                 del _CONNECTIONS[key]
 
     # Qualified futures contracts
-    def _qualified(self, instrument_ids):
+    def _qualified(self, instrument_ids, expired=False):
         """
         IBKR contract of each conId IBKR knows, cached for the life of the
         broker.
@@ -1293,6 +1444,9 @@ class IBKRBroker:
         ----------
         instrument_ids : list of str
             conIds.
+        expired : bool
+            True to also look up contracts that have expired (historical
+            prices only).
 
         Returns
         -------
@@ -1309,6 +1463,13 @@ class IBKRBroker:
             for i, c in zip(missing, contracts):
                 self._contracts[i] = c if c.secType else None
         contracts = {i: self._contracts[i] for i in instrument_ids if self._contracts.get(i) is not None}
+
+        # Expired contracts, e.g. the old side of a roll; not cached, they cannot be traded
+        missing = [i for i in dict.fromkeys(instrument_ids) if i not in contracts] if expired else []
+        if missing:
+            old = [Contract(conId=int(i), includeExpired=True) for i in missing]
+            self._ib.qualifyContracts(*old)
+            contracts.update({i: c for i, c in zip(missing, old) if c.secType})
 
         return contracts
 
@@ -1489,8 +1650,8 @@ class IBKRBroker:
     def _sync_fills(self, ledger):
         """
         Add each execution IBKR reports now for an order in the ledger to
-        records/ibkr-fills.json; executions already there are kept as they
-        are.
+        records/ibkr-fills.json. Executions already there are kept as they
+        are, except that a commission IBKR reports later is filled in.
 
         Parameters
         ----------
@@ -1505,20 +1666,26 @@ class IBKRBroker:
         if self._fills_path is None:
             return
         fills = _load_fills(self._fills_path)
-        added = False
+        changed = False
         for f in self._ib.fills():
             ex = f.execution
-            if ex.orderRef not in ledger or ex.execId in fills or (ex.acctNumber and ex.acctNumber != self._account):
+            if ex.orderRef not in ledger or (ex.acctNumber and ex.acctNumber != self._account):
                 continue
             report = getattr(f, "commissionReport", None)
-            commission = _number(getattr(report, "commission", None))
+            # ib_async gives an empty report (execId "", commission 0) until IBKR sends the real one
+            commission = _number(getattr(report, "commission", None)) if getattr(report, "execId", True) else None
+            if ex.execId in fills:
+                if commission and not fills[ex.execId]["commission"]:
+                    fills[ex.execId]["commission"] = commission
+                    changed = True
+                continue
             fills[ex.execId] = {
                 "broker": "ibkr", "exec_id": ex.execId, "client_order_id": ex.orderRef,
                 "qty": float(ex.shares), "price": float(ex.price),
                 "filled_at": (f.time or ex.time).isoformat(), "commission": commission,
             }
-            added = True
-        if added:
+            changed = True
+        if changed:
             _save_fills(self._fills_path, fills)
 
     # Add or replace one ledger entry
@@ -1564,8 +1731,8 @@ class IBKRBroker:
         """
         On a session day, during or after the session: record the previous
         session's closing equity (PreviousDayEquityWithLoanValue) and, after
-        the close, today's NetLiquidation, in records/ibkr-equity.csv. A
-        value different from the session's current version adds a new
+        the close and before the market reopens, today's NetLiquidation, in
+        records/ibkr-equity.csv. A value different from the session's current version adds a new
         version; the old one gets known_to.
 
         Parameters
@@ -1585,7 +1752,8 @@ class IBKRBroker:
         now = clock.timestamp.astimezone(NY)
         today = now.date()
         sessions = self.sessions(today - timedelta(days=10), today)
-        done_today = not clock.is_open and clock.next_open.astimezone(NY).date() > today
+        # Once CME reopens, NetLiquidation already moves with the next session
+        done_today = session_closed(now, self._calendar) and not clock.is_open
         if today not in sessions or not (clock.is_open or done_today):
             return
 

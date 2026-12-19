@@ -13,17 +13,32 @@ import pytest
 
 pytest.importorskip("matplotlib")
 
-from oxs.backtesting.backtest_returns import write_backtest_returns  # noqa: E402
 from oxs.live import runner  # noqa: E402
+from oxs.live.brokers.base import OrderRecord  # noqa: E402
+from oxs.simulation.backtest_returns import write_backtest_returns  # noqa: E402
 from tests.fakes import CT, FakeBroker  # noqa: E402
 
 # %%
 # Constants
 
-# First live trade; the three sessions after it have live returns
+# First live trade: buy 2 MESH7 (multiplier 5) at 7000; four sessions up to 2026-12-11 have live returns
 FIRST = date(2026, 12, 8)
-EQUITY = pd.Series([100000.0, 101000.0, 100500.0, 102000.0],
-                   index=pd.to_datetime(["2026-12-08", "2026-12-09", "2026-12-10", "2026-12-11"]))
+ORDER = OrderRecord(client_order_id="demo-2026-12-08T1445-MESH7-open", symbol="MESH7", side="buy", qty=2.0,
+                    filled_qty=2.0, filled_avg_price=7000.0, status="filled", submitted_at=None,
+                    exec_session="2026-12-08", reason="open", instrument_id="1003", multiplier=5.0)
+CLOSES = pd.DataFrame({"1003": [7010.0, 7020.0, 6990.0, 7050.0]},
+                      index=pd.to_datetime(["2026-12-08", "2026-12-09", "2026-12-10", "2026-12-11"]))
+
+# Gold instrument table: the contract held and the next one
+INSTRUMENTS = pd.DataFrame({
+    "instrument_id": ["1003", "1004"], "sec_type": ["FUT", "FUT"], "symbol": ["MES", "MES"],
+    "local_symbol": ["MESH7", "MESM7"], "exchange": ["CME", "CME"], "multiplier": [5.0, 5.0],
+    "min_tick": [0.25, 0.25], "last_trade_date": [date(2027, 3, 19), date(2027, 6, 18)]})
+
+# Monday 2026-12-14 before and after the 16:00 Chicago close, and that day's close
+NOW = datetime(2026, 12, 14, 14, 50, tzinfo=CT)
+AFTER_CLOSE = datetime(2026, 12, 14, 16, 5, tzinfo=CT)
+MONDAY = pd.DataFrame({"1003": [7050.0, 7060.0]}, index=pd.to_datetime(["2026-12-11", "2026-12-14"]))
 
 # %%
 # Helpers
@@ -34,21 +49,23 @@ def perform(tmp_path, monkeypatch):
     """
     Function running performance("demo") with a saved backtest of the given
     sessions (None for no file) and paper.mode; returns (code, cmp, info)
-    where cmp and info are what the live report received.
+    where cmp and info are what the live report received. run.broker is the
+    FakeBroker of the last run.
     """
 
     folder = tmp_path / "strategy" / "demo"
     (folder / "records").mkdir(parents=True)
 
-    def run(saved=None, mode="paper", equity=EQUITY):
+    def run(saved=None, mode="paper", orders=(ORDER,), start=FIRST, positions=None, now=NOW, closes=CLOSES):
         # data and weights are missing on purpose: performance must not compute anything
         strategy = SimpleNamespace(
             name="demo", folder=folder, calendar="CMES", timezone="America/Chicago",
-            config={"rebalance": {"days": "D", "times": ["14:45"]}, "params": {}},
-            paper={"mode": mode, "enabled": False, "capital": 100000, "account": "demo"})
-        broker = FakeBroker(datetime(2026, 12, 14, 14, 50, tzinfo=CT))
-        broker.equity_history = lambda start: equity
-        broker.daily_closes = lambda ids, start, end: pd.DataFrame()
+            config={"rebalance": {"days": "D", "times": ["14:45"]}, "params": {}, "universe": ["CONTFUT:MES:CME"]},
+            paper={"roll_days": 5, "mode": mode, "enabled": False, "capital": 100000, "account": "demo"})
+        broker = FakeBroker(now, previous=orders,
+                            positions={"1003": 2} if positions is None else positions)
+        broker.daily_closes = lambda ids, start, end: closes
+        run.broker = broker
         if saved is not None:
             index = pd.to_datetime(saved)
             write_backtest_returns(folder / "records",
@@ -62,8 +79,9 @@ def perform(tmp_path, monkeypatch):
 
         monkeypatch.setattr(runner, "load_strategy", lambda name: strategy)
         monkeypatch.setattr(runner, "make_broker", lambda s: broker)
+        monkeypatch.setattr(runner, "_instruments", lambda: INSTRUMENTS)
         monkeypatch.setattr("oxs.risk.post_trade.live_report.write_live_report", write_live_report)
-        code = runner.performance("demo", start=FIRST)
+        code = runner.performance("demo", start=start)
         return code, seen.get("cmp"), seen.get("info")
 
     return run
@@ -78,11 +96,11 @@ def test_compares_up_to_the_last_backtest(perform, capsys):
     """
 
     code, cmp, info = perform(saved=["2026-12-08", "2026-12-09", "2026-12-10"])
-    assert code == 0 and len(cmp) == 3 and len(cmp.dropna()) == 2
-    assert "Backtest comparison: 2 sessions through 2026-12-10" in info
+    assert code == 0 and len(cmp) == 4 and len(cmp.dropna()) == 3
+    assert "Backtest comparison: 3 sessions through 2026-12-10" in info
     out = capsys.readouterr().out
-    assert "over 3 sessions" in out
-    assert "the last backtest ends 2026-12-10; run python -m oxs.backtesting demo" in out
+    assert "over 4 sessions" in out
+    assert "the last backtest ends 2026-12-10; run python -m oxs.simulation backtest demo" in out
 
 def test_without_backtest_reports_live_only(perform, capsys):
     """
@@ -103,9 +121,89 @@ def test_real_account_ignores_saved_backtest(perform):
 
 def test_too_few_live_sessions(perform, capsys):
     """
-    Fewer than 2 live returns: nothing is written.
+    No filled order: nothing is written.
     """
 
-    code, cmp, _ = perform(equity=EQUITY.iloc[:2])
+    code, cmp, _ = perform(orders=())
     assert code == 1 and cmp is None
     assert "nothing to report" in capsys.readouterr().out
+
+def test_returns_come_from_fills_and_positions(perform):
+    """
+    Live returns are the strategy's P&L after the 1 USD commission over
+    paper.capital, from the first trade's own session on.
+    """
+
+    _, cmp, info = perform()
+    assert cmp["live"].round(6).tolist() == [0.00099, 0.001, -0.003, 0.006]
+    assert "P&L 499 USD = positions 400 + trades 100 - commissions 1.00" in info
+    assert not [line for line in info if line.startswith("WARNING")]
+
+def test_later_start_keeps_earlier_positions(perform):
+    """
+    With a later --start the contracts bought before it still earn.
+    """
+
+    _, cmp, _ = perform(start=date(2026, 12, 10))
+    assert cmp["live"].round(6).tolist() == [-0.003, 0.006]
+
+def test_warns_when_the_account_holds_something_else(perform, capsys):
+    """
+    After flatten or a manual trade the fills no longer match the account.
+    """
+
+    code, _, info = perform(positions={})
+    assert code == 0 and "WARNING position from fills differs from the account: MESH7 2 vs 0" in info
+    assert "demo: WARNING position from fills" in capsys.readouterr().out
+
+# %%
+# Position Snapshot
+
+@pytest.mark.parametrize("orders, start", [((), None), ((), FIRST)])
+def test_positions_recorded_before_the_early_returns(perform, orders, start):
+    """
+    A strategy that is not live yet, or has too few returns to report, still
+    gets its closing snapshot, at today's close and without a slot.
+    """
+
+    code, _, _ = perform(orders=orders, start=start, positions={}, now=AFTER_CLOSE, closes=MONDAY)
+    snapshot, = perform.broker.snapshots
+    assert code == 1
+    assert (snapshot["session"], snapshot["slot"]) == (date(2026, 12, 14), None)
+    assert snapshot["positions"] == {} and snapshot["multipliers"] == {"1003": 5.0}
+    assert snapshot["prices"] == {"1003": 7060.0}
+
+@pytest.mark.parametrize("now", [NOW, datetime(2026, 12, 12, 12, 0, tzinfo=CT)])
+def test_no_closing_snapshot_without_a_close(perform, now):
+    """
+    Nothing is recorded before today's close or on a Saturday.
+    """
+
+    perform(now=now, closes=MONDAY)
+    assert perform.broker.snapshots == []
+
+def test_missing_close_is_not_replaced_by_an_older_one(perform, capsys):
+    """
+    Without a bar for today no price is made up, and the output says so.
+    """
+
+    perform(now=AFTER_CLOSE)
+    assert perform.broker.snapshots[0]["prices"] == {}
+    assert "WARNING not in the position snapshot: conId 1003" in capsys.readouterr().out
+
+# %%
+# Last Session
+
+@pytest.mark.parametrize("now, last", [
+    (NOW, "2026-12-11"),
+    (AFTER_CLOSE, "2026-12-14"),
+    (datetime(2026, 12, 14, 18, 0, tzinfo=CT), "2026-12-14")])
+def test_report_includes_today_once_closed(perform, now, last):
+    """
+    On a Monday the live period ends on Friday before the close, and on
+    Monday after it, also when CME has reopened for Tuesday.
+    """
+
+    closes = pd.concat([CLOSES, MONDAY.loc["2026-12-14":]])
+    code, cmp, _ = perform(now=now, closes=closes)
+    assert code == 0 and cmp.index[-1] == pd.Timestamp(last)

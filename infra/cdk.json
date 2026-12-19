@@ -1,0 +1,4 @@
+{
+  "app": "uv run --extra infra python app.py",
+  "context": { "bucket_name": "oxs-s3-bucket-1213" }
+}

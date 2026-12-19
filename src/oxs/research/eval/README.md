@@ -1,6 +1,6 @@
 # oxs.research.eval：因子评价（C4）
 
-横截面因子的标准评价指标，用于因子研究。它是共享库，自己不运行；计划让 [oxs.backtesting](../../backtesting/README.md) 和 [oxs.live](../../live/README.md) 的报告也改用这里的指标，现在还没接上。
+横截面因子的标准评价指标，用于因子研究。它是共享库，自己不运行；计划让 [oxs.simulation](../../simulation/README.md) 和 [oxs.live](../../live/README.md) 的报告也改用这里的指标，现在还没接上。
 
 上级图（策略研究的 C3）见 [src/oxs/research/README.md](../README.md)。
 

@@ -1,7 +1,8 @@
 '''
-backtest_engine.py - backtest: daily strategy and equal-weight benchmark
+simulation_engine.py - simulate: daily strategy and equal-weight benchmark
 returns of the target weights, and one-way turnover, with fills by the
-strategy's order type (config.yaml paper.order_type).
+strategy's order type (config.yaml paper.order_type). Shared by the backtest
+and the daily simulation (Daily Sim, not written yet).
 
 Daily bars of the continuous futures (open, high, low, close from
 data.fetch). Weights of signal session t are traded on session t+1:
@@ -16,7 +17,7 @@ On t+1 a filled member earns old weight x (fill / previous close - 1) +
 new weight x (close / fill - 1); a member not traded or not filled earns
 its held weight x the close-to-close return. A live run trades during t+1
 at a rebalance time (config.yaml rebalance.times) and may also see t+1's
-bar so far, which the backtest never uses. Weights are refreshed only on
+bar so far, which the simulation never uses. Weights are refreshed only on
 the rebalance.days sessions and held in between (no intra-period drift, no
 costs); intraday times are not simulated.
 '''
@@ -36,10 +37,10 @@ from oxs.execution import execution_rebalance_sessions
 FILL_FIELDS = {"market": "open", "moc": "close", "limit": None}
 
 # %%
-# Backtest
+# Simulation
 
-# Daily backtest returns
-def backtest(bars, weights, rule, order_type="moc", limit_prices=None):
+# Daily simulated returns
+def simulate(bars, weights, rule, order_type="moc", limit_prices=None):
     """
     Daily strategy and equal-weight benchmark returns, and one-way turnover.
 
@@ -80,7 +81,7 @@ def backtest(bars, weights, rule, order_type="moc", limit_prices=None):
 
     moc buys at the close of the next session; it earns from the session after:
 
-    >>> backtest(bars, weights, "D", "moc").round(4)
+    >>> simulate(bars, weights, "D", "moc").round(4)
                 strategy  benchmark  turnover
     2024-01-02    0.0000     0.0100       0.5
     2024-01-03    0.0198     0.0198       0.0
@@ -88,7 +89,7 @@ def backtest(bars, weights, rule, order_type="moc", limit_prices=None):
 
     market buys at the next open, so it also earns that session's open to close:
 
-    >>> backtest(bars, weights, "D", "market").round(4)
+    >>> simulate(bars, weights, "D", "market").round(4)
                 strategy  benchmark  turnover
     2024-01-02   -0.0098     0.0100       0.5
     2024-01-03    0.0198     0.0198       0.0
@@ -98,7 +99,7 @@ def backtest(bars, weights, rule, order_type="moc", limit_prices=None):
     set on 2024-01-03 fills on 2024-01-04 (low 101), at 101:
 
     >>> limits = pd.DataFrame({"ES": [99.5, 99.5, 101.0, 101.0]}, index=idx)
-    >>> backtest(bars, weights, "D", "limit", limits).round(4)
+    >>> simulate(bars, weights, "D", "limit", limits).round(4)
                 strategy  benchmark  turnover
     2024-01-04    0.0396     0.0194       0.5
     """
@@ -106,7 +107,7 @@ def backtest(bars, weights, rule, order_type="moc", limit_prices=None):
     if order_type not in FILL_FIELDS:
         raise ValueError(f"order_type must be one of {sorted(FILL_FIELDS)}, got {order_type!r}")
     if order_type == "limit" and limit_prices is None:
-        raise ValueError("a limit-order backtest needs weights.limit_prices")
+        raise ValueError("a limit-order simulation needs weights.limit_prices")
 
     close = bars["close"].astype(float)
     members = close.columns
