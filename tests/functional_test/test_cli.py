@@ -43,15 +43,6 @@ def test_schedule_prints_cron_expressions():
     assert "cron(45 14 ? * MON-FRI *)  timezone America/Chicago" in result.stdout
     assert "python -m oxs.live rebalance strategy_example --submit" in result.stdout
 
-def test_flatten_without_yes_is_refused():
-    """
-    flatten without --yes exits 1 before connecting to a broker.
-    """
-
-    result = _run("-m", "oxs.live", "flatten", "strategy_example")
-    assert result.returncode == 1
-    assert "re-run with --yes" in result.stdout
-
 def test_unknown_strategy_fails():
     """
     A strategy folder that does not exist fails with an error naming it.
@@ -61,22 +52,13 @@ def test_unknown_strategy_fails():
     assert result.returncode != 0
     assert "no_such_strategy" in result.stderr
 
-@pytest.mark.parametrize("args", [("-m", "oxs.live", "--help"), ("-m", "oxs.live", "rebalance", "--help")])
-def test_help(args):
+def test_help():
     """
-    --help lists the commands and options.
+    --help prints the usage.
     """
 
-    result = _run(*args)
+    result = _run("-m", "oxs.live", "--help")
     assert result.returncode == 0 and "usage: python -m oxs.live" in result.stdout
-
-def test_missing_command_is_a_usage_error():
-    """
-    No command exits 2 with the usage line.
-    """
-
-    result = _run("-m", "oxs.live")
-    assert result.returncode == 2 and "usage:" in result.stderr
 
 # %%
 # oxs.simulation

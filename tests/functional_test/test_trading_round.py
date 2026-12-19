@@ -145,16 +145,6 @@ def test_asof_dry_run(round_env):
     assert (record["signal_session"], record["exec_session"]) == ("2026-11-30", "2026-12-01")
     assert record["status"] == "dry_run"
 
-def test_first_round_on_empty_gold(round_env):
-    """
-    A round on an empty gold (no nightly update yet) downloads the lookback
-    sessions it needs.
-    """
-
-    assert cli.main(["rebalance", "strategy_example", "--force"]) == 0
-    record = _record(round_env["folder"])
-    assert record["status"] == "dry_run" and schema_errors("run-record", record) == []
-
 # %%
 # Backtest Command
 

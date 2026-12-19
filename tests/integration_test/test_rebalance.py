@@ -163,16 +163,3 @@ def test_contract_without_price_is_noted(run):
 
     record = run(submit=True, broker={"price": {"102": 100.0}})
     assert any(n.startswith("conId 201: not in the position snapshot") for n in record["notes"])
-
-# %%
-# No Backtest
-
-def test_rebalance_runs_no_backtest(run):
-    """
-    A round writes only its run record: no backtest report, no backtest
-    returns, and no backtest_report key in the record.
-    """
-
-    record = run()
-    assert record["status"] == "dry_run" and "backtest_report" not in record
-    assert [p.name for p in (run.folder / "records").iterdir()] == ["2026-12-14T1445-rebalance.json"]

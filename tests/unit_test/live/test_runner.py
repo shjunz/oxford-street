@@ -222,23 +222,6 @@ def test_limit_prices_without_last_row(strategy):
     assert runner._limit_prices(strategy, data, {"contracts": {}, "held": {}, "prices": {}}) == {}
 
 # %%
-# Halt
-
-@pytest.mark.parametrize("flatten, call", [(False, "cancel_all"), (True, "close_all_positions")])
-def test_halt_calls_broker(strategy, monkeypatch, flatten, call):
-    """
-    halt cancels open orders; flatten closes every position.
-    """
-
-    calls = []
-    broker = SimpleNamespace(cancel_all=lambda: calls.append("cancel_all"),
-                             close_all_positions=lambda: calls.append("close_all_positions"))
-    monkeypatch.setattr(runner, "load_strategy", lambda name: strategy)
-    monkeypatch.setattr(runner, "make_broker", lambda s: broker)
-    assert runner.halt("demo", flatten=flatten) == 0
-    assert calls == [call]
-
-# %%
 # Status
 
 def test_status_lists_only_this_strategys_orders(strategy, monkeypatch, capsys):

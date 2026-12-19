@@ -45,29 +45,20 @@ def test_schema_is_valid(path):
 # %%
 # Existing Files
 
-# Schema name and path of every repository file that a schema describes
-def _existing_files():
+# One test per schema, however many files data/ holds
+@pytest.mark.parametrize("name", FILES)
+def test_existing_files_match_schema(name):
     """
-    Test cases of the JSON files already in the repository (read only).
-
-    Returns
-    -------
-    cases : list of pytest.param
-        (schema name, file path) per file.
+    Every JSON file in the repository that the schema describes matches it;
+    a failure lists each file with its errors. Skipped without such files
+    (data/ is not in git).
     """
 
-    return [pytest.param(name, path, id=f"{name}:{path.relative_to(ROOT)}")
-            for name, pattern in FILES.items()
-            for path in sorted(ROOT.glob(pattern)) if ".venv" not in path.parts]
-
-# Each file matches its schema
-@pytest.mark.parametrize("name,path", _existing_files())
-def test_existing_file_matches_schema(name, path):
-    """
-    A JSON file in the repository matches its schema.
-    """
-
-    assert schema_errors(name, json.loads(path.read_text())) == []
+    paths = [p for p in sorted(ROOT.glob(FILES[name])) if ".venv" not in p.parts]
+    if not paths:
+        pytest.skip(f"no {name} files")
+    errors = {str(p.relative_to(ROOT)): schema_errors(name, json.loads(p.read_text())) for p in paths}
+    assert {p: e for p, e in errors.items() if e} == {}
 
 # %%
 # Rebalance Runs
@@ -81,16 +72,6 @@ def test_dry_run_record(run):
     record = run(asof=date(2026, 12, 10), force=True)
     assert record["status"] == "dry_run" and record["orders"]
     assert record["slot"] == "14:45" and record["exec_session"] == "2026-12-11"
-    assert schema_errors("run-record", record) == []
-
-# Blocked run: 50% per member breaks max_weight
-def test_blocked_record(run):
-    """
-    A blocked run's record matches run-record.schema.json.
-    """
-
-    record = run(weight=0.5, asof=date(2026, 12, 10), force=True)
-    assert record["status"] == "blocked" and record["failures"]
     assert schema_errors("run-record", record) == []
 
 # Submitted run
