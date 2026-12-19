@@ -30,14 +30,17 @@ STYLE = re.compile(r"^\s*\.(\S+) \{\n(.*?)^\s*\}", re.M | re.S)
 # Key table phases in execution order: (first step, heading); lettered arrows go under OTHER_PHASE
 PHASES = [
     ("①", "研究、策略移植与上线（①–⑥，人工）"),
-    ("⑦", "rebalance 调仓请求（⑦–⑬、⑯–㉔，EventBridge 按调仓频率定时触发）"),
-    ("㉕", "performance 表现评估请求（㉕–㉘，每个交易日收盘后）"),
+    ("⑦", "rebalance 实盘调仓请求（⑦–⑬、⑯–㉔，EventBridge 按调仓频率定时触发）"),
+    ("㉕", "performance 实盘表现评估请求（㉕–㉗，每个交易日收盘后）"),
     ("Ⅰ", "数据更新（Ⅰ–Ⅴ，每个数据供应商：oxs-live 调仓前增量，oxs-data-update 每日休市后全量对账）"),
     ("Ⅵ", "任务开始、股票池、任务结束、本机取数（Ⅵ–Ⅸ）"),
 ]
-# The backtest is a command of its own, not part of rebalance: its steps get their own heading after ㉘
-BACKTEST_STEPS = "⑭⑮"
-BACKTEST_PHASE = "backtest 回测请求（⑭–⑮，独立命令，仅 IBKR paper 账户阶段，Quant Developer 手动触发）"
+# The backtest and the Daily Sim are not part of rebalance and share ⑭, ⑮: workspace.dsl writes "⑭[Backtest]" and
+# "⑭[Daily Sim]", and each request gets its own heading and rows after ㉗. Arrows show just ⑭.
+REQUESTS = {
+    "Backtest": "Backtest 历史数据回测请求（⑭–⑮，独立命令，不需要账户，Quant Developer 在本机手动运行）",
+    "Daily Sim": "Daily Sim 每日仿真请求（⑭–⑮，每个交易日，数据更新成功后自动运行）",
+}
 OTHER_PHASE = "其他（无编号）"
 PHASE_BG = "#EEEEEE"
 # Boundary titles in container and component views: Oxford Street, and each container with its code path
@@ -45,7 +48,7 @@ SYSTEM_TITLE = "Oxford Street"
 CONTAINER_PATHS = {
     "策略包": "/strategy/{name}",
     "数据ETL": "/src/oxs/etl",
-    "回测": "/src/oxs/backtesting",
+    "仿真交易": "/src/oxs/simulation",
     "实盘交易": "/src/oxs/live",
     "Pre-trade 风控": "/src/oxs/risk/pre_trade",
     "Post-trade 风控": "/src/oxs/risk/post_trade",
@@ -54,8 +57,8 @@ CONTAINER_PATHS = {
 }
 # Container boxes in the C2 container and deployment views also show their folder under the name
 STORE_PATHS = {
-    "运行记录": "/strategy/{name}/records",
-    "共享数据": "/providers、/gold",
+    "策略数据": "/strategy/{name}",
+    "共享数据": "/providers、/gold、/feature",
 }
 # Views (C1 / C2) whose key gets the 代码位置 column
 CATEGORISED_VIEWS = ("System Context View:", "Container View:", "Deployment View:")
@@ -72,7 +75,7 @@ STEP_CATEGORIES = [
     ("⑨", "数据ETL"),
     ("⑫", "策略包"),
     ("⑬", "实盘交易"),
-    ("⑭", "回测"),
+    ("⑭", "仿真交易"),
     ("⑯", "Pre-trade 风控"),
     ("⑰", "实盘交易"),
     ("⑱", "Pre-trade 风控"),
@@ -80,9 +83,8 @@ STEP_CATEGORIES = [
     ("⑳", "Pre-trade 风控"),
     ("㉑", "订单生成与提交"),
     ("㉔", "实盘交易"),
-    ("㉕", "实盘交易"),
-    ("㉖", "Pre-trade 风控"),
-    ("㉗", "Post-trade 风控"),
+    ("㉕", "Pre-trade 风控"),
+    ("㉖", "Post-trade 风控"),
     ("Ⅰ", "数据ETL"),
     ("Ⅵ", "ECS 任务（暂无代码）"),
     ("Ⅶ", "策略包"),
@@ -90,7 +92,7 @@ STEP_CATEGORIES = [
     ("Ⅸ", "共享数据（暂无代码）"),
 ]
 # Sub-steps whose arrow ends in another container than their step's
-SUBSTEP_CATEGORIES = {"㉖.4": "实盘交易", "㉗.1": "实盘交易", "㉗.2": "实盘交易"}
+SUBSTEP_CATEGORIES = {"㉕.4": "实盘交易", "㉖.1": "实盘交易", "㉖.2": "实盘交易", "㉖.3": "实盘交易"}
 # Written in a view description in workspace.dsl; replaced by the steps the view draws ("本图步骤：⑦-⑫、⑭")
 STEPS_PLACEHOLDER = "{steps}"
 # IBKR username boxes (tag "Username") and the dashed group drawn around them
@@ -99,12 +101,19 @@ USERNAME_GROUP = "IBKR 账户的用户名（1 个账户，同一用户名同时�
 GROUP_STYLE = "Group-" + base64.b64encode(USERNAME_GROUP.encode()).decode()
 
 
+def split_key(key: str) -> tuple[str, str]:
+    """'⑭[Backtest]' -> ('⑭', 'Backtest'); '㉓.1' -> ('㉓.1', '')."""
+    step, _, request = key.partition("[")
+    return step, request.rstrip("]")
+
+
 def phase_of(key: str) -> str:
-    """'⑭' -> rebalance heading, '㉓.1' -> performance heading, 'A' -> OTHER_PHASE."""
+    """'⑦' -> rebalance heading, '⑭[Backtest]' -> Backtest heading, 'A' -> OTHER_PHASE."""
     if key[0] not in STEPS:
         return OTHER_PHASE
-    if key[0] in BACKTEST_STEPS:
-        return BACKTEST_PHASE
+    request = split_key(key)[1]
+    if request:
+        return REQUESTS[request]
     heading = PHASES[0][1]
     for first, text in PHASES:
         if STEPS.index(key[0]) >= STEPS.index(first):
@@ -137,7 +146,7 @@ def tags_of(encoded: str) -> set[str]:
     return set(base64.b64decode(encoded).decode("utf-8").split(","))
 
 
-STEP = re.compile(rf"([{STEPS}](?:\.\d+)?)\s*")
+STEP = re.compile(rf"([{STEPS}](?:\.\d+)?(?:\[(?:{'|'.join(REQUESTS)})\])?)\s*")
 
 
 def split_steps(text: str) -> list[tuple[str, str]]:
@@ -163,7 +172,9 @@ def data_effect(text: str) -> tuple[str, str]:
 
 
 def arrow_keys(keys: list[str]) -> list[str]:
-    """Sub-steps that share an arrow show as their step: ['㉕.1', '㉕.2'] -> ['㉕']; a lone '㉓.1' stays."""
+    """Sub-steps that share an arrow show as their step: ['㉕.1', '㉕.2'] -> ['㉕']; a lone '㉓.1' stays.
+    ['⑭[Backtest]', '⑭[Daily Sim]'] -> ['⑭']."""
+    keys = list(dict.fromkeys(split_key(k)[0] for k in keys))
     mains = [k.split(".")[0] for k in keys]
     out = []
     for key, main in zip(keys, mains):
@@ -336,8 +347,12 @@ def compact(puml: str) -> str:
             # Same step on several arrows: one row, each arrow's file / function detail after "｜", joined by "；"
             colour, old, old_tech = rows[key]
             head, _, detail = text.partition("｜")
-            if detail and old.split("｜")[0] == head and detail not in old.split("｜", 1)[-1].split("；"):
-                old = f"{old}；{detail}" if "｜" in old else f"{old}｜{detail}"
+            if detail and old.split("｜")[0] == head:
+                for part in detail.split("；"):  # a detail can hold several parts: add only the new ones
+                    if "｜" not in old:
+                        old = f"{old}｜{part}"
+                    elif part not in old.split("｜", 1)[1].split("；"):
+                        old = f"{old}；{part}"
             rows[key] = (colour, old, old_tech or tech)
         number = f'"<size:{LABEL_SIZE}>**{" ".join(arrow_keys(keys))}**</size>"'
         if "HeadLabel" in tags:  # number next to the arrow's end instead of its start
@@ -346,9 +361,10 @@ def compact(puml: str) -> str:
             lines.append(f"{src} {number} {arrow} {dst} <<{style}>>")
 
     def order(key: str) -> tuple[float, int, str]:
-        """㉓ < ㉓.1 < ㉓.2 < ㉔; the backtest steps ⑭, ⑮ after ㉚; lettered arrows (A, B, ...) last."""
-        if key[0] in BACKTEST_STEPS:
-            return (STEPS.index("㉚") + 0.1 * (1 + BACKTEST_STEPS.index(key[0])), int(key[2:] or 0), "")
+        """㉓ < ㉓.1 < ㉓.2 < ㉔; after ㉚ ⑭, ⑮ of the Backtest, then of the Daily Sim; lettered arrows (A, B, ...) last."""
+        step, request = split_key(key)
+        if request:
+            return (STEPS.index("㉚") + 0.1 * (1 + list(REQUESTS).index(request)), STEPS.index(step[0]), "")
         if key[0] in STEPS:
             return (STEPS.index(key[0]), int(key[2:] or 0), "")
         return (len(STEPS), 0, key)
@@ -368,7 +384,7 @@ def compact(puml: str) -> str:
         colour, text, tech = rows[key]
         category = f" {category_of(key)} |" if categorised else ""
         data, effect = data_effect(text.replace("|", "/"))
-        table.append(f"| <color:{colour}>**{key}**</color> |{category} {data} | {effect} | {tech} |")
+        table.append(f"| <color:{colour}>**{split_key(key)[0]}**</color> |{category} {data} | {effect} | {tech} |")
     table.append("endlegend")
 
     end = lines.index("@enduml")

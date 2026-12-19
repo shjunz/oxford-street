@@ -21,7 +21,7 @@ paths:
   例如：
 
   ```python
-  from oxs.backtesting.sample_split import split_segments
+  from oxs.simulation.sample_split import split_segments
   ```
 
 - 类和异常按大驼峰命名。

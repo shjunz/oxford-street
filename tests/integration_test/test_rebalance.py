@@ -124,14 +124,42 @@ def test_dry_run_keeps_submitted_record(run):
     assert run()["status"] == "submitted"
 
 # %%
-# No Backtest
+# Position Snapshot
 
-def test_rebalance_runs_no_backtest(run):
+def test_submit_records_positions_before_the_orders(run):
     """
-    A round writes only its run record: no backtest report, no backtest
-    returns, and no backtest_report key in the record.
+    A submitted run records the positions once, before the first order, with
+    the contract held and the contract each member trades.
     """
 
-    record = run()
-    assert record["status"] == "dry_run" and "backtest_report" not in record
-    assert [p.name for p in (run.folder / "records").iterdir()] == ["2026-12-14T1445-rebalance.json"]
+    run(submit=True, broker={"positions": {"101": 10}})
+    snapshot, = run.broker.snapshots
+    assert snapshot["sent"] == 0 and run.broker.submitted
+    assert (snapshot["session"], snapshot["slot"]) == (date(2026, 12, 14), "14:45")
+    assert snapshot["positions"] == {"101": 10}
+    assert snapshot["multipliers"] == {"101": 5.0, "102": 5.0, "201": 10.0}
+    assert snapshot["prices"] == {"101": 100.0, "102": 100.0, "201": 100.0}
+
+def test_members_without_a_target_are_recorded(run):
+    """
+    With every weight zero the members' contracts are still priced and recorded.
+    """
+
+    run(submit=True, weight=0.0)
+    snapshot, = run.broker.snapshots
+    assert set(snapshot["multipliers"]) == set(snapshot["prices"]) == {"102", "201"}
+
+def test_dry_run_records_no_positions(run):
+    """
+    A dry run writes no position snapshot.
+    """
+
+    assert run()["status"] == "dry_run" and run.broker.snapshots == []
+
+def test_contract_without_price_is_noted(run):
+    """
+    A contract the snapshot leaves out is named in the run record.
+    """
+
+    record = run(submit=True, broker={"price": {"102": 100.0}})
+    assert any(n.startswith("conId 201: not in the position snapshot") for n in record["notes"])

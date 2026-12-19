@@ -27,10 +27,18 @@ dependencies = [
 dev = [
     "pytest",
     "jsonschema",   # tests/integration_test/test_record_schemas.py checks written JSON against docs/D4_architecture/D3_physical/schemas
+    "moto[s3]",     # tests/unit_test/test_storage.py runs against an in-memory S3
 ]
 live = [            # paper trading runner (src/oxs/live): uv sync --extra live
     "ib_async",     # IBKR via TWS / IB Gateway (src/oxs/live/brokers/ibkr.py)
-    "matplotlib",   # backtest / live trading report PDFs (src/oxs/backtesting/backtest_report.py, src/oxs/risk/post_trade/live_report.py)
+    "matplotlib",   # backtest / live trading report PDFs (src/oxs/simulation/simulation_report.py, src/oxs/risk/post_trade/live_report.py)
+]
+aws = [             # S3 storage backend (src/oxs/storage.py), used when OXS_S3_BUCKET is set
+    "boto3>=1.41",  # conditional DeleteObject (IfMatch) on general purpose buckets
+]
+infra = [           # AWS CDK app (infra/); `cdk synth` also needs Node.js
+    "aws-cdk-lib>=2.170",
+    "constructs",
 ]
 
 [tool.setuptools.packages.find]
@@ -43,7 +51,7 @@ where = ["src"]
 # Import oxs from src/ directly, so tests run even when the editable install's
 # .pth file is skipped (macOS can mark it hidden, and Python then ignores it)
 [tool.pytest.ini_options]
-pythonpath = ["src"]
+pythonpath = ["src", "infra"]
 testpaths = ["tests"]
 
 [tool.uv]

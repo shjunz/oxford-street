@@ -43,20 +43,20 @@ C4 图（`docs/C4_Architecture/`）讲**程序**怎么分；这里的图讲**数
 
 | 数据图 | 复用的 C4 内容 | 怎么复用 |
 |---|---|---|
-| D3.1 目标存储布局 | [C2-containers](../C4_Architecture/C2-containers.svg) 的 Store "共享数据"；箭头 Ⅰ、Ⅱ、Ⅳ、⑪（写）、Ⅸ 和 ⑫（读公有 gold） | "共享数据" = D3.1 的 `providers/` 和 `gold/` |
+| D3.1 目标存储布局 | [C2-containers](../C4_Architecture/C2-containers.svg) 的 Store "共享数据"；箭头 Ⅰ、Ⅱ、Ⅳ、⑪（写）、Ⅸ 和 ⑫（读公有 gold） | "共享数据" = D3.1 的 `providers/`、`gold/` 和 `feature/` |
 | D4.1、D4.2 | [C3-etl](../C4_Architecture/etl/C3-etl.svg) 的三个组件：原始数据下载、数据清洗、文件布局；箭头 Ⅰ-Ⅳ | 原始数据下载 = Ⅰ；数据清洗 = Ⅱ、Ⅲ、Ⅳ；文件布局 = D3.1 的路径规则 |
 | D4.1 | [C3-strategy](../C4_Architecture/strategy/C3-strategy.svg) 的策略配置 → 数据获取；箭头 Ⅶ | Ⅶ 由策略包的数据获取在 rebalance 里执行 |
-| D4.2、D4.3 | [C2-deployment-ibkr](../C4_Architecture/C2-deployment-ibkr.svg) 的 EventBridge、ECS Fargate（oxs-live、oxs-data-update）、S3、Secrets Manager、IB Gateway；步骤 Ⅰ-Ⅱ、Ⅳ、Ⅵ、Ⅷ、⑥-㉘ | 部署不另画；D4.2 的 data_update = ECS task oxs-data-update；D4.3 的每一步编号和 C2-deployment-ibkr 相同 |
-| 全部 | C4 的 ①-㉘ 和 Ⅰ-Ⅳ、Ⅵ-Ⅸ 编号 | 同一个编号在 C4 和数据图里是同一步；Ⅰ-Ⅸ 是数据平台步骤，每一步出现在哪张 C4 图见 registry.md R4（Ⅴ 不画在 C4 上） |
+| D4.2、D4.3 | [C2-deployment-ibkr](../C4_Architecture/C2-deployment-ibkr.svg) 的 EventBridge、ECS Fargate（oxs-live、oxs-data-update）、S3、Secrets Manager、IB Gateway；步骤 Ⅰ-Ⅱ、Ⅳ、Ⅵ、Ⅷ、⑥-㉗ | 部署不另画；D4.2 的 data_update = ECS task oxs-data-update；D4.3 的每一步编号和 C2-deployment-ibkr 相同 |
+| 全部 | C4 的 ①-㉗ 和 Ⅰ-Ⅳ、Ⅵ-Ⅸ 编号 | 同一个编号在 C4 和数据图里是同一步；Ⅰ-Ⅸ 是数据平台步骤，每一步出现在哪张 C4 图见 registry.md R4（Ⅴ 不画在 C4 上） |
 
 ## 4. 读图约定
 
 每张图的标题块都写五项：**级别**、**视角**、**范围**、**问题**、**上级**。图例不解释形状、颜色、边框（统一写在下面），只写图上看不出的内容和 Ⅰ-Ⅸ 编号表。
 
-- **ID**：域（`REF`、`MKT`、`STR`、`EXE`、`CAT`）、实体（PascalCase）、数据集（`层.名字`）、步骤（①-㉘、Ⅰ-Ⅸ）、任务（`data_update_{provider}`、`trading_round_{strategy}`）在所有图里写法一致，定义见 registry.md。
+- **ID**：域（`REF`、`MKT`、`STR`、`EXE`、`CAT`）、实体（PascalCase）、数据集（`层.名字`）、步骤（①-㉗、Ⅰ-Ⅸ）、任务（`data_update_{provider}`、`trading_round_{strategy}`、`backtest_{strategy}`、`daily_sim_{strategy}`）在所有图里写法一致，定义见 registry.md。
 - **颜色只表示域**：绿 = REF，蓝 = MKT，橙 = STR，粉 = EXE，紫 = CAT，黄 = 系统外部，灰 = 数据层或基础设施。D1、D2.1、D2.2、D3.1、D4.1 用同一套颜色，所以同一个实体在各级图上颜色相同。
 - **边框**：实线黑框 = 已经决定的设计；橙色点线框 = 未定义。图上只画已经决定的设计，代码还没做到的地方列在 [docs/src_next_update/](../src_next_update/)。
-- **编号**：①-㉘ 和 C4 图同一步、同一个含义；Ⅰ-Ⅸ 是数据平台步骤，Ⅰ-Ⅳ、Ⅵ-Ⅸ C4 图也用（Ⅴ 不画在 C4 上）。两套编号的全表见 registry.md R4。
+- **编号**：①-㉗ 和 C4 图同一步、同一个含义；Ⅰ-Ⅸ 是数据平台步骤，Ⅰ-Ⅳ、Ⅵ-Ⅸ C4 图也用（Ⅴ 不画在 C4 上）。两套编号的全表见 registry.md R4。
 
 ## 5. D3 物理规则
 
@@ -64,14 +64,14 @@ C4 图（`docs/C4_Architecture/`）讲**程序**怎么分；这里的图讲**数
 
 **账本怎么写**：账本只存在 S3（和 C2-deployment-ibkr 一致）。
 
-- 写完立刻上传：⑯.3 写状态、㉓ 写 pending_new、㉖.3 写状态、㉖.4 写净值之后，马上把这一个文件 PUT 到 S3，不等任务结束（Ⅷ）。发单后容器死掉也不会丢记录；当天重跑还有 ㉒ 查 IBKR orderRef 兜底。
-- 加锁：任务开始时用条件写（`If-None-Match: *`）建 `_meta/lock`，已存在就退出；任务结束删除。锁里写 `started_at`，超过任务超时时间的锁视为崩溃留下的，用 `If-Match` 覆盖。同一策略同一时间只有一个任务在跑，整文件上传不会互相覆盖。
+- 写完立刻上传：⑯.3 写状态、㉓ 写 pending_new、⑰ 写下单前的持仓、㉕.3 写状态、㉕.4 写净值和收盘后的持仓之后，马上把这一个文件 PUT 到 S3，不等任务结束（Ⅷ）。发单后容器死掉也不会丢记录；当天重跑还有 ㉒ 查 IBKR orderRef 兜底。
+- 加锁：任务开始时用条件写（`If-None-Match: *`）建 `_meta/lock`，已存在就退出；任务结束删除。锁里写 `started_at` 和 `expires`，过期的锁视为崩溃留下的，用 `If-Match` 覆盖；任务在锁过期之前自己停下。同一策略同一时间只有一个任务在跑，整文件上传不会互相覆盖。
 - 账本被误删或误改：靠 S3 版本控制恢复，`records/` 永不过期（D3.2）。
 
 **容器怎么读数据**：调仓前 ⑨-⑪ 增量补本策略缺的数据，⑫ 直接读公有 `gold/`；策略文件夹里没有数据副本。
 
 - 只读 gold，不读 bronze；按 universe 的 instrument_id 和日期范围（rebalance 用 lookback_sessions，手动回测用 backtest_start）过滤。
-- pyarrow 直接读 `s3://…/gold/{表}/year=YYYY/`，只拉需要的年分区和行，不落盘。
+- 直接读 `s3://…/gold/{表}/year=YYYY/`，只取需要的年分区，在内存里过滤行，不落盘。
 - 需要落盘时放容器的 `/tmp/gold/`，不能放 `strategy/{name}/` 下（Ⅷ 会把那里整个上传，又变成私有 gold）。任务结束容器磁盘自动清空。
 - 使用者本机（Ⅸ）可以留一份本地缓存，只在自己电脑上，不上传。
 
@@ -84,7 +84,7 @@ C4 图（`docs/C4_Architecture/`）讲**程序**怎么分；这里的图讲**数
 **公有 gold 怎么加锁**：data_update（Ⅱ、Ⅳ）和每个策略的 rebalance（⑪）都会写公有 gold，可能同时改同一个年分区。
 
 - 写之前用条件写（`If-None-Match: *`）建 `gold/_meta/lock`；已存在就等几秒重试，超过总等待时间就报错。
-- 锁里写持有者（run_id）和 `started_at`，超过超时时间的锁视为崩溃留下的，用 `If-Match` 覆盖。
+- 锁里写持有者、`started_at` 和 `expires`，过期的锁视为崩溃留下的，用 `If-Match` 覆盖。
 - 拿到锁后再读、合并、写回年分区，写完删除锁。同一时刻只有一个任务在写，不会丢更新。
 
 **gold 年分区怎么写**：在本地写新的 `year=YYYY/daily_bar.parquet`，上传覆盖同一个 key。S3 单个对象的 PUT 是原子的，读的人要么读到旧文件、要么读到新文件；旧版本靠 S3 版本控制留着（D3.2）。

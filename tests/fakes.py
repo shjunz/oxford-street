@@ -207,6 +207,9 @@ class FakeBroker:
         (client_order_id, order_type) per accepted submit.
     calls : list of str
         Names of the account-changing methods called.
+    snapshots : list of dict
+        Arguments of each record_positions call, and `sent`, the number of
+        orders submitted before it.
     """
 
     def __init__(self, now, previous=(), price=100.0, margin_per_contract=1000.0, positions=None, reject=(),
@@ -221,6 +224,7 @@ class FakeBroker:
         self.is_open = is_open
         self.submitted = []
         self.calls = []
+        self.snapshots = []
 
     def clock(self):
         """
@@ -310,12 +314,30 @@ class FakeBroker:
 
         return "accepted"
 
+    def fills_with_prefix(self, prefix):
+        """
+        One fill with a 1 USD commission per filled earlier order.
+        """
+
+        return [{"client_order_id": o.client_order_id, "qty": o.filled_qty, "commission": 1.0}
+                for o in self.previous if o.client_order_id.startswith(prefix) and o.filled_qty]
+
     def equity_history(self, start):
         """
         No recorded equity.
         """
 
         return pd.Series(dtype=float)
+
+    def record_positions(self, taken_at, session, slot, positions, multipliers, prices):
+        """
+        Keep the arguments; contracts without a price are left out.
+        """
+
+        self.snapshots.append({"taken_at": taken_at, "session": session, "slot": slot, "positions": positions,
+                               "multipliers": multipliers, "prices": prices, "sent": len(self.submitted)})
+
+        return sorted(i for i in {*multipliers, *positions} if i not in prices)
 
     def daily_closes(self, instrument_ids, start, end):
         """

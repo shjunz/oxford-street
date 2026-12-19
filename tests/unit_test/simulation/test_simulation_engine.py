@@ -1,5 +1,5 @@
 """
-test_backtest_engine.py - Unit tests of oxs.backtesting.backtest_engine:
+test_simulation_engine.py - Unit tests of oxs.simulation.simulation_engine:
 daily returns with fills by order type.
 """
 
@@ -9,7 +9,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from oxs.backtesting import backtest
+from oxs.simulation import simulate
 
 # %%
 # Helpers
@@ -49,25 +49,25 @@ def test_unknown_order_type():
     """
 
     with pytest.raises(ValueError, match="order_type must be one of"):
-        backtest(_bars(IDX, ES=ES), pd.DataFrame({"ES": 1.0}, index=IDX), "D", "stop")
+        simulate(_bars(IDX, ES=ES), pd.DataFrame({"ES": 1.0}, index=IDX), "D", "stop")
 
 def test_limit_needs_limit_prices():
     """
-    A limit-order backtest without limit prices is refused.
+    A limit-order simulation without limit prices is refused.
     """
 
     with pytest.raises(ValueError, match="limit_prices"):
-        backtest(_bars(IDX, ES=ES), pd.DataFrame({"ES": 1.0}, index=IDX), "D", "limit")
+        simulate(_bars(IDX, ES=ES), pd.DataFrame({"ES": 1.0}, index=IDX), "D", "limit")
 
 # %%
 # Returns
 
-def test_no_position_gives_empty_backtest():
+def test_no_position_gives_empty_result():
     """
     Weights that never hold anything give no sessions.
     """
 
-    bt = backtest(_bars(IDX, ES=ES), pd.DataFrame({"ES": 0.0}, index=IDX), "D", "moc")
+    bt = simulate(_bars(IDX, ES=ES), pd.DataFrame({"ES": 0.0}, index=IDX), "D", "moc")
     assert bt.empty and bt.columns.tolist() == ["strategy", "benchmark", "turnover"]
 
 def test_moc_earns_close_to_close_after_fill():
@@ -76,7 +76,7 @@ def test_moc_earns_close_to_close_after_fill():
     from t+2.
     """
 
-    bt = backtest(_bars(IDX, ES=ES), pd.DataFrame({"ES": 0.5}, index=IDX), "D", "moc")
+    bt = simulate(_bars(IDX, ES=ES), pd.DataFrame({"ES": 0.5}, index=IDX), "D", "moc")
     assert bt["strategy"].tolist() == pytest.approx([0.0, 0.5 * (103 / 101 - 1), 0.5 * (105 / 103 - 1)])
     assert bt["turnover"].tolist() == [0.25, 0.0, 0.0]
 
@@ -87,7 +87,7 @@ def test_benchmark_is_equal_weight():
 
     nq = {f: [2 * x for x in v] for f, v in ES.items()}
     nq["close"] = [200, 200, 220, 220]
-    bt = backtest(_bars(IDX, ES=ES, NQ=nq), pd.DataFrame({"ES": 1.0, "NQ": 0.0}, index=IDX), "D", "moc")
+    bt = simulate(_bars(IDX, ES=ES, NQ=nq), pd.DataFrame({"ES": 1.0, "NQ": 0.0}, index=IDX), "D", "moc")
     assert bt.loc[IDX[2], "benchmark"] == pytest.approx(((103 / 101 - 1) + 0.1) / 2)
 
 def test_weights_held_between_rebalance_sessions():
@@ -100,7 +100,7 @@ def test_weights_held_between_rebalance_sessions():
     close = np.linspace(100, 110, len(idx))
     bars = _bars(idx, ES={"open": close, "high": close, "low": close, "close": close})
     weights = pd.DataFrame({"ES": [0.9, 0.9, 1.0, 0.2, 0.2, 0.2, 0.2]}, index=idx)
-    bt = backtest(bars, weights, "M", "moc")
+    bt = simulate(bars, weights, "M", "moc")
     assert bt.index[0] == pd.Timestamp("2024-02-01")
     assert bt["turnover"].tolist() == [0.5, 0.0, 0.0, 0.0]
 
@@ -110,7 +110,7 @@ def test_market_fill_at_next_open():
     on the new weight.
     """
 
-    bt = backtest(_bars(IDX, ES=ES), pd.DataFrame({"ES": 1.0}, index=IDX), "D", "market")
+    bt = simulate(_bars(IDX, ES=ES), pd.DataFrame({"ES": 1.0}, index=IDX), "D", "market")
     assert bt["strategy"].iloc[0] == pytest.approx(101 / 102 - 1)
 
 def test_missing_fill_price_is_not_traded():
@@ -120,7 +120,7 @@ def test_missing_fill_price_is_not_traded():
     """
 
     es = {**ES, "open": [100, np.nan, 104, 103]}
-    bt = backtest(_bars(IDX, ES=es), pd.DataFrame({"ES": 1.0}, index=IDX), "D", "market")
+    bt = simulate(_bars(IDX, ES=es), pd.DataFrame({"ES": 1.0}, index=IDX), "D", "market")
     assert bt.index[0] == IDX[2] and bt["strategy"].iloc[0] == pytest.approx(103 / 104 - 1)
 
 def test_limit_sell_fills_on_high():
@@ -131,7 +131,7 @@ def test_limit_sell_fills_on_high():
 
     weights = pd.DataFrame({"ES": [1.0, 0.0, 0.0, 0.0]}, index=IDX)
     limits = pd.DataFrame({"ES": [100.0, 110.0, 105.0, 105.0]}, index=IDX)
-    bt = backtest(_bars(IDX, ES=ES), weights, "D", "limit", limits)
+    bt = simulate(_bars(IDX, ES=ES), weights, "D", "limit", limits)
     assert bt["turnover"].tolist() == [0.5, 0.0, 0.5]
     assert bt["strategy"].iloc[1] == pytest.approx(103 / 101 - 1)
     assert bt["strategy"].iloc[2] == pytest.approx(105 / 103 - 1)
@@ -142,5 +142,5 @@ def test_member_missing_from_weights_holds_nothing():
     """
 
     nq = {f: [2 * x for x in v] for f, v in ES.items()}
-    bt = backtest(_bars(IDX, ES=ES, NQ=nq), pd.DataFrame({"ES": 1.0}, index=IDX), "D", "moc")
+    bt = simulate(_bars(IDX, ES=ES, NQ=nq), pd.DataFrame({"ES": 1.0}, index=IDX), "D", "moc")
     assert bt["turnover"].iloc[0] == 0.5

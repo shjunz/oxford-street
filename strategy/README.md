@@ -53,7 +53,7 @@ C4 代码（`make diagrams` 从 .py 文件自动生成：每个文件的公开�
 
 6. 回测和干跑（两个独立的命令，互不调用）：
 
-   - 回测：`python -m oxs.backtesting 策略名`，由 Quant Developer 手动运行，仅 paper 账户阶段；只读公有 gold、不连 IBKR，gold 不够新或不够长会打印 WARNING，先更新数据再重跑。结果是 records/ 里的回测报告 PDF 和 `backtest-returns.csv`（每日回测收益）
+   - 回测：`python -m oxs.simulation backtest 策略名`，由 Quant Developer 手动运行，仅 paper 账户阶段；只读公有 gold、不连 IBKR，gold 不够新或不够长会打印 WARNING，先更新数据再重跑。结果是 records/ 里的回测报告 PDF 和 `backtest-returns.csv`（每日回测收益）
    - 干跑：`python -m oxs.live rebalance 策略名 --asof YYYY-MM-DD`，结果看 records/ 里的运行记录 JSON（目标权重、检查结果、计划订单）
 
    策略卡片 README.md 只写策略设定（研究问题到样本划分），不写任何干跑或 paper trading 结果

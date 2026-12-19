@@ -20,12 +20,14 @@ Run (IB Gateway or TWS logged into the paper account of IBKR_{ACCOUNT}_*):
 # %%
 # Imports
 import argparse
+import sys
 from datetime import date, timedelta
 
 import numpy as np
 import pandas as pd
 import yaml
 
+from oxs import storage
 from oxs.etl.gold import as_of_rows, gold_lock, read_table, update_table
 from oxs.etl.paths import PROVIDERS_DIR
 from oxs.etl.provider.ibkr.extract import (PROVIDER, download_contfut_bars, download_contract_bars,
@@ -33,6 +35,7 @@ from oxs.etl.provider.ibkr.extract import (PROVIDER, download_contfut_bars, down
                                            read_bronze)
 from oxs.etl.provider.ibkr.instruments import EXCHANGE_CALENDARS, build_instruments, contfut_id, contfut_product
 from oxs.etl.unify import STANDARD_FIELDS, map_date_timestamps, rename_fields
+from oxs.task import run_task
 
 # %%
 # Constants
@@ -344,6 +347,27 @@ def _daily_bar_rows(trades, adjusted):
 # %%
 # Ⅱ-Ⅳ Gold
 
+# Complete downloads of some datasets
+def _bronze_files(datasets):
+    """
+    Bronze CSV files that have their DownloadRecord; a CSV without one is an
+    interrupted download.
+
+    Parameters
+    ----------
+    datasets : iterable of str
+        Dataset names.
+
+    Returns
+    -------
+    files : list of Path
+        CSV files, sorted.
+    """
+
+    bronze = PROVIDERS_DIR / PROVIDER / "bronze"
+
+    return sorted(p.with_suffix(".csv") for d in datasets for p in storage.list_files(bronze / d, "*.json"))
+
 # Instruments and daily bars into the public gold
 def build_gold(paths):
     """
@@ -364,8 +388,8 @@ def build_gold(paths):
     """
 
     # Ⅱ Instruments from every contract details download
-    details_dir = PROVIDERS_DIR / PROVIDER / "bronze" / "CONTRACT_DETAILS"
-    detail_paths = sorted(details_dir.glob("*.csv"))
+    detail_paths = _bronze_files(["CONTRACT_DETAILS"])
+    storage.fetch(f for p in [*detail_paths, *paths] for f in (p, p.with_suffix(".json")))
     instruments, identifiers = build_instruments([read_bronze(p) for p in detail_paths])
     exchanges = instruments.set_index("instrument_id")["exchange"]
 
@@ -411,8 +435,7 @@ def update(ib, products, start=DEFAULT_START, datasets=ALL_DATASETS, rebuild=Fal
 
     paths = download(ib, products, start, datasets)
     if rebuild:
-        bronze = PROVIDERS_DIR / PROVIDER / "bronze"
-        paths = sorted(p for d in ("TRADES", "ADJUSTED_LAST", "CONTFUT") for p in (bronze / d).glob("*.csv"))
+        paths = _bronze_files(["TRADES", "ADJUSTED_LAST", "CONTFUT"])
     counts = build_gold(paths)
     print(f"Ⅱ-Ⅳ gold rows added or changed: {counts}")
 
@@ -463,7 +486,12 @@ def main(argv=None):
     Parameters
     ----------
     argv : list of str
-        Arguments. sys.argv if None.
+        Arguments. sys.argv[1:] if None.
+
+    Returns
+    -------
+    code : int
+        Process exit code: 0 on success.
     """
 
     parser = argparse.ArgumentParser(description="IBKR futures data update (steps Ⅰ-Ⅳ)")
@@ -473,12 +501,17 @@ def main(argv=None):
                         help="earliest date for a product never downloaded (YYYY-MM-DD)")
     parser.add_argument("--incremental", action="store_true",
                         help="load only this download into gold, no full reconcile")
+    argv = sys.argv[1:] if argv is None else argv
     args = parser.parse_args(argv)
 
     products = None
     if args.products:
         products = [tuple(p.split(":", 1)) for p in args.products.split(",")]
-    data_update_ibkr(args.account, products, args.start, rebuild=not args.incremental)
+
+    def run():
+        data_update_ibkr(args.account, products, args.start, rebuild=not args.incremental)
+
+    return run_task(run, " ".join(["python -m oxs.etl.provider.ibkr.pipeline", *argv]), provider=PROVIDER)
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

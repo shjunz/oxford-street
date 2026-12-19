@@ -2,7 +2,7 @@
 performance_metrics.py - metrics: annual return, annual volatility, Sharpe and
 maximum drawdown of daily returns.
 
-The same file is in oxs/backtesting and oxs/risk/post_trade, so that
+The same file is in oxs/simulation and oxs/risk/post_trade, so that
 neither imports the other; change both together (tests/unit_test/test_copies.py
 checks that they are identical).
 '''

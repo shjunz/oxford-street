@@ -21,6 +21,7 @@ from datetime import date, datetime, timezone
 
 import pandas as pd
 
+from oxs import storage
 from oxs.etl.paths import PROVIDERS_DIR, bronze_path
 
 # %%
@@ -68,18 +69,13 @@ def _write(rows, dataset, filters, download_date):
     """
 
     path = bronze_path(PROVIDER, dataset, download_date, filters)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_name(path.name + ".part")
-    rows.to_csv(tmp, index=False)
-    tmp.replace(path)
+    storage.save(path, rows.to_csv(index=False), "oxs.etl.provider.ibkr.extract")
 
     # DownloadRecord: what was asked for and when it was downloaded
     record = {"provider": PROVIDER, "table": dataset, "filters": filters, "columns": None,
               "downloaded_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
     record_path = path.with_suffix(".json")
-    tmp = record_path.with_name(record_path.name + ".part")
-    tmp.write_text(json.dumps(record, indent=2))
-    tmp.replace(record_path)
+    storage.save(record_path, json.dumps(record, indent=2), "oxs.etl.provider.ibkr.extract")
 
     return path
 
@@ -101,6 +97,7 @@ def read_bronze(path):
         UTC download time from the DownloadRecord.
     """
 
+    storage.fetch([path, path.with_suffix(".json")])
     rows = pd.read_csv(path, dtype={"conId": "string", "lastTradeDateOrContractMonth": "string",
                                     "contractMonth": "string"})
     record = json.loads(path.with_suffix(".json").read_text())
@@ -125,7 +122,9 @@ def download_records(dataset):
 
     folder = PROVIDERS_DIR / PROVIDER / "bronze" / dataset
     records = []
-    for json_path in sorted(folder.glob("*.json")):
+    json_paths = storage.list_files(folder, "*.json")
+    storage.fetch(json_paths)
+    for json_path in json_paths:
         record = json.loads(json_path.read_text())
         record["path"] = json_path.with_suffix(".csv")
         records.append(record)

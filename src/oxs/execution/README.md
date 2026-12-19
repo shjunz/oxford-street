@@ -12,7 +12,7 @@
 
 **合约**：品种池写的是连续合约 `CONTFUT:{代码}:{交易所}`，下单用这个品种的到期月合约：离换月日还有超过 `paper.roll_days`（默认 5）个交易日的最近一个合约。换月日是最后交易日；实物交割的品种（`FIRST_NOTICE_PRODUCTS`，如 COMEX 的 MGC）用第一通知日，即合约月份前一个月的最后一个交易日，因为 IBKR 会在第一通知日前强制平仓。换月时旧合约平仓（reason `roll`），新合约开仓。
 
-它是共享库，自己不运行；只有 `order_submit.py` 接触券商（runner 把券商对象传进来）。由 [oxs.live](../live/README.md) 调用，`rebalance_sessions.py` 也被 [oxs.backtesting](../backtesting/README.md) 用来保证回测按同一个调仓日历。设计和决定见 [architecture_new.md §5.15](../../../architecture_new.md)。
+它是共享库，自己不运行；只有 `order_submit.py` 接触券商（runner 把券商对象传进来）。由 [oxs.live](../live/README.md) 调用，`rebalance_sessions.py` 也被 [oxs.simulation](../simulation/README.md) 用来保证回测按同一个调仓日历。设计和决定见 [architecture_new.md §5.15](../../../architecture_new.md)。
 
 ## C3 组件
 

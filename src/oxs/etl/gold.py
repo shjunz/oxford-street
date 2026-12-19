@@ -11,15 +11,17 @@ data dictionary (docs/D4_architecture/D2_logical/data-dictionary.md):
 
 # %%
 # Imports
+import io
 import json
 import os
 import socket
 import time as clock_time
 from contextlib import contextmanager
-from datetime import datetime, timedelta, timezone
+from datetime import timedelta
 
 import pandas as pd
 
+from oxs import storage
 from oxs.etl.paths import DATA_DIR, GOLD_DIR, GOLD_LOCK, gold_path
 
 # %%
@@ -44,23 +46,6 @@ VERSION_COLUMNS = ["known_from", "known_to"]
 
 # %%
 # Write Lock
-
-# Current holder of the gold lock
-def _lock_holder():
-    """
-    The gold lock file's content, or None if there is no lock or it cannot be
-    read (a lock being written or removed).
-
-    Returns
-    -------
-    holder : dict or None
-        {"owner": str, "expires": ISO datetime}.
-    """
-
-    try:
-        return json.loads(GOLD_LOCK.read_text())
-    except (FileNotFoundError, json.JSONDecodeError):
-        return None
 
 # Write lock of the public gold
 @contextmanager
@@ -94,32 +79,23 @@ def gold_lock(owner=None, wait_seconds=LOCK_WAIT_SECONDS, ttl=LOCK_TTL):
 
     owner = owner or f"{socket.gethostname()}:{os.getpid()}"
     deadline = clock_time.monotonic() + wait_seconds
-    GOLD_LOCK.parent.mkdir(parents=True, exist_ok=True)
 
-    # Create the lock file only if it doesn't exist; take over an expired lock;
-    # otherwise wait
+    # Take the lock, or wait for its holder
     while True:
-        now = datetime.now(timezone.utc)
-        body = {"owner": owner, "expires": (now + ttl).isoformat(timespec="seconds")}
         try:
-            with GOLD_LOCK.open("x") as f:
-                json.dump(body, f)
+            lock = storage.acquire_lock(GOLD_LOCK, owner, ttl)
             break
-        except FileExistsError:
-            holder = _lock_holder()
-            if holder is not None and datetime.fromisoformat(holder["expires"]) < now:
-                GOLD_LOCK.unlink(missing_ok=True)
-                continue
+        except storage.LockHeld as exc:
             if clock_time.monotonic() >= deadline:
-                held = holder or {"owner": "unknown", "expires": "unknown"}
-                raise TimeoutError(f"gold lock held by {held['owner']} until {held['expires']}")
+                raise TimeoutError(f"gold lock {exc}") from None
             clock_time.sleep(LOCK_POLL_SECONDS)
 
     # Remove the lock when done, also after an error
     try:
         yield
     finally:
-        GOLD_LOCK.unlink(missing_ok=True)
+        if not storage.release_lock(GOLD_LOCK, lock):
+            print(f"gold lock of {owner} expired and was taken over")
 
 # %%
 # Merge
@@ -321,7 +297,40 @@ def _table_files(table):
     folder = GOLD_DIR / table
     pattern = "year=*/*.parquet" if TABLES[table]["by_year"] else "*.parquet"
 
-    return sorted(folder.glob(pattern))
+    return storage.list_files(folder, pattern)
+
+# Gold rows with the version of each file
+def _read_versions(table, years=None):
+    """
+    Rows of a gold table, the files read and their S3 versions.
+
+    Parameters
+    ----------
+    table : str
+        Gold table name.
+    years : iterable of int
+        Year partitions to read. All if None.
+
+    Returns
+    -------
+    rows : pd.DataFrame
+        Stored rows; empty without columns if nothing is stored.
+    files : list of Path
+        Files read.
+    versions : list of str or None
+        S3 version per file. None for a local file.
+    """
+
+    files = _table_files(table)
+    if years is not None:
+        wanted = set(years)
+        files = [f for f in files if int(f.parent.name.removeprefix("year=")) in wanted]
+    if not files:
+        return pd.DataFrame(), [], []
+    contents = [storage.read(f) for f in files]
+    rows = pd.concat([pd.read_parquet(io.BytesIO(body)) for body, _ in contents], ignore_index=True)
+
+    return rows, files, [version for _, version in contents]
 
 # Whole gold table read
 def read_table(table, years=None):
@@ -343,13 +352,7 @@ def read_table(table, years=None):
         Files read.
     """
 
-    files = _table_files(table)
-    if years is not None:
-        wanted = set(years)
-        files = [f for f in files if int(f.parent.name.removeprefix("year=")) in wanted]
-    if not files:
-        return pd.DataFrame(), []
-    rows = pd.concat([pd.read_parquet(f) for f in files], ignore_index=True)
+    rows, files, _ = _read_versions(table, years)
 
     return rows, files
 
@@ -371,24 +374,20 @@ def _write_file(rows, path, sources, sort_by):
         Row order.
     """
 
-    path.parent.mkdir(parents=True, exist_ok=True)
     rows = rows.sort_values(sort_by, ignore_index=True)
-    tmp = path.with_name(path.name + ".part")
-    rows.to_parquet(tmp, index=False)
-    tmp.replace(path)
+    storage.save(path, rows.to_parquet(index=False), "oxs.etl.gold")
 
     # CleanRecord: date range of the rows and every bronze file used so far
     record_path = path.with_suffix(".json")
-    used = json.loads(record_path.read_text())["sources"] if record_path.exists() else []
+    stored, _ = storage.read(record_path)
+    used = json.loads(stored)["sources"] if stored is not None else []
     used = sorted(set(used) | {p.relative_to(DATA_DIR).as_posix() for p in sources})
     date_column = "timestamp" if "timestamp" in rows else "valid_from" if "valid_from" in rows else None
     dates = pd.to_datetime(rows[date_column].dropna(), utc=True) if date_column else pd.Series()
     record = {"start": f"{dates.min():%Y-%m-%d}" if len(dates) else None,
               "end": f"{dates.max():%Y-%m-%d}" if len(dates) else None,
               "sources": used}
-    tmp = record_path.with_name(record_path.name + ".part")
-    tmp.write_text(json.dumps(record, indent=2))
-    tmp.replace(record_path)
+    storage.save(record_path, json.dumps(record, indent=2), "oxs.etl.gold")
 
 # Gold table update
 def update_table(table, fresh, sources):
@@ -497,12 +496,12 @@ def read_daily_bars(instrument_ids, start, end, as_of=None):
         DailyBar rows. Index = row number, Columns = instrument_id, timestamp,
         provider, open, high, low, close, close_raw, close_adj, volume.
     gold_inputs : list of dict
-        Files read: {"key": path relative to data/, "version_id": None}; the
-        version id is filled when the files come from S3.
+        Files read: {"key": path relative to data/, "version_id": S3
+        version, None for a local file}.
     """
 
-    rows, files = read_table("daily_bar", range(start.year, end.year + 1))
-    inputs = [{"key": f.relative_to(DATA_DIR).as_posix(), "version_id": None} for f in files]
+    rows, files, versions = _read_versions("daily_bar", range(start.year, end.year + 1))
+    inputs = [{"key": f.relative_to(DATA_DIR).as_posix(), "version_id": v} for f, v in zip(files, versions)]
     if rows.empty:
         return rows, inputs
 

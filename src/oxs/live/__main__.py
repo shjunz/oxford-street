@@ -9,6 +9,7 @@ import argparse
 import sys
 
 from oxs.live import runner
+from oxs.task import run_read_only, run_task
 
 # %%
 # Command Line
@@ -26,7 +27,8 @@ def main(argv=None):
     Returns
     -------
     code : int
-        Process exit code: 0 on success, 1 on a failed or blocked run.
+        Process exit code: 0 on success, 1 on a failed or blocked run, 2 on
+        an error with S3 storage.
 
     Examples
     --------
@@ -70,22 +72,27 @@ def main(argv=None):
     p.add_argument("strategy")
     p.add_argument("--yes", action="store_true", help="required confirmation")
 
+    argv = sys.argv[1:] if argv is None else argv
     args = parser.parse_args(argv)
+    command = " ".join(["python -m oxs.live", *argv])
 
-    # Run the chosen command
+    # Run the chosen command: rebalance and performance as a task on the strategy's files
+    # (steps Ⅵ, Ⅷ); status, halt and flatten neither wait for a running task nor save files
     if args.command == "rebalance":
-        code = runner.rebalance(args.strategy, submit=args.submit,
-                                asof=runner.parse_date(args.asof), force=args.force)
+        asof = runner.parse_date(args.asof)
+        code = run_task(lambda: runner.rebalance(args.strategy, submit=args.submit, asof=asof, force=args.force),
+                        command, strategy=args.strategy)
     elif args.command == "schedule":
         code = runner.schedule(args.strategy)
     elif args.command == "status":
-        code = runner.status(args.strategy)
+        code = run_read_only(lambda: runner.status(args.strategy), args.strategy)
     elif args.command == "performance":
-        code = runner.performance(args.strategy, start=runner.parse_date(args.start))
+        start = runner.parse_date(args.start)
+        code = run_task(lambda: runner.performance(args.strategy, start=start), command, strategy=args.strategy)
     elif args.command == "halt":
-        code = runner.halt(args.strategy)
+        code = run_read_only(lambda: runner.halt(args.strategy), args.strategy)
     elif args.yes:
-        code = runner.halt(args.strategy, flatten=True)
+        code = run_read_only(lambda: runner.halt(args.strategy, flatten=True), args.strategy)
     else:
         print("flatten closes every position in this strategy's paper account; re-run with --yes")
         code = 1

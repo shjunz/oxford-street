@@ -16,7 +16,7 @@ universe: []
 # 每次调仓先读到运行时刻为止的数据（包括当天到目前为止的日线），再算权重、下单
 # 时间点由 EventBridge Scheduler 触发 --submit 运行；python -m oxs.live schedule {策略名} 打印每个时间点的 cron 表达式
 # 取值范围：days 为 D / W / M 三选一；times 为 HH:MM（加引号）
-# 读取文件：loader.py（校验）、runner.py 和 oxs/execution（判断是否调仓日、属于哪个时间点）、oxs/backtesting（回测按 days 调仓）
+# 读取文件：loader.py（校验）、runner.py 和 oxs/execution（判断是否调仓日、属于哪个时间点）、oxs/simulation（回测按 days 调仓）
 rebalance:
   days:
   times: []
@@ -26,9 +26,9 @@ rebalance:
 # 读取文件：runner.py（决定 data.py 的下载起点）
 lookback_sessions:
 
-# 回测起始日：python -m oxs.backtesting {策略名}（手动运行）从这天回测到最近一个已收盘的交易日
+# 回测起始日：python -m oxs.simulation backtest {策略名}（手动运行）从这天回测到最近一个已收盘的交易日
 # 取值范围：日期 YYYY-MM-DD，早于 split.is_end；删掉这一行则只用最近 lookback_sessions 天回测，区间很短
-# 读取文件：oxs/backtesting/backtest_run.py（回测区间）、loader.py（校验早于 split.is_end）
+# 读取文件：oxs/simulation/backtest_run.py（回测区间）、loader.py（校验早于 split.is_end）
 backtest_start:
 
 # 样本划分：回测报告按这里把回测分成 IS / Embargo / OOS 三段，分别列指标
@@ -36,7 +36,7 @@ backtest_start:
 #   Embargo = is_end 之后的 embargo_sessions 个交易日，不参与评价，隔开 IS 和 OOS
 #   OOS     = Embargo 之后到回测最后一天，只做报告，不能拿来改 params
 # 删掉这个块则只按全区间回测，不分段
-# 读取文件：loader.py（校验）、oxs/backtesting（分段列指标）
+# 读取文件：loader.py（校验）、oxs/simulation（分段列指标）
 split:
   is_end:                 # IS 最后一天；取值范围：日期 YYYY-MM-DD，晚于 backtest_start、早于回测最后一天
   embargo_sessions:       # Embargo 长度（交易日）；取值范围：整数，D ≥ 1 / W ≥ 5 / M ≥ 21

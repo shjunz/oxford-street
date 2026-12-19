@@ -1,5 +1,5 @@
 """
-test_sample_split.py - Unit tests of oxs.backtesting.sample_split.
+test_sample_split.py - Unit tests of oxs.simulation.sample_split.
 """
 
 # %%
@@ -8,7 +8,7 @@ from datetime import date
 
 import pandas as pd
 
-from oxs.backtesting import split_segments
+from oxs.simulation import split_segments
 
 # %%
 # Constants

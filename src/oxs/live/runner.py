@@ -10,7 +10,7 @@ Commands:
                  (latest order status, cancel what is still open), then fills
                  of the submitted orders and live results, as the live report
                  PDF in records/; a paper account is also compared with the
-                 returns saved by the last `python -m oxs.backtesting` run
+                 returns saved by the last `python -m oxs.simulation backtest` run
     halt         cancel all open orders; with flatten=True also close every
                  position (the CLI's `flatten` command)
 
@@ -31,7 +31,7 @@ one --submit run per time):
                         last trade date), as config.yaml paper.order_type:
                         market (fills when sent) or limit (at the strategy's
                         weights.limit_prices); CME takes no moc orders
-No command here runs a backtest: that is oxs.backtesting, started by hand.
+No command here runs a backtest: that is oxs.simulation, started by hand.
 A paper and a real account would run the same steps.
 
 rebalance runs these steps in order; a failure in step 4 or 5 blocks the run
@@ -101,12 +101,12 @@ still be working after this run ends. Schedule `performance` after the close.
 
 import json
 from dataclasses import asdict
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 import pandas as pd
 
-from oxs import risk
+from oxs import risk, storage
 from oxs.execution import (execution_contract_info, execution_limit_prices, execution_pick_slot,
                            execution_plan_orders, execution_rebalance_label, execution_rebalance_sessions,
                            execution_remove_invalid_assets, execution_schedule, execution_session_slots,
@@ -114,7 +114,7 @@ from oxs.execution import (execution_contract_info, execution_limit_prices, exec
                            execution_turnover)
 from oxs.live.backtest_returns import read_backtest_returns
 from oxs.live.brokers import make_broker
-from oxs.live.brokers.base import is_strategy_order, session_hours
+from oxs.live.brokers.base import is_strategy_order, order_id_parts, session_closed, session_hours
 from oxs.live.loader import load_strategy
 from oxs.risk.post_trade.performance_metrics import BARS_PER_YEAR
 
@@ -230,14 +230,13 @@ def _write_record(strategy, record):
     """
 
     folder = strategy.folder / "records"
-    folder.mkdir(exist_ok=True)
     path = folder / f"{_round_key(record)}-rebalance.json"
     shown = path.relative_to(strategy.folder.parents[1])
     if record["mode"] != "submit" and path.exists():
         if json.loads(path.read_text()).get("status") in ("submitted", "partial"):
             print(f"record not written: {shown} is a submitted run")
             return None
-    path.write_text(json.dumps(record, indent=2, default=str))
+    storage.save(path, json.dumps(record, indent=2, default=str), "oxs.live.runner")
     print(f"record: {shown}")
 
     return path
@@ -478,12 +477,59 @@ def _instruments():
 
     return instruments
 
+# Contracts of a position snapshot
+def _snapshot_multipliers(strategy, instruments, positions, session):
+    """
+    Multiplier of every contract a position snapshot lists: the dated
+    contract each universe member trades on the session, with or without a
+    target, and the contracts held.
+
+    Parameters
+    ----------
+    strategy : Strategy
+        The loaded strategy: universe, calendar and paper.roll_days.
+    instruments : pd.DataFrame
+        Output of _instruments.
+    positions : dict of str to int
+        Contracts held per instrument_id.
+    session : date
+        Session, for the roll rule.
+
+    Returns
+    -------
+    multipliers : dict of str to float
+        Multiplier per instrument_id; contracts held that gold does not know
+        are left out.
+    missing : list of str
+        One line per member without a contract to trade.
+
+    Examples
+    --------
+    >>> from datetime import date
+    >>> from types import SimpleNamespace as Strategy
+    >>> instruments = pd.DataFrame({
+    ...     "instrument_id": ["1", "2"], "sec_type": ["FUT", "FUT"], "symbol": ["MES", "MES"],
+    ...     "local_symbol": ["MESZ6", "MESH7"], "exchange": ["CME", "CME"], "multiplier": [5.0, 5.0],
+    ...     "min_tick": [0.25, 0.25], "last_trade_date": [date(2026, 12, 18), date(2027, 3, 19)]})
+    >>> demo = Strategy(config={"universe": ["CONTFUT:MES:CME"]}, calendar="CMES", paper={"roll_days": 5})
+    >>> _snapshot_multipliers(demo, instruments, {"1": 3}, date(2026, 12, 14))
+    ({'2': 5.0, '1': 5.0}, [])
+    """
+
+    contracts, missing = execution_trade_contracts(strategy.config["universe"], instruments, session,
+                                                   strategy.calendar, strategy.paper["roll_days"])
+    held = execution_contract_info(instruments, list(positions))
+    multipliers = {c["instrument_id"]: c["multiplier"] for c in [*contracts.values(), *held.values()]}
+
+    return multipliers, missing
+
 # Step 4: contracts and account snapshot after the previous round is reconciled
 def _account_snapshot(strategy, broker, weights, exec_session):
     """
     Pick each target member's dated contract, then read the account,
     positions, trading permissions and latest prices of those contracts and
-    of the ones held.
+    of the ones held. Prices also cover the members without a target, for
+    the position snapshot.
 
     Parameters
     ----------
@@ -501,12 +547,15 @@ def _account_snapshot(strategy, broker, weights, exec_session):
     snapshot : dict
         account : AccountState
         positions : dict of str to int, contracts per instrument_id
+        taken_at : datetime, when the positions were read (UTC)
+        multipliers : dict of str to float, contracts of the position snapshot
         contracts : dict of str to dict, member -> trade contract
         held : dict of str to dict, instrument_id -> info of the contracts held
         assets : dict of str to AssetInfo, per member (its trade contract)
         prices : dict of str to float, per instrument_id
         failures : list of str, members without a contract to trade
-        notes : list of str, contracts held that gold does not know
+        notes : list of str, contracts held that gold does not know and
+            members without a target or a contract to trade
 
     Examples
     --------
@@ -529,14 +578,18 @@ def _account_snapshot(strategy, broker, weights, exec_session):
                                                     strategy.calendar, strategy.paper["roll_days"])
     account = broker.account()
     positions = broker.positions()
+    taken_at = datetime.now(timezone.utc)
     held = execution_contract_info(instruments, list(positions))
+    multipliers, missing = _snapshot_multipliers(strategy, instruments, positions, exec_session)
     notes = [f"conId {cid}: held but not in the gold instrument table" for cid in positions if cid not in held]
+    notes += [m for m in missing if m not in failures]
 
     ids = sorted({c["instrument_id"] for c in contracts.values()} | set(positions))
     assets = broker.assets(ids)
     snapshot = {"account": account, "positions": positions, "contracts": contracts, "held": held,
                 "assets": {m: assets[c["instrument_id"]] for m, c in contracts.items()},
-                "prices": broker.latest_prices(ids), "failures": failures, "notes": notes}
+                "prices": broker.latest_prices(sorted({*ids, *multipliers})), "failures": failures, "notes": notes,
+                "taken_at": taken_at, "multipliers": multipliers}
 
     return snapshot
 
@@ -745,6 +798,11 @@ def rebalance(name, submit=False, asof=None, force=False):
                                + ", ".join(previous["open"]))
     if not failures:
         snapshot = _account_snapshot(s, broker, weights, exec_session)
+        # ⑰ Position snapshot before the orders; a dry run writes none
+        if submit:
+            left_out = broker.record_positions(snapshot["taken_at"], exec_session, slot, snapshot["positions"],
+                                               snapshot["multipliers"], snapshot["prices"])
+            record["notes"] += [f"conId {i}: not in the position snapshot, no price or multiplier" for i in left_out]
         record["notes"] += snapshot["notes"]
         failures += snapshot["failures"]
         failures += risk.risk_account(snapshot["account"], float(s.paper["capital"]))
@@ -920,12 +978,49 @@ def _first_exec(strategy):
 
     return day
 
+# ㉕.4 Position snapshot after the close
+def _record_close_positions(strategy, broker, now):
+    """
+    Add today's positions at today's closing prices to the position
+    snapshots. Does nothing on a day without a session or before its close.
+
+    Parameters
+    ----------
+    strategy : Strategy
+        The loaded strategy.
+    broker : Broker
+        The strategy's broker.
+    now : datetime
+        Broker clock, New York time.
+
+    Returns
+    -------
+    None
+    """
+
+    if not session_closed(now, strategy.calendar):
+        return
+    today = now.date()
+
+    positions = broker.positions()
+    taken_at = datetime.now(timezone.utc)
+    multipliers, missing = _snapshot_multipliers(strategy, _instruments(), positions, today)
+
+    # A few days of bars: a one-day request can return the next session's bar only
+    closes = broker.daily_closes(sorted({*multipliers, *positions}), today - timedelta(days=5), today)
+    day = pd.Timestamp(today)
+    prices = closes.loc[day].dropna().to_dict() if day in closes.index else {}
+    left_out = broker.record_positions(taken_at, today, None, positions, multipliers, prices)
+    for line in [*missing, *(f"conId {i}: no close or multiplier for {today}" for i in left_out)]:
+        print(f"{strategy.name}: WARNING not in the position snapshot: {line}")
+
 # Performance
 def performance(name, start=None):
     """
-    Live results since the first submitted rebalance: print a summary and
+    Live results since the first submitted rebalance, from the strategy's
+    own fills and positions (not the account equity): print a summary and
     write records/{last_session}-live-trading.pdf. A paper account is also
-    compared with the returns the last `python -m oxs.backtesting` run saved,
+    compared with the returns the last `python -m oxs.simulation backtest` run saved,
     on the sessions both have; no backtest is run here.
 
     Parameters
@@ -947,6 +1042,7 @@ def performance(name, start=None):
 
     >>> performance("strategy_example")  # doctest: +SKIP
     strategy_example: live 0.41% over 2 sessions
+    P&L 1,230 USD = positions 1,100 + trades 137 - commissions 7.44
     against the backtest over 2 sessions: live 0.41%, backtest 0.38%, equal-weight 0.12%; tracking error 0.52%
     orders 2, not fully filled 0, slippage 0.6 bps (3 USD)
     report: strategy/strategy_example/records/2024-12-31-live-trading.pdf
@@ -963,7 +1059,7 @@ def performance(name, start=None):
     now = clock.timestamp.astimezone(NY)
     capital = float(s.paper["capital"])
 
-    # Previous round (㉖.1-㉖.3): latest status of this strategy's orders, cancel the ones still
+    # Previous round (㉕.1-㉕.3): latest status of this strategy's orders, cancel the ones still
     # open; while the market is open, today's orders are left alone
     after = now.date() if clock.is_open else now.date() + timedelta(days=1)
     previous = risk.risk_previous_round(broker, name, after, clock.timestamp - timedelta(days=PREVIOUS_ROUND_DAYS),
@@ -971,21 +1067,27 @@ def performance(name, start=None):
     if previous["cancelled"]:
         print(f"{name}: cancelled previous-round orders: " + ", ".join(previous["cancelled"]))
 
-    # Live period: first trade to the last completed session
+    # ㉕.4 Before the early returns below, so the first days are recorded too
+    _record_close_positions(s, broker, now)
+
+    # Live period: first trade to the last completed session. The P&L needs every order since the
+    # strategy's first one, also with a later --start, to know the positions it already held
     first = start or _first_exec(s)
     if first is None:
         print(f"{name}: no submitted rebalance in records/; pass --start YYYY-MM-DD")
         return 1
-    sessions = broker.sessions(first - timedelta(days=10), now.date())
-    done_today = (now.date() in sessions and not clock.is_open
-                  and clock.next_open.astimezone(NY).date() > now.date())
-    last = now.date() if done_today else max(d for d in sessions if d < now.date())
+    orders = broker.orders_with_prefix(f"{name}-", datetime(2000, 1, 1, tzinfo=NY))
+    orders = [o for o in orders if is_strategy_order(o.client_order_id, name)]
+    begin = min([parse_date(order_id_parts(o.client_order_id)[0]) for o in orders] + [first])
+    sessions = broker.sessions(begin - timedelta(days=10), now.date())
+    last = now.date() if session_closed(now, s.calendar) else max(d for d in sessions if d < now.date())
 
-    # Live daily returns = change in account equity / paper.capital, from the
-    # session after the first trade (the first one holding positions all day)
-    equity = broker.equity_history(first)
-    live = (equity.diff() / capital).dropna()
-    live = live[(live.index > pd.Timestamp(first)) & (live.index <= pd.Timestamp(last))]
+    # Live daily returns = the strategy's own P&L in USD, after commissions / paper.capital
+    closes = broker.daily_closes(sorted({o.instrument_id for o in orders if o.instrument_id}), begin, last)
+    fills = [f for f in broker.fills_with_prefix(f"{name}-") if is_strategy_order(f["client_order_id"], name)]
+    pnl = risk.risk_strategy_pnl(orders, fills, closes, [d for d in sessions if begin <= d <= last])
+    pnl = pnl[pnl.index >= pd.Timestamp(first)]
+    live = pnl["pnl"] / capital if any(o.filled_qty for o in orders) else pnl["pnl"].iloc[0:0]
 
     if len(live) < 2:
         print(f"{name}: fewer than 2 sessions of live returns since {first}; nothing to report")
@@ -999,22 +1101,23 @@ def performance(name, start=None):
     both = cmp.dropna()
 
     # Post-trade: fills against the close
-    orders = broker.orders_with_prefix(f"{name}-", datetime.combine(first, datetime.min.time(), tzinfo=NY)
-                                       - timedelta(days=3))
-    orders = [o for o in orders if is_strategy_order(o.client_order_id, name)]
-    closes = broker.daily_closes(sorted({o.instrument_id for o in orders if o.instrument_id}), first, last)
-    ex = risk.risk_fills(orders, closes, name)
+    ex = risk.risk_fills([o for o in orders if parse_date(order_id_parts(o.client_order_id)[0]) >= first],
+                         closes, name)
     summary = risk.risk_fill_summary(ex)
 
     # Terminal summary
     acct = broker.account()
+    total = pnl.sum()
     info = [
-        f"Live since: close of {first}    Through: {cmp.index[-1].date()}    Sessions: {len(cmp)}",
+        f"Live since: {first}    Through: {cmp.index[-1].date()}    Sessions: {len(cmp)}",
         f"Account {s.paper['account']}    Equity {acct.equity:,.0f} USD    Capital {capital:,.0f} USD"
         f"    Rebalance {execution_rebalance_label(s.config['rebalance'], s.timezone)}",
         f"Run at: {now.isoformat()[:19]}",
+        f"P&L {total['pnl']:,.0f} USD = positions {total['position_pnl']:,.0f} + trades {total['trade_pnl']:,.0f}"
+        f" - commissions {total['commission']:,.2f}",
     ]
     print(f"{name}: live {(1 + live).prod() - 1:.2%} over {len(live)} sessions")
+    print(info[-1])
     if len(both) >= 2:
         cum = (1 + both).prod() - 1
         gap = both["live"] - both["backtest"]
@@ -1022,12 +1125,17 @@ def performance(name, start=None):
         print(f"against the backtest over {len(both)} sessions: live {cum['live']:.2%}, backtest {cum['backtest']:.2%},"
               f" equal-weight {cum['benchmark']:.2%}; tracking error {gap.std() * BARS_PER_YEAR ** 0.5:.2%}")
         if both.index[-1] < cmp.index[-1]:
-            print(f"the last backtest ends {both.index[-1].date()}; run python -m oxs.backtesting {name} to extend it")
+            print(f"the last backtest ends {both.index[-1].date()}; run python -m oxs.simulation backtest {name} to extend it")
     else:
         info.append("No backtest comparison")
         print("no backtest returns for these sessions: fills and live returns only")
     print(f"orders {summary['orders']}, not fully filled {summary['not_filled']}, "
           f"slippage {summary['slippage_bps']:.1f} bps ({summary['slippage_usd']:,.0f} USD)")
+
+    # What makes the P&L incomplete: in full here, shortened in the PDF
+    for gap in risk.risk_pnl_gaps(orders, fills, closes, broker.positions()):
+        print(f"{name}: WARNING {gap}")
+        info.append("WARNING " + (gap if len(gap) <= 90 else gap[:87] + "..."))
 
     # PDF
     folder = s.folder / "records"

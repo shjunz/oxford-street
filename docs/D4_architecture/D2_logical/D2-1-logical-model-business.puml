@@ -94,6 +94,33 @@ package "STR 策略与调仓" $C_STR {
     --
     * weight : float
   }
+  entity "SimPnl 仿真盈亏" as SimPnl {
+    * strategy : string <<PK,FK>>
+    * session : date <<PK>>（事件时间）
+    --
+    同 StrategyPnl 的字段：
+    * position_pnl / trade_pnl : number（USD）
+    * commission : number（USD，假设的）
+    * pnl : number（USD）
+    * return : float（pnl / capital）
+    只有仿真有：
+    * commission_per_contract / slippage_ticks : number
+    * data_as_of : datetime（读 gold 的时点）
+    * git_sha : string（代码版本）
+    * run_at : datetime
+  }
+  entity "SimPosition 仿真持仓" as SimPosition {
+    * strategy : string <<PK,FK>>
+    * taken_at : datetime <<PK>>（收盘时刻）
+    * instrument_id : string <<PK,FK>>（连续合约）
+    --
+    同 PositionSnapshot 的字段：
+    * session : date
+    slot : 总是空（收盘后）
+    * qty : number（不取整）
+    * price / multiplier : number
+    * market_value : number（USD）
+  }
 }
 
 package "EXE 执行与账户" $C_EXE {
@@ -128,6 +155,36 @@ package "EXE 执行与账户" $C_EXE {
     * equity : number（USD）
     * source : NetLiquidation | PreviousDayEquityWithLoanValue
   }
+  entity "PositionSnapshot 持仓快照" as PositionSnapshot {
+    * strategy : string <<PK,FK>>
+    * taken_at : datetime <<PK>>（事件时间）
+    * instrument_id : string <<PK,FK>>
+    --
+    * session : date
+    slot : HH:MM（空 = 收盘后）
+    * qty : number（负 = 空头，0 = 没有持仓）
+    * price / multiplier : number
+    * market_value : number（USD）
+  }
+  entity "StrategyPnl 策略每日盈亏" as StrategyPnl {
+    * strategy : string <<PK,FK>>
+    * session : date <<PK>>（事件时间）
+    --
+    * position_pnl / trade_pnl : number（USD）
+    * commission : number（USD）
+    * pnl : number（USD）
+    * return : float（pnl / capital）
+  }
+  entity "PerformanceAttribution 收益归因" as PerformanceAttribution {
+    * strategy : string <<PK,FK>>
+    * session : date <<PK,FK>>
+    --
+    * live_return / sim_return / diff : float
+    * fill_price / commission / unfilled : float
+    * rounding / roll_basis / residual : float
+    rolling_diff : float
+    within_threshold : bool
+  }
 }
 
 Instrument ||--|{ InstrumentIdentifier : 代码历史
@@ -141,6 +198,14 @@ Run ||--o{ Order : 发出的订单
 Instrument ||--o{ Order
 Order ||--o{ Fill : 一笔订单多笔成交
 Strategy ||--o{ EquitySnapshot : 每个交易日的净值
+Strategy ||--o{ SimPnl : 每个交易日一行
+SimPnl ||--|{ SimPosition : 同一天的仿真持仓
+Instrument ||--o{ SimPosition
+Strategy ||--o{ PositionSnapshot : 下单前、收盘后
+Instrument ||--o{ PositionSnapshot
+Strategy ||--o{ StrategyPnl : 每个交易日一行
+StrategyPnl ||--o| PerformanceAttribution : 同一天的实盘收益
+SimPnl ||--o| PerformanceAttribution : 同一天的仿真收益
 
 InstrumentIdentifier -[hidden]-> DailyBar
 DailyBar -[hidden]-> Strategy
@@ -151,7 +216,9 @@ legend top left
   按时点 t 取数：known_from ≤ t 且（known_to 为空 或 t < known_to）
   <b>instrument_id</b> = IBKR conId，所有事实都用它，不用合约代码（期货合约代码约十年重复一次）
   <b>读完应知道</b>：每个实体的主键；Instrument 是所有事实的外键；
-  DailyBar 和 EquitySnapshot 带 known_from，回测可以按时点取数，不会用到事后修订的值
+  DailyBar 和 EquitySnapshot 带 known_from，回测可以按时点取数，不会用到事后修订的值；
+  SimPnl、SimPosition 写下后不改，所以能看到当天的代码和数据算出来是多少；
+  它们和实盘的 StrategyPnl、PositionSnapshot 同一套字段，可以直接相减
 endlegend
 
 @enduml

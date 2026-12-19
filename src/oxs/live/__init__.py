@@ -13,7 +13,7 @@ Usage (from the repo root):
 
 Reading order:
     __main__.py  command line
-    loader.py    read and check the strategy folder (same file in oxs/backtesting)
+    loader.py    read and check the strategy folder (same file in oxs/simulation)
     backtest_returns.py  read the returns saved by the last backtest
     runner.py    one run, step by step: rebalance, status, performance, halt
     brokers/     broker adapters: base.py (records + interface), ibkr.py

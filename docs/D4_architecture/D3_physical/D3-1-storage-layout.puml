@@ -15,12 +15,12 @@ skinparam packageStyle rectangle
 skinparam linetype ortho
 
 title
-<size:22><b>D3.1 存储布局：每个实体存在 s3://{OXS_S3_BUCKET}/ 的哪个文件</b></size>
+<size:22><b>D3.1 存储布局：每个实体存在 s3://oxs-s3-bucket-1213/ 的哪个文件</b></size>
 <b>级别</b> D3 物理　<b>视角</b> 存储布局
 <b>范围</b> 一个 S3 桶里的全部对象；本机的供应商代码目录 src/oxs/etl/provider/{provider}/ 是 providers/ 的镜像
 <b>问题</b> 每个实体存在哪个文件，什么格式、怎么分区和排序、由哪一步写？
 <b>上级</b> D2.1 / D2.2 的实体；颜色 = D1 的域
-<b>C4</b> 对应 C2-containers 的 Store "共享数据"（providers/、gold/；feature/ 不画在 C4 上）和 C2-deployment-ibkr 的 Amazon S3
+<b>C4</b> 对应 C2-containers 的 Store "共享数据"（providers/、gold/、feature/）、"策略数据"（strategy/{name}/）和 C2-deployment-ibkr 的 Amazon S3
 end title
 
 skinparam rectangle<<ref>> {
@@ -72,16 +72,21 @@ package "存在 strategy/ 的实体" as LS {
   rectangle "STR · UniverseMembership" as e_UniverseMembership <<str>>
   rectangle "STR · Run" as e_Run <<str>>
   rectangle "STR · TargetWeight" as e_TargetWeight <<str>>
+  rectangle "STR · SimPnl" as e_SimPnl <<str>>
+  rectangle "STR · SimPosition" as e_SimPosition <<str>>
   rectangle "EXE · Order" as e_Order <<exe>>
   rectangle "EXE · Fill" as e_Fill <<exe>>
   rectangle "EXE · EquitySnapshot" as e_EquitySnapshot <<exe>>
+  rectangle "EXE · PositionSnapshot" as e_PositionSnapshot <<exe>>
+  rectangle "EXE · StrategyPnl" as e_StrategyPnl <<exe>>
+  rectangle "EXE · PerformanceAttribution" as e_PerformanceAttribution <<exe>>
   rectangle "CAT · Report" as e_Report <<cat>>
   rectangle "CAT · AuditLog" as e_AuditLog_s <<cat>>
   rectangle "CAT · ObjectEntry" as e_ObjectEntry_s <<cat>>
 }
 
 ' ---------------- 右：S3 文件 ----------------
-package "s3://{OXS_S3_BUCKET}/　版本控制开启，SSE-S3 加密，禁止公开访问" as S3 $C_PIPE {
+package "s3://oxs-s3-bucket-1213/　版本控制开启，SSE-S3 加密，禁止公开访问" as S3 $C_PIPE {
   package "providers/{provider}/　所有策略共享" as P {
     rectangle "metadata/provider.yaml" as f_provider_yaml <<cat>>
     rectangle "metadata/datasets.csv" as f_datasets <<cat>>
@@ -104,10 +109,15 @@ package "s3://{OXS_S3_BUCKET}/　版本控制开启，SSE-S3 加密，禁止公�
   }
   package "strategy/{name}/　每个策略一份" as S {
     rectangle "config.yaml" as f_config <<str>>
-    rectangle "records/{exec_session}-rebalance.json" as f_rebalance <<str>>
+    rectangle "records/{exec_session}T{HHMM}-rebalance.json" as f_rebalance <<str>>
+    rectangle "records/sim-pnl.csv" as f_sim_pnl <<str>>
+    rectangle "records/sim-positions.csv" as f_sim_positions <<str>>
     rectangle "records/ibkr-orders.json" as f_orders <<exe>>
     rectangle "records/ibkr-fills.json" as f_fills <<exe>>
     rectangle "records/ibkr-equity.csv" as f_equity <<exe>>
+    rectangle "records/ibkr-positions.csv" as f_positions <<exe>>
+    rectangle "records/strategy-pnl.csv" as f_pnl <<exe>>
+    rectangle "records/performance-attribution.csv" as f_attribution <<exe>>
     rectangle "records/{last_session}-backtest_IS-{起止}_OOS-{起止}.pdf" as f_backtest_pdf <<cat>>
     rectangle "records/backtest-returns.csv" as f_backtest_csv <<cat>>
     rectangle "records/{last_session}-live-trading.pdf" as f_live_pdf <<cat>>
@@ -138,9 +148,14 @@ e_Strategy --> f_config
 e_UniverseMembership --> f_config
 e_Run --> f_rebalance
 e_TargetWeight --> f_rebalance
+e_SimPnl --> f_sim_pnl
+e_SimPosition --> f_sim_positions
 e_Order --> f_orders
 e_Fill --> f_fills
 e_EquitySnapshot --> f_equity
+e_PositionSnapshot --> f_positions
+e_StrategyPnl --> f_pnl
+e_PerformanceAttribution --> f_attribution
 e_Report --> f_backtest_pdf
 e_Report --> f_backtest_csv
 e_Report --> f_live_pdf
@@ -159,11 +174,16 @@ legend bottom
   | CleanRecord | JSON | 同旁边的 gold 文件 | — | Ⅱ、Ⅳ | — | 和 gold 文件一起写 |
   | FeatureValue + FeatureRecord | Parquet + JSON | 特征集 / 定义版本 / 年（timestamp） | instrument_id, timestamp | Ⅴ | ⑫ | gold 有变化的年份重算；改定义写新版本 v{n} |
   | Strategy、UniverseMembership | YAML（config.yaml） | 策略 | — | 人工 | ⑦、Ⅶ | 人工改，git 为准，S3 留副本；universe 每个成员加 valid_from / valid_to |
-  | Run + TargetWeight | JSON | 策略 | — | ㉔ | ㉕ | 一次调仓一个文件；带 data_as_of、gold_inputs |
-  | Order | JSON | 策略 | — | ⑯.3、㉓、㉖.3 | ㉒、㉗.1 | 写完立刻上传 |
-  | Fill | JSON | 策略 | — | ⑯.3、㉖.3 | ㉗.1 | 写完立刻上传 |
-  | EquitySnapshot | CSV | 策略 | — | ㉖.4 | ㉗.2 | 写完立刻上传；加 known_from 列留版本 |
-  | Report | PDF；每日回测收益是 CSV | 策略 | — | ⑮、㉘ | 每日回测收益：㉗.2；PDF：未定义 | PDF 一次运行一个文件；backtest-returns.csv 每次回测覆盖 |
+  | Run + TargetWeight | JSON | 策略 | — | ㉔ | ㉖.1 | 一次调仓一个文件；带 data_as_of、gold_inputs |
+  | SimPnl | CSV | 策略 | session | ⑮（daily_sim） | ㉖.3 | 每个交易日追加一行，已有就不写；前面的列和 StrategyPnl 相同，后面加 data_as_of、git_sha 等 |
+  | SimPosition | CSV | 策略 | taken_at, instrument_id | ⑮（daily_sim） | ㉖.3 | 和 SimPnl 一起追加；列和 PositionSnapshot 相同 |
+  | Order | JSON | 策略 | — | ⑯.3、㉓、㉕.3 | ㉒、㉖.2、㉖.4 | 写完立刻上传 |
+  | Fill | JSON | 策略 | — | ⑯.3、㉕.3 | ㉖.2、㉖.4 | 写完立刻上传 |
+  | EquitySnapshot | CSV | 策略 | — | ㉕.4 | 人工对账 | 写完立刻上传；加 known_from 列留版本 |
+  | PositionSnapshot | CSV | 策略 | taken_at, instrument_id | ⑰、㉕.4 | ㉖.4 | 只增不改；写完立刻上传 |
+  | StrategyPnl | CSV | 策略 | session | ㉖.2 | ㉖.4、㉗ | 每次 performance 重算并覆盖 |
+  | PerformanceAttribution | CSV | 策略 | session | ㉖.4 | ㉗ | 每次 performance 重算并覆盖 |
+  | Report | PDF；每日回测收益是 CSV | 策略 | — | ⑮、㉗ | 未定义 | PDF 一次运行一个文件；backtest-returns.csv 每次回测覆盖 |
   | AuditLog + ObjectEntry | JSON | 供应商 / 策略 | — | Ⅷ | Ⅵ | 每个任务一个文件 |
   **两把锁**：gold/_meta/lock 是公有 gold 的写锁，Ⅱ、Ⅳ 写之前条件写（If-None-Match），拿不到就等待重试，锁里写持有者和过期时间，过期的锁可以接管，写完删除；
   strategy/{name}/_meta/lock 是任务锁，任务开始条件写，已存在就退出，任务结束删除。strategy/{name}/ 的 S3 key = 仓库里的相对路径，Ⅵ 任务开始取回、Ⅷ 任务结束保存。

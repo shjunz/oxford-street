@@ -229,5 +229,11 @@ __marimo__/
 # local leftovers in strategy/{name}/data/ are never committed
 strategy/*/data/
 
+# Local records replaced by the S3 version when a task starts (oxs.task)
+strategy/*/records/*.bak
+
+# AWS CDK output
+/infra/cdk.out/
+
 # macOS Finder metadata, anywhere in the repo
 .DS_Store

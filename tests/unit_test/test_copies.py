@@ -1,5 +1,5 @@
 """
-test_copies.py - The files kept twice, so that oxs.live and oxs.backtesting
+test_copies.py - The files kept twice, so that oxs.live and oxs.simulation
 never import each other, and the backtest returns file they exchange.
 """
 
@@ -8,17 +8,17 @@ never import each other, and the backtest returns file they exchange.
 import pandas as pd
 import pytest
 
-from oxs.backtesting.backtest_returns import write_backtest_returns
 from oxs.live.backtest_returns import read_backtest_returns
+from oxs.simulation.backtest_returns import write_backtest_returns
 from tests.schema_check import ROOT
 
 # %%
 # Copies
 
 @pytest.mark.parametrize("first, second", [
-    ("live/loader.py", "backtesting/loader.py"),
-    ("backtesting/performance_metrics.py", "risk/post_trade/performance_metrics.py"),
-    ("backtesting/report_table.py", "risk/post_trade/report_table.py")])
+    ("live/loader.py", "simulation/loader.py"),
+    ("simulation/performance_metrics.py", "risk/post_trade/performance_metrics.py"),
+    ("simulation/report_table.py", "risk/post_trade/report_table.py")])
 def test_copies_are_identical(first, second):
     """
     A change to one copy must be made in the other.

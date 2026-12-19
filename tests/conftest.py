@@ -16,6 +16,20 @@ from datetime import datetime
 import pytest
 
 # %%
+# Storage Backend
+
+# Local files in every test, whatever the environment says
+@pytest.fixture(autouse=True)
+def local_storage(monkeypatch):
+    """
+    Turn the S3 backend off, so no test reaches a real bucket.
+    """
+
+    from oxs import storage
+
+    monkeypatch.setattr(storage, "BUCKET", None)
+
+# %%
 # Data Folder
 
 # Temporary data folder in place of <repo>/data
@@ -46,6 +60,40 @@ def data_dir(tmp_path, monkeypatch):
             monkeypatch.setattr(module, name, value)
 
     return root
+
+# %%
+# S3 Bucket
+
+# In-memory S3 as the storage backend
+@pytest.fixture
+def s3(data_dir, monkeypatch):
+    """
+    Turn the S3 backend on with an empty versioned bucket that only exists in
+    memory (moto), and the temporary folders of data_dir.
+
+    Returns
+    -------
+    store : storage.S3Store
+        Store of the bucket.
+    """
+
+    pytest.importorskip("moto")
+    from moto import mock_aws
+
+    from oxs import storage
+
+    monkeypatch.setenv("AWS_DEFAULT_REGION", "us-east-1")
+    monkeypatch.setenv("OXS_GIT_SHA", "3eaab8d")
+    with mock_aws():
+        import boto3
+
+        client = boto3.client("s3")
+        client.create_bucket(Bucket="oxs-test")
+        client.put_bucket_versioning(Bucket="oxs-test", VersioningConfiguration={"Status": "Enabled"})
+        monkeypatch.setattr(storage, "BUCKET", "oxs-test")
+        storage._store.cache_clear()
+        yield storage.s3_store()
+        storage._store.cache_clear()
 
 # %%
 # Download Clock

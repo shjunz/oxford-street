@@ -31,8 +31,8 @@ DIAGRAMS = {
                            "oxs.risk.post_trade", "C3-risk-post-trade"),
     "C4-execution": ("订单生成与提交", "/src/oxs/execution", "src/oxs/execution", "oxs.execution",
                      "C3-execution"),
-    "C4-backtesting": ("回测", "/src/oxs/backtesting", "src/oxs/backtesting", "oxs.backtesting",
-                       "C3-backtesting"),
+    "C4-simulation": ("仿真交易", "/src/oxs/simulation", "src/oxs/simulation", "oxs.simulation",
+                       "C3-simulation"),
     "C4-etl": ("数据ETL", "/src/oxs/etl", "src/oxs/etl", "oxs.etl", "C3-etl"),
     "C4-strategy": ("策略包", "/strategy/{name}（示例：strategy_example）", "strategy/strategy_example",
                     "", "C3-strategy"),
@@ -56,7 +56,7 @@ COMPONENT_FILES = {
         "整股订单检查": ["order_limits.py", "margin_limits.py"],
     },
     "C4-risk-post-trade": {
-        "成交核对": ["fills.py"],
+        "成交核对": ["fills.py", "strategy_pnl.py"],
         "表现评估报告": ["live_report.py", "performance_metrics.py", "report_table.py"],
     },
     "C4-execution": {
@@ -64,10 +64,10 @@ COMPONENT_FILES = {
         "订单生成": ["tradable_assets.py", "futures_contracts.py", "order_plan.py"],
         "订单提交": ["order_submit.py"],
     },
-    "C4-backtesting": {
-        "回测运行流程": ["__main__.py", "__init__.py", "backtest_run.py", "loader.py", "backtest_returns.py"],
-        "回测引擎": ["backtest_engine.py"],
-        "回测报告": ["backtest_report.py", "performance_metrics.py", "report_table.py", "sample_split.py"],
+    "C4-simulation": {
+        "Backtest 运行流程": ["__main__.py", "__init__.py", "backtest_run.py", "loader.py", "backtest_returns.py"],
+        "仿真引擎": ["simulation_engine.py"],
+        "仿真报告": ["simulation_report.py", "performance_metrics.py", "report_table.py", "sample_split.py"],
     },
     "C4-etl": {
         "原始数据下载": ["provider/ibkr/extract.py"],

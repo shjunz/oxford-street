@@ -1,5 +1,5 @@
 """
-test_performance_metrics.py - Unit tests of oxs.backtesting.performance_metrics.
+test_performance_metrics.py - Unit tests of oxs.simulation.performance_metrics.
 """
 
 # %%
@@ -10,7 +10,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from oxs.backtesting.performance_metrics import BARS_PER_YEAR, metrics
+from oxs.simulation.performance_metrics import BARS_PER_YEAR, metrics
 
 # %%
 # Metrics

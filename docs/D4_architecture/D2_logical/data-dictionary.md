@@ -28,10 +28,15 @@
 | [Run 调仓请求记录](#run) | 策略 × 执行日 × 调仓时间点 | `exec_session` + `slot` = 事件时间；`data_as_of` = 读 gold 的时点 |
 | [OrderIntent / Submission](#orderintent) | 一个 client_order_id | 随 Run |
 | [TargetWeight 目标权重](#targetweight) | 策略 × 执行日 × 调仓时间点 × 品种 | `exec_session` + `slot` = 事件时间 |
+| [SimPnl 仿真盈亏](#simpnl) | 策略 × 交易日 | `session` = 事件时间；`data_as_of` = 读 gold 的时点；只增不改 |
+| [SimPosition 仿真持仓](#simposition) | 策略 × 交易日 × 品种 | `taken_at` = 事件时间；只增不改 |
 | **EXE 执行与账户（D2.1）** | | |
 | [Order 订单](#order) | 策略 × client_order_id | `submitted_at` = 事件时间；`updated_at` = 最后同步；状态覆盖 |
 | [Fill 成交](#fill) | 券商 × 成交编号 | `filled_at` = 事件时间；只增不改 |
 | [EquitySnapshot 账户净值](#equitysnapshot) | 策略 × 交易日 × 版本 | `session` = 事件时间；`known_from` / `known_to` |
+| [PositionSnapshot 持仓快照](#positionsnapshot) | 策略 × 记录时刻 × 合约 | `taken_at` = 事件时间；只增不改 |
+| [StrategyPnl 策略每日盈亏](#strategypnl) | 策略 × 交易日 | `session` = 事件时间；每次重算，覆盖 |
+| [PerformanceAttribution 收益归因](#performanceattribution) | 策略 × 交易日 | `session` = 事件时间；每次重算，覆盖 |
 | **CAT 数据目录与运行元数据（D2.2）** | | |
 | [Provider 数据供应商](#provider) | 一个供应商 | 无；变更看 git 历史 |
 | [ProviderDataset 数据表](#providerdataset) | 供应商 × 表 | 无；变更看 git 历史 |
@@ -131,7 +136,7 @@
 | universe | | list | ✓ | 品种池；每个成员带 `valid_from` / `valid_to`（[UniverseMembership](#universemembership)），YAML 写法：未定义 | |
 | rebalance | | object | ✓ | 调仓时间：`days`（`D` \| `W` \| `M`，哪些交易日调仓）、`times`（当天的时间点 `HH:MM` 列表）或 `every_minutes` + `start` / `end`、`timezone`（默认交易所日历的时区）、`window_minutes`（默认 10）；每个时间点是一次调仓 | `{days: M, times: ["14:45"]}` |
 | lookback_sessions | | int | ✓ | 每次往前取多少个交易日 | `300` |
-| backtest_start | | date | | 手动回测（`python -m oxs.backtesting`）的起点；不填则取最近 `lookback_sessions` 个交易日 | `2018-01-01` |
+| backtest_start | | date | | 手动回测（`python -m oxs.simulation backtest`）的起点；不填则取最近 `lookback_sessions` 个交易日 | `2018-01-01` |
 | split | | object | | `is_end`（date）、`embargo_sessions`（int） | |
 | params | | object | | 策略自己的参数，`weights.py` 读 | |
 | data.download | | bool | | 调仓前是否先补下载品种池缺的数据（默认 true）；`data.fetch` 返回 DailyBar 的 open、high、low、close | `true` |
@@ -212,12 +217,63 @@ D2.1 里单独画框，文件里内嵌在 [Run](#run) 的 `targets` 里，以 in
 | instrument_id | PK, FK→Instrument | string | ✓ | 品种池成员，连续合约 `CONTFUT:{symbol}:{exchange}` |
 | weight | | float | ✓ | |
 
+<a id="simpnl"></a>
+## SimPnl 仿真盈亏
+
+`records/sim-pnl.csv`，从策略上线日（第一次 submitted / partial 的调仓）起每个交易日一行，升序。任务 `daily_sim_{strategy}` 在每个交易日的公有 gold 更新后，用当天的代码和数据跑一遍现有的回测（⑭），只追加当天这一行（⑮）。
+
+**和实盘同一套列**：前七列和 [StrategyPnl](#strategypnl) 的列名、顺序、单位、正负号完全相同，按 `session` 对上就能直接相减。后五列只有仿真有，记这一行是怎么算出来的。
+
+**和 `backtest-returns.csv` 的区别**：`backtest-returns.csv` 每次回测都把全部历史重算并覆盖，改了代码或数据被修订后，过去的收益也跟着变；SimPnl 写下后不改，记的是当天就能算出来的结果。
+
+| 字段 | 键 | 类型 | 必填 | 说明 | 示例 |
+|---|---|---|---|---|---|
+| strategy | PK, FK→Strategy | string | ✓ | 不在文件里，从路径解析 | `strategy_example` |
+| session | PK | date | ✓ | 仿真的交易日，事件时间 | `2026-12-14` |
+| position_pnl | | number | ✓ | 隔夜仿真持仓的盈亏，USD | `361.0` |
+| trade_pnl | | number | ✓ | 当天仿真成交的盈亏 = 成交手数 ×（收盘价 − 仿真成交价）× 合约乘数，已含假设的滑点，USD | `-12.0` |
+| commission | | number | ✓ | 假设的手续费，USD，正数 = 付出 | `0` |
+| pnl | | number | ✓ | position_pnl + trade_pnl − commission，USD | `349.0` |
+| return | | float | ✓ | pnl / `paper.capital` | `0.0035` |
+| commission_per_contract | | number ≥ 0 | ✓ | 假设的每手手续费，USD；取值未定义，定下来之前写 0 | `0` |
+| slippage_ticks | | number ≥ 0 | ✓ | 假设的滑点，几个最小价格变动；取值未定义，定下来之前写 0 | `0` |
+| data_as_of | | datetime | ✓ | 读 gold 的截止时刻，只取 known_from ≤ 它的版本 | `2026-12-14T23:30:00Z` |
+| git_sha | | string | ✓ | 运行时的代码版本（策略配置也在 git 里） | `c7cdd1a…` |
+| run_at | | datetime | ✓ | 运行时间，America/New_York | `2026-12-14T18:30:12-05:00` |
+
+**写入规则**（SimPnl 和 SimPosition 一起写）
+
+- 只追加当天的行；这个交易日已经有行就不写，重跑不会改掉原来的结果。
+- 漏跑的日子可以补，`run_at` 会晚于那个交易日，从这里能看出是事后补的；补完仍按 `session` 升序。
+- 没有 JSON Schema（CSV 的定义就是上表）。当天的代码和数据版本以后不一定能还原，所以 S3 上永不过期。
+
+<a id="simposition"></a>
+## SimPosition 仿真持仓
+
+`records/sim-positions.csv`，按 (taken_at, instrument_id) 升序，只增不改，和 [SimPnl](#simpnl) 一起写。每个交易日收盘时，品种池每个品种一行。
+
+**和实盘同一套列**：列名、顺序、单位和 [PositionSnapshot](#positionsnapshot) 完全相同，和它收盘后的行（`slot` 为空）对比。只有取值有三处不同：
+
+| 字段 | 键 | 类型 | 必填 | 和 PositionSnapshot 不同的地方 | 示例 |
+|---|---|---|---|---|---|
+| strategy | PK, FK→Strategy | string | ✓ | 相同 | `strategy_example` |
+| taken_at | PK | datetime | ✓ | 这个交易日的收盘时刻（不是读 IBKR 的时刻） | `2026-12-14T22:00:00Z` |
+| instrument_id | PK, FK→Instrument | string | ✓ | 连续合约（实盘是到期月合约），因为回测用连续合约 | `CONTFUT:ES:CME` |
+| session | | date | ✓ | 相同 | `2026-12-14` |
+| slot | | string | | 总是空（只记收盘后） | |
+| qty | | number | ✓ | 不取整，可以是小数 = 权重 × `paper.capital` /（price × multiplier） | `1.83` |
+| price | | number > 0 | ✓ | 连续合约的收盘价 | `6012.25` |
+| multiplier | | number > 0 | ✓ | 相同 | `50` |
+| market_value | | number | ✓ | 相同：qty × price × multiplier，USD | `550120.9` |
+
+两边的 `instrument_id` 不同，对比时按品种对上：都用 `instrument_id` 查 [Instrument](#instrument) 的 `symbol` 和 `exchange`；实盘换月期间同一品种有两个合约，先加起来。
+
 ---
 
 <a id="exe"></a>
 # EXE 执行与账户
 
-每个策略一份，在 `strategy/{name}/records/`。下单意图和去重以本系统为准，订单状态、成交和净值以 IBKR 为准。三个文件丢了 IBKR 都补不回来，所以每次写完立刻上传 S3，S3 上永不过期。
+每个策略一份，在 `strategy/{name}/records/`。下单意图和去重以本系统为准，订单状态、成交、净值和持仓以 IBKR 为准，策略每日盈亏和收益归因由本系统算出。Order、Fill、EquitySnapshot、PositionSnapshot 这四个文件丢了 IBKR 都补不回来，所以每次写完立刻上传 S3，S3 上永不过期；StrategyPnl、PerformanceAttribution 可以重算。
 
 <a id="order"></a>
 ## Order 订单
@@ -260,10 +316,10 @@ D2.1 里单独画框，文件里内嵌在 [Run](#run) 的 `targets` 里，以 in
 
 | 时机 | 步骤 | 动作 |
 |---|---|---|
-| 核对上一轮（调仓请求的 ⑯、表现评估请求的 ㉖） | ⑯.1-⑯.3、㉖.1-㉖.3 | 账本里有、IBKR 还查得到的订单：用 IBKR 当前的状态、成交覆盖，`submitted_at` 保留账本的；撤掉仍未成交的本策略订单后写回状态 |
+| 核对上一轮（实盘调仓请求的 ⑯、实盘表现评估请求的 ㉕） | ⑯.1-⑯.3、㉕.1-㉕.3 | 账本里有、IBKR 还查得到的订单：用 IBKR 当前的状态、成交覆盖，`submitted_at` 保留账本的；撤掉仍未成交的本策略订单后写回状态 |
 | 下单前 | ㉒ | 再同步一次，并把 IBKR 上 `orderRef` 以 `{strategy}-` 开头、账本里没有的订单也加进来；返回的 id 不再下单 |
 | 发单 | ㉓ | **先写账本**（`status = pending_new`）再发单；发送直接抛错 = IBKR 没收到 → 删掉这条；IBKR 确认后写回状态 |
-| 收盘后 | ㉗.1 | performance 统计上线以来的成交（post-trade 成交核对） |
+| 收盘后 | ㉖.2 | performance 统计上线以来的成交（post-trade 成交核对），并和 Fill 的手续费、收盘价一起算 [StrategyPnl](#strategypnl) |
 
 - **只增不删**：除了发送直接失败的那一条，账本里的订单永远不删，IBKR 忘掉的订单靠它留下来。
 - **丢了会怎样**：重跑同一天可能重复下单；performance 少算早期成交。所以每次写完立刻上传 S3，不等任务结束（D3 物理规则），S3 上永不过期（保留规则）。
@@ -273,7 +329,7 @@ D2.1 里单独画框，文件里内嵌在 [Run](#run) 的 `targets` 里，以 in
 <a id="fill"></a>
 ## Fill 成交
 
-`records/ibkr-fills.json`，订单的每一笔成交，部分成交和手续费都按笔记下；⑯.3、㉖.3 写，㉗.1 读，写完立刻上传。
+`records/ibkr-fills.json`，订单的每一笔成交，部分成交和手续费都按笔记下；⑯.3、㉕.3 写，㉖.2 读，写完立刻上传。
 
 | 字段 | 键 | 类型 | 必填 | 说明 |
 |---|---|---|---|---|
@@ -283,12 +339,12 @@ D2.1 里单独画框，文件里内嵌在 [Run](#run) 的 `targets` 里，以 in
 | qty | | number | ✓ | |
 | price | | number | ✓ | |
 | filled_at | | datetime | ✓ | 事件时间 |
-| commission | | number | | |
+| commission | | number \| null | | 手续费，美元；null = IBKR 还没回报，同一天再同步时补上 |
 
 <a id="equitysnapshot"></a>
 ## EquitySnapshot 账户净值
 
-`records/ibkr-equity.csv`。IBKR 没有“历史净值”接口，所以每次连接 IBKR（调仓请求、status、表现评估请求的 ㉖.4）都把净值记下来，㉗.2 算实盘收益只读这个文件。次日修正不覆盖，而是加一个新版本，所以能看到当天收盘后记的数和结算后的数各是多少。
+`records/ibkr-equity.csv`。IBKR 没有“历史净值”接口，所以每次连接 IBKR（实盘调仓请求、status、实盘表现评估请求的 ㉕.4）都把净值记下来，只用于和账户对账；策略收益由 Order、Fill 和收盘价计算，不读这个文件。次日修正不覆盖，而是加一个新版本，所以能看到当天收盘后记的数和结算后的数各是多少。
 
 文件是 CSV，按 (session, known_from) 升序：
 
@@ -314,7 +370,78 @@ session,known_from,known_to,equity,source
 - 上一个交易日用 IBKR 的 `PreviousDayEquityWithLoanValue`（结算后的数）：和当前版本不同就给当前版本写 `known_to`，再加一行新版本；相同就不写。
 - 只有连接过 IBKR 的交易日才有行；连续几天没连接，就会缺那几天。
 
-没有 JSON Schema（CSV 的定义就是上表）。丢了的后果：performance 算不出丢失那段的收益，IBKR 也补不回来，所以写完立刻上传、S3 上永不过期。`x-amz-meta-layer` = `state`。
+没有 JSON Schema（CSV 的定义就是上表）。丢了的后果：丢失那段不能和账户对账，IBKR 也补不回来，所以写完立刻上传、S3 上永不过期。`x-amz-meta-layer` = `state`。
+
+<a id="positionsnapshot"></a>
+## PositionSnapshot 持仓快照
+
+`records/ibkr-positions.csv`，按 (taken_at, instrument_id) 升序，只增不改。记两种时刻：
+
+- **下单前**：每次调仓的 ⑰，撤单之后、下单之前。`price` 就是算订单手数用的价格，和 Fill 的 `price` 相减得到成交价差。
+- **收盘后**：每个交易日的 ㉕.4，`price` 是当天收盘价。用来核对按成交算出来的持仓和 IBKR 的持仓是否一致。
+
+每次写入账户里持有的合约，加上品种池每个品种当前交易的到期月合约；没有持仓的写 `qty` = 0，所以"没有持仓"和"那天没记"分得开。
+
+| 字段 | 键 | 类型 | 必填 | 说明 | 示例 |
+|---|---|---|---|---|---|
+| strategy | PK, FK→Strategy | string | ✓ | 不在文件里，从路径解析 | `strategy_example` |
+| taken_at | PK | datetime | ✓ | 从 IBKR 读到持仓的时刻，事件时间 | `2026-12-14T19:45:03Z` |
+| instrument_id | PK, FK→Instrument | string | ✓ | 到期月合约的 IBKR `conId` | `515416632` |
+| session | | date | ✓ | 交易日 | `2026-12-14` |
+| slot | | string `HH:MM` | | 下单前：调仓时间点，和 session 一起对应 Run；空 = 收盘后 | `14:45` |
+| qty | | number | ✓ | 持仓手数，负 = 空头，0 = 没有持仓 | `2` |
+| price | | number > 0 | ✓ | 下单前：最新价；收盘后：收盘价 | `6012.25` |
+| multiplier | | number > 0 | ✓ | 合约乘数 | `50` |
+| market_value | | number | ✓ | 名义市值 = qty × price × multiplier，USD | `601225.0` |
+
+- 同一个调仓时间点重跑会多一组行；算成交价差时，取这笔订单 `submitted_at` 之前最近的一组。
+- IBKR 给的是整个账户的持仓，所以一个账户只跑一个策略时才等于这个策略的持仓；一个账户跑多个策略怎么分：未定义。
+- 仿真那边的 [SimPosition](#simposition) 用同样的列：改这里的列要同时改 SimPosition。
+- 没有 JSON Schema（CSV 的定义就是上表）。`x-amz-meta-layer` = `state`。
+
+<a id="strategypnl"></a>
+## StrategyPnl 策略每日盈亏
+
+`records/strategy-pnl.csv`，从上线日起每个交易日一行，升序。㉖.2 由 Order、Fill 和收盘价算出，不用账户净值，所以不受入金、出金和账户基础货币汇率的影响。每次 performance 全部重算并覆盖，晚到的手续费会补进原来那天。
+
+| 字段 | 键 | 类型 | 必填 | 说明 | 示例 |
+|---|---|---|---|---|---|
+| strategy | PK, FK→Strategy | string | ✓ | 不在文件里，从路径解析 | `strategy_example` |
+| session | PK | date | ✓ | 交易日，事件时间 | `2026-12-14` |
+| position_pnl | | number | ✓ | 隔夜持仓的盈亏 = 手数 ×（收盘价 − 前一天收盘价）× 合约乘数，USD | `350.0` |
+| trade_pnl | | number | ✓ | 当天成交的盈亏 = 成交手数 ×（收盘价 − 成交价）× 合约乘数，USD | `-25.0` |
+| commission | | number | ✓ | 当天的手续费，USD，正数 = 付出 | `4.5` |
+| pnl | | number | ✓ | position_pnl + trade_pnl − commission，USD | `320.5` |
+| return | | float | ✓ | pnl / `paper.capital` | `0.0032` |
+
+仿真那边的 [SimPnl](#simpnl) 用同样的列：改这里的列要同时改 SimPnl。没有 JSON Schema（CSV 的定义就是上表）。
+
+<a id="performanceattribution"></a>
+## PerformanceAttribution 收益归因
+
+`records/performance-attribution.csv`，每个交易日一行，升序。㉖.4 由 [StrategyPnl](#strategypnl)、[SimPnl](#simpnl)、[SimPosition](#simposition)、[PositionSnapshot](#positionsnapshot)、[Order](#order)、[Fill](#fill) 算出，每次 performance 全部重算并覆盖。
+
+只有 StrategyPnl 和 SimPnl 都有的交易日才有行。performance 在收盘后跑，当天的仿真要等公有 gold 更新，所以当天这一行一般在下一个交易日的 performance 里补上。
+
+所有收益和差额都是除以 `paper.capital` 之后的数；六个部分加起来 = `diff`，负数 = 让实盘比仿真差。
+
+| 字段 | 键 | 类型 | 必填 | 说明 |
+|---|---|---|---|---|
+| strategy | PK, FK→Strategy | string | ✓ | 不在文件里，从路径解析 |
+| session | PK, FK→StrategyPnl、SimPnl | date | ✓ | 交易日，事件时间 |
+| live_return | | float | ✓ | StrategyPnl 的 `return` |
+| sim_return | | float | ✓ | SimPnl 的 `return` |
+| diff | | float | ✓ | live_return − sim_return |
+| fill_price | | float | ✓ | 成交价差：实际成交价和下单前价格的差，减去仿真假设的滑点 |
+| commission | | float | ✓ | 手续费：实际手续费和仿真假设的差 |
+| unfilled | | float | ✓ | 未成交：没成交或只成交一部分的订单 |
+| rounding | | float | ✓ | 整数手取整：目标权重换成整数手带来的差；仿真持仓的 `qty` 不取整，和实盘同一天的 `qty` 相减得到 |
+| roll_basis | | float | ✓ | 换月：实盘持有的到期月合约和仿真用的连续合约涨跌不同 |
+| residual | | float | ✓ | 剩余项 = diff − 上面五项；一直很大说明有没解释到的原因 |
+| rolling_diff | | float | | 最近 m 个交易日的 diff 之和；m：未定义；不足 m 天为空 |
+| within_threshold | | bool | | rolling_diff 的绝对值是否在阈值以内；阈值：未定义，定下来之前为空 |
+
+各部分的具体算式：未定义（registry R8）。没有 JSON Schema（CSV 的定义就是上表）。
 
 ---
 
@@ -510,7 +637,7 @@ IBKR 没有可下载的数据字典，供应商目录按 IBKR TWS API 文档人�
 | kind | | `backtest` \| `backtest_returns` \| `live_trading` | ✓ | backtest = 每次手动回测一份，`{last_session}-backtest_IS-{起止}_OOS-{起止}.pdf`（没有 split 时 `_FULL-{起止}`）；backtest_returns = `backtest-returns.csv`，每次回测覆盖；live_trading = `{last_session}-live-trading.pdf` | |
 | strategy | FK→Strategy | string | ✓ | 从路径解析；回测是独立命令，不对应 Run | `strategy_example` |
 
-`backtest-returns.csv` 的列（一行 = 一个交易日，升序）；paper 账户的 performance（㉗.2）用它和实盘收益对比：
+`backtest-returns.csv` 的列（一行 = 一个交易日，升序）；给人看和画图用，performance 不读（和实盘对比用 [SimPnl](#simpnl)）：
 
 | 列 | 类型 | 说明 |
 |---|---|---|

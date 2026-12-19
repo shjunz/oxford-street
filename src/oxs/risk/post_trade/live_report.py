@@ -9,9 +9,9 @@ A paper account with a saved backtest is also compared with it and with the
 equal-weight universe on the sessions both have (page 1), and page 2 shows
 the cumulative live minus backtest. Otherwise the report is live only.
 
-Live daily return  = change in account equity / config.yaml paper.capital. One broker
-                     paper account per strategy, so the account is the strategy.
-                     Deposits or resets of the paper account show up as returns.
+Live daily return  = the strategy's P&L in USD from its own fills and positions,
+                     after commissions (strategy_pnl.py) / config.yaml paper.capital.
+                     The account equity is not used.
 Execution          = each order's fill price against the session's
                      unadjusted SIP close; a MOC fill should be the close.
 '''
@@ -107,8 +107,9 @@ def _live_returns_page(pdf, strategy, info, cmp):
 
     fig = plt.figure(figsize=A4)
     fig.text(0.06, 0.95, f"{strategy.name} - live performance", fontsize=16, fontweight="bold")
+    step = min(0.022, 0.077 / max(len(info) - 1, 1))   # keep every line above the metrics table
     for i, line in enumerate(info):
-        fig.text(0.06, 0.915 - i * 0.022, line, fontsize=9)
+        fig.text(0.06, 0.915 - i * step, line, fontsize=9)
 
     # Metrics of live; with a backtest, also both on the sessions they share
     both = _compared(cmp)

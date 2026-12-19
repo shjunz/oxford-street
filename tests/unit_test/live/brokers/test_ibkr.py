@@ -15,8 +15,9 @@ import pytest
 
 pytest.importorskip("ib_async")
 
+from oxs import storage
 from oxs.live.brokers import ibkr
-from oxs.live.brokers.base import NY, OrderIntent, OrderRecord
+from oxs.live.brokers.base import NY, OrderIntent, OrderRecord, calendar_clock
 
 # %%
 # Constants
@@ -24,12 +25,18 @@ from oxs.live.brokers.base import NY, OrderIntent, OrderRecord
 # Paper account id the fake gateway is logged into
 ACCOUNT = "DU1234567"
 
+# S3 key of the order ledger of strategy "demo"
+LEDGER_KEY = "strategy/demo/records/ibkr-orders.json"
+
 # Contracts the fake gateway knows: conId -> (localSymbol, symbol, last trade date, multiplier)
 CONTRACTS = {
     1001: ("MESU6", "MES", "20260918", "5"),
     1003: ("MESH7", "MES", "20270319", "5"),
     1402: ("MGCG7", "MGC", "20270224", "10"),
 }
+
+# When the position snapshots were read
+TAKEN_AT = datetime(2026, 12, 14, 15, 45, 3, tzinfo=NY)
 
 # %%
 # Fake Socket
@@ -192,6 +199,7 @@ def broker(tmp_path, monkeypatch):
     b._orders_path = tmp_path / ibkr.ORDERS_FILE
     b._fills_path = tmp_path / ibkr.FILLS_FILE
     b._equity_path = tmp_path / ibkr.EQUITY_FILE
+    b._positions_path = tmp_path / ibkr.POSITIONS_FILE
     return b
 
 # %%
@@ -459,6 +467,79 @@ def test_failed_send_is_dropped_from_ledger(broker):
         broker.submit(intent, "market")
     assert ibkr._load_orders(broker._orders_path) == {}
 
+# Broker whose ledger is uploaded by a running S3 task
+@pytest.fixture
+def s3_broker(broker, s3):
+    """
+    `broker` with its ledgers in strategy/demo/records, inside a task that
+    holds the lock of "demo".
+    """
+
+    from oxs.etl import paths
+
+    records = paths.DATA_DIR.parent / "strategy" / "demo" / "records"
+    broker._orders_path = records / ibkr.ORDERS_FILE
+    broker._fills_path = records / ibkr.FILLS_FILE
+    broker._equity_path = records / ibkr.EQUITY_FILE
+    broker._positions_path = records / ibkr.POSITIONS_FILE
+    s3.strategy = "demo"
+    return broker
+
+def test_position_snapshot_is_uploaded_at_once(s3_broker, s3):
+    """
+    Each snapshot is in S3 as soon as record_positions returns.
+    """
+
+    s3_broker.record_positions(TAKEN_AT, date(2026, 12, 14), "14:45", {"1003": 2}, {"1003": 5.0}, {"1003": 7050.0})
+    body, _ = s3.get("strategy/demo/records/ibkr-positions.csv")
+    assert body == s3_broker._positions_path.read_bytes() and b"1003" in body
+
+def test_pending_order_is_in_s3_before_sending(s3_broker, s3):
+    """
+    When placeOrder runs, S3 already has the order as pending_new.
+    """
+
+    seen = []
+    place = s3_broker._ib.placeOrder
+    s3_broker._ib.placeOrder = lambda c, o: seen.append(s3.get(LEDGER_KEY)[0]) or place(c, o)
+    intent = OrderIntent("1003", "MESH7", "buy", 1, "demo-2026-12-14T1445-MESH7-open", 0.1, "open", 5.0)
+    assert s3_broker.submit(intent, "market") == "new"
+    assert b'"pending_new"' in seen[0] and b'"new"' in s3.get(LEDGER_KEY)[0]
+
+def test_order_is_not_sent_if_the_ledger_cannot_be_uploaded(s3_broker, s3, monkeypatch):
+    """
+    A failed upload before sending stops the order and leaves it out of the
+    ledger, so a later run can send it.
+    """
+
+    def broken(*args):
+        raise storage.StorageError("no answer")
+
+    monkeypatch.setattr(s3, "put", broken)
+    intent = OrderIntent("1003", "MESH7", "buy", 1, "demo-2026-12-14T1445-MESH7-open", 0.1, "open", 5.0)
+    with pytest.raises(storage.StorageError):
+        s3_broker.submit(intent, "market")
+    assert s3_broker._ib.placed == [] and ibkr._load_orders(s3_broker._orders_path) == {}
+
+def test_sent_order_is_not_reported_as_rejected(s3_broker, s3, monkeypatch):
+    """
+    If only the upload after sending fails, the order counts as sent and S3
+    keeps it as pending_new.
+    """
+
+    put, uploads = s3.put, []
+
+    def first_only(*args):
+        uploads.append(args)
+        if len(uploads) > 1:
+            raise storage.StorageError("no answer")
+        put(*args)
+
+    monkeypatch.setattr(s3, "put", first_only)
+    intent = OrderIntent("1003", "MESH7", "buy", 1, "demo-2026-12-14T1445-MESH7-open", 0.1, "open", 5.0)
+    assert s3_broker.submit(intent, "market") == "new"
+    assert len(s3_broker._ib.placed) == 1 and b'"pending_new"' in s3.get(LEDGER_KEY)[0]
+
 def test_rejected_order_raises_and_stays_in_ledger(broker):
     """
     An Inactive order raises with IBKR's error codes and is kept as rejected.
@@ -539,6 +620,38 @@ def test_sync_fills_adds_each_execution_once(broker):
     assert fills["e1"]["commission"] == 0.62 and fills["e3"]["commission"] is None
     assert fills["e1"]["filled_at"] == "2026-12-14T20:46:00+00:00"
 
+def test_sync_fills_adds_a_late_commission(broker):
+    """
+    ib_async's empty report is not a commission of 0; the real one is filled
+    in when it arrives, and fills_with_prefix returns it.
+    """
+
+    ref = "demo-2026-12-14T1445-MESH7-open"
+    fill = _fill(ref, "e1", 1.0, 100.0)
+    fill.commissionReport = SimpleNamespace(execId="", commission=0.0)
+    broker._ib.fill_list = [fill]
+    broker._sync_fills({ref: _record(ref)})
+    assert broker.fills_with_prefix("demo-")[0]["commission"] is None
+    fill.commissionReport = SimpleNamespace(execId="e1", commission=0.62)
+    broker._sync_fills({ref: _record(ref)})
+    assert [f["commission"] for f in broker.fills_with_prefix("demo-")] == [0.62]
+    assert broker.fills_with_prefix("other-") == []
+
+def test_expired_contracts_only_for_prices(broker):
+    """
+    An expired contract is found for historical prices, never for trading.
+    """
+
+    def qualify(*contracts):
+        for c in contracts:
+            if c.includeExpired:
+                c.secType = "FUT"
+        return contracts
+
+    broker._ib.qualifyContracts = qualify
+    assert list(broker._qualified(["1001"], expired=True)) == ["1001"]
+    assert broker._qualified(["1001"]) == {}
+
 def test_orders_with_prefix_picks_up_new_ids_and_filters_time(broker):
     """
     Live orders with the prefix join the ledger; orders sent before `since`
@@ -569,3 +682,73 @@ def test_close_all_positions_sends_opposite_market_orders(broker):
     sent = [(o.action, o.totalQuantity, o.orderRef.split("-")[0], o.orderRef.split("-")[-1])
             for _, o in broker._ib.placed]
     assert sent == [("SELL", 2.0, "flatten", "MESH7"), ("BUY", 1.0, "flatten", "MGCG7")]
+
+# %%
+# Position Snapshots
+
+def test_position_snapshot_rows(broker):
+    """
+    One row per contract, sorted, with qty 0 for a contract not held and a
+    negative market value for a short.
+    """
+
+    left_out = broker.record_positions(TAKEN_AT, date(2026, 12, 14), "14:45", {"1402": -1},
+                                       {"1402": 10.0, "1003": 5.0}, {"1003": 7050.25, "1402": 2600.1})
+    assert left_out == []
+    assert broker._positions_path.read_text().splitlines() == [
+        "taken_at,instrument_id,session,slot,qty,price,multiplier,market_value",
+        "2026-12-14T20:45:03Z,1003,2026-12-14,14:45,0,7050.25,5.0,0.0",
+        "2026-12-14T20:45:03Z,1402,2026-12-14,14:45,-1,2600.1,10.0,-26001.0"]
+
+def test_position_snapshots_are_only_added(broker):
+    """
+    A later snapshot leaves the earlier rows as they are; after the close
+    slot is empty.
+    """
+
+    broker.record_positions(TAKEN_AT, date(2026, 12, 14), "14:45", {}, {"1003": 5.0}, {"1003": 7050.0})
+    before = broker._positions_path.read_text()
+    broker.record_positions(TAKEN_AT + timedelta(hours=2), date(2026, 12, 14), None, {"1003": 2}, {"1003": 5.0},
+                            {"1003": 7060.0})
+    after = broker._positions_path.read_text()
+    assert after == before + "2026-12-14T22:45:03Z,1003,2026-12-14,,2,7060.0,5.0,70600.0\n"
+
+def test_position_snapshot_asks_ibkr_for_an_unknown_multiplier(broker):
+    """
+    A contract held that gold does not know gets its multiplier from IBKR.
+    """
+
+    assert broker.record_positions(TAKEN_AT, date(2026, 12, 14), None, {"1402": 1}, {}, {"1402": 2600.0}) == []
+    assert broker._positions_path.read_text().endswith(",1402,2026-12-14,,1,2600.0,10.0,26000.0\n")
+
+def test_position_snapshot_without_price_is_reported(broker):
+    """
+    A contract without a usable price is returned, and nothing is written for it.
+    """
+
+    left_out = broker.record_positions(TAKEN_AT, date(2026, 12, 14), None, {"1003": 2}, {"1003": 5.0},
+                                       {"1003": float("nan")})
+    assert left_out == ["1003"] and not broker._positions_path.exists()
+
+# %%
+# Equity After The Close
+
+@pytest.mark.parametrize("day, hour, expected", [
+    (14, 15, {"2026-12-11": 99.0}),
+    (14, 17, {"2026-12-11": 99.0, "2026-12-14": 100.0}),
+    (14, 19, {"2026-12-11": 99.0}),
+    (18, 17, {"2026-12-17": 99.0, "2026-12-18": 100.0}),
+    (12, 12, {})])
+def test_todays_equity_is_recorded_between_close_and_reopening(broker, monkeypatch, day, hour, expected):
+    """
+    Today's NetLiquidation is recorded after the 17:00 New York close, on a
+    Monday as on a Friday, but not once CME has reopened for the next session.
+    """
+
+    now = datetime(2026, 12, day, hour, 5, tzinfo=NY)
+    monkeypatch.setattr(broker, "clock", lambda: calendar_clock(now, "CMES"))
+    broker._ib.summary = [SimpleNamespace(account=ACCOUNT, tag=tag, value=value, currency="USD")
+                          for tag, value in (("NetLiquidation", "100"), ("PreviousDayEquityWithLoanValue", "99"))]
+    broker._record_equity()
+    equity = broker.equity_history(date(2026, 12, 1))
+    assert {str(k.date()): v for k, v in equity.items()} == expected

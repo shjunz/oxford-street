@@ -2,7 +2,7 @@
 previous_round.py - Reconcile the strategy's previous round of orders before
 a new one: latest status, cancel what is still open, then check the result.
 
-risk_previous_round         ⑯ / ㉖.1-㉖.3: status of the earlier orders, cancel the open ones
+risk_previous_round         ⑯ / ㉕.1-㉕.3: status of the earlier orders, cancel the open ones
 risk_previous_round_check   ⑱: no open order left after the cancel (the unfilled ratio is only recorded)
 """
 
