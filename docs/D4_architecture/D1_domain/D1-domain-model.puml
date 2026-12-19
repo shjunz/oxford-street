@@ -1,8 +1,9 @@
 @startuml D1-domain-model
 ' D1 Domain Model - 领域模型（概念层）
 ' 只画域、概念实体、业务关系、真相来源和写入方。不画字段、主键、基数（见 D2.1 / D2.2），
-' 不画数据集和转换（见 D4.1），不画文件、存储、任务实现（见 D3）。
+' 不画数据集和转换（见 D4.2），不画文件、存储、任务实现（见 D3）。
 ' 实体 ID = 框里的英文名，和 D2、D3、D4、registry.md 完全一致。
+' 连线上只写编号，文字写在顶部 legend 的编号表；加、删、改连线时两处一起改。
 
 !include ../common/style.iuml
 top to bottom direction
@@ -10,95 +11,108 @@ skinparam nodesep 35
 skinparam ranksep 55
 skinparam packageStyle rectangle
 skinparam linetype ortho
+skinparam ArrowFontSize 16
+skinparam ArrowFontColor #1F5FA8
 ' 布局：业务链从上到下 STR → EXE → REF → MKT，CAT 单独放右边。
 ' 跨域到 CAT/MKT 的箭头用 [norank]，不参与分层，否则 Graphviz 会把 CAT 拉到中间、箭头穿过别的域。
 ' Order→Instrument 同理。
 
 title
-<size:22><b>D1 领域模型：五个域、概念实体和真相来源</b></size>
-<b>级别</b> D1 数据域　<b>视角</b> 概念实体与业务关系
-<b>范围</b> C1 里的 Oxford Street 数据系统内部
-<b>问题</b> 系统里有哪些业务对象，分属哪个域，彼此什么关系，每个对象以谁为准？
-<b>上级</b> C1 系统上下文（docs/C4_Architecture/C1-context.svg）：Oxford Street 的内部；C1 的外部系统在这里写成真相来源
+<size:22><b>D1 领域模型</b></size>
+<size:14><plain>目的：有哪些业务对象，分属哪个域，以谁为准</plain></size>
 end title
 
 package "STR 策略与调仓\n真相来源：策略配置（QuantConnect ⑤ 移植、Quant Developer ⑥ 上线 / 下线）；调仓结果由本系统产生　负责人：未定义" as STR $C_STR {
-  rectangle "<b>Strategy</b> 策略\n参数、调仓频率、品种池\n以策略配置为准" as Strategy
-  rectangle "<b>UniverseMembership</b> 品种池成员\n某品种的连续合约在某段时间属于某策略\n以策略配置为准" as UniverseMembership
-  rectangle "<b>Run</b> 调仓运行\n策略在一个交易日的一次调仓\n本系统产生" as Run
-  rectangle "<b>TargetWeight</b> 目标权重\n一次调仓里每个证券的权重\n本系统产生" as TargetWeight
-  rectangle "<b>SimPnl</b> 仿真盈亏\n当天代码和数据算出的仿真收益\n本系统产生，写下后不改" as SimPnl
-  rectangle "<b>SimPosition</b> 仿真持仓\n仿真在收盘时的持仓和价格\n本系统产生，写下后不改" as SimPosition
+  rectangle "<b>STR-1 Strategy</b> 策略\n参数、调仓频率、品种池\n以策略配置为准" as Strategy
+  rectangle "<b>STR-2 UniverseMembership</b> 品种池成员\n某品种的连续合约在某段时间属于某策略\n以策略配置为准" as UniverseMembership
+  rectangle "<b>STR-3 Run</b> 调仓运行\n策略在一个交易日的一次调仓\n本系统产生" as Run
+  rectangle "<b>STR-4 TargetWeight</b> 目标权重\n一次调仓里每个证券的权重\n本系统产生" as TargetWeight
+  rectangle "<b>STR-5 SimPnl</b> 仿真盈亏\n当天代码和数据算出的仿真收益\n本系统产生，写下后不改" as SimPnl
+  rectangle "<b>STR-6 SimPosition</b> 仿真持仓\n仿真在收盘时的持仓和价格\n本系统产生，写下后不改" as SimPosition
 }
 
 package "EXE 执行与账户\n真相来源见框内　负责人：未定义" as EXE $C_EXE {
-  rectangle "<b>Order</b> 订单\n下单意图和去重：以本系统为准\n状态：以 IBKR 为准" as Order
-  rectangle "<b>Fill</b> 成交\n订单的一笔成交\n以 IBKR 为准" as Fill
-  rectangle "<b>EquitySnapshot</b> 账户净值\n策略每个交易日的净值\n以 IBKR 为准" as EquitySnapshot
-  rectangle "<b>PositionSnapshot</b> 持仓快照\n下单前、收盘后的持仓和价格\n以 IBKR 为准" as PositionSnapshot
-  rectangle "<b>StrategyPnl</b> 策略每日盈亏\n按持仓和成交算的实盘收益\n本系统算出" as StrategyPnl
-  rectangle "<b>PerformanceAttribution</b> 收益归因\n实盘和仿真差多少、差在哪\n本系统算出" as PerformanceAttribution
+  rectangle "<b>EXE-1 Order</b> 订单\n下单意图和去重：以本系统为准\n状态：以 IBKR 为准" as Order
+  rectangle "<b>EXE-2 Fill</b> 成交\n订单的一笔成交\n以 IBKR 为准" as Fill
+  rectangle "<b>EXE-3 EquitySnapshot</b> 账户净值\n策略每个交易日的净值\n以 IBKR 为准" as EquitySnapshot
+  rectangle "<b>EXE-4 PositionSnapshot</b> 持仓快照\n下单前、收盘后的持仓和价格\n以 IBKR 为准" as PositionSnapshot
+  rectangle "<b>EXE-5 StrategyPnl</b> 策略每日盈亏\n按持仓和成交算的实盘收益\n本系统算出" as StrategyPnl
+  rectangle "<b>EXE-6 PerformanceAttribution</b> 收益归因\n实盘和仿真差多少、差在哪\n本系统算出" as PerformanceAttribution
 }
 
 package "CAT 数据目录与运行元数据（关于数据的数据）\n真相来源：供应商目录以人工维护的版本为准（维护人未定义）；其余由写数据的步骤产生　负责人：未定义" as CAT $C_CAT {
-  rectangle "<b>Report</b> 报告\n回测报告、每日回测收益、表现评估报告" as Report
-  rectangle "<b>Provider</b> 数据供应商" as Provider
-  rectangle "<b>ProviderDataset</b> 供应商数据表\n一种 API 请求返回的数据" as ProviderDataset
-  rectangle "<b>ProviderField</b> 字段\n供应商表的一个字段和代码表" as ProviderField
-  rectangle "<b>AuditLog</b> 运行审计\n一次任务写了哪些文件" as AuditLog
-  rectangle "<b>FieldMap</b> 字段映射\n供应商字段 → 标准字段（契约）" as FieldMap
-  rectangle "<b>DataFile</b> 数据文件\n每个保存下来的数据文件" as DataFile
-  rectangle "<b>DownloadRecord</b> 下载记录\n一个 bronze 文件的下载条件和时间" as DownloadRecord
-  rectangle "<b>CleanRecord</b> 清洗记录\n一个 gold 文件的日期范围和来源" as CleanRecord
-  rectangle "<b>ObjectEntry</b> 写入对象\n一次任务写的一个对象和版本" as ObjectEntry
+  rectangle "<b>CAT-11 Report</b> 报告\n回测报告、每日回测收益、表现评估报告" as Report
+  rectangle "<b>CAT-1 Provider</b> 数据供应商" as Provider
+  rectangle "<b>CAT-2 ProviderDataset</b> 供应商数据表\n一种 API 请求返回的数据" as ProviderDataset
+  rectangle "<b>CAT-3 ProviderField</b> 字段\n供应商表的一个字段和代码表" as ProviderField
+  rectangle "<b>CAT-9 AuditLog</b> 运行审计\n一次任务写了哪些文件" as AuditLog
+  rectangle "<b>CAT-4 FieldMap</b> 字段映射\n供应商字段 → 标准字段（契约）" as FieldMap
+  rectangle "<b>CAT-5 DataFile</b> 数据文件\n每个保存下来的数据文件" as DataFile
+  rectangle "<b>CAT-6 DownloadRecord</b> 下载记录\n一个 bronze 文件的下载条件和时间" as DownloadRecord
+  rectangle "<b>CAT-7 CleanRecord</b> 清洗记录\n一个 gold 文件的日期范围和来源" as CleanRecord
+  rectangle "<b>CAT-10 ObjectEntry</b> 写入对象\n一次任务写的一个对象和版本" as ObjectEntry
 }
 
 package "REF 参考数据\n真相来源：Data Provider API　写入：Ⅱ　负责人：未定义" as REF $C_REF {
-  rectangle "<b>Instrument</b> 证券\n一个可交易的合约，ID 不随代码变" as Instrument
-  rectangle "<b>InstrumentIdentifier</b> 代码有效期\n某个代码在某段时间指向哪个证券" as InstrumentIdentifier
+  rectangle "<b>REF-1 Instrument</b> 证券\n一个可交易的合约，ID 不随代码变" as Instrument
+  rectangle "<b>REF-2 InstrumentIdentifier</b> 代码有效期\n某个代码在某段时间指向哪个证券" as InstrumentIdentifier
 }
 
 package "MKT 市场数据\n真相来源：Data Provider API　写入：Ⅳ　负责人：未定义" as MKT $C_MKT {
-  rectangle "<b>DailyBar</b> 日线\n证券每个交易日的价格和成交量" as DailyBar
+  rectangle "<b>MKT-1 DailyBar</b> 日线\n证券每个交易日的价格和成交量" as DailyBar
 }
 
-Strategy --> UniverseMembership : 品种池
-Strategy --> Run : 每次调仓一次
-Run --> TargetWeight : 产生
-Run --> Order : 发出
-Order --> Fill : 成交为
-Strategy --> EquitySnapshot : 每个交易日一个
-Strategy --> SimPnl : 每个交易日一个
-Strategy --> SimPosition : 每个交易日收盘
-Strategy --> PositionSnapshot : 下单前、收盘后
-Fill --> StrategyPnl : 算出
-StrategyPnl --> PerformanceAttribution : 实盘收益
-SimPnl --> PerformanceAttribution : 仿真收益
-SimPosition --> PerformanceAttribution : 仿真持仓
-PositionSnapshot --> PerformanceAttribution : 下单前的持仓和价格
+Strategy " <b>1</b> " --> UniverseMembership
+Strategy " <b>2</b> " --> Run
+Run " <b>3</b> " --> TargetWeight
+Run " <b>4</b> " --> Order
+Order " <b>5</b> " --> Fill
+Strategy " <b>6</b> " --> EquitySnapshot
+Strategy " <b>7</b> " --> SimPnl
+Strategy " <b>8</b> " --> SimPosition
+Strategy " <b>9</b> " --> PositionSnapshot
+Fill " <b>10</b> " --> StrategyPnl
+StrategyPnl " <b>11</b> " --> PerformanceAttribution
+SimPnl " <b>12</b> " --> PerformanceAttribution
+SimPosition " <b>13</b> " --> PerformanceAttribution
+PositionSnapshot " <b>14</b> " --> PerformanceAttribution
 
-UniverseMembership --> Instrument : 指向
-TargetWeight --> Instrument : 指向
-Order -[norank]-> Instrument : 买卖
+UniverseMembership " <b>15</b> " --> Instrument
+TargetWeight " <b>16</b> " --> Instrument
+Order " <b>17</b> " -[norank]-> Instrument
 
-Instrument --> InstrumentIdentifier : 有多个代码（随时间变化）
-Instrument --> DailyBar : 被描述
+Instrument " <b>18</b> " --> InstrumentIdentifier
+Instrument " <b>19</b> " --> DailyBar
 
-Strategy -[norank]-> Report : 回测报告（独立命令，手动）
-Fill -[norank]-> Report : 表现评估报告
-Provider --> ProviderDataset : 提供
-ProviderDataset --> ProviderField : 字段
-ProviderField --> FieldMap : 映射到标准字段
-ProviderDataset --> DataFile : 每次采集产生
-DataFile --> DownloadRecord : bronze 文件的记录
-DataFile --> CleanRecord : gold 文件的记录
-CleanRecord .[norank].> DataFile : 用到的 bronze
-AuditLog --> ObjectEntry : 本次写入
-ObjectEntry -[norank]-> DataFile : 哪个文件
-FieldMap .[norank].> MKT : 定义 MKT、REF 的标准字段
+Strategy " <b>20</b> " -[norank]-> Report
+Fill " <b>21</b> " -[norank]-> Report
+Provider " <b>22</b> " --> ProviderDataset
+ProviderDataset " <b>23</b> " --> ProviderField
+ProviderField " <b>24</b> " --> FieldMap
+ProviderDataset " <b>25</b> " --> DataFile
+DataFile " <b>26</b> " --> DownloadRecord
+DataFile " <b>27</b> " --> CleanRecord
+CleanRecord " <b>28</b> " .[norank].> DataFile
+AuditLog " <b>29</b> " --> ObjectEntry
+ObjectEntry " <b>30</b> " -[norank]-> DataFile
+FieldMap " <b>31</b> " .[norank].> MKT
 
 
-legend bottom
+legend top left
+  <b>连线编号</b>　编号写在连线的起点旁边；只在本图内有效，和步骤编号 ①-㉗、Ⅰ-Ⅸ 无关
+  |= 编号 |= 从 → 到 |= 关系 |= 编号 |= 从 → 到 |= 关系 |= 编号 |= 从 → 到 |= 关系 |
+  | 1 | Strategy → UniverseMembership | 品种池 | 12 | SimPnl → PerformanceAttribution | 仿真收益 | 23 | ProviderDataset → ProviderField | 字段 |
+  | 2 | Strategy → Run | 每次调仓一次 | 13 | SimPosition → PerformanceAttribution | 仿真持仓 | 24 | ProviderField → FieldMap | 映射到标准字段 |
+  | 3 | Run → TargetWeight | 产生 | 14 | PositionSnapshot → PerformanceAttribution | 下单前的持仓和价格 | 25 | ProviderDataset → DataFile | 每次采集产生 |
+  | 4 | Run → Order | 发出 | 15 | UniverseMembership → Instrument | 指向 | 26 | DataFile → DownloadRecord | bronze 文件的记录 |
+  | 5 | Order → Fill | 成交为 | 16 | TargetWeight → Instrument | 指向 | 27 | DataFile → CleanRecord | gold 文件的记录 |
+  | 6 | Strategy → EquitySnapshot | 每个交易日一个 | 17 | Order → Instrument | 买卖 | 28 | CleanRecord → DataFile | 用到的 bronze |
+  | 7 | Strategy → SimPnl | 每个交易日一个 | 18 | Instrument → InstrumentIdentifier | 有多个代码（随时间变化） | 29 | AuditLog → ObjectEntry | 本次写入 |
+  | 8 | Strategy → SimPosition | 每个交易日收盘 | 19 | Instrument → DailyBar | 被描述 | 30 | ObjectEntry → DataFile | 哪个文件 |
+  | 9 | Strategy → PositionSnapshot | 下单前、收盘后 | 20 | Strategy → Report | 回测报告（独立命令，手动） | 31 | FieldMap → MKT | 定义 MKT、REF 的标准字段 |
+  | 10 | Fill → StrategyPnl | 算出 | 21 | Fill → Report | 表现评估报告 |  |  |  |
+  | 11 | StrategyPnl → PerformanceAttribution | 实盘收益 | 22 | Provider → ProviderDataset | 提供 |  |  |  |
+
   <b>真相来源</b>　两个来源冲突时以它为准；来源名字和 C1 的外部系统一致
   <b>负责人</b>　每个域对哪个人负责：未定义（C1 只有角色，没有分配到域）
   <b>读完应知道</b>：业务对象分五个域；证券（Instrument）是 REF、MKT、STR、EXE 共同指向的中心；

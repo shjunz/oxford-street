@@ -322,10 +322,10 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
             ibkrSimulationGroup = deploymentGroup "daily-sim"
 
             deploymentNode "Amazon Web Services" "" "AWS" {
-                ibkrScheduler = infrastructureNode "EventBridge Scheduler" "（1）策略上线\nQuant Developer 启用 EventBridge，\n每个策略两条规则：\nrebalance 按调仓频率定时触发；\nperformance 每个交易日，收盘后\n（回测没有规则，在本机手动运行）\n----\n（2）策略下线\n1：Quant Developer 停用 EventBridge\n2：Quant Developer 停掉 ECS live task\n3：Trader 在 TWS 撤单、平仓" "Amazon EventBridge"
-                ibkrSecrets = infrastructureNode "Secrets Manager" "1：IBKR API 用户名、密码\n2：IBKR 账户 ID、Gateway 地址\n3：Oxford Street Data Provider API key" "AWS Secrets Manager"
+                ibkrScheduler = infrastructureNode "EventBridge Scheduler" "（1）策略上线\nQuant Developer 启用 EventBridge，\n每个策略的规则：\nrebalance 每个调仓时间点一条；\nperformance 一条，每个交易日收盘后\n（回测没有规则，在本机手动运行）\n----\n（2）策略下线\n1：Quant Developer 停用 EventBridge\n2：Quant Developer 停掉 ECS live task\n3：Trader 在 TWS 撤单、平仓" "Amazon EventBridge"
+                ibkrSecrets = infrastructureNode "Secrets Manager" "1：IBKR API 用户名、密码\n2：IBKR 账户 ID、Gateway 地址\n3：数据供应商的连接设置\n（IBKR 没有 API key）" "AWS Secrets Manager"
 
-                ibkrLiveTask = deploymentNode "ECS task: oxs-live" "Docker 容器 1/2，临时任务：1 个 task definition、1 个容器、无 sidecar，镜像 oxs；EventBridge 的每个请求启动一次（同一 task definition，每次独立运行、互不重叠）。开始时建 _meta/lock，从 S3 取回 strategy/{name}/（records/，含 IBKR 两个账本），行情数据直接读写公有 gold；结束时（失败也一样）全部上传、删除 _meta/lock，然后磁盘清空。下面 6 个方框是同一个 Python 进程里的包，不是 7 个容器" "Fargate, 1 container, image: oxs" {
+                ibkrLiveTask = deploymentNode "ECS task: oxs-live" "Docker 容器 1/2，临时任务：1 个 task definition、1 个容器、无 sidecar，镜像 oxs；EventBridge 的每个请求启动一次（同一 task definition，每次独立运行、互不重叠）。开始时建 _meta/lock，从 S3 取回 strategy/{name}/records/（含 IBKR 账本；config 用镜像里的），行情数据直接读写公有 gold；结束时（失败也一样）全部上传、删除 _meta/lock，然后磁盘清空。下面 6 个方框是同一个 Python 进程里的包，不是 7 个容器" "Fargate, 1 container, image: oxs" {
                     instances 1
                     ibkrLive = containerInstance live ibkrLiveGroup
                     containerInstance strategy ibkrLiveGroup
@@ -378,10 +378,12 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
             # Data platform steps on the deployment: Ⅰ-Ⅳ in the data update task, Ⅵ / Ⅷ around every oxs-live run
             # Ⅰ-Ⅳ run between the node boxes: instances in different deployment groups cannot be linked directly
             ibkrScheduler -> ibkrDataTask "启动请求 >> 每个数据供应商一条规则，每日休市后启动全量对账" "" "Infra"
-            ibkrSecrets -> ibkrDataTask "Oxford Street Data Provider API key >> 每个数据供应商一个 key，按 provider.yaml 的 api_key_env 作为同名环境变量注入数据更新任务" "" "Infra"
+            ibkrSecrets -> ibkrDataTask "数据供应商的连接设置 >> 按 provider.yaml 的 connection_env 作为同名环境变量注入数据更新任务｜IBKR 没有 API key，只有账户 ID、Gateway 地址" "" "Infra"
             ibkrDpNode -> ibkrDataTask "Ⅰ 原始数据（bronze）、下载记录 >> 采集：按表增量下载，原样保存｜每个供应商，每日休市后全量对账" "HTTPS / REST" "StepR1"
+            # IBKR data comes through the Gateway, not over HTTPS: Ⅰ here, ⑩ on the ibkrLive -> gateway line
+            ibkrDataTask -> gateway "Ⅰ 原始数据（bronze）、下载记录 >> 采集：按表增量下载，原样保存｜IBKR 的数据经 IB Gateway 获取（TWS API socket，不走 HTTPS）" "TWS API socket（VPC 内网，ib_async）" "StepR1,Undirected"
             ibkrDataTask -> ibkrS3 "Ⅰ 原始数据（bronze）、下载记录 >> 采集：按表增量下载，原样保存｜写进 providers/{provider}/bronze/ / Ⅱ 证券代码表（ticker 列表） >> 建证券主表 / Ⅳ 公有 gold >> 按主键合并，值变了加新版本 / Ⅷ 本策略的文件、运行审计 >> 任务结束时保存｜写 providers/{provider}/_meta/audit/" "" "StepR4"
-            ibkrS3 -> ibkrLiveTask "Ⅵ 本策略上次保存的文件 >> 任务开始时取回｜建 _meta/lock，取回 strategy/{name}/（records/、账本）" "" "StepR6"
+            ibkrS3 -> ibkrLiveTask "Ⅵ 本策略上次保存的文件 >> 任务开始时取回｜建 _meta/lock，取回 strategy/{name}/records/（含账本）；config 用镜像里的" "" "StepR6"
             ibkrLiveTask -> ibkrS3 "Ⅷ 本策略的文件、运行审计 >> 任务结束时保存｜保存 strategy/{name}/（成功和失败都保存），写 strategy/{name}/_meta/audit/，删除 _meta/lock" "" "StepR8"
 
             ibkrDataTask -> ibkrSimulationTask "data_update 成功 >> 每日仿真请求 Daily Sim（⑭-⑮）；怎么触发：未定义" "" "Infra"
@@ -391,11 +393,11 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
             ibkrScheduler -> ibkrLive "实盘调仓请求 rebalance（⑦-⑬、⑯-㉔） >> EventBridge 按调仓频率定时触发" "" "RunRebalance"
             ibkrScheduler -> ibkrLive "实盘表现评估请求 performance（㉕-㉗） >> 每个交易日收盘后启动" "" "RunPerformance"
             ibkrQd -> ibkrBacktestLocal "历史数据回测请求 backtest（⑭-⑮） >> Quant Developer 在本机手动运行" "" "Infra"
-            ibkrSecrets -> ibkrLive "环境变量 IBKR_*_ACCOUNT_ID / _HOST / _PORT、Oxford Street Data Provider API key >> 注入 oxs-live 任务；数据供应商的 key 按 provider.yaml 的 api_key_env 作为同名环境变量注入，⑩ 增量下载时用" "" "Infra"
+            ibkrSecrets -> ibkrLive "环境变量 IBKR_*_ACCOUNT_ID / _HOST / _PORT >> 注入 oxs-live 任务，下单和 ⑩ 增量下载共用｜变量名前缀见 provider.yaml 的 connection_env；IBKR 没有 API key" "" "Infra"
             ibkrSecrets -> gateway "IBKR 用户名、密码 >> 注入 ib-gateway，IBC 自动登录" "" "Infra"
-            # one undirected line: ⑧ / ⑯ / ⑰ / ㉕ flow Gateway -> oxs through brokers/ in the live runner
+            # one undirected line: ⑧ / ⑩ / ⑯ / ⑰ / ㉕ flow Gateway -> oxs through brokers/ in the live runner
             ibkrExecution -> gateway "㉓ 整股订单 >> 提交订单（--submit；干跑跳过；order_submit.py 经 brokers/）" "TWS API socket（VPC 内网，ib_async）" "Step23"
-            ibkrLive -> gateway "⑧ GET 时钟和交易日历 >> 判断今天是不是调仓日，不是就结束 / ⑯.1 GET 上一轮本策略订单的最新状态 >> 核对上一轮：哪些已成交、哪些仍未成交 / ⑯.2 撤单请求 >> 上一轮仍未成交的本策略订单撤单（只撤 client_order_id 前缀是本策略的单，不动人工下的单） / ⑰ GET 账户、持仓、最新价、可借券 >> 撤单之后的账户快照，交给 Pre-trade 检查账户、交给订单生成算订单｜下单前的持仓和价格追加写进持仓快照 / ㉕.1 GET 上一轮本策略订单的最新状态 >> 核对上一轮：哪些已成交、哪些仍未成交 / ㉕.2 撤单请求 >> 上一轮仍未成交的本策略订单撤单（只撤 client_order_id 前缀是本策略的单，不动人工下的单） / ㉕.4 GET 账户净值和收盘价 >> 净值追加写进 IBKR 净值账本｜同时 GET 收盘后的持仓，和收盘价一起追加写进持仓快照" "TWS API socket（VPC 内网，ib_async）" "Step08,Undirected"
+            ibkrLive -> gateway "⑧ GET 时钟和交易日历 >> 判断今天是不是调仓日，不是就结束 / ⑩ GET 行情与基本面数据 >> 增量下载缺的原始数据 bronze，并通过 ETL 管道生成清洗数据 gold｜IBKR 的数据经 IB Gateway 获取（TWS API socket，不走 HTTPS） / ⑯.1 GET 上一轮本策略订单的最新状态 >> 核对上一轮：哪些已成交、哪些仍未成交 / ⑯.2 撤单请求 >> 上一轮仍未成交的本策略订单撤单（只撤 client_order_id 前缀是本策略的单，不动人工下的单） / ⑰ GET 账户、持仓、最新价、可借券 >> 撤单之后的账户快照，交给 Pre-trade 检查账户、交给订单生成算订单｜下单前的持仓和价格追加写进持仓快照 / ㉕.1 GET 上一轮本策略订单的最新状态 >> 核对上一轮：哪些已成交、哪些仍未成交 / ㉕.2 撤单请求 >> 上一轮仍未成交的本策略订单撤单（只撤 client_order_id 前缀是本策略的单，不动人工下的单） / ㉕.4 GET 账户净值和收盘价 >> 净值追加写进 IBKR 净值账本｜同时 GET 收盘后的持仓，和收盘价一起追加写进持仓快照" "TWS API socket（VPC 内网，ib_async）" "Step08,Undirected"
             gateway -> ibkrServers "登录信息、请求、订单 >> 登录 IBKR，转发请求和订单，取回账户、行情、成交" "IBKR 专有协议，出站 TLS" "Infra,Undirected"
         }
     }

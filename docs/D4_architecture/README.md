@@ -2,7 +2,7 @@
 
 C4 图（`docs/C4_Architecture/`）讲**程序**怎么分；这里的图讲**数据**，分为 D1 → D4 四个级别：D1 画域，D2 画实体，D3 画物理存储，D4 画数据怎么流动。系统边界和外部系统不在这里另画，见 C4 的 [C1-context.svg](../C4_Architecture/C1-context.svg)。
 
-本文件按从上到下的顺序分为 7 部分：级别、图清单、和 C4 的对应、读图约定、D3 物理规则、接入新数据供应商、修改和重新生成。
+本文件按从上到下的顺序分为 8 部分：级别、图清单、和 C4 的对应、读图约定、D3 物理规则、D4 任务规则、接入新数据供应商、修改和重新生成。
 
 ## 1. 级别
 
@@ -22,15 +22,15 @@ C4 图（`docs/C4_Architecture/`）讲**程序**怎么分；这里的图讲**数
 | D1 | 领域模型 | 概念实体 | 有哪些业务对象，分属哪个域，以谁为准？ | [C1-context](../C4_Architecture/C1-context.svg) | [svg](D1_domain/D1-domain-model.svg) · [源](D1_domain/D1-domain-model.puml) |
 | D2.1 | 逻辑数据模型：业务实体 | ERD | 每个业务实体的主键、字段、基数，怎么按时点取数？ | D1 REF、MKT、STR、EXE | [svg](D2_logical/D2-1-logical-model-business.svg) · [源](D2_logical/D2-1-logical-model-business.puml) |
 | D2.2 | 逻辑数据模型：数据目录与运行元数据 | ERD | 每份数据从哪来、哪次任务写的？ | D1 CAT | [svg](D2_logical/D2-2-logical-model-metadata.svg) · [源](D2_logical/D2-2-logical-model-metadata.puml) |
-| — | 数据字典 | 字段契约 | 每个实体的字段、类型、必填、时间语义 | D2.1、D2.2 | [data-dictionary.md](D2_logical/data-dictionary.md) |
-| D3.1 | 目标存储布局 | 存储 | 每个实体存在哪个对象、什么格式、怎么分区？ | D2.1、D2.2、D4.1 | [svg](D3_physical/D3-1-storage-layout.svg) · [源](D3_physical/D3-1-storage-layout.puml) |
-| D3.2 | 保留规则 | 生命周期 | 每类对象放多久、什么时候删？ | D3.1 | [svg](D3_physical/D3-2-retention.svg) · [源](D3_physical/D3-2-retention.puml) |
+| — | 数据字典 | 字段契约 | 每个实体的字段、类型、必填、时间语义 | D2.1、D2.2 | [data-dictionary.csv](D2_logical/data-dictionary.csv) |
+| D3.1 | 目标存储布局 | 存储 | 每个实体存在哪个文件？ | D2.1、D2.2、D4.2 | [svg](D3_physical/D3-1-storage-layout.svg) · [源](D3_physical/D3-1-storage-layout.puml) |
+| D3.2 | 保留规则 | 生命周期 | 每个实体放多久、什么时候删？ | D3.1 | [svg](D3_physical/D3-2-retention.svg) · [源](D3_physical/D3-2-retention.puml) |
 | — | JSON Schema | 物理 schema | 每类元数据 JSON 的结构（机器可校验） | D2.2 | [schemas/](D3_physical/schemas/) |
-| D4.1 | 数据集血缘 | 血缘 | 每个数据集由谁经过什么转换得到？ | D1；实现 D2.1、D2.2 的实体 | [svg](D4_lineage/D4-1-dataset-lineage.svg) · [源](D4_lineage/D4-1-dataset-lineage.puml) |
-| D4.2 | 任务 DAG | 流水线 DAG | 每个转换由哪个任务执行，任务怎么衔接？ | D4.1、D3.1 | [svg](D4_lineage/D4-2-pipeline-dag.svg) · [源](D4_lineage/D4-2-pipeline-dag.puml) |
-| D4.3 | 实盘交易轮执行流程 | 任务内部流程 | 一轮里每一步读写哪个对象？ | D4.2 | [svg](D4_lineage/D4-3-trading-round-execution.svg) · [源](D4_lineage/D4-3-trading-round-execution.puml) |
+| D4.1 | 任务 DAG | 流水线 DAG | 有哪些任务，多久触发一次，按什么顺序跑哪些步骤？ | [C2-deployment-ibkr](../C4_Architecture/C2-deployment-ibkr.svg) | [svg](D4_lineage/D4-1-pipeline-dag.svg) · [源](D4_lineage/D4-1-pipeline-dag.puml) |
+| D4.2 | 数据集血缘 | 血缘 | 每个数据集由谁经过什么转换得到？ | D4.1；实现 D2.1、D2.2 的实体 | [svg](D4_lineage/D4-2-dataset-lineage.svg) · [源](D4_lineage/D4-2-dataset-lineage.puml) |
+| D4.3 | 实盘交易轮执行流程 | 任务内部流程 | 一轮里每一步读写哪个对象？ | D4.1 | [svg](D4_lineage/D4-3-trading-round-execution.svg) · [源](D4_lineage/D4-3-trading-round-execution.puml) |
 
-**ERD、血缘、DAG、部署各自分开**：ERD 是 D2.1、D2.2；血缘是 D4.1；DAG 是 D4.2、D4.3；部署是 C2-deployment-ibkr。
+**ERD、DAG、血缘、部署各自分开**：ERD 是 D2.1、D2.2；DAG 是 D4.1、D4.3；血缘是 D4.2；部署是 C2-deployment-ibkr。
 
 另有两个不是图的文件：
 
@@ -45,26 +45,50 @@ C4 图（`docs/C4_Architecture/`）讲**程序**怎么分；这里的图讲**数
 |---|---|---|
 | D3.1 目标存储布局 | [C2-containers](../C4_Architecture/C2-containers.svg) 的 Store "共享数据"；箭头 Ⅰ、Ⅱ、Ⅳ、⑪（写）、Ⅸ 和 ⑫（读公有 gold） | "共享数据" = D3.1 的 `providers/`、`gold/` 和 `feature/` |
 | D4.1、D4.2 | [C3-etl](../C4_Architecture/etl/C3-etl.svg) 的三个组件：原始数据下载、数据清洗、文件布局；箭头 Ⅰ-Ⅳ | 原始数据下载 = Ⅰ；数据清洗 = Ⅱ、Ⅲ、Ⅳ；文件布局 = D3.1 的路径规则 |
-| D4.1 | [C3-strategy](../C4_Architecture/strategy/C3-strategy.svg) 的策略配置 → 数据获取；箭头 Ⅶ | Ⅶ 由策略包的数据获取在 rebalance 里执行 |
-| D4.2、D4.3 | [C2-deployment-ibkr](../C4_Architecture/C2-deployment-ibkr.svg) 的 EventBridge、ECS Fargate（oxs-live、oxs-data-update）、S3、Secrets Manager、IB Gateway；步骤 Ⅰ-Ⅱ、Ⅳ、Ⅵ、Ⅷ、⑥-㉗ | 部署不另画；D4.2 的 data_update = ECS task oxs-data-update；D4.3 的每一步编号和 C2-deployment-ibkr 相同 |
+| D4.2 | [C3-strategy](../C4_Architecture/strategy/C3-strategy.svg) 的策略配置 → 数据获取；箭头 Ⅶ | Ⅶ 由策略包的数据获取在 rebalance 里执行 |
+| D4.1、D4.3 | [C2-deployment-ibkr](../C4_Architecture/C2-deployment-ibkr.svg) 的 EventBridge、ECS Fargate（oxs-live、oxs-data-update）、S3、Secrets Manager、IB Gateway；步骤 Ⅰ-Ⅱ、Ⅳ、Ⅵ、Ⅷ、⑥-㉗ | 部署不另画；D4.1 的 data_update = ECS task oxs-data-update；D4.3 的每一步编号和 C2-deployment-ibkr 相同 |
 | 全部 | C4 的 ①-㉗ 和 Ⅰ-Ⅳ、Ⅵ-Ⅸ 编号 | 同一个编号在 C4 和数据图里是同一步；Ⅰ-Ⅸ 是数据平台步骤，每一步出现在哪张 C4 图见 registry.md R4（Ⅴ 不画在 C4 上） |
 
 ## 4. 读图约定
 
-每张图的标题块都写五项：**级别**、**视角**、**范围**、**问题**、**上级**。图例不解释形状、颜色、边框（统一写在下面），只写图上看不出的内容和 Ⅰ-Ⅸ 编号表。
+每张图的标题只写编号、名称和一行目的；视角和上级见第 2 节的图清单。图例不解释形状、颜色、边框（统一写在下面），只写图上看不出的内容和 D1、D2 的连线编号表。D3、D4 的图没有图例，规则写在第 5、6 节。
 
 - **ID**：域（`REF`、`MKT`、`STR`、`EXE`、`CAT`）、实体（PascalCase）、数据集（`层.名字`）、步骤（①-㉗、Ⅰ-Ⅸ）、任务（`data_update_{provider}`、`trading_round_{strategy}`、`backtest_{strategy}`、`daily_sim_{strategy}`）在所有图里写法一致，定义见 registry.md。
-- **颜色只表示域**：绿 = REF，蓝 = MKT，橙 = STR，粉 = EXE，紫 = CAT，黄 = 系统外部，灰 = 数据层或基础设施。D1、D2.1、D2.2、D3.1、D4.1 用同一套颜色，所以同一个实体在各级图上颜色相同。
+- **实体编号**：每个实体有一个固定编号 `域-序号`，例如 `STR-3` = Run，全表见 registry.md R2。D1、D2 标在实体名前，D3、D4 标在实体名和它的文件名前，数据字典是"实体编号"列；搜同一个编号就能找到这个实体的定义、文件和读写它的步骤。
+- **颜色只表示域**：绿 = REF，蓝 = MKT，橙 = STR，粉 = EXE，紫 = CAT，黄 = 系统外部，灰 = 数据层或基础设施。D1、D2.1、D2.2、D3.1、D4.2 用同一套颜色，所以同一个实体在各级图上颜色相同。
 - **边框**：实线黑框 = 已经决定的设计；橙色点线框 = 未定义。图上只画已经决定的设计，代码还没做到的地方列在 [docs/src_next_update/](../src_next_update/)。
 - **编号**：①-㉗ 和 C4 图同一步、同一个含义；Ⅰ-Ⅸ 是数据平台步骤，Ⅰ-Ⅳ、Ⅵ-Ⅸ C4 图也用（Ⅴ 不画在 C4 上）。两套编号的全表见 registry.md R4。
+- **连线编号**：D1、D2.1、D2.2 的连线上只写 1、2、3…，每个编号的含义写在图顶部的编号表里。这些编号只在本图内有效，和上面两套步骤编号无关。改连线时，同步改 `.puml` 里的编号表。
 
 ## 5. D3 物理规则
 
-这些规则是 D3.1、D4.2、D4.3 共用的做法，图上只写一行，完整说明在这里。
+这些规则是 D3.1、D4.1、D4.3 共用的做法，完整说明在这里。
+
+**每个实体的文件格式**：存在哪个文件见 D3.1，由哪一步写、哪一步读见 [registry.md R6](registry.md#r6-追溯矩阵)。
+
+| 实体 | 格式 | 分区 | 文件内排序 | 写入方式 |
+|---|---|---|---|---|
+| CAT-1 Provider、CAT-2 ProviderDataset、CAT-3 ProviderField、CAT-4 FieldMap | YAML / CSV | 供应商 | — | 人工改，git 为准，S3 留副本 |
+| CAT-5 DataFile + CAT-6 DownloadRecord（bronze） | CSV + JSON | 供应商 / 表 / 下载日期 | — | 只增不改；json 和 csv 同名 |
+| REF-1 Instrument | Parquet | 不分区 | 主键 | data_update 每天全量重写；调仓前只补新出现、有变化的证券 |
+| REF-2 InstrumentIdentifier | Parquet | 不分区 | id_type, id_value, valid_from | data_update 每天全量重写；调仓前只补有变化的行 |
+| MKT-1 DailyBar | Parquet | 年（timestamp） | instrument_id, timestamp, known_from | 只重写有变化的年份 |
+| CAT-7 CleanRecord | JSON | 同旁边的 gold 文件 | — | 和 gold 文件一起写 |
+| MKT-2 FeatureValue + CAT-8 FeatureRecord | Parquet + JSON | 特征集 / 定义版本 / 年（timestamp） | instrument_id, timestamp | gold 有变化的年份重算；改定义写新版本 v{n} |
+| STR-1 Strategy、STR-2 UniverseMembership | YAML | 策略 | — | 人工改，git 为准，S3 留副本；universe 每个成员加 valid_from / valid_to |
+| STR-3 Run + STR-4 TargetWeight | JSON | 策略 | — | 一次调仓一个文件；带 data_as_of、gold_inputs |
+| STR-5 SimPnl | CSV | 策略 | session | 每个交易日追加一行，已有就不写；前面的列和 StrategyPnl 相同，后面加 data_as_of、git_sha 等 |
+| STR-6 SimPosition | CSV | 策略 | taken_at, instrument_id | 和 SimPnl 一起追加；列和 PositionSnapshot 相同 |
+| EXE-1 Order、EXE-2 Fill | JSON | 策略 | — | 写完立刻上传 |
+| EXE-3 EquitySnapshot | CSV | 策略 | — | 写完立刻上传；加 known_from 列留版本 |
+| EXE-4 PositionSnapshot | CSV | 策略 | taken_at, instrument_id | 只增不改；写完立刻上传 |
+| EXE-5 StrategyPnl、EXE-6 PerformanceAttribution | CSV | 策略 | session | 每次 performance 重算并覆盖 |
+| CAT-11 Report | PDF；每日回测收益是 CSV | 策略 | — | PDF 一次运行一个文件；backtest-returns.csv 每次回测覆盖 |
+| CAT-9 AuditLog + CAT-10 ObjectEntry | JSON | 供应商 / 策略 | — | 每个任务一个文件 |
 
 **账本怎么写**：账本只存在 S3（和 C2-deployment-ibkr 一致）。
 
-- 写完立刻上传：⑯.3 写状态、㉓ 写 pending_new、⑰ 写下单前的持仓、㉕.3 写状态、㉕.4 写净值和收盘后的持仓之后，马上把这一个文件 PUT 到 S3，不等任务结束（Ⅷ）。发单后容器死掉也不会丢记录；当天重跑还有 ㉒ 查 IBKR orderRef 兜底。
+- 写完立刻上传：⑯.3 写状态、㉓ 写 pending_new、⑰ 写下单前的持仓、㉕.3 写状态、㉕.4 写净值和收盘后的持仓之后，马上把这一个文件 PUT 到 S3，不等任务结束（Ⅷ）。㉓ 发单直接失败 = IBKR 没收到，从账本删掉这条。发单后容器死掉也不会丢记录；当天重跑还有 ㉒ 查 IBKR orderRef 兜底。
 - 加锁：任务开始时用条件写（`If-None-Match: *`）建 `_meta/lock`，已存在就退出；任务结束删除。锁里写 `started_at` 和 `expires`，过期的锁视为崩溃留下的，用 `If-Match` 覆盖；任务在锁过期之前自己停下。同一策略同一时间只有一个任务在跑，整文件上传不会互相覆盖。
 - 账本被误删或误改：靠 S3 版本控制恢复，`records/` 永不过期（D3.2）。
 
@@ -89,23 +113,60 @@ C4 图（`docs/C4_Architecture/`）讲**程序**怎么分；这里的图讲**数
 
 **gold 年分区怎么写**：在本地写新的 `year=YYYY/daily_bar.parquet`，上传覆盖同一个 key。S3 单个对象的 PUT 是原子的，读的人要么读到旧文件、要么读到新文件；旧版本靠 S3 版本控制留着（D3.2）。
 
+**存储类别**：Standard-IA 和 Glacier IR（Glacier Instant Retrieval）存储更便宜、读取按次收费，读的毫秒级延迟和 Standard 一样。每个实体什么时候换存储类别见 D3.2。
+
 **元数据记三层**（从细到粗）：
 
 1. 同名 `.json`：每个数据文件旁边一份。bronze 写 DownloadRecord，gold 写 CleanRecord。
 2. S3 对象元数据头 `x-amz-meta-*`：每个对象上传时带 sha256、producer、run-id、git-sha，不用下载就知道它是哪次运行写的。
 3. 审计日志 `_meta/audit/{run_id}.json`：每个任务结束时写一份，列出这次上传的每个对象和它的 S3 `version_id`，可以把策略文件夹还原到任意一次运行结束时的状态。
 
-## 6. 接入新数据供应商
+## 6. D4 任务规则
+
+这些规则是 D4.1 的任务怎么衔接、失败和重跑，图上不展开。
+
+**任务之间怎么衔接**：只有 daily_sim 要等 data_update 成功才跑。其他任务都读上游最近一次成功的结果，不等；只有 trading_round 连 IBKR。
+
+**代码和失败的影响**：
+
+| 任务 | 代码 | 失败的影响 |
+|---|---|---|
+| data_update | `oxs.etl.provider.{provider}.extract`（Ⅰ）、`.instruments`（Ⅱ）、`oxs.etl.unify`（Ⅲ）、`oxs.etl.gold`（Ⅳ）；Ⅴ 未定义 | 不影响 trading_round，调仓用最近一次成功的 gold，在 rebalance.json 的 notes 里记 gold 的数据日期 |
+| data_update 的 Ⅴ | 未定义 | 已写好的 gold 不回滚；feature 停在上一次成功的结果，notes 里记 feature 的数据日期 |
+| rebalance | `oxs.live rebalance` | 可以重新触发；已发过的订单由 ㉒ 跳过 |
+| performance | `oxs.live performance` | 不影响 rebalance（⑯ 自己核对上一轮）；当天的净值和报告缺失，IBKR 补不回历史净值 |
+| daily_sim | `oxs.simulation`（还没写） | 不影响 trading_round；缺的那天没有收益归因，补跑后下一次 performance 会算出来 |
+| backtest | `oxs.simulation` | 不影响其他任务，修好后重跑 |
+
+**重跑不出错（幂等）**：
+
+- Ⅰ：同一天、同样的过滤条件写同一个文件名，重跑覆盖成同样的内容。
+- Ⅳ：按主键合并，值没变不加新版本。
+- Ⅴ：同一定义版本、同样的 gold 得到同样的结果，重跑覆盖同一个年分区。
+- 订单：`client_order_id` 由策略、执行日、调仓时间点、合约、原因决定，先写账本再发单，已有的跳过。
+- rebalance.json：dry run 不覆盖已提交的记录。
+- sim-pnl.csv、sim-positions.csv：这个交易日已有行就不写。
+
+**不定时的操作**（不需要单独的任务）：
+
+- 回补历史：手动运行 data_update，带起止日期。Ⅰ 写成新的 bronze 文件，Ⅳ 只重写涉及的年分区；写进来的行 `known_from` = 这次的下载时间，所以过去某一时刻的按时点结果不变。
+- 新加字段或新表：data_update 跳过 Ⅰ，从已有 bronze 重放 Ⅲ、Ⅳ。
+- 新特征或改特征定义：只跑 Ⅴ，从 gold 全量算，写新的 `v{n}`；旧版本不动，老回测可以复现。
+- 使用者本机下载（Ⅸ）：Quant Researcher / Developer 自己从 S3 拉，不经过 ECS。
+
+**Ⅷ 保存文件**：跳过 `*.part`、`*.tmp`。
+
+## 7. 接入新数据供应商
 
 供应商相关的东西都按同一结构放，MVP 只有 IBKR 一个供应商。下表是一个供应商的文件放在哪：
 
 | 放什么 | 本地 | S3 | 进 git |
 |---|---|---|---|
-| 数据表 ProviderDataset | `src/oxs/etl/provider/{provider}/metadata/datasets.csv` | `providers/{provider}/metadata/datasets.csv` | 是 |
-| 字段和代码表 ProviderField / ProviderCode | `src/oxs/etl/provider/{provider}/metadata/fields.csv`、`codes.csv` | `providers/{provider}/metadata/fields.csv`、`codes.csv` | 是 |
-| 字段映射 FieldMap | `src/oxs/etl/provider/{provider}/metadata/field_map.csv` | `providers/{provider}/metadata/field_map.csv` | 是 |
-| 供应商信息 Provider（只有连接设置的变量名） | `src/oxs/etl/provider/{provider}/metadata/provider.yaml` | `providers/{provider}/metadata/provider.yaml` | 是 |
-| API key 的值 | 本地 `.env`；生产 AWS Secrets Manager | 不上 S3 | 否 |
+| 数据表 CAT-2 ProviderDataset | `src/oxs/etl/provider/{provider}/metadata/datasets.csv` | `providers/{provider}/metadata/datasets.csv` | 是 |
+| 字段和代码表 CAT-3 ProviderField / ProviderCode | `src/oxs/etl/provider/{provider}/metadata/fields.csv`、`codes.csv` | `providers/{provider}/metadata/fields.csv`、`codes.csv` | 是 |
+| 字段映射 CAT-4 FieldMap | `src/oxs/etl/provider/{provider}/metadata/field_map.csv` | `providers/{provider}/metadata/field_map.csv` | 是 |
+| 供应商信息 CAT-1 Provider（只有连接设置的变量名） | `src/oxs/etl/provider/{provider}/metadata/provider.yaml` | `providers/{provider}/metadata/provider.yaml` | 是 |
+| 连接设置的值（IBKR：账户 ID、Gateway 地址；别的供应商可能是 API key） | 本地 `.env`；生产 AWS Secrets Manager | 不上 S3 | 否 |
 | 原始下载（bronze） | `src/oxs/etl/provider/{provider}/Raw_Data_Sample/{dataset}/`（小样本，测试用） | `providers/{provider}/bronze/{dataset}/`（完整，只增不改） | 否 |
 | 下载代码 | `src/oxs/etl/provider/{provider}/extract.py` | — | 是 |
 
@@ -114,18 +175,18 @@ C4 图（`docs/C4_Architecture/`）讲**程序**怎么分；这里的图讲**数
 接一个新供应商的步骤：
 
 1. 新建 `src/oxs/etl/provider/{provider}/`，写 `extract.py`（`download_table`、`read_table`，下载时写 DownloadRecord）。
-2. 把供应商的数据字典存成 `metadata/DD_{as_of}_ALL.csv`，对应 ProviderDataset、ProviderField（数据字典）。
+2. 写 `metadata/datasets.csv`、`fields.csv`、`codes.csv`，对应 ProviderDataset、ProviderField、ProviderCode。供应商有可下载的数据字典就从它整理，没有就人工维护（例如 IBKR）。
 3. 写 `metadata/field_map.csv`，把字段映射到标准字段（D2.1 事实的列）。
-4. 写 `metadata/provider.yaml`：provider、vendor、api、**api_key_env（只写环境变量的名字，不写 key）**、extractor。
-5. 放 API key 的值，不进 git：本地在仓库根目录 `.env` 里加一行 `{api_key_env}=...`；生产在 AWS Secrets Manager 建一个 secret，加到 ECS 任务定义的 `secrets` 里，作为同名环境变量注入。
+4. 写 `metadata/provider.yaml`：provider、vendor、api、**connection_env（只写环境变量的名字或前缀，不写值；IBKR 是 `IBKR_{ACCOUNT}_`）**、extractor。
+5. 放连接设置的值，不进 git（IBKR 没有 API key，只有账户 ID、Gateway 地址和端口、client ID，用户名和密码只给 IB Gateway；别的供应商有 API key 时也放在这里）：本地在仓库根目录 `.env` 里按 `connection_env` 的名字加；生产在 AWS Secrets Manager 建一个 secret，加到 ECS 任务定义的 `secrets` 里，作为同名环境变量注入。
 
 gold 的格式和引擎都不用改。
 
-## 7. 修改和重新生成
+## 8. 修改和重新生成
 
-- **改名或加实体、数据集、步骤**：先改 [registry.md](registry.md)，再改用到它的图。实体或关系变了，同步 D1、D2.1 / D2.2 和数据字典；数据集或转换变了，同步 D4.1；存放位置变了，同步 D3.1 和 registry R6。
+- **改名或加实体、数据集、步骤**：先改 [registry.md](registry.md)，再改用到它的图。实体或关系变了，同步 D1、D2.1 / D2.2 和数据字典；数据集或转换变了，同步 D4.2；存放位置变了，同步 D3.1 和 registry R6。
 - **改图**：编辑 `*.puml`，然后在仓库根目录运行 `make data-diagrams` 生成 SVG（用和 C4 图同一个 PlantUML jar，没有就先 `make diagram-tools`）。
-- **改字段**：JSON 文件先改 `D3_physical/schemas/*.schema.json`，再同步数据字典。
+- **改字段**：JSON 文件先改 `D3_physical/schemas/*.schema.json`，再同步数据字典。数据字典是一个 CSV（UTF-8 带 BOM，Excel 可以直接打开），每个字段一行。用 Excel 看可以，改的时候用文本编辑器，因为 Excel 保存会改写日期、长数字这类示例值。
 - **校验已有文件是否符合 schema**：
 
   ```bash
