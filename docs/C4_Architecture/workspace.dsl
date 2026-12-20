@@ -457,6 +457,10 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
             exclude "postTradeRisk -> simulation"
             exclude "simulation -> postTradeRisk"
             autoLayout tb
+            properties {
+                # path is relative to build/diagrams/, where the .puml files are rendered
+                "plantuml.includes" "../../docs/C4_Architecture/render/layout-elk.puml"
+            }
         }
 
         component preTradeRisk "C3-risk-pre-trade" "C3 组件：Pre-trade 风控 /src/oxs/risk/pre_trade｜{steps}｜rebalance 实盘调仓请求里，算出每日权重之后、下单之前；上一轮订单核对 performance（㉕）也调用" {
@@ -467,6 +471,10 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
             exclude "execution -> simulation"
             exclude "execution -> live"
             autoLayout lr
+            properties {
+                # path is relative to build/diagrams/, where the .puml files are rendered
+                "plantuml.includes" "../../docs/C4_Architecture/render/layout-elk.puml"
+            }
         }
 
         component postTradeRisk "C3-risk-post-trade" "C3 组件：Post-trade 风控 /src/oxs/risk/post_trade｜{steps}｜performance 请求，每个交易日收盘后；㉕ 上一轮订单核对见 C3-risk-pre-trade，券商数据和 IBKR 账本读写见 C3-live" {
@@ -478,6 +486,10 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
             exclude "postTradeRisk -> simulation"
             exclude "simulation -> postTradeRisk"
             autoLayout lr
+            properties {
+                # path is relative to build/diagrams/, where the .puml files are rendered
+                "plantuml.includes" "../../docs/C4_Architecture/render/layout-elk.puml"
+            }
         }
 
         component execution "C3-execution" "C3 组件：订单生成与提交 /src/oxs/execution｜{steps}｜rebalance 实盘调仓请求的最后一段" {
@@ -489,6 +501,10 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
             exclude "live -> records"
             exclude "records -> live"
             autoLayout lr
+            properties {
+                # path is relative to build/diagrams/, where the .puml files are rendered
+                "plantuml.includes" "../../docs/C4_Architecture/render/layout-elk.puml"
+            }
         }
 
         component simulation "C3-simulation" "C3 组件：仿真交易 /src/oxs/simulation｜{steps}｜backtest 由 Quant Developer 手动运行，随时可跑，不需要账户；Daily Sim 每个交易日自动运行，实盘交易都不调用；输入是策略包算出的原始每日权重，不经过风控和整股取整" {
@@ -511,22 +527,38 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
             exclude "records -> live"
             exclude "records -> execution"
             autoLayout lr
+            properties {
+                # path is relative to build/diagrams/, where the .puml files are rendered
+                "plantuml.includes" "../../docs/C4_Architecture/render/layout-elk.puml"
+            }
         }
 
         component etl "C3-etl" "C3 组件：数据ETL /src/oxs/etl｜{steps}｜oxs-live 调仓前增量运行 Ⅰ-Ⅳ，oxs-data-update 每日休市后全量对账" {
             include *
             autoLayout lr
+            properties {
+                # path is relative to build/diagrams/, where the .puml files are rendered
+                "plantuml.includes" "../../docs/C4_Architecture/render/layout-elk.puml"
+            }
         }
 
         component strategy "C3-strategy" "C3 组件：策略包 /strategy/{name}｜{steps}｜⑩、Ⅰ-Ⅳ 见 C3-etl" {
             include *
             exclude "etl -> sharedData"
             autoLayout lr
+            properties {
+                # path is relative to build/diagrams/, where the .puml files are rendered
+                "plantuml.includes" "../../docs/C4_Architecture/render/layout-elk.puml"
+            }
         }
 
         component research "C3-research" "C3 组件：策略研究 /src/oxs/research｜{steps}｜① 数据、④ 购买数据、⑤ 移植策略见 C1-context、C2-containers" {
             include *
             autoLayout lr
+            properties {
+                # path is relative to build/diagrams/, where the .puml files are rendered
+                "plantuml.includes" "../../docs/C4_Architecture/render/layout-elk.puml"
+            }
         }
 
         dynamic live "C3-live-rebalance" "C3 动态图：一次 python -m oxs.live rebalance {name} --submit｜{steps}｜收盘后单独运行的 performance（㉕-㉗）见 C3-risk-post-trade" {

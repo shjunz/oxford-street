@@ -92,6 +92,8 @@ NAMES_PER_LINE = 2
 # Docstring sentences in a box are cut to this many characters
 MAX_TEXT = 90
 NOTE_COLOUR = "#5A6B7B"
+# Straight, right-angled arrows, as in C1-C3; path relative to the output folder build/diagrams/
+LAYOUT_INCLUDE = "!include ../../docs/C4_Architecture/render/layout-elk.puml"
 # How to read a C4 diagram, drawn in the top-left corner
 LEGEND = [
     "**怎么读这张图**",
@@ -399,7 +401,7 @@ def build(key, repo):
 
     title = f"C4 代码：{name} {shown_path}｜每个组件由哪些文件组成、文件里有哪些函数｜流程见 {parent}"
     legend = ["legend top left"] + LEGEND + ["endlegend"]
-    lines = ["@startuml", STYLE, f"title {title}"] + legend
+    lines = ["@startuml", LAYOUT_INCLUDE, STYLE, f"title {title}"] + legend
     # Components in the order of COMPONENT_FILES, then any unlisted folders
     order = list(COMPONENT_FILES[key]) + sorted(set(boxes) - set(COMPONENT_FILES[key]))
     for component in order:
