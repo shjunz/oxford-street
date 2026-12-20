@@ -30,11 +30,11 @@ PR 标题格式：<JIRA 编号> <一句话说明改动>
 - 
 
 ### 架构与文档
-<!-- C4 图（docs/C4_Architecture/）、模块 README、根目录 README -->
+<!-- C4 程序架构（docs/C4_Architecture/）、D4 数据架构（docs/D4_architecture/）、T2 测试架构（docs/T2_architecture/）、模块 README、根目录 README -->
 - 
 
-### 回测模块
-<!-- src/oxs/simulation：收益计算、调仓频率、绩效指标、样本划分 -->
+### 仿真交易模块（Simulation）
+<!-- src/oxs/simulation：回测（backtest）、每日仿真（daily-sim）、仿真引擎、成本假设、绩效指标、样本划分 -->
 - 
 
 ### 实盘交易模块
