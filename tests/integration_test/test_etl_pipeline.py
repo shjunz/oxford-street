@@ -137,3 +137,26 @@ def test_revised_prices_are_versioned(data_dir, download_clock):
     as_of = pd.Timestamp("2026-12-12", tz="UTC")
     pd.testing.assert_series_equal(_closes("CONTFUT:MES:CME", as_of), before)
     pd.testing.assert_series_equal(_closes("CONTFUT:MGC:COMEX", as_of), _closes("CONTFUT:MGC:COMEX"))
+
+def test_full_rebuild_after_contfut_only_update(data_dir, download_clock):
+    """
+    Gold first built from continuous futures only has no adjusted close; it is
+    stored as a number column, and a full rebuild from every bronze file works
+    and adds the dated contracts.
+    """
+
+    download_clock(FIRST)
+    paths = pipeline.download(FakeIB(SMALL), SMALL, START, today=TODAY)
+    pipeline.build_gold([p for p in paths if p.parent.name == "CONTFUT"])
+    stored, _ = read_table("daily_bar")
+    assert stored["close_adj"].isna().all() and stored["close_adj"].dtype == "float64"
+
+    # Gold written before this fix has the empty column without a type
+    for path in (data_dir / "gold" / "daily_bar").rglob("*.parquet"):
+        pd.read_parquet(path).astype({"close_adj": "object"}).assign(close_adj=None).to_parquet(path, index=False)
+    before = _closes("CONTFUT:MES:CME")
+    counts = pipeline.build_gold(pipeline._bronze_files(["TRADES", "ADJUSTED_LAST", "CONTFUT"]))
+    assert counts["daily_bar"] > 0
+    pd.testing.assert_series_equal(_closes("CONTFUT:MES:CME"), before)
+    bars, _ = read_daily_bars(["1002"], START, TODAY)
+    assert (bars["close_adj"] / bars["close_raw"]).to_numpy() == pytest.approx(0.99)
