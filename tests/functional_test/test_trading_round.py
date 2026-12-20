@@ -123,7 +123,9 @@ def test_dry_run_round(round_env, nightly):
     assert len(record["targets"]) == 3 and len(record["orders"]) == 3
     assert all(o["side"] == "buy" and o["reason"] == "open" and o["qty"] > 0 for o in record["orders"])
     assert all(o["client_order_id"].startswith("strategy_example-2026-12-14T1445-") for o in record["orders"])
-    assert record["gold_inputs"] and record["data_as_of"]
+    assert {i["key"] for i in record["gold_inputs"]} >= {"gold/instrument/instrument.parquet",
+                                                         "gold/daily_bar/year=2026/daily_bar.parquet"}
+    assert record["data_as_of"]
     assert "backtest_report" not in record and list((folder / "records").glob("*backtest*")) == []
     assert schema_errors("run-record", record) == []
     assert round_env["brokers"][0].submitted == []

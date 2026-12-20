@@ -76,7 +76,7 @@
     },
     "gold_inputs": {
       "type": "array",
-      "description": "⑫ 读到的 gold 文件",
+      "description": "读到的 gold 文件：⑫ 的日线；⑰ 的证券主表（前面的检查失败时不读，也不列；2026-12-20 以前的记录只有日线）",
       "items": {
         "type": "object",
         "required": ["key", "version_id"],
@@ -101,7 +101,7 @@
         "client_order_id": {
           "type": "string",
           "pattern": "^.+-\\d{4}-\\d{2}-\\d{2}T\\d{4}-.+-(open|close|adjust|roll)$",
-          "description": "{strategy}-{exec_session}T{HHMM}-{symbol}-{reason}，同一个调仓时间点重跑不变，保证不重复下单"
+          "description": "{strategy}-{exec_session}T{HHMM}-{symbol}-{reason}，同一个调仓时间点重跑不变；已有的跳过，没成交就被拒、撤销或过期的用同一个 id 重新发送"
         },
         "target_weight": {"type": "number", "description": "这个合约所属品种的目标权重；平掉的合约为 0"},
         "reason": {"enum": ["open", "close", "adjust", "roll"], "description": "roll = 换月平掉旧合约"},
@@ -129,7 +129,7 @@
       "required": ["client_order_id", "status"],
       "properties": {
         "client_order_id": {"type": "string"},
-        "status": {"type": "string", "description": "券商订单状态（小写）、already_present，或 rejected: {原因}"}
+        "status": {"type": "string", "description": "券商订单状态（小写）、already_present（这个 id 已发过）、already_present: {client_order_id}（同一合约还有这笔挂单），或 rejected: {原因}"}
       },
       "additionalProperties": false
     }

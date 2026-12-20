@@ -35,8 +35,8 @@ TASKS = {
 # Tasks that run a step, unless workspace.dsl names them: "⑭[backtest] ...", "㉙[rebalance,performance] ..."
 STEP_TASKS = {
     **dict.fromkeys("①②③④⑤⑥㉚", ["research"]),
-    **dict.fromkeys("⑦⑧⑨⑫⑬⑯⑰⑱⑲⑳㉑㉒㉓㉔", ["rebalance"]),
-    **dict.fromkeys("⑩⑪", ["rebalance", "data_update"]),
+    **dict.fromkeys("⑦⑧⑫⑬⑯⑰⑱⑲⑳㉑㉒㉓㉔", ["rebalance"]),
+    **dict.fromkeys("⑨⑩⑪", ["rebalance", "data_update"]),
     "⑪.5": ["data_update"],
     **dict.fromkeys("⑭⑮", ["daily_sim", "backtest"]),
     **dict.fromkeys("㉕㉖㉗", ["performance"]),

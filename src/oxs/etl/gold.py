@@ -21,17 +21,19 @@ from datetime import timedelta
 
 import pandas as pd
 
-from oxs import storage
 from oxs.etl.paths import DATA_DIR, GOLD_DIR, GOLD_LOCK, gold_path
+from oxs.runtime import storage
 
 # %%
 # Constants
 
-# Gold tables: primary key, versioned with known_from / known_to, partitioned by year
+# Gold tables: primary key, versioned with known_from / known_to, partitioned by year.
+# complete_per: the new rows hold every row of each value of this column, so stored
+# rows of that value with another key are deleted
 TABLES = {
     "instrument": {"key": ["instrument_id"], "versioned": False, "by_year": False},
     "instrument_identifier": {"key": ["id_type", "id_value", "valid_from"], "versioned": False,
-                              "by_year": False},
+                              "by_year": False, "complete_per": "instrument_id"},
     "daily_bar": {"key": ["instrument_id", "timestamp"], "versioned": True, "by_year": True},
 }
 
@@ -161,10 +163,12 @@ def _changed(current, fresh, key, values):
 # Versioned merge
 def merge_versions(stored, fresh, key):
     """
-    Merge new rows into a versioned table: a row equal to the current version
-    of its key is dropped; a changed row closes the current version
+    Merge new rows into a versioned table, in known_from order: a row equal
+    to the version before it is dropped; a changed row closes that version
     (known_to = the new row's known_from) and is added as the new version; a
-    row of a new key is added.
+    row of a new key is added. A row not newer than the stored current
+    version of its key is dropped: an older download never replaces a newer
+    one.
 
     Parameters
     ----------
@@ -172,8 +176,9 @@ def merge_versions(stored, fresh, key):
         Stored rows. Index = row number, Columns = key, values, known_from,
         known_to.
     fresh : pd.DataFrame
-        New rows. Index = row number, Columns = key, values, known_from. The
-        last row of a repeated key wins.
+        New rows, one or more versions per key. Index = row number, Columns =
+        key, values, known_from. The last row of a repeated (key, known_from)
+        wins.
     key : list of str
         Key columns.
 
@@ -203,38 +208,55 @@ def merge_versions(stored, fresh, key):
     3  c    3.0                       NaT
     """
 
-    fresh = fresh.drop_duplicates(key, keep="last").assign(known_to=pd.NaT)
+    fresh = fresh.drop_duplicates([*key, "known_from"], keep="last").assign(known_to=pd.NaT)
     fresh["known_to"] = pd.to_datetime(fresh["known_to"], utc=True)
     values = [c for c in fresh.columns if c not in key and c not in VERSION_COLUMNS]
 
-    # Nothing stored: every row is new
-    if stored.empty:
-        return fresh.reset_index(drop=True), len(fresh)
+    # Current version of each stored key; new rows not newer than it are dropped
+    current = fresh.iloc[:0]
+    if not stored.empty:
+        current = stored.loc[stored["known_to"].isna()]
+        since = fresh[key].merge(current[[*key, "known_from"]], on=key, how="left")["known_from"].to_numpy()
+        since = pd.Series(pd.to_datetime(since, utc=True), index=fresh.index)
+        fresh = fresh.loc[since.isna() | (fresh["known_from"] > since)]
 
-    # Compare with the current version of each key
-    current_rows = stored["known_to"].isna().to_numpy()
-    added, changed = _changed(stored.loc[current_rows], fresh, key, values)
+    # Versions of each key in time order, the stored one first
+    columns = [*key, *values, "known_from"]
+    both = [f.reindex(columns=columns).assign(row=f.index, is_new=new)
+            for f, new in ((current, False), (fresh, True)) if len(f)]
+    if not both:
+        return stored, 0
+    rows = pd.concat(both, ignore_index=True).sort_values([*key, "known_from"], ignore_index=True)
 
-    # Close the current version of each changed key
+    # Drop new rows equal to the version before them (two missing values count as equal)
+    same = (rows[key] == rows[key].shift()).all(axis=1)
+    for col in values:
+        before = rows[col].shift()
+        same &= (rows[col] == before).fillna(False).astype(bool) | (rows[col].isna() & before.isna())
+    rows = rows.loc[~(same & rows["is_new"])].reset_index(drop=True)
+
+    # Each version ends where the next one of its key starts
+    has_next = (rows[key] == rows[key].shift(-1)).all(axis=1)
+    rows["known_to"] = rows["known_from"].shift(-1).where(has_next)
+
+    # Close the stored versions that changed and add the new ones
+    closed = rows.loc[~rows["is_new"] & has_next]
     stored = stored.copy()
-    stored_keys = _keys(stored, key)
-    closing = current_rows & stored_keys.isin(changed).to_numpy()
-    fresh_keys = _keys(fresh, key)
-    new_from = dict(zip(fresh_keys, fresh["known_from"]))
-    stored.loc[closing, "known_to"] = stored_keys[closing].map(new_from).to_numpy()
-
-    # Add the changed and new rows as current versions
-    taken = fresh.loc[fresh_keys.isin(added | changed)]
-    merged = pd.concat([stored, taken], ignore_index=True)
+    if len(closed):
+        stored.loc[closed["row"], "known_to"] = closed["known_to"].to_numpy()
+    new = rows.loc[rows["is_new"]]
+    taken = fresh.loc[new["row"]].assign(known_to=new["known_to"].array)
+    merged = pd.concat([stored, taken], ignore_index=True) if len(stored) else taken.reset_index(drop=True)
 
     return merged, len(taken)
 
 # Overwriting merge
-def merge_overwrite(stored, fresh, key):
+def merge_overwrite(stored, fresh, key, complete_per=None):
     """
     Merge new rows into an overwritten table: a row equal to the stored row of
     its key (known_from aside) keeps the stored row; a changed or new row
-    replaces it.
+    replaces it. With `complete_per`, stored rows whose key changed are
+    deleted.
 
     Parameters
     ----------
@@ -245,13 +267,16 @@ def merge_overwrite(stored, fresh, key):
         repeated key wins.
     key : list of str
         Key columns.
+    complete_per : str or None
+        Column of which `fresh` holds every row per value, e.g. instrument_id:
+        a stored row of such a value whose key is not in `fresh` is deleted.
 
     Returns
     -------
     merged : pd.DataFrame
         Stored rows, changed ones replaced, then new rows. Index = row number.
     added_rows : int
-        Number of rows changed or added.
+        Number of rows changed, added or deleted.
 
     Examples
     --------
@@ -270,10 +295,14 @@ def merge_overwrite(stored, fresh, key):
     values = [c for c in fresh.columns if c not in key and c not in VERSION_COLUMNS]
     added, changed = _changed(stored, fresh, key, values)
     taken = fresh.loc[_keys(fresh, key).isin(added | changed)]
-    kept = stored.loc[~_keys(stored, key).isin(changed)]
+    stored_keys = _keys(stored, key)
+    gone = pd.Series(False, index=stored.index)
+    if complete_per is not None:
+        gone = stored[complete_per].isin(fresh[complete_per]) & ~stored_keys.isin(_keys(fresh, key))
+    kept = stored.loc[~stored_keys.isin(changed) & ~gone]
     merged = pd.concat([kept, taken], ignore_index=True)
 
-    return merged, len(taken)
+    return merged, len(taken) + int(gone.sum())
 
 # %%
 # Files
@@ -356,6 +385,49 @@ def read_table(table, years=None):
 
     return rows, files
 
+# Files read, as a run record lists them
+def _gold_inputs(files, versions):
+    """
+    gold_inputs entries of some gold files.
+
+    Parameters
+    ----------
+    files : list of Path
+        Files read.
+    versions : list of str or None
+        S3 version per file. None for a local file.
+
+    Returns
+    -------
+    gold_inputs : list of dict
+        {"key": path relative to data/, "version_id": S3 version} per file.
+    """
+
+    return [{"key": f.relative_to(DATA_DIR).as_posix(), "version_id": v} for f, v in zip(files, versions)]
+
+# Instrument table with the file it came from
+def read_instruments():
+    """
+    The gold instrument table. It keeps no old values, so only the S3 version
+    in gold_inputs tells later which multipliers and dates a run used.
+
+    Parameters
+    ----------
+    None
+
+    Returns
+    -------
+    instruments : pd.DataFrame
+        Columns as oxs.etl.provider.ibkr.instruments.INSTRUMENT_COLUMNS; empty
+        without columns if nothing is stored.
+    gold_inputs : list of dict
+        Files read, as in read_daily_bars.
+    """
+
+    instruments, files, versions = _read_versions("instrument")
+
+    return instruments, _gold_inputs(files, versions)
+
 # Gold file and its CleanRecord write
 def _write_file(rows, path, sources, sort_by):
     """
@@ -408,20 +480,19 @@ def update_table(table, fresh, sources):
     Returns
     -------
     added_rows : int
-        Number of rows added or changed.
+        Number of rows added, changed or deleted.
     """
 
     spec = TABLES[table]
     key = spec["key"]
     if fresh.empty:
         return 0
-    merge = merge_versions if spec["versioned"] else merge_overwrite
     sort_by = key + (["known_from"] if spec["versioned"] else [])
 
     # Unpartitioned: one file
     if not spec["by_year"]:
         stored, _ = read_table(table)
-        merged, added = merge(stored, fresh, key)
+        merged, added = merge_overwrite(stored, fresh, key, spec.get("complete_per"))
         if added:
             _write_file(merged, gold_path(table), sources, sort_by)
         return added
@@ -431,7 +502,7 @@ def update_table(table, fresh, sources):
     total = 0
     for year in sorted(years.unique()):
         stored, _ = read_table(table, [year])
-        merged, added = merge(stored, fresh.loc[years == year], key)
+        merged, added = merge_versions(stored, fresh.loc[years == year], key)
         if added:
             _write_file(merged, gold_path(table, year), sources, sort_by)
         total += added
@@ -501,7 +572,7 @@ def read_daily_bars(instrument_ids, start, end, as_of=None):
     """
 
     rows, files, versions = _read_versions("daily_bar", range(start.year, end.year + 1))
-    inputs = [{"key": f.relative_to(DATA_DIR).as_posix(), "version_id": v} for f, v in zip(files, versions)]
+    inputs = _gold_inputs(files, versions)
     if rows.empty:
         return rows, inputs
 

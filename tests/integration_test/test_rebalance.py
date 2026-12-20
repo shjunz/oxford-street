@@ -273,3 +273,70 @@ def test_blank_blocks_record_nothing(run):
     """
 
     assert not {"drawdown", "cost_estimate", "feature_inputs"} & set(run())
+
+# %%
+# Running a Slot Again
+
+# An order the first run of the slot sent
+def _sent(symbol, instrument_id, qty, status, filled=0.0):
+    """
+    OrderRecord of the round the Runner trades.
+    """
+
+    return OrderRecord(f"demo-2026-12-14T1445-{symbol}-open", symbol, "buy", float(qty), filled, 100.0, status,
+                       datetime(2026, 12, 14, 14, 46, tzinfo=CT), instrument_id=instrument_id)
+
+def test_blocked_run_keeps_the_submitted_record(run):
+    """
+    A second --submit run of the slot that is blocked leaves the submitted
+    record in place.
+    """
+
+    run(submit=True)
+    assert run(submit=True, broker={"is_open": False})["status"] == "submitted" and run.code == 1
+
+def test_partly_filled_round_is_not_sent_twice(run):
+    """
+    Run again while the first order is partly filled and still open: the
+    rest is not sent a second time.
+    """
+
+    first = {o["symbol"]: o["qty"] for o in run(submit=True)["orders"]}
+    orders = [_sent("MESH7", "102", first["MESH7"], "partially_filled", 2.0),
+              _sent("MGCG7", "201", first["MGCG7"], "filled", float(first["MGCG7"]))]
+    record = run(submit=True, previous=orders, broker={"positions": {"102": 2, "201": first["MGCG7"]}})
+    assert run.broker.submitted == [] and record["status"] == "submitted"
+    assert [x["status"] for x in record["submitted"]] == ["already_present: demo-2026-12-14T1445-MESH7-open"]
+    assert schema_errors("run-record", record) == []
+
+def test_rejected_order_is_sent_by_the_next_run(run):
+    """
+    Run again after a rejection: only the rejected order is sent.
+    """
+
+    first = {o["symbol"]: o["qty"] for o in run(submit=True)["orders"]}
+    orders = [_sent("MESH7", "102", first["MESH7"], "rejected"),
+              _sent("MGCG7", "201", first["MGCG7"], "filled", float(first["MGCG7"]))]
+    run(submit=True, previous=orders, broker={"positions": {"201": first["MGCG7"]}})
+    assert [cid for cid, _ in run.broker.submitted] == ["demo-2026-12-14T1445-MESH7-open"]
+
+def test_evening_orders_are_cancelled_in_the_morning(run):
+    """
+    The 09:00 run cancels what the 18:00 run of the same session, the
+    evening before, left open.
+    """
+
+    evening = OrderRecord("demo-2026-12-14T1800-MESH7-open", "MESH7", "buy", 5.0, 0.0, None, "new",
+                          datetime(2026, 12, 13, 18, 0, tzinfo=CT), instrument_id="102")
+    record = run(submit=True, previous=[evening], at=(9, 1), rebalance={"times": ["18:00", "09:00"]})
+    assert record["slot"] == "09:00" and record["previous_round"]["cancelled"] == [evening.client_order_id]
+
+def test_position_without_price_blocks_the_round(run):
+    """
+    Closing a position that has no price blocks the run: the size of the
+    order cannot be checked.
+    """
+
+    record = run(submit=True, weight=0.0, broker={"positions": {"101": 500}, "price": {}})
+    assert record["status"] == "blocked" and run.broker.submitted == []
+    assert any("no price" in f for f in record["failures"])

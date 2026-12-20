@@ -21,8 +21,8 @@ from datetime import date, datetime, timezone
 
 import pandas as pd
 
-from oxs import storage
 from oxs.etl.paths import PROVIDERS_DIR, bronze_path
+from oxs.runtime import storage
 
 # %%
 # Constants

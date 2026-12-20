@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:oxs:schema:s3-object-metadata:1",
-  "title": "S3 对象元数据（计划）",
+  "title": "S3 对象元数据",
   "description": "每个对象上传时附带的 S3 用户元数据（x-amz-meta-* 头，键名不带前缀、全小写）。S3 规定用户元数据总共不超过 2 KB，所以这里只放定位和校验用的短字段，详细内容放在同名 .json 里。",
   "type": "object",
   "required": ["sha256", "producer", "run-id", "git-sha"],

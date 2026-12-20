@@ -43,8 +43,8 @@ C4 图（`docs/C4_Architecture/`）讲**程序**怎么分；这里的图讲**数
 
 | 数据图 | 复用的 C4 内容 | 怎么复用 |
 |---|---|---|
-| D3.1 目标存储布局 | [C2-containers](../C4_Architecture/C2-containers.svg) 的 Store "共享数据"；箭头 ⑪（⑪.1、⑪.2、⑪.4、⑪.5，写）、㉚ 和 ⑫.2（读） | "共享数据" = D3.1 的 `providers/`、`gold/` 和 `feature/` |
-| D4.1、D4.2 | [C3-etl](../C4_Architecture/etl/C3-etl.svg) 的四个分组：原始数据下载、数据清洗、共享特征、文件布局（框里是代码文件）；箭头 ⑩、⑪.1-⑪.5 | 原始数据下载 = ⑩、⑪.1；数据清洗 = ⑪.2、⑪.3、⑪.4；共享特征 = ⑪.5；文件布局 = D3.1 的路径规则 |
+| D3.1 目标存储布局 | [C2-containers](../C4_Architecture/C2-containers.svg) 的 Store "共享数据"；箭头 ⑪（⑪.1、⑪.2、⑪.4、⑪.5）、㉙（data_update）（写），⑨、⑫.2、⑭、㉚（读） | "共享数据" = D3.1 的 `providers/`、`gold/` 和 `feature/` |
+| D4.1、D4.2 | [C3-etl](../C4_Architecture/etl/C3-etl.svg) 的四个分组：原始数据下载、数据清洗、共享特征、文件布局（框里是代码文件）；箭头 ⑨、⑩、⑪.1-⑪.5 | 原始数据下载 = ⑨、⑩、⑪.1；数据清洗 = ⑪.2、⑪.3、⑪.4；共享特征 = ⑪.5；文件布局 = D3.1 的路径规则 |
 | D4.2 | [C3-strategy](../C4_Architecture/strategy/C3-strategy.svg) 的 `config.yaml` → `data.py`；箭头 ⑫.1 | ⑫.1 由策略包的数据获取在 rebalance 里执行 |
 | D4.1、D4.3 | [C2-deployment-ibkr](../C4_Architecture/C2-deployment-ibkr.svg) 的 EventBridge、ECS Fargate（oxs-live、oxs-data-update）、S3、Secrets Manager、IB Gateway；步骤 ⑦-㉙ | 部署不另画；D4.1 的 data_update = ECS task oxs-data-update；D4.3 的每一步编号和 C2-deployment-ibkr 相同 |
 | 全部 | C4 的 ①-㉚ 编号 | 同一个编号在 C4 和数据图里是同一步、同一个含义；每一步的 C4 文字、出现在哪张 C4 图见 registry.md R4 |
@@ -73,7 +73,7 @@ C4 图（`docs/C4_Architecture/`）讲**程序**怎么分；这里的图讲**数
 | CAT-1 Provider、CAT-2 ProviderDataset、CAT-3 ProviderField、CAT-4 FieldMap | YAML / CSV | 供应商 | — | 人工改，git 为准，S3 留副本 |
 | CAT-5 DataFile + CAT-6 DownloadRecord（bronze） | CSV + JSON | 供应商 / 表 / 下载日期 | — | 只增不改；json 和 csv 同名 |
 | REF-1 Instrument | Parquet | 不分区 | 主键 | data_update 每天全量重写；调仓前只补新出现、有变化的证券 |
-| REF-2 InstrumentIdentifier | Parquet | 不分区 | id_type, id_value, valid_from | data_update 每天全量重写；调仓前只补有变化的行 |
+| REF-2 InstrumentIdentifier | Parquet | 不分区 | id_type, id_value, valid_from | data_update 每天全量重写；调仓前只补有变化的行；IBKR 改了合约的日期时，这个合约的旧行删掉 |
 | MKT-1 DailyBar | Parquet | 年（timestamp） | instrument_id, timestamp, known_from | 只重写有变化的年份 |
 | CAT-7 CleanRecord | JSON | 同旁边的 gold 文件 | — | 和 gold 文件一起写 |
 | MKT-2 FeatureValue + CAT-8 FeatureRecord | Parquet + JSON | 特征集 / 定义版本 / 年（timestamp） | instrument_id, timestamp | gold 有变化的年份重算；改定义写新版本 v{n} |
@@ -90,7 +90,7 @@ C4 图（`docs/C4_Architecture/`）讲**程序**怎么分；这里的图讲**数
 
 **账本怎么写**：账本只存在 S3（和 C2-deployment-ibkr 一致）。
 
-- 写完立刻上传：⑯.3 写状态、㉓ 写 pending_new、⑰ 写下单前的持仓、㉕.3 写状态、㉕.4 写净值和收盘后的持仓之后，马上把这一个文件 PUT 到 S3，不等任务结束（㉙）。㉓ 发单直接失败 = IBKR 没收到，从账本删掉这条。发单后容器死掉也不会丢记录；当天重跑还有 ㉒ 查 IBKR orderRef 兜底。
+- 写完立刻上传：⑧ 写上一交易日的净值、⑯.3 写状态、㉓ 写 pending_new、⑰ 写下单前的持仓、㉕.3 写状态、㉕.4 写净值和收盘后的持仓之后，马上把这一个文件 PUT 到 S3，不等任务结束（㉙）。㉓ 发单直接失败 = IBKR 没收到，从账本删掉这条。发单后容器死掉也不会丢记录；当天重跑还有 ㉒ 查 IBKR orderRef 兜底。
 - 加锁：任务开始时用条件写（`If-None-Match: *`）建 `_meta/lock`，已存在就退出；任务结束删除。锁里写 `started_at` 和 `expires`，过期的锁视为崩溃留下的，用 `If-Match` 覆盖；任务在锁过期之前自己停下。同一策略同一时间只有一个任务在跑，整文件上传不会互相覆盖。
 - 账本被误删或误改：靠 S3 版本控制恢复，`records/` 永不过期（D3.2）。
 
@@ -104,22 +104,22 @@ C4 图（`docs/C4_Architecture/`）讲**程序**怎么分；这里的图讲**数
 **可复现**：每次调仓在 rebalance.json 里记两样东西。
 
 - `data_as_of`：读 gold 的截止时刻（= ⑪ 写完、⑫ 开始读的时刻，这样 ⑪ 刚补的数据也能读到）。⑫ 只取 `known_from ≤ data_as_of` 且 `known_to` 为空或 `> data_as_of` 的行，以后 gold 再更新、修正，用同一个 `data_as_of` 读出来的行也和当时一样。这一层不过期。
-- `gold_inputs`：读过的每个 gold 对象的 key、S3 `version_id`、旁边 CleanRecord 的 run_id。90 天内可以按 `version_id` 读回当时的文件逐字节核对；90 天后旧版本被删（D3.2），只剩 `data_as_of` 这一层。
-- 前提：⑪.4 只加新版本、不改旧行的值（只补 `known_to`）；`known_from` 取 bronze 的下载时间，所以从 bronze 重建 gold 后结果也不变。代码版本记在同一次运行的 AuditLog（`git_sha`），和 rebalance.json 用 run_id 对上。
+- `gold_inputs`：读过的每个 gold 对象（日线、证券主表）的 key、S3 `version_id`。90 天内可以按 `version_id` 读回当时的文件逐字节核对；90 天后旧版本被删（D3.2），只剩 `data_as_of` 这一层。证券主表直接覆盖、不带 `known_from`，`data_as_of` 管不到它，所以 90 天后不能再还原当时的合约乘数、最小变动价位。
+- 前提：⑪.4 只加新版本、不改旧行的值（只补 `known_to`）；`known_from` 取 bronze 的下载时间，重建时每次下载都按先后合并，所以从 bronze 重建 gold 后结果也不变（例外：同一天用同样的过滤条件下载两次，bronze 只留后一次，前一次的版本重建不出来）。代码版本记在同一次运行的 AuditLog（`git_sha`），用 AuditLog 的 `run_record`（rebalance.json 的 key）对上。
 
 **公有 gold 怎么加锁**：data_update 和每个策略的 rebalance（都是 ⑪.2、⑪.4）都会写公有 gold，可能同时改同一个年分区。
 
 - 写之前用条件写（`If-None-Match: *`）建 `gold/_meta/lock`；已存在就等几秒重试，超过总等待时间就报错。
 - 锁里写持有者、`started_at` 和 `expires`，过期的锁视为崩溃留下的，用 `If-Match` 覆盖。
-- 拿到锁后再读、合并、写回年分区，写完删除锁。同一时刻只有一个任务在写，不会丢更新。
+- 拿到锁后再读、合并、写回年分区，写完删除锁。同一时刻只有一个任务在写，不会丢更新。data_update 全量对账时，要读的 bronze 文件也在拿到锁之后才列出，等锁期间别的任务新下载的文件不会漏。
 
-**gold 年分区怎么写**：在本地写新的 `year=YYYY/daily_bar.parquet`，上传覆盖同一个 key。S3 单个对象的 PUT 是原子的，读的人要么读到旧文件、要么读到新文件；旧版本靠 S3 版本控制留着（D3.2）。
+**gold 年分区怎么写**：在内存里生成新的 `year=YYYY/daily_bar.parquet`，直接上传覆盖同一个 key，不落盘（没有配置 S3 时写本地文件）。S3 单个对象的 PUT 是原子的，读的人要么读到旧文件、要么读到新文件；旧版本靠 S3 版本控制留着（D3.2）。
 
-**存储类别**：Standard-IA 和 Glacier IR（Glacier Instant Retrieval）存储更便宜、读取按次收费，读的毫秒级延迟和 Standard 一样。每个实体什么时候换存储类别见 D3.2。
+**存储类别**：全部用 Standard，不转低频存储。文件都很小，S3 默认不转存小于 128 KB 的对象，转了也省不了多少钱。
 
 **元数据记三层**（从细到粗）：
 
-1. 同名 `.json`：每个数据文件旁边一份。bronze 写 DownloadRecord，gold 写 CleanRecord。
+1. 同名 `.json`：每个数据文件旁边一份。bronze 写 DownloadRecord，gold 写 CleanRecord，feature 写 FeatureRecord。
 2. S3 对象元数据头 `x-amz-meta-*`：每个对象上传时带 sha256、producer、run-id、git-sha，不用下载就知道它是哪次运行写的。
 3. 审计日志 `_meta/audit/{run_id}.json`：每个任务结束时写一份，列出这次上传的每个对象和它的 S3 `version_id`，可以把策略文件夹还原到任意一次运行结束时的状态。
 
@@ -127,13 +127,13 @@ C4 图（`docs/C4_Architecture/`）讲**程序**怎么分；这里的图讲**数
 
 这些规则是 D4.1 的任务怎么衔接、失败和重跑，图上不展开。
 
-**任务之间怎么衔接**：只有 daily_sim 要等 data_update 成功才跑。其他任务都读上游最近一次成功的结果，不等；只有 trading_round 连 IBKR。
+**任务之间怎么衔接**：只有 daily_sim 要等 data_update 成功才跑。其他任务都读上游最近一次成功的结果，不等。trading_round 和 data_update 连 IBKR，daily_sim 和 backtest 不连。
 
 **代码和失败的影响**：
 
 | 任务 | 代码 | 失败的影响 |
 |---|---|---|
-| data_update | `oxs.etl.provider.{provider}.extract`（⑩、⑪.1）、`.instruments`（⑪.2）、`oxs.etl.unify`（⑪.3）、`oxs.etl.gold`（⑪.4）、`oxs.etl.feature`（⑪.5） | 不影响 trading_round，调仓用最近一次成功的 gold，在 rebalance.json 的 notes 里记 gold 的数据日期 |
+| data_update | `oxs.etl.provider.{provider}.extract`（⑨、⑩、⑪.1）、`.instruments`（⑪.2）、`oxs.etl.unify`（⑪.3）、`oxs.etl.gold`（⑪.4）、`oxs.etl.feature`（⑪.5） | (1) 不影响 trading_round，调仓前自己增量补数据（⑨-⑪.4）<br>(2) 补完后数据仍没到信号日，⑱ 的数据检查不通过，这次调仓停下 |
 | data_update 的 ⑪.5 | `oxs.etl.feature` | (1) 已写好的 gold 不回滚<br>(2) feature 停在上一次成功的结果，notes 里记 feature 的数据日期 |
 | rebalance | `oxs.live rebalance` | (1) 可以重新触发<br>(2) 已发过的订单由 ㉒ 跳过 |
 | performance | `oxs.live performance` | (1) 不影响 rebalance（⑯ 自己核对上一轮）<br>(2) 当天的净值和报告缺失，IBKR 补不回历史净值 |
@@ -142,17 +142,17 @@ C4 图（`docs/C4_Architecture/`）讲**程序**怎么分；这里的图讲**数
 
 **重跑不出错（幂等）**：
 
-- ⑩、⑪.1：同一天、同样的过滤条件写同一个文件名，重跑覆盖成同样的内容。
-- ⑪.4：按主键合并，值没变不加新版本。
+- ⑩、⑪.1：同一天、同样的过滤条件写同一个文件名，重跑时用新下载的内容覆盖。
+- ⑪.4：按主键合并，值没变不加新版本；`known_from` 不晚于当前版本的行不合并，所以较旧的下载不会盖掉较新的值。
 - ⑪.5：同一定义版本、同样的 gold 得到同样的结果，重跑覆盖同一个年分区。
-- 订单：`client_order_id` 由策略、执行日、调仓时间点、合约、原因决定，先写账本再发单，已有的跳过。
-- rebalance.json：dry run 不覆盖已提交的记录。
+- 订单：`client_order_id` 由策略、执行日、调仓时间点、合约、原因决定，先写账本再发单。同一个 id 已有的跳过，但被拒、被撤销或过期而且一手都没成交的重新发送；同一时间点、同一合约还有挂单时，新订单也跳过，等挂单成交或撤销。
+- rebalance.json：已提交（submitted / partial）的记录只会被另一次已提交的记录覆盖，dry run 和被拦下的运行都不覆盖。
 - sim-pnl.csv、sim-positions.csv：这个交易日已有行就不写。
 
 **不定时的操作**（不需要单独的任务）：
 
-- 回补历史：手动运行 data_update，带起止日期。⑩、⑪.1 写成新的 bronze 文件，⑪.4 只重写涉及的年分区；写进来的行 `known_from` = 这次的下载时间，所以过去某一时刻的按时点结果不变。
-- 新加字段或新表：data_update 跳过 ⑩ 和 ⑪.1，从已有 bronze 重放 ⑪.3、⑪.4。
+- 回补历史（命令还没有，见[待更新清单](../src_next_update/2026_12_08.md)）：手动运行 data_update，带起止日期。⑩、⑪.1 写成新的 bronze 文件，⑪.4 只重写涉及的年分区；写进来的行 `known_from` = 这次的下载时间，所以过去某一时刻的按时点结果不变。
+- 新加字段或新表（命令还没有，见[待更新清单](../src_next_update/2026_12_08.md)）：data_update 跳过 ⑩ 和 ⑪.1，从已有 bronze 重放 ⑪.3、⑪.4。
 - 新特征或改特征定义：改策略 config.yaml 的 `features`、`version` 加 1，下一次 data_update 的 ⑪.5 从 gold 全量算，写新的 `v{n}`；旧版本不动。
 - 特征只按最新 gold 算：gold 修订后，同一版本里受影响的年份重算并覆盖，不保留修订前的值。
 - 使用者本机下载（㉚）：Quant Researcher / Developer 自己从 S3 拉，不经过 ECS。

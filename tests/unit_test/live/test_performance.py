@@ -79,7 +79,7 @@ def perform(tmp_path, monkeypatch):
 
         monkeypatch.setattr(runner, "load_strategy", lambda name: strategy)
         monkeypatch.setattr(runner, "make_broker", lambda s: broker)
-        monkeypatch.setattr(runner, "_instruments", lambda: INSTRUMENTS)
+        monkeypatch.setattr(runner, "_instruments", lambda: (INSTRUMENTS, []))
         monkeypatch.setattr("oxs.risk.post_trade.live_report.write_live_report", write_live_report)
         code = runner.performance("demo", start=start)
         return code, seen.get("cmp"), seen.get("info")

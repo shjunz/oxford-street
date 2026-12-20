@@ -45,9 +45,9 @@ from datetime import datetime, time, timedelta, timezone
 
 from dotenv import load_dotenv
 
-from oxs import storage
-from oxs.live.brokers.base import (CALENDAR, NY, AccountState, AssetInfo, MarginImpact, OrderRecord,
+from oxs.live.brokers.base import (CALENDAR, FAILED_STATUSES, NY, AccountState, AssetInfo, MarginImpact, OrderRecord,
                                    calendar_clock, calendar_sessions, order_id_parts, session_closed)
+from oxs.runtime import storage
 
 # %%
 # Constants
@@ -1607,11 +1607,15 @@ class IBKRBroker:
             shares, notional = fills.get(ref, (0.0, 0.0))
             if shares:
                 filled, avg = max(filled, shares), notional / shares
+            status = _status(st.status, filled, qty)
+            # A failed order sent again has the same orderRef: the one that did not fail counts
+            if ref in orders and status in FAILED_STATUSES and not filled:
+                continue
             session, reason = order_id_parts(ref)
             orders[ref] = OrderRecord(
                 client_order_id=ref, symbol=t.contract.localSymbol or t.contract.symbol,
                 side="buy" if o.action == "BUY" else "sell", qty=qty, filled_qty=filled,
-                filled_avg_price=avg if filled else None, status=_status(st.status, filled, qty),
+                filled_avg_price=avg if filled else None, status=status,
                 submitted_at=t.log[0].time if t.log else None,
                 exec_session=session, reason=reason, updated_at=now,
                 instrument_id=str(t.contract.conId) if t.contract.conId else None,

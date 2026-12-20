@@ -9,8 +9,8 @@ import argparse
 import sys
 from datetime import date
 
+from oxs.runtime.task import run_task
 from oxs.simulation import backtest_run, daily_sim
-from oxs.task import run_task
 
 # %%
 # Command Line

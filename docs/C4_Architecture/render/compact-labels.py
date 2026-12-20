@@ -47,6 +47,7 @@ CONTAINER_PATHS = {
     "Post-trade 风控": "/src/oxs/risk/post_trade",
     "订单生成与提交": "/src/oxs/execution",
     "策略研究": "/src/oxs/research",
+    "任务运行与存储": "/src/oxs/runtime",
 }
 # Container boxes in the C2 container and deployment views also show their folder under the name
 STORE_PATHS = {
@@ -81,7 +82,7 @@ STEP_CATEGORIES = [
     ("㉔", "实盘交易"),
     ("㉕", "Pre-trade 风控"),
     ("㉖", "Post-trade 风控"),
-    ("㉘", "ECS 任务（暂无代码）"),
+    ("㉘", "任务运行与存储"),
     ("㉚", "共享数据（暂无代码）"),
 ]
 # Steps whose sub-steps are in two containers, and sub-steps whose arrow ends in another container than their step's

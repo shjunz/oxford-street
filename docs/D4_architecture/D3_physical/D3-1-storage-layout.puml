@@ -109,7 +109,7 @@ package "s3://oxs-s3-bucket-1213/　版本控制开启，SSE-S3 加密，禁止�
     rectangle "<b>CAT-4</b> FieldMap" as Pe4 <<cat>> <<entity>>
     rectangle "<b>CAT-4</b>　metadata/field_map.csv" as Pf4 <<cat>> <<file>>
     rectangle "<b>CAT-3</b> ProviderField" as Pe3 <<cat>> <<entity>>
-    rectangle "<b>CAT-3</b>　metadata/fields.csv" as Pf3 <<cat>> <<file>>
+    rectangle "<b>CAT-3</b>　metadata/fields.csv、codes.csv" as Pf3 <<cat>> <<file>>
     rectangle "<b>CAT-2</b> ProviderDataset" as Pe2 <<cat>> <<entity>>
     rectangle "<b>CAT-2</b>　metadata/datasets.csv" as Pf2 <<cat>> <<file>>
     rectangle "<b>CAT-1</b> Provider" as Pe1 <<cat>> <<entity>>

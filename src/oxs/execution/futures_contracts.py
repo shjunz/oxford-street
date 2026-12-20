@@ -30,10 +30,19 @@ ROLL_DAYS = 5
 # Physically delivered products, (symbol, exchange). They roll by the first
 # notice day, not the last trade date: IBKR closes physically delivered
 # positions before first notice. IBKR contract details have no first notice
-# date; for COMEX metals it is the last business day of the month before the
-# contract month.
-FIRST_NOTICE_PRODUCTS = {("MGC", "COMEX"), ("GC", "COMEX"), ("SI", "COMEX"), ("SIL", "COMEX"),
-                         ("HG", "COMEX"), ("MHG", "COMEX")}
+# date; for these products it is the last business day of the month before
+# the contract month.
+FIRST_NOTICE_PRODUCTS = {
+    # Metals
+    *((s, "COMEX") for s in ("GC", "MGC", "SI", "SIL", "HG", "MHG")), *((s, "NYMEX") for s in ("PL", "PA")),
+    # US Treasuries
+    *((s, "CBOT") for s in ("ZT", "ZF", "ZN", "TN", "ZB", "UB")),
+    # Grains and oilseeds
+    *((s, "CBOT") for s in ("ZC", "ZW", "KE", "ZS", "ZM", "ZL", "ZO", "ZR", "YC", "YW", "YK"))}
+
+# Physically delivered products whose first notice day follows another rule,
+# not written yet: they are not traded
+NO_ROLL_RULE_PRODUCTS = {("LE", "CME"), *((s, "NYBOT") for s in ("KC", "CC", "CT", "OJ"))}
 
 # %%
 # Contracts
@@ -177,6 +186,9 @@ def execution_trade_contracts(members, instruments, exec_session, calendar, roll
     contracts, failures = {}, []
     for member in members:
         symbol, exchange = contfut_product(member)
+        if (symbol, exchange) in NO_ROLL_RULE_PRODUCTS:
+            failures.append(f"{member}: physically delivered, but its first notice day rule is not written yet")
+            continue
         rows = futures[(futures["symbol"] == symbol) & (futures["exchange"] == exchange)]
         for _, row in rows.iterrows():
             last = min(_roll_by(row, cal), cal.last_session.date())

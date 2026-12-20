@@ -179,3 +179,15 @@ def test_simulated_slippage_is_not_a_difference():
 
     table, _ = attribute([order("2026-12-14", 2, 2, 7001.0)], [snapshot("2026-12-14", 7000.0)], slippage=10.0)
     assert table["fill_price"].tolist() == pytest.approx([0, 0, 0])
+
+def test_evening_round_comes_before_the_daytime_round():
+    """
+    The 18:00 round of a CME session is the first one: contracts it left
+    unfilled stop counting once the 09:00 round filled them.
+    """
+
+    orders = [order("2026-12-14", 2, 0, None, slot="1800"), order("2026-12-14", 2, 2, 7000.0, slot="0900")]
+    snapshots = [snapshot("2026-12-14", 6990.0, "18:00"), snapshot("2026-12-14", 7000.0, "09:00")]
+    table, gaps = attribute(orders, snapshots, sim_qty=0.0, calendar="CMES", timezone="America/Chicago")
+    # Missed from 6990 to 7000: 2 x 10 points x 5 USD
+    assert table["unfilled"].tolist() == pytest.approx([-100.0, 0.0, 0.0]) and gaps == []

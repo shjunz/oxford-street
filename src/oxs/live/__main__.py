@@ -9,7 +9,7 @@ import argparse
 import sys
 
 from oxs.live import runner
-from oxs.task import run_read_only, run_task
+from oxs.runtime.task import run_read_only, run_task
 
 # %%
 # Command Line

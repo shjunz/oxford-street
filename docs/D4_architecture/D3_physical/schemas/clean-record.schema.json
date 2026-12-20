@@ -9,12 +9,12 @@
     "start": {
       "type": ["string", "null"],
       "format": "date",
-      "description": "最早一行 timestamp 的日期，YYYY-MM-DD；表没有 timestamp 列（instrument、instrument_identifier）时为 null"
+      "description": "最早一行 timestamp 的日期，YYYY-MM-DD；instrument_identifier 没有 timestamp 列，取 valid_from；instrument 没有日期列，为 null"
     },
     "end": {
       "type": ["string", "null"],
       "format": "date",
-      "description": "最晚一行 timestamp 的日期，YYYY-MM-DD；表没有 timestamp 列（instrument、instrument_identifier）时为 null"
+      "description": "最晚一行 timestamp 的日期，YYYY-MM-DD；instrument_identifier 没有 timestamp 列，取 valid_from；instrument 没有日期列，为 null"
     },
     "sources": {
       "type": "array",

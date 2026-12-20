@@ -13,6 +13,6 @@
   | ㉘.2 | 把连接设置（账户 ID、Gateway 地址）注入任务 | C2-deployment |
   | ㉘.3 | 把 IBKR 用户名、密码给 IB Gateway | C2-deployment |
   | ㉘.4 | IB Gateway 登录 IBKR，转发请求和订单 | C2-deployment |
-  | ㉘.5 | 取回本策略上次保存的文件 | C2-deployment |
-  | ㉙ | 任务结束：保存本策略的文件（成功和失败都保存），写运行审计 | C2-deployment |
+  | ㉘.5 | 取回本策略上次保存的文件 | C2、C3-runtime、C2-deployment |
+  | ㉙ | 任务结束：保存本策略的文件（成功和失败都保存）；data_update 保存有变化的供应商目录；写运行审计 | C2、C3-runtime、C2-deployment |
   | ㉚ | 使用者本机：Quant Researcher / Developer 取 gold、bronze 到自己电脑 | C2 |

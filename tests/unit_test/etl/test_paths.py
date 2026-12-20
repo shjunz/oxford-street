@@ -4,7 +4,9 @@ test_paths.py - Unit tests of oxs.etl.paths: bronze and gold file names.
 
 # %%
 # Imports
+import tomllib
 from datetime import date
+from pathlib import Path
 
 import pytest
 
@@ -76,3 +78,19 @@ def test_gold_path_follows_gold_dir(data_dir):
     assert paths.GOLD_DIR == data_dir / "gold"
     assert gold_path("daily_bar", 2024) == data_dir / "gold" / "daily_bar" / "year=2024" / "daily_bar.parquet"
     assert gold_path("instrument") == data_dir / "gold" / "instrument" / "instrument.parquet"
+
+# %%
+# Package
+
+def test_provider_metadata_is_shipped_with_the_package():
+    """
+    The package-data patterns of pyproject.toml match every provider metadata
+    file, so an installed wheel has them.
+    """
+
+    root = Path(__file__).resolve().parents[3]
+    config = tomllib.loads((root / "pyproject.toml").read_text())
+    folder = root / "src" / "oxs" / "etl"
+    shipped = {p for pattern in config["tool"]["setuptools"]["package-data"]["oxs.etl"] for p in folder.glob(pattern)}
+    metadata = {p for p in folder.glob("provider/*/metadata/*") if p.suffix in (".csv", ".yaml")}
+    assert metadata and metadata <= shipped

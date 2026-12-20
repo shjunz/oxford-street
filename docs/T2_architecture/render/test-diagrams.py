@@ -26,7 +26,7 @@ from steps import TASKS, dsl_steps, step_refs, tasks_of  # noqa: E402
 
 # C4 containers in the order of T1: key -> (name, folder)
 CONTAINERS = {
-    "etl": ("数据下载", "src/oxs/etl"),
+    "etl": ("数据ETL", "src/oxs/etl"),
     "strategy": ("策略包", "strategy/{name}"),
     "simulation": ("仿真交易", "src/oxs/simulation"),
     "live": ("实盘交易", "src/oxs/live"),
@@ -34,6 +34,7 @@ CONTAINERS = {
     "execution": ("订单生成与提交", "src/oxs/execution"),
     "post": ("Post-trade 风控", "src/oxs/risk/post_trade"),
     "research": ("策略研究", "src/oxs/research"),
+    "runtime": ("任务运行与存储", "src/oxs/runtime"),
     "common": ("公共代码和部署", "src/oxs、infra"),
 }
 LEVELS = {"unit": "单元", "integration": "集成", "functional": "端到端"}
@@ -92,8 +93,8 @@ GROUPS = [
      ["research/factor/test_operators.py", "research/combination_factor/test_combine.py",
       "research/sample/test_returns.py", "research/eval/cs/test_metrics.py"],
      ["factor/operators.py", "combination_factor/combine.py", "sample/returns.py", "eval/cs/metrics.py"], "③"),
-    ("unit", "S3 存取、写锁", ["common"], ["test_storage.py"], ["src/oxs/storage.py"], "⑪.1 ⑪.4 ㉘.5 ㉙"),
-    ("unit", "任务开始和结束", ["common"], ["test_task.py"], ["src/oxs/task.py"], "㉘.5 ㉙"),
+    ("unit", "S3 存取、写锁", ["runtime"], ["runtime/test_storage.py"], ["storage.py"], "⑪.1 ⑪.4 ㉘.5 ㉙"),
+    ("unit", "任务开始和结束", ["runtime"], ["runtime/test_task.py"], ["task.py"], "㉘.5 ㉙"),
     ("unit", "两处相同的文件", ["common"], ["test_copies.py"],
      ["src/oxs/simulation/loader.py", "src/oxs/simulation/report_table.py", "src/oxs/simulation/backtest_returns.py",
       "src/oxs/live/backtest_returns.py", "src/oxs/risk/post_trade/performance_metrics.py",
@@ -101,7 +102,7 @@ GROUPS = [
     ("unit", "S3 桶和保留规则", ["common"], ["infra/test_storage_stack.py"], ["infra/storage_stack.py"], ""),
     ("integration", "下载到 gold", ["etl"], ["test_etl_pipeline.py"], [], "⑨ ⑩ ⑪.1 ⑪.2 ⑪.3 ⑪.4"),
     ("integration", "策略取数和权重", ["strategy", "etl"], ["test_strategy_data.py"], [],
-     "⑨ ⑩ ⑪.1 ⑪.2 ⑪.3 ⑪.4 ⑪.5 ⑫.1 ⑫.2 ⑬"),
+     "⑨ ⑩ ⑪.1 ⑪.2 ⑪.3 ⑪.4 ⑪.5 ⑫.2 ⑬"),
     ("integration", "一次调仓", ["live", "pre", "execution", "post"], ["test_rebalance.py"], [],
      "⑧ ⑬ ⑯.1 ⑯.2 ⑰ ⑱ ⑲ ⑳ ㉑ ㉓ ㉔"),
     ("integration", "记录符合 JSON Schema", ["live", "pre", "execution"], ["test_record_schemas.py"], [],
@@ -110,13 +111,14 @@ GROUPS = [
      ["src/oxs/simulation/__main__.py"], "㉘.1"),
     ("functional", "一整轮：数据、调仓、回测", ["etl", "strategy", "simulation", "live", "pre", "execution"],
      ["test_trading_round.py"], [],
-     "⑦ ⑨ ⑩ ⑪.1 ⑪.2 ⑪.3 ⑪.4 ⑫.1 ⑫.2 ⑬ ⑭[backtest] ⑮[backtest] ⑰ ⑱ ⑲ ⑳ ㉑ ㉓ ㉔"),
-    ("functional", "S3 上的一整轮", ["etl", "strategy", "live", "pre", "execution", "common"], ["test_s3_round.py"], [],
+     "⑦ ⑨ ⑩ ⑪.1 ⑪.2 ⑪.3 ⑪.4 ⑫.2 ⑬ ⑭[backtest] ⑮[backtest] ⑰ ⑱ ⑲ ⑳ ㉑ ㉓ ㉔"),
+    ("functional", "S3 上的一整轮", ["etl", "strategy", "live", "pre", "execution", "runtime"], ["test_s3_round.py"], [],
      "⑩ ⑪.1 ⑪.2 ⑪.4 ⑫.2 ⑬ ㉒ ㉓ ㉔ ㉘.5 ㉙"),
 ]
 
 # Why a step has no test; any other step without one is drawn as missing
-NO_TEST = {**dict.fromkeys("①②④⑤⑥㉚", "人工步骤"), **dict.fromkeys(["㉘.3", "㉘.4"], "要连真实的 IB Gateway")}
+NO_TEST = {**dict.fromkeys("①②④⑤⑥㉚", "人工步骤"), **dict.fromkeys(["㉘.3", "㉘.4"], "要连真实的 IB Gateway"),
+           "⑫.1": "还没有代码"}
 
 # %%
 # Numbers

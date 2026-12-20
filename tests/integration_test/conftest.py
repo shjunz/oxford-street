@@ -135,7 +135,7 @@ class Runner:
         self.folder = strategy.folder
         self.monkeypatch.setattr(runner, "load_strategy", lambda name: strategy)
         self.monkeypatch.setattr(runner, "make_broker", lambda s: self.broker)
-        self.monkeypatch.setattr(runner, "_instruments", lambda: INSTRUMENTS)
+        self.monkeypatch.setattr(runner, "_instruments", lambda: (INSTRUMENTS, []))
 
         self.code = runner.rebalance("demo", **kwargs)
         paths = sorted((strategy.folder / "records").glob("*-rebalance.json"))

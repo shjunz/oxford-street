@@ -1,5 +1,5 @@
 """
-test_storage.py - Unit tests of oxs.storage: keys, conditional uploads, bronze
+test_storage.py - Unit tests of oxs.runtime.storage: keys, conditional uploads, bronze
 downloads and locks, locally and on an in-memory S3.
 """
 
@@ -11,8 +11,8 @@ from datetime import timedelta
 
 import pytest
 
-from oxs import storage
 from oxs.etl import gold, paths
+from oxs.runtime import storage
 from tests.schema_check import schema_errors
 
 # %%

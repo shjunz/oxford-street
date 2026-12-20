@@ -25,8 +25,8 @@ from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from oxs import storage
 from oxs.etl import paths
+from oxs.runtime import storage
 
 # %%
 # Constants
@@ -213,7 +213,7 @@ def _finish(store, code, command, strategy, provider):
         try:
             body = path.read_bytes()
             if store.etags.get(key) != storage.content_etag(body):
-                store.put(key, body, "oxs.task")
+                store.put(key, body, "oxs.runtime.task")
         except (OSError, storage.StorageError) as exc:
             errors.append(str(exc))
     if errors:
@@ -229,7 +229,7 @@ def _finish(store, code, command, strategy, provider):
              "objects": [store.objects[k] for k in sorted(store.objects)], "deleted": []}
     root = f"strategy/{strategy}" if strategy is not None else f"providers/{provider}"
     try:
-        store.put(f"{root}/_meta/audit/{store.run_id}.json", json.dumps(audit, indent=2).encode(), "oxs.task")
+        store.put(f"{root}/_meta/audit/{store.run_id}.json", json.dumps(audit, indent=2).encode(), "oxs.runtime.task")
     except storage.StorageError as exc:
         print(f"audit log not written: {exc}", file=sys.stderr)
         code = ERROR_CODE

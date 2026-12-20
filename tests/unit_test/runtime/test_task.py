@@ -1,5 +1,5 @@
 """
-test_task.py - Unit tests of oxs.task: lock, records, uploads and audit log
+test_task.py - Unit tests of oxs.runtime.task: lock, records, uploads and audit log
 around a command.
 """
 
@@ -13,8 +13,8 @@ from datetime import timedelta
 
 import pytest
 
-from oxs import storage, task
 from oxs.etl import paths
+from oxs.runtime import storage, task
 from tests.schema_check import schema_errors
 
 # %%

@@ -11,7 +11,7 @@ import pandas as pd
 import pytest
 
 from oxs.etl.provider.ibkr import pipeline
-from oxs.etl.provider.ibkr.pipeline import (ALL_DATASETS, REBALANCE_DATASETS, _download_start, _latest,
+from oxs.etl.provider.ibkr.pipeline import (ALL_DATASETS, REBALANCE_DATASETS, _download_start, _downloads,
                                             _timestamps, clean_bars, download, strategy_products)
 from tests.fakes import SMALL, TODAY, FakeIB
 
@@ -62,6 +62,14 @@ def test_download_start(last, covered, first):
     """
 
     assert _download_start(date(2024, 1, 1), last, covered) == first
+
+def test_download_start_after_the_last_download_leaves_no_gap():
+    """
+    A `start` after the last download continues from the last download, so
+    the days in between are not skipped for good.
+    """
+
+    assert _download_start(date(2026, 12, 1), date(2026, 10, 1), date(2018, 1, 1)) == date(2026, 9, 28)
 
 def test_download_skips_old_and_expired_contracts(data_dir):
     """
@@ -145,17 +153,17 @@ def test_timestamps_per_exchange():
     assert out.iloc[0] == pd.Timestamp("2026-12-11 22:00", tz="UTC")
     assert out.iloc[1] != out.iloc[0]
 
-def test_latest_keeps_last_download():
+def test_downloads_are_all_kept_in_time_order():
     """
-    Of the same (instrument_id, timestamp), the latest known_from wins; no
-    frame gives an empty table with the columns.
+    The same (instrument_id, timestamp) is kept once per download, oldest
+    first; no frame gives an empty table with the columns.
     """
 
     t0, t1 = pd.Timestamp("2026-12-10", tz="UTC"), pd.Timestamp("2026-12-11", tz="UTC")
     a = pd.DataFrame({"instrument_id": ["1"], "timestamp": [t0], "close": [1.0], "known_from": [t1]})
     b = pd.DataFrame({"instrument_id": ["1"], "timestamp": [t0], "close": [2.0], "known_from": [t0]})
-    assert _latest([a, b], ["close"])["close"].tolist() == [1.0]
-    assert _latest([], ["close"]).columns.tolist() == ["instrument_id", "timestamp", "close", "known_from"]
+    assert _downloads([a, b, a], ["close"])["close"].tolist() == [2.0, 1.0]
+    assert _downloads([], ["close"]).columns.tolist() == ["instrument_id", "timestamp", "close", "known_from"]
 
 def test_clean_bars_splits_trade_and_adjusted(data_dir):
     """

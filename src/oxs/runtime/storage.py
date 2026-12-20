@@ -10,7 +10,7 @@ storage.py - Read, write and lock the project's files, locally or in S3.
 #     gold/       S3: read and written in memory, never on the local disk
 #     providers/  S3: bronze files are downloaded once per process
 #     strategy/   S3: the local folder is the working copy. It is uploaded only
-#                 while oxs.task holds the strategy's lock
+#                 while oxs.runtime.task holds the strategy's lock
 #
 # gold/ and strategy/ objects are written only if the stored object is still
 # the one this process last read or wrote (If-Match / If-None-Match), so a

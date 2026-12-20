@@ -45,7 +45,7 @@ package "REF 参考数据" $C_REF {
   }
 }
 
-package "MKT 市场数据（事实，带两个时间）" $C_MKT {
+package "MKT 市场数据（事实）" $C_MKT {
   entity "MKT-1 DailyBar 日线" as DailyBar {
     * instrument_id : string <<PK,FK>>
     * timestamp : datetime <<PK>>（事件时间：收盘时刻 UTC）
@@ -58,15 +58,23 @@ package "MKT 市场数据（事实，带两个时间）" $C_MKT {
     volume : float（TRADES）
     * provider : string（→ D2.2 Provider）
   }
+  entity "MKT-2 FeatureValue 共享特征" as FeatureValue {
+    * feature_set : string <<PK>>
+    * version : int <<PK>>（定义版本）
+    * instrument_id : string <<PK,FK>>
+    * timestamp : datetime <<PK>>（事件时间：收盘时刻 UTC）
+    --
+    每个特征一列 : float
+  }
 }
 
 package "STR 策略与调仓" $C_STR {
   entity "STR-1 Strategy 策略" as Strategy {
     * strategy : string <<PK>>
     --
-    * rebalance : D | W | M
+    * rebalance : object（days、times …）
     * lookback_sessions : int
-    * data.field : string
+    data : object（download、today_bar）
     params / split / paper : object
     drawdown / costs / attribution / features : object
   }
@@ -89,8 +97,8 @@ package "STR 策略与调仓" $C_STR {
     * status : dry_run | blocked | submitted | partial
     turnover : float
     drawdown / cost_estimate : object
-    feature_inputs : object[]
-    failures / notes : string[]
+    gold_inputs / feature_inputs : object[]
+    * failures / notes : string[]
   }
   entity "STR-4 TargetWeight 目标权重" as TargetWeight {
     * strategy : string <<PK,FK>>
@@ -132,15 +140,16 @@ package "STR 策略与调仓" $C_STR {
 
 package "EXE 执行与账户" $C_EXE {
   entity "EXE-1 Order 订单" as Order {
-    * client_order_id : string <<PK>>（{strategy}-{exec_session}T{HHMM}-{symbol}-{reason}）
+    * strategy : string <<PK,FK>>
+    * client_order_id : string <<PK>>（{strategy}-{exec_session}T{HHMM}-{symbol}-{reason}，T{HHMM} = Run 的 slot）
     --
-    * strategy / exec_session / slot : <<FK>>（Run）
-    * instrument_id : string <<FK>>
+    exec_session : date <<FK>>（Run）
+    instrument_id : string <<FK>>
     * side : buy | sell
     * qty : number
-    * reason : open | close | adjust
+    reason : open | close | adjust | roll
     * status : string（最新状态）
-    submitted_at : datetime（事件时间）
+    * submitted_at : datetime | null（事件时间）
     updated_at : datetime（最后一次和券商同步）
   }
   entity "EXE-2 Fill 成交" as Fill {
@@ -213,6 +222,7 @@ Instrument " <b>16</b> " ||--o{ PositionSnapshot
 Strategy " <b>17</b> " ||--o{ StrategyPnl
 StrategyPnl " <b>18</b> " ||--o| PerformanceAttribution
 SimPnl " <b>19</b> " ||--o| PerformanceAttribution
+Instrument " <b>20</b> " ||--o{ FeatureValue
 
 InstrumentIdentifier -[hidden]-> DailyBar
 DailyBar -[hidden]-> Strategy
@@ -233,7 +243,7 @@ legend top left
   | 3 | Instrument → UniverseMembership | 属于哪些策略 | 10 | Order → Fill | 一笔订单多笔成交 | 17 | Strategy → StrategyPnl | 每个交易日一行 |
   | 4 | Strategy → UniverseMembership | 品种池 | 11 | Strategy → EquitySnapshot | 每个交易日的净值 | 18 | StrategyPnl → PerformanceAttribution | 同一天的实盘收益 |
   | 5 | Strategy → Run | 每次调仓一条 | 12 | Strategy → SimPnl | 每个交易日一行 | 19 | SimPnl → PerformanceAttribution | 同一天的仿真收益 |
-  | 6 | Run → TargetWeight | 目标权重 | 13 | SimPnl → SimPosition | 同一天的仿真持仓 |  |  |  |
+  | 6 | Run → TargetWeight | 目标权重 | 13 | SimPnl → SimPosition | 同一天的仿真持仓 | 20 | Instrument → FeatureValue | 共享特征 |
   | 7 | Instrument → TargetWeight | 权重对应的证券 | 14 | Instrument → SimPosition | 持仓的证券 |  |  |  |
 
   <b>两个时间</b>　事件时间 = 值描述的时刻；known_from / known_to = 系统知道这个值的区间（UTC）
@@ -242,6 +252,7 @@ legend top left
   <b>instrument_id</b> = IBKR conId，所有事实都用它，不用合约代码（期货合约代码约十年重复一次）
   <b>读完应知道</b>：每个实体的主键；Instrument 是所有事实的外键；
   DailyBar 和 EquitySnapshot 带 known_from，回测可以按时点取数，不会用到事后修订的值；
+  FeatureValue 由 DailyBar 的最新版本算出，重算时覆盖，不带 known_from；
   SimPnl、SimPosition 写下后不改，所以能看到当天的代码和数据算出来是多少；
   它们和实盘的 StrategyPnl、PositionSnapshot 同一套字段，可以直接相减
 endlegend

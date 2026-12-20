@@ -6,7 +6,9 @@ downloads into bronze, then instruments and daily bars into a temporary gold.
 # %%
 # Imports
 import json
-from datetime import date, datetime, timezone
+import shutil
+from contextlib import contextmanager
+from datetime import date, datetime, timedelta, timezone
 
 import pandas as pd
 import pytest
@@ -104,6 +106,65 @@ def test_records_match_schemas(data_dir, download_clock):
         assert schema_errors("clean-record", json.loads(path.read_text())) == [], path
     record = json.loads((data_dir / "gold" / "daily_bar" / "year=2026" / "daily_bar.json").read_text())
     assert record["start"] == "2026-11-02" and record["end"] == TODAY.isoformat()
+
+# %%
+# Rebuild
+
+def test_rebuild_from_bronze_gives_the_same_gold(data_dir, download_clock):
+    """
+    Deleting gold and loading every bronze file again gives the same
+    versions: the same known_from, known_to and prices.
+    """
+
+    ib = FakeIB(SMALL)
+    _update(ib, TODAY, FIRST, download_clock)
+    ib.scale[("MES", "CME")] = 1.01
+    _update(ib, date(2026, 12, 14), SECOND, download_clock)
+    key = ["instrument_id", "timestamp", "known_from"]
+    before = read_table("daily_bar")[0].sort_values(key, ignore_index=True)
+    assert before["known_to"].notna().any()
+
+    # A full reconcile on top of the gold changes nothing
+    assert pipeline.build_gold()["daily_bar"] == 0
+    shutil.rmtree(data_dir / "gold")
+    pipeline.build_gold()
+    pd.testing.assert_frame_equal(read_table("daily_bar")[0].sort_values(key, ignore_index=True), before)
+
+def test_bronze_is_read_again_under_the_lock(data_dir, download_clock, monkeypatch):
+    """
+    A full reconcile that waited for the lock also loads what another writer
+    downloaded meanwhile.
+    """
+
+    ib = FakeIB(SMALL)
+    _update(ib, TODAY, FIRST, download_clock)
+    lock = pipeline.gold_lock
+
+    @contextmanager
+    def late_lock(owner):
+        ib.scale[("MES", "CME")] = 1.01
+        download_clock(SECOND)
+        pipeline.download(ib, SMALL, START, today=date(2026, 12, 14))
+        with lock(owner) as held:
+            yield held
+
+    monkeypatch.setattr(pipeline, "gold_lock", late_lock)
+    assert pipeline.build_gold()["daily_bar"] > 0
+
+def test_revised_last_trade_date_leaves_one_validity(data_dir, download_clock):
+    """
+    A contract whose last trade date IBKR revised has one validity row per
+    code, not the old one next to the new one.
+    """
+
+    _update(FakeIB(SMALL), TODAY, FIRST, download_clock)
+    path = data_dir / "gold" / "instrument_identifier" / "instrument_identifier.parquet"
+    stored = pd.read_parquet(path)
+    moved = stored.assign(valid_from=[d - timedelta(days=1) for d in stored["valid_from"]])
+    moved.to_parquet(path, index=False)
+    pipeline.build_gold([])
+    ids = read_table("instrument_identifier")[0]
+    assert len(ids) == len(stored) and not ids.duplicated(["id_type", "id_value", "instrument_id"]).any()
 
 # %%
 # Later Updates

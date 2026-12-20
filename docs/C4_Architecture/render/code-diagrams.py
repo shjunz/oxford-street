@@ -37,6 +37,7 @@ DIAGRAMS = {
     "C4-strategy": ("策略包", "/strategy/{name}（示例：strategy_example）", "strategy/strategy_example",
                     "", "C3-strategy"),
     "C4-research": ("策略研究", "/src/oxs/research", "src/oxs/research", "oxs.research", "C3-research"),
+    "C4-runtime": ("任务运行与存储", "/src/oxs/runtime", "src/oxs/runtime", "oxs.runtime", "C3-runtime"),
 }
 # Argument defaults longer than this are shown as "…"
 MAX_DEFAULT = 14
@@ -347,10 +348,15 @@ def build(key, repo, files):
     for module, (path, tree) in modules.items():
         if module not in drawn:
             continue
+        # "from oxs.live import runner" imports the module oxs.live.runner
+        imports = []
         for source, names in imports_of(tree, module, path.name == "__init__.py").items():
-            # "from oxs.live import runner" imports the module oxs.live.runner
-            if len(names) == 1 and f"{source}.{names[0]}" in modules:
-                source, names = f"{source}.{names[0]}", []
+            files_named = [n for n in names if f"{source}.{n}" in modules
+                           or (repo / "src" / source.replace(".", "/") / f"{n}.py").is_file()]
+            imports += [(f"{source}.{n}", []) for n in files_named]
+            if len(files_named) < len(names) or not names:
+                imports.append((source, [n for n in names if n not in files_named]))
+        for source, names in imports:
             target = owner(source)
             if target is None:
                 # Other containers of this system only; standard and third-party libraries are left out

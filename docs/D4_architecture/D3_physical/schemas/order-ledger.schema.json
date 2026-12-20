@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:oxs:schema:order-ledger:1",
   "title": "OrderLedger 订单账本（只有 IBKR）",
-  "description": "IBKR 券商接口的本地订单账本，由 oxs.live.brokers.ibkr 写入（submit 发单前先写，_sync_orders 用 IBKR 当前状态覆盖，cancel_orders 撤单后再同步一次）。IBKR 不检查 orderRef 重复、几天后查不到已完成订单，所以去重和成交统计以它为准。外层 key = client_order_id。S3 key: strategy/{name}/records/ibkr-orders.json",
+  "description": "IBKR 券商接口的本地订单账本，由 oxs.live.brokers.ibkr 写入（submit 发单前先写，_sync_orders 用 IBKR 当前状态覆盖，cancel_orders 撤单后再同步一次）。IBKR 不检查 orderRef 重复、几天后查不到已完成订单，所以去重和成交统计以它为准。外层 key = client_order_id；没成交就被拒、撤销或过期的订单重新发送时，覆盖同一个 key。S3 key: strategy/{name}/records/ibkr-orders.json",
   "type": "object",
   "propertyNames": {
     "pattern": "^.+-\\d{4}-\\d{2}-\\d{2}(T\\d{4})?-.+$",

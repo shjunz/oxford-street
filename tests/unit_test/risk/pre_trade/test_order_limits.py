@@ -4,6 +4,8 @@ test_order_limits.py - Unit tests of oxs.risk.pre_trade.order_limits.
 
 # %%
 # Imports
+import pytest
+
 from oxs.live.brokers import OrderIntent
 from oxs.risk import risk_orders
 
@@ -35,12 +37,15 @@ def test_notional_uses_multiplier():
     assert risk_orders([_order("MESZ6", 5, 5.0)], {"1": 6000.0}, 0.1, LIMITS) == \
         ["MESZ6 order 150,000 > max_order_notional 120000"]
 
-def test_order_without_price_has_no_notional():
+@pytest.mark.parametrize("prices", [{}, {"1": None}, {"1": 0.0}, {"1": -5.0}, {"1": float("nan")}])
+def test_order_without_price_fails(prices):
     """
-    An order whose contract has no price counts as notional 0.
+    The size of an order without a positive price cannot be checked, so it
+    fails instead of counting as notional 0.
     """
 
-    assert risk_orders([_order("MESZ6", 100, 5.0)], {}, 0.1, LIMITS) == []
+    assert risk_orders([_order("MESZ6", 100, 5.0)], prices, 0.0, LIMITS) == \
+        ["MESZ6 order: no price, its size cannot be checked"]
 
 def test_count_and_turnover():
     """

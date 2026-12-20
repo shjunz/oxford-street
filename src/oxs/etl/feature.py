@@ -18,9 +18,9 @@ import re
 import pandas as pd
 import yaml
 
-from oxs import storage
 from oxs.etl import paths
 from oxs.etl.gold import as_of_rows, gold_lock, read_table
+from oxs.runtime import storage
 
 # %%
 # Constants

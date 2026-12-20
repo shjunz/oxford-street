@@ -84,18 +84,23 @@ def test_write_record_names_file_by_round(strategy, capsys):
     assert "record: strategy/demo/records/2026-12-14T1445-rebalance.json" in capsys.readouterr().out
 
 @pytest.mark.parametrize("old_status", ["submitted", "partial"])
-def test_dry_run_never_overwrites_a_submitted_round(strategy, old_status):
+def test_only_a_sent_round_overwrites_a_sent_round(strategy, old_status):
     """
-    A dry run or blocked record leaves a submitted round's record alone; a
-    second submit run replaces it.
+    A dry run and a blocked --submit run leave a submitted round's record
+    alone, so the go-live session stays known; a second run that sent orders
+    replaces it.
     """
 
     runner._write_record(strategy, _record(status=old_status, mode="submit"))
     assert runner._write_record(strategy, _record(status="blocked")) is None
     path = strategy.folder / "records" / "2026-12-14T1445-rebalance.json"
     assert json.loads(path.read_text())["status"] == old_status
-    runner._write_record(strategy, _record(status="blocked", mode="submit"))
-    assert json.loads(path.read_text())["status"] == "blocked"
+    assert runner._write_record(strategy, _record(status="blocked", mode="submit")) is None
+    assert json.loads(path.read_text())["status"] == old_status
+    assert runner._first_exec(strategy) == date(2026, 12, 14)
+    new_status = "partial" if old_status == "submitted" else "submitted"
+    runner._write_record(strategy, _record(status=new_status, mode="submit"))
+    assert json.loads(path.read_text())["status"] == new_status
 
 def test_dry_run_overwrites_a_dry_run(strategy):
     """

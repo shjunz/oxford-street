@@ -32,6 +32,13 @@ ORDER_ID_REST = re.compile(r"^\d{4}-\d{2}-\d{2}(?:T\d{4})?-.+-(?:open|close|adju
 # config.yaml paper.order_type values: market order now, market-on-close, or limit; the first is the default
 ORDER_TYPES = ("market", "moc", "limit")
 
+# OrderRecord statuses of an order that can still fill
+OPEN_STATUSES = ("pending_new", "accepted", "new", "partially_filled", "pending_cancel",
+                 "accepted_for_bidding", "pending_replace", "held")
+
+# OrderRecord statuses of an order that ended without filling completely
+FAILED_STATUSES = ("rejected", "canceled", "expired")
+
 # %%
 # Records
 
@@ -52,8 +59,9 @@ class OrderIntent:
     qty : int
         Whole contracts, > 0.
     client_order_id : str
-        {strategy}-{exec_session}T{HHMM}-{symbol}-{reason}, the same on every
-        re-run of the same rebalance slot, so an order is never sent twice.
+        {strategy}-{exec_session}T{HHMM}-{symbol}-{reason}. A re-run of the
+        same rebalance slot gives the same id for the same trade; the reason
+        changes if part of it filled (open, then adjust).
     target_weight : float
         Target notional / capital of the universe member the contract trades.
     reason : {"open", "close", "adjust", "roll"}
@@ -269,7 +277,7 @@ def order_id_parts(client_order_id):
 def order_round(client_order_id):
     """
     The rebalance round an order belongs to: execution session and slot.
-    Rounds sort in time order as strings.
+    round_sort_key puts rounds in time order.
 
     Parameters
     ----------
@@ -298,6 +306,49 @@ def order_round(client_order_id):
     key = match["session"] + (f"T{match['slot']}" if match["slot"] else "")
 
     return key
+
+# Time order of rebalance rounds
+def round_sort_key(round_key, calendar=CALENDAR, timezone=NY.key):
+    """
+    Sort key that puts rounds in time order. The text order is wrong for an
+    evening slot: 18:00 of a CME session comes before its 09:00.
+
+    Parameters
+    ----------
+    round_key : str
+        Output of order_round: YYYY-MM-DDTHHMM, or YYYY-MM-DD for the start
+        of the session, before all its slots.
+    calendar : str
+        exchange_calendars name of the strategy.
+    timezone : str
+        Time zone of the slots (config.yaml rebalance.timezone).
+
+    Returns
+    -------
+    key : tuple
+        (session, 0 start / 1 evening before / 2 session date, HHMM).
+
+    Examples
+    --------
+    >>> rounds = ["2026-12-15T0900", "2026-12-15T1800", "2026-12-14T1445", "2026-12-15"]
+    >>> sorted(rounds, key=lambda r: round_sort_key(r, "CMES", "America/Chicago"))
+    ['2026-12-14T1445', '2026-12-15', '2026-12-15T1800', '2026-12-15T0900']
+    """
+
+    import exchange_calendars as xcals
+
+    session, _, slot = round_key.partition("T")
+    if not slot:
+        return session, 0, ""
+
+    # A time after the session's close is on the evening before
+    cal = xcals.get_calendar(calendar)
+    evening = False
+    if cal.is_session(session):
+        moment = datetime.strptime(round_key, "%Y-%m-%dT%H%M").replace(tzinfo=ZoneInfo(timezone))
+        evening = moment >= cal.session_close(session)
+
+    return session, 1 if evening else 2, slot
 
 # Whether an order belongs to one strategy
 def is_strategy_order(client_order_id, strategy):

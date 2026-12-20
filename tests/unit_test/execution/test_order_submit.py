@@ -11,7 +11,7 @@ from types import SimpleNamespace
 import pytest
 
 from oxs.execution import execution_submit, execution_submit_gate, order_submit
-from oxs.live.brokers import OrderIntent
+from oxs.live.brokers import OrderIntent, OrderRecord
 from tests.fakes import CT
 
 # %%
@@ -173,3 +173,81 @@ def test_submit_unanswered_lookup_on_last_attempt():
     broker = ScriptedBroker([TimeoutError("t1")], [[], TimeoutError("lookup")])
     [out] = execution_submit(broker, [_order("MESZ6")], "demo-", SINCE, retries=1)
     assert out["status"] == "rejected: lookup" and len(broker.sent) == 1
+
+# %%
+# Running a Slot Again
+
+# An order the first run of the slot sent
+def _sent(symbol, status, filled=0.0, instrument_id="1", reason="open"):
+    """
+    OrderRecord of 5 contracts in the round of _order.
+    """
+
+    return OrderRecord(f"demo-2026-12-14T1445-{symbol}-{reason}", symbol, "buy", 5.0, filled, None, status, None,
+                       instrument_id=instrument_id)
+
+# Broker that already has some orders
+def _holding(*orders):
+    """
+    ScriptedBroker accepting one order, whose lookups return `orders`.
+    """
+
+    broker = ScriptedBroker(["accepted"], [])
+    broker.orders_with_prefix = lambda prefix, since: list(orders)
+
+    return broker
+
+@pytest.mark.parametrize("status", ["rejected", "canceled", "expired"])
+def test_failed_order_is_sent_again(status):
+    """
+    An order that ended without any fill is sent again under the same id.
+    """
+
+    broker = _holding(_sent("MESH7", status))
+    out = execution_submit(broker, [_order("MESH7")], "demo-", SINCE)
+    assert out == [{"client_order_id": "demo-2026-12-14T1445-MESH7-open", "status": "accepted"}]
+    assert len(broker.sent) == 1
+
+@pytest.mark.parametrize("status, filled", [("new", 0.0), ("pending_new", 0.0), ("filled", 5.0), ("canceled", 2.0)])
+def test_live_or_filled_order_is_not_sent_again(status, filled):
+    """
+    The same id is skipped if the order is open or filled, also in part.
+    """
+
+    broker = _holding(_sent("MESH7", status, filled))
+    assert execution_submit(broker, [_order("MESH7")], "demo-", SINCE)[0]["status"] == "already_present"
+    assert broker.sent == []
+
+def test_rest_of_a_partly_filled_order_is_not_sent_twice():
+    """
+    After a partial fill the plan gives an "adjust" order with a new id; it
+    waits while the first order is still open, and is sent once it is
+    cancelled.
+    """
+
+    rest = OrderIntent("1", "MESH7", "buy", 3, "demo-2026-12-14T1445-MESH7-adjust", 0.3, "adjust", 5.0)
+    broker = _holding(_sent("MESH7", "partially_filled", 2.0))
+    assert execution_submit(broker, [rest], "demo-", SINCE) == [
+        {"client_order_id": rest.client_order_id, "status": "already_present: demo-2026-12-14T1445-MESH7-open"}]
+    assert broker.sent == []
+    broker = _holding(_sent("MESH7", "canceled", 2.0))
+    assert execution_submit(broker, [rest], "demo-", SINCE)[0]["status"] == "accepted"
+
+def test_open_order_on_another_contract_does_not_block():
+    """
+    Only an open order on the same contract holds an order back.
+    """
+
+    broker = _holding(_sent("MGCG7", "new", instrument_id="2"))
+    assert execution_submit(broker, [_order("MESH7")], "demo-", SINCE)[0]["status"] == "accepted"
+
+def test_retry_ignores_the_earlier_rejection(no_sleep):
+    """
+    A dropped connection while sending a rejected order again: the old
+    rejection in the ledger does not count as the new order having arrived.
+    """
+
+    broker = _holding(_sent("MESH7", "rejected"))
+    broker.submits = [ConnectionError("socket closed"), "accepted"]
+    assert execution_submit(broker, [_order("MESH7")], "demo-", SINCE, retries=1)[0]["status"] == "accepted"
+    assert len(broker.sent) == 2

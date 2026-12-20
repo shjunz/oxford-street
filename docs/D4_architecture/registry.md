@@ -26,7 +26,7 @@
 | 参考数据 | `REF` | Instrument、InstrumentIdentifier | 数据供应商 | ⑪.2 | 未定义 |
 | 市场数据 | `MKT` | DailyBar、FeatureValue | DailyBar：数据供应商；FeatureValue：本系统（由公有 gold 算出） | ⑪.4、⑪.5 | 未定义 |
 | 策略与调仓 | `STR` | Strategy、UniverseMembership、Run、TargetWeight、SimPnl、SimPosition | Strategy、UniverseMembership：策略配置；Run、TargetWeight、SimPnl、SimPosition：本系统 | 人工、⑫.1、㉔、⑮（daily_sim） | 未定义 |
-| 执行与账户 | `EXE` | Order、Fill、EquitySnapshot、PositionSnapshot、StrategyPnl、PerformanceAttribution | 订单意图和去重：本系统；订单状态、成交、净值、持仓：IBKR；StrategyPnl、PerformanceAttribution：本系统（由其他实体算出） | ⑯.3、⑰、㉓、㉕.3、㉕.4、㉖.2、㉖.4 | 未定义 |
+| 执行与账户 | `EXE` | Order、Fill、EquitySnapshot、PositionSnapshot、StrategyPnl、PerformanceAttribution | 订单意图和去重：本系统；订单状态、成交、净值、持仓：IBKR；StrategyPnl、PerformanceAttribution：本系统（由其他实体算出） | ⑧、⑯.3、⑰、㉓、㉕.3、㉕.4、㉖.2、㉖.4 | 未定义 |
 | 数据目录与运行元数据 | `CAT` | Provider、ProviderDataset、ProviderField、FieldMap、DataFile、DownloadRecord、CleanRecord、FeatureRecord、AuditLog、ObjectEntry、Report | 供应商目录：人工维护的版本；其余：写数据的步骤 | 人工、⑪.1、⑪.2、⑪.4、⑪.5、⑮、㉗、㉙ | 未定义 |
 
 外部系统的 ID 如下，名字和 C1-context 相同。C1 里不和本系统交换数据的元素和箭头（①-④、只登录 IBKR 的人）不列：
@@ -51,7 +51,7 @@
 | REF-1 | Instrument | REF | 一个证券 | 概念实体 |
 | REF-2 | InstrumentIdentifier | REF | 一个代码的一段有效期 | 概念实体 |
 | MKT-1 | DailyBar | MKT | 证券 × 交易日 × 版本 | 概念实体 |
-| MKT-2 | FeatureValue | MKT | 特征集 × 定义版本 × 证券 × 交易日 | 概念实体（D1、D2.1 还没画） |
+| MKT-2 | FeatureValue | MKT | 特征集 × 定义版本 × 证券 × 交易日 | 概念实体 |
 | STR-1 | Strategy | STR | 一个策略 | 概念实体 |
 | STR-2 | UniverseMembership | STR | 策略 × 证券 × 有效期 | 概念实体 |
 | STR-3 | Run | STR | 策略 × 执行日 × 调仓时间点 | 概念实体 |
@@ -66,17 +66,17 @@
 | EXE-6 | PerformanceAttribution | EXE | 策略 × 交易日 | 概念实体 |
 | CAT-1 | Provider | CAT | 一个供应商 | 概念实体 |
 | CAT-2 | ProviderDataset | CAT | 供应商 × 表 | 概念实体 |
-| CAT-3 | ProviderField | CAT | 表 × 字段 | 概念实体 |
+| CAT-3 | ProviderField（含代码表 ProviderCode） | CAT | 表 × 字段；代码表：代码集 × 代码 | 概念实体 |
 | CAT-4 | FieldMap | CAT | 表 × 供应商字段 | 概念实体 |
 | CAT-5 | DataFile | CAT | 一个保存下来的数据文件 | 概念实体 |
 | CAT-6 | DownloadRecord | CAT | 一个 bronze 文件 | 概念实体 |
 | CAT-7 | CleanRecord | CAT | 一个 gold 文件 | 概念实体 |
-| CAT-8 | FeatureRecord | CAT | 一个 feature 文件 | 细化 DataFile（D2.2 还没画） |
+| CAT-8 | FeatureRecord | CAT | 一个 feature 文件 | 概念实体 |
 | CAT-9 | AuditLog | CAT | 一次任务 | 概念实体 |
 | CAT-10 | ObjectEntry | CAT | 任务 × 写入的对象 | 概念实体 |
 | CAT-11 | Report | CAT | 一份报告 | 概念实体 |
 
-**共享特征和策略专属信号的分界**：FeatureValue 只放多个策略都会用的特征（收益、波动率、ADV、市值、按财报发布日 `datekey` 对齐的基本面等），由 ⑪.5 从公有 gold 算出；只有一个策略用的信号（例如 strategy_example 的 12-1 动量）留在策略的 `weights.py`（⑬），不进 feature 层。
+**共享特征和策略专属信号的分界**：FeatureValue 只放多个策略都会用的特征（收益、波动率、ADV 等），由 ⑪.5 从公有 gold 算出；只有一个策略用的信号（例如 strategy_example 的 12-1 动量）留在策略的 `weights.py`（⑬），不进 feature 层。
 
 **特征只按最新 gold 算**：gold 修订后重算并覆盖，不像 gold 那样带 known_from，所以不能还原过去某一时刻算出的值。要保留旧结果就写新版本 `v{n}`。
 
@@ -101,7 +101,7 @@
 | `run_output.run` | 运行输出 | STR-3 Run | 策略 × 执行日 × 调仓时间点 | 每次调仓 |
 | `run_output.order` | 运行输出 | EXE-1 Order | 一个 client_order_id | 发单、同步券商时 |
 | `run_output.fill` | 运行输出 | EXE-2 Fill | 券商的一笔成交 | 同步券商时 |
-| `run_output.equity_snapshot` | 运行输出 | EXE-3 EquitySnapshot | 策略 × 交易日 × 版本 | 每个交易日收盘后 |
+| `run_output.equity_snapshot` | 运行输出 | EXE-3 EquitySnapshot | 策略 × 交易日 × 版本 | 每次调仓连接 IBKR 时；每个交易日收盘后 |
 | `run_output.position_snapshot` | 运行输出 | EXE-4 PositionSnapshot | 策略 × 记录时刻 × 合约 | 每次调仓下单前；每个交易日收盘后 |
 | `run_output.strategy_pnl` | 运行输出 | EXE-5 StrategyPnl | 策略 × 交易日 | 每个交易日收盘后 |
 | `run_output.sim_pnl` | 运行输出 | STR-5 SimPnl | 策略 × 交易日 | 每个交易日，公有 gold 更新后 |
@@ -124,15 +124,15 @@
 | ⑤ | 表现好的策略 | 移植策略 → src.strategy_config | 人工 | C1、C2 |
 | ⑥ | 上线 / 下线指令 | 启用 / 停用策略的 EventBridge 规则（不是每轮的定时触发，定时触发是 ㉘.1） | 人工 | C1、C2、C3-live |
 | ⑦ | 策略配置、取数和算权重的代码 | 读 src.strategy_config | rebalance | C2、C2-deployment、C3-strategy、C3-live |
-| ⑧ | GET 时钟和交易日历 | 读 src.ibkr 的时钟、交易日历 | rebalance | C1、C2、C2-deployment、C3-live |
-| ⑨ | 已有数据、下载记录 | 读 bronze 的下载记录，找出本策略缺的数据 | rebalance | C2、C2-deployment、C3-etl、C3-strategy |
+| ⑧ | GET 时钟和交易日历 | (1) 读 src.ibkr 的时钟、交易日历<br>(2) src.ibkr → equity_snapshot（上一交易日的收盘净值） | rebalance | C1、C2、C2-deployment、C3-live |
+| ⑨ | 已有数据、下载记录 | 读 bronze 的下载记录：rebalance 找出本策略缺的数据，data_update 找出每张表上次下载到哪天 | (1) rebalance<br>(2) data_update | C2、C2-deployment、C3-etl、C3-strategy |
 | ⑩ | GET 期货合约信息和日线 | src.provider_api → 内存 | (1) rebalance 增量<br>(2) data_update 全量对账 | C1、C2、C2-deployment、C3-etl、C3-strategy |
 | ⑪ | 下载到的原始数据 | ⑪.1-⑪.5 的合称 | (1) rebalance（到 ⑪.4）<br>(2) data_update | 不单独画，写成子步骤 |
 | ⑪.1 | 原始数据（bronze）、下载记录 | src.provider_api → bronze | (1) rebalance<br>(2) data_update | C2、C2-deployment、C3-etl、C3-strategy |
 | ⑪.2 | 期货合约信息 | bronze 合约信息 → gold.instrument、gold.instrument_identifier | (1) rebalance 只补新出现、有变化的证券<br>(2) data_update 全量重建 | C2、C2-deployment、C3-etl、C3-strategy |
 | ⑪.3 | 原始数据（bronze） | bronze → silver | (1) rebalance<br>(2) data_update | C2、C2-deployment、C3-etl、C3-strategy |
 | ⑪.4 | 公有 gold | silver → gold 事实（先加写锁，按主键合并、加版本） | (1) rebalance<br>(2) data_update | C2、C2-deployment、C3-etl、C3-strategy |
-| ⑪.5 | 共享特征 | gold 事实 → feature（按时点算共享特征；基本面按 `datekey` 对齐） | data_update（⑪.4 之后） | C2、C2-deployment、C3-etl、C3-strategy |
+| ⑪.5 | 共享特征 | gold 事实 → feature（按时点算共享特征） | data_update（⑪.4 之后） | C2、C2-deployment、C3-etl、C3-strategy |
 | ⑫ | 公有 gold（价格表）、共享特征 | ⑫.1-⑫.2 的合称 | rebalance | 不单独画 |
 | ⑫.1 | 品种池有效期 | src.strategy_config → universe_membership | rebalance（策略包的数据获取） | C3-strategy |
 | ⑫.2 | 公有 gold（价格表）、共享特征 | gold、feature → signal_panel（按时点取数） | rebalance | C2、C2-deployment、C3-etl、C3-strategy |
@@ -169,8 +169,8 @@
 | ㉘.2 | 连接设置（账户 ID、Gateway 地址） | 不涉及数据集 | (1) rebalance<br>(2) performance<br>(3) data_update | C2-deployment |
 | ㉘.3 | IBKR 用户名、密码 | 不涉及数据集 | (1) rebalance<br>(2) performance<br>(3) data_update | C2-deployment |
 | ㉘.4 | 登录信息、请求、订单 | 不涉及数据集 | (1) rebalance<br>(2) performance<br>(3) data_update | C2-deployment |
-| ㉘.5 | 本策略上次保存的文件 | 取回策略文件 | (1) trading_round 两个请求<br>(2) daily_sim | C2-deployment |
-| ㉙ | 本策略的文件、运行审计 | 任务结束保存策略文件、写 AuditLog | (1) trading_round 两个请求<br>(2) data_update<br>(3) daily_sim | C2-deployment |
+| ㉘.5 | 本策略上次保存的文件 | 取回策略文件 | (1) trading_round 两个请求<br>(2) daily_sim | C2、C2-deployment、C3-runtime |
+| ㉙ | 本策略的文件、运行审计 | 任务结束保存策略文件（data_update：有变化的供应商目录）、写 AuditLog | (1) trading_round 两个请求<br>(2) data_update<br>(3) daily_sim | C2、C2-deployment、C3-runtime |
 | ㉚ | gold、bronze | gold、bronze → 使用者本机 | 不是任务 | C2 |
 
 ## R5 任务和基础设施
@@ -181,7 +181,7 @@
 
 | 任务 | 每个 | 步骤 | 触发 |
 |---|---|---|---|
-| `data_update_{provider}` | 数据供应商 | ㉘.1-㉘.4、⑩、⑪.1-⑪.5、㉙ | EventBridge，每个交易日 16:45（芝加哥时间），全量对账 |
+| `data_update_{provider}` | 数据供应商 | ㉘.1-㉘.4、⑨、⑩、⑪.1-⑪.5、㉙ | EventBridge，每个交易日 16:45（芝加哥时间），全量对账 |
 | `trading_round_{strategy}` · 请求 `rebalance` | 策略 | ㉘、⑦-⑬、⑯-㉔、㉙ | EventBridge，按调仓频率定时触发 |
 | `trading_round_{strategy}` · 请求 `performance` | 策略 | ㉘、㉕-㉗、㉙ | EventBridge，每个交易日 16:15（芝加哥时间） |
 | `backtest_{strategy}` | 策略 | ㉘.1、⑭、⑮ | Quant Developer 在本机手动运行（不是 ECS 任务，结果写在本机），随时可跑，不需要账户；上线前必须看过报告 |
@@ -194,7 +194,7 @@
 | Git 仓库 | 策略配置、供应商目录的真相来源 | D3.1 |
 | Amazon S3 桶 `oxs-s3-bucket-1213` | 全部数据（版本控制、SSE-S3） | D3.1、D3.2、C2-deployment-ibkr |
 | ECS Fargate | 运行 data_update、trading_round 的两个请求（backtest 在 Quant Developer 本机运行；daily_sim 的任务定义：未定义） | C2-deployment-ibkr |
-| ECS 任务（data_update） | 运行 data_update；任务定义：未定义 | D4.1、C2-deployment-ibkr |
+| ECS 任务（data_update） | 运行 data_update；先用 1 vCPU / 4 GB，部署后按实际用量调整；任务定义：未定义 | D4.1、C2-deployment-ibkr |
 | EventBridge | 定时触发 data_update、trading_round（backtest 没有规则；daily_sim 怎么触发：未定义） | D4.1、C2-deployment-ibkr |
 | AWS Secrets Manager | IBKR 用户名和密码（给 IB Gateway）、数据供应商的连接设置（IBKR 没有 API key） | C2-deployment-ibkr |
 | IB Gateway | 连接 IBKR | C2-deployment-ibkr |
@@ -207,10 +207,10 @@
 
 | 实体 | 数据集（D4.2） | 存放对象（D3.1） | 写 | 读 |
 |---|---|---|---|---|
-| REF-1 Instrument | `gold.instrument` | `gold/instrument/instrument.parquet` | ⑪.2 | ⑪.3 |
-| REF-2 InstrumentIdentifier | `gold.instrument_identifier` | `gold/instrument_identifier/instrument_identifier.parquet` | ⑪.2 | ⑪.3、⑫.1 |
-| MKT-1 DailyBar | `gold.daily_bar` | `gold/daily_bar/year={YYYY}/daily_bar.parquet` | ⑪.4 | ⑫.2、⑪.5 |
-| MKT-2 FeatureValue | `feature.{feature_set}` | `feature/{feature_set}/v{n}/year={YYYY}/feature.parquet` | ⑪.5 | ⑫.2 |
+| REF-1 Instrument | `gold.instrument` | `gold/instrument/instrument.parquet` | ⑪.2 | ⑪.3、⑭（backtest）、⑭（daily_sim）、⑰、⑲、㉕.4、㉖.4、㉚ |
+| REF-2 InstrumentIdentifier | `gold.instrument_identifier` | `gold/instrument_identifier/instrument_identifier.parquet` | ⑪.2 | ⑪.3、⑫.1、㉚ |
+| MKT-1 DailyBar | `gold.daily_bar` | `gold/daily_bar/year={YYYY}/daily_bar.parquet` | ⑪.4 | ⑪.5、⑫.2、⑭（backtest）、⑭（daily_sim）、㉚ |
+| MKT-2 FeatureValue | `feature.{feature_set}` | `feature/{feature_set}/v{n}/year={YYYY}/feature.parquet` | ⑪.5 | ⑫.2、⑭（backtest）、⑭（daily_sim） |
 | STR-1 Strategy | `src.strategy_config` | `strategy/{name}/config.yaml` | 人工 | ⑦、⑪.5（特征定义） |
 | STR-2 UniverseMembership | `strategy_input.universe_membership` | `strategy/{name}/config.yaml` 的 `universe`（每个成员加 valid_from / valid_to） | 人工 | ⑫.1 |
 | STR-3 Run | `run_output.run` | `strategy/{name}/records/{exec_session}T{HHMM}-rebalance.json` | ㉔ | ㉖.1 |
@@ -219,20 +219,22 @@
 | STR-6 SimPosition | `run_output.sim_position` | `strategy/{name}/records/sim-positions.csv` | ⑮（daily_sim） | ㉖.3 |
 | EXE-1 Order | `run_output.order` | `strategy/{name}/records/ibkr-orders.json` | ⑯.3、㉓、㉕.3 | ㉒、㉖.2、㉖.4 |
 | EXE-2 Fill | `run_output.fill` | `strategy/{name}/records/ibkr-fills.json` | ⑯.3、㉕.3 | ㉖.2、㉖.4 |
-| EXE-3 EquitySnapshot | `run_output.equity_snapshot` | `strategy/{name}/records/ibkr-equity.csv` | ㉕.4 | 人工对账 |
+| EXE-3 EquitySnapshot | `run_output.equity_snapshot` | `strategy/{name}/records/ibkr-equity.csv` | ⑧、㉕.4 | 人工对账 |
 | EXE-4 PositionSnapshot | `run_output.position_snapshot` | `strategy/{name}/records/ibkr-positions.csv` | ⑰、㉕.4 | ㉖.4 |
 | EXE-5 StrategyPnl | `run_output.strategy_pnl` | `strategy/{name}/records/strategy-pnl.csv` | ㉖.2 | ⑱（回撤降仓）、㉖.4、㉗ |
 | EXE-6 PerformanceAttribution | `run_output.performance_attribution` | `strategy/{name}/records/performance-attribution.csv` | ㉖.4 | ㉗ |
-| CAT-1 Provider、CAT-2 ProviderDataset、CAT-3 ProviderField、CAT-4 FieldMap | — | `providers/{provider}/metadata/` | 人工 | ⑩、⑪.3 |
+| CAT-1 Provider、CAT-2 ProviderDataset、CAT-3 ProviderField、CAT-4 FieldMap | — | `providers/{provider}/metadata/` | 人工、㉙（data_update，上传副本） | ⑩、⑪.3 |
 | CAT-5 DataFile + CAT-6 DownloadRecord | `bronze.{provider}.{dataset}` | `providers/{provider}/bronze/{dataset}/{download_date}_{filters}.csv` + `.json` | ⑪.1 | ⑨、⑪.2、⑪.3、㉚ |
 | CAT-5 DataFile + CAT-7 CleanRecord | `gold.*` | 每个 gold `.parquet` 旁的同名 `.json` | ⑪.2、⑪.4 | — |
 | CAT-5 DataFile + CAT-8 FeatureRecord | `feature.*` | 每个 feature `.parquet` 旁的同名 `.json`（特征定义版本、代码版本、用到的 gold 文件） | ⑪.5 | — |
-| CAT-9 AuditLog + CAT-10 ObjectEntry | — | `providers/{provider}/_meta/audit/{run_id}.json`；`strategy/{name}/_meta/audit/{run_id}.json` | ㉙ | ㉘ |
+| CAT-9 AuditLog + CAT-10 ObjectEntry | — | `providers/{provider}/_meta/audit/{run_id}.json`；`strategy/{name}/_meta/audit/{run_id}.json` | ㉙ | — |
 | CAT-11 Report | `run_output.report` | `strategy/{name}/records/*.pdf`、`records/backtest-returns.csv` | ㉗、⑮（backtest） | 未定义 |
 
 ## R7 术语统一
 
 旧文档里同一个东西有几种叫法。下表左列是以后统一使用的写法，右列的旧写法不再使用。
+
+C4 图上的"调仓请求记录 JSON""IBKR 订单账本""IBKR 成交账本""IBKR 净值账本"是文件的叫法，继续使用；它们保存的实体依次是 Run（含 TargetWeight）、Order、Fill、EquitySnapshot。
 
 | 规范写法 | 不再使用的写法 |
 |---|---|
@@ -241,12 +243,12 @@
 | D4.2 数据集血缘 | 数据血缘图、data-lineage、D0 |
 | D3.1 存储布局 | 目标存储布局、storage-layout、物理设计、D3-physical-design |
 | D4.1 任务 DAG | task-dag、D4-task-dag |
-| `data_update_{provider}`（步骤 ⑩、⑪.1-⑪.5） | 共享下载任务、建 gold 任务、`download_{provider}.{dataset}`、`build_gold.{表}`、任务一 |
+| `data_update_{provider}`（步骤 ⑨、⑩、⑪.1-⑪.5） | 共享下载任务、建 gold 任务、`download_{provider}.{dataset}`、`build_gold.{表}`、任务一 |
 | `trading_round_{strategy}` | 实盘交易轮（作 ID 用时）、任务二 |
 | `gold.instrument` + `gold.instrument_identifier`（两个数据集） | `gold.instrument`（一个数据集同时指两张表） |
-| Run | RunRecord、运行记录、调仓请求记录 |
-| Order | OrderLedger、订单账本 |
-| EquitySnapshot | EquityLedger、净值账本 |
+| Run | RunRecord、运行记录 |
+| Order | OrderLedger |
+| EquitySnapshot | EquityLedger |
 | SimPnl、SimPosition | SimSnapshot、每日仿真结果、`{session}-sim.json` |
 | 收益归因（PerformanceAttribution） | 收益差分解 |
 | 仿真交易（C2 容器，`src/oxs/simulation/`）；包含 Backtest、Daily Sim | 回测（作容器名用时）、`src/oxs/backtesting/` |
@@ -271,6 +273,6 @@
 | data_update 的部署 | R5 | ECS 任务定义 |
 | 第一个特征集的内容 | R2 FeatureValue、D4.2 | 先放哪些共享特征。定义写在策略 config.yaml 的 `features`（特征集、版本、每个特征的函数、价格字段、窗口） |
 | 多个供应商时 ⑪.5 放在哪 | D4.1、R5 | 特征用到多个供应商的 gold 时，⑪.5 在哪个任务里跑、等哪些 data_update |
-| daily_sim 的部署 | D4.1、R5 | 怎么触发（EventBridge 定时，还是 data_update 完成后触发）、ECS 任务定义；代码是 `python -m oxs.simulation daily-sim {name}` |
+| daily_sim 的部署 | D4.1、R5 | data_update 成功后用什么方式触发、ECS 任务定义；代码是 `python -m oxs.simulation daily-sim {name}` |
 | 收益归因各部分的算式 | PerformanceAttribution | 代码里是第一版（`oxs.risk.post_trade.attribution`，算式见 `src/oxs/risk/post_trade/README.md`），要确认 |
 | 一个 IBKR 账户跑多个策略时的持仓 | PositionSnapshot | IBKR 只给整个账户的持仓，怎么分到每个策略 |

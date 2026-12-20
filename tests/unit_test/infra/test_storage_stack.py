@@ -15,7 +15,7 @@ if shutil.which("node") is None:
 
 from aws_cdk.assertions import Template
 
-from storage_stack import StorageStack, retained_prefixes
+from storage_stack import StorageStack
 
 # %%
 # Template
@@ -46,26 +46,12 @@ def test_bucket_is_private_versioned_and_kept(bucket):
 
 def test_retention_rules(bucket):
     """
-    The rules of D3.2. Only old gold versions are ever deleted.
+    The rules of D3.2: only old gold and feature versions are ever deleted,
+    and no file changes its storage class.
     """
 
     rules = {r["Id"]: r for r in bucket["Properties"]["LifecycleConfiguration"]["Rules"]}
     assert rules["abort-multipart"]["AbortIncompleteMultipartUpload"] == {"DaysAfterInitiation": 7}
-    assert rules["gold-old-versions"]["NoncurrentVersionExpiration"] == {"NoncurrentDays": 90}
-    records, bronze = rules["records-strategy_example"], rules["bronze-ibkr"]
-    assert records["Prefix"] == "strategy/strategy_example/records/"
-    assert records["Transitions"] == [{"StorageClass": "STANDARD_IA", "TransitionInDays": 90}]
-    assert bronze["Prefix"] == "providers/ibkr/bronze/"
-    assert bronze["Transitions"] == [{"StorageClass": "STANDARD_IA", "TransitionInDays": 30},
-                                     {"StorageClass": "GLACIER_IR", "TransitionInDays": 180}]
-    expiring = [i for i, r in rules.items() if any("Expiration" in k for k in r)]
-    assert expiring == ["gold-old-versions"]
-
-def test_every_strategy_and_provider_has_a_rule(bucket):
-    """
-    One rule per strategy and provider in the repository.
-    """
-
-    prefixes = {r.get("Prefix") for r in bucket["Properties"]["LifecycleConfiguration"]["Rules"]}
-    records, bronze = retained_prefixes()
-    assert records and bronze and {*records.values(), *bronze.values()} <= prefixes
+    expiring = {r["Prefix"]: r["NoncurrentVersionExpiration"] for i, r in rules.items() if i != "abort-multipart"}
+    assert expiring == {"gold/": {"NoncurrentDays": 90}, "feature/": {"NoncurrentDays": 90}}
+    assert not any("Transitions" in r or "ExpirationInDays" in r for r in rules.values())
