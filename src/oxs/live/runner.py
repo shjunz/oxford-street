@@ -10,7 +10,9 @@ Commands:
                  (latest order status, cancel what is still open), then fills
                  of the submitted orders and live results, as the live report
                  PDF in records/; a paper account is also compared with the
-                 returns saved by the last `python -m oxs.simulation backtest` run
+                 returns saved by the last `python -m oxs.simulation backtest` run.
+                 Also writes strategy-pnl.csv and, for the sessions the daily
+                 simulation has saved, performance-attribution.csv
     halt         cancel all open orders; with flatten=True also close every
                  position (the CLI's `flatten` command)
 
@@ -54,7 +56,11 @@ rebalance runs these steps in order; a failure in step 4 or 5 blocks the run
     Step 3: Compute the weights.
         The strategy's data.py updates the public gold and reads it up to the
         execution session (--asof: the signal session); its weights.py
-        computes the target weight of every member on every session.
+        computes the target weight of every member on every session. With
+        config.yaml drawdown, the live drawdown up to the signal session
+        (records/strategy-pnl.csv, written by `performance`) can scale all
+        weights down before the checks; the run is blocked if that file does
+        not reach the signal session.
 
     Step 4: Pre-trade (oxs.risk.pre_trade): previous round, account, checks.
         Reconcile the previous round: the latest status of this strategy's
@@ -77,7 +83,9 @@ rebalance runs these steps in order; a failure in step 4 or 5 blocks the run
         of the orders with what-if orders. Block the run if an order has no
         limit price, the orders break the limits (count, notional,
         turnover), IBKR refuses an order, or the margin after the orders is
-        above paper.limits.max_margin * capital or the equity.
+        above paper.limits.max_margin * capital or the equity. With
+        config.yaml costs, the estimated cost of the orders is recorded; it
+        blocks nothing.
 
     Step 6: Dry run or blocked: write records/{exec_session}T{HHMM}-rebalance.json
         (mode dry_run or submit, status dry_run or blocked) and stop.
@@ -107,8 +115,8 @@ from zoneinfo import ZoneInfo
 import pandas as pd
 
 from oxs import risk, storage
-from oxs.execution import (execution_contract_info, execution_limit_prices, execution_pick_slot,
-                           execution_plan_orders, execution_rebalance_label, execution_rebalance_sessions,
+from oxs.execution import (execution_contract_info, execution_estimate_costs, execution_limit_prices,
+                           execution_pick_slot, execution_plan_orders, execution_rebalance_label, execution_rebalance_sessions,
                            execution_remove_invalid_assets, execution_schedule, execution_session_slots,
                            execution_submit, execution_submit_gate, execution_trade_contracts,
                            execution_turnover)
@@ -116,6 +124,7 @@ from oxs.live.backtest_returns import read_backtest_returns
 from oxs.live.brokers import make_broker
 from oxs.live.brokers.base import is_strategy_order, order_id_parts, session_closed, session_hours
 from oxs.live.loader import load_strategy
+from oxs.live.simulation_results import read_simulation
 from oxs.risk.post_trade.performance_metrics import BARS_PER_YEAR
 
 # %%
@@ -127,8 +136,12 @@ NY = ZoneInfo("America/New_York")
 # Days of orders the previous-round reconciliation reads; covers a monthly rebalance
 PREVIOUS_ROUND_DAYS = 40
 
-# Gold table of the dated contracts (step Ⅱ)
+# Gold table of the dated contracts (step ⑪.2)
 INSTRUMENT_TABLE = "instrument"
+
+# Files performance writes to records/, recomputed on every run
+STRATEGY_PNL = "strategy-pnl.csv"
+ATTRIBUTION = "performance-attribution.csv"
 
 # %%
 # Helpers
@@ -400,7 +413,7 @@ def _strategy_weights(strategy, sessions, signal, end):
     return data, frame
 
 # Step 4: pre-trade checks on the data and the last row's weights
-def _signal_weights(strategy, data, frame, signal, exec_session=None):
+def _signal_weights(strategy, data, frame, signal, exec_session=None, scale=1.0):
     """
     Check the data, take the last row's non-zero weights and check them. The
     last row is the signal session, or the execution session's bar so far.
@@ -417,6 +430,8 @@ def _signal_weights(strategy, data, frame, signal, exec_session=None):
         Signal session, the session before the execution session.
     exec_session : date or None
         Execution session; None allows only the signal session as last row.
+    scale : float
+        Factor on every weight before the check (_drawdown_scale).
 
     Returns
     -------
@@ -449,11 +464,72 @@ def _signal_weights(strategy, data, frame, signal, exec_session=None):
     last = pd.Timestamp(data.index.max())
     if frame is None or last not in frame.index:
         return pd.Series(dtype=float), [f"weights have no row for {last.date()}"]
-    weights = frame.loc[last].dropna()
+    weights = frame.loc[last].dropna() * scale
     weights = weights[weights != 0]
     failures = risk.risk_weights(weights, strategy.paper["limits"])
 
     return weights, failures
+
+# Step 4: live drawdown
+def _drawdown_scale(strategy, broker, signal):
+    """
+    Live drawdown up to the signal session and the factor it puts on the
+    target weights, by config.yaml drawdown.
+
+    Parameters
+    ----------
+    strategy : Strategy
+        The loaded strategy: config drawdown and records/strategy-pnl.csv.
+    broker : Broker
+        The strategy's broker, asked for fills only if the file is missing.
+    signal : date
+        Signal session.
+
+    Returns
+    -------
+    result : dict or None
+        drawdown and scale. None if config.yaml has no drawdown or the
+        drawdown is not known.
+    failures : list of str
+        Why the live drawdown is not known.
+
+    Examples
+    --------
+    >>> from dataclasses import replace
+    >>> from datetime import date
+    >>> s = load_strategy("strategy_example")
+    >>> _drawdown_scale(replace(s, config={**s.config, "drawdown": None}), None, date(2026, 12, 11))
+    (None, [])
+    """
+
+    rule = strategy.config.get("drawdown")
+    if rule is None:
+        return None, []
+
+    # Nothing traded up to the signal session: no drawdown
+    flat = {"drawdown": 0.0, "scale": 1.0}
+    rounds = _submitted_sessions(strategy)
+    if not rounds or min(rounds) > signal:
+        return flat, []
+    path = strategy.folder / "records" / STRATEGY_PNL
+    if not path.exists():
+        orders = broker.orders_with_prefix(f"{strategy.name}-", datetime(2000, 1, 1, tzinfo=NY))
+        if not any(o.filled_qty for o in orders if is_strategy_order(o.client_order_id, strategy.name)):
+            return flat, []
+        return None, [f"drawdown: no records/{STRATEGY_PNL}; run performance first"]
+
+    # Every session up to the signal session has to be in the file
+    returns = pd.read_csv(path, index_col="session", parse_dates=["session"])["return"].astype(float).sort_index()
+    returns = returns[returns.index <= pd.Timestamp(signal)]
+    if pd.Timestamp(signal) not in returns.index:
+        last = returns.index[-1].date() if len(returns) else "before it"
+        return None, [f"drawdown: records/{STRATEGY_PNL} ends {last}, expected {signal}; run performance first"]
+    try:
+        drawdown, scale = risk.risk_live_drawdown(returns, rounds, **rule)
+    except ValueError as exc:
+        return None, [f"drawdown: {exc}"]
+
+    return {"drawdown": round(drawdown, 6), "scale": scale}, []
 
 # Step 4: the gold instrument table
 def _instruments():
@@ -642,6 +718,60 @@ def _limit_prices(strategy, data, snapshot):
 
     return limits
 
+# Step 5: estimated cost of the orders
+def _cost_estimate(strategy, orders, prices, ticks, order_type):
+    """
+    Cost of the planned orders by config.yaml costs, for the run record. A
+    limit order has no slippage.
+
+    Parameters
+    ----------
+    strategy : Strategy
+        The loaded strategy: config costs.
+    orders : list of OrderIntent
+        Planned orders.
+    prices : dict of str to float
+        Latest price per instrument_id.
+    ticks : dict of str to float
+        Minimum price increment per instrument_id.
+    order_type : {"market", "moc", "limit"}
+        config.yaml paper.order_type.
+
+    Returns
+    -------
+    estimate : dict or None
+        commission, slippage and cost in USD, cost_bps of the notional, and
+        orders, the cost per client_order_id. None if config.yaml has no
+        costs, there are no orders, or a price or tick is missing.
+    notes : list of str
+        What is missing.
+
+    Examples
+    --------
+    >>> from types import SimpleNamespace as Strategy
+    >>> from oxs.live.brokers import OrderIntent
+    >>> demo = Strategy(config={"costs": {"commission_per_contract": 0.5, "slippage_ticks": 1}})
+    >>> orders = [OrderIntent("2", "MESH7", "buy", 4, "demo-2026-12-14T1445-MESH7-open", 0.6, "open", 5.0)]
+    >>> estimate, _ = _cost_estimate(demo, orders, {"2": 7000.0}, {"2": 0.25}, "market")
+    >>> estimate["commission"], estimate["slippage"], estimate["cost"]
+    (2.0, 5.0, 7.0)
+    """
+
+    assumed = strategy.config.get("costs")
+    if assumed is None or not orders:
+        return None, []
+    try:
+        costs = execution_estimate_costs(orders, prices, ticks, assumed["commission_per_contract"],
+                                         0 if order_type == "limit" else assumed["slippage_ticks"])
+    except ValueError as exc:
+        return None, [f"no cost estimate: {exc}"]
+    total = costs[["commission", "slippage", "cost"]].sum()
+    estimate = {k: round(float(v), 2) for k, v in total.items()}
+    estimate["cost_bps"] = round(float(total["cost"] / costs["notional"].sum() * 1e4), 4)
+    estimate["orders"] = {i: round(float(c), 2) for i, c in zip(costs["client_order_id"], costs["cost"])}
+
+    return estimate, []
+
 # Step 5: account snapshot -> orders
 def _plan(strategy, snapshot, weights, round_key):
     """
@@ -696,6 +826,56 @@ def _plan(strategy, snapshot, weights, round_key):
     notes += plan_notes
 
     return orders, notes
+
+# %%
+# Performance Steps
+
+# ㉖.3-㉖.4 Live minus simulated return, by cause
+def _attribution(strategy, orders, closes, pnl):
+    """
+    Split the gap between live and the saved daily simulation, and write it
+    to records/performance-attribution.csv. No simulation is run.
+
+    Parameters
+    ----------
+    strategy : Strategy
+        The loaded strategy.
+    orders : list of OrderRecord
+        All of the strategy's orders since its first trade.
+    closes : pd.DataFrame
+        Closing prices. Index = session, Columns = instrument_id.
+    pnl : pd.DataFrame
+        Output of risk_strategy_pnl.
+
+    Returns
+    -------
+    table : pd.DataFrame or None
+        Output of risk_attribution. None if no session has been simulated.
+    gaps : list of str
+        What could not be attributed, and a rolling difference beyond the
+        threshold of config.yaml attribution.
+    """
+
+    folder = strategy.folder / "records"
+    sim_pnl, sim_positions = read_simulation(folder)
+    if sim_pnl is None or pnl.index.intersection(sim_pnl.index).empty:
+        return None, []
+
+    path = folder / "ibkr-positions.csv"
+    snapshots = (pd.read_csv(path, dtype={"instrument_id": str, "session": str, "slot": str}) if path.exists()
+                 else pd.DataFrame(columns=["session", "slot", "instrument_id", "price"]))
+    chosen = strategy.config.get("attribution") or {}
+    contracts = execution_contract_info(_instruments(), sorted({o.instrument_id for o in orders if o.instrument_id}))
+    table, gaps = risk.risk_attribution(orders, closes, pnl, sim_pnl, sim_positions, snapshots,
+                                        {i: c["product"] for i, c in contracts.items()},
+                                        float(strategy.paper["capital"]), **chosen)
+    if len(table) and table["within_threshold"].iloc[-1] is False:
+        gaps.append(f"live minus simulated over the last {chosen['rolling_sessions']} sessions is "
+                    f"{table['rolling_diff'].iloc[-1]:.2%}, beyond the threshold of {chosen['threshold']:.2%}")
+    storage.save(folder / ATTRIBUTION, table.to_csv(index_label="session", date_format="%Y-%m-%d"),
+                 "oxs.live.runner")
+
+    return table, gaps
 
 # %%
 # Commands
@@ -778,14 +958,22 @@ def rebalance(name, submit=False, asof=None, force=False):
     # 3. Data -> weights of every session (bars up to now; --asof: up to the signal session)
     data, frame = _strategy_weights(s, sessions, signal, signal if asof is not None else exec_session)
     attrs = getattr(data, "attrs", {})
-    record.update({k: attrs[k] for k in ("data_as_of", "gold_inputs") if k in attrs})
+    record.update({k: attrs[k] for k in ("data_as_of", "gold_inputs", "feature_inputs") if k in attrs})
+    record["notes"] += attrs.get("notes", [])
 
     # 4. Pre-trade: reconcile the previous round (cancel only when orders may be sent),
     #    pick the contracts, read the account, then check data, weights, contracts,
     #    account and previous round together
-    weights, failures = _signal_weights(s, data, frame, signal, None if asof is not None else exec_session)
+    drawdown, drawdown_failures = _drawdown_scale(s, broker, signal)
+    if drawdown is not None:
+        record["drawdown"] = drawdown
+        if drawdown["scale"] != 1:
+            print(f"live drawdown {drawdown['drawdown']:.2%}: all target weights x {drawdown['scale']:g}")
+    weights, failures = _signal_weights(s, data, frame, signal, None if asof is not None else exec_session,
+                                        drawdown["scale"] if drawdown is not None else 1.0)
     if not failures:
         record["signal_session"] = pd.Timestamp(data.index.max()).date().isoformat()
+    failures += drawdown_failures
     record["targets"] = {k: round(float(v), 6) for k, v in weights.items()}
     since = clock.timestamp - timedelta(days=PREVIOUS_ROUND_DAYS)
     previous = risk.risk_previous_round(broker, name, round_key, since,
@@ -812,16 +1000,19 @@ def rebalance(name, submit=False, asof=None, force=False):
     if not failures:
         orders, notes = _plan(s, snapshot, weights, round_key)
         order_type = s.paper.get("order_type") or "market"
+        ticks = {c["instrument_id"]: c["min_tick"]
+                 for c in [*snapshot["contracts"].values(), *snapshot["held"].values()]}
         if order_type == "limit":
-            ticks = {c["instrument_id"]: c["min_tick"]
-                     for c in [*snapshot["contracts"].values(), *snapshot["held"].values()]}
             orders, limit_failures = execution_limit_prices(orders, _limit_prices(s, data, snapshot), ticks)
             failures += limit_failures
         prices = snapshot["prices"]
         to = execution_turnover(orders, prices, float(s.paper["capital"]))
         record["turnover"] = round(to, 4)
         record["orders"] = [asdict(o) for o in orders]
-        record["notes"] += notes
+        estimate, cost_notes = _cost_estimate(s, orders, prices, ticks, order_type)
+        if estimate is not None:
+            record["cost_estimate"] = estimate
+        record["notes"] += notes + cost_notes
         failures += risk.risk_orders(orders, prices, to, s.paper["limits"])
         if orders:
             impact = broker.margin(orders, order_type)
@@ -934,6 +1125,26 @@ def status(name):
 
     return 0
 
+# Rounds sent
+def _submitted_sessions(strategy):
+    """
+    Execution sessions of the rebalances that sent orders, from the records.
+
+    Parameters
+    ----------
+    strategy : Strategy
+        The loaded strategy.
+
+    Returns
+    -------
+    days : list of date
+        One per record, not sorted.
+    """
+
+    records = [json.loads(p.read_text()) for p in (strategy.folder / "records").glob("*-rebalance.json")]
+
+    return [parse_date(r["exec_session"]) for r in records if r.get("status") in ("submitted", "partial")]
+
 # First live trade
 def _first_exec(strategy):
     """
@@ -969,11 +1180,7 @@ def _first_exec(strategy):
     datetime.date(2024, 12, 31)
     """
 
-    days = []
-    for path in (strategy.folder / "records").glob("*-rebalance.json"):
-        record = json.loads(path.read_text())
-        if record.get("status") in ("submitted", "partial"):
-            days.append(parse_date(record["exec_session"]))
+    days = _submitted_sessions(strategy)
     day = min(days) if days else None
 
     return day
@@ -1086,6 +1293,13 @@ def performance(name, start=None):
     closes = broker.daily_closes(sorted({o.instrument_id for o in orders if o.instrument_id}), begin, last)
     fills = [f for f in broker.fills_with_prefix(f"{name}-") if is_strategy_order(f["client_order_id"], name)]
     pnl = risk.risk_strategy_pnl(orders, fills, closes, [d for d in sessions if begin <= d <= last])
+    attribution, attribution_gaps = None, []
+    if any(o.filled_qty for o in orders):
+        # ㉖.2 Every session since the first trade, also with a later --start
+        saved_pnl = pnl.assign(**{"return": pnl["pnl"] / capital})
+        storage.save(s.folder / "records" / STRATEGY_PNL,
+                     saved_pnl.to_csv(index_label="session", date_format="%Y-%m-%d"), "oxs.live.runner")
+        attribution, attribution_gaps = _attribution(s, orders, closes, pnl)
     pnl = pnl[pnl.index >= pd.Timestamp(first)]
     live = pnl["pnl"] / capital if any(o.filled_qty for o in orders) else pnl["pnl"].iloc[0:0]
 
@@ -1133,14 +1347,18 @@ def performance(name, start=None):
           f"slippage {summary['slippage_bps']:.1f} bps ({summary['slippage_usd']:,.0f} USD)")
 
     # What makes the P&L incomplete: in full here, shortened in the PDF
-    for gap in risk.risk_pnl_gaps(orders, fills, closes, broker.positions()):
+    if attribution is not None:
+        attribution = attribution[attribution.index >= pd.Timestamp(first)]
+        print(f"against the daily simulation over {len(attribution)} sessions: live minus simulated "
+              f"{attribution['diff'].sum():.2%}, unexplained {attribution['residual'].sum():.2%}")
+    for gap in [*risk.risk_pnl_gaps(orders, fills, closes, broker.positions()), *attribution_gaps]:
         print(f"{name}: WARNING {gap}")
         info.append("WARNING " + (gap if len(gap) <= 90 else gap[:87] + "..."))
 
     # PDF
     folder = s.folder / "records"
     folder.mkdir(exist_ok=True)
-    path = write_live_report(folder / f"{cmp.index[-1].date()}-live-trading.pdf", s, info, cmp, ex)
+    path = write_live_report(folder / f"{cmp.index[-1].date()}-live-trading.pdf", s, info, cmp, ex, attribution)
     print(f"report: {path.relative_to(s.folder.parents[1])}")
 
     return 0

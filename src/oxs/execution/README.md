@@ -28,7 +28,7 @@
 
 - **下单的合约**：品种池写连续合约，下单用离换月日还有超过 `paper.roll_days`（默认 5）个交易日的最近一个到期月合约。
 - **换月日**：最后交易日。实物交割的品种（`FIRST_NOTICE_PRODUCTS`，如 COMEX 的 MGC）用第一通知日，即合约月份前一个月的最后一个交易日，因为 IBKR 会在第一通知日前强制平仓。
-- **换月**：旧合约平仓，新合约开仓。
+- **换月**：旧合约平仓，新合约开仓。只在调仓日检查，所以 `paper.roll_days` 不能小于两次调仓之间的交易日数（D 1 / W 5 / M 23），否则加载策略时报错。
 
 ### 从权重到订单
 
@@ -62,6 +62,6 @@ flowchart TD
 - **不重复下单**：同一个 `client_order_id` 已经发过就跳过。
 - **失败处理**：一笔被拒不影响其他订单。连接断开或超时最多重试 `paper.submit_retries` 次，重试前先查券商有没有收到。
 
-## 计划中
+### 成本估算
 
-- **下单前估算成本**（`cost_estimate.py` 的 `execution_estimate_costs`）：按成本模型估算每笔订单的成本，和实际滑点一起写进记录。
+config.yaml 的 `costs` 填了才估算：每笔订单的手续费 = 手数 × `commission_per_contract`，滑点 = 手数 × `slippage_ticks` × `min_tick` × 乘数，限价单滑点为 0。结果写进运行记录的 `cost_estimate`，只记录，不拦单。

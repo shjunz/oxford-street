@@ -98,11 +98,19 @@ IB Gateway 每天会自动重启，每周需要重新登录，paper 账户一般
 }
 ```
 
+config.yaml 里填了对应的块，才有下面几项：
+
+- **回撤降仓**（`drawdown`）：算出权重后，先按到信号日为止的实盘回撤缩小全部目标权重，再做风控检查。回撤取自 `performance` 写的 `strategy-pnl.csv`，没更新到信号日就不下单。记录里写 `drawdown`。
+- **成本估算**（`costs`）：记录里写 `cost_estimate`，不拦单。
+- **共享特征**（`features`）：记录里写读过的文件 `feature_inputs`；特征比已收盘的日线旧时写进 `notes`。
+
 ### performance
 
 - **什么时候跑**：必须在收盘之后，要用收盘价和当天的成交。限价单在 `rebalance` 结束后可能还挂着，所以成交核对放在这里。
 - **起始日**：`records/` 里最早一份已提交的运行记录，或用 `--start` 指定。
 - **和回测对比**：只在 paper 账户读 `records/backtest-returns.csv`，这里不跑回测。只能对比到那次回测的最后一个交易日，要延长就重跑回测；没有这个文件时，报告只有实盘收益和成交质量。
+- **策略每日盈亏**：上线以来每个交易日的盈亏写进 `records/strategy-pnl.csv`，每次重算覆盖。
+- **收益归因**：有每日仿真（`sim-pnl.csv`、`sim-positions.csv`）的交易日，把实盘和仿真的收益差拆成各个原因，写进 `records/performance-attribution.csv` 和报告第 3 页；这里不跑仿真。拆哪几项、滚动天数和阈值由 config.yaml 的 `attribution` 定。
 - **报告文件**：`records/最后交易日-live-trading.pdf`。盈亏和滑点的算法见 [oxs.risk.post_trade](../risk/post_trade/README.md)。
 
 ### IBKR

@@ -28,6 +28,7 @@
    | 4 | backtest_start | 手动回测（第 6 步）的起始日 |
    | 5 | split | 样本划分：is_end 是 IS 最后一天，embargo_sessions 是 Embargo 的交易日数（不短于一个调仓周期：D 1 / W 5 / M 21），之后是 OOS |
    | 6 | params | weights.py 用到的全部参数，只按 IS 的结果选，不按 OOS 改 |
+   | 7 | drawdown、costs、attribution、features | 可选，不填就不启用：回撤降仓、成本假设、收益归因拆哪几项、共享特征；取值见文件内注释 |
 
 4. 写 weights.py：
 
@@ -65,7 +66,7 @@
 ## 规则
 
 - **策略卡片**：每个策略文件夹里有一份 `README.md`，写策略假设、参数含义和已知局限。
-- **运行结果**：每次运行的 JSON 和 PDF 写在策略文件夹的 `records/`。
+- **运行结果**：每次运行的 JSON 和 PDF 写在策略文件夹的 `records/`，报告长什么样见 [docs/report_example](../docs/report_example/README.md)。
 
 ## 计划中
 

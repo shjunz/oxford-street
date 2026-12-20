@@ -1,8 +1,8 @@
 '''
 gold.py - Public gold: write lock, versioned merge and point-in-time reads.
 
-Step Ⅳ writes the public gold under gold_lock(); strategies read it with
-read_daily_bars() as of data_as_of (step ⑫). Tables and their keys follow the
+Step ⑪.4 writes the public gold under gold_lock(); strategies read it with
+read_daily_bars() as of data_as_of (step ⑫.2). Tables and their keys follow the
 data dictionary (docs/D4_architecture/D2_logical/data-dictionary.csv):
     instrument             one row per instrument, overwritten
     instrument_identifier  one row per code validity, overwritten

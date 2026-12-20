@@ -9,7 +9,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from oxs.simulation import simulate
+from oxs.simulation.simulation_engine import simulate, simulate_detail, simulation_costs
 
 # %%
 # Helpers
@@ -144,3 +144,63 @@ def test_member_missing_from_weights_holds_nothing():
     nq = {f: [2 * x for x in v] for f, v in ES.items()}
     bt = simulate(_bars(IDX, ES=ES, NQ=nq), pd.DataFrame({"ES": 1.0}, index=IDX), "D", "moc")
     assert bt["turnover"].iloc[0] == 0.5
+
+# %%
+# Detail
+
+def test_detail_splits_the_same_returns():
+    """
+    position + trade is simulate's return, and the weights held are the
+    targets of the session before.
+    """
+
+    index = pd.bdate_range("2026-11-02", periods=6)
+    close = pd.DataFrame({"A": [100.0, 102, 101, 105, 104, 108], "B": [50.0, 49, 51, 50, 52, 51]}, index=index)
+    bars = pd.concat({"open": close * 0.997, "high": close * 1.01, "low": close * 0.99, "close": close}, axis=1)
+    weights = pd.DataFrame({"A": [0.5, 0.2, 0.6, 0.1, 0.4, 0.3], "B": [0.1, 0.7, 0.2, 0.5, 0.3, 0.2]}, index=index)
+    bt, split, held = simulate_detail(bars, weights, "D", "market")
+    pd.testing.assert_frame_equal(bt, simulate(bars, weights, "D", "market"))
+    assert split.sum(axis=1).tolist() == pytest.approx(bt["strategy"].tolist())
+    assert held.to_numpy() == pytest.approx(weights.iloc[:-1].to_numpy())
+
+def test_start_needs_a_session_before_it():
+    """
+    The weights traded on `start` are those of the session before.
+    """
+
+    index = pd.bdate_range("2026-11-02", periods=2)
+    close = pd.DataFrame({"A": [100.0, 102.0]}, index=index)
+    bars = pd.concat({f: close for f in ("open", "high", "low", "close")}, axis=1)
+    with pytest.raises(ValueError, match="no bars before"):
+        simulate_detail(bars, close * 0 + 0.5, "D", "market", start=index[0].date())
+
+# %%
+# Costs
+
+def test_costs_per_trade():
+    """
+    Both sides pay; holding costs nothing. 1.0 of capital at 100 with a
+    multiplier of 10 is 0.001 contracts per USD.
+    """
+
+    index = pd.bdate_range("2026-11-02", periods=5)
+    flat = pd.DataFrame({"A": 100.0}, index=index)
+    bars = pd.concat({f: flat for f in ("open", "high", "low", "close")}, axis=1)
+    weights = pd.DataFrame({"A": [1.0, 1.0, 0.0, 0.0, 0.0]}, index=index)
+    costs = {"commission_per_contract": 2.0, "slippage_ticks": 3, "multiplier": pd.Series({"A": 10.0}),
+             "min_tick": pd.Series({"A": 0.5})}
+    bt, split, _ = simulate_detail(bars, weights, "D", "market", costs=costs)
+    assert split["commission"].tolist() == pytest.approx([0.002, 0, 0.002, 0])
+    assert split["slippage"].tolist() == pytest.approx([0.015, 0, 0.015, 0])
+    assert bt["strategy"].tolist() == pytest.approx([-0.017, 0, -0.017, 0])
+    assert bt["strategy"].tolist() == pytest.approx((split["position"] + split["trade"] - split["commission"]).tolist())
+
+def test_costs_need_the_contract():
+    """
+    A member the gold does not describe cannot be charged.
+    """
+
+    instruments = pd.DataFrame({"instrument_id": ["A"], "multiplier": [10.0], "min_tick": [0.5]})
+    config = {"universe": ["A", "B"], "costs": {"commission_per_contract": 2.0, "slippage_ticks": 3}}
+    with pytest.raises(ValueError, match="min_tick in the gold instrument table: B"):
+        simulation_costs(config, "market", instruments)

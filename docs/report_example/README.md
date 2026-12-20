@@ -1,0 +1,39 @@
+# report_example：报告样例
+
+这里是系统实际写出的三种报告的样例，全部用 [strategy_example](../../strategy/strategy_example/README.md) 生成。上线后，同名文件在 S3 的 `strategy/{name}/records/` 里。
+
+**数字只用来看格式，不代表真实业绩**：没有连过 IBKR，实盘部分的成交是模拟的，见[怎么生成的](#怎么生成的)。
+
+## 三种报告
+
+| 文件夹 | 报告 | 什么时候写 | 写它的命令 |
+| --- | --- | --- | --- |
+| [backtest/](backtest/) | 回测报告 PDF | 上线前手动运行 | `python -m oxs.simulation backtest {name}` |
+| [daily_sim/](daily_sim/) | 每日仿真结果 CSV（没有 PDF） | 上线后每个交易日追加一天 | `python -m oxs.simulation daily-sim {name}` |
+| [live/](live/) | 实盘报告 PDF | 上线后每个交易日收盘后 | `python -m oxs.live performance {name}` |
+
+每日仿真本身不出 PDF，它和实盘的对比在实盘报告的第 3 页。
+
+## 文件
+
+| 文件 | 内容 |
+| --- | --- |
+| `backtest/{最后交易日}-backtest_IS-…_OOS-….pdf` | 回测曲线、回撤，以及 IS / Embargo / OOS 各段指标 |
+| `backtest/backtest-returns.csv` | 每日回测收益和等权基准收益，实盘报告拿它做对比 |
+| `daily_sim/sim-pnl.csv` | 每个交易日一行：仿真盈亏、手续费、滑点、用到的成本假设、代码版本 |
+| `daily_sim/sim-positions.csv` | 每个交易日每个品种一行：收盘时的仿真持仓 |
+| `live/{最后交易日}-live-trading.pdf` | 第 1 页实盘收益和回撤，第 2 页成交和滑点，第 3 页实盘减仿真的归因 |
+| `live/strategy-pnl.csv` | 策略每日盈亏；启用回撤降仓时，`rebalance` 用它算回撤 |
+| `live/performance-attribution.csv` | 每个交易日的实盘收益减仿真收益，以及拆出的各项 |
+
+各列的含义见 [数据字典](../D4_architecture/D2_logical/data-dictionary.csv)，归因的算法见 [Post-trade 风控](../../src/oxs/risk/post_trade/README.md)。
+
+## 怎么生成的
+
+用仓库里的代码，把 strategy_example 从 2026-10-01 到 2026-12-11 逐日重放：每月第一个交易日调仓，每天收盘后跑每日仿真和 performance。和真实运行的差别只有这些：
+
+- **行情**：是本机公有 gold 里真实的 IBKR 连续合约日线。gold 里没有微型期货各到期月合约的日线，所以合约价格用同品种的连续合约代替，归因里的 `roll_basis` 因此是 0。
+- **成交**：每笔订单按当天收盘价、再差 1 个最小价格变动全部成交，每手手续费 0.62 美元。
+- **账户**：模拟账户，起始净值 350,000 美元。
+- **配置**：和 [config.yaml](../../strategy/strategy_example/config.yaml) 相同，只把 `paper.enabled` 改成 true、`data.download` 改成 false；`data.today_bar: false` 按重放的时刻判断哪些日线已收盘。
+- **缺的一天**：2026-11-26（感恩节）gold 没有日线，所以没有仿真，第二天的归因会有一条 `WARNING`。

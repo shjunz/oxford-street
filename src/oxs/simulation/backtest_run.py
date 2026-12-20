@@ -25,9 +25,10 @@ from datetime import datetime, timedelta, timezone
 import exchange_calendars as xcals
 import pandas as pd
 
+from oxs.etl.gold import read_table
 from oxs.simulation.backtest_returns import write_backtest_returns
 from oxs.simulation.loader import load_strategy
-from oxs.simulation.simulation_engine import simulate
+from oxs.simulation.simulation_engine import simulate, simulation_costs
 
 # %%
 # Constants
@@ -127,12 +128,15 @@ def run_backtest(name, now=None):
         print(f"{name}: WARNING gold starts {first_bar}, after {start}; run the data update for more history")
     if last_bar < last:
         print(f"{name}: WARNING gold ends {last_bar}, before the last session {last}; run the data update")
+    for note in data.attrs.get("notes", []):
+        print(f"{name}: WARNING {note}")
 
-    # Weights and backtest, fills by paper.order_type
+    # Weights and backtest, fills by paper.order_type, costs by config.yaml costs
     frame = s.weights.compute(data, params)
     order_type = s.paper.get("order_type", "market")
     limits = s.weights.limit_prices(data, params) if order_type == "limit" else None
-    bt = simulate(data, frame, s.config["rebalance"]["days"], order_type, limits)
+    costs = simulation_costs(s.config, order_type, read_table("instrument")[0]) if s.config.get("costs") else None
+    bt = simulate(data, frame, s.config["rebalance"]["days"], order_type, limits, costs)
     if len(bt) < 2:
         print(f"{name}: fewer than 2 sessions with positions; nothing written")
         return 1

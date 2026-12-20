@@ -38,7 +38,7 @@ FILL_LABELS = {"market": "filled at the t+1 open", "moc": "filled at the t+1 clo
 # Backtest report
 
 # Backtest report page
-def _backtest_page(pdf, bt, rule, split, name, order_type):
+def _backtest_page(pdf, bt, rule, split, name, order_type, costs=None):
     """
     The one page: equity curves, drawdown and a performance table per segment.
     With a config.yaml split, the Embargo and OOS spans are shaded and the
@@ -58,6 +58,8 @@ def _backtest_page(pdf, bt, rule, split, name, order_type):
         Strategy name, for the title.
     order_type : {"market", "moc", "limit"}
         config.yaml paper.order_type, for the fill price in the title.
+    costs : dict or None
+        config.yaml costs, for the title.
 
     Returns
     -------
@@ -77,9 +79,15 @@ def _backtest_page(pdf, bt, rule, split, name, order_type):
     1
     """
 
+    # Costs charged; a limit order has no slippage
+    cost_text = "no costs"
+    if costs is not None:
+        ticks = 0 if order_type == "limit" else costs["slippage_ticks"]
+        cost_text = f"{costs['commission_per_contract']:g} USD per contract, {ticks:g} ticks slippage"
+
     fig, (ax1, ax2, ax3) = plt.subplots(3, 1, figsize=A4, gridspec_kw={"height_ratios": [3, 1.3, 1.6]})
     fig.suptitle(f"{name} - backtest {bt.index[0].date()} to {bt.index[-1].date()}\n"
-                 f"rebalance {rule}, daily bars, {FILL_LABELS[order_type]}, no costs", fontsize=12,
+                 f"rebalance {rule}, daily bars, {FILL_LABELS[order_type]}, {cost_text}", fontsize=12 if costs is None else 10,
                  fontweight="bold")
     segments = split_segments(bt, split)
 
@@ -198,6 +206,6 @@ def write_backtest_report(path, strategy, bt):
 
     with PdfPages(path) as pdf:
         _backtest_page(pdf, bt, strategy.config["rebalance"]["days"], strategy.config.get("split"), strategy.name,
-                       strategy.paper.get("order_type", "market"))
+                       strategy.paper.get("order_type", "market"), strategy.config.get("costs"))
 
     return path

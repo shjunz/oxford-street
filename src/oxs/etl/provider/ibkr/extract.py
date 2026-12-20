@@ -1,6 +1,6 @@
 '''
 extract.py - Download IBKR futures contract details and daily bars into the
-bronze layer (step Ⅰ), and read them back.
+bronze layer (steps ⑩, ⑪.1), and read them back.
 
 Each download is one CSV under providers/ibkr/bronze/{dataset}/ with a
 DownloadRecord .json of the same name. Only data an account gets without

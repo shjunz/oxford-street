@@ -12,6 +12,7 @@ checks that they are identical).
 
 import datetime as dt
 import importlib.util
+import math
 from dataclasses import dataclass
 from pathlib import Path
 from types import ModuleType
@@ -20,9 +21,11 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 import exchange_calendars as xcals
 import yaml
 
+from oxs.etl.feature import feature_settings
 from oxs.etl.provider.ibkr.instruments import universe_calendar
 from oxs.execution import ROLL_DAYS, WINDOW_MINUTES, execution_rebalance_times
 from oxs.live.brokers import BROKERS, ORDER_TYPES
+from oxs.risk.post_trade.attribution import PARTS
 
 # %%
 # Constants
@@ -47,6 +50,16 @@ REQUIRED_SPLIT = ("is_end", "embargo_sessions")
 # Shortest embargo per rebalance rule: one holding period in sessions, so the
 # last IS position's return never reaches into OOS
 MIN_EMBARGO = {"D": 1, "W": 5, "M": 21}
+
+# Smallest paper.roll_days per rebalance rule: the most sessions between two
+# rebalances. Rolls happen only at a rebalance, so with fewer a contract could
+# expire before the next one
+MIN_ROLL_DAYS = {"D": 1, "W": 5, "M": 23}
+
+# Keys of the optional blocks; a block without any value is switched off
+DRAWDOWN_KEYS = ("threshold", "scale", "resume")
+COST_KEYS = ("commission_per_contract", "slippage_ticks")
+ATTRIBUTION_KEYS = ("parts", "rolling_sessions", "threshold")
 
 # %%
 # Strategy
@@ -304,6 +317,196 @@ def _check_split(config):
         raise ValueError(f"config.yaml split.embargo_sessions must be an integer >= {floor} "
                          f"for rebalance {days}")
 
+# Optional block of config.yaml
+def _optional_block(config, name, keys):
+    """
+    Values of an optional block.
+
+    Parameters
+    ----------
+    config : dict
+        config.yaml.
+    name : str
+        Block name.
+    keys : tuple of str
+        Keys the block may have.
+
+    Returns
+    -------
+    block : dict or None
+        Value per key in `keys`, None for a key left blank. None if the
+        block is missing or every key is blank.
+
+    Raises
+    ------
+    ValueError
+        If the block is not a mapping or has an unknown key.
+
+    Examples
+    --------
+    >>> _optional_block({"costs": {"slippage_ticks": 1}}, "costs", COST_KEYS)
+    {'commission_per_contract': None, 'slippage_ticks': 1}
+    >>> _optional_block({"costs": {"slippage_ticks": None}}, "costs", COST_KEYS) is None
+    True
+    """
+
+    block = config.get(name)
+    if block is None:
+        return None
+    if not isinstance(block, dict):
+        raise ValueError(f"config.yaml {name} must be a mapping with {', '.join(keys)}")
+    unknown = [str(k) for k in block if k not in keys]
+    if unknown:
+        raise ValueError(f"config.yaml {name} has unknown keys: {', '.join(unknown)}")
+    values = {k: block.get(k) for k in keys}
+
+    return None if all(v is None for v in values.values()) else values
+
+# Finite number check
+def _is_number(value):
+    """
+    Whether a config value is a finite number.
+
+    Parameters
+    ----------
+    value : object
+        Parsed yaml value.
+
+    Returns
+    -------
+    number : bool
+        True if `value` is a finite int or float, not a bool.
+
+    Examples
+    --------
+    >>> _is_number(0.1), _is_number(True), _is_number("0.1"), _is_number(float("nan"))
+    (True, False, False, False)
+    """
+
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+
+# Drawdown block check
+def _check_drawdown(config):
+    """
+    Check config.yaml drawdown.
+
+    Parameters
+    ----------
+    config : dict
+        config.yaml.
+
+    Returns
+    -------
+    drawdown : dict or None
+        threshold, scale and resume; None if switched off.
+
+    Raises
+    ------
+    ValueError
+        If only some keys are filled in or a value is out of range.
+
+    Examples
+    --------
+    >>> _check_drawdown({}) is None
+    True
+    >>> _check_drawdown({"drawdown": {"threshold": 0.1, "scale": 0.5, "resume": 0.2}})
+    Traceback (most recent call last):
+    ...
+    ValueError: config.yaml drawdown needs 0 < resume <= threshold < 1 and 0 <= scale <= 1
+    """
+
+    block = _optional_block(config, "drawdown", DRAWDOWN_KEYS)
+    if block is None:
+        return None
+    if not all(_is_number(v) for v in block.values()):
+        raise ValueError(f"config.yaml drawdown needs a number for each of {', '.join(DRAWDOWN_KEYS)}")
+    if not 0 < block["resume"] <= block["threshold"] < 1 or not 0 <= block["scale"] <= 1:
+        raise ValueError("config.yaml drawdown needs 0 < resume <= threshold < 1 and 0 <= scale <= 1")
+
+    return block
+
+# Cost block check
+def _check_costs(config):
+    """
+    Check config.yaml costs.
+
+    Parameters
+    ----------
+    config : dict
+        config.yaml.
+
+    Returns
+    -------
+    costs : dict or None
+        commission_per_contract and slippage_ticks; None if switched off.
+
+    Raises
+    ------
+    ValueError
+        If only one key is filled in or a value is not a number >= 0.
+
+    Examples
+    --------
+    >>> _check_costs({"costs": {"commission_per_contract": 0.5}})
+    Traceback (most recent call last):
+    ...
+    ValueError: config.yaml costs needs a number >= 0 for each of commission_per_contract, slippage_ticks
+    """
+
+    block = _optional_block(config, "costs", COST_KEYS)
+    if block is not None and not all(_is_number(v) and v >= 0 for v in block.values()):
+        raise ValueError(f"config.yaml costs needs a number >= 0 for each of {', '.join(COST_KEYS)}")
+
+    return block
+
+# Attribution block check
+def _check_attribution(config):
+    """
+    Check config.yaml attribution.
+
+    Parameters
+    ----------
+    config : dict
+        config.yaml.
+
+    Returns
+    -------
+    attribution : dict or None
+        parts, rolling_sessions and threshold, None for a key left blank;
+        None if the whole block is blank.
+
+    Raises
+    ------
+    ValueError
+        If parts is not a list of known parts, rolling_sessions is not an
+        integer >= 1, or threshold is not > 0 or has no rolling_sessions.
+
+    Examples
+    --------
+    >>> _check_attribution({"attribution": {"parts": ["commission"]}})
+    {'parts': ['commission'], 'rolling_sessions': None, 'threshold': None}
+    >>> _check_attribution({"attribution": {"threshold": 0.01}})
+    Traceback (most recent call last):
+    ...
+    ValueError: config.yaml attribution.threshold needs rolling_sessions
+    """
+
+    block = _optional_block(config, "attribution", ATTRIBUTION_KEYS)
+    if block is None:
+        return None
+    parts, rolling, threshold = (block[k] for k in ATTRIBUTION_KEYS)
+    if parts is not None and (not isinstance(parts, list) or any(p not in PARTS for p in parts)
+                              or len(set(parts)) != len(parts)):
+        raise ValueError(f"config.yaml attribution.parts must be a list without repeats from {PARTS}")
+    if rolling is not None and (isinstance(rolling, bool) or not isinstance(rolling, int) or rolling < 1):
+        raise ValueError("config.yaml attribution.rolling_sessions must be an integer >= 1")
+    if threshold is not None and (not _is_number(threshold) or threshold <= 0):
+        raise ValueError("config.yaml attribution.threshold must be > 0")
+    if threshold is not None and rolling is None:
+        raise ValueError("config.yaml attribution.threshold needs rolling_sessions")
+
+    return block
+
 # %%
 # Load
 
@@ -328,7 +531,9 @@ def load_strategy(name):
         If the folder or config.yaml is missing.
     ValueError
         If a required key is missing, a value is not allowed (including
-        the optional split block), or the universe is not continuous
+        the optional split, drawdown, costs, attribution and features
+        blocks), paper.roll_days is shorter than the time between two
+        rebalances, or the universe is not continuous
         futures on one exchange calendar.
     TypeError
         If data.py or weights.py lacks its function, including
@@ -357,6 +562,10 @@ def load_strategy(name):
     config = {**config, "rebalance": _check_rebalance(config["rebalance"], str(xcals.get_calendar(calendar).tz))}
     _check_split(config)
 
+    # Optional blocks: None = switched off
+    config.update(drawdown=_check_drawdown(config), costs=_check_costs(config),
+                  attribution=_check_attribution(config), features=feature_settings(config))
+
     # config.yaml paper block
     paper = config["paper"]
     if not isinstance(paper, dict):
@@ -371,9 +580,14 @@ def load_strategy(name):
         raise ValueError(f"config.yaml paper.broker must be one of {BROKERS}")
     if paper.get("order_type", ORDER_TYPES[0]) not in ORDER_TYPES:
         raise ValueError(f"config.yaml paper.order_type must be one of {ORDER_TYPES}")
-    paper = {**paper, "roll_days": paper.get("roll_days", ROLL_DAYS)}
-    if isinstance(paper["roll_days"], bool) or not isinstance(paper["roll_days"], int) or paper["roll_days"] < 0:
-        raise ValueError("config.yaml paper.roll_days must be an integer >= 0")
+
+    # paper.roll_days: at least the sessions between two rebalances
+    roll_days = ROLL_DAYS if paper.get("roll_days") is None else paper["roll_days"]
+    days = config["rebalance"]["days"]
+    if isinstance(roll_days, bool) or not isinstance(roll_days, int) or roll_days < MIN_ROLL_DAYS[days]:
+        raise ValueError(f"config.yaml paper.roll_days must be an integer >= {MIN_ROLL_DAYS[days]} for rebalance "
+                         f"{days}, got {roll_days}: a contract could expire before the next rebalance")
+    paper = {**paper, "roll_days": roll_days}
     config["paper"] = paper
 
     # data.py and weights.py

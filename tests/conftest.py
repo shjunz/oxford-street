@@ -52,7 +52,7 @@ def data_dir(tmp_path, monkeypatch):
     providers, gold_dir = root / "providers", root / "gold"
     lock = gold_dir / "_meta" / "lock"
     for module, values in ((paths, {"DATA_DIR": root, "PROVIDERS_DIR": providers, "GOLD_DIR": gold_dir,
-                                    "GOLD_LOCK": lock}),
+                                    "GOLD_LOCK": lock, "FEATURE_DIR": root / "feature"}),
                            (gold, {"DATA_DIR": root, "GOLD_DIR": gold_dir, "GOLD_LOCK": lock}),
                            (extract, {"PROVIDERS_DIR": providers}),
                            (pipeline, {"PROVIDERS_DIR": providers, "STRATEGY_ROOT": tmp_path / "strategy"})):

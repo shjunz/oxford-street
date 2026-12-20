@@ -56,12 +56,18 @@ LEGEND = [
     "    <i>一句话说明这个函数做什么</i>",
     "    <color:#2E7D32>输入</color> 参数 : 类型  含义",
     "    <color:#C62828>输出</color> 返回值 : 类型  含义",
-    "浅蓝标题的方框 = 文件里定义的类（数据结构的字段，或对象的方法），用 ⊕ 线连到所在文件",
-    "虚线箭头 A ⇢ B = A 的代码里调用了 B 的函数（或用到 B 的类、常量），箭头上写调用了什么",
-    "    箭头不是数据流向；数据流向和先后顺序看 C3",
+    "浅蓝标题的方框 = 文件里定义的类（数据结构的字段，或对象的方法）",
     "灰色方框 = 其他容器的代码",
     "说明文字摘自代码的 docstring（英文）",
 ]
+# Below LEGEND: one row per kind of line the view draws
+ARROW_RULE = ("**箭头怎么看**　箭头 = 代码依赖：起点的代码用到终点的代码，箭头上写用到的名字；"
+              "不是数据流，方向常和 C3 相反（C3 画数据从哪来、到哪去）")
+ARROWS = {
+    "file": "| 代码文件 ⇢ 代码文件 | 起点文件调用终点文件的函数，或用到它的类、常量 |",
+    "other": "| 代码文件 ⇢ 其他容器的代码 | 起点文件用到另一个容器的函数、类、常量（灰色方框） |",
+    "class": "| 代码文件 ⊕— 类 | 这个类定义在这个文件里 |",
+}
 STYLE = """skinparam defaultFontName "PingFang SC"
 skinparam defaultFontSize 16
 skinparam titleFontSize 22
@@ -337,7 +343,7 @@ def build(key, repo, files):
             block.append(f"{a} +-- {ca}")
         boxes.setdefault(component_of(key, rel, files), []).extend(block)
 
-    arrows, others = set(), set()
+    arrows, others, kinds = set(), set(), set()
     for module, (path, tree) in modules.items():
         if module not in drawn:
             continue
@@ -354,12 +360,18 @@ def build(key, repo, files):
                 others.add(source)
             elif target == module or target not in drawn:
                 continue
+            kinds.add("other" if target in others else "file")
             names = [n for n in names if not n.startswith("_")]
             label = f" : {import_label(names)}" if names else " : 导入整个模块"
             arrows.add(f"{alias(module)} ..> {alias(target)}{label}")
 
     title = f"C4 代码：{name} {shown_path}｜C3 的每个文件里有哪些函数和类｜流程见 {parent}"
-    legend = ["legend top left"] + LEGEND + ["endlegend"]
+    if any(" +-- " in x for block in boxes.values() for x in block):
+        kinds.add("class")
+    guide = [" ", ARROW_RULE, "|= 连线 |= 含义 |"] + [text for kind, text in ARROWS.items() if kind in kinds]
+    if not kinds:
+        guide = [" ", "**箭头怎么看**　本图没有箭头：这些文件互相不调用，也不用其他容器的代码"]
+    legend = ["legend top left"] + LEGEND + guide + ["endlegend"]
     lines = ["@startuml", LAYOUT_INCLUDE, STYLE, f"title {title}"] + legend
     # Groups in the order of C3, then files C3 does not show
     order = list(files[key]) + sorted(set(boxes) - set(files[key]))

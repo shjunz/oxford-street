@@ -1,6 +1,6 @@
 '''
 instruments.py - Instrument and InstrumentIdentifier rows from IBKR contract
-details (step Ⅱ).
+details (step ⑪.2).
 
 A dated contract's instrument_id is its IBKR conId. A product's continuous
 future, which backtests use, gets instrument_id CONTFUT:{symbol}:{exchange},

@@ -72,8 +72,8 @@ def perform(tmp_path, monkeypatch):
                                    pd.DataFrame({"strategy": 0.01, "benchmark": 0.0, "turnover": 0.0}, index=index))
         seen = {}
 
-        def write_live_report(path, s, info, cmp, ex):
-            seen.update(cmp=cmp, info=info)
+        def write_live_report(path, s, info, cmp, ex, attribution=None):
+            seen.update(cmp=cmp, info=info, attribution=attribution)
             path.write_bytes(b"%PDF-")
             return path
 
@@ -207,3 +207,52 @@ def test_report_includes_today_once_closed(perform, now, last):
     closes = pd.concat([CLOSES, MONDAY.loc["2026-12-14":]])
     code, cmp, _ = perform(now=now, closes=closes)
     assert code == 0 and cmp.index[-1] == pd.Timestamp(last)
+
+# %%
+# Strategy P&L and Attribution
+
+# Daily simulation of the fake strategy
+def _save_simulation(records, sessions):
+    """
+    sim-pnl.csv and sim-positions.csv holding 2 contracts at every close.
+    """
+
+    prices = [6000.0 + 10 * i for i in range(len(sessions))]
+    pd.DataFrame({"session": sessions, "position_pnl": [0.0] + [100.0] * (len(sessions) - 1), "trade_pnl": 0.0,
+                  "commission": 0.0, "return": [0.0] + [0.001] * (len(sessions) - 1)}).to_csv(
+        records / "sim-pnl.csv", index=False)
+    pd.DataFrame({"session": sessions, "instrument_id": "CONTFUT:MES:CME", "slot": None, "qty": 2.0,
+                  "price": prices, "multiplier": 5.0}).to_csv(records / "sim-positions.csv", index=False)
+
+def test_saves_the_strategy_pnl(perform, tmp_path):
+    """
+    Every session since the first trade, also with a later --start; without
+    a daily simulation there is no attribution.
+    """
+
+    perform(start=date(2026, 12, 10))
+    records = tmp_path / "strategy" / "demo" / "records"
+    saved = pd.read_csv(records / "strategy-pnl.csv")
+    assert list(saved) == ["session", "position_pnl", "trade_pnl", "commission", "pnl", "return"]
+    assert saved["session"].tolist() == ["2026-12-08", "2026-12-09", "2026-12-10", "2026-12-11"]
+    assert saved["return"].round(6).tolist() == [0.00099, 0.001, -0.003, 0.006]
+    assert not (records / "performance-attribution.csv").exists()
+
+def test_attribution_covers_the_simulated_sessions(perform, tmp_path, capsys):
+    """
+    Saved with every column of the data dictionary; the missing price before
+    the order is a warning.
+    """
+
+    records = tmp_path / "strategy" / "demo" / "records"
+    _save_simulation(records, ["2026-12-08", "2026-12-09"])
+    code, _, _ = perform()
+    table = pd.read_csv(records / "performance-attribution.csv", index_col="session")
+    assert code == 0 and list(table.index) == ["2026-12-08", "2026-12-09"]
+    assert list(table) == ["live_return", "sim_return", "diff", "fill_price", "commission", "unfilled", "rounding",
+                           "roll_basis", "residual", "rolling_diff", "within_threshold"]
+    assert table["commission"].tolist() == pytest.approx([-0.00001, 0])
+    assert table["residual"].iloc[1] == pytest.approx(0)
+    out = capsys.readouterr().out
+    assert "against the daily simulation over 2 sessions" in out
+    assert "WARNING attribution 2026-12-08: MESH7: no price from before the order" in out

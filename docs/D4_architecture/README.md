@@ -35,7 +35,7 @@ C4 图（`docs/C4_Architecture/`）讲**程序**怎么分；这里的图讲**数
 另有两个不是图的文件：
 
 - [registry.md](registry.md)：规范登记表。所有图用的域、实体、数据集、步骤、任务、基础设施的名字和 ID，以及实体 → 数据集 → 物理对象 → 步骤的追溯矩阵（R6）、术语统一（R7）、未定义的信息（R8）。
-- [common/](common/)：所有图共用的样式（`style.iuml`）和 Ⅰ-Ⅸ 步骤说明（`steps.iuml`）。
+- [common/](common/)：所有图共用的样式（`style.iuml`）和数据平台步骤说明（`steps.iuml`）。
 
 ## 3. 和 C4 的对应
 
@@ -43,22 +43,24 @@ C4 图（`docs/C4_Architecture/`）讲**程序**怎么分；这里的图讲**数
 
 | 数据图 | 复用的 C4 内容 | 怎么复用 |
 |---|---|---|
-| D3.1 目标存储布局 | [C2-containers](../C4_Architecture/C2-containers.svg) 的 Store "共享数据"；箭头 Ⅰ、Ⅱ、Ⅳ、⑪（写）、Ⅸ 和 ⑫（读公有 gold） | "共享数据" = D3.1 的 `providers/`、`gold/` 和 `feature/` |
-| D4.1、D4.2 | [C3-etl](../C4_Architecture/etl/C3-etl.svg) 的三个分组：原始数据下载、数据清洗、文件布局（框里是代码文件）；箭头 Ⅰ-Ⅳ | 原始数据下载 = Ⅰ；数据清洗 = Ⅱ、Ⅲ、Ⅳ；文件布局 = D3.1 的路径规则 |
-| D4.2 | [C3-strategy](../C4_Architecture/strategy/C3-strategy.svg) 的 `config.yaml` → `data.py`；箭头 Ⅶ | Ⅶ 由策略包的数据获取在 rebalance 里执行 |
-| D4.1、D4.3 | [C2-deployment-ibkr](../C4_Architecture/C2-deployment-ibkr.svg) 的 EventBridge、ECS Fargate（oxs-live、oxs-data-update）、S3、Secrets Manager、IB Gateway；步骤 Ⅰ-Ⅱ、Ⅳ、Ⅵ、Ⅷ、⑥-㉗ | 部署不另画；D4.1 的 data_update = ECS task oxs-data-update；D4.3 的每一步编号和 C2-deployment-ibkr 相同 |
-| 全部 | C4 的 ①-㉗ 和 Ⅰ-Ⅳ、Ⅵ-Ⅸ 编号 | 同一个编号在 C4 和数据图里是同一步；Ⅰ-Ⅸ 是数据平台步骤，每一步出现在哪张 C4 图见 registry.md R4（Ⅴ 不画在 C4 上） |
+| D3.1 目标存储布局 | [C2-containers](../C4_Architecture/C2-containers.svg) 的 Store "共享数据"；箭头 ⑪（⑪.1、⑪.2、⑪.4、⑪.5，写）、㉚ 和 ⑫.2（读） | "共享数据" = D3.1 的 `providers/`、`gold/` 和 `feature/` |
+| D4.1、D4.2 | [C3-etl](../C4_Architecture/etl/C3-etl.svg) 的四个分组：原始数据下载、数据清洗、共享特征、文件布局（框里是代码文件）；箭头 ⑩、⑪.1-⑪.5 | 原始数据下载 = ⑩、⑪.1；数据清洗 = ⑪.2、⑪.3、⑪.4；共享特征 = ⑪.5；文件布局 = D3.1 的路径规则 |
+| D4.2 | [C3-strategy](../C4_Architecture/strategy/C3-strategy.svg) 的 `config.yaml` → `data.py`；箭头 ⑫.1 | ⑫.1 由策略包的数据获取在 rebalance 里执行 |
+| D4.1、D4.3 | [C2-deployment-ibkr](../C4_Architecture/C2-deployment-ibkr.svg) 的 EventBridge、ECS Fargate（oxs-live、oxs-data-update）、S3、Secrets Manager、IB Gateway；步骤 ⑦-㉙ | 部署不另画；D4.1 的 data_update = ECS task oxs-data-update；D4.3 的每一步编号和 C2-deployment-ibkr 相同 |
+| 全部 | C4 的 ①-㉚ 编号 | 同一个编号在 C4 和数据图里是同一步、同一个含义；每一步的 C4 文字、出现在哪张 C4 图见 registry.md R4 |
 
 ## 4. 读图约定
 
-每张图的标题只写编号、名称和一行目的；视角和上级见第 2 节的图清单。图例不解释形状、颜色、边框（统一写在下面），只写图上看不出的内容和 D1、D2 的连线编号表。D3、D4 的图没有图例，规则写在第 5、6 节。
+每张图的标题只写编号、名称和一行目的；视角和上级见第 2 节的图清单。图例不解释形状、颜色、边框（统一写在下面），只写箭头的含义、图上看不出的内容和 D1、D2 的连线编号表。D3、D4 的图例只写箭头的含义，规则写在第 5、6 节。
 
-- **ID**：域（`REF`、`MKT`、`STR`、`EXE`、`CAT`）、实体（PascalCase）、数据集（`层.名字`）、步骤（①-㉗、Ⅰ-Ⅸ）、任务（`data_update_{provider}`、`trading_round_{strategy}`、`backtest_{strategy}`、`daily_sim_{strategy}`）在所有图里写法一致，定义见 registry.md。
+- **ID**：域（`REF`、`MKT`、`STR`、`EXE`、`CAT`）、实体（PascalCase）、数据集（`层.名字`）、步骤（①-㉚）、任务（`data_update_{provider}`、`trading_round_{strategy}`、`backtest_{strategy}`、`daily_sim_{strategy}`）在所有图里写法一致，定义见 registry.md。
 - **实体编号**：每个实体有一个固定编号 `域-序号`，例如 `STR-3` = Run，全表见 registry.md R2。D1、D2 标在实体名前，D3、D4 标在实体名和它的文件名前，数据字典是"实体编号"列；搜同一个编号就能找到这个实体的定义、文件和读写它的步骤。
 - **颜色只表示域**：绿 = REF，蓝 = MKT，橙 = STR，粉 = EXE，紫 = CAT，黄 = 系统外部，灰 = 数据层或基础设施。D1、D2.1、D2.2、D3.1、D4.2 用同一套颜色，所以同一个实体在各级图上颜色相同。例外是 D4.1：深蓝卡片 = 任务名，黄色卡片 = 触发频率。
 - **边框**：实线黑框 = 已经决定的设计；橙色点线框 = 未定义。图上只画已经决定的设计，代码还没做到的地方列在 [docs/src_next_update/](../src_next_update/)。
-- **编号**：①-㉗ 和 C4 图同一步、同一个含义；Ⅰ-Ⅸ 是数据平台步骤，Ⅰ-Ⅳ、Ⅵ-Ⅸ C4 图也用（Ⅴ 不画在 C4 上）。两套编号的全表见 registry.md R4。
-- **连线编号**：D1、D2.1、D2.2 的连线上只写 1、2、3…，每个编号的含义写在图顶部的编号表里。这些编号只在本图内有效，和上面两套步骤编号无关。改连线时，同步改 `.puml` 里的编号表。
+- **编号**：步骤编号 ①-㉚ 只有一套，定义在 C4 的 [workspace.dsl](../C4_Architecture/workspace.dsl)，数据图直接用；带小数点的是子步骤，例如 ⑪.2 是 ⑪ 的第 2 步。全表见 registry.md R4。生成图之前脚本会检查：D 图用了 C4 没有的编号，或 R4 的文字和 C4 不一样，就报错。
+- **一步有多个作用**：按执行顺序写成 (1)、(2)、(3)，每个占一行，不用"｜"连成一句；C4 图里的表格也一样。
+- **箭头**：每张图的图例写明本图每种箭头的含义。各图的箭头意思不同：D1 = 业务关系，D2 = 记录怎么对应，D3 = 存在哪个文件、按什么规则保留，D4.1 = 先后顺序，D4.2 = 数据流，D4.3 = 向下是先后顺序、向右是这一步读写什么。C1–C3 = 数据流，C4 = 代码依赖。图例缺箭头说明，生成图时会报错。
+- **连线编号**：D1、D2.1、D2.2 的连线上只写 1、2、3…，每个编号的含义写在图顶部的编号表里。这些编号只在本图内有效，和上面的步骤编号无关。改连线时，同步改 `.puml` 里的编号表。
 
 ## 5. D3 物理规则
 
@@ -88,7 +90,7 @@ C4 图（`docs/C4_Architecture/`）讲**程序**怎么分；这里的图讲**数
 
 **账本怎么写**：账本只存在 S3（和 C2-deployment-ibkr 一致）。
 
-- 写完立刻上传：⑯.3 写状态、㉓ 写 pending_new、⑰ 写下单前的持仓、㉕.3 写状态、㉕.4 写净值和收盘后的持仓之后，马上把这一个文件 PUT 到 S3，不等任务结束（Ⅷ）。㉓ 发单直接失败 = IBKR 没收到，从账本删掉这条。发单后容器死掉也不会丢记录；当天重跑还有 ㉒ 查 IBKR orderRef 兜底。
+- 写完立刻上传：⑯.3 写状态、㉓ 写 pending_new、⑰ 写下单前的持仓、㉕.3 写状态、㉕.4 写净值和收盘后的持仓之后，马上把这一个文件 PUT 到 S3，不等任务结束（㉙）。㉓ 发单直接失败 = IBKR 没收到，从账本删掉这条。发单后容器死掉也不会丢记录；当天重跑还有 ㉒ 查 IBKR orderRef 兜底。
 - 加锁：任务开始时用条件写（`If-None-Match: *`）建 `_meta/lock`，已存在就退出；任务结束删除。锁里写 `started_at` 和 `expires`，过期的锁视为崩溃留下的，用 `If-Match` 覆盖；任务在锁过期之前自己停下。同一策略同一时间只有一个任务在跑，整文件上传不会互相覆盖。
 - 账本被误删或误改：靠 S3 版本控制恢复，`records/` 永不过期（D3.2）。
 
@@ -96,16 +98,16 @@ C4 图（`docs/C4_Architecture/`）讲**程序**怎么分；这里的图讲**数
 
 - 只读 gold，不读 bronze；按 universe 的 instrument_id 和日期范围（rebalance 用 lookback_sessions，手动回测用 backtest_start）过滤。
 - 直接读 `s3://…/gold/{表}/year=YYYY/`，只取需要的年分区，在内存里过滤行，不落盘。
-- 需要落盘时放容器的 `/tmp/gold/`，不能放 `strategy/{name}/` 下（Ⅷ 会把那里整个上传，又变成私有 gold）。任务结束容器磁盘自动清空。
-- 使用者本机（Ⅸ）可以留一份本地缓存，只在自己电脑上，不上传。
+- 需要落盘时放容器的 `/tmp/gold/`，不能放 `strategy/{name}/` 下（㉙ 会把那里整个上传，又变成私有 gold）。任务结束容器磁盘自动清空。
+- 使用者本机（㉚）可以留一份本地缓存，只在自己电脑上，不上传。
 
 **可复现**：每次调仓在 rebalance.json 里记两样东西。
 
 - `data_as_of`：读 gold 的截止时刻（= ⑪ 写完、⑫ 开始读的时刻，这样 ⑪ 刚补的数据也能读到）。⑫ 只取 `known_from ≤ data_as_of` 且 `known_to` 为空或 `> data_as_of` 的行，以后 gold 再更新、修正，用同一个 `data_as_of` 读出来的行也和当时一样。这一层不过期。
 - `gold_inputs`：读过的每个 gold 对象的 key、S3 `version_id`、旁边 CleanRecord 的 run_id。90 天内可以按 `version_id` 读回当时的文件逐字节核对；90 天后旧版本被删（D3.2），只剩 `data_as_of` 这一层。
-- 前提：Ⅳ 只加新版本、不改旧行的值（只补 `known_to`）；`known_from` 取 bronze 的下载时间，所以从 bronze 重建 gold 后结果也不变。代码版本记在同一次运行的 AuditLog（`git_sha`），和 rebalance.json 用 run_id 对上。
+- 前提：⑪.4 只加新版本、不改旧行的值（只补 `known_to`）；`known_from` 取 bronze 的下载时间，所以从 bronze 重建 gold 后结果也不变。代码版本记在同一次运行的 AuditLog（`git_sha`），和 rebalance.json 用 run_id 对上。
 
-**公有 gold 怎么加锁**：data_update（Ⅱ、Ⅳ）和每个策略的 rebalance（⑪）都会写公有 gold，可能同时改同一个年分区。
+**公有 gold 怎么加锁**：data_update 和每个策略的 rebalance（都是 ⑪.2、⑪.4）都会写公有 gold，可能同时改同一个年分区。
 
 - 写之前用条件写（`If-None-Match: *`）建 `gold/_meta/lock`；已存在就等几秒重试，超过总等待时间就报错。
 - 锁里写持有者、`started_at` 和 `expires`，过期的锁视为崩溃留下的，用 `If-Match` 覆盖。
@@ -131,30 +133,31 @@ C4 图（`docs/C4_Architecture/`）讲**程序**怎么分；这里的图讲**数
 
 | 任务 | 代码 | 失败的影响 |
 |---|---|---|
-| data_update | `oxs.etl.provider.{provider}.extract`（Ⅰ）、`.instruments`（Ⅱ）、`oxs.etl.unify`（Ⅲ）、`oxs.etl.gold`（Ⅳ）；Ⅴ 未定义 | 不影响 trading_round，调仓用最近一次成功的 gold，在 rebalance.json 的 notes 里记 gold 的数据日期 |
-| data_update 的 Ⅴ | 未定义 | 已写好的 gold 不回滚；feature 停在上一次成功的结果，notes 里记 feature 的数据日期 |
-| rebalance | `oxs.live rebalance` | 可以重新触发；已发过的订单由 ㉒ 跳过 |
-| performance | `oxs.live performance` | 不影响 rebalance（⑯ 自己核对上一轮）；当天的净值和报告缺失，IBKR 补不回历史净值 |
-| daily_sim | `oxs.simulation`（还没写） | 不影响 trading_round；缺的那天没有收益归因，补跑后下一次 performance 会算出来 |
+| data_update | `oxs.etl.provider.{provider}.extract`（⑩、⑪.1）、`.instruments`（⑪.2）、`oxs.etl.unify`（⑪.3）、`oxs.etl.gold`（⑪.4）、`oxs.etl.feature`（⑪.5） | 不影响 trading_round，调仓用最近一次成功的 gold，在 rebalance.json 的 notes 里记 gold 的数据日期 |
+| data_update 的 ⑪.5 | `oxs.etl.feature` | (1) 已写好的 gold 不回滚<br>(2) feature 停在上一次成功的结果，notes 里记 feature 的数据日期 |
+| rebalance | `oxs.live rebalance` | (1) 可以重新触发<br>(2) 已发过的订单由 ㉒ 跳过 |
+| performance | `oxs.live performance` | (1) 不影响 rebalance（⑯ 自己核对上一轮）<br>(2) 当天的净值和报告缺失，IBKR 补不回历史净值 |
+| daily_sim | `oxs.simulation daily-sim` | (1) 不影响 trading_round<br>(2) 缺的那天没有收益归因，补跑后下一次 performance 会算出来 |
 | backtest | `oxs.simulation` | 不影响其他任务，修好后重跑 |
 
 **重跑不出错（幂等）**：
 
-- Ⅰ：同一天、同样的过滤条件写同一个文件名，重跑覆盖成同样的内容。
-- Ⅳ：按主键合并，值没变不加新版本。
-- Ⅴ：同一定义版本、同样的 gold 得到同样的结果，重跑覆盖同一个年分区。
+- ⑩、⑪.1：同一天、同样的过滤条件写同一个文件名，重跑覆盖成同样的内容。
+- ⑪.4：按主键合并，值没变不加新版本。
+- ⑪.5：同一定义版本、同样的 gold 得到同样的结果，重跑覆盖同一个年分区。
 - 订单：`client_order_id` 由策略、执行日、调仓时间点、合约、原因决定，先写账本再发单，已有的跳过。
 - rebalance.json：dry run 不覆盖已提交的记录。
 - sim-pnl.csv、sim-positions.csv：这个交易日已有行就不写。
 
 **不定时的操作**（不需要单独的任务）：
 
-- 回补历史：手动运行 data_update，带起止日期。Ⅰ 写成新的 bronze 文件，Ⅳ 只重写涉及的年分区；写进来的行 `known_from` = 这次的下载时间，所以过去某一时刻的按时点结果不变。
-- 新加字段或新表：data_update 跳过 Ⅰ，从已有 bronze 重放 Ⅲ、Ⅳ。
-- 新特征或改特征定义：只跑 Ⅴ，从 gold 全量算，写新的 `v{n}`；旧版本不动，老回测可以复现。
-- 使用者本机下载（Ⅸ）：Quant Researcher / Developer 自己从 S3 拉，不经过 ECS。
+- 回补历史：手动运行 data_update，带起止日期。⑩、⑪.1 写成新的 bronze 文件，⑪.4 只重写涉及的年分区；写进来的行 `known_from` = 这次的下载时间，所以过去某一时刻的按时点结果不变。
+- 新加字段或新表：data_update 跳过 ⑩ 和 ⑪.1，从已有 bronze 重放 ⑪.3、⑪.4。
+- 新特征或改特征定义：改策略 config.yaml 的 `features`、`version` 加 1，下一次 data_update 的 ⑪.5 从 gold 全量算，写新的 `v{n}`；旧版本不动。
+- 特征只按最新 gold 算：gold 修订后，同一版本里受影响的年份重算并覆盖，不保留修订前的值。
+- 使用者本机下载（㉚）：Quant Researcher / Developer 自己从 S3 拉，不经过 ECS。
 
-**Ⅷ 保存文件**：跳过 `*.part`、`*.tmp`。
+**㉙ 保存文件**：跳过 `*.part`、`*.tmp`。
 
 ## 7. 接入新数据供应商
 

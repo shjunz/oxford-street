@@ -1,12 +1,12 @@
 """
-task.py - Run one command as a task on S3 files: steps Ⅵ (start) and Ⅷ (end).
+task.py - Run one command as a task on S3 files: steps ㉘ (start) and ㉙ (end).
 """
 
 # With the local backend the command just runs. With S3 (OXS_S3_BUCKET):
 #
-#     Ⅵ  take strategy/{name}/_meta/lock, download strategy/{name}/records/
+#     ㉘  take strategy/{name}/_meta/lock, download strategy/{name}/records/
 #        (code and config.yaml come from git, never from S3)
-#     Ⅷ  upload the changed files of strategy/{name}/, write
+#     ㉙  upload the changed files of strategy/{name}/, write
 #        _meta/audit/{run_id}.json, remove the lock; also after an error
 #
 # A data update has no task lock (the public gold has its own). Commands that
@@ -113,7 +113,7 @@ def _strategy_folder(name):
 
     return paths.DATA_DIR.parent / "strategy" / name
 
-# Ⅵ Saved records onto the local disk
+# ㉘ Saved records onto the local disk
 def _download_records(store, folder):
     """
     Download strategy/{name}/records/ over the local files. A local file with
@@ -145,7 +145,7 @@ def _download_records(store, folder):
             print(f"{key}: replaced by the S3 version, local file kept as {path.name}.bak")
         storage.write_local(path, body)
 
-# Ⅷ Files a task saves at its end
+# ㉙ Files a task saves at its end
 def _task_files(store, strategy, provider):
     """
     Files saved at the end of a task: the strategy folder, or the provider's
@@ -178,7 +178,7 @@ def _task_files(store, strategy, provider):
 
     return {prefix + p.name: p for p in folder.iterdir() if p.is_file() and not p.name.startswith(".")}
 
-# Ⅷ Saved files and audit log
+# ㉙ Saved files and audit log
 def _finish(store, code, command, strategy, provider):
     """
     Upload the task's files that are not in the bucket yet and write its
@@ -242,7 +242,7 @@ def _finish(store, code, command, strategy, provider):
 # One command as a task
 def run_task(run, command, strategy=None, provider=None):
     """
-    Run a command between steps Ⅵ and Ⅷ; give either `strategy` or `provider`.
+    Run a command between steps ㉘ and ㉙; give either `strategy` or `provider`.
 
     Parameters
     ----------
@@ -280,7 +280,7 @@ def run_task(run, command, strategy=None, provider=None):
         return run() or 0
 
     with _stop_signals(TASK_TIMEOUT.total_seconds() if strategy is not None else 0) as ignore_signals:
-        # Ⅵ One task per strategy
+        # ㉘ One task per strategy
         store.start_run(strategy)
         lock = None
         if strategy is not None:
@@ -292,7 +292,7 @@ def run_task(run, command, strategy=None, provider=None):
                 print(f"{strategy}: another task is running, lock {exc}")
                 return 1
 
-        # Ⅵ Saved records, then the command; whatever happens, go on to Ⅷ
+        # ㉘ Saved records, then the command; whatever happens, go on to ㉙
         started = False
         try:
             if strategy is not None:
@@ -308,7 +308,7 @@ def run_task(run, command, strategy=None, provider=None):
             code = ERROR_CODE
         ignore_signals()
 
-        # Ⅷ Save what the command wrote, then remove the lock even if saving failed
+        # ㉙ Save what the command wrote, then remove the lock even if saving failed
         try:
             if started:
                 code = _finish(store, code, command, strategy, provider)

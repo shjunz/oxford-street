@@ -37,7 +37,8 @@ STR,STR-1,Strategy,5,backtest_start,,,date,否,手动回测（python -m oxs.simu
 STR,STR-1,Strategy,6,split,,,object,否,is_end（date）、embargo_sessions（int）,
 STR,STR-1,Strategy,7,params,,,object,否,策略自己的参数，weights.py 读,
 STR,STR-1,Strategy,8,data.download,,,bool,否,调仓前是否先补下载品种池缺的数据（默认 true）；data.fetch 返回 DailyBar 的 open、high、low、close,true
-STR,STR-1,Strategy,9,paper,,,object,否,enabled、mode、account、capital、order_type、moc_cutoff_minutes、submit_retries、submit_retry_seconds、roll_days（换月日前几个交易日换月，默认 5）、limits（含 max_margin：初始保证金上限 / capital）,
+STR,STR-1,Strategy,9,data.today_bar,,,bool,否,调仓时是否用当天没走完的日线（默认 true）；false = 只用已收盘的日线，和回测、每日仿真选出同样的品种,false
+STR,STR-1,Strategy,10,paper,,,object,否,enabled、mode、account、capital、order_type、moc_cutoff_minutes、submit_retries、submit_retry_seconds、roll_days（换月日前几个交易日换月，默认 5）、limits（含 max_margin：初始保证金上限 / capital）,
 STR,STR-2,UniverseMembership,1,strategy,"PK,FK",Strategy,string,是,,
 STR,STR-2,UniverseMembership,2,instrument_id,"PK,FK",Instrument,string,是,,
 STR,STR-2,UniverseMembership,3,valid_from,PK,,date,是,加入品种池的日期,
@@ -60,6 +61,9 @@ STR,STR-3,Run,15,margin,,,object,否,IBKR what-if 订单估算的初始保证金
 STR,STR-3,Run,16,data_as_of,,,datetime,是,读 gold 的截止时刻（⑪ 写完、⑫ 开始读的时刻），只取 known_from ≤ 它的版本,2026-01-02T20:00:05Z
 STR,STR-3,Run,17,gold_inputs,,,GoldInput[],是,读过的 gold 对象，key、version_id、clean_run_id,
 STR,STR-3,Run,18,previous_round,,,object,否,⑯ 上一轮订单核对的结果：round（上一个调仓时间点 YYYY-MM-DDTHHMM）、orders、unfilled_ratio、cancelled、open、cancel；2026-12-18 以前的记录里，回测没通过时没有,
+STR,STR-3,Run,19,drawdown,,,object,否,到信号日为止的实盘回撤 drawdown 和全部目标权重乘的比例 scale（targets 已经乘过）；config.yaml 没填 drawdown 或回撤算不出来时没有,"{""drawdown"": 0.12, ""scale"": 0.5}"
+STR,STR-3,Run,20,cost_estimate,,,object,否,下单前估算的成本，USD：commission、slippage、cost、cost_bps、orders（每笔订单的成本）；只记录，不拦单；config.yaml 没填 costs 或没有订单时没有,
+STR,STR-3,Run,21,feature_inputs,,,object[],否,读过的共享特征文件，key、version_id；config.yaml 没填 features 时没有,
 STR,STR-3,OrderIntent,1,client_order_id,PK,,string,是,{strategy}-{exec_session}T{HHMM}-{symbol}-{reason}，同一个调仓时间点重跑不变，保证同一订单不会发两次,strategy_example-2026-12-14T1445-MESH7-open
 STR,STR-3,OrderIntent,2,instrument_id,FK,Instrument,string,是,下单的到期月合约的 IBKR conId,840227391
 STR,STR-3,OrderIntent,3,symbol,,,string,是,到期月合约代码，IBKR localSymbol,ESZ6
@@ -83,11 +87,12 @@ STR,STR-5,SimPnl,4,trade_pnl,,,number,是,当天仿真成交的盈亏 = 成交�
 STR,STR-5,SimPnl,5,commission,,,number,是,假设的手续费，USD，正数 = 付出,0
 STR,STR-5,SimPnl,6,pnl,,,number,是,position_pnl + trade_pnl − commission，USD,349.0
 STR,STR-5,SimPnl,7,return,,,float,是,pnl / paper.capital,0.0035
-STR,STR-5,SimPnl,8,commission_per_contract,,,number ≥ 0,是,假设的每手手续费，USD；取值未定义，定下来之前写 0,0
-STR,STR-5,SimPnl,9,slippage_ticks,,,number ≥ 0,是,假设的滑点，几个最小价格变动；取值未定义，定下来之前写 0,0
-STR,STR-5,SimPnl,10,data_as_of,,,datetime,是,读 gold 的截止时刻，只取 known_from ≤ 它的版本,2026-12-14T23:30:00Z
-STR,STR-5,SimPnl,11,git_sha,,,string,是,运行时的代码版本（策略配置也在 git 里）,c7cdd1a…
-STR,STR-5,SimPnl,12,run_at,,,datetime,是,运行时间，America/New_York,2026-12-14T18:30:12-05:00
+STR,STR-5,SimPnl,8,commission_per_contract,,,number ≥ 0,是,假设的每手手续费，USD；来自 config.yaml costs，没填为 0,0
+STR,STR-5,SimPnl,9,slippage_ticks,,,number ≥ 0,是,假设的滑点，几个最小价格变动；来自 config.yaml costs，没填或限价单为 0,0
+STR,STR-5,SimPnl,10,slippage,,,number,是,假设的滑点，USD，正数 = 付出；已含在 trade_pnl 里，收益归因的 fill_price 用它,0
+STR,STR-5,SimPnl,11,data_as_of,,,datetime,是,读 gold 的截止时刻，只取 known_from ≤ 它的版本,2026-12-14T23:30:00Z
+STR,STR-5,SimPnl,12,git_sha,,,string,是,运行时的代码版本（策略配置也在 git 里）,c7cdd1a…
+STR,STR-5,SimPnl,13,run_at,,,datetime,是,运行时间，America/New_York,2026-12-14T18:30:12-05:00
 STR,STR-6,SimPosition,1,strategy,"PK,FK",Strategy,string,是,和 PositionSnapshot 相同,strategy_example
 STR,STR-6,SimPosition,2,taken_at,PK,,datetime,是,这个交易日的收盘时刻（不是读 IBKR 的时刻）,2026-12-14T22:00:00Z
 STR,STR-6,SimPosition,3,instrument_id,"PK,FK",Instrument,string,是,连续合约（实盘是到期月合约），因为回测用连续合约,CONTFUT:ES:CME
@@ -145,14 +150,14 @@ EXE,EXE-6,PerformanceAttribution,2,session,"PK,FK",StrategyPnl、SimPnl,date,是
 EXE,EXE-6,PerformanceAttribution,3,live_return,,,float,是,StrategyPnl 的 return,
 EXE,EXE-6,PerformanceAttribution,4,sim_return,,,float,是,SimPnl 的 return,
 EXE,EXE-6,PerformanceAttribution,5,diff,,,float,是,live_return − sim_return,
-EXE,EXE-6,PerformanceAttribution,6,fill_price,,,float,是,成交价差：实际成交价和下单前价格的差，减去仿真假设的滑点,
-EXE,EXE-6,PerformanceAttribution,7,commission,,,float,是,手续费：实际手续费和仿真假设的差,
-EXE,EXE-6,PerformanceAttribution,8,unfilled,,,float,是,未成交：没成交或只成交一部分的订单,
-EXE,EXE-6,PerformanceAttribution,9,rounding,,,float,是,整数手取整：目标权重换成整数手带来的差；仿真持仓的 qty 不取整，和实盘同一天的 qty 相减得到,
-EXE,EXE-6,PerformanceAttribution,10,roll_basis,,,float,是,换月：实盘持有的到期月合约和仿真用的连续合约涨跌不同,
-EXE,EXE-6,PerformanceAttribution,11,residual,,,float,是,剩余项 = diff − 上面五项；一直很大说明有没解释到的原因,
-EXE,EXE-6,PerformanceAttribution,12,rolling_diff,,,float,否,最近 m 个交易日的 diff 之和；m：未定义；不足 m 天为空,
-EXE,EXE-6,PerformanceAttribution,13,within_threshold,,,bool,否,rolling_diff 的绝对值是否在阈值以内；阈值：未定义，定下来之前为空,
+EXE,EXE-6,PerformanceAttribution,6,fill_price,,,float,否,成交价差：实际成交价和下单前价格的差，减去仿真假设的滑点；config.yaml attribution.parts 没选时为空,
+EXE,EXE-6,PerformanceAttribution,7,commission,,,float,否,手续费：实际手续费和仿真假设的差；config.yaml attribution.parts 没选时为空,
+EXE,EXE-6,PerformanceAttribution,8,unfilled,,,float,否,未成交：没成交或只成交一部分的订单；config.yaml attribution.parts 没选时为空,
+EXE,EXE-6,PerformanceAttribution,9,rounding,,,float,否,整数手取整：目标权重换成整数手带来的差；仿真持仓的 qty 不取整，和实盘同一天的 qty 相减得到；config.yaml attribution.parts 没选时为空,
+EXE,EXE-6,PerformanceAttribution,10,roll_basis,,,float,否,换月：实盘持有的到期月合约和仿真用的连续合约涨跌不同；config.yaml attribution.parts 没选时为空,
+EXE,EXE-6,PerformanceAttribution,11,residual,,,float,是,剩余项 = diff − 上面拆出来的各项；一直很大说明有没解释到的原因,
+EXE,EXE-6,PerformanceAttribution,12,rolling_diff,,,float,否,最近 m 个交易日的 diff 之和；m = config.yaml attribution.rolling_sessions，没填为空；不足 m 天为空,
+EXE,EXE-6,PerformanceAttribution,13,within_threshold,,,bool,否,rolling_diff 的绝对值是否在阈值以内；阈值 = config.yaml attribution.threshold，没填为空,
 CAT,CAT-1,Provider,1,provider,PK,,string,是,小写，用于目录名和文件名,ibkr
 CAT,CAT-1,Provider,2,vendor,,,string,是,数据从哪个平台来,Interactive Brokers
 CAT,CAT-1,Provider,3,api,,,string,是,接口,TWS API，经 IB Gateway（ib_async）：reqContractDetails、reqHistoricalData

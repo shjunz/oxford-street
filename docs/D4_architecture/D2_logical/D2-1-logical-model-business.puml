@@ -68,6 +68,7 @@ package "STR 策略与调仓" $C_STR {
     * lookback_sessions : int
     * data.field : string
     params / split / paper : object
+    drawdown / costs / attribution / features : object
   }
   entity "STR-2 UniverseMembership 品种池成员" as UniverseMembership {
     * strategy : string <<PK,FK>>
@@ -87,6 +88,8 @@ package "STR 策略与调仓" $C_STR {
     * mode : dry_run | submit
     * status : dry_run | blocked | submitted | partial
     turnover : float
+    drawdown / cost_estimate : object
+    feature_inputs : object[]
     failures / notes : string[]
   }
   entity "STR-4 TargetWeight 目标权重" as TargetWeight {
@@ -108,6 +111,7 @@ package "STR 策略与调仓" $C_STR {
     * return : float（pnl / capital）
     只有仿真有：
     * commission_per_contract / slippage_ticks : number
+    * slippage : number（USD，已含在 trade_pnl 里）
     * data_as_of : datetime（读 gold 的时点）
     * git_sha : string（代码版本）
     * run_at : datetime
@@ -182,9 +186,9 @@ package "EXE 执行与账户" $C_EXE {
     * strategy : string <<PK,FK>>
     * session : date <<PK,FK>>
     --
-    * live_return / sim_return / diff : float
-    * fill_price / commission / unfilled : float
-    * rounding / roll_basis / residual : float
+    * live_return / sim_return / diff / residual : float
+    fill_price / commission / unfilled : float
+    rounding / roll_basis : float
     rolling_diff : float
     within_threshold : bool
   }
@@ -214,7 +218,15 @@ InstrumentIdentifier -[hidden]-> DailyBar
 DailyBar -[hidden]-> Strategy
 
 legend top left
-  <b>连线编号</b>　编号写在连线的起点旁边；只在本图内有效，和步骤编号 ①-㉗、Ⅰ-Ⅸ 无关
+  <b>箭头怎么看</b>　实体 — 实体：连线没有箭头，表示两个实体的记录怎么对应，不是数据流；两端的符号 = 另一端的 1 条记录对应这一端几条
+  |= 这一端的符号 |= 几条 |
+  | 两条短竖线 | 正好 1 条 |
+  | 圆圈 + 一条短竖线 | 0 或 1 条 |
+  | 短竖线 + 三叉 | 1 条或多条 |
+  | 圆圈 + 三叉 | 0 条或多条 |
+  例：线 5 的 Strategy 端是两条短竖线，Run 端是圆圈 + 三叉：1 个策略有 0 到多次调仓，每次调仓只属于 1 个策略
+
+  <b>连线编号</b>　编号写在连线的起点旁边；只在本图内有效，和步骤编号 ①-㉚ 无关
   |= 编号 |= 从 → 到 |= 关系 |= 编号 |= 从 → 到 |= 关系 |= 编号 |= 从 → 到 |= 关系 |
   | 1 | Instrument → InstrumentIdentifier | 代码历史 | 8 | Run → Order | 发出的订单 | 15 | Strategy → PositionSnapshot | 下单前、收盘后 |
   | 2 | Instrument → DailyBar | 日线 | 9 | Instrument → Order | 买卖的证券 | 16 | Instrument → PositionSnapshot | 持仓的证券 |

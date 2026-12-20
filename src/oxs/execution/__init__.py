@@ -14,10 +14,12 @@ Files (in the order runner.py calls them):
     order_plan.py          execution_plan_orders           target weights -> whole-contract orders, rolls
                            execution_limit_prices          limit price on the tick grid (limit only)
                            execution_turnover              one-way turnover of the orders
+    cost_estimate.py       execution_estimate_costs        cost per order before sending (config costs)
     order_submit.py        execution_submit_gate           enabled, market open, before the MOC cut-off (moc only)
                            execution_submit                send the orders, never twice
 '''
 
+from oxs.execution.cost_estimate import execution_estimate_costs
 from oxs.execution.futures_contracts import ROLL_DAYS, execution_contract_info, execution_trade_contracts
 from oxs.execution.order_plan import execution_limit_prices, execution_plan_orders, execution_turnover
 from oxs.execution.order_submit import execution_submit, execution_submit_gate
@@ -31,4 +33,4 @@ __all__ = ["execution_rebalance_sessions", "execution_rebalance_times", "executi
            "execution_pick_slot", "execution_schedule", "execution_rebalance_label", "WINDOW_MINUTES",
            "execution_trade_contracts", "execution_contract_info", "ROLL_DAYS",
            "execution_remove_invalid_assets", "execution_plan_orders", "execution_limit_prices",
-           "execution_turnover", "execution_submit_gate", "execution_submit"]
+           "execution_turnover", "execution_estimate_costs", "execution_submit_gate", "execution_submit"]

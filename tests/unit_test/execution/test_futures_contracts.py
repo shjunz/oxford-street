@@ -13,6 +13,7 @@ import pytest
 
 from oxs.execution import ROLL_DAYS, execution_contract_info, execution_trade_contracts
 from oxs.execution.futures_contracts import _roll_by
+from oxs.live.loader import load_strategy
 
 # %%
 # Constants
@@ -113,3 +114,24 @@ def test_contract_info_only_dated_contracts():
     info = execution_contract_info(gold, ["1002", "1403", "CONTFUT:MES:CME", "777"])
     assert sorted(info) == ["1002", "1403"]
     assert info["1002"]["product"] == MES and info["1403"]["symbol"] == "MGCJ7"
+
+def test_example_contracts_outlive_the_month():
+    """
+    With strategy_example's roll_days, a contract bought at one monthly
+    rebalance is still trading at the next one.
+    """
+
+    roll_days = load_strategy("strategy_example").paper["roll_days"]
+    calendar = xcals.get_calendar("CMES")
+    expiries = [calendar.date_to_session(pd.Timestamp(year, month, 18), "previous").date()
+                for year in (2025, 2026, 2027) for month in range(1, 13)]
+    instruments = pd.DataFrame({
+        "instrument_id": [str(i) for i in range(len(expiries))], "sec_type": "FUT", "symbol": "MCL",
+        "local_symbol": [f"MCL{d:%y%m}" for d in expiries], "exchange": "NYMEX", "multiplier": 100.0,
+        "min_tick": 0.01, "last_trade_date": expiries})
+    sessions = pd.DatetimeIndex(calendar.sessions_in_range("2025-01-01", "2027-06-30")).to_series()
+    rebalances = sessions.groupby(sessions.dt.to_period("M")).first().dt.date.tolist()
+    last_trade = dict(zip(instruments["local_symbol"], expiries))
+    for day, following in zip(rebalances, rebalances[1:]):
+        contracts, _ = execution_trade_contracts(["CONTFUT:MCL:NYMEX"], instruments, day, "CMES", roll_days)
+        assert last_trade[contracts["CONTFUT:MCL:NYMEX"]["symbol"]] > following

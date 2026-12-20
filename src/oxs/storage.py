@@ -157,6 +157,10 @@ def object_metadata(key, body, producer, run_id, git_sha):
         layer = "gold"
         schema = "clean-record" if name.endswith(".json") else None
         sidecar = None if schema else key.rsplit(".", 1)[0] + ".json"
+    elif parts[0] == "feature":
+        layer = "feature"
+        schema = "feature-record" if name.endswith(".json") else None
+        sidecar = None if schema else key.rsplit(".", 1)[0] + ".json"
     elif parts[0] == "providers":
         layer = parts[2]
         if layer == "bronze":

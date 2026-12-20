@@ -1,6 +1,6 @@
 # oxs.etl：数据更新
 
-从数据供应商下载原始数据（bronze），统一格式后合并进公有 gold。现在只有 IBKR 一家，范围是账户免费能拿到的期货数据。
+从数据供应商下载原始数据（bronze），统一格式后合并进公有 gold，再算多个策略共用的特征（feature）。现在只有 IBKR 一家，范围是账户免费能拿到的期货数据。
 
 ## C3 组件
 
@@ -17,7 +17,7 @@
 | 调用方 | 什么时候 | 下载什么 |
 | --- | --- | --- |
 | 策略的 `data.py` | 每次调仓前 | 本策略品种池的合约信息和连续合约日线，只补缺的部分 |
-| `data_update_ibkr` | 每天休市后 | 所有策略品种池的全部数据集，并重建公有 gold |
+| `data_update_ibkr` | 每天休市后 | 所有策略品种池的全部数据集，重建公有 gold，再算共享特征 |
 
 手动运行每日更新前，先登录 TWS 或 IB Gateway 并配置账户，见[第一次使用 IBKR](../live/README.md#第一次使用-ibkr)：
 
@@ -35,7 +35,9 @@
 - **证券代码**：到期月合约的 `instrument_id` 是 IBKR 的 `conId`，连续合约的是 `CONTFUT:{代码}:{交易所}`。
 - **日线版本**：值变了就加一个新版本，不覆盖旧值，所以可以按 `data_as_of` 读到当时的数据。
 - **不留半个文件**：先写 `.part` 临时文件再改名。
-- **记录文件**：每个 bronze 文件旁边有同名 `.json` 下载记录，每个 gold 文件旁边有同名 `.json` 清洗记录。
+- **记录文件**：每个 bronze 文件旁边有同名 `.json` 下载记录，每个 gold 文件旁边有同名 `.json` 清洗记录，每个 feature 文件旁边有同名 `.json` 特征记录。
+- **共享特征**（[feature.py](feature.py)）：定义写在各策略 config.yaml 的 `features`，这里只有 `return`、`volatility`、`mean` 三个函数。相同的特征集和版本只算一次，品种取各策略品种池的并集；同名同版本但定义不同就报错，已保存的定义也不能改，要把 `version` 加 1。只按最新 gold 算，gold 修订后重算并覆盖。
+- **读共享特征**：`data.py` 只读不算。晚于最近一次 data_update 的日线沿用最后一个值；已收盘的交易日缺特征时写进运行记录的 `notes`。
 - **供应商元数据**：`provider/ibkr/metadata/` 里的字段映射、数据集和代码表由人工维护，进 git。
 - **存储位置**：路径都相对于仓库的 `data/`，和 S3 的 key 一样。设了环境变量 `OXS_S3_BUCKET` 就读写 S3（[storage.py](../storage.py)）。
 
@@ -47,6 +49,7 @@ bronze 文件名里，开头是下载日期，后面是按名字排序的过滤�
 | bronze | `providers/ibkr/bronze/TRADES/20261213_conId=815824241_date=20261210-.csv` | 一个到期月合约从 2026-12-10 起的日线 |
 | gold | `gold/instrument/instrument.parquet` | 证券主表 |
 | gold | `gold/daily_bar/year=2026/daily_bar.parquet` | 2026 年的日线，带版本 |
+| feature | `feature/price_basic/v1/year=2026/feature.parquet` | 特征集 price_basic 第 1 版 2026 年的值 |
 
 数据实体、文件布局见 [docs/D4_architecture/](../../../docs/D4_architecture/README.md)，接一个新供应商的步骤见[接入新数据供应商](../../../docs/D4_architecture/README.md#7-接入新数据供应商)，IBKR 免费和付费数据的实测报告见 [provider/IBKR/](../../../docs/D4_architecture/provider/IBKR/)。
 

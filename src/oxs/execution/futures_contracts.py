@@ -9,7 +9,7 @@ roll date, so a position rolls roll_days sessions before it: the
 old contract is closed (reason "roll") and the new one opened in the same
 round. The roll date is the last trade date, or the first notice day for a
 physically delivered product (FIRST_NOTICE_PRODUCTS, e.g. MGC). Contracts
-come from the public gold instrument table (step Ⅱ, from IBKR contract
+come from the public gold instrument table (step ⑪.2, from IBKR contract
 details).
 '''
 

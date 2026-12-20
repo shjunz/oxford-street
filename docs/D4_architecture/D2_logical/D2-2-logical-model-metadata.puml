@@ -120,7 +120,15 @@ ObjectEntry " <b>9</b> " }o--|| DataFile
 FieldMap -[hidden]-> DataFile
 
 legend top left
-  <b>连线编号</b>　编号写在连线的起点旁边；只在本图内有效，和步骤编号 ①-㉗、Ⅰ-Ⅸ 无关
+  <b>箭头怎么看</b>　实体 — 实体：连线没有箭头，表示两个实体的记录怎么对应，不是数据流；两端的符号 = 另一端的 1 条记录对应这一端几条
+  |= 这一端的符号 |= 几条 |
+  | 两条短竖线 | 正好 1 条 |
+  | 圆圈 + 一条短竖线 | 0 或 1 条 |
+  | 短竖线 + 三叉 | 1 条或多条 |
+  | 圆圈 + 三叉 | 0 条或多条 |
+  例：线 4 的 ProviderDataset 端是两条短竖线，DataFile 端是圆圈 + 三叉：1 张供应商的表有 0 到多个文件，每个文件只属于 1 张表
+
+  <b>连线编号</b>　编号写在连线的起点旁边；只在本图内有效，和步骤编号 ①-㉚ 无关
   |= 编号 |= 从 → 到 |= 关系 |= 编号 |= 从 → 到 |= 关系 |
   | 1 | Provider → ProviderDataset | 提供 | 6 | DataFile → CleanRecord | gold 文件的记录 |
   | 2 | ProviderDataset → ProviderField | 字段 | 7 | CleanRecord → DataFile | 用到的 bronze（sources） |
