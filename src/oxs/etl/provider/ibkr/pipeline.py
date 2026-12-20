@@ -332,10 +332,15 @@ def _daily_bar_rows(trades, adjusted):
     if bars.empty:
         return bars.reindex(columns=[*STANDARD_FIELDS["daily_bar"], "known_from"])
 
+    # A half with no rows gives columns without a type; store them as numbers
+    numbers = [*TRADE_COLUMNS, *ADJUSTED_COLUMNS]
+    bars[numbers] = bars[numbers].astype("float64")
+
     # Fill a half missing from this download from the current stored version
     stored, _ = read_table("daily_bar", bars["timestamp"].dt.year.unique())
     if not stored.empty:
-        current = as_of_rows(stored, None).set_index(key)
+        # An all-empty column of older gold files is read back as None, not NaN
+        current = as_of_rows(stored, None).set_index(key)[numbers].astype("float64")
         at = pd.MultiIndex.from_frame(bars[key])
         for columns, half in ((TRADE_COLUMNS, trades), (ADJUSTED_COLUMNS, adjusted)):
             have = at.isin(pd.MultiIndex.from_frame(half[key])) if len(half) else np.zeros(len(bars), bool)

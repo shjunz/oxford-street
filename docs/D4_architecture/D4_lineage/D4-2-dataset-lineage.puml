@@ -1,0 +1,220 @@
+@startuml D4-2-dataset-lineage
+' D4.2 Dataset Lineage - 数据集级血缘：一行 = 一个数据集由哪些数据集（左）经过什么转换（中）得到（右）
+' 只画逻辑数据集和逻辑转换。不画文件路径、格式、存储（D3.1），不画任务、调度和代码模块（D4.1、registry.md R4）。
+' 数据集 ID = 层.名字，和 registry.md R3 一致（粒度、更新频率也在 R3）；右边框里的 → 是它实现的 D2.1 / D2.2 实体，颜色 = 实体的域。
+
+!include ../common/style.iuml
+top to bottom direction
+skinparam nodesep 40
+skinparam ranksep 12
+skinparam packageStyle rectangle
+skinparam linetype ortho
+
+title
+<size:22><b>D4.2 数据集血缘</b></size>
+<size:14><plain>目的：每个数据集由哪些数据集经过什么转换得到</plain></size>
+end title
+
+skinparam rectangle<<ref>> {
+  BackgroundColor $C_REF
+}
+skinparam rectangle<<mkt>> {
+  BackgroundColor $C_MKT
+}
+skinparam rectangle<<str>> {
+  BackgroundColor $C_STR
+}
+skinparam rectangle<<exe>> {
+  BackgroundColor $C_EXE
+}
+skinparam rectangle<<cat>> {
+  BackgroundColor $C_CAT
+}
+skinparam rectangle<<ext>> {
+  BackgroundColor $C_EXT
+}
+skinparam rectangle<<pipe>> {
+  BackgroundColor $C_PIPE
+}
+hide stereotype
+<style>
+.input {
+  MinimumWidth 310
+}
+.step {
+  MinimumWidth 310
+}
+.output {
+  MinimumWidth 300
+}
+</style>
+
+package "1　数据平台（所有策略共享）" as A $C_PIPE {
+  rectangle "src.provider_api" as Ai1 <<ext>> <<input>>
+  rectangle "Ⅰ　按表增量采集，原样保存" as As1 <<step>>
+  rectangle "<b>bronze.{provider}.{dataset}</b>\n→ CAT-5 DataFile + CAT-6 DownloadRecord" as Ao1 <<cat>> <<output>>
+  rectangle "<b>CAT-5、CAT-6</b>　bronze.{provider}.{dataset}" as Ai2 <<none>> <<input>>
+  rectangle "Ⅱ　代码表 → 证券" as As2 <<step>>
+  rectangle "<b>gold.instrument</b>\n→ REF-1 Instrument" as Ao2 <<ref>> <<output>>
+  rectangle "<b>CAT-5、CAT-6</b>　bronze.{provider}.{dataset}" as Ai3 <<none>> <<input>>
+  rectangle "Ⅱ　代码表 → 代码有效期" as As3 <<step>>
+  rectangle "<b>gold.instrument_identifier</b>\n→ REF-2 InstrumentIdentifier" as Ao3 <<ref>> <<output>>
+  rectangle "<b>CAT-5、CAT-6</b>　bronze.{provider}.{dataset}\n<b>REF-2</b>　gold.instrument_identifier" as Ai4 <<none>> <<input>>
+  rectangle "Ⅲ　按字段映射改列名、时间换成 UTC、\n代码换成 instrument_id" as As4 <<step>>
+  rectangle "<b>silver.{provider}.{dataset}</b>\n→ 不保存" as Ao4 <<pipe>> <<output>>
+  rectangle "silver.{provider}.{dataset}" as Ai5 <<none>> <<input>>
+  rectangle "Ⅳ　按主键合并，值变了加新版本" as As5 <<step>>
+  rectangle "<b>gold.daily_bar</b>\n→ MKT-1 DailyBar" as Ao5 <<mkt>> <<output>>
+  rectangle "<b>MKT-1</b>　gold.daily_bar" as Ai6 <<none>> <<input>>
+  rectangle "Ⅴ　按时点算共享特征" as As6 <<step>>
+  rectangle "<b>feature.{feature_set}</b>\n→ MKT-2 FeatureValue" as Ao6 <<mkt>> <<output>>
+}
+package "2　策略输入" as B $C_PIPE {
+  rectangle "src.strategy_config\n<b>REF-2</b>　gold.instrument_identifier" as Bi1 <<none>> <<input>>
+  rectangle "Ⅶ　universe 列表 → 有效期，\n代码 → instrument_id" as Bs1 <<step>>
+  rectangle "<b>strategy_input.universe_membership</b>\n→ STR-2 UniverseMembership" as Bo1 <<str>> <<output>>
+  rectangle "<b>STR-2</b>　strategy_input.universe_membership\n<b>MKT-1</b>　gold.daily_bar\n<b>MKT-2</b>　feature.{feature_set}" as Bi2 <<none>> <<input>>
+  rectangle "⑫　选证券，按时点 data_as_of 取数，透视" as Bs2 <<step>>
+  rectangle "<b>strategy_input.signal_panel</b>\n→ 不保存" as Bo2 <<pipe>> <<output>>
+}
+package "3　回测与每日仿真（不连 IBKR）" as C $C_PIPE {
+  rectangle "strategy_input.signal_panel" as Ci1 <<none>> <<input>>
+  rectangle "⑭-⑮　回测（独立命令，手动）" as Cs1 <<step>>
+  rectangle "<b>run_output.report</b>\n→ CAT-11 Report（回测报告、每日回测收益）" as Co1 <<cat>> <<output>>
+  rectangle "strategy_input.signal_panel" as Ci2 <<none>> <<input>>
+  rectangle "⑭-⑮　每日仿真，只写当天" as Cs2 <<step>>
+  rectangle "<b>run_output.sim_pnl</b>\n→ STR-5 SimPnl" as Co2 <<str>> <<output>>
+  rectangle "strategy_input.signal_panel" as Ci3 <<none>> <<input>>
+  rectangle "⑭-⑮　每日仿真，收盘时的持仓" as Cs3 <<step>>
+  rectangle "<b>run_output.sim_position</b>\n→ STR-6 SimPosition" as Co3 <<str>> <<output>>
+}
+package "4　调仓与同步券商" as D $C_PIPE {
+  rectangle "strategy_input.signal_panel" as Di1 <<none>> <<input>>
+  rectangle "⑬　算每日权重" as Ds1 <<step>>
+  rectangle "<b>run_output.target_weight</b>\n→ STR-4 TargetWeight" as Do1 <<str>> <<output>>
+  rectangle "<b>STR-4</b>　run_output.target_weight" as Di2 <<none>> <<input>>
+  rectangle "⑱-㉑　风控、算订单\n㉔　记录" as Ds2 <<step>>
+  rectangle "<b>run_output.run</b>\n→ STR-3 Run" as Do2 <<str>> <<output>>
+  rectangle "<b>STR-3</b>　run_output.run\nsrc.ibkr" as Di3 <<none>> <<input>>
+  rectangle "㉒-㉓　去重后发单（先记订单再发）\n⑯.1-⑯.3、㉕.1-㉕.3　同步状态" as Ds3 <<step>>
+  rectangle "<b>run_output.order</b>\n→ EXE-1 Order" as Do3 <<exe>> <<output>>
+  rectangle "<b>EXE-1</b>　run_output.order\nsrc.ibkr" as Di4 <<none>> <<input>>
+  rectangle "⑯.1、㉕.1　同步成交，一笔订单多笔成交" as Ds4 <<step>>
+  rectangle "<b>run_output.fill</b>\n→ EXE-2 Fill" as Do4 <<exe>> <<output>>
+  rectangle "src.ibkr" as Di5 <<ext>> <<input>>
+  rectangle "⑰　下单前的持仓和价格\n㉕.4　收盘后的持仓和价格" as Ds5 <<step>>
+  rectangle "<b>run_output.position_snapshot</b>\n→ EXE-4 PositionSnapshot" as Do5 <<exe>> <<output>>
+  rectangle "src.ibkr" as Di6 <<ext>> <<input>>
+  rectangle "㉕.4　当天收盘净值，只用于对账" as Ds6 <<step>>
+  rectangle "<b>run_output.equity_snapshot</b>\n→ EXE-3 EquitySnapshot" as Do6 <<exe>> <<output>>
+}
+package "5　实盘表现评估" as E $C_PIPE {
+  rectangle "<b>EXE-1</b>　run_output.order\n<b>EXE-2</b>　run_output.fill\nsrc.ibkr" as Ei1 <<none>> <<input>>
+  rectangle "㉖.2　成交手数、成交价、手续费、收盘价\n→ 实盘收益" as Es1 <<step>>
+  rectangle "<b>run_output.strategy_pnl</b>\n→ EXE-5 StrategyPnl" as Eo1 <<exe>> <<output>>
+  rectangle "<b>EXE-5</b>　run_output.strategy_pnl\n<b>STR-5</b>　run_output.sim_pnl\n<b>STR-6</b>　run_output.sim_position\n<b>EXE-4</b>　run_output.position_snapshot\n<b>EXE-1</b>　run_output.order\n<b>EXE-2</b>　run_output.fill" as Ei2 <<none>> <<input>>
+  rectangle "㉖.3　读仿真收益、仿真持仓\n㉖.4　实盘减仿真，把差额拆成各个原因" as Es2 <<step>>
+  rectangle "<b>run_output.performance_attribution</b>\n→ EXE-6 PerformanceAttribution" as Eo2 <<exe>> <<output>>
+  rectangle "<b>EXE-1</b>　run_output.order\n<b>EXE-2</b>　run_output.fill\n<b>EXE-5</b>　run_output.strategy_pnl\n<b>EXE-6</b>　run_output.performance_attribution" as Ei3 <<none>> <<input>>
+  rectangle "㉗　成交核对、滑点和手续费、\n策略收益、收益归因" as Es3 <<step>>
+  rectangle "<b>run_output.report</b>\n→ CAT-11 Report（表现评估报告）" as Eo3 <<cat>> <<output>>
+}
+
+Ai1 -right-> As1
+As1 -right-> Ao1
+Ai2 -right-> As2
+As2 -right-> Ao2
+Ai3 -right-> As3
+As3 -right-> Ao3
+Ai4 -right-> As4
+As4 -right-> Ao4
+Ai5 -right-> As5
+As5 -right-> Ao5
+Ai6 -right-> As6
+As6 -right-> Ao6
+Bi1 -right-> Bs1
+Bs1 -right-> Bo1
+Bi2 -right-> Bs2
+Bs2 -right-> Bo2
+Ci1 -right-> Cs1
+Cs1 -right-> Co1
+Ci2 -right-> Cs2
+Cs2 -right-> Co2
+Ci3 -right-> Cs3
+Cs3 -right-> Co3
+Di1 -right-> Ds1
+Ds1 -right-> Do1
+Di2 -right-> Ds2
+Ds2 -right-> Do2
+Di3 -right-> Ds3
+Ds3 -right-> Do3
+Di4 -right-> Ds4
+Ds4 -right-> Do4
+Di5 -right-> Ds5
+Ds5 -right-> Do5
+Di6 -right-> Ds6
+Ds6 -right-> Do6
+Ei1 -right-> Es1
+Es1 -right-> Eo1
+Ei2 -right-> Es2
+Es2 -right-> Eo2
+Ei3 -right-> Es3
+Es3 -right-> Eo3
+
+' 隐藏的线固定上下顺序：左边 1 → 2 → 3，右边 4 → 5
+Ai1 -[hidden]down-> Ai2
+As1 -[hidden]down-> As2
+Ao1 -[hidden]down-> Ao2
+Ai2 -[hidden]down-> Ai3
+As2 -[hidden]down-> As3
+Ao2 -[hidden]down-> Ao3
+Ai3 -[hidden]down-> Ai4
+As3 -[hidden]down-> As4
+Ao3 -[hidden]down-> Ao4
+Ai4 -[hidden]down-> Ai5
+As4 -[hidden]down-> As5
+Ao4 -[hidden]down-> Ao5
+Ai5 -[hidden]down-> Ai6
+As5 -[hidden]down-> As6
+Ao5 -[hidden]down-> Ao6
+Ai6 -[hidden]down-> Bi1
+As6 -[hidden]down-> Bs1
+Ao6 -[hidden]down-> Bo1
+Bi1 -[hidden]down-> Bi2
+Bs1 -[hidden]down-> Bs2
+Bo1 -[hidden]down-> Bo2
+Bi2 -[hidden]down-> Ci1
+Bs2 -[hidden]down-> Cs1
+Bo2 -[hidden]down-> Co1
+Ci1 -[hidden]down-> Ci2
+Cs1 -[hidden]down-> Cs2
+Co1 -[hidden]down-> Co2
+Ci2 -[hidden]down-> Ci3
+Cs2 -[hidden]down-> Cs3
+Co2 -[hidden]down-> Co3
+Di1 -[hidden]down-> Di2
+Ds1 -[hidden]down-> Ds2
+Do1 -[hidden]down-> Do2
+Di2 -[hidden]down-> Di3
+Ds2 -[hidden]down-> Ds3
+Do2 -[hidden]down-> Do3
+Di3 -[hidden]down-> Di4
+Ds3 -[hidden]down-> Ds4
+Do3 -[hidden]down-> Do4
+Di4 -[hidden]down-> Di5
+Ds4 -[hidden]down-> Ds5
+Do4 -[hidden]down-> Do5
+Di5 -[hidden]down-> Di6
+Ds5 -[hidden]down-> Ds6
+Do5 -[hidden]down-> Do6
+Di6 -[hidden]down-> Ei1
+Ds6 -[hidden]down-> Es1
+Do6 -[hidden]down-> Eo1
+Ei1 -[hidden]down-> Ei2
+Es1 -[hidden]down-> Es2
+Eo1 -[hidden]down-> Eo2
+Ei2 -[hidden]down-> Ei3
+Es2 -[hidden]down-> Es3
+Eo2 -[hidden]down-> Eo3
+
+@enduml
