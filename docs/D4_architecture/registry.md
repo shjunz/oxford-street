@@ -147,9 +147,9 @@
 
 | 任务 | 每个 | 步骤 | 触发 |
 |---|---|---|---|
-| `data_update_{provider}` | 数据供应商 | Ⅰ → Ⅱ → Ⅲ → Ⅳ → Ⅴ，Ⅷ | EventBridge，每日休市后，全量对账（具体时间：未定义） |
+| `data_update_{provider}` | 数据供应商 | Ⅰ → Ⅱ → Ⅲ → Ⅳ → Ⅴ，Ⅷ | EventBridge，每个交易日 16:45（芝加哥时间），全量对账 |
 | `trading_round_{strategy}` · 请求 `rebalance` | 策略 | Ⅵ、⑦-⑬、⑯-㉔、Ⅷ | EventBridge ⑥，按调仓频率定时触发 |
-| `trading_round_{strategy}` · 请求 `performance` | 策略 | Ⅵ、㉕-㉗、Ⅷ | EventBridge ⑥，每个交易日收盘后 |
+| `trading_round_{strategy}` · 请求 `performance` | 策略 | Ⅵ、㉕-㉗、Ⅷ | EventBridge ⑥，每个交易日 16:15（芝加哥时间） |
 | `backtest_{strategy}` | 策略 | ⑭、⑮ | Quant Developer 在本机手动运行（不是 ECS 任务，结果写在本机），随时可跑，不需要账户；上线前必须看过报告 |
 | `daily_sim_{strategy}` | 策略 | ⑭、⑮（只写当天的 SimPnl、SimPosition） | 每个交易日，data_update 成功后自动运行，从策略上线日起（部署：未定义） |
 
@@ -232,7 +232,7 @@
 | 每个域的负责人 | D1、R1 | 每个域对哪个人负责 |
 | 报告的读者 | R6 | 谁读回测报告和表现评估报告 |
 | 供应商目录的维护人 | D1 | 谁维护数据字典、字段映射、provider.yaml |
-| data_update 的部署 | D4.1、R5 | 触发时间、ECS 任务定义 |
+| data_update 的部署 | R5 | ECS 任务定义 |
 | 第一个特征集的内容 | R2 FeatureValue、D4.2 | 先放哪些共享特征；特征定义用什么格式写（代码 / 配置） |
 | feature 是否双时态 | D3.1 | 特征只按最新 gold 算（gold 修订后重算），还是像 gold 一样带 known_from，可以还原过去某一时刻算出的值 |
 | 多个供应商时 Ⅴ 放在哪 | D4.1、R5 | 特征用到多个供应商的 gold 时，Ⅴ 在哪个任务里跑、等哪些 data_update |

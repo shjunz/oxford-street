@@ -1,8 +1,8 @@
 @startuml D4-1-pipeline-dag
-' D4.1 Pipeline DAG - 有哪些任务，每个任务由什么触发、按什么顺序跑哪些步骤。外框 = 触发频率，里面一张卡片 = 一个任务，从左到右执行。
+' D4.1 Pipeline DAG - 有哪些任务，每个任务由什么触发、按什么顺序跑哪些步骤。一行 = 一个任务：深色卡片 = 任务名，黄色卡片 = 触发频率，后面的白框 = 步骤，从左到右执行。行按一天里的先后排，手动的放最后。
 ' 任务之间只有一处要等：daily_sim 等 data_update 成功；其余都读上游最近一次成功的结果，不等（写在步骤框里）。
 ' 失败处理、重跑、不定时的操作、每一步的代码见 README「D4 任务规则」；每一步读写什么见 D4.3；逻辑转换见 D4.2；部署见 C2-deployment-ibkr。
-' Graphviz 在 left to right 里从下往上排，所以这里卡片和行都倒着写，图上才是正的顺序。
+' Graphviz 在 left to right 里从下往上排，所以这里的行倒着写，图上才是正的顺序。
 
 !include ../common/style.iuml
 left to right direction
@@ -13,7 +13,7 @@ skinparam linetype ortho
 
 title
 <size:22><b>D4.1 任务 DAG</b></size>
-<size:14><plain>目的：有哪些任务，多久触发一次，按什么顺序跑哪些步骤</plain></size>
+<size:14><plain>一行 = 一个任务：深色 = 任务名，黄色 = 什么时候触发，白色 = 按顺序跑的步骤</plain></size>
 end title
 
 skinparam rectangle<<ref>> {
@@ -37,59 +37,79 @@ skinparam rectangle<<ext>> {
 skinparam rectangle<<pipe>> {
   BackgroundColor $C_PIPE
 }
+skinparam rectangle<<task>> {
+  BackgroundColor $C_TASK
+  BorderColor $C_TASK
+  FontColor #FFFFFF
+}
+skinparam rectangle<<when>> {
+  BackgroundColor $C_EXT
+  BorderColor #D9A400
+  BorderThickness 2
+}
 hide stereotype
 <style>
 .box {
   MinimumWidth 225
 }
+.name {
+  MinimumWidth 350
+}
+.freq {
+  MinimumWidth 290
+}
 </style>
 
-package "<size:16>手动</size>" as G3 #FFFFFF {
-  package "backtest_{strategy}　历史数据回测：独立命令，不是 ECS 任务，不连 IBKR" as E $C_PIPE {
-    rectangle "<b>Quant Developer</b>\n在本机手动运行" as E1 <<ext>> <<box>>
-    rectangle "<b>⑭ 算权重、回测</b>\n读 <b>MKT-1</b> gold/" as E2 <<step>> <<box>>
-    rectangle "<b>⑮ 写报告</b>\n<b>CAT-11</b> 回测报告 PDF\n<b>CAT-11</b> backtest-returns.csv\n只写本机，不上传 S3" as E3 <<step>> <<box>>
-  }
+rectangle " " as E $C_PIPE {
+  rectangle "<size:20><b>backtest_{strategy}</b></size>\n<size:17><b>历史数据回测</b></size>\n独立命令，不是 ECS 任务，不连 IBKR" as E0 <<task>> <<name>>
+  rectangle "<size:20><b>手动</b></size>\nQuant Developer 在本机运行" as E1 <<when>> <<freq>>
+  rectangle "<b>⑭ 算权重、回测</b>\n读 <b>MKT-1</b> gold/" as E2 <<step>> <<box>>
+  rectangle "<b>⑮ 写报告</b>\n<b>CAT-11</b> 回测报告 PDF\n<b>CAT-11</b> backtest-returns.csv\n只写本机，不上传 S3" as E3 <<step>> <<box>>
 }
-package "<size:16>按调仓频率</size>" as G2 #FFFFFF {
-  package "trading_round_{strategy} · rebalance　实盘调仓：每个策略一个 ECS 任务" as C $C_PIPE {
-    rectangle "<b>EventBridge ⑥</b>\n按调仓频率" as C1 <<ext>> <<box>>
-    rectangle "<b>Ⅵ 任务开始</b>\n取回策略文件" as C2 <<step>> <<box>>
-    rectangle "<b>⑦-⑧ 准备</b>\n读配置、交易日历" as C3 <<step>> <<box>>
-    rectangle "<b>⑨-⑪ 补数据</b>\n增量跑 Ⅰ-Ⅳ，只补\n缺的，同一个写锁" as C4 <<step>> <<box>>
-    rectangle "<b>⑫-⑬ 算权重</b>\n读 <b>MKT-1</b> gold/、<b>MKT-2</b> feature/\n不等 data_update" as C5 <<step>> <<box>>
-    rectangle "<b>⑯-⑰ 核对上一轮</b>\n撤未成交单\n记 <b>EXE-4</b> 下单前持仓" as C6 <<step>> <<box>>
-    rectangle "<b>⑱-㉔ 风控、下单</b>\n写 <b>EXE-1</b> 订单账本\n写 <b>STR-3、STR-4</b> rebalance.json" as C7 <<step>> <<box>>
-    rectangle "<b>Ⅷ 任务结束</b>\n保存策略文件" as C8 <<step>> <<box>>
-  }
+rectangle " " as B $C_PIPE {
+  rectangle "<size:20><b>daily_sim_{strategy}</b></size>\n<size:17><b>每日仿真</b></size>\n每个策略一个任务，不连 IBKR" as B0 <<task>> <<name>>
+  rectangle "<size:20><b>每个交易日</b></size>\n<size:20><b>data_update 成功后</b></size>\n<color:#8A5A00>触发方式：未定义</color>" as B1 <<when>> <<freq>>
+  rectangle "<b>Ⅵ 任务开始</b>\n取回策略文件" as B2 <<step>> <<box>>
+  rectangle "<b>⑭ 算权重、回测</b>\n读 <b>MKT-1</b> gold/、<b>MKT-2</b> feature/" as B3 <<step>> <<box>>
+  rectangle "<b>⑮ 只写当天</b>\n<b>STR-5</b> sim-pnl.csv\n<b>STR-6</b> sim-positions.csv" as B4 <<step>> <<box>>
+  rectangle "<b>Ⅷ 任务结束</b>\n保存策略文件" as B5 <<step>> <<box>>
 }
-package "<size:16>每日休市后</size>" as G1 #FFFFFF {
-  package "trading_round_{strategy} · performance　实盘表现评估：每个策略一个 ECS 任务" as D $C_PIPE {
-    rectangle "<b>EventBridge ⑥</b>\n每个交易日收盘后" as D1 <<ext>> <<box>>
-    rectangle "<b>Ⅵ 任务开始</b>\n取回策略文件" as D2 <<step>> <<box>>
-    rectangle "<b>㉕ 核对上一轮</b>\n撤未成交单，写\n<b>EXE-1</b> 订单、<b>EXE-2</b> 成交、\n<b>EXE-3</b> 净值、<b>EXE-4</b> 持仓" as D3 <<step>> <<box>>
-    rectangle "<b>㉖ 盈亏和归因</b>\n读 <b>STR-5、STR-6</b>，不等\ndaily_sim；写 <b>EXE-5、EXE-6</b>" as D4 <<step>> <<box>>
-    rectangle "<b>㉗ 写报告</b>\n<b>CAT-11</b> live-trading.pdf" as D5 <<step>> <<box>>
-    rectangle "<b>Ⅷ 任务结束</b>\n保存策略文件" as D6 <<step>> <<box>>
-  }
-  package "daily_sim_{strategy}　每日仿真：每个策略一个任务，不连 IBKR" as B $C_PIPE {
-    rectangle "<b>data_update 成功后</b>\n每个交易日\n<color:#8A5A00>触发方式：未定义</color>" as B1 <<ext>> <<box>>
-    rectangle "<b>Ⅵ 任务开始</b>\n取回策略文件" as B2 <<step>> <<box>>
-    rectangle "<b>⑭ 算权重、回测</b>\n读 <b>MKT-1</b> gold/、<b>MKT-2</b> feature/" as B3 <<step>> <<box>>
-    rectangle "<b>⑮ 只写当天</b>\n<b>STR-5</b> sim-pnl.csv\n<b>STR-6</b> sim-positions.csv" as B4 <<step>> <<box>>
-    rectangle "<b>Ⅷ 任务结束</b>\n保存策略文件" as B5 <<step>> <<box>>
-  }
-  package "data_update_{provider}　数据更新：每个供应商一个 ECS 任务，每日全量对账" as A $C_PIPE {
-    rectangle "<b>EventBridge</b>\n每日休市后\n<color:#8A5A00>具体时间：未定义</color>" as A1 <<ext>> <<box>>
-    rectangle "<b>Ⅰ 采集</b>\n各表增量，代码表全量\n写 <b>CAT-5、CAT-6</b> bronze/" as A2 <<step>> <<box>>
-    rectangle "<b>Ⅱ 建证券主表</b>\n写 <b>REF-1、REF-2</b> gold/instrument*/" as A3 <<step>> <<box>>
-    rectangle "<b>Ⅲ 标准化</b>\nsilver，不保存" as A4 <<step>> <<box>>
-    rectangle "<b>Ⅳ 写公有 gold</b>\n先加写锁，只重写\n有变化的年分区\n<b>MKT-1</b> gold/daily_bar/" as A5 <<step>> <<box>>
-    rectangle "<b>Ⅴ 算共享特征</b>\n写 <b>MKT-2</b> feature/" as A6 <<step>> <<box>>
-    rectangle "<b>Ⅷ 任务结束</b>\n<b>CAT-9、CAT-10</b> 写运行审计" as A7 <<step>> <<box>>
-  }
+rectangle " " as A $C_PIPE {
+  rectangle "<size:20><b>data_update_{provider}</b></size>\n<size:17><b>数据更新</b></size>\n每个供应商一个 ECS 任务，全量对账" as A0 <<task>> <<name>>
+  rectangle "<size:20><b>每个交易日</b></size>\n<size:20><b>16:45</b></size>\nEventBridge，芝加哥时间，休市后" as A1 <<when>> <<freq>>
+  rectangle "<b>Ⅰ 采集</b>\n各表增量，代码表全量\n写 <b>CAT-5、CAT-6</b> bronze/" as A2 <<step>> <<box>>
+  rectangle "<b>Ⅱ 建证券主表</b>\n写 <b>REF-1、REF-2</b> gold/instrument*/" as A3 <<step>> <<box>>
+  rectangle "<b>Ⅲ 标准化</b>\nsilver，不保存" as A4 <<step>> <<box>>
+  rectangle "<b>Ⅳ 写公有 gold</b>\n先加写锁，只重写\n有变化的年分区\n<b>MKT-1</b> gold/daily_bar/" as A5 <<step>> <<box>>
+  rectangle "<b>Ⅴ 算共享特征</b>\n写 <b>MKT-2</b> feature/" as A6 <<step>> <<box>>
+  rectangle "<b>Ⅷ 任务结束</b>\n<b>CAT-9、CAT-10</b> 写运行审计" as A7 <<step>> <<box>>
+}
+rectangle " " as D $C_PIPE {
+  rectangle "<size:20><b>trading_round_{strategy}</b></size>\n<size:20><b>performance</b></size>\n<size:17><b>实盘表现评估</b></size>\n每个策略一个 ECS 任务" as D0 <<task>> <<name>>
+  rectangle "<size:20><b>每个交易日</b></size>\n<size:20><b>16:15</b></size>\nEventBridge ⑥，芝加哥时间，收盘后" as D1 <<when>> <<freq>>
+  rectangle "<b>Ⅵ 任务开始</b>\n取回策略文件" as D2 <<step>> <<box>>
+  rectangle "<b>㉕ 核对上一轮</b>\n撤未成交单，写\n<b>EXE-1</b> 订单、<b>EXE-2</b> 成交、\n<b>EXE-3</b> 净值、<b>EXE-4</b> 持仓" as D3 <<step>> <<box>>
+  rectangle "<b>㉖ 盈亏和归因</b>\n读 <b>STR-5、STR-6</b>，不等\ndaily_sim；写 <b>EXE-5、EXE-6</b>" as D4 <<step>> <<box>>
+  rectangle "<b>㉗ 写报告</b>\n<b>CAT-11</b> live-trading.pdf" as D5 <<step>> <<box>>
+  rectangle "<b>Ⅷ 任务结束</b>\n保存策略文件" as D6 <<step>> <<box>>
+}
+rectangle " " as C $C_PIPE {
+  rectangle "<size:20><b>trading_round_{strategy}</b></size>\n<size:20><b>rebalance</b></size>\n<size:17><b>实盘调仓</b></size>\n每个策略一个 ECS 任务" as C0 <<task>> <<name>>
+  rectangle "<size:20><b>调仓日的</b></size>\n<size:20><b>每个调仓时间点</b></size>\nEventBridge ⑥，每个策略在 config.yaml\n的 rebalance 里定，一天可以多次" as C1 <<when>> <<freq>>
+  rectangle "<b>Ⅵ 任务开始</b>\n取回策略文件" as C2 <<step>> <<box>>
+  rectangle "<b>⑦-⑧ 准备</b>\n读配置、交易日历" as C3 <<step>> <<box>>
+  rectangle "<b>⑨-⑪ 补数据</b>\n增量跑 Ⅰ-Ⅳ，只补\n缺的，同一个写锁" as C4 <<step>> <<box>>
+  rectangle "<b>⑫-⑬ 算权重</b>\n读 <b>MKT-1</b> gold/、<b>MKT-2</b> feature/\n不等 data_update" as C5 <<step>> <<box>>
+  rectangle "<b>⑯-⑰ 核对上一轮</b>\n撤未成交单\n记 <b>EXE-4</b> 下单前持仓" as C6 <<step>> <<box>>
+  rectangle "<b>⑱-㉔ 风控、下单</b>\n写 <b>EXE-1</b> 订单账本\n写 <b>STR-3、STR-4</b> rebalance.json" as C7 <<step>> <<box>>
+  rectangle "<b>Ⅷ 任务结束</b>\n保存策略文件" as C8 <<step>> <<box>>
 }
 
+E0 --> E1
+B0 --> B1
+A0 --> A1
+D0 --> D1
+C0 --> C1
 E1 --> E2
 E2 --> E3
 D1 --> D2
