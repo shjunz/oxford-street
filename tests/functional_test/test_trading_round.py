@@ -45,7 +45,8 @@ def round_env(tmp_path, data_dir, monkeypatch):
     """
     Copy strategy_example (without its records) to tmp_path/strategy, point
     the loader at it, let data.py download from FakeIB into the temporary
-    gold, and give the runner a FakeBroker at NOW.
+    gold, and give the runner a FakeBroker at NOW. The copy has no shared
+    features.
 
     Returns
     -------
@@ -62,6 +63,9 @@ def round_env(tmp_path, data_dir, monkeypatch):
     folder.mkdir(parents=True)
     for name in STRATEGY_FILES:
         shutil.copy(source / name, folder / name)
+    # No shared features: these rounds run without the nightly data_update that computes them
+    content = yaml.safe_load((folder / "config.yaml").read_text())
+    (folder / "config.yaml").write_text(yaml.safe_dump({**content, "features": None}))
     for module in (loader, backtest_loader):
         monkeypatch.setattr(module, "STRATEGY_ROOT", tmp_path / "strategy")
         monkeypatch.setattr(module, "REPO_ROOT", tmp_path)

@@ -5,6 +5,7 @@ The local data folder <repo>/data/ has the same layout as the S3 bucket, so a
 local path relative to it is the S3 key:
     providers/{provider}/bronze/{dataset}/{download_date}_{filters}.csv
     gold/{table}/{table}.parquet, or gold/{table}/year={YYYY}/{table}.parquet
+    feature/{feature_set}/v{version}/year={YYYY}/feature.parquet
 '''
 
 # %%
@@ -19,9 +20,10 @@ from pathlib import Path
 # Root of the local data folder: <repo>/data
 DATA_DIR = Path(__file__).resolve().parents[3] / "data"
 
-# Provider folders (bronze) and the public gold
+# Provider folders (bronze), the public gold and the shared features
 PROVIDERS_DIR = DATA_DIR / "providers"
 GOLD_DIR = DATA_DIR / "gold"
+FEATURE_DIR = DATA_DIR / "feature"
 
 # Write lock of the public gold
 GOLD_LOCK = GOLD_DIR / "_meta" / "lock"
@@ -151,5 +153,36 @@ def gold_path(table, year=None):
     # Year partitions get their own folder
     folder = GOLD_DIR / table if year is None else GOLD_DIR / table / f"year={year}"
     path = folder / f"{table}.parquet"
+
+    return path
+
+# %%
+# Feature file path
+def feature_path(feature_set, version, year):
+    """
+    File of one year of a shared feature set:
+    feature/{feature_set}/v{version}/year={year}/feature.parquet.
+
+    Parameters
+    ----------
+    feature_set : str
+        Feature set name.
+    version : int
+        Version of the set's definition.
+    year : int
+        Year partition.
+
+    Returns
+    -------
+    path : Path
+        Path of the feature Parquet file.
+
+    Examples
+    --------
+    >>> feature_path("price_basic", 1, 2026).relative_to(DATA_DIR).as_posix()
+    'feature/price_basic/v1/year=2026/feature.parquet'
+    """
+
+    path = FEATURE_DIR / feature_set / f"v{version}" / f"year={year}" / "feature.parquet"
 
     return path

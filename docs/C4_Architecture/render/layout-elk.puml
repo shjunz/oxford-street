@@ -1,3 +1,4 @@
-' Included by the deployment views (see "plantuml.includes" in workspace.dsl):
-' ELK layout keeps edge labels off boxes, which Graphviz cannot do with nested deployment nodes.
+' Included by every C1-C3 view except the sequence diagram C3-live-rebalance ("plantuml.includes" in
+' workspace.dsl) and by the C4 code diagrams (code-diagrams.py): straight, right-angled arrows.
+' ELK layout also keeps edge labels off boxes, which Graphviz cannot do with nested deployment nodes.
 !pragma layout elk

@@ -4,7 +4,7 @@
 
 ' ---- 域颜色（registry.md R1）----
 ' REF 参考数据 / MKT 市场数据 / STR 策略与调仓 / EXE 执行与账户 / CAT 数据目录与运行元数据
-' EXT 系统外部（来源、使用方）/ PIPE 数据层和基础设施（不属于某个域）
+' EXT 系统外部（来源、使用方）/ PIPE 数据层和基础设施（不属于某个域）/ TASK 任务名卡片（只有 D4.1 用）
 !$C_REF  = "#EEF7EE"
 !$C_MKT  = "#EAF3FB"
 !$C_STR  = "#FDF1E6"
@@ -12,6 +12,7 @@
 !$C_CAT  = "#F1EEF8"
 !$C_EXT  = "#FFF8E1"
 !$C_PIPE = "#F5F5F5"
+!$C_TASK = "#1F3A5F"
 
 skinparam shadowing false
 skinparam defaultFontName sans-serif

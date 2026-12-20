@@ -35,7 +35,8 @@ INSTRUMENTS = pd.DataFrame({
 def make_strategy(tmp_path, weight):
     """
     strategy_example on MES and MGC with fixed prices and the same weight on
-    each every session, with paper trading enabled.
+    each every session, with paper trading enabled and the optional blocks
+    (drawdown, costs, attribution, features) off.
 
     Parameters
     ----------
@@ -69,7 +70,8 @@ def make_strategy(tmp_path, weight):
     strategy = load_strategy("strategy_example")
 
     return replace(strategy, name="demo", folder=folder,
-                   config={**strategy.config, "universe": MEMBERS},
+                   config={**strategy.config, "universe": MEMBERS,
+                           **dict.fromkeys(("drawdown", "costs", "attribution", "features"))},
                    paper={**strategy.paper, "enabled": True, "capital": 100000},
                    data=SimpleNamespace(fetch=fetch),
                    weights=SimpleNamespace(compute=compute, limit_prices=limit_prices))
@@ -97,7 +99,8 @@ class Runner:
         self.tmp_path, self.monkeypatch = tmp_path, monkeypatch
         self.code = self.broker = self.folder = None
 
-    def __call__(self, weight=0.05, previous=(), paper=None, rebalance=None, at=None, broker=None, **kwargs):
+    def __call__(self, weight=0.05, previous=(), paper=None, rebalance=None, at=None, broker=None, config=None,
+                 **kwargs):
         """
         Run rebalance("demo", **kwargs).
 
@@ -113,6 +116,8 @@ class Runner:
             (hour, minute) Chicago time of the clock instead of 14:50.
         broker : dict or None
             Extra FakeBroker arguments.
+        config : dict or None
+            Overrides of other config.yaml blocks.
 
         Returns
         -------
@@ -123,7 +128,8 @@ class Runner:
         strategy = make_strategy(self.tmp_path, weight)
         strategy = replace(strategy, paper={**strategy.paper, **(paper or {})},
                            config={**strategy.config,
-                                   "rebalance": {**strategy.config["rebalance"], "days": "D", **(rebalance or {})}})
+                                   "rebalance": {**strategy.config["rebalance"], "days": "D", **(rebalance or {})},
+                                   **(config or {})})
         hour, minute = at or (14, 50)
         self.broker = FakeBroker(datetime(2026, 12, 14, hour, minute, tzinfo=CT), previous, **(broker or {}))
         self.folder = strategy.folder

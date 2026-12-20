@@ -1,18 +1,33 @@
-# oxs.research.eval：因子评价（C4）
+# oxs.research.eval：因子评价
 
-横截面因子的标准评价指标，用于因子研究。它是共享库，自己不运行；计划让 [oxs.simulation](../../simulation/README.md) 和 [oxs.live](../../live/README.md) 的报告也改用这里的指标，现在还没接上。
+横截面因子的标准评价指标，用于因子研究。
 
-上级图（策略研究的 C3）见 [src/oxs/research/README.md](../README.md)。
+## C3 组件
 
-## C4 函数
+本包是策略研究的一部分，见[策略研究的 C3 图](../README.md#c3-组件)。
 
-全部在 [cs/metrics.py](cs/metrics.py)（cs = 横截面）。输入的前向收益由 [oxs.research.sample](../sample/returns.py) 的 `forward_returns`、`vol_adjusted_returns` 算出。
+## C4 代码
 
-| 指标 | 函数 | 做什么 |
-| --- | --- | --- |
-| Rank IC | `rank_ic`、`summary_rankic`、`nw_lag`、`nw_test` | Rank IC 及其 Newey-West 检验 |
-| 分组收益 | `bucket_returns`、`quantile_spread`、`summary_spread`、`reverse_check`、`u_shape_check` | 分组收益、多空价差、方向和 U 形检查 |
-| Fama-MacBeth | `fama_macbeth`、`summary_fama_macbeth` | Fama-MacBeth 回归 |
-| IC 衰减 | `ic_decay`、`ic_half_life` | IC 衰减和半衰期 |
-| 换手 | `quantile_turnover`、`summary_turnover` | 分组换手 |
-| 风险画像 | `quantile_cvar`、`quantile_equity`、`quantile_sharpe`、`quantile_max_drawdown`、`risk_profile` | 尾部风险、净值、Sharpe、回撤、风险因子暴露 |
+全部函数在 `cs/metrics.py`（cs = 横截面），见[策略研究的 C4 图](../README.md#c4-代码)。
+
+## 运行
+
+共享库，自己不运行。先用 [sample/returns.py](../sample/returns.py) 算出前向收益，再按要回答的问题选函数：
+
+| 想知道什么 | 函数 |
+| --- | --- |
+| 因子能不能预测收益的排序 | `rank_ic`、`summary_rankic`、`nw_lag`、`nw_test` |
+| 高分组是否跑赢低分组 | `bucket_returns`、`quantile_spread`、`summary_spread` |
+| 方向是否反了、是否 U 形 | `reverse_check`、`u_shape_check` |
+| 因子的收益溢价是否显著 | `fama_macbeth`、`summary_fama_macbeth` |
+| 预测能力持续多久 | `ic_decay`、`ic_half_life` |
+| 换手高不高 | `quantile_turnover`、`summary_turnover` |
+| 风险有多大 | `quantile_cvar`、`quantile_equity`、`quantile_sharpe`、`quantile_max_drawdown`、`risk_profile` |
+
+## 规则
+
+没有。
+
+## 计划中
+
+- **共用指标**：让 [oxs.simulation](../../simulation/README.md) 和 [oxs.live](../../live/README.md) 的报告也用这里的指标。

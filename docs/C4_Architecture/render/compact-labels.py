@@ -1,14 +1,15 @@
 """Move arrow descriptions out of a Structurizr-exported PlantUML diagram into a key table.
 
-Each arrow keeps only its step number (①-㉚ or a data platform step Ⅰ-Ⅸ, or a sub-step such as ㉓.1, or just ㉕ when
-㉕.1, ㉕.2, ... share one arrow; unnumbered arrows get A, B, ...), drawn as a
+Each arrow keeps only its step number (①-㉚, or a sub-step such as ㉓.1; sub-steps
+that share an arrow are written ㉕.1/2/4, and the legend spells them out; unnumbered arrows get A, B, ...), drawn as a
 tail label so it sits next to the arrow's start. The full text and technology go into a
-table in the top-left corner, grouped under a heading row per phase (PHASES). Arrows tagged "Undirected" in workspace.dsl are drawn without
+table above the diagram (side-by-side.py moves it to the right in the C2 views), in one block for research and one per D4.1 task (TASKS in steps.py). Arrows tagged "Undirected" in workspace.dsl are drawn without
 an arrowhead; arrows tagged "HeadLabel" carry their number at the arrow's end instead; arrows tagged "NoKey" are
 plain lines with no number and no key row. Arrows that share a step share one key row, their
-"｜<detail>" parts joined by "；". "{steps}" in a view title becomes the list of steps the view draws, and
-container / component views get titled boundaries (Oxford Street and each container with its code path). Run by `make diagrams` on the views listed in COMPACT_VIEWS, after the
-Structurizr export and before PlantUML renders the .puml.
+"｜<detail>" parts joined by "；"; an effect with several parts is numbered (1), (2), ... one per line. "{steps}" in a view title becomes the list of steps the view draws, and
+container / component views get titled boundaries (Oxford Street and each container with its code path). The legend starts with what each kind of arrow in the view
+means (arrows.py). Run by `make diagrams` on the views listed in COMPACT_VIEWS, after the
+Structurizr export and before PlantUML renders the .puml. The run stops if a number in the diagram has no row in its table.
 
     uv run --no-project python docs/C4_Architecture/render/compact-labels.py <file.puml> [...]
 """
@@ -16,31 +17,23 @@ Structurizr export and before PlantUML renders the .puml.
 import base64
 import re
 import sys
+from pathlib import Path
 
-# ①-㉚ = trading round steps; Ⅰ-Ⅸ = data platform steps (docs/D4_architecture/common/steps.iuml), sorted after them
-STEPS = "①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳㉑㉒㉓㉔㉕㉖㉗㉘㉙㉚ⅠⅡⅢⅣⅤⅥⅦⅧⅨ"
+from arrows import arrow_guide
+from steps import STEPS, TASKS, dsl_steps, join_steps, split_steps, step_refs, tasks_of
+
 REL = re.compile(r'^(\S+) --> (\S+) <<(Relationship-([A-Za-z0-9+/=]+))>>(?: : "(.*)")?$')
 TECH = re.compile(r'\\n<size:\d+>\[(.*)\]</size>$')
+# Boxes of the exported diagram: the numbers in their text must be in the key table
+BOX = re.compile(r'^\s*(?:rectangle|database|person|component|participant|actor|node) "')
+WORKSPACE = Path(__file__).resolve().parent.parent / "workspace.dsl"
 LABEL_SIZE = 26  # step number on the arrow
 KEY_SIZE = 22  # key table text
 # Dynamic (sequence) views: "a -> b <<style>> : 3: ⑬ text"
 SEQ = re.compile(r'^(\S+) (-+>) (\S+) <<(Relationship-[A-Za-z0-9+/=]+)>> : (\d+): (.*)$')
 SEQ_ALIGN = "direction"  # message number sits at the sending end of the arrow
 STYLE = re.compile(r"^\s*\.(\S+) \{\n(.*?)^\s*\}", re.M | re.S)
-# Key table phases in execution order: (first step, heading); lettered arrows go under OTHER_PHASE
-PHASES = [
-    ("①", "研究、策略移植与上线（①–⑥，人工）"),
-    ("⑦", "rebalance 实盘调仓请求（⑦–⑬、⑯–㉔，EventBridge 按调仓频率定时触发）"),
-    ("㉕", "performance 实盘表现评估请求（㉕–㉗，每个交易日收盘后）"),
-    ("Ⅰ", "数据更新（Ⅰ–Ⅴ，每个数据供应商：oxs-live 调仓前增量，oxs-data-update 每日休市后全量对账）"),
-    ("Ⅵ", "任务开始、股票池、任务结束、本机取数（Ⅵ–Ⅸ）"),
-]
-# The backtest and the Daily Sim are not part of rebalance and share ⑭, ⑮: workspace.dsl writes "⑭[Backtest]" and
-# "⑭[Daily Sim]", and each request gets its own heading and rows after ㉗. Arrows show just ⑭.
-REQUESTS = {
-    "Backtest": "Backtest 历史数据回测请求（⑭–⑮，独立命令，不需要账户，Quant Developer 在本机手动运行）",
-    "Daily Sim": "Daily Sim 每日仿真请求（⑭–⑮，每个交易日，数据更新成功后自动运行）",
-}
+# Key table blocks are the TASKS of steps.py; unnumbered arrows inside a container (C3) go under OTHER_PHASE
 OTHER_PHASE = "其他（无编号）"
 PHASE_BG = "#EEEEEE"
 # Boundary titles in container and component views: Oxford Street, and each container with its code path
@@ -60,6 +53,9 @@ STORE_PATHS = {
     "策略数据": "/strategy/{name}",
     "共享数据": "/providers、/gold、/feature",
 }
+# Deployment view: alias part of the boxes in the oxs-live task, and the requests it runs
+LIVE_TASK = ".ECStaskoxslive."
+LIVE_REQUESTS = {"rebalance", "performance"}
 # Views (C1 / C2) whose key gets the 代码位置 column
 CATEGORISED_VIEWS = ("System Context View:", "Container View:", "Deployment View:")
 # C1 / C2 key, 代码位置 column: one entry per step, the container whose code does it: the arrow's end; the arrow's start
@@ -85,40 +81,17 @@ STEP_CATEGORIES = [
     ("㉔", "实盘交易"),
     ("㉕", "Pre-trade 风控"),
     ("㉖", "Post-trade 风控"),
-    ("Ⅰ", "数据ETL"),
-    ("Ⅵ", "ECS 任务（暂无代码）"),
-    ("Ⅶ", "策略包"),
-    ("Ⅷ", "ECS 任务（暂无代码）"),
-    ("Ⅸ", "共享数据（暂无代码）"),
+    ("㉘", "ECS 任务（暂无代码）"),
+    ("㉚", "共享数据（暂无代码）"),
 ]
-# Sub-steps whose arrow ends in another container than their step's
-SUBSTEP_CATEGORIES = {"㉕.4": "实盘交易", "㉖.1": "实盘交易", "㉖.2": "实盘交易", "㉖.3": "实盘交易"}
+# Steps whose sub-steps are in two containers, and sub-steps whose arrow ends in another container than their step's
+SUBSTEP_CATEGORIES = {**dict.fromkeys(["㉘.1", "㉘.2", "㉘.3", "㉘.4"], "部署配置"), "㉕": "Pre-trade 风控、实盘交易", "㉖": "实盘交易、Post-trade 风控", "㉕.4": "实盘交易", "㉖.1": "实盘交易", "㉖.2": "实盘交易", "㉖.3": "实盘交易"}
 # Written in a view description in workspace.dsl; replaced by the steps the view draws ("本图步骤：⑦-⑫、⑭")
 STEPS_PLACEHOLDER = "{steps}"
 # IBKR username boxes (tag "Username") and the dashed group drawn around them
 USERNAME_STYLE = "<<Element-" + base64.b64encode("Element,Username".encode()).decode() + ">>"
 USERNAME_GROUP = "IBKR 账户的用户名（1 个账户，同一用户名同时只能登录一处）"
 GROUP_STYLE = "Group-" + base64.b64encode(USERNAME_GROUP.encode()).decode()
-
-
-def split_key(key: str) -> tuple[str, str]:
-    """'⑭[Backtest]' -> ('⑭', 'Backtest'); '㉓.1' -> ('㉓.1', '')."""
-    step, _, request = key.partition("[")
-    return step, request.rstrip("]")
-
-
-def phase_of(key: str) -> str:
-    """'⑦' -> rebalance heading, '⑭[Backtest]' -> Backtest heading, 'A' -> OTHER_PHASE."""
-    if key[0] not in STEPS:
-        return OTHER_PHASE
-    request = split_key(key)[1]
-    if request:
-        return REQUESTS[request]
-    heading = PHASES[0][1]
-    for first, text in PHASES:
-        if STEPS.index(key[0]) >= STEPS.index(first):
-            heading = text
-    return heading
 
 
 def category_of(key: str) -> str:
@@ -142,46 +115,29 @@ def path_containers(puml: str) -> str:
     return puml
 
 
+def escape_names(puml: str) -> str:
+    """Component views: show "__main__.py" as it is; PlantUML reads a pair of "__" as underline."""
+    return re.sub(r'"==([^"\\]*)__(\w+)__', r'"==\1~__\2~__', puml)
+
+
 def tags_of(encoded: str) -> set[str]:
     return set(base64.b64decode(encoded).decode("utf-8").split(","))
 
 
-STEP = re.compile(rf"([{STEPS}](?:\.\d+)?(?:\[(?:{'|'.join(REQUESTS)})\])?)\s*")
-
-
-def split_steps(text: str) -> list[tuple[str, str]]:
-    """'⑬ a / ㉒.1 b' -> [('⑬', 'a'), ('㉒.1', 'b')]; text without a leading step -> [('', text)]."""
-    out = []
-    for part in re.split(rf"\s*/\s*(?=[{STEPS}])", text):
-        m = STEP.match(part)
-        if m:
-            out.append((m.group(1), part[m.end():].strip()))
-        else:
-            out.append(("", part.strip()))
-    return out
-
-
-# Written between the data and its effect in a relationship description: "⑲ 通过检查的调仓权重 >> 算整股订单"
+# Written between the data and its effect in a relationship description: "⑲ 通过检查的调仓权重 >> 算整数手订单"
 EFFECT_SEP = " >> "
 
 
 def data_effect(text: str) -> tuple[str, str]:
-    """'a >> b｜c' -> ('a', 'b｜c'); text without the separator -> (text, '')."""
+    """'a >> b；c｜d' -> ('a', '(1) b\\n (2) c\\n (3) d'), one line each; a single effect gets no number."""
     data, _, effect = text.partition(EFFECT_SEP)
+    # The space after each line break lines (2), (3) up with (1), which follows the "| " of its cell
+    # "；" inside brackets belongs to its item
+    items = [x.strip() for x in re.split(r"[｜；](?![^（）]*）)", effect) if x.strip()]
+    items = list(dict.fromkeys(items))
+    if len(items) > 1:
+        effect = "\\n ".join(f"({i}) {item}" for i, item in enumerate(items, 1))
     return data.strip(), effect.strip()
-
-
-def arrow_keys(keys: list[str]) -> list[str]:
-    """Sub-steps that share an arrow show as their step: ['㉕.1', '㉕.2'] -> ['㉕']; a lone '㉓.1' stays.
-    ['⑭[Backtest]', '⑭[Daily Sim]'] -> ['⑭']."""
-    keys = list(dict.fromkeys(split_key(k)[0] for k in keys))
-    mains = [k.split(".")[0] for k in keys]
-    out = []
-    for key, main in zip(keys, mains):
-        shown = main if mains.count(main) > 1 else key
-        if shown not in out:
-            out.append(shown)
-    return out
 
 
 def add_username_group(puml: str) -> str:
@@ -304,12 +260,40 @@ def fill_title(puml: str, keys) -> str:
     return puml.replace(STEPS_PLACEHOLDER, f"本图步骤：{steps}" if steps else "本图无编号步骤", 1)
 
 
+def add_row(rows: dict, key: tuple, colour: str, text: str, tech: str) -> None:
+    """Add a key-table row; the same step on several arrows is one row, its "｜<detail>" parts joined by "；"; an effect with several parts is numbered (1), (2), ... one per line."""
+    if key not in rows:
+        rows[key] = (colour, text, tech)
+        return
+    colour, old, old_tech = rows[key]
+    head, _, detail = text.partition("｜")
+    if detail and old.split("｜")[0] == head:
+        for part in detail.split("；"):  # a detail can hold several parts: add only the new ones
+            if "｜" not in old:
+                old = f"{old}｜{part}"
+            elif part not in old.split("｜", 1)[1].split("；"):
+                old = f"{old}；{part}"
+    rows[key] = (colour, old, old_tech or tech)
+
+
+def check_table(view: str, shown: set[str], listed: set[str], texts: list[str]) -> None:
+    """Stop if a number on an arrow, in a box or in the table's own text has no row (view titles may name other views)."""
+    missing = shown - listed
+    if missing:
+        sys.exit(f"{view}: 图上的编号在表格里没有：{'、'.join(sorted(missing))}")
+    for text in texts:
+        missing = {s for s in step_refs(text) if s not in listed and not any(k.startswith(s + ".") for k in listed)}
+        if missing:
+            sys.exit(f"{view}: 表格文字里提到的 {'、'.join(sorted(missing))} 在表格里没有：{text}")
+
+
 def compact(puml: str) -> str:
     puml = unwrap_nodes(puml)
     puml = add_aws_icons(puml)
     puml = node_notes(puml)
     puml = add_username_group(puml)
     puml = title_boundaries(puml)
+    puml = escape_names(puml)
     if "Container View:" in puml or "Deployment View:" in puml:
         puml = path_containers(puml)
     colours = {}
@@ -318,13 +302,21 @@ def compact(puml: str) -> str:
         if m:
             colours[name] = m.group(1)
 
-    rows = {}  # key -> (colour, text, technology)
+    # C1 / C2 views: extra 代码位置 column (the container whose code does the step)
+    categorised = any(view in puml for view in CATEGORISED_VIEWS)
+    view = re.search(r"@startuml\n(?:.*\n)*?title (.*)", puml)
+    view = view.group(1) if view else "?"
+    rows = {}  # (task, key) -> (colour, text, technology); task None = unnumbered arrow inside a container
+    shared = {}  # (task, key) -> row of a step whose tasks workspace.dsl does not name
+    shown = set()  # step numbers drawn in the diagram
     letters = iter("ABCDEFGHIJKLMNOPQRSTUVWXYZ")
     lines = []
     for line in puml.split("\n"):
         m = REL.match(line)
         if not m:
             lines.append(line)
+            if BOX.match(line):
+                shown |= step_refs(line)
             continue
         src, dst, style, encoded, label = m.groups()
         label = label or ""
@@ -338,62 +330,97 @@ def compact(puml: str) -> str:
             lines.append(f"{src} {arrow} {dst} <<{style}>>")
             continue
         keys = []
-        for step, text in split_steps(label):
+        for step, tasks, text in split_steps(label):
+            # The deployment view repeats the arrows of C2-containers: leave out what oxs-live never runs (⑪.5)
+            if LIVE_TASK in src and step and not set(tasks or tasks_of(step)) & LIVE_REQUESTS:
+                continue
             key = step or next(letters)
             keys.append(key)
-            if key not in rows:
-                rows[key] = (colours.get(style, "#444444"), text, tech)
-                continue
-            # Same step on several arrows: one row, each arrow's file / function detail after "｜", joined by "；"
-            colour, old, old_tech = rows[key]
-            head, _, detail = text.partition("｜")
-            if detail and old.split("｜")[0] == head:
-                for part in detail.split("；"):  # a detail can hold several parts: add only the new ones
-                    if "｜" not in old:
-                        old = f"{old}｜{part}"
-                    elif part not in old.split("｜", 1)[1].split("；"):
-                        old = f"{old}；{part}"
-            rows[key] = (colour, old, old_tech or tech)
-        number = f'"<size:{LABEL_SIZE}>**{" ".join(arrow_keys(keys))}**</size>"'
+            if not step and not tasks and categorised:
+                sys.exit(f"{view}: 没有编号的箭头要写明任务，例如 \"[rebalance] ...\"：{text}")
+            named = bool(tasks) or not step
+            table_rows = rows if named else shared
+            for task in tasks or (tasks_of(step) if step else [None]):
+                add_row(table_rows, (task, key), colours.get(style, "#444444"), text, tech)
+        shown |= {k for k in keys if k[0] in STEPS}
+        numbers = join_steps(keys)
+        number = f'"<size:{LABEL_SIZE}>**{" ".join(numbers)}**</size>"'
         if "HeadLabel" in tags:  # number next to the arrow's end instead of its start
             lines.append(f"{src} {arrow} {number} {dst} <<{style}>>")
         else:
             lines.append(f"{src} {number} {arrow} {dst} <<{style}>>")
 
-    def order(key: str) -> tuple[float, int, str]:
-        """㉓ < ㉓.1 < ㉓.2 < ㉔; after ㉚ ⑭, ⑮ of the Backtest, then of the Daily Sim; lettered arrows (A, B, ...) last."""
-        step, request = split_key(key)
-        if request:
-            return (STEPS.index("㉚") + 0.1 * (1 + list(REQUESTS).index(request)), STEPS.index(step[0]), "")
-        if key[0] in STEPS:
-            return (STEPS.index(key[0]), int(key[2:] or 0), "")
-        return (len(STEPS), 0, key)
+    # A step that names its task ("⑩[data_update]") replaces the shared text of the same step in that task
+    rows = {**shared, **rows}
+    # Numbers written only inside a box, such as ⑪.3
+    texts = dsl_steps(WORKSPACE)
+    for step in shown - {key for _, key in rows}:
+        subs = sorted(key for key, _ in texts if key.startswith(step + "."))
+        if subs:
+            sys.exit(f"{view}: 图上只写了 {step}，要写明是哪几个小步骤（{'、'.join(dict.fromkeys(subs))}）")
+        text = next((t for (k, _), t in texts.items() if k == step), None)
+        if text is None:
+            sys.exit(f"{view}: 图上的 {step} 在 workspace.dsl 里没有定义")
+        colour = next((row[0] for (_, key), row in rows.items() if key[0] == step[0]), "#444444")
+        for task in tasks_of(step):
+            rows[task, step] = (colour, text, "")
 
-    # C1 / C2 views: extra 代码位置 column (the container whose code does the step)
-    categorised = any(view in puml for view in CATEGORISED_VIEWS)
+    def order(row: tuple[str | None, str]) -> tuple:
+        """Task by task; in a task ㉘ (task start) first, then ㉓ < ㉓.1 < ㉓.2 < ㉔, lettered arrows last."""
+        task, key = row
+        block = list(TASKS).index(task) if task else len(TASKS)
+        if key[0] not in STEPS:
+            return (block, len(STEPS), 0, key)
+        return (block, -1 if key[0] == "㉘" else STEPS.index(key[0]), int(key[2:] or 0), "")
+
     header = "|= 编号 |= 代码位置 |= 转移数据 |= 作用 |= 协议 |" if categorised else "|= 编号 |= 转移数据 |= 作用 |= 协议 |"
-    table = [f"skinparam legendFontSize {KEY_SIZE}", "legend top left", header]
-    phase = None
-    for key in sorted(rows, key=order):
-        # Phase heading row before the first step of each phase
-        current = phase_of(key)
-        if current != phase:
-            phase = current
+    # Left: the AWS icon library of the deployment view centres all text by default
+    table = [f"skinparam legendFontSize {KEY_SIZE}",
+             "<style>", "legend {", "  HorizontalAlignment left", "}", "</style>", "legend top left", *arrow_guide(view, lines), header]
+    current = ""
+    for task, key in sorted(rows, key=order):
+        # Heading row before the first step of each task
+        if task != current:
+            current = task
+            heading = OTHER_PHASE
+            if task:
+                name, when = TASKS[task]
+                # In execution order: ㉘ task start, the task's own steps, ㉙ task end
+                drawn = [k for t, k in rows if t == task]
+                parts = [[k for k in drawn if k[0] == "㉘"], [k for k in drawn if k[0] not in "㉘㉙"],
+                         [k for k in drawn if k[0] == "㉙"]]
+                steps = "、".join(step_ranges(part) for part in parts if part)
+                heading = f"{name}（{steps}，{when}）" if steps else f"{name}（{when}）"
             blank = f"|<{PHASE_BG}> " * (2 if categorised else 1)
-            table.append(f"{blank}|<{PHASE_BG}> **{phase}** |<{PHASE_BG}> |<{PHASE_BG}> |")
-        colour, text, tech = rows[key]
+            table.append(f"{blank}|<{PHASE_BG}> **{heading}** |<{PHASE_BG}> |<{PHASE_BG}> |")
+        colour, text, tech = rows[task, key]
         category = f" {category_of(key)} |" if categorised else ""
         data, effect = data_effect(text.replace("|", "/"))
-        table.append(f"| <color:{colour}>**{split_key(key)[0]}**</color> |{category} {data} | {effect} | {tech} |")
+        table.append(f"| <color:{colour}>**{key}**</color> |{category} {data} | {effect} | {tech} |")
     table.append("endlegend")
+    check_table(view, shown, {key for _, key in rows}, [text for _, text, _ in rows.values()])
 
     end = lines.index("@enduml")
-    out = fill_title("\n".join(lines[:end] + table + lines[end:]), rows)
+    return fill_title("\n".join(lines[:end] + table + lines[end:]), [key for _, key in rows])
+
+
+def range_notes(steps: list[str]) -> list[str]:
+    """Legend line for a message that stands for several steps: "⑨-⑬ = ⑨、⑩、⑪.1/2/3/4、⑫.1/2、⑬"."""
+    texts = dsl_steps(WORKSPACE)
+    out = []
+    for span in dict.fromkeys(s for s in steps if "-" in s):
+        keys = []
+        for step in STEPS[STEPS.index(span[0]): STEPS.index(span[-1]) + 1]:
+            subs = sorted({k for k, _ in texts if k.startswith(step + ".") and "rebalance" in tasks_of(k)})
+            keys += subs or [step]
+        out.append(f"{span} = {'、'.join(join_steps(keys))}")
     return out
 
 
 def compact_sequence(puml: str) -> str:
     """Dynamic views: each message shows its order and step ('3 ⑬'), text goes into the key table."""
+    # Show "__main__.py" as it is, like escape_names does in component views
+    puml = re.sub(r'^(participant "[^"\\]*?)__(\w+?)__', r"\1~__\2~__", puml, flags=re.M)
     rows = []
     lines = []
     for line in puml.split("\n"):
@@ -406,16 +433,21 @@ def compact_sequence(puml: str) -> str:
         t = TECH.search(label)
         if t:
             tech, label = t.group(1), label[: t.start()]
-        s = re.match(rf"([{STEPS}](?:-[{STEPS}])?)\s*", label)
-        step, text = (s.group(1), label[s.end():]) if s else ("", label)
-        rows.append((order, step, text.strip(), tech))
-        shown = f"{order} {step}".strip()
+        s = re.match(rf"([{STEPS}]-[{STEPS}])\s*", label)  # "⑨-⑬ ...": one message for several steps
+        steps = [(s.group(1), [], label[s.end():].strip())] if s else split_steps(label)
+        rows += [(order, step, text, tech) for step, _, text in steps]
+        shown = " ".join([order, *join_steps([step for step, _, _ in steps if step])])
         lines.append(f"{src} {arrow} {dst} <<{style}>> : <size:{LABEL_SIZE}>**{shown}**</size>")
 
+    view = re.search(r"^title (.*)", puml, re.M)
+    view = view.group(1) if view else "?"
     table = [
         f"skinparam legendFontSize {KEY_SIZE}",
         f"skinparam sequenceMessageAlign {SEQ_ALIGN}",
         "legend top left",
+        *arrow_guide(view, lines, sequence=True)[:-1],
+        *range_notes([step for _, step, _, _ in rows]),
+        " ",
         "|= 序号 |= 步骤 |= 转移数据 |= 作用 |= 协议 |",
     ]
     for order, step, text, tech in rows:
@@ -428,8 +460,11 @@ def compact_sequence(puml: str) -> str:
     keys = set()
     for _, step, _, _ in rows:
         if step:
-            first, last = step[0], step[-1]
-            keys.update(STEPS[STEPS.index(first): STEPS.index(last) + 1])
+            first, last = step[0], step.split("-")[-1][0]
+            keys.update(STEPS[STEPS.index(first): STEPS.index(last) + 1] if "-" in step else [step])
+    shown = set().union(*(step_refs(line) for line in lines if BOX.match(line)), keys)
+    check_table(view, shown, keys, [text for _, _, text, _ in rows])
+
     end = lines.index("@enduml")
     return fill_title("\n".join(lines[:end] + table + lines[end:]), keys)
 

@@ -1,15 +1,17 @@
 '''
-pipeline.py - IBKR data update (data_update_ibkr): steps Ⅰ-Ⅳ for futures.
+pipeline.py - IBKR data update (data_update_ibkr): steps ⑩, ⑪.1-⑪.5 for futures.
 
-    Ⅰ download     contract details, dated contracts' daily bars and continuous
+    ⑩, ⑪.1 download  contract details, dated contracts' daily bars and continuous
                    futures' daily bars into providers/ibkr/bronze/ (extract.py)
-    Ⅱ instruments  Instrument and InstrumentIdentifier from contract details
+    ⑪.2 instruments   Instrument and InstrumentIdentifier from contract details
                    (instruments.py)
-    Ⅲ standardize  bronze bars to DailyBar rows (clean_bars)
-    Ⅳ public gold  merge into gold/ under the write lock (oxs.etl.gold)
+    ⑪.3 standardize   bronze bars to DailyBar rows (clean_bars)
+    ⑪.4 public gold   merge into gold/ under the write lock (oxs.etl.gold)
+    ⑪.5 features      shared features of every strategy's config.yaml into
+                   feature/ (oxs.etl.feature), only in data_update_ibkr
 
 The nightly data update downloads every dataset for the products in all
-strategies' universes; a rebalance (step ⑩) downloads only contract details
+strategies' universes; a rebalance (steps ⑩-⑪) downloads only contract details
 and continuous futures of its own universe.
 
 Run (IB Gateway or TWS logged into the paper account of IBKR_{ACCOUNT}_*):
@@ -28,6 +30,7 @@ import pandas as pd
 import yaml
 
 from oxs import storage
+from oxs.etl.feature import update_features
 from oxs.etl.gold import as_of_rows, gold_lock, read_table, update_table
 from oxs.etl.paths import PROVIDERS_DIR
 from oxs.etl.provider.ibkr.extract import (PROVIDER, download_contfut_bars, download_contract_bars,
@@ -87,7 +90,7 @@ def strategy_products():
     return sorted(products)
 
 # %%
-# Ⅰ Download
+# ⑩, ⑪.1 Download
 
 # First date to download for one contract or product
 def _download_start(start, last, covered_from):
@@ -130,7 +133,7 @@ def _download_start(start, last, covered_from):
 # Download of the products' missing data
 def download(ib, products, start, datasets=ALL_DATASETS, today=None):
     """
-    Step Ⅰ: download what bronze lacks for each product: its contract details,
+    Steps ⑩, ⑪.1: download what bronze lacks for each product: its contract details,
     daily bars of its dated contracts (live ones and those expired within
     EXPIRED_DAYS and after `start`, an expired one only until a download after
     its last trade date), and its continuous future's daily bars. Each series
@@ -189,12 +192,12 @@ def download(ib, products, start, datasets=ALL_DATASETS, today=None):
             path = download_contfut_bars(ib, symbol, exchange, _download_start(start, last, covered), today)
             if path is not None:
                 paths.append(path)
-        print(f"Ⅰ {symbol} {exchange}: {len(contracts)} contracts")
+        print(f"⑩, ⑪.1 {symbol} {exchange}: {len(contracts)} contracts")
 
     return paths
 
 # %%
-# Ⅲ Standardize
+# ⑪.3 Standardize
 
 # Close timestamps of session dates on each exchange
 def _timestamps(dates, exchanges):
@@ -258,7 +261,7 @@ def _latest(frames, columns):
 # Standard rows of the bronze bar files
 def clean_bars(paths, exchanges):
     """
-    Step Ⅲ: bronze bar files to DailyBar rows, split into the columns from
+    Step ⑪.3: bronze bar files to DailyBar rows, split into the columns from
     trade prices and the adjusted closes. A row downloaded again keeps its
     latest download.
 
@@ -350,7 +353,7 @@ def _daily_bar_rows(trades, adjusted):
     return bars[[*STANDARD_FIELDS["daily_bar"], "known_from"]]
 
 # %%
-# Ⅱ-Ⅳ Gold
+# ⑪.2-⑪.4 Gold
 
 # Complete downloads of some datasets
 def _bronze_files(datasets):
@@ -376,7 +379,7 @@ def _bronze_files(datasets):
 # Instruments and daily bars into the public gold
 def build_gold(paths):
     """
-    Steps Ⅱ-Ⅳ: instruments from every CONTRACT_DETAILS download, DailyBar
+    Steps ⑪.2-⑪.4: instruments from every CONTRACT_DETAILS download, DailyBar
     rows from the bar files in `paths`, merged into the public gold under its
     write lock.
 
@@ -392,17 +395,17 @@ def build_gold(paths):
         Rows added or changed per gold table.
     """
 
-    # Ⅱ Instruments from every contract details download
+    # ⑪.2 Instruments from every contract details download
     detail_paths = _bronze_files(["CONTRACT_DETAILS"])
     storage.fetch(f for p in [*detail_paths, *paths] for f in (p, p.with_suffix(".json")))
     instruments, identifiers = build_instruments([read_bronze(p) for p in detail_paths])
     exchanges = instruments.set_index("instrument_id")["exchange"]
 
-    # Ⅲ Standard daily bars from the bar files
+    # ⑪.3 Standard daily bars from the bar files
     bar_paths = [p for p in paths if p.parent.name != "CONTRACT_DETAILS"]
     trades, adjusted = clean_bars(bar_paths, exchanges)
 
-    # Ⅳ Merge into the public gold, holding its write lock
+    # ⑪.4 Merge into the public gold, holding its write lock
     with gold_lock(f"data_update_{PROVIDER}"):
         counts = {"instrument": update_table("instrument", instruments, detail_paths),
                   "instrument_identifier": update_table("instrument_identifier", identifiers, detail_paths)}
@@ -416,7 +419,7 @@ def build_gold(paths):
 # Download and load the products' data
 def update(ib, products, start=DEFAULT_START, datasets=ALL_DATASETS, rebuild=False):
     """
-    Steps Ⅰ-Ⅳ for some products.
+    Steps ⑩, ⑪.1-⑪.4 for some products.
 
     Parameters
     ----------
@@ -442,7 +445,7 @@ def update(ib, products, start=DEFAULT_START, datasets=ALL_DATASETS, rebuild=Fal
     if rebuild:
         paths = _bronze_files(["TRADES", "ADJUSTED_LAST", "CONTFUT"])
     counts = build_gold(paths)
-    print(f"Ⅱ-Ⅳ gold rows added or changed: {counts}")
+    print(f"⑪.2-⑪.4 gold rows added or changed: {counts}")
 
     return counts
 
@@ -450,7 +453,8 @@ def update(ib, products, start=DEFAULT_START, datasets=ALL_DATASETS, rebuild=Fal
 def data_update_ibkr(account, products=None, start=DEFAULT_START, rebuild=True):
     """
     The nightly IBKR data update: every dataset for every product in the
-    strategies' universes, then a full reconcile of gold.
+    strategies' universes, then a full reconcile of gold and the shared
+    features (step ⑪.5). An error in the features leaves the gold written.
 
     Parameters
     ----------
@@ -472,6 +476,7 @@ def data_update_ibkr(account, products=None, start=DEFAULT_START, rebuild=True):
     ------
     ValueError
         If no product is given and no strategy universe has one.
+        If a strategy's features block is not allowed (oxs.etl.feature).
     """
 
     from oxs.live.brokers.ibkr import connect, settings
@@ -481,7 +486,11 @@ def data_update_ibkr(account, products=None, start=DEFAULT_START, rebuild=True):
         raise ValueError("no CONTFUT:{symbol}:{exchange} product in any strategy universe; pass --products")
     ib = connect(settings(account))
 
-    return update(ib, products, start, ALL_DATASETS, rebuild)
+    counts = update(ib, products, start, ALL_DATASETS, rebuild)
+    years = update_features(STRATEGY_ROOT)
+    print(f"⑪.5 feature years written: {years}" if years else "⑪.5 no strategy has features")
+
+    return counts
 
 # Command line
 def main(argv=None):
@@ -499,7 +508,7 @@ def main(argv=None):
         Process exit code: 0 on success.
     """
 
-    parser = argparse.ArgumentParser(description="IBKR futures data update (steps Ⅰ-Ⅳ)")
+    parser = argparse.ArgumentParser(description="IBKR futures data update (steps ⑩, ⑪.1-⑪.5)")
     parser.add_argument("--account", required=True, help="account name of the IBKR_{ACCOUNT}_* settings")
     parser.add_argument("--products", help="SYMBOL:EXCHANGE,... (default: every strategy universe)")
     parser.add_argument("--start", type=date.fromisoformat, default=DEFAULT_START,

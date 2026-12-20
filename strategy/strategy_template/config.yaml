@@ -55,6 +55,44 @@ params:
 #   limit 用 t+1 的最高价和最低价判断是否成交、按限价成交
 data:
   download: true              # 是否先补下载；取值范围：true / false（不填即 true），false = 不连 IBKR，只读 gold 里已有的数据；读取文件：data.py
+  today_bar:                  # 调仓时是否用当天没走完的日线；取值范围：true / false（不填即 true），false = 只用已收盘的日线，和回测、每日仿真选出同样的品种；日内调仓要用当天行情时填 true；读取文件：data.py
+
+# 回撤降仓：实盘回撤达到 threshold 时，下一次调仓的全部目标权重乘以 scale，回撤小于 resume 才恢复；不填就是不启用
+# 回撤按实盘盈亏算（records/strategy-pnl.csv，由 performance 每天收盘后写），只在调仓时生效；
+# 启用后，这个文件没更新到信号日就不下单。回测和每日仿真不跟着降仓，差额算进收益归因的 rounding
+# 三个值要么都填，要么都不填
+# 读取文件：loader.py（校验）、runner.py（rebalance）、oxs/risk（risk_live_drawdown）
+drawdown:
+  threshold:                  # 回撤达到多少开始降仓；取值范围：0 到 1 之间，例如 0.10 = 从最高点跌 10%
+  scale:                      # 降仓时权重乘以多少；取值范围：0 到 1，0 = 全部平仓
+  resume:                     # 回撤小于多少恢复原仓位；取值范围：> 0 且不超过 threshold
+
+# 成本假设：回测、每日仿真按它扣成本，rebalance 按它估算每笔订单的成本、写进运行记录；不填就是不计成本
+# 限价单按限价成交，不算滑点。两个值要么都填，要么都不填
+# 读取文件：loader.py（校验）、oxs/simulation（simulation_costs）、oxs/execution（execution_estimate_costs）
+costs:
+  commission_per_contract:    # 每手单边手续费（美元，含交易所费用）；取值范围：≥ 0
+  slippage_ticks:             # 每手滑点，几个最小价格变动（min_tick）；取值范围：≥ 0
+
+# 收益归因：performance 把实盘减仿真的收益差拆成几项；不填就是五项都拆，不算滚动差
+# 每一项的算法在 src/oxs/risk/post_trade/README.md，这里只选拆哪几项，没选的归入剩余项 residual
+# 读取文件：loader.py（校验）、runner.py（performance）、oxs/risk（risk_attribution）
+attribution:
+  parts:                      # 拆哪几项；取值范围：fill_price / commission / unfilled / rounding / roll_basis 组成的列表，例如 [commission, rounding]
+  rolling_sessions:           # rolling_diff 加总最近几个交易日的收益差；取值范围：≥ 1 的整数
+  threshold:                  # rolling_diff 的绝对值超过多少算超出、打印 WARNING；取值范围：> 0，例如 0.01 = 资金的 1%；要先填 rolling_sessions
+
+# 共享特征：data_update 每晚按这里的定义从公有 gold 算好，data.fetch 读出来，weights.py 用 data["特征名"]；不填就是不用
+# 多个策略写同一个 set 和 version 时定义必须完全相同，只算一次；改定义要把 version 加 1
+# 每个特征写一行，例如 ret_21: {function: return, field: close, window: 21}
+#   function：return（window 天涨跌幅）/ volatility（window 个日涨跌幅的标准差，不年化）/ mean（window 天均值）
+#   field：open / high / low / close / close_raw / close_adj / volume（连续合约没有 close_adj）
+#   window：整数，交易日数；volatility ≥ 2，其他 ≥ 1
+# 读取文件：loader.py（校验）、oxs/etl/feature.py（计算、读取）、data.py
+features:
+  set:                        # 特征集名；取值范围：小写字母、数字、下划线，例如 price_basic
+  version:                    # 定义版本；取值范围：≥ 1 的整数
+  values:                     # 每个特征一行，格式见上
 
 # Paper trading：dry run 也会用到（读账户持仓、按资金算订单、做风控检查），干跑前就要填好
 # 改动这个块需要一位 QD 和一位 QR review
@@ -65,7 +103,7 @@ paper:
   account:                    # paper 账户名，一个策略一个账户；取值范围：字母、数字、下划线；.env 中要有 IBKR_<账户名大写>_ACCOUNT_ID（DU 开头，另可选 _HOST / _PORT / _CLIENT_ID / _MARKET_DATA_TYPE）；读取文件：oxs/live/brokers
   capital:                    # 策略资金（美元）；权重 = 名义金额 / capital，手数 = 权重 × capital /（价格 × 合约乘数）取整；取值范围：> 0 且不超过 paper 账户净值；读取文件：runner.py、oxs/risk（risk_account）、oxs/execution（算整数手和换手率）
   order_type:                 # 订单类型；取值范围：market（市价单，提交后立即成交，不填即 market）/ moc（收盘市价单；CME 期货不支持，IBKR what-if 会拦下）/ limit（限价单：weights.py 的 limit_prices 给连续合约的限价，按同一比例换到实际下单的合约，再按 min_tick 取整，买单向下、卖单向上）；读取文件：loader.py（校验）、oxs/execution（execution_submit_gate、execution_limit_prices、execution_submit）、oxs/live/brokers
-  roll_days:                  # 换月：距换月日（最后交易日；MGC 等实物交割品种为第一通知日）不足这么多个交易日（含）就换到下一个合约，旧合约平仓（reason roll）、新合约开仓；取值范围：≥ 0 的整数（不填即 5）；读取文件：oxs/execution（execution_trade_contracts）
+  roll_days:                  # 换月：距换月日（最后交易日；MGC 等实物交割品种为第一通知日）不足这么多个交易日（含）就换到下一个合约，旧合约平仓（reason roll）、新合约开仓；换月只在调仓日检查，所以不能小于两次调仓之间的交易日数，否则合约可能在下次调仓前到期，加载策略时会报错；取值范围：整数，D ≥ 1 / W ≥ 5 / M ≥ 23（不填即 5，所以 M 必须填）；读取文件：loader.py（校验）、oxs/execution（execution_trade_contracts）
   moc_cutoff_minutes:         # 只在 order_type 是 moc 时使用：距收盘不足这么多分钟就不再提交；取值范围：正数（分钟，不填即 15）；读取文件：oxs/execution（execution_submit_gate）
   submit_retries:             # 提交订单遇到临时错误（连接断开、超时）时每笔最多重试几次，重试前先查券商有没有收到；取值范围：≥ 0 的整数（不填即 0）；读取文件：oxs/execution（execution_submit）
   submit_retry_seconds:       # 每次重试前等几秒；取值范围：≥ 0（不填即 0）；读取文件：oxs/execution（execution_submit）

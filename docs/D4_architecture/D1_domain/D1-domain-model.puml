@@ -53,12 +53,12 @@ package "CAT 数据目录与运行元数据（关于数据的数据）\n真相�
   rectangle "<b>CAT-10 ObjectEntry</b> 写入对象\n一次任务写的一个对象和版本" as ObjectEntry
 }
 
-package "REF 参考数据\n真相来源：Data Provider API　写入：Ⅱ　负责人：未定义" as REF $C_REF {
+package "REF 参考数据\n真相来源：Oxford Street Data Provider　写入：⑪.2　负责人：未定义" as REF $C_REF {
   rectangle "<b>REF-1 Instrument</b> 证券\n一个可交易的合约，ID 不随代码变" as Instrument
   rectangle "<b>REF-2 InstrumentIdentifier</b> 代码有效期\n某个代码在某段时间指向哪个证券" as InstrumentIdentifier
 }
 
-package "MKT 市场数据\n真相来源：Data Provider API　写入：Ⅳ　负责人：未定义" as MKT $C_MKT {
+package "MKT 市场数据\n真相来源：Oxford Street Data Provider　写入：⑪.4、⑪.5　负责人：未定义" as MKT $C_MKT {
   rectangle "<b>MKT-1 DailyBar</b> 日线\n证券每个交易日的价格和成交量" as DailyBar
 }
 
@@ -99,7 +99,12 @@ FieldMap " <b>31</b> " .[norank].> MKT
 
 
 legend top left
-  <b>连线编号</b>　编号写在连线的起点旁边；只在本图内有效，和步骤编号 ①-㉗、Ⅰ-Ⅸ 无关
+  <b>箭头怎么看</b>　箭头 = 业务关系，不是数据流，也不是代码调用
+  |= 箭头 |= 含义 |
+  | 实体 → 实体 | 起点的对象有、产生或指向终点的对象；具体是哪种关系，按编号看下表 |
+  | 实体 → 域 | 起点的对象定义这个域里所有实体的字段（只有 31） |
+
+  <b>连线编号</b>　编号写在连线的起点旁边；只在本图内有效，和步骤编号 ①-㉚ 无关
   |= 编号 |= 从 → 到 |= 关系 |= 编号 |= 从 → 到 |= 关系 |= 编号 |= 从 → 到 |= 关系 |
   | 1 | Strategy → UniverseMembership | 品种池 | 12 | SimPnl → PerformanceAttribution | 仿真收益 | 23 | ProviderDataset → ProviderField | 字段 |
   | 2 | Strategy → Run | 每次调仓一次 | 13 | SimPosition → PerformanceAttribution | 仿真持仓 | 24 | ProviderField → FieldMap | 映射到标准字段 |

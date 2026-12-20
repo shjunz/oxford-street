@@ -38,6 +38,8 @@ def _other(s3):
 @pytest.mark.parametrize("key, layer, schema", [
     ("gold/daily_bar/year=2026/daily_bar.parquet", "gold", None),
     ("gold/daily_bar/year=2026/daily_bar.json", "gold", "clean-record"),
+    ("feature/basic/v1/year=2026/feature.parquet", "feature", None),
+    ("feature/basic/v1/year=2026/feature.json", "feature", "feature-record"),
     ("providers/ibkr/bronze/TRADES/20261211_conId=1.csv", "bronze", None),
     ("providers/ibkr/bronze/TRADES/20261211_conId=1.json", "bronze", "download-record"),
     ("providers/ibkr/metadata/provider.yaml", "metadata", None),

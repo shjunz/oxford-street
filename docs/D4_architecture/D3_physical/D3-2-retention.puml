@@ -16,6 +16,10 @@ title
 <size:14><plain>目的：每个实体放多久、什么时候删</plain></size>
 end title
 
+legend top left
+  <b>箭头怎么看</b>　实体 → 保留规则：左边的实体按右边的规则保留、删除；不是数据流，也不表示先后
+endlegend
+
 skinparam rectangle<<ref>> {
   BackgroundColor $C_REF
 }

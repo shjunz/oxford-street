@@ -37,7 +37,43 @@
       },
       "additionalProperties": false
     },
+    "drawdown": {
+      "type": "object",
+      "description": "到信号日为止的实盘回撤和全部目标权重乘的比例（targets 已经乘过）；config.yaml 没填 drawdown 或回撤算不出来时没有这个字段",
+      "required": ["drawdown", "scale"],
+      "properties": {
+        "drawdown": {"type": "number", "minimum": 0, "description": "从最高点跌了多少，0.12 = 12%"},
+        "scale": {"type": "number", "minimum": 0, "maximum": 1, "description": "1 = 没有降仓"}
+      },
+      "additionalProperties": false
+    },
+    "cost_estimate": {
+      "type": "object",
+      "description": "下单前按 config.yaml costs 估算的成本（美元），只记录，不拦单；没填 costs 或没有订单时没有这个字段",
+      "required": ["commission", "slippage", "cost", "cost_bps", "orders"],
+      "properties": {
+        "commission": {"type": "number", "minimum": 0},
+        "slippage": {"type": "number", "minimum": 0, "description": "限价单为 0"},
+        "cost": {"type": "number", "minimum": 0, "description": "commission + slippage"},
+        "cost_bps": {"type": "number", "minimum": 0, "description": "cost / 订单名义金额，基点"},
+        "orders": {"type": "object", "description": "client_order_id → 这笔订单的 cost", "additionalProperties": {"type": "number", "minimum": 0}}
+      },
+      "additionalProperties": false
+    },
     "data_as_of": {"type": "string", "format": "date-time", "description": "⑫ 读公有 gold 的时间（UTC）：只用 known_from <= data_as_of < known_to 的行，按它可以重现当时读到的数据"},
+    "feature_inputs": {
+      "type": "array",
+      "description": "⑫ 读到的共享特征文件；config.yaml 没填 features 时没有这个字段",
+      "items": {
+        "type": "object",
+        "required": ["key", "version_id"],
+        "properties": {
+          "key": {"type": "string", "pattern": "^feature/", "description": "例如 feature/price_basic/v1/year=2026/feature.parquet"},
+          "version_id": {"type": ["string", "null"], "description": "S3 版本号；本地文件为 null"}
+        },
+        "additionalProperties": false
+      }
+    },
     "gold_inputs": {
       "type": "array",
       "description": "⑫ 读到的 gold 文件",

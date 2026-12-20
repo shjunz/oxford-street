@@ -1,0 +1,46 @@
+# Architecture Docs Guide
+
+适用于 `src/`、`strategy/`、`infra/`、`tests/` 里代码、配置的新增、修改、改名和删除。代码和 `docs/` 里的架构文档必须在同一次任务里保持一致。
+
+## 1. 写代码之前
+
+先读这次改动对应的架构文档，确认代码放在哪个容器、对应哪个步骤、读写哪些数据：
+
+| 改动 | 先读 |
+| --- | --- |
+| 任何代码 | 所在模块的 `README.md`；`docs/C4_Architecture/workspace.dsl` 里对应的容器和步骤 |
+| 数据、字段、文件路径、任务 | `docs/D4_architecture/registry.md`，以及它指向的图和 schema |
+| 测试 | `docs/T2_architecture/README.md` |
+
+## 2. 写完代码之后
+
+逐条对照下表，符合哪条就更新哪条。只改函数内部实现、不影响下表任何一条时，不用改文档。
+
+| 代码的变化 | 要更新的文档 | 重新生成 |
+| --- | --- | --- |
+| 新增、改名、删除代码文件 | `workspace.dsl` 的 C3 组件；`docs/T2_architecture/render/test-diagrams.py` 的 `GROUPS` | `make diagrams`、`make test-diagrams` |
+| 公开函数、类的参数、返回值或文件间的导入变了 | 不用手改，C4 图从代码生成 | `make diagrams` |
+| 新增容器、外部系统，或容器之间的数据流变了 | `workspace.dsl`；根目录 `README.md` 的架构部分 | `make diagrams` |
+| 步骤的含义、顺序、编号变了 | `workspace.dsl`；`registry.md` R4；根目录 `README.md`；用到这个编号的 D4 图和代码注释 | 三个命令都运行 |
+| 实体、数据集、存储路径、任务变了 | 先改 `registry.md`，再按 `docs/D4_architecture/README.md` 第 8 节同步 D1–D4 图 | `make data-diagrams` |
+| 记录或数据表的字段变了 | `docs/D4_architecture/D3_physical/schemas/`；`D2_logical/data-dictionary.csv` | 图有变化时 `make data-diagrams` |
+| 新增、删除测试 | `test-diagrams.py` 的 `GROUPS` | `make test-diagrams` |
+| 命令、配置项、规则变了 | 所在模块的 `README.md`；策略配置还要改 `strategy_template` | — |
+| `docs/src_next_update/` 里的待办做完了 | 勾掉对应条目 | — |
+
+- 不手改生成的文件：所有 `.svg`，以及 `docs/T2_architecture/` 里的 `.puml`。
+- 生成命令报错时，修正文档或代码，不绕过检查。缺少画图工具时先运行 `make diagram-tools`；仍然无法生成，就在回复里写明哪些图还没更新。
+
+## 3. 代码和架构不一致时
+
+- **新代码扩展了架构**（例如新增文件、字段、步骤）：直接更新文档，并在回复里说明。
+- **新代码违反已有设计**（例如实盘交易调用仿真交易、策略包自己保存数据、绕过风控下单）：先停下，说明冲突在哪里，让用户决定改代码还是改设计。不要为了让代码通过而直接改设计。
+- **发现以前就有的不一致**：在回复里指出，不顺手修改。
+
+## 4. 回复里必须告知
+
+只要改了第 1 节范围内的文件，回复结尾就写“架构文档”一段，内容是以下之一：
+
+- **已更新**：列出改了哪些文档、为什么改、重新生成了哪些图。
+- **无需更新**：用一句话写明原因。
+- **待处理**：列出没更新的文档或没生成的图，以及原因。

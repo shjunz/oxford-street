@@ -4,6 +4,7 @@ live_report.py - The live report PDF, written after the close by the
 
 Page 1  live returns: metrics, growth of 1, live drawdown.
 Page 2  fill summary, most recent orders.
+Page 3  live minus the daily simulation, by cause (only if sessions were simulated).
 
 A paper account with a saved backtest is also compared with it and with the
 equal-weight universe on the sessions both have (page 1), and page 2 shows
@@ -27,6 +28,7 @@ import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 from matplotlib.backends.backend_pdf import PdfPages  # noqa: E402
 
+from oxs.risk.post_trade.attribution import PARTS  # noqa: E402
 from oxs.risk.post_trade.performance_metrics import BARS_PER_YEAR, metrics  # noqa: E402
 from oxs.risk.post_trade.report_table import A4, pdf_table  # noqa: E402
 from oxs.risk.post_trade.fills import risk_fill_summary, risk_fills  # noqa: E402,F401
@@ -36,6 +38,9 @@ from oxs.risk.post_trade.fills import risk_fill_summary, risk_fills  # noqa: E40
 
 # Most recent orders listed in the live report's execution table
 MAX_ORDER_ROWS = 28
+
+# Most recent sessions listed in the attribution table
+MAX_ATTRIBUTION_ROWS = 22
 
 # %%
 # Live report
@@ -232,8 +237,63 @@ def _live_execution_page(pdf, cmp, ex, summary):
     pdf.savefig(fig)
     plt.close(fig)
 
+# Live page 3: live minus the daily simulation
+def _attribution_page(pdf, table):
+    """
+    Page 3: cumulative difference and its parts, and the most recent sessions.
+
+    Parameters
+    ----------
+    pdf : PdfPages
+        Open PDF.
+    table : pd.DataFrame
+        Output of risk_attribution, not empty.
+
+    Returns
+    -------
+    None
+
+    Examples
+    --------
+    >>> import tempfile
+    >>> from pathlib import Path
+    >>> table = pd.DataFrame(0.001, index=pd.bdate_range("2026-12-14", periods=3),
+    ...                      columns=["live_return", "sim_return", "diff", *PARTS, "residual"])
+    >>> with PdfPages(Path(tempfile.mkdtemp()) / "live.pdf") as pdf:
+    ...     _attribution_page(pdf, table)
+    ...     pdf.get_pagecount()
+    1
+    """
+
+    fig = plt.figure(figsize=A4)
+    fig.text(0.06, 0.95, "Live minus daily simulation", fontsize=14, fontweight="bold")
+    # A part the strategy did not choose is empty
+    columns = ["diff", *(p for p in PARTS if table[p].notna().any()), "residual"]
+
+    # Cumulative sums, so the parts add up to the difference
+    ax = fig.add_axes([0.13, 0.64, 0.81, 0.28])
+    total = table[columns].cumsum() * 1e4
+    for name in columns:
+        ax.plot(total.index, total[name], label=name, marker="o", ms=2,
+                **({"color": "black", "lw": 1.8} if name == "diff" else {"lw": 1.0}))
+    ax.axhline(0, color="grey", lw=0.8)
+    ax.set_ylabel("Cumulative, bps of capital")
+    ax.tick_params(axis="x", labelrotation=30, labelsize=8)
+    ax.legend(fontsize=7, ncol=4)
+    ax.grid(alpha=0.3)
+
+    # Total, then the most recent sessions
+    recent = table[columns].tail(MAX_ATTRIBUTION_ROWS).iloc[::-1] * 1e4
+    rows = [["Total", *(f"{v:.1f}" for v in table[columns].sum() * 1e4)]]
+    rows += [[day.date(), *(f"{v:.1f}" for v in row)] for day, row in recent.iterrows()]
+    pdf_table(fig.add_axes([0.06, 0.04, 0.88, 0.50]), rows, ["Session", *columns],
+              f"Bps of capital, positive = live did better ({len(recent)} of {len(table)} sessions)")
+
+    pdf.savefig(fig)
+    plt.close(fig)
+
 # Live PDF
-def write_live_report(path, strategy, info, cmp, ex):
+def write_live_report(path, strategy, info, cmp, ex, attribution=None):
     """
     Write the live performance PDF.
 
@@ -250,6 +310,8 @@ def write_live_report(path, strategy, info, cmp, ex):
         NaN on sessions without a saved backtest.
     ex : pd.DataFrame
         Output of risk_fills.
+    attribution : pd.DataFrame or None
+        Output of risk_attribution; no page 3 if None or empty.
 
     Returns
     -------
@@ -284,5 +346,7 @@ def write_live_report(path, strategy, info, cmp, ex):
     with PdfPages(path) as pdf:
         _live_returns_page(pdf, strategy, info, cmp)
         _live_execution_page(pdf, cmp, ex, risk_fill_summary(ex))
+        if attribution is not None and len(attribution):
+            _attribution_page(pdf, attribution)
 
     return path

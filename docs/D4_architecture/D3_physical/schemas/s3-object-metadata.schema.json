@@ -11,7 +11,7 @@
     "producer": {"type": "string", "description": "写出这个文件的模块，例如 oxs.etl.provider.ibkr.extract"},
     "run-id": {"type": "string", "pattern": "^[0-9]{8}T[0-9]{6}Z$", "description": "对应 AuditLog.run_id"},
     "git-sha": {"type": "string", "pattern": "^[0-9a-f]{7,40}$"},
-    "layer": {"enum": ["bronze", "gold", "state", "records", "meta", "config", "metadata"], "description": "metadata = 供应商层 providers/{provider}/metadata/（数据字典、字段映射）"},
+    "layer": {"enum": ["bronze", "gold", "feature", "state", "records", "meta", "config", "metadata"], "description": "metadata = 供应商层 providers/{provider}/metadata/（数据字典、字段映射）"},
     "sidecar": {"type": "string", "description": "同名 .json 元数据文件的 key（如有）"}
   },
   "additionalProperties": false

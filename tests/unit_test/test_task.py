@@ -162,7 +162,7 @@ def test_failed_command_is_saved_and_audited(s3, demo):
 @pytest.mark.parametrize("stop", ["sigterm", "time limit"])
 def test_stopped_task_still_finishes(s3, demo, monkeypatch, stop):
     """
-    SIGTERM and the time limit end the command, not Ⅷ: the audit log is
+    SIGTERM and the time limit end the command, not ㉙: the audit log is
     written and the lock removed. The old signal handlers come back.
     """
 

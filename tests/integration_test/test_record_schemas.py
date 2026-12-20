@@ -27,6 +27,7 @@ from tests.schema_check import ROOT, SCHEMA_DIR, schema_errors
 FILES = {
     "download-record": "**/bronze/**/*.json",
     "clean-record": "**/gold/**/*.json",
+    "feature-record": "data/feature/**/*.json",
     "run-record": "strategy/*/records/*-rebalance.json",
     "order-ledger": "strategy/*/records/ibkr-orders.json",
 }

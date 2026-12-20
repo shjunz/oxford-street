@@ -7,8 +7,10 @@ __main__.py - Command line: python -m oxs.simulation COMMAND STRATEGY.
 
 import argparse
 import sys
+from datetime import date
 
-from oxs.simulation import backtest_run
+from oxs.simulation import backtest_run, daily_sim
+from oxs.task import run_task
 
 # %%
 # Command Line
@@ -26,7 +28,9 @@ def main(argv=None):
     Returns
     -------
     code : int
-        Process exit code: 0 on success, 1 if there is too little data.
+        Process exit code: 0 on success, 1 if there is too little data or
+        another task of the strategy is running, 2 on an error with S3
+        storage.
 
     Examples
     --------
@@ -41,9 +45,18 @@ def main(argv=None):
     commands = parser.add_subparsers(dest="command", required=True)
     backtest = commands.add_parser("backtest", help="backtest the whole history and write the report (run by hand)")
     backtest.add_argument("strategy", help="folder name under strategy/")
+    daily = commands.add_parser("daily-sim", help="simulate the last completed session of a live strategy")
+    daily.add_argument("strategy", help="folder name under strategy/")
+    daily.add_argument("--session", type=date.fromisoformat, help="missed session to catch up, YYYY-MM-DD")
+    argv = sys.argv[1:] if argv is None else argv
     args = parser.parse_args(argv)
 
-    return backtest_run.run_backtest(args.strategy)
+    if args.command == "backtest":
+        return backtest_run.run_backtest(args.strategy)
+
+    # A task on the strategy's files (steps ㉘, ㉙), like the live commands
+    return run_task(lambda: daily_sim.run_daily_sim(args.strategy, session=args.session),
+                    " ".join(["python -m oxs.simulation", *argv]), strategy=args.strategy)
 
 
 if __name__ == "__main__":

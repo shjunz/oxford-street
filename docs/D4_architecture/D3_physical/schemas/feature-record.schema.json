@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:oxs:schema:feature-record:1",
+  "title": "FeatureRecord 特征记录",
+  "description": "共享特征文件旁的同名 .json，由 oxs.etl.feature 写入。S3 key: feature/{feature_set}/v{version}/year=YYYY/feature.json",
+  "type": "object",
+  "required": ["feature_set", "version", "values", "start", "end", "git_sha", "sources"],
+  "properties": {
+    "feature_set": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$"},
+    "version": {"type": "integer", "minimum": 1, "description": "特征定义版本；改定义要写新版本"},
+    "values": {
+      "type": "object",
+      "minProperties": 1,
+      "description": "每个特征的定义，和 config.yaml features.values 相同",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["function", "field", "window"],
+        "properties": {
+          "function": {"enum": ["return", "volatility", "mean"]},
+          "field": {"enum": ["open", "high", "low", "close", "close_raw", "close_adj", "volume"]},
+          "window": {"type": "integer", "minimum": 1, "description": "交易日数"}
+        },
+        "additionalProperties": false
+      }
+    },
+    "start": {"type": "string", "format": "date", "description": "最早一行 timestamp 的日期"},
+    "end": {"type": "string", "format": "date", "description": "最晚一行 timestamp 的日期"},
+    "git_sha": {"type": "string", "description": "写这个文件的代码版本"},
+    "sources": {
+      "type": "array",
+      "minItems": 1,
+      "items": {"type": "string", "pattern": "^gold/daily_bar/"},
+      "description": "用到的 gold 文件，相对 data/ 的路径（= S3 key）"
+    }
+  },
+  "additionalProperties": false
+}

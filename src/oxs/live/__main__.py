@@ -77,7 +77,7 @@ def main(argv=None):
     command = " ".join(["python -m oxs.live", *argv])
 
     # Run the chosen command: rebalance and performance as a task on the strategy's files
-    # (steps Ⅵ, Ⅷ); status, halt and flatten neither wait for a running task nor save files
+    # (steps ㉘, ㉙); status, halt and flatten neither wait for a running task nor save files
     if args.command == "rebalance":
         asof = runner.parse_date(args.asof)
         code = run_task(lambda: runner.rebalance(args.strategy, submit=args.submit, asof=asof, force=args.force),

@@ -1,5 +1,7 @@
 # strategy_template
 
+用 IBKR 期货数据的策略模板：品种池是 IBKR 连续合约，行情来自 IBKR 日线，下单用到期月合约。
+
 策略卡片：一句话说明这个策略做什么。只写策略本身的设定（研究问题到样本划分），和 config.yaml、weights.py 保持一致；干跑和 paper trading 的结果只看 records/ 里的报告，不写进这里。
 
 | 项目 | 内容 |

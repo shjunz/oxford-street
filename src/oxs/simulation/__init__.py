@@ -1,13 +1,14 @@
 '''
 oxs.simulation - Simulated trading of a strategy's target weights on historical
 data, the counterpart of oxs.live. No account is needed; oxs.live never calls it.
-The daily simulation (Daily Sim) is designed but not written yet.
 
 Usage (from the repo root):
     python -m oxs.simulation backtest strategy_example   # report PDF + backtest-returns.csv in records/
+    python -m oxs.simulation daily-sim strategy_example  # one session of a live strategy, after the data update
 
 Files:
     __main__.py             command line
+    daily_sim.py            run_daily_sim          one session appended to sim-pnl.csv, sim-positions.csv
     loader.py               load_strategy          read and check a strategy folder (same file in oxs/live)
     backtest_returns.py     write_backtest_returns daily returns for live performance
     performance_metrics.py  metrics                annual return / vol / Sharpe / max drawdown

@@ -9,15 +9,19 @@ that session yet, the last row is earlier and the runner blocks the run as
 stale data.
 
 fetch follows the trading round's data steps:
-    ⑩ Download what is missing: steps Ⅰ-Ⅳ of oxs.etl.provider.ibkr for the
+    ⑩-⑪ Download and store what is missing with oxs.etl.provider.ibkr for the
        universe's products (contract details and continuous futures) through
        IB Gateway, with the paper.account connection settings. Skipped when
        config data.download is false (offline research on the gold already
        there).
-    ⑫ Read the universe's DailyBar rows from the public gold as of now
+    ⑫.2 Read the universe's DailyBar rows from the public gold as of now
        (data_as_of): open, high, low and close, one column per (field,
        member). weights.py uses data["close"]; the backtest fills orders at
-       the open, close or limit price (config paper.order_type).
+       the open, close or limit price (config paper.order_type). With config
+       features, also the saved shared features, one column per (feature
+       name, member); fetch never computes them. With data.today_bar false
+       the bar of a session still trading is left out, so a live run and the
+       backtest pick the same weights.
 The strategy folder keeps no copy of the data. data_as_of and the gold files
 read are put on the result's attrs for the run record.
 '''
@@ -28,6 +32,7 @@ from datetime import datetime, timezone
 
 import pandas as pd
 
+from oxs.etl.feature import read_features
 from oxs.etl.gold import read_daily_bars
 from oxs.etl.provider.ibkr.instruments import contfut_product
 from oxs.etl.provider.ibkr.pipeline import REBALANCE_DATASETS, update
@@ -45,7 +50,7 @@ FIELDS = ["open", "high", "low", "close"]
 # Missing data of the universe downloaded into the public gold
 def _download(config, start):
     """
-    Step ⑩: steps Ⅰ-Ⅳ for the universe's products, contract details and
+    Steps ⑩, ⑪.1-⑪.4 for the universe's products, contract details and
     continuous futures only. The socket stays open for the broker of the same
     run (oxs.live.brokers.ibkr closes it at exit).
 
@@ -75,7 +80,8 @@ def fetch(config, start, end):
     Parameters
     ----------
     config : dict
-        config.yaml: universe, data.download and paper.account are used.
+        config.yaml: universe, data.download, data.today_bar, paper.account and
+        features are used.
     start, end : date
         First and last session, inclusive.
 
@@ -83,32 +89,48 @@ def fetch(config, start, end):
     -------
     bars : pd.DataFrame
         Index = session dates (tz-naive, ascending), Columns = two levels
-        (field in FIELDS, universe member), e.g. bars["close"] has one column
-        per member. attrs["data_as_of"] = UTC time of the gold read (ISO),
-        attrs["gold_inputs"] = gold files read.
+        (field in FIELDS or feature name, universe member), e.g.
+        bars["close"] has one column per member. attrs["data_as_of"] = UTC time of the gold read (ISO),
+        attrs["gold_inputs"] = gold files read; with features also
+        attrs["feature_inputs"] and attrs["notes"], features out of date.
 
     Raises
     ------
     ValueError
-        If the gold has no row of the universe between start and end.
+        If the gold has no row of the universe between start and end, or the
+        shared features are not saved as config.yaml defines them.
     """
 
     universe = list(config["universe"])
     start, end = pd.Timestamp(start).date(), pd.Timestamp(end).date()
 
-    # ⑩ Download what the public gold lacks
+    # ⑩-⑪ Download what the public gold lacks
     if config["data"].get("download", True):
         _download(config, start)
 
-    # ⑫ The universe's rows as of now, one column per member, indexed by session date
+    # ⑫.2 The universe's rows as of now, one column per member, indexed by session date
     data_as_of = pd.Timestamp(datetime.now(timezone.utc))
     bars, gold_inputs = read_daily_bars(universe, start, end, data_as_of)
+
+    # Closed sessions only: a bar's timestamp is its session's close
+    if config["data"].get("today_bar") is False:
+        bars = bars[bars["timestamp"] <= data_as_of]
     if bars.empty:
         raise ValueError(f"public gold has no daily bars of {universe} from {start} to {end}")
+
+    # Shared features saved by the data update
+    fields, attrs, features = list(FIELDS), {}, config.get("features")
+    if features:
+        values, feature_inputs, notes = read_features(features, bars, data_as_of)
+        bars = bars.merge(values, on=["instrument_id", "timestamp"], how="left")
+        fields += list(features["values"])
+        attrs = {"feature_inputs": feature_inputs, "notes": notes}
+
     bars = bars.assign(date=bars["timestamp"].dt.tz_convert("UTC").dt.normalize().dt.tz_localize(None))
-    frame = bars.pivot(index="date", columns="instrument_id", values=FIELDS)
-    frame = frame.reindex(columns=pd.MultiIndex.from_product([FIELDS, universe])).astype(float)
+    frame = bars.pivot(index="date", columns="instrument_id", values=fields)
+    frame = frame.reindex(columns=pd.MultiIndex.from_product([fields, universe])).astype(float)
     frame = frame.rename_axis(index=None, columns=[None, None]).sort_index()
-    frame.attrs = {"data_as_of": data_as_of.isoformat(timespec="seconds"), "gold_inputs": gold_inputs}
+    frame.attrs = {"data_as_of": data_as_of.isoformat(timespec="seconds"), "gold_inputs": gold_inputs,
+                   **attrs}
 
     return frame

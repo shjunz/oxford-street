@@ -5,8 +5,10 @@ runner with the execution and risk packages, on a fake broker.
 
 # %%
 # Imports
+import json
 from datetime import date, datetime
 
+import pandas as pd
 import pytest
 
 from oxs.live.brokers.base import OrderRecord
@@ -163,3 +165,111 @@ def test_contract_without_price_is_noted(run):
 
     record = run(submit=True, broker={"price": {"102": 100.0}})
     assert any(n.startswith("conId 201: not in the position snapshot") for n in record["notes"])
+
+# %%
+# Drawdown and Costs
+
+RULE = {"threshold": 0.10, "scale": 0.5, "resume": 0.05}
+
+# Live history of the fake strategy
+def _history(tmp_path, returns, first="2026-12-10"):
+    """
+    A round sent on `first` and strategy-pnl.csv with one return per session
+    from then on; None for no file.
+    """
+
+    records = tmp_path / "strategy" / "demo" / "records"
+    records.mkdir(parents=True, exist_ok=True)
+    (records / f"{first}T1445-rebalance.json").write_text(
+        json.dumps({"status": "submitted", "exec_session": first}))
+    if returns is not None:
+        days = [d.date() for d in pd.bdate_range(first, periods=len(returns))]
+        pd.DataFrame({"session": days, "return": returns}).to_csv(records / "strategy-pnl.csv", index=False)
+
+def test_drawdown_scales_the_targets_and_the_orders(run, tmp_path):
+    """
+    12% down at the signal session's close: half the weights, in the record
+    and in the orders.
+    """
+
+    _history(tmp_path, [-0.05, -0.07])
+    record = run(weight=0.3, config={"drawdown": RULE})
+    assert record["drawdown"] == {"drawdown": 0.12, "scale": 0.5}
+    assert set(record["targets"].values()) == {0.15} and {o["target_weight"] for o in record["orders"]} == {0.15}
+    assert schema_errors("run-record", record) == []
+
+def test_weights_are_checked_after_the_scale_down(run, tmp_path):
+    """
+    0.6 is above max_weight 0.35, half of it is not.
+    """
+
+    _history(tmp_path, [-0.05, -0.07])
+    limits = {"paper": {"order_type": "market"}, "broker": {"margin_per_contract": 0.0}}
+    assert "max_weight" in " ".join(run(weight=0.6, **limits)["failures"])
+    assert not [f for f in run(weight=0.6, config={"drawdown": RULE}, **limits)["failures"] if "weight" in f]
+
+def test_scale_zero_closes_every_position(run, tmp_path):
+    """
+    No target is left; the contracts held are sold.
+    """
+
+    _history(tmp_path, [-0.05, -0.07])
+    record = run(config={"drawdown": {**RULE, "scale": 0}}, broker={"positions": {"102": 3}})
+    assert record["status"] == "dry_run" and record["targets"] == {}
+    assert [(o["side"], o["symbol"], o["qty"], o["reason"]) for o in record["orders"]] == [
+        ("sell", "MESH7", 3, "close")]
+
+def test_unknown_drawdown_blocks(run, tmp_path):
+    """
+    strategy-pnl.csv one session short: no orders until performance has run.
+    """
+
+    _history(tmp_path, [-0.05])
+    record = run(config={"drawdown": RULE})
+    assert run.code == 1 and record["orders"] == []
+    assert record["failures"] == [
+        "drawdown: records/strategy-pnl.csv ends 2026-12-10, expected 2026-12-11; run performance first"]
+
+def test_missing_pnl_blocks_only_after_a_fill(run, tmp_path):
+    """
+    Without the file: nothing filled means no drawdown, a fill means
+    performance has not run.
+    """
+
+    _history(tmp_path, None)
+    assert run(config={"drawdown": RULE})["drawdown"] == {"drawdown": 0.0, "scale": 1.0}
+    filled = OrderRecord(client_order_id="demo-2026-12-10T1445-MESH7-open", symbol="MESH7", side="buy", qty=1.0,
+                         filled_qty=1.0, filled_avg_price=100.0, status="filled", submitted_at=None,
+                         exec_session="2026-12-10", reason="open", instrument_id="102", multiplier=5.0)
+    assert "run performance first" in run(config={"drawdown": RULE}, previous=[filled])["failures"][0]
+
+def test_first_round_has_no_drawdown(run):
+    """
+    Nothing sent yet: the initial build uses the full weights.
+    """
+
+    record = run(config={"drawdown": RULE})
+    assert record["drawdown"]["scale"] == 1 and record["failures"] == []
+
+@pytest.mark.parametrize("order_type, ticks", [("market", 2), ("limit", 0)])
+def test_costs_are_recorded(run, order_type, ticks):
+    """
+    Commission per contract; slippage only when the order is not a limit.
+    """
+
+    costs = {"commission_per_contract": 0.6, "slippage_ticks": 2}
+    record = run(paper={"order_type": order_type}, config={"costs": costs})
+    qty = {o["symbol"]: o["qty"] for o in record["orders"]}
+    estimate = record["cost_estimate"]
+    assert qty["MESH7"] and qty["MGCG7"]
+    assert estimate["commission"] == pytest.approx(0.6 * sum(qty.values()), abs=0.01)
+    assert estimate["slippage"] == pytest.approx(ticks * (qty["MESH7"] * 0.25 * 5 + qty["MGCG7"] * 0.1 * 10), abs=0.01)
+    assert set(estimate["orders"]) == {o["client_order_id"] for o in record["orders"]}
+    assert schema_errors("run-record", record) == []
+
+def test_blank_blocks_record_nothing(run):
+    """
+    The record of a strategy without these blocks is the same as before.
+    """
+
+    assert not {"drawdown", "cost_estimate", "feature_inputs"} & set(run())
