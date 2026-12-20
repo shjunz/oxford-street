@@ -142,6 +142,11 @@ def path_containers(puml: str) -> str:
     return puml
 
 
+def escape_names(puml: str) -> str:
+    """Component views: show "__main__.py" as it is; PlantUML reads a pair of "__" as underline."""
+    return re.sub(r'"==([^"\\]*)__(\w+)__', r'"==\1~__\2~__', puml)
+
+
 def tags_of(encoded: str) -> set[str]:
     return set(base64.b64decode(encoded).decode("utf-8").split(","))
 
@@ -310,6 +315,7 @@ def compact(puml: str) -> str:
     puml = node_notes(puml)
     puml = add_username_group(puml)
     puml = title_boundaries(puml)
+    puml = escape_names(puml)
     if "Container View:" in puml or "Deployment View:" in puml:
         puml = path_containers(puml)
     colours = {}

@@ -13,18 +13,19 @@
  *   C2-deployment-ibkr    same, paper.broker: ibkr (Docker containers: oxs-live task + always-on ib-gateway service; the backtest runs on the Quant Developer's machine)
  *   Note: a C4 "container" (box inside a deployment node) is a Python package, not a Docker container;
  *   the Docker containers are the "ECS ..." deployment nodes, one container each.
- *   C3-<container>        one per container, components grouped by responsibility (what each part does,
- *                         in what order); which .py files make up each component is in C4
+ *   C3-<container>        one per container: one box = one code file (what it does, in what order), grouped by
+ *                         responsibility; grey dashed box = decided, not written yet
  *   C3-live-rebalance     one `oxs.live rebalance` run, as a sequence diagram
  *   C4-<container>        not in this workspace: render/code-diagrams.py draws one per C3 from the .py files
- *                         (public functions and classes per file, imports between files)
+ *                         (the same files, with their public functions and classes and the imports between them)
  *
  * Conventions:
- *   Boxes are named by what they do, never by file name. C3 boxes and arrows carry no file or function
- *   names either: those are in C4.
+ *   C1 / C2 boxes are named by what they do, never by file name. A C3 box is named by its file's path in the
+ *   container's folder; function names are in C4 only.
  *   Tag "Library" = shared code, never run on its own (dashed border).
  *   Tag "Aside" = unnumbered link between containers, left out of C1 / C2 and the busier C3 views.
  *   Every box and arrow is the decided design; what the code does not do yet is listed in docs/src_next_update/.
+ *   Only C3 marks what has no code file yet (tag "Planned").
  *   Steps: C1, C2 and C3 share one numbering (①-㉗) and one text per step, numbered in execution order
  *   (①-⑥ by hand before going live; rebalance ⑦-⑬, ⑯-㉔ before the close on rebalance days, performance ㉕-㉗
  *   after the close every trading day; backtest ⑭-⑮ is a command of its own, run by hand by the Quant Developer
@@ -65,58 +66,21 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
         oxs = softwareSystem "Oxford Street" "数据ETL · 回测 · 实盘交易" {
 
             group "/src/oxs" {
-            strategy = container "策略包" "每个策略一个文件夹\n1：策略配置\n2：原始数据ETL配置\n3：策略数据读取配置\n4：每日权重计算" "Python package" {
-                config = component "策略配置" "资产集、调仓频率、回看长度、样本划分、参数、风控上限" "YAML"
-                dataPy = component "数据获取" "调用数据ETL 补齐缺失数据，再从公有 gold 读本策略品种池的价格表（按 data_as_of 过滤，不落盘）" "Python"
-                weightsPy = component "权重计算" "用价格表和策略参数算每个交易日的目标权重" "Python"
-            }
+            strategy = container "策略包" "每个策略一个文件夹\n1：策略配置\n2：原始数据ETL配置\n3：策略数据读取配置\n4：每日权重计算" "Python package"
 
-            etl = container "数据ETL" "Ⅰ 从数据商下载原始数据（bronze）\nⅡ 建证券主表\nⅢ 标准化\nⅣ 写公有 gold\n\noxs-live 调仓前增量\noxs-data-update 休市后全量对账" "Python package" {
-                download = component "原始数据下载" "按数据商、表和过滤条件下载原始数据（bronze）并写下载记录；也负责读回已下载的文件。每个数据商一套，API 代码和 key 的变量名在数据商配置里" "Python, YAML"
-                clean = component "数据清洗" "原始数据 → 公有 gold：Ⅱ 建证券主表（oxs-live 只补新出现、有变化的证券）；Ⅲ 标准化：加 instrument_id、字段改成标准名、日期换成收盘时间戳；Ⅳ 先加写锁，按主键合并，值变了加新版本（known_from），写 Parquet 和同名 .json" "Python, CSV"
-                layout = component "文件布局" "bronze、gold 的目录和文件名规则，下载、清洗和策略取数都按它找文件" "Python"
-            }
+            etl = container "数据ETL" "Ⅰ 从数据商下载原始数据（bronze）\nⅡ 建证券主表\nⅢ 标准化\nⅣ 写公有 gold\n\noxs-live 调仓前增量\noxs-data-update 休市后全量对账" "Python package"
 
-            simulation = container "仿真交易" "和实盘交易对标：只用历史数据，不需要账户，两边互不调用\n1：Backtest 回测（手动）\n写回测报告、每日回测收益\n2：Daily Sim 每日仿真（自动）\n只写当天的仿真盈亏、仿真持仓" "Python CLI" {
-                backtestRun = component "Backtest 运行流程" "Quant Developer 手动运行，随时可跑：加载并校验策略包，读到最近一个已收盘交易日的公有 gold（不下载、不连 IBKR），算每日权重，交给仿真引擎；写回测报告和每日回测收益" "Python"
-                dailySimRun = component "Daily Sim 运行流程" "每个交易日自动运行，从策略上线日起：和 Backtest 同样的步骤、同一个引擎；只保存当天的仿真盈亏、仿真持仓，已有就不改" "Python"
-                engine = component "仿真引擎" "Backtest 和 Daily Sim 共用：用每日权重和历史价格算每日收益：t 日信号，t+1 按策略的订单类型成交（市价 = 开盘价，moc = 收盘价，限价 = 碰到限价才成交）；和实盘用同一个调仓日历" "Python"
-                backtestReport = component "仿真报告" "目前只有 Backtest 用：回测收益分成 IS / Embargo / OOS，算年化收益、波动、Sharpe、最大回撤，画成 PDF；上线前由人看" "Python, matplotlib"
-            }
+            simulation = container "仿真交易" "和实盘交易对标：只用历史数据，不需要账户，两边互不调用\n1：Backtest 回测（手动）\n写回测报告、每日回测收益\n2：Daily Sim 每日仿真（自动）\n只写当天的仿真盈亏、仿真持仓" "Python CLI"
 
-            live = container "实盘交易" "命令行\n1：rebalance 实盘调仓（定时）\n2：performance 实盘表现评估（定时）" "Python CLI" {
-                cli = component "命令行入口" "解析命令和参数，交给对应的运行流程" "Python"
-                runner = component "运行流程" "每个命令的步骤：rebalance 按顺序调用 pre-trade 风控（先核对上一轮订单）、订单生成与提交；performance 调用上一轮订单核对、post-trade，另读已保存的仿真盈亏、仿真持仓；都不跑回测和仿真" "Python"
-                loader = component "策略加载" "读取并校验策略配置，导入取数和算权重的代码" "Python"
-                brokerPy = component "券商接口" "唯一连接券商的地方（账户、持仓、价格、下单），券商为 IBKR（经 IB Gateway，同时读写 IBKR 订单账本、成交账本、净值账本）" "Python, ib_async"
-            }
+            live = container "实盘交易" "命令行\n1：rebalance 实盘调仓（定时）\n2：performance 实盘表现评估（定时）" "Python CLI"
 
-            preTradeRisk = container "Pre-trade 风控" "下单前检查，不通过就不下单\n1：算单前：核对上一轮订单（撤单、写账本），再查数据、权重、账户\n2：算出订单后：整股订单" "Python library" "Library" {
-                prevOrders = component "上一轮订单核对" "rebalance 算出每日权重之后、performance 开头都运行：GET 上一轮本策略订单的最新状态，撤掉仍未成交的（只撤 client_order_id 前缀是本策略的单），订单状态和成交追加写进 IBKR 订单账本、成交账本；核对结果（未成交单是否已撤）交给调仓权重检查，未成交比例只写进记录" "Python"
-                weightCheck = component "调仓权重检查" "算订单之前：上一轮未成交单已撤；数据不为空且包含信号日；权重不超过 gross / net / 单票 / 做空上限；账户正常、资金不超过净值。任何一项不通过就整次停下" "Python"
-                orderCheck = component "整股订单检查" "算出订单之后：订单数、单笔金额、换手率不超上限，不通过就不下单" "Python"
-            }
+            preTradeRisk = container "Pre-trade 风控" "下单前检查，不通过就不下单\n1：算单前：核对上一轮订单（撤单、写账本），再查数据、权重、账户\n2：算出订单后：整股订单" "Python library" "Library"
 
-            postTradeRisk = container "Post-trade 风控" "每个交易日收盘后（实盘表现评估请求）\n1：成交质量：成交价 vs 收盘价、滑点\n2：策略每日盈亏、收益归因（实盘减仿真）\n3：写表现评估报告" "Python library" "Library" {
-                fills = component "成交核对" "每笔订单的成交股数、成交价 vs 收盘价、滑点；按持仓和成交算策略每日盈亏" "Python"
-                liveReport = component "表现评估报告" "PDF：实盘收益、成交质量、收益归因" "Python, matplotlib"
-                attribution = component "收益归因" "同一天的实盘收益减仿真收益，差额拆成：成交价差、手续费、未成交、整数手取整、换月、剩余项" "Python"
-                drawdown = component "回撤降仓" "实盘回撤超过阈值后按比例降低仓位" "Python"
-            }
+            postTradeRisk = container "Post-trade 风控" "每个交易日收盘后（实盘表现评估请求）\n1：成交质量：成交价 vs 收盘价、滑点\n2：策略每日盈亏、收益归因（实盘减仿真）\n3：写表现评估报告" "Python library" "Library"
 
-            execution = container "订单生成与提交" "1：调仓权重 → 整股订单\n2：去重后提交给券商" "Python library" "Library" {
-                rebalanceSessions = component "调仓日历" "按调仓频率（D / W / M）判断哪天调仓，实盘和回测共用" "Python"
-                orderPlan = component "订单生成" "去掉不能交易或不能做空的标的，目标权重 → 整股订单（先卖后买，购买力不够就缩小买单），并算换手" "Python"
-                orderSubmit = component "订单提交" "能否提交（enabled、开盘、下单截止前）；按 client_order_id 去重后逐笔提交；订单类型从 config 读，临时错误重试" "Python"
-                costEstimate = component "成本估算" "下单前估算每笔订单的成本" "Python"
-            }
+            execution = container "订单生成与提交" "1：调仓权重 → 整股订单\n2：去重后提交给券商" "Python library" "Library"
 
-            research = container "策略研究" "研究阶段用的函数，实盘不调用" "Python library" "Library" {
-                factorOps = component "因子算子" "构造因子用的时间序列和截面算子：滞后、滚动最小 / 最大 / 均值、滚动相关、条件选择等，输入输出都是 日期 × 品种 的宽表" "Python, numba"
-                sampleReturns = component "样本收益" "从收盘价算前向收益和按目标波动率调整后的收益，作为评价因子的标签" "Python"
-                factorEval = component "因子评价" "Rank IC、分组收益、Fama-MacBeth、IC 衰减、换手、尾部风险" "Python"
-                factorCombo = component "因子组合" "多个因子组合成一个信号" "Python"
-            }
+            research = container "策略研究" "研究阶段用的函数，实盘不调用" "Python library" "Library"
 
             }
 
@@ -127,18 +91,39 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
             }
         }
 
-        # ID padding, drawn in no view. C1 / C2 are frozen: their SVGs must not change. Structurizr numbers
-        # elements and relationships in the order they are written, and the PlantUML export sorts arrows by
-        # that number as text, which changes the Graphviz layout. C3 components were merged from 32 to 28;
-        # these placeholders keep every C1 arrow's number, so the C1 layout stays the same. C2 was unfrozen on
-        # 2026-12-05 to add the data platform steps (共享数据 took idPad7's slot); on 2026-12-08 all steps were
-        # renumbered in execution order, which changed the C1 / C2 labels but not their arrows.
-        # Adding or removing a C3 component (or a container after 共享数据): remove or add one placeholder
-        # (C3 components + 共享数据 + placeholders = 32,
-        # `make diagrams` stops with an error if they do not add up, see ID_SLOTS in the Makefile).
-        # When C1 / C2 are unfrozen, delete them and accept one re-layout of C2-containers.
+        # ID padding, drawn in no view: 31 unused elements that keep the arrow order, and so the layout, of C1 / C2 as it
+        # was when the C3 components were still declared above this line. Never change their number.
         idPad1 = element "ID 占位 1"
         idPad2 = element "ID 占位 2"
+        idPad3 = element "ID 占位 3"
+        idPad4 = element "ID 占位 4"
+        idPad5 = element "ID 占位 5"
+        idPad6 = element "ID 占位 6"
+        idPad7 = element "ID 占位 7"
+        idPad8 = element "ID 占位 8"
+        idPad9 = element "ID 占位 9"
+        idPad10 = element "ID 占位 10"
+        idPad11 = element "ID 占位 11"
+        idPad12 = element "ID 占位 12"
+        idPad13 = element "ID 占位 13"
+        idPad14 = element "ID 占位 14"
+        idPad15 = element "ID 占位 15"
+        idPad16 = element "ID 占位 16"
+        idPad17 = element "ID 占位 17"
+        idPad18 = element "ID 占位 18"
+        idPad19 = element "ID 占位 19"
+        idPad20 = element "ID 占位 20"
+        idPad21 = element "ID 占位 21"
+        idPad22 = element "ID 占位 22"
+        idPad23 = element "ID 占位 23"
+        idPad24 = element "ID 占位 24"
+        idPad25 = element "ID 占位 25"
+        idPad26 = element "ID 占位 26"
+        idPad27 = element "ID 占位 27"
+        idPad28 = element "ID 占位 28"
+        idPad29 = element "ID 占位 29"
+        idPad30 = element "ID 占位 30"
+        idPad31 = element "ID 占位 31"
 
         # ------------------------------------------------- C1 relationships
         # Numbers = order of the steps, shared with the C2 container view. No file names at C1 / C2.
@@ -201,6 +186,138 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
         simulation -> preTradeRisk "权重调整规则 >> 回测和 Pre-trade 用同一套" "" "Aside"
         research -> simulation "评价指标 >> 回测复用研究的评价指标" "" "Aside"
 
+        # ------------------------------------------------- C3 files
+        # One component = one code file: its name is the file's path inside the container's folder, its text one
+        # sentence on what the file does. Groups are the parts of the container; C4 draws the same groups and files with
+        # their functions (render/code-diagrams.py reads them from here and stops if a file is missing or gone).
+        # Tag "Planned" = decided but not written yet: grey dashed box, named by what it will do.
+        # Written after the C1 / C2 relationships: Structurizr numbers everything in file order and C1 / C2 are laid
+        # out in that order, so adding or removing a file here leaves them unchanged.
+        !element strategy {
+            group "策略配置" {
+                config = component "config.yaml" "资产集、调仓频率、回看长度、样本划分、参数、风控上限" "YAML"
+            }
+            group "数据获取" {
+                dataPy = component "data.py" "调用数据ETL 补齐缺失数据，再从公有 gold 读本策略品种池的价格表（按 data_as_of 过滤，不落盘）" "Python"
+            }
+            group "权重计算" {
+                weightsPy = component "weights.py" "用价格表和策略参数算每个交易日的目标权重；限价单还给出限价" "Python"
+            }
+        }
+        !element etl {
+            group "原始数据下载" {
+                download = component "provider/ibkr/extract.py" "Ⅰ 从 IBKR 下载合约信息和日线，原样存成 bronze，附下载记录；也负责读回已下载的文件" "Python, ib_async"
+            }
+            group "数据清洗" {
+                pipeline = component "provider/ibkr/pipeline.py" "串起 Ⅰ-Ⅳ：看下载记录找出缺的数据、下载、清洗、写 gold；oxs-data-update 的入口" "Python"
+                instruments = component "provider/ibkr/instruments.py" "Ⅱ 用合约信息建证券主表和代码有效期；连续合约的 instrument_id、品种池的交易所日历" "Python"
+                unify = component "unify.py" "Ⅲ 字段改成标准名，日期换成收盘时间戳（UTC）" "Python, CSV"
+                gold = component "gold.py" "Ⅳ 先加写锁，按主键合并，值变了加新版本（known_from），写 Parquet 和同名 .json；也负责按 data_as_of 读" "Python"
+            }
+            group "文件布局" {
+                layout = component "paths.py" "bronze、gold 的目录和文件名规则" "Python"
+            }
+        }
+        !element simulation {
+            group "Backtest 运行流程" {
+                simCli = component "__main__.py" "命令行入口：python -m oxs.simulation backtest {name}" "Python"
+                backtestRun = component "backtest_run.py" "一次回测的步骤：读到最近一个已收盘交易日的公有 gold（不下载、不连 IBKR），算每日权重，交给仿真引擎，写报告和每日回测收益" "Python"
+                simLoader = component "loader.py" "读取并校验策略配置，导入取数和算权重的代码" "Python"
+                simReturns = component "backtest_returns.py" "把每日回测收益写成 backtest-returns.csv" "Python"
+            }
+            group "Daily Sim 运行流程" {
+                dailySimRun = component "每日仿真" "还没写。每个交易日自动运行，从策略上线日起：和 Backtest 同样的步骤、同一个引擎；只保存当天的仿真盈亏、仿真持仓，已有就不改" "还没写" "Planned"
+            }
+            group "仿真引擎" {
+                engine = component "simulation_engine.py" "Backtest 和 Daily Sim 共用：t 日信号，t+1 按策略的订单类型成交（市价 = 开盘价，moc = 收盘价，限价 = 碰到限价才成交），算每日收益；和实盘用同一个调仓日历" "Python"
+            }
+            group "仿真报告" {
+                backtestReport = component "simulation_report.py" "把回测收益画成 PDF：回测曲线、回撤、IS / Embargo / OOS 指标；上线前由人看" "Python, matplotlib"
+                sampleSplit = component "sample_split.py" "把回测区间分成 IS / Embargo / OOS" "Python"
+                simMetrics = component "performance_metrics.py" "年化收益、波动、Sharpe、最大回撤" "Python"
+                simTable = component "report_table.py" "在 PDF 里画表格" "Python, matplotlib"
+            }
+        }
+        !element live {
+            group "命令行入口" {
+                cli = component "__main__.py" "解析命令和参数，交给对应的运行流程" "Python"
+            }
+            group "运行流程" {
+                runner = component "runner.py" "每个命令的步骤：rebalance 按顺序调用 pre-trade 风控（先核对上一轮订单）、订单生成与提交；performance 调用上一轮订单核对、post-trade，另读已保存的仿真盈亏、仿真持仓；都不跑回测和仿真" "Python"
+                liveReturns = component "backtest_returns.py" "读回测保存的每日收益（backtest-returns.csv），给 performance 对比；每日仿真做好后删掉" "Python"
+            }
+            group "策略加载" {
+                loader = component "loader.py" "读取并校验策略配置，导入取数和算权重的代码" "Python"
+            }
+            group "券商接口" {
+                brokerInit = component "brokers/__init__.py" "按 paper.broker 选券商并连接；支持的券商和订单类型" "Python"
+                brokerBase = component "brokers/base.py" "券商接口的定义和数据结构（账户、订单、成交）；订单号规则、交易日历和时钟" "Python"
+                brokerPy = component "brokers/ibkr.py" "唯一连接 IBKR 的地方（经 IB Gateway）：账户、持仓、价格、下单、撤单；同时读写 IBKR 订单账本、成交账本、净值账本、持仓快照" "Python, ib_async"
+            }
+        }
+        !element preTradeRisk {
+            group "上一轮订单核对" {
+                prevOrders = component "previous_round.py" "rebalance 算出每日权重之后、performance 开头都运行：查上一轮本策略订单，撤掉仍未成交的（只撤 client_order_id 前缀是本策略的单）；撤单后仍有挂单就不让调仓，未成交比例只写进记录" "Python"
+            }
+            group "调仓权重检查" {
+                dataFresh = component "data_freshness.py" "数据不为空，且包含信号日" "Python"
+                weightCheck = component "weight_limits.py" "权重不超过 gross / net / 单个品种 / 做空上限" "Python"
+                accountCheck = component "account_status.py" "账户正常，策略资金不超过账户净值" "Python"
+            }
+            group "整股订单检查" {
+                orderCheck = component "order_limits.py" "订单数、单笔金额、换手率不超上限" "Python"
+                marginCheck = component "margin_limits.py" "下单后的初始保证金不超上限（IBKR what-if 估算，不会真的下单）" "Python"
+            }
+        }
+        !element postTradeRisk {
+            group "成交核对" {
+                fills = component "fills.py" "每笔订单的成交数量、成交价 vs 收盘价、滑点" "Python"
+                strategyPnl = component "strategy_pnl.py" "按持仓和成交算策略每日盈亏（不用账户净值）" "Python"
+            }
+            group "表现评估报告" {
+                liveReport = component "live_report.py" "写 PDF：实盘收益、成交质量、收益归因" "Python, matplotlib"
+                postMetrics = component "performance_metrics.py" "年化收益、波动、Sharpe、最大回撤" "Python"
+                postTable = component "report_table.py" "在 PDF 里画表格" "Python, matplotlib"
+            }
+            group "收益归因" {
+                attribution = component "收益差拆分" "还没写。同一天的实盘收益减仿真收益，差额拆成：成交价差、手续费、未成交、整数手取整、换月、剩余项" "还没写" "Planned"
+            }
+            group "回撤降仓" {
+                drawdown = component "按回撤降低仓位" "还没写。实盘回撤超过阈值后按比例降低仓位" "还没写" "Planned"
+            }
+        }
+        !element execution {
+            group "调仓日历" {
+                rebalanceSessions = component "rebalance_sessions.py" "按 rebalance.days（D / W / M）判断哪天调仓，实盘和回测共用" "Python"
+                rebalanceTimes = component "rebalance_schedule.py" "一天里的调仓时间点：这次运行属于哪个时间点；生成 EventBridge 定时表达式" "Python"
+            }
+            group "订单生成" {
+                futures = component "futures_contracts.py" "每个品种当前该交易哪个到期月合约；快到期就换月" "Python"
+                tradable = component "tradable_assets.py" "去掉不能交易或不能做空的品种" "Python"
+                orderPlan = component "order_plan.py" "目标权重 → 整数手订单（含换月的平仓和开仓），算换手；限价单按最小价格变动取整" "Python"
+            }
+            group "订单提交" {
+                orderSubmit = component "order_submit.py" "能否提交（enabled、开盘、下单截止前）；按 client_order_id 去重后逐笔提交，临时错误重试" "Python"
+            }
+            group "成本估算" {
+                costEstimate = component "下单前估算成本" "还没写。下单前估算每笔订单的成本" "还没写" "Planned"
+            }
+        }
+        !element research {
+            group "因子算子" {
+                factorOps = component "factor/operators.py" "构造因子用的时间序列和截面算子：滞后、滚动最小 / 最大 / 均值、滚动相关、条件选择等，输入输出都是 日期 × 品种 的宽表" "Python, numba"
+            }
+            group "样本收益" {
+                sampleReturns = component "sample/returns.py" "从收盘价算前向收益和按目标波动率调整后的收益，作为评价因子的标签" "Python"
+            }
+            group "因子评价" {
+                factorEval = component "eval/cs/metrics.py" "Rank IC、分组收益、Fama-MacBeth、IC 衰减、换手、尾部风险" "Python"
+            }
+            group "因子组合" {
+                factorCombo = component "combination_factor/" "还没写，现在是空文件夹。多个因子组合成一个信号" "还没写" "Planned"
+            }
+        }
+
         # ------------------------------------------------- C3 relationships
         # Same data flow, step numbers, step text and colours (Step tags) as C1 / C2, one level down:
         # "<C2 step text>｜<what happens inside>". Unnumbered arrows are flows inside a container (A, B, ... in the key).
@@ -212,19 +329,26 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
         config -> dataPy "资产集、数据字段 >> 决定取哪些数据"
         config -> weightsPy "策略参数 >> 算每日权重"
         # the strategy package asks the ETL for its data; drawn in the C3 views only
-        dataPy -> download "本策略要用的数据（资产集、数据字段） >> 调用数据ETL 取数"
+        dataPy -> pipeline "本策略要用的数据（资产集、数据字段） >> 调用数据ETL 取数"
         sharedData -> download "⑨ 已有数据、下载记录 >> 看下载记录，识别出本次交易策略缺失的数据｜读回下载记录" "" "Step09"
-        layout -> dataPy "公有 gold 的文件位置 >> 找到要读的文件"
+        gold -> dataPy "按品种池、日期和 data_as_of 过滤的日线 >> data.py 调用它读公有 gold"
         download -> sharedData "⑪ 原始数据（bronze）、清洗数据（gold） >> 存进共享数据，供策略读取｜原始数据写进 providers/{provider}/bronze/，附下载记录" "" "Step11"
         sharedData -> dataPy "⑫ 公有 gold（价格表） >> 策略包算每日权重的输入｜直接读公有 gold，按品种池和 data_as_of 过滤，不落盘" "" "Step12"
         dataPy -> weightsPy "价格表 >> 算每日权重"
         weightsPy -> runner "⑬ 每日权重 >> 交给实盘交易，用来调仓" "" "Step13"
+        # ⑦ already gives C3-strategy its weights.py -> 实盘交易 arrow, so ⑬ needs its own line to show there
+        weightsPy -> live "⑬ 每日权重 >> 交给实盘交易，用来调仓" "" "Step13"
 
         # etl: ⑩ download, then clean (data flow: bronze -> clean -> gold)
         dp -> download "⑩ GET 行情与基本面数据 >> 增量下载缺的原始数据 bronze，并通过 ETL 管道生成清洗数据 gold｜按表和过滤条件下载" "HTTPS / REST" "Step10"
-        download -> clean "Ⅲ 原始数据（bronze） >> 标准化：按字段映射改列名、时间换 UTC、代码换 instrument_id（silver，不落盘）｜读回原始数据（bronze）" "" "StepR3"
-        clean -> sharedData "⑪ 原始数据（bronze）、清洗数据（gold） >> 存进共享数据，供策略读取｜先加写锁，按主键合并写进公有 gold，值变了加新版本" "" "Step11"
-        layout -> clean "清洗数据的存放位置 >> 决定写到哪里"
+        download -> pipeline "Ⅲ 原始数据（bronze） >> 标准化：按字段映射改列名、时间换 UTC、代码换 instrument_id（silver，不落盘）｜读回原始数据（bronze）" "" "StepR3"
+        pipeline -> unify "Ⅲ 原始数据（bronze） >> 标准化：按字段映射改列名、时间换 UTC、代码换 instrument_id（silver，不落盘）｜改列名、换时间" "" "StepR3"
+        pipeline -> instruments "Ⅱ 证券代码表（ticker 列表） >> 建证券主表｜合约信息" "" "StepR2"
+        instruments -> unify "合约信息 >> 字段改成标准名"
+        pipeline -> gold "Ⅱ 证券代码表（ticker 列表） >> 建证券主表｜证券主表、代码有效期 / Ⅳ 公有 gold >> 按主键合并，值变了加新版本｜标准化后的日线" "" "StepR4"
+        gold -> sharedData "⑪ 原始数据（bronze）、清洗数据（gold） >> 存进共享数据，供策略读取｜先加写锁，按主键合并写进公有 gold，值变了加新版本" "" "Step11"
+        layout -> download "bronze 的目录和文件名规则 >> 决定写到哪里"
+        layout -> gold "gold 的目录和文件名规则 >> 决定写到哪里、从哪里读"
 
         # live: ⑥ command, ⑦ load, ⑧ / ⑯ / ⑰ / ㉕ broker data, ⑱ checks, ㉔ / ㉖.1 run records, ⑯.3 / ㉕ / ㉖.2 IBKR ledgers
         # (the two ledgers in records/ are read and written by the broker adapter)
@@ -236,47 +360,73 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
         brokerPy -> records "⑯.3 上一轮订单的最新状态、成交 >> 追加写进 IBKR 订单账本、成交账本 / ㉕.3 上一轮订单的最新状态、成交 >> 追加写进 IBKR 订单账本、成交账本 / ㉕.4 GET 账户净值和收盘价 >> 净值追加写进 IBKR 净值账本" "" "Step16"
         records -> brokerPy "㉖.2 IBKR 订单账本、成交账本 >> 得到上线以来的订单成交和手续费" "" "Step26"
         rebalanceSessions -> runner "调仓日历 >> 今天不是调仓日就结束"
-        runner -> weightCheck "⑱ 数据、信号日调仓权重、账户、上一轮核对结果（未成交订单已撤） >> 检查，任何一项不通过就整次停下｜数据、信号日调仓权重" "" "Step18,HeadLabel"
+        rebalanceTimes -> runner "当天的调仓时间点 >> 现在不在任何时间点内就结束"
+        runner -> brokerInit "券商名、账户名 >> 连接券商"
+        brokerInit -> brokerPy "账户名 >> 建立 IBKR 连接"
+        brokerInit -> loader "支持的券商、订单类型 >> 校验策略配置"
+        brokerBase -> brokerPy "接口定义、数据结构 >> 按它实现 IBKR"
+        brokerBase -> runner "订单号规则、交易时段 >> 认出本策略的订单，判断是否收盘"
+        records -> liveReturns "每日回测收益 >> 读回上次回测的结果"
+        liveReturns -> runner "每日回测收益 >> performance 和实盘收益对比"
+        runner -> dataFresh "⑱ 数据、信号日调仓权重、账户、上一轮核对结果（未成交订单已撤） >> 检查，任何一项不通过就整次停下｜数据" "" "Step18,HeadLabel"
+        runner -> weightCheck "⑱ 数据、信号日调仓权重、账户、上一轮核对结果（未成交订单已撤） >> 检查，任何一项不通过就整次停下｜信号日调仓权重" "" "Step18,HeadLabel"
         runner -> records "㉔ 调仓请求记录 JSON >> 存进运行记录，performance 从中找策略上线第一天｜每次实盘调仓请求一个文件" "" "Step24"
         records -> runner "㉖.1 调仓请求记录 JSON >> 找策略上线第一天（最早一次真正下单的 exec_session，成交核对从这天开始；每日仿真和收益归因也从这天开始） / ㉖.3 仿真盈亏、仿真持仓 >> 和同一天的实盘对比，做收益归因（当天的仿真一般下一个交易日才有）；performance 自己不跑回测和仿真｜仿真盈亏、仿真持仓" "" "Step26,HeadLabel"
         brokerPy -> broker "㉓ 整股订单 >> 提交订单（--submit；干跑跳过；order_submit.py 经 brokers/）｜先写进 IBKR 订单账本再发" "TWS API socket（ib_async）" "Step23"
 
         # simulation: Backtest started by hand, Daily Sim every trading day; ⑭ gold and weights in, ⑮ report and daily returns out
-        qd -> backtestRun "手动触发 >> 手动运行回测命令，随时可跑"
-        weightsPy -> backtestRun "⑭[Backtest] 全部历史价格（gold）、每日权重（策略包） >> 跑全部历史，算每日回测收益｜加载策略包，用策略包的取数代码只读公有 gold，算每日权重" "" "Step14"
-        weightsPy -> dailySimRun "⑭[Daily Sim] 更新到当天的历史价格（gold）、用当天代码算的每日权重（策略包） >> 和 Backtest 同一个引擎跑一遍，只取当天的结果｜加载策略包，用策略包的取数代码只读公有 gold，算每日权重" "" "Step14"
+        qd -> simCli "手动触发 >> 手动运行回测命令，随时可跑"
+        simCli -> backtestRun "策略名 >> 运行回测"
+        config -> simLoader "⑭[Backtest] 全部历史价格（gold）、每日权重（策略包） >> 跑全部历史，算每日回测收益｜加载策略包，校验策略配置" "" "Step14"
+        simLoader -> backtestRun "校验过的策略配置、取数和算权重的代码 >> 取数、算每日权重"
+        weightsPy -> backtestRun "⑭[Backtest] 全部历史价格（gold）、每日权重（策略包） >> 跑全部历史，算每日回测收益｜用策略包的取数代码只读公有 gold，算每日权重" "" "Step14"
+        weightsPy -> dailySimRun "⑭[Daily Sim] 更新到当天的历史价格（gold）、用当天代码算的每日权重（策略包） >> 和 Backtest 同一个引擎跑一遍，只取当天的结果｜用策略包的取数代码只读公有 gold，算每日权重" "" "Step14"
         sharedData -> backtestRun "⑭[Backtest] 全部历史价格（gold）、每日权重（策略包） >> 跑全部历史，算每日回测收益｜从 backtest_start 到最近一个已收盘交易日" "" "Step14"
         sharedData -> dailySimRun "⑭[Daily Sim] 更新到当天的历史价格（gold）、用当天代码算的每日权重（策略包） >> 和 Backtest 同一个引擎跑一遍，只取当天的结果｜从策略上线日起" "" "Step14"
         backtestRun -> engine "历史价格、每日权重 >> 算每日回测收益"
         dailySimRun -> engine "历史价格、每日权重 >> 算每日仿真收益，只取当天"
-        backtestRun -> records "⑮[Backtest] 回测报告 PDF、每日回测收益 >> 存进运行记录｜每日回测收益，每次覆盖" "" "Step15"
+        backtestRun -> simReturns "每日回测收益 >> 写成 CSV"
+        simReturns -> records "⑮[Backtest] 回测报告 PDF、每日回测收益 >> 存进运行记录｜每日回测收益，每次覆盖" "" "Step15"
         dailySimRun -> records "⑮[Daily Sim] 当天的仿真盈亏、仿真持仓 >> 追加进运行记录，给 ㉖.3 做收益归因｜已有就不改；列和策略每日盈亏、持仓快照相同" "" "Step15"
         engine -> backtestReport "回测收益 >> 分段算指标、画图"
         backtestReport -> records "⑮[Backtest] 回测报告 PDF、每日回测收益 >> 存进运行记录｜回测报告 PDF：回测曲线、回撤、IS / OOS 指标" "" "Step15"
+        sampleSplit -> backtestReport "IS / Embargo / OOS 区间 >> 分段列指标"
+        simMetrics -> backtestReport "年化收益、波动、Sharpe、最大回撤 >> 写进回测报告"
+        simTable -> backtestReport "表格 >> 画进回测报告"
         rebalanceSessions -> engine "调仓日历 >> 按同一个调仓日历决定哪天换仓"
         engine -> drawdown "每日净值 >> 逐日降仓" "" "Aside"
 
         # pre-trade: ⑱ data / weights / account, ⑲ approved weights, ⑳ orders back for the order check, ㉑ approved orders
-        brokerPy -> weightCheck "⑰ GET 账户、持仓、最新价、可借券 >> 撤单之后的账户快照，交给 Pre-trade 检查账户、交给订单生成算订单｜账户状态" "" "Step17"
-        weightCheck -> orderPlan "⑲ 通过检查的调仓权重 >> 算整股订单" "" "Step19"
+        brokerPy -> accountCheck "⑰ GET 账户、持仓、最新价、可借券 >> 撤单之后的账户快照，交给 Pre-trade 检查账户、交给订单生成算订单｜账户状态" "" "Step17"
+        brokerPy -> marginCheck "what-if 订单估算的保证金 >> 检查保证金上限"
+        weightCheck -> tradable "⑲ 通过检查的调仓权重 >> 算整股订单｜⑱ 的检查全部通过才继续" "" "Step19"
+        tradable -> orderPlan "能交易的品种的权重 >> 算整数手"
+        runner -> futures "品种池、证券主表、执行日 >> 选当前交易的到期月合约"
+        futures -> orderPlan "要交易的合约、合约乘数 >> 算整数手，判断换月"
         orderPlan -> orderCheck "⑳ 整股订单 >> 检查订单数、单笔金额、换手不超上限" "" "Step20"
+        orderPlan -> marginCheck "⑳ 整股订单 >> 检查订单数、单笔金额、换手不超上限｜整股订单的保证金" "" "Step20"
         orderCheck -> orderSubmit "㉑ 通过检查的整股订单 >> 判断能否提交（enabled、开盘、下单截止前）" "" "Step21"
+        marginCheck -> orderSubmit "㉑ 通过检查的整股订单 >> 判断能否提交（enabled、开盘、下单截止前）" "" "Step21"
 
         # execution: ⑰ broker data, ㉒ already-sent ids in, ㉓ orders out
-        brokerPy -> orderPlan "⑰ GET 账户、持仓、最新价、可借券 >> 撤单之后的账户快照，交给 Pre-trade 检查账户、交给订单生成算订单｜可交易、可做空、持仓、最新价、购买力" "" "Step17"
+        brokerPy -> tradable "⑰ GET 账户、持仓、最新价、可借券 >> 撤单之后的账户快照，交给 Pre-trade 检查账户、交给订单生成算订单｜可交易、可做空" "" "Step17"
+        brokerPy -> orderPlan "⑰ GET 账户、持仓、最新价、可借券 >> 撤单之后的账户快照，交给 Pre-trade 检查账户、交给订单生成算订单｜持仓、最新价、购买力" "" "Step17"
         records -> orderSubmit "㉒ IBKR 订单账本 + IBKR 当前订单 >> 下单前去重：已在其中的 client_order_id 跳过不发" "" "Step22"
         orderSubmit -> brokerPy "㉓ 整股订单 >> 提交订单（--submit；干跑跳过；order_submit.py 经 brokers/）｜逐笔提交" "" "Step23"
         orderPlan -> costEstimate "整股订单 >> 下单前估算成本" "" "Aside"
 
         # post-trade (performance, every trading day after the close): ㉖.4 in from the live runner, ㉗ live report out
-        runner -> fills "㉖.4 上线以来的订单成交、手续费、收盘价、持仓快照、仿真盈亏、仿真持仓 >> Post-trade 风控核对成交质量，按持仓和成交算策略每日盈亏，再做收益归因（实盘减仿真）｜订单、手续费和收盘价 → 成交核对" "" "Step26"
+        runner -> fills "㉖.4 上线以来的订单成交、手续费、收盘价、持仓快照、仿真盈亏、仿真持仓 >> Post-trade 风控核对成交质量，按持仓和成交算策略每日盈亏，再做收益归因（实盘减仿真）｜订单和收盘价 → 成交核对" "" "Step26"
+        runner -> strategyPnl "㉖.4 上线以来的订单成交、手续费、收盘价、持仓快照、仿真盈亏、仿真持仓 >> Post-trade 风控核对成交质量，按持仓和成交算策略每日盈亏，再做收益归因（实盘减仿真）｜订单、手续费和收盘价 → 策略每日盈亏" "" "Step26"
         runner -> liveReport "㉖.4 上线以来的订单成交、手续费、收盘价、持仓快照、仿真盈亏、仿真持仓 >> Post-trade 风控核对成交质量，按持仓和成交算策略每日盈亏，再做收益归因（实盘减仿真）｜策略每日盈亏 → 表现评估报告" "" "Step26"
         runner -> attribution "㉖.4 上线以来的订单成交、手续费、收盘价、持仓快照、仿真盈亏、仿真持仓 >> Post-trade 风控核对成交质量，按持仓和成交算策略每日盈亏，再做收益归因（实盘减仿真）｜订单、成交、持仓快照、仿真盈亏、仿真持仓 → 收益归因" "" "Step26"
-        fills -> attribution "策略每日盈亏 >> 实盘收益，减去同一天的仿真收益"
+        strategyPnl -> attribution "策略每日盈亏 >> 实盘收益，减去同一天的仿真收益"
         attribution -> liveReport "收益归因 >> 写进表现评估报告"
-        fills -> records "㉖.2 IBKR 订单账本、成交账本 >> 得到上线以来的订单成交和手续费｜算出的策略每日盈亏存进运行记录，每次重算覆盖" "" "Step26"
+        strategyPnl -> records "㉖.2 IBKR 订单账本、成交账本 >> 得到上线以来的订单成交和手续费｜算出的策略每日盈亏存进运行记录，每次重算覆盖" "" "Step26"
         attribution -> records "㉖.4 上线以来的订单成交、手续费、收盘价、持仓快照、仿真盈亏、仿真持仓 >> Post-trade 风控核对成交质量，按持仓和成交算策略每日盈亏，再做收益归因（实盘减仿真）｜收益归因存进运行记录，每次重算覆盖" "" "Step26"
         fills -> liveReport "每笔成交和滑点 >> 写进表现评估报告"
+        postMetrics -> liveReport "年化收益、波动、Sharpe、最大回撤 >> 写进表现评估报告"
+        postTable -> liveReport "表格 >> 画进表现评估报告"
         liveReport -> records "㉗ 表现评估报告 PDF >> 存进运行记录" "" "Step27"
 
         # research: ③ port from QuantConnect; operators build factors, sample returns are the labels, eval scores them
@@ -300,7 +450,7 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
         # C3: etl
         dp -> download "Ⅰ 原始数据（bronze）、下载记录 >> 采集：按表增量下载，原样保存｜按表的 date_filter 增量，证券代码表全量" "HTTPS / REST" "StepR1,DataPlatform"
         download -> sharedData "Ⅰ 原始数据（bronze）、下载记录 >> 采集：按表增量下载，原样保存｜写进 providers/{provider}/bronze/，附下载记录" "" "StepR1,DataPlatform"
-        clean -> sharedData "Ⅱ 证券代码表（ticker 列表） >> 建证券主表｜证券代码表 → gold/instrument、gold/instrument_identifier / Ⅳ 公有 gold >> 按主键合并，值变了加新版本｜只重写有变化的年分区" "" "StepR4,DataPlatform"
+        gold -> sharedData "Ⅱ 证券代码表（ticker 列表） >> 建证券主表｜证券代码表 → gold/instrument、gold/instrument_identifier / Ⅳ 公有 gold >> 按主键合并，值变了加新版本｜只重写有变化的年分区" "" "StepR4,DataPlatform"
         # C3: strategy package
         config -> dataPy "Ⅶ 品种池有效期 >> 按日期选出当时的品种池｜universe 每个成员带 valid_from / valid_to，按日期换成 instrument_id" "" "StepR7"
 
@@ -308,7 +458,6 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
         # Rebalance runs it after the weights, performance at its start; same component, same ledger
         brokerPy -> prevOrders "⑯.1 GET 上一轮本策略订单的最新状态 >> 核对上一轮：哪些已成交、哪些仍未成交 / ㉕.1 GET 上一轮本策略订单的最新状态 >> 核对上一轮：哪些已成交、哪些仍未成交" "" "Step16"
         prevOrders -> brokerPy "⑯.2 撤单请求 >> 上一轮仍未成交的本策略订单撤单（只撤 client_order_id 前缀是本策略的单，不动人工下的单） / ⑯.3 上一轮订单的最新状态、成交 >> 追加写进 IBKR 订单账本、成交账本 / ㉕.2 撤单请求 >> 上一轮仍未成交的本策略订单撤单（只撤 client_order_id 前缀是本策略的单，不动人工下的单） / ㉕.3 上一轮订单的最新状态、成交 >> 追加写进 IBKR 订单账本、成交账本" "" "Step16"
-        prevOrders -> weightCheck "⑱ 数据、信号日调仓权重、账户、上一轮核对结果（未成交订单已撤） >> 检查，任何一项不通过就整次停下｜上一轮核对结果" "" "Step18"
 
         # --------------------------------------------- deployment (AWS, paper.broker: ibkr)
         # IBKR = TWS API socket to a logged-in IB Gateway: the Gateway is a second, always-on service,
@@ -636,6 +785,13 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
                 background #85bbf0
                 color #000000
                 width 400
+            }
+            # decided but not written yet
+            element "Planned" {
+                background #f2f2f2
+                color #666666
+                stroke #999999
+                border dashed
             }
             element "Username" {
                 background #cccccc

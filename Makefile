@@ -17,8 +17,6 @@ DOT   ?= $(firstword $(wildcard /opt/anaconda3/envs/diagrams/bin/dot $(shell com
 LAYOUT := $(if $(DOT),-graphvizdot $(DOT),-Playout=smetana)
 # Render scripts use only the standard library; uv supplies a real interpreter (python3 is the Store stub on Windows)
 PY    := uv run --no-project python
-# C1 is frozen: C3 components + 共享数据 + idPad placeholders in workspace.dsl must add up to this (see the idPad comment there)
-ID_SLOTS := 32
 STRUCTURIZR_VERSION := 2025.11.09
 PLANTUML_VERSION    := 1.2025.10
 .PHONY: help install lock upgrade env clean clean-bronze diagram-tools diagrams diagrams-preview data-diagrams
@@ -51,10 +49,6 @@ diagram-tools:  ## Download Structurizr CLI and PlantUML (pinned versions) into 
 	curl -fsSL -o $(TOOLS)/plantuml.jar https://github.com/plantuml/plantuml/releases/download/v$(PLANTUML_VERSION)/plantuml-$(PLANTUML_VERSION).jar
 
 diagrams:  ## Render docs/C4_Architecture/workspace.dsl to the SVGs in docs/C4_Architecture/
-	@n=$$(grep -cE '^[[:space:]]*[A-Za-z0-9]+ = (component |container "共享数据"|element "ID 占位)' $(ARCH)/workspace.dsl); \
-	if [ "$$n" != $(ID_SLOTS) ]; then \
-		echo "workspace.dsl: C3 components + 共享数据 + idPad placeholders = $$n, must be $(ID_SLOTS)." \
-			"Add or remove idPad placeholders so C1 keeps its arrow numbers."; exit 1; fi
 	mkdir -p $(PUML)
 	rm -f $(PUML)/structurizr-*.puml $(PUML)/structurizr-*.svg
 	PATH="$(dir $(JAVA)):$$PATH" bash $(TOOLS)/structurizr-cli/structurizr.sh export \

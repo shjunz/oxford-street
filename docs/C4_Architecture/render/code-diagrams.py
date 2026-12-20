@@ -1,8 +1,8 @@
 """
 code-diagrams.py - Draw the C4 code diagrams (one per C3 container) from the Python source.
 
-Files are grouped into folder boxes, one per C3 component (COMPONENT_FILES), so each C3 box maps
-to its files here. Each .py file is one box listing its public functions (arguments -> return type from the
+Files and their groups are the ones C3 shows (c3_files reads them from workspace.dsl): one C3 box = one file
+box here, with the same name. The run fails if a file is missing in C3 or no longer exists. Each .py file is one box listing its public functions (arguments -> return type from the
 docstring's Returns section, or the annotation) and its public classes (fields and methods,
 drawn inside the file's box with the UML nesting mark); a config .yaml lists its top-level keys. Dashed arrows are imports between
 files of the container, labelled with the imported names; imports from other containers
@@ -38,53 +38,6 @@ DIAGRAMS = {
                     "", "C3-strategy"),
     "C4-research": ("策略研究", "/src/oxs/research", "src/oxs/research", "oxs.research", "C3-research"),
 }
-# C4 view key -> {C3 component name: files or folders (ending in "/") relative to the source folder}.
-# Each C3 component becomes a folder box around its files, so a box in C3 maps to a group of files here.
-# Adding, moving or deleting a file under a source folder means updating this table: `make diagrams`
-# stops with an error when a file is not listed, a listed path does not exist, or a component name is
-# not a component in workspace.dsl.
-COMPONENT_FILES = {
-    "C4-live": {
-        "命令行入口": ["__main__.py", "__init__.py"],
-        "运行流程": ["runner.py", "backtest_returns.py"],
-        "策略加载": ["loader.py"],
-        "券商接口": ["brokers/"],
-    },
-    "C4-risk-pre-trade": {
-        "上一轮订单核对": ["previous_round.py"],
-        "调仓权重检查": ["data_freshness.py", "weight_limits.py", "account_status.py"],
-        "整股订单检查": ["order_limits.py", "margin_limits.py"],
-    },
-    "C4-risk-post-trade": {
-        "成交核对": ["fills.py", "strategy_pnl.py"],
-        "表现评估报告": ["live_report.py", "performance_metrics.py", "report_table.py"],
-    },
-    "C4-execution": {
-        "调仓日历": ["rebalance_sessions.py", "rebalance_schedule.py"],
-        "订单生成": ["tradable_assets.py", "futures_contracts.py", "order_plan.py"],
-        "订单提交": ["order_submit.py"],
-    },
-    "C4-simulation": {
-        "Backtest 运行流程": ["__main__.py", "__init__.py", "backtest_run.py", "loader.py", "backtest_returns.py"],
-        "仿真引擎": ["simulation_engine.py"],
-        "仿真报告": ["simulation_report.py", "performance_metrics.py", "report_table.py", "sample_split.py"],
-    },
-    "C4-etl": {
-        "原始数据下载": ["provider/ibkr/extract.py"],
-        "数据清洗": ["provider/ibkr/pipeline.py", "provider/ibkr/instruments.py", "unify.py", "gold.py"],
-        "文件布局": ["paths.py"],
-    },
-    "C4-strategy": {
-        "策略配置": ["config.yaml"],
-        "数据获取": ["data.py"],
-        "权重计算": ["weights.py"],
-    },
-    "C4-research": {
-        "因子算子": ["factor/"],
-        "样本收益": ["sample/"],
-        "因子评价": ["eval/"],
-    },
-}
 # Argument defaults longer than this are shown as "…"
 MAX_DEFAULT = 14
 # Imported names per line of an arrow label
@@ -97,8 +50,8 @@ LAYOUT_INCLUDE = "!include ../../docs/C4_Architecture/render/layout-elk.puml"
 # How to read a C4 diagram, drawn in the top-left corner
 LEGEND = [
     "**怎么读这张图**",
-    "文件夹框 = C3 图里同名的组件，框里是组成它的文件",
-    "深蓝标题的方框 = 一个文件；每个公开函数占一段：",
+    "文件夹框 = C3 图里同名的分组框",
+    "深蓝标题的方框 = 一个文件，和 C3 图里同名的小蓝块是同一个文件；每个公开函数占一段：",
     "    **函数名(参数) → 返回类型**",
     "    <i>一句话说明这个函数做什么</i>",
     "    <color:#2E7D32>输入</color> 参数 : 类型  含义",
@@ -289,33 +242,39 @@ def alias(module):
     return "m_" + re.sub(r"\W", "_", module or "root")
 
 
-# Problems with COMPONENT_FILES found while drawing; any of them fails the run (exit code 1)
+# Differences between C3 and the code found while drawing; any of them fails the run (exit code 1)
 ERRORS = []
 
 
-# C3 component a file belongs to (COMPONENT_FILES), or its folder (and an error) if it is not listed
-def component_of(key, rel):
-    for component, entries in COMPONENT_FILES[key].items():
-        if any(rel == e or (e.endswith("/") and rel.startswith(e)) for e in entries):
-            return component
-    folder = rel.rpartition("/")[0]
-    ERRORS.append(f"{key}: {rel} is in no C3 component; add it to COMPONENT_FILES")
-    return f"{folder}/" if folder else "（未归类）"
-
-
-# COMPONENT_FILES against the repo: every listed file or folder exists, and every component name is a
-# component in workspace.dsl, so each C4 folder box matches a C3 box
-def check_component_files(repo):
+# C3 groups and files of each container, read from the "!element {container} {" blocks of workspace.dsl, so C3 and C4
+# always show the same files. Boxes tagged "Planned" (not written yet) have no file and are left out
+def c3_files(repo):
     dsl = (repo / "docs/C4_Architecture/workspace.dsl").read_text(encoding="utf-8")
-    names = set(re.findall(r'=\s*component\s+"([^"]+)"', dsl))
-    for key, components in COMPONENT_FILES.items():
-        src = DIAGRAMS[key][2]
-        for component, entries in components.items():
-            if component not in names:
-                ERRORS.append(f"{key}: {component} is not a component in workspace.dsl")
-            for entry in entries:
-                if not (repo / src / entry).exists():
-                    ERRORS.append(f"{key}: {src}/{entry} does not exist; update COMPONENT_FILES")
+    ids = {name: i for i, name in re.findall(r'^\s*(\w+) = container "([^"]+)"', dsl, re.M)}
+    files = {}
+    for key, (name, _, src, _, _) in DIAGRAMS.items():
+        block = re.search(rf"^        !element {ids[name]} \{{\n(.*?)^        \}}", dsl, re.M | re.S).group(1)
+        groups, group = {}, None
+        for line in block.split("\n"):
+            if m := re.match(r'\s*group "([^"]+)"', line):
+                group = m.group(1)
+            elif m := re.match(r'\s*\w+ = component "([^"]+)"', line):
+                if line.rstrip().endswith('"Planned"'):
+                    continue
+                groups.setdefault(group, []).append(m.group(1))
+                if not (repo / src / m.group(1)).is_file():
+                    ERRORS.append(f"{key}: {src}/{m.group(1)} does not exist; update the C3 files in workspace.dsl")
+        files[key] = groups
+    return files
+
+
+# C3 group a file belongs to, or "（未归类）" (and an error) if C3 does not show the file
+def component_of(key, rel, files):
+    for component, entries in files[key].items():
+        if rel in entries:
+            return component
+    ERRORS.append(f"{key}: {rel} is not in C3; add it to the C3 files in workspace.dsl")
+    return "（未归类）"
 
 
 # Box listing the top-level keys of a YAML file (the strategy config), without parsing YAML
@@ -325,7 +284,7 @@ def yaml_box(path, a):
 
 
 # PlantUML text of one C4 code diagram
-def build(key, repo):
+def build(key, repo, files):
     name, shown_path, src, prefix, parent = DIAGRAMS[key]
     root = repo / src
     modules = {}  # module -> (path, tree)
@@ -342,10 +301,10 @@ def build(key, repo):
                 return m
         return None
 
-    boxes = {}  # C3 component -> lines of class blocks
+    boxes = {}  # C3 group -> lines of class blocks
     drawn = set()
-    # Non-Python files named in COMPONENT_FILES (config.yaml): a box of top-level keys
-    for component, entries in COMPONENT_FILES[key].items():
+    # Non-Python files in C3 (config.yaml): a box of top-level keys
+    for component, entries in files[key].items():
         for entry in entries:
             if entry.endswith((".yaml", ".yml")) and (root / entry).exists():
                 boxes.setdefault(component, []).extend(yaml_box(root / entry, alias(entry)))
@@ -376,7 +335,7 @@ def build(key, repo):
             block += [f"  {m}" for m in methods]
             block.append("}")
             block.append(f"{a} +-- {ca}")
-        boxes.setdefault(component_of(key, rel), []).extend(block)
+        boxes.setdefault(component_of(key, rel, files), []).extend(block)
 
     arrows, others = set(), set()
     for module, (path, tree) in modules.items():
@@ -399,11 +358,11 @@ def build(key, repo):
             label = f" : {import_label(names)}" if names else " : 导入整个模块"
             arrows.add(f"{alias(module)} ..> {alias(target)}{label}")
 
-    title = f"C4 代码：{name} {shown_path}｜每个组件由哪些文件组成、文件里有哪些函数｜流程见 {parent}"
+    title = f"C4 代码：{name} {shown_path}｜C3 的每个文件里有哪些函数和类｜流程见 {parent}"
     legend = ["legend top left"] + LEGEND + ["endlegend"]
     lines = ["@startuml", LAYOUT_INCLUDE, STYLE, f"title {title}"] + legend
-    # Components in the order of COMPONENT_FILES, then any unlisted folders
-    order = list(COMPONENT_FILES[key]) + sorted(set(boxes) - set(COMPONENT_FILES[key]))
+    # Groups in the order of C3, then files C3 does not show
+    order = list(files[key]) + sorted(set(boxes) - set(files[key]))
     for component in order:
         if component in boxes:
             lines.append(f'package "{component}" {{')
@@ -421,9 +380,9 @@ def build(key, repo):
 if __name__ == "__main__":
     repo, out = Path(sys.argv[1]), Path(sys.argv[2])
     out.mkdir(parents=True, exist_ok=True)
-    check_component_files(repo)
+    files = c3_files(repo)
     for key in DIAGRAMS:
-        (out / f"code-{key}.puml").write_text(build(key, repo), encoding="utf-8")
+        (out / f"code-{key}.puml").write_text(build(key, repo, files), encoding="utf-8")
         print(f"{out / f'code-{key}.puml'}: drawn from {DIAGRAMS[key][2]}")
     if ERRORS:
         print("\n".join(f"error: {e}" for e in ERRORS), file=sys.stderr)

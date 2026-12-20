@@ -33,14 +33,16 @@ Oxford Street 框里分两块："/src/oxs" 是代码容器；"AWS S3 · Oxford S
 
 ### 各容器的 README
 
+每份 README 都按同样的顺序写：C3 组件、C4 代码、运行、规则、计划中。图上已经有的内容不再用文字重复。
+
 | 容器 | 类型 | 代码 | C3 / C4 在哪看 |
 | --- | --- | --- | --- |
 | 策略包 | 每个策略一个，被 live 和回测加载 | `strategy/{name}/` | [strategy/README.md](strategy/README.md) |
 | 数据下载 | 由策略的 data.py 调用 | `src/oxs/etl/` | [src/oxs/etl/README.md](src/oxs/etl/README.md) |
 | 仿真交易 | 命令行，包含 Backtest（手动）和 Daily Sim（自动，代码还没有）；不需要账户，不被 live 调用 | `src/oxs/simulation/` | [src/oxs/simulation/README.md](src/oxs/simulation/README.md) |
 | 实盘交易 | 命令行，AWS 上定时运行 | `src/oxs/live/` | [src/oxs/live/README.md](src/oxs/live/README.md)（含一次 rebalance 的流程图和 AWS 部署图） |
-| 风控 | 共享库 | `src/oxs/risk/` | [src/oxs/risk/README.md](src/oxs/risk/README.md) |
+| 风控 | 共享库 | `src/oxs/risk/` | [pre_trade/README.md](src/oxs/risk/pre_trade/README.md)、[post_trade/README.md](src/oxs/risk/post_trade/README.md) |
 | 订单生成与提交 | 共享库 | `src/oxs/execution/` | [src/oxs/execution/README.md](src/oxs/execution/README.md) |
 | 策略研究 | 研究用的函数库 | `src/oxs/research/` | [src/oxs/research/README.md](src/oxs/research/README.md) |
 
-图上画的都是已经决定的设计；代码还没做到的地方列在 [docs/src_next_update/](docs/src_next_update/)。
+C3 图上一个小蓝块 = 一个代码文件，C4 图画出同一个文件里的函数和类；C3 的灰色虚线框 = 还没写的部分。图上画的都是已经决定的设计；代码还没做到的地方列在 [docs/src_next_update/](docs/src_next_update/)。

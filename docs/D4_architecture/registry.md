@@ -216,7 +216,7 @@
 | SimPnl、SimPosition | SimSnapshot、每日仿真结果、`{session}-sim.json` |
 | 收益归因（PerformanceAttribution） | 收益差分解 |
 | 仿真交易（C2 容器，`src/oxs/simulation/`）；包含 Backtest、Daily Sim | 回测（作容器名用时）、`src/oxs/backtesting/` |
-| 仿真引擎、仿真报告（C3 组件，`simulation_engine.py`、`simulation_report.py`）；Backtest 写出的 PDF 仍叫回测报告 | 回测引擎、回测报告（作组件名用时）、`backtest_engine.py`、`backtest_report.py` |
+| 仿真引擎、仿真报告（C3 分组，`simulation_engine.py`、`simulation_report.py`）；Backtest 写出的 PDF 仍叫回测报告 | 回测引擎、回测报告（作组件名用时）、`backtest_engine.py`、`backtest_report.py` |
 | `daily_sim_{strategy}`（Daily Sim 每日仿真） | `simulation_{strategy}` |
 | DailyBar | GoldPrices、sharadar_SEP、私有 gold |
 | InstrumentIdentifier | InstrumentMap、代码映射 |
