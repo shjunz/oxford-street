@@ -4,11 +4,11 @@
 
 ## C3 组件
 
-![C3 Pre-trade 风控](../../../../docs/C4_Architecture/risk-pre-trade/C3-risk-pre-trade.svg)
+![C3 Pre-trade 风控](../../../../docs/C4_System_architecture/risk-pre-trade/C3-risk-pre-trade.svg)
 
 ## C4 代码
 
-![C4 Pre-trade 风控](../../../../docs/C4_Architecture/risk-pre-trade/C4-risk-pre-trade.svg)
+![C4 Pre-trade 风控](../../../../docs/C4_System_architecture/risk-pre-trade/C4-risk-pre-trade.svg)
 
 ## 运行
 
@@ -31,6 +31,7 @@
 | 上一轮订单 | 撤单后仍有挂单 | — |
 | 账户 | 账户不正常、被冻结，或策略资金大于账户净值 | `capital` |
 | 订单 | 订单数超限 | `limits.max_orders` |
+| 订单 | 合约没有价格，算不出名义金额 | — |
 | 订单 | 单笔名义金额超限 | `limits.max_order_notional` |
 | 订单 | 单边换手超限 | `limits.max_turnover` |
 | 保证金 | 有订单被 IBKR what-if 拒绝 | — |
@@ -38,7 +39,7 @@
 | 保证金 | 下单后的初始保证金 > 账户含贷款净值 | — |
 
 - **日内调仓**：执行日当天到目前为止的日线也算新数据。
-- **上一轮订单**：干跑只报告挂单，不撤单，也不算失败。未成交比例只写进记录，不会拦下调仓。
+- **上一轮订单**：按实际时间先后找上一轮。CME 交易日从前一天 17:00 开始，所以同一执行日里 18:00 的时间点排在 09:00 前面。干跑只报告挂单，不撤单，也不算失败。未成交比例只写进记录，不会拦下调仓。
 
 ## 计划中
 

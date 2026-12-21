@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:oxs:schema:order-ledger:1",
+  "title": "OrderLedger 订单账本（只有 IBKR）",
+  "description": "IBKR 券商接口的本地订单账本，由 oxs.live.brokers.ibkr 写入（submit 发单前先写，_sync_orders 用 IBKR 当前状态覆盖，cancel_orders 撤单后再同步一次）。IBKR 不检查 orderRef 重复、几天后查不到已完成订单，所以去重和成交统计以它为准。外层 key = client_order_id；没成交就被拒、撤销或过期的订单重新发送时，覆盖同一个 key。S3 key: strategy/{name}/records/ibkr-orders.json",
+  "type": "object",
+  "propertyNames": {
+    "pattern": "^.+-\\d{4}-\\d{2}-\\d{2}(T\\d{4})?-.+$",
+    "description": "client_order_id：{strategy}-{exec_session}T{HHMM}-{symbol}-{reason}（早期记录没有 T{HHMM}）"
+  },
+  "additionalProperties": {"$ref": "#/$defs/orderRecord"},
+  "$defs": {
+    "orderRecord": {
+      "type": "object",
+      "description": "一笔发给 IBKR 的订单（oxs.live.brokers.base.OrderRecord），任何状态",
+      "required": ["client_order_id", "symbol", "side", "qty", "filled_qty", "filled_avg_price", "status", "submitted_at"],
+      "properties": {
+        "client_order_id": {"type": "string", "description": "和外层 key 相同；作为 orderRef 发给 IBKR"},
+        "symbol": {"type": "string", "description": "到期月合约代码，IBKR localSymbol，例 ESZ6"},
+        "side": {"enum": ["buy", "sell"]},
+        "qty": {"type": "number", "exclusiveMinimum": 0, "description": "下单手数"},
+        "filled_qty": {"type": "number", "minimum": 0, "description": "已成交手数"},
+        "filled_avg_price": {"type": ["number", "null"], "exclusiveMinimum": 0, "description": "成交均价；没成交为 null"},
+        "status": {
+          "type": "string",
+          "description": "统一的小写订单状态",
+          "examples": ["pending_new", "accepted", "new", "partially_filled", "filled", "pending_cancel", "canceled", "expired", "rejected"]
+        },
+        "submitted_at": {"type": ["string", "null"], "format": "date-time", "description": "发单时间，America/New_York，带时区偏移"},
+        "exec_session": {"type": ["string", "null"], "format": "date", "description": "下单的交易日，从 client_order_id 解析"},
+        "reason": {"enum": ["open", "close", "adjust", "roll", null], "description": "来自 OrderIntent，从 client_order_id 解析；roll = 换月平掉旧合约"},
+        "updated_at": {"type": ["string", "null"], "format": "date-time", "description": "最后一次从券商同步的时间，America/New_York；旧记录为 null"},
+        "instrument_id": {"type": ["string", "null"], "description": "合约的 IBKR conId；期货之前的旧记录为 null"},
+        "multiplier": {"type": "number", "exclusiveMinimum": 0, "description": "合约乘数；旧记录为 1"}
+      },
+      "additionalProperties": false
+    }
+  }
+}

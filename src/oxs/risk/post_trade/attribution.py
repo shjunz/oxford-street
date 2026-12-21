@@ -2,7 +2,7 @@
 attribution.py - Split each session's live minus simulated return into causes.
 """
 
-# The parts are defined in docs/D4_architecture/D2_logical/data-dictionary.csv
+# The parts are defined in docs/D4_Data_architecture/D2_logical/data-dictionary.csv
 # (PerformanceAttribution); how each one is computed is written in
 # risk_attribution and in this folder's README.
 
@@ -11,7 +11,7 @@ attribution.py - Split each session's live minus simulated return into causes.
 import numpy as np
 import pandas as pd
 
-from oxs.live.brokers.base import order_round
+from oxs.live.brokers.base import CALENDAR, NY, order_round, round_sort_key
 
 # %%
 # Constants
@@ -26,7 +26,7 @@ ATTRIBUTION_COLUMNS = ["live_return", "sim_return", "diff", *PARTS, "residual", 
 # Inputs
 
 # Orders by session and round
-def _rounds(orders, snapshots):
+def _rounds(orders, snapshots, calendar, timezone):
     """
     Every submitted round: its orders and the prices read before them. A
     round without orders is known from its position snapshot.
@@ -37,6 +37,8 @@ def _rounds(orders, snapshots):
         One strategy's orders.
     snapshots : pd.DataFrame
         Rows of records/ibkr-positions.csv.
+    calendar, timezone : str
+        As in round_sort_key.
 
     Returns
     -------
@@ -54,7 +56,12 @@ def _rounds(orders, snapshots):
         found.setdefault((session, slot), ([], {}))[0].append(o)
 
     rounds = {}
-    for session, slot in sorted(found):
+    # An evening slot comes before the session's daytime slots
+    def when(key):
+        session, slot = key
+        return round_sort_key(f"{session}T{slot.replace(':', '')}" if slot else session, calendar, timezone)
+
+    for session, slot in sorted(found, key=when):
         rounds.setdefault(pd.Timestamp(session), []).append(found[session, slot])
 
     return rounds
@@ -64,7 +71,7 @@ def _rounds(orders, snapshots):
 
 # Live minus simulated return, by cause
 def risk_attribution(orders, closes, pnl, sim_pnl, sim_positions, snapshots, products, capital,
-                     parts=None, rolling_sessions=None, threshold=None):
+                     parts=None, rolling_sessions=None, threshold=None, calendar=CALENDAR, timezone=NY.key):
     """
     Split live_return - sim_return of each session both have. Every part is
     a fraction of capital and positive if it made live better:
@@ -112,6 +119,9 @@ def risk_attribution(orders, closes, pnl, sim_pnl, sim_positions, snapshots, pro
     threshold : float or None
         Largest absolute rolling_diff within the threshold. None to leave
         within_threshold empty.
+    calendar, timezone : str
+        Exchange calendar and slot time zone of the strategy, to put the
+        rounds of a session in time order.
 
     Returns
     -------
@@ -151,7 +161,7 @@ def risk_attribution(orders, closes, pnl, sim_pnl, sim_positions, snapshots, pro
     """
 
     chosen = PARTS if parts is None else parts
-    rounds = _rounds(orders, snapshots)
+    rounds = _rounds(orders, snapshots, calendar, timezone)
     sim_rows = sim_positions.assign(session=pd.to_datetime(sim_positions["session"]))
     sim_price = sim_rows.pivot(index="session", columns="instrument_id", values="price").astype(float)
     sim_size = (sim_rows["qty"].astype(float) * sim_rows["multiplier"].astype(float)).groupby(

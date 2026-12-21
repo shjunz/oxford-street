@@ -15,9 +15,9 @@ import pytest
 
 pytest.importorskip("ib_async")
 
-from oxs import storage
 from oxs.live.brokers import ibkr
 from oxs.live.brokers.base import NY, OrderIntent, OrderRecord, calendar_clock
+from oxs.runtime import storage
 
 # %%
 # Constants
@@ -752,3 +752,18 @@ def test_todays_equity_is_recorded_between_close_and_reopening(broker, monkeypat
     broker._record_equity()
     equity = broker.equity_history(date(2026, 12, 1))
     assert {str(k.date()): v for k, v in equity.items()} == expected
+
+# %%
+# Orders Sent Again
+
+@pytest.mark.parametrize("order", [("Inactive", "Submitted"), ("Submitted", "Inactive")])
+def test_order_sent_again_hides_the_failed_one(broker, order):
+    """
+    A rejected order and its second send share one orderRef: the live one
+    counts, in whichever order IBKR reports them.
+    """
+
+    cid = "demo-2026-12-14T1445-MESH7-open"
+    broker._ib._trades = [_trade(cid, 1003, status=s) for s in order]
+    broker._ib.trades = lambda: broker._ib._trades
+    assert broker._live_orders()[cid].status == "new"

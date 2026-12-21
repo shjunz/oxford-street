@@ -25,7 +25,7 @@ def local_storage(monkeypatch):
     Turn the S3 backend off, so no test reaches a real bucket.
     """
 
-    from oxs import storage
+    from oxs.runtime import storage
 
     monkeypatch.setattr(storage, "BUCKET", None)
 
@@ -80,7 +80,7 @@ def s3(data_dir, monkeypatch):
     pytest.importorskip("moto")
     from moto import mock_aws
 
-    from oxs import storage
+    from oxs.runtime import storage
 
     monkeypatch.setenv("AWS_DEFAULT_REGION", "us-east-1")
     monkeypatch.setenv("OXS_GIT_SHA", "3eaab8d")

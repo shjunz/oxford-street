@@ -31,8 +31,8 @@ from zoneinfo import ZoneInfo
 import exchange_calendars as xcals
 import pandas as pd
 
-from oxs import storage
 from oxs.etl.gold import read_table
+from oxs.runtime import storage
 from oxs.simulation.backtest_run import _completed_sessions
 from oxs.simulation.loader import load_strategy
 from oxs.simulation.simulation_engine import simulate_detail, simulation_costs

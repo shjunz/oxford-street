@@ -13,10 +13,10 @@ import pytest
 pytest.importorskip("ib_async")
 pytest.importorskip("matplotlib")
 
-from oxs import storage
 from oxs.etl import paths
 from oxs.etl.provider.ibkr import pipeline
 from oxs.live import __main__ as cli
+from oxs.runtime import storage
 from tests.functional_test.test_trading_round import round_env  # noqa: F401 (fixture)
 from tests.schema_check import schema_errors
 
@@ -73,7 +73,9 @@ def test_data_update_then_round(s3, round_env):  # noqa: F811
     assert cli.main(["rebalance", "strategy_example", "--submit", "--force"]) == 0
     key, record = next(iter(_objects("strategy/strategy_example/records/", "-rebalance.json").items()))
     assert record["status"] == "submitted" and schema_errors("run-record", record) == []
-    assert record["gold_inputs"] and all(i["version_id"] for i in record["gold_inputs"])
+    assert {i["key"] for i in record["gold_inputs"]} >= {"gold/instrument/instrument.parquet",
+                                                         "gold/daily_bar/year=2026/daily_bar.parquet"}
+    assert all(i["version_id"] for i in record["gold_inputs"])
     audit, = _objects("strategy/strategy_example/_meta/audit/").values()
     assert schema_errors("audit-log", audit) == []
     assert audit["run_record"] == key and audit["exit_code"] == 0

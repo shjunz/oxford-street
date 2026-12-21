@@ -5,7 +5,7 @@ bronze layer (steps ⑩, ⑪.1), and read them back.
 Each download is one CSV under providers/ibkr/bronze/{dataset}/ with a
 DownloadRecord .json of the same name. Only data an account gets without
 market data subscriptions is downloaded (measured in
-docs/D4_architecture/provider/IBKR/). The datasets are the rows of
+docs/D4_Data_architecture/provider/IBKR/). The datasets are the rows of
 metadata/datasets.csv:
     CONTRACT_DETAILS  every contract of one product, expired ones included
     TRADES            daily trade bars of one dated contract
@@ -17,12 +17,13 @@ metadata/datasets.csv:
 # Imports
 import json
 import math
+import re
 from datetime import date, datetime, timezone
 
 import pandas as pd
 
-from oxs import storage
-from oxs.etl.paths import PROVIDERS_DIR, bronze_path
+from oxs.etl.paths import PROVIDERS_DIR, _filter_token, bronze_path
+from oxs.runtime import storage
 
 # %%
 # Constants
@@ -38,6 +39,10 @@ DETAIL_FIELDS = ["longName", "minTick", "contractMonth"]
 
 # Bar attributes kept from each BarData
 BAR_FIELDS = ["date", "open", "high", "low", "close", "volume"]
+
+# One column=value filter of a bronze file name; a value runs to the next
+# "_{column}=" (column names are letters only)
+FILTER_TOKEN = re.compile(r"([A-Za-z]+)=(.*?)(?=_[A-Za-z]+=|$)")
 
 # Seconds to wait for one historical data request
 REQUEST_TIMEOUT = 60
@@ -104,10 +109,13 @@ def read_bronze(path):
 
     return rows, pd.Timestamp(record["downloaded_at"])
 
-# Download records of one dataset
-def download_records(dataset):
+# Complete downloads of one dataset
+def downloads(dataset):
     """
-    DownloadRecords of one dataset, oldest download first.
+    Complete downloads of one dataset, read from the file names alone: a
+    download is complete once its DownloadRecord .json exists. Nothing is
+    downloaded from S3, so the cost stays one listing however many downloads
+    bronze holds.
 
     Parameters
     ----------
@@ -116,26 +124,57 @@ def download_records(dataset):
 
     Returns
     -------
-    records : list of dict
-        Each record with "path", the CSV file next to it.
+    downloads : list of dict
+        "path" (the CSV file), "download_date" (the date in the file name)
+        and "filters" (file-name text per filter column), oldest download
+        first.
+
+    Examples
+    --------
+    >>> [d["filters"] for d in downloads("NO_SUCH_DATASET")]
+    []
     """
 
     folder = PROVIDERS_DIR / PROVIDER / "bronze" / dataset
-    records = []
-    json_paths = storage.list_files(folder, "*.json")
-    storage.fetch(json_paths)
-    for json_path in json_paths:
-        record = json.loads(json_path.read_text())
-        record["path"] = json_path.with_suffix(".csv")
-        records.append(record)
+    found = []
+    for json_path in storage.list_files(folder, "*.json"):
+        day, _, rest = json_path.stem.partition("_")
+        found.append({"path": json_path.with_suffix(".csv"),
+                      "download_date": datetime.strptime(day, "%Y%m%d").date(),
+                      "filters": {} if rest == "ALL" else dict(FILTER_TOKEN.findall(rest))})
 
-    return records
+    return found
+
+# Downloads of one contract or product
+def _matching(dataset, identity):
+    """
+    Complete downloads of a dataset whose file name carries every filter of
+    `identity`.
+
+    Parameters
+    ----------
+    dataset : str
+        Dataset name.
+    identity : dict
+        Filter values that pick the contract or product.
+
+    Returns
+    -------
+    downloads : list of dict
+        As downloads gives them.
+    """
+
+    wanted = {k: _filter_token(v) for k, v in identity.items()}
+
+    return [d for d in downloads(dataset) if all(d["filters"].get(k) == v for k, v in wanted.items())]
 
 # Last download of one contract or product
 def last_download(dataset, **identity):
     """
-    Date of the latest download of a dataset whose filters match `identity`
-    (step ⑨ reads this to know what is missing).
+    Date in the file name of the latest download of a dataset whose filters
+    match `identity` (step ⑨ reads this to know what is missing). It is the
+    date of the clock that downloaded, which may be a day off the UTC date
+    of downloaded_at.
 
     Parameters
     ----------
@@ -148,20 +187,20 @@ def last_download(dataset, **identity):
     Returns
     -------
     last : datetime.date or None
-        UTC date of the latest matching download; None if never downloaded.
+        Date of the latest matching download; None if never downloaded.
     """
 
-    dates = [pd.Timestamp(r["downloaded_at"]).date() for r in download_records(dataset)
-             if all(str(r["filters"].get(k)) == str(v) for k, v in identity.items())]
+    dates = [d["download_date"] for d in _matching(dataset, identity)]
 
     return max(dates) if dates else None
 
 # Earliest date asked for of one contract or product
 def first_download(dataset, **identity):
     """
-    Earliest start date (filters date.gte) among the downloads of a dataset
-    whose filters match `identity`: bronze holds nothing before it, so an
-    earlier start must be downloaded again from there.
+    Earliest start date (filters date.gte, from the file name) among the
+    downloads of a dataset whose filters match `identity`: bronze holds
+    nothing before it, so an earlier start must be downloaded again from
+    there.
 
     Parameters
     ----------
@@ -178,9 +217,8 @@ def first_download(dataset, **identity):
         or no download recorded a start.
     """
 
-    starts = [date.fromisoformat(r["filters"]["date"]["gte"]) for r in download_records(dataset)
-              if all(str(r["filters"].get(k)) == str(v) for k, v in identity.items())
-              and isinstance(r["filters"].get("date"), dict) and "gte" in r["filters"]["date"]]
+    starts = [datetime.strptime(d["filters"]["date"][:8], "%Y%m%d").date() for d in _matching(dataset, identity)
+              if d["filters"].get("date", "")[:8].isdigit()]
 
     return min(starts) if starts else None
 

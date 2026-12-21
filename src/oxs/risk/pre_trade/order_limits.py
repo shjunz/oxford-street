@@ -16,7 +16,8 @@ def risk_orders(orders, prices, turnover, limits):
     orders : list of OrderIntent
         Planned orders.
     prices : dict of str to float
-        Latest price per instrument_id.
+        Latest price per instrument_id. An order without a positive price
+        fails: its size cannot be checked.
     turnover : float
         One-way turnover of the orders, as a fraction of capital.
     limits : dict
@@ -38,6 +39,8 @@ def risk_orders(orders, prices, turnover, limits):
     ['2 orders > max_orders 1', 'MESH7 order 176,250 > max_order_notional 120000']
     >>> risk_orders(orders[:1], prices, turnover=0.01, limits=limits)
     []
+    >>> risk_orders(orders[:1], {}, turnover=0.0, limits=limits)
+    ['MGCG7 order: no price, its size cannot be checked']
     """
 
     failures = []
@@ -48,7 +51,11 @@ def risk_orders(orders, prices, turnover, limits):
 
     # Size of each order
     for o in orders:
-        notional = o.qty * prices.get(o.instrument_id, 0.0) * o.multiplier
+        price = prices.get(o.instrument_id)
+        if price is None or not price > 0:
+            failures.append(f"{o.symbol} order: no price, its size cannot be checked")
+            continue
+        notional = o.qty * price * o.multiplier
         if notional > limits["max_order_notional"]:
             failures.append(f"{o.symbol} order {notional:,.0f} > max_order_notional {limits['max_order_notional']}")
 

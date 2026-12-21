@@ -4,15 +4,15 @@
 
 ## C3 组件
 
-![C3 实盘交易](../../../docs/C4_Architecture/live/C3-live.svg)
+![C3 实盘交易](../../../docs/C4_System_architecture/live/C3-live.svg)
 
 ### 一次 rebalance
 
-![一次 rebalance](../../../docs/C4_Architecture/live/C3-live-rebalance.svg)
+![一次 rebalance](../../../docs/C4_System_architecture/live/C3-live-rebalance.svg)
 
 ## C4 代码
 
-![C4 实盘交易](../../../docs/C4_Architecture/live/C4-live.svg)
+![C4 实盘交易](../../../docs/C4_System_architecture/live/C4-live.svg)
 
 ## 运行
 
@@ -42,22 +42,23 @@ IB Gateway 每天会自动重启，每周需要重新登录，paper 账户一般
 
 ### AWS 定时运行
 
-这是已经决定的设计，还没部署。IBKR 需要一个常驻的 IB Gateway 服务，任务在 VPC 内网连它，由它转发到 IBKR。
+这是已经决定的设计，还没部署。IBKR 需要一个常驻的 IB Gateway 服务，任务在 VPC 内网连它，由它转发到 IBKR。子网、安全组、DNS 和路由见 [网络架构](../../../docs/N5_Networking_architecture/README.md)。
 
-![AWS 定时运行：IBKR](../../../docs/C4_Architecture/C2-deployment-ibkr.svg)
+![AWS 定时运行：IBKR](../../../docs/C4_System_architecture/C2-deployment-ibkr.svg)
 
 - **触发**：EventBridge Scheduler 发两种请求，每个请求启动一次 ECS Fargate 任务：
-  - **实盘调仓请求**：运行 `rebalance --submit`。config.yaml `rebalance.times` 的每个时间点一条 EventBridge Scheduler 规则（`python -m oxs.live schedule 策略名` 打印 cron 表达式和时区），所以可以一天调仓多次。同一个时间点可以重发（例如失败后重试），但只下一次单。cron 表达不了"每月 / 每周最后一个交易日"（遇到节假日会错开），所以规则每个工作日都触发，由 `rebalance` 按 config.yaml 的 `rebalance.days` 判断：不是调仓日就直接结束
+  - **实盘调仓请求**：运行 `rebalance --submit`。config.yaml `rebalance.times` 的每个时间点一条 EventBridge Scheduler 规则（`python -m oxs.live schedule 策略名` 打印 cron 表达式和时区），所以可以一天调仓多次。同一个时间点可以重发（例如失败后重试），已发出的订单不会再发。cron 表达不了"每月 / 每周最后一个交易日"（遇到节假日会错开），所以规则每个工作日都触发，由 `rebalance` 按 config.yaml 的 `rebalance.days` 判断：不是调仓日就直接结束
   - **实盘表现评估请求**：运行 `performance`（post-trade：核对当天的成交，写表现评估报告）。每个交易日一次，必须在收盘之后：要用收盘价和当天的成交，并记下当天净值和收盘后的持仓
 - **数据**：Fargate 任务的磁盘在任务结束后清空，所以共享数据（bronze、公有 gold）和 `records/` 长期存在 S3：① 任务开始时从 S3 下载 `strategy/策略名/records/` 到容器磁盘（config.yaml 和代码用镜像里的），行情数据直接读写 S3 上的公有 gold，策略文件夹里不保存数据。两种请求都要读 `records/`：实盘调仓请求在 IBKR 下要读 `records/ibkr-orders.json` 去重、往 `ibkr-equity.csv` 写净值、往 `ibkr-positions.csv` 写持仓；实盘表现评估请求要读调仓请求记录 JSON（`-rebalance.json`）和两个 IBKR 账本；② runner 像在本机一样运行；③ runner 结束后（无论下单成功、被拦下还是报错）把 `records/` 上传回 S3；下次运行时数据更新按下载记录仍然只增量下载。在本机跑之前也要先同步一次 `records/`
-- **密钥**：存在 Secrets Manager，作为环境变量注入，不用 .env。`IBKR_账户名_ACCOUNT_ID / _HOST / _PORT` 注入任务（`_HOST` 是 Gateway 服务的内网地址），IBKR 用户名、密码注入 Gateway 服务；行情数据也经 Gateway 下载，不需要另外的数据 API key
-- **重复运行**：同一个调仓时间点跑两次不会重复下单（订单的 `client_order_id` 相同，已发出的会跳过）
+- **连接设置和密钥**：作为环境变量注入，不用 .env。`IBKR_账户名_ACCOUNT_ID / _HOST / _PORT / _CLIENT_ID` 不是机密，存在 SSM Parameter Store 的标准参数（免费），注入任务（`_HOST` 是 Gateway 的固定内网域名 `ib-gateway.oxs.local`，不写 IP：Gateway 每次重启都换内网 IP）；IBKR 用户名、密码存在 Secrets Manager 的一个 secret，注入 Gateway 服务；行情数据也经 Gateway 下载，不需要另外的数据 API key
+- **日志**：任务和 Gateway 的输出写进 CloudWatch Logs，保留 30 天后自动删除；要长期留的运行记录、运行审计在 S3
+- **重复运行**：同一个调仓时间点跑两次不会重复下单（规则见 [oxs.execution](../execution/README.md#提交)）
 - **IBKR 额外要求**：
-  - **常驻 Gateway**：一个 ECS 服务（desired count = 1）运行 IB Gateway + IBC 镜像，一直保持登录；每天自动重启的时间设在收盘后、实盘表现评估请求之后，避开实盘调仓请求。Gateway 只放行 VPC 内网连接，不暴露公网
+  - **常驻 Gateway**：一个 ECS 服务（desired count = 1）运行 IB Gateway + IBC 镜像，一直保持登录；每天自动重启的时间设在收盘后、实盘表现评估请求之后，避开实盘调仓请求。Gateway 和任务都放在 public subnet（没有 NAT Gateway），安全组只放行 oxs 任务连 Gateway 的 API 端口，不暴露公网
   - **账本同步**：`records/` 里的 `ibkr-orders.json`、`ibkr-fills.json`、`ibkr-equity.csv` 和 `ibkr-positions.csv` 在任务开始时下载，每次写完立刻上传，结束时再补传没传上的（见“数据”）。丢了会重复下单，或缺成交、净值、持仓记录
   - **登录**：Gateway 没登录时 runner 连不上，会报错退出、不下单。paper 账户一般没有两步验证；真钱账户大约每周要在 IBKR Mobile 上批准一次登录
 
-存储后端由进程环境变量 `OXS_S3_BUCKET` 决定：有值就读写这个 S3 桶，没有就用本机文件。S3 的读写在 [storage.py](../storage.py)，任务开始和结束的步骤在 [task.py](../task.py)：
+存储后端由进程环境变量 `OXS_S3_BUCKET` 决定：有值就读写这个 S3 桶，没有就用本机文件。S3 的读写在 [storage.py](../runtime/storage.py)，任务开始和结束的步骤在 [task.py](../runtime/task.py)：
 
 - **依赖**：S3 后端要装 `aws` extra（`uv sync --extra live --extra aws`），代码版本从 `OXS_GIT_SHA` 读，没有就用仓库的 HEAD。
 - **rebalance、performance**：先拿这个策略的任务锁，再取回 `records/`；结束时保存文件、写运行审计、删除锁。锁被别的任务占用时直接退出，返回 1；出错时返回 2。
@@ -73,7 +74,7 @@ IB Gateway 每天会自动重启，每周需要重新登录，paper 账户一般
 - **停下不下单**：任何一条[下单前风控](../risk/pre_trade/README.md)不通过、品种没有可交易的合约，或限价单缺限价。
 - **执行日和信号日**：执行日是正在交易的交易日，收盘了就是下一个；信号日是执行日的前一个交易日。CME 期货的交易日是前一天 17:00 到当天 16:00（芝加哥时间）。
 
-每次运行（包括被拦下的）都写一份运行记录 `records/执行日T时间点-rebalance.json`，例如 `2026-12-14T1445-rebalance.json`。同一调仓时间点再跑会覆盖，但干跑不会覆盖已经提交（submitted / partial）的记录：
+每次运行（包括被拦下的）都写一份运行记录 `records/执行日T时间点-rebalance.json`，例如 `2026-12-14T1445-rebalance.json`。同一调仓时间点再跑会覆盖，但已经提交（submitted / partial）的记录只会被另一次已提交的记录覆盖，干跑和被拦下的运行都不覆盖它：
 
 ```json
 {
@@ -94,7 +95,8 @@ IB Gateway 每天会自动重启，每周需要重新登录，paper 账户一般
   "submitted": [],                   // --submit：每个订单的 client_order_id 和提交结果
   "turnover": 0.4766,                // 本次换手率（名义金额）
   "data_as_of": "2026-12-14T20:50:01+00:00",
-  "gold_inputs": [{"key": "gold/daily_bar/year=2026/daily_bar.parquet", "version_id": null}]
+  "gold_inputs": [{"key": "gold/daily_bar/year=2026/daily_bar.parquet", "version_id": null},
+                  {"key": "gold/instrument/instrument.parquet", "version_id": null}]
 }
 ```
 
@@ -110,6 +112,7 @@ config.yaml 里填了对应的块，才有下面几项：
 - **起始日**：`records/` 里最早一份已提交的运行记录，或用 `--start` 指定。
 - **和回测对比**：只在 paper 账户读 `records/backtest-returns.csv`，这里不跑回测。只能对比到那次回测的最后一个交易日，要延长就重跑回测；没有这个文件时，报告只有实盘收益和成交质量。
 - **策略每日盈亏**：上线以来每个交易日的盈亏写进 `records/strategy-pnl.csv`，每次重算覆盖。
+- **收盘价**：交易过的合约每个交易日的收盘价保存在 `records/ibkr-closes.csv`，下次只向 IBKR 要还持有或新交易过的合约、从最后一个已存收盘价前 5 天起的收盘价，同一天的新值覆盖旧值；已经平仓、最后一次交易那天已有收盘价的合约不再要。字段见[数据字典](../../../docs/D4_Data_architecture/D2_logical/data-dictionary.csv)。
 - **收益归因**：有每日仿真（`sim-pnl.csv`、`sim-positions.csv`）的交易日，把实盘和仿真的收益差拆成各个原因，写进 `records/performance-attribution.csv` 和报告第 3 页；这里不跑仿真。拆哪几项、滚动天数和阈值由 config.yaml 的 `attribution` 定。
 - **报告文件**：`records/最后交易日-live-trading.pdf`。盈亏和滑点的算法见 [oxs.risk.post_trade](../risk/post_trade/README.md)。
 
@@ -126,9 +129,9 @@ config.yaml 里填了对应的块，才有下面几项：
 | 合约 | 只做期货：持仓、价格、订单都以到期月合约的 `conId` 为键（gold 的 `instrument_id`） |
 | 订单类型 | `paper.order_type: market` 发 `orderType=MKT`，`moc` 发 `orderType=MOC`（CME 期货不支持，what-if 会拦下），`limit` 发 `orderType=LMT`（`lmtPrice` = 订单的 `limit_price`）；`client_order_id` 写在 `orderRef` |
 | 保证金 | 下单前对每笔订单发 what-if 订单（不会成交），把 `initMarginChange` 加起来，加上账户现在的 `InitMarginReq` 和 `paper.limits.max_margin × capital` 比 |
-| 不重复下单 | IBKR 不保证 `orderRef` 唯一，而且几天后就查不到已完成的订单，所以每笔订单**发送前**先写进 `records/ibkr-orders.json`，再跑时这里或 IBKR 有同一个 id 就跳过 |
+| 不重复下单 | IBKR 不保证 `orderRef` 唯一，而且几天后就查不到已完成的订单，所以每笔订单**发送前**先写进 `records/ibkr-orders.json`，再跑时用这里和 IBKR 的订单判断哪些已经发过 |
 | 每日净值（只用于对账，不算策略收益） | API 没有净值历史：每次在交易日开盘后连接时，把上一交易日收盘净值（`PreviousDayEquityWithLoanValue`）记进 `records/ibkr-equity.csv`，收盘后、重新开盘前（CME 周一到周四是 16:00–17:00 芝加哥时间）连接再记当天的 `NetLiquidation`。每个交易日都有定时任务连接，所以不缺天 |
-| 持仓快照 | API 只有当前持仓，没有历史，所以往 `records/ibkr-positions.csv` 追加（只增不改，写完立刻上传 S3）：`rebalance --submit` 下单前写一组，`slot` = 调仓时间点，价格 = 算手数用的最新价；`performance` 在当天收盘后写一组，`slot` 留空，价格 = 当天收盘价，还没上线也写，当天没收盘不写。品种池里没有持仓的品种写 `qty` = 0；没有价格的合约不写，在运行记录的 `notes` 或终端里说明。字段见[数据字典](../../../docs/D4_architecture/D2_logical/data-dictionary.csv) |
+| 持仓快照 | API 只有当前持仓，没有历史，所以往 `records/ibkr-positions.csv` 追加（只增不改，写完立刻上传 S3）：`rebalance --submit` 下单前写一组，`slot` = 调仓时间点，价格 = 算手数用的最新价；`performance` 在当天收盘后写一组，`slot` 留空，价格 = 当天收盘价，还没上线也写，当天没收盘不写。品种池里没有持仓的品种写 `qty` = 0；没有价格的合约不写，在运行记录的 `notes` 或终端里说明。字段见[数据字典](../../../docs/D4_Data_architecture/D2_logical/data-dictionary.csv) |
 | 能否做空 | 期货都能做空；合约没到期且 IBKR 认得就算可交易 |
 | 成交对比用的收盘价 | 到期月合约的 IBKR TRADES 日线（全部交易时段） |
 | 账户状态 | API 没有这些字段：连上 paper 账户即视为正常 |

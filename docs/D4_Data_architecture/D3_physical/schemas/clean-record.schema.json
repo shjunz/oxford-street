@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:oxs:schema:clean-record:1",
+  "title": "CleanRecord 清洗记录",
+  "description": "gold 清洗文件旁的同名 .json，由 oxs.etl.gold 写入。S3 key: gold/{table}/[year=YYYY/]{table}.json",
+  "type": "object",
+  "required": ["start", "end", "sources"],
+  "properties": {
+    "start": {
+      "type": ["string", "null"],
+      "format": "date",
+      "description": "最早一行 timestamp 的日期，YYYY-MM-DD；instrument_identifier 没有 timestamp 列，取 valid_from；instrument 没有日期列，为 null"
+    },
+    "end": {
+      "type": ["string", "null"],
+      "format": "date",
+      "description": "最晚一行 timestamp 的日期，YYYY-MM-DD；instrument_identifier 没有 timestamp 列，取 valid_from；instrument 没有日期列，为 null"
+    },
+    "sources": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "pattern": "^providers/[a-z0-9_]+/bronze/",
+        "description": "用到的原始文件，相对 data/ 的路径（= S3 key），例如 providers/ibkr/bronze/CONTFUT/20261213_date=20240101-_exchange=CME_symbol=MES.csv；每次重建累加"
+      }
+    }
+  },
+  "additionalProperties": false
+}

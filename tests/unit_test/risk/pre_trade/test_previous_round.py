@@ -135,3 +135,31 @@ def test_every_open_status_is_cancelled():
     broker = LedgerBroker({f"demo-2026-12-11T1445-C{i}-open": (s, 1.0, 0.0) for i, s in enumerate(statuses)})
     result = risk_previous_round(broker, "demo", "2026-12-14T1445", SINCE, cancel=True)
     assert len(result["cancelled"]) == 5 and result["open"] == []
+
+# %%
+# Evening Slots
+
+def test_evening_slot_comes_before_the_daytime_slots():
+    """
+    The 18:00 slot of a CME session is on the evening before: its open order
+    is cancelled by the 09:00 run, and the 18:00 run leaves 09:00 alone.
+    """
+
+    evening, morning = "demo-2026-12-15T1800-MESH7-open", "demo-2026-12-15T0900-MESH7-adjust"
+    cme = {"calendar": "CMES", "timezone": "America/Chicago"}
+    broker = LedgerBroker({"demo-2026-12-14T1445-MESH7-open": ("filled", 1.0, 1.0), evening: ("new", 1.0, 0.0)})
+    result = risk_previous_round(broker, "demo", "2026-12-15T0900", SINCE, cancel=True, **cme)
+    assert result["round"] == "2026-12-15T1800" and result["cancelled"] == [evening] and result["open"] == []
+    broker = LedgerBroker({morning: ("new", 1.0, 0.0)})
+    assert risk_previous_round(broker, "demo", "2026-12-15T1800", SINCE, cancel=True, **cme)["round"] is None
+
+def test_date_leaves_the_evening_slot_of_its_session_alone():
+    """
+    performance passes a session date: every slot of that session, the
+    evening one included, is left alone.
+    """
+
+    broker = LedgerBroker({"demo-2026-12-15T1800-MESH7-open": ("new", 1.0, 0.0)})
+    result = risk_previous_round(broker, "demo", date(2026, 12, 15), SINCE, cancel=True, calendar="CMES",
+                                 timezone="America/Chicago")
+    assert result["round"] is None and broker.cancel_calls == []

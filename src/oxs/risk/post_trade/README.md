@@ -4,11 +4,11 @@
 
 ## C3 组件
 
-![C3 Post-trade 风控](../../../../docs/C4_Architecture/risk-post-trade/C3-risk-post-trade.svg)
+![C3 Post-trade 风控](../../../../docs/C4_System_architecture/risk-post-trade/C3-risk-post-trade.svg)
 
 ## C4 代码
 
-![C4 Post-trade 风控](../../../../docs/C4_Architecture/risk-post-trade/C4-risk-post-trade.svg)
+![C4 Post-trade 风控](../../../../docs/C4_System_architecture/risk-post-trade/C4-risk-post-trade.svg)
 
 ## 运行
 
@@ -33,7 +33,7 @@
   | --- | --- |
   | `fill_price` | −成交手数 × (成交价 − 下单前价格) × 乘数 + 仿真假设的滑点；下单前价格取 `ibkr-positions.csv` |
   | `commission` | −(实盘手续费 − 仿真手续费) |
-  | `unfilled` | −没成交的手数 × 价格变动 × 乘数，算到下一个调仓时间点为止 |
+  | `unfilled` | −没成交的手数 × 价格变动 × 乘数，算到下一个调仓时间点为止；晚间时间点（如 18:00）排在同一执行日的白天时间点前面 |
   | `rounding` | (实盘想要的手数 − 仿真手数) × 连续合约的隔夜涨跌 × 乘数；想要的手数 = 持仓 + 没成交的。回撤降仓的差额也在这里，因为仿真不跟着降仓 |
   | `roll_basis` | 隔夜持仓手数 × (到期月合约涨跌 − 连续合约涨跌) × 乘数 |
   | `residual` | 剩下的，主要是成交当天实盘和仿真的成交时刻不同 |

@@ -1,0 +1,75 @@
+' style.iuml - 所有 N1-N5 网络图共用的颜色、边框和 AWS 图标。每张 @startuml 图 !include 它；
+' 颜色只表示「在哪个网络区域」；橙色点线框只表示「未定义」。
+
+' ---- AWS 图标（PlantUML 自带的 awslib14）----
+!include <awslib14/AWSCommon>
+!include <awslib14/ApplicationIntegration/EventBridge>
+!include <awslib14/Containers/ElasticContainerRegistry>
+!include <awslib14/Containers/ElasticContainerService>
+!include <awslib14/Containers/Fargate>
+!include <awslib14/ManagementGovernance/CloudWatch>
+!include <awslib14/ManagementGovernance/SystemsManagerParameterStore>
+!include <awslib14/NetworkingContentDelivery/CloudMap>
+!include <awslib14/NetworkingContentDelivery/Route53>
+!include <awslib14/NetworkingContentDelivery/VPCEndpoints>
+!include <awslib14/NetworkingContentDelivery/VPCInternetGateway>
+!include <awslib14/SecurityIdentityCompliance/IdentityandAccessManagement>
+!include <awslib14/SecurityIdentityCompliance/SecretsManager>
+!include <awslib14/Storage/SimpleStorageService>
+
+' ---- 区域颜色 ----
+' NET 公网（VPC 外、AWS 外）/ AWS AWS Region 服务（VPC 外）/ VPC VPC 内 / SUB public subnet / APP 运行我们代码的容器
+!$C_NET = "#FFF8E1"
+!$C_AWS = "#F5F5F5"
+!$C_VPC = "#F4EEFF"
+!$C_SUB = "#EEF7EE"
+!$C_APP = "#EAF3FB"
+
+skinparam shadowing false
+skinparam defaultFontName sans-serif
+skinparam ArrowColor #444444
+skinparam ArrowFontSize 15
+skinparam legendBackgroundColor #FFFFFF
+skinparam legendBorderColor #999999
+skinparam packageStyle rectangle
+' 连线只用横平竖直的折线
+skinparam linetype ortho
+
+skinparam rectangle {
+  BackgroundColor #FFFFFF
+  BorderColor #444444
+  RoundCorner 6
+}
+' VPC 紫框、子网绿框、AZ 蓝色虚线框，和 AWS 官方架构图的约定一致
+skinparam rectangle<<vpc>> {
+  BackgroundColor $C_VPC
+  BorderColor #8C4FFF
+  BorderThickness 2
+}
+skinparam rectangle<<subnet>> {
+  BackgroundColor $C_SUB
+  BorderColor #7AA116
+  BorderThickness 2
+}
+skinparam rectangle<<az>> {
+  BackgroundColor #FFFFFF
+  BorderColor #147EBA
+  BorderStyle dashed
+}
+skinparam rectangle<<app>> {
+  BackgroundColor $C_APP
+}
+skinparam rectangle<<aws>> {
+  BackgroundColor $C_AWS
+}
+skinparam rectangle<<net>> {
+  BackgroundColor $C_NET
+}
+' 橙色点线框 = 未定义（不猜，明确标出）
+skinparam rectangle<<unknown>> {
+  BorderColor #D08A00
+  BorderStyle dotted
+  BorderThickness 2
+  FontColor #8A5A00
+}
+hide stereotype

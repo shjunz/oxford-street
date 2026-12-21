@@ -4,7 +4,7 @@ market-on-close or limit orders (config.yaml paper.order_type). CME futures
 take no MOC orders; the margin what-if blocks such a run before this step.
 
 execution_submit_gate  reasons orders cannot be sent now (disabled, closed, too late for MOC)
-execution_submit       send each order once; skip any already sent for the session;
+execution_submit       send each order once; skip any already sent for the slot, send a rejected one again;
                        retry temporary errors after checking the order did not arrive
 
 The only file in oxs.execution that talks to the broker; it gets the broker
@@ -14,6 +14,8 @@ passed in, so it works with any adapter in oxs.live.brokers.
 # %%
 # Imports
 import time
+
+from oxs.live.brokers.base import FAILED_STATUSES, OPEN_STATUSES
 
 # %%
 # Constants
@@ -76,10 +78,77 @@ def execution_submit_gate(paper, clock):
 
     return gate
 
+# Whether an order ended without any fill
+def _failed(record):
+    """
+    True if the broker rejected or cancelled the order before any fill, so
+    sending it again cannot trade twice.
+
+    Parameters
+    ----------
+    record : OrderRecord
+        Order the broker reports.
+
+    Returns
+    -------
+    failed : bool
+        True if the order can be sent again.
+
+    Examples
+    --------
+    >>> from types import SimpleNamespace as Order
+    >>> _failed(Order(status="rejected", filled_qty=0.0)), _failed(Order(status="canceled", filled_qty=2.0))
+    (True, False)
+    """
+
+    failed = getattr(record, "status", None) in FAILED_STATUSES and not getattr(record, "filled_qty", 0)
+
+    return failed
+
+# What an earlier run of the slot already sent
+def _sent_before(order, existing):
+    """
+    Status of an order an earlier run of the same slot already covers.
+
+    Parameters
+    ----------
+    order : OrderIntent
+        Order to send.
+    existing : list of OrderRecord
+        Orders already sent for the slot.
+
+    Returns
+    -------
+    status : str or None
+        "already_present" if the same client_order_id was sent and did not
+        fail; "already_present: {client_order_id}" if another order on the
+        same contract is still open, e.g. the rest of a partly filled order.
+        None if the order can be sent.
+
+    Examples
+    --------
+    >>> from oxs.live.brokers import OrderIntent, OrderRecord
+    >>> sent = OrderRecord("demo-2026-12-14T1445-MESH7-open", "MESH7", "buy", 5.0, 2.0, 7000.0,
+    ...                    "partially_filled", None, instrument_id="2")
+    >>> rest = OrderIntent("2", "MESH7", "buy", 3, "demo-2026-12-14T1445-MESH7-adjust", 0.6, "adjust", 5.0)
+    >>> _sent_before(rest, [sent])
+    'already_present: demo-2026-12-14T1445-MESH7-open'
+    """
+
+    if any(o.client_order_id == order.client_order_id and not _failed(o) for o in existing):
+        return "already_present"
+    for o in existing:
+        if getattr(o, "instrument_id", None) == order.instrument_id and o.status in OPEN_STATUSES:
+            return f"already_present: {o.client_order_id}"
+
+    return None
+
 # Send orders
 def execution_submit(broker, orders, prefix, since, order_type="market", retries=0, retry_seconds=0.0):
     """
-    Send the orders as `order_type` orders, skipping any already sent. A
+    Send the orders as `order_type` orders, skipping any already sent and
+    any on a contract that still has an open order of the same slot. An order
+    the broker rejected or cancelled before any fill is sent again. A
     temporary error (connection dropped, timeout) is retried up to `retries`
     times; before each retry the broker is asked again for the order, and an
     order it already has is not sent again.
@@ -91,7 +160,7 @@ def execution_submit(broker, orders, prefix, since, order_type="market", retries
     orders : list of OrderIntent
         Orders to send.
     prefix : str
-        client_order_id prefix of this strategy and session.
+        client_order_id prefix of this strategy and slot.
     since : datetime
         Look for already-sent orders after this time.
     order_type : {"market", "moc", "limit"}
@@ -135,13 +204,14 @@ def execution_submit(broker, orders, prefix, since, order_type="market", retries
     [{'client_order_id': 'demo-2024-12-31-QQQ-adjust', 'status': 'accepted'}]
     """
 
-    # Orders already sent for this session, e.g. by an earlier run
-    existing = {o.client_order_id for o in broker.orders_with_prefix(prefix, since)}
+    # Orders already sent for this slot by an earlier run
+    existing = broker.orders_with_prefix(prefix, since)
 
     submitted = []
     for o in orders:
-        if o.client_order_id in existing:
-            submitted.append({"client_order_id": o.client_order_id, "status": "already_present"})
+        present = _sent_before(o, existing)
+        if present:
+            submitted.append({"client_order_id": o.client_order_id, "status": present})
             continue
         status = _submit_one(broker, o, prefix, since, order_type, retries, retry_seconds)
         submitted.append({"client_order_id": o.client_order_id, "status": status})
@@ -204,7 +274,7 @@ def _submit_one(broker, order, prefix, since, order_type, retries, retry_seconds
             # Cannot tell whether it arrived: do not risk a second send on this attempt
             try:
                 found = [r for r in broker.orders_with_prefix(prefix, since)
-                         if r.client_order_id == order.client_order_id]
+                         if r.client_order_id == order.client_order_id and not _failed(r)]
             except TEMPORARY_ERRORS as exc:
                 status = f"rejected: {exc}"
                 continue

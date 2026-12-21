@@ -4,11 +4,11 @@
 
 ## C3 组件
 
-![C3 策略包](../docs/C4_Architecture/strategy/C3-strategy.svg)
+![C3 策略包](../docs/C4_System_architecture/strategy/C3-strategy.svg)
 
 ## C4 代码
 
-![C4 策略包](../docs/C4_Architecture/strategy/C4-strategy.svg)
+![C4 策略包](../docs/C4_System_architecture/strategy/C4-strategy.svg)
 
 ## 运行
 

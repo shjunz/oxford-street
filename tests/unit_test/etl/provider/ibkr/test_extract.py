@@ -14,7 +14,7 @@ import pytest
 
 from oxs.etl.provider.ibkr import extract
 from oxs.etl.provider.ibkr.extract import (_duration, download_contfut_bars, download_contract_bars,
-                                           download_contracts, download_records, first_download, last_download,
+                                           download_contracts, downloads, first_download, last_download,
                                            read_bronze)
 from tests.fakes import SMALL, TODAY, FakeIB
 
@@ -120,7 +120,7 @@ def test_download_contracts_unknown_product(ib):
 
     with pytest.raises(ValueError, match="no futures contract XX on CME"):
         download_contracts(ib, "XX", "CME", TODAY)
-    assert download_records("CONTRACT_DETAILS") == []
+    assert downloads("CONTRACT_DETAILS") == []
 
 # %%
 # Bars
@@ -154,7 +154,7 @@ def test_download_contract_bars_none_when_empty(ib, data_dir):
     """
 
     assert download_contract_bars(ib, "TRADES", _row(ib, "MESU6"), date(2026, 10, 1), TODAY) is None
-    assert download_records("TRADES") == []
+    assert downloads("TRADES") == []
 
 def test_download_contfut_bars(ib):
     """
@@ -179,8 +179,9 @@ def test_download_contfut_bars_unknown_product(ib):
 
 def test_last_download_matches_identity(ib, download_clock):
     """
-    last_download gives the latest download date of the matching contract
-    or product, None if it was never downloaded; filter values compare as text.
+    last_download gives the date in the file name of the latest download of
+    the matching contract or product, not the UTC date it was downloaded at,
+    None if it was never downloaded; filter values compare as text.
     """
 
     download_contfut_bars(ib, "MES", "CME", date(2026, 12, 1), date(2026, 12, 9))
@@ -189,9 +190,27 @@ def test_last_download_matches_identity(ib, download_clock):
     download_contract_bars(ib, "TRADES", _row(ib, "MESZ6"), date(2026, 12, 1), TODAY)
     assert last_download("CONTFUT", symbol="MES", exchange="CME") == date(2026, 12, 14)
     assert last_download("CONTFUT", symbol="MGC", exchange="COMEX") is None
-    assert last_download("TRADES", conId=1002) == date(2026, 12, 14)
-    assert [r["path"].name for r in download_records("CONTFUT")] == [
+    assert last_download("TRADES", conId=1002) == TODAY
+    assert [r["path"].name for r in downloads("CONTFUT")] == [
         "20261209_date=20261201-_exchange=CME_symbol=MES.csv", "20261214_date=20261201-_exchange=CME_symbol=MES.csv"]
+
+def test_downloads_read_filters_from_file_names(data_dir):
+    """
+    downloads reads every filter from the file name, values with dots and
+    dashes included, and leaves out a CSV without its DownloadRecord.
+    """
+
+    folder = data_dir / "providers" / "ibkr" / "bronze" / "CONTFUT"
+    folder.mkdir(parents=True)
+    for name in ("20261211_date=20261201-_exchange=OSE.JPN_symbol=N225M.json",
+                 "20261211_date=20261201-_exchange=OSE.JPN_symbol=N225M.csv",
+                 "20261212_date=20261201-_exchange=CME_symbol=MES.csv"):
+        (folder / name).write_text("")
+    found = downloads("CONTFUT")
+    assert [d["filters"] for d in found] == [{"date": "20261201-", "exchange": "OSE.JPN", "symbol": "N225M"}]
+    assert found[0]["download_date"] == TODAY
+    assert last_download("CONTFUT", symbol="N225M", exchange="OSE.JPN") == TODAY
+    assert first_download("CONTFUT", symbol="N225M", exchange="OSE.JPN") == date(2026, 12, 1)
 
 def test_first_download_is_earliest_start(ib, download_clock):
     """

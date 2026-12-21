@@ -13,8 +13,8 @@ import pandas as pd
 import pytest
 
 from oxs.etl import gold
-from oxs.etl.gold import (as_of_rows, gold_lock, merge_overwrite, merge_versions, read_daily_bars, read_table,
-                          update_table)
+from oxs.etl.gold import (as_of_rows, gold_lock, merge_overwrite, merge_versions, read_daily_bars, read_instruments,
+                          read_table, update_table)
 
 # %%
 # Constants
@@ -146,8 +146,49 @@ def test_merge_versions_change_closes_old_version():
     assert merged["close"].tolist() == [1.0, 1.5, 2.0]
     assert merged["known_to"].tolist()[:2] == [T1, t2] and pd.isna(merged["known_to"].iloc[2])
 
+def test_merge_versions_several_downloads_at_once():
+    """
+    Several versions of a key in one merge give the same table as merging
+    them one by one; a value that did not change adds no version.
+    """
+
+    key, t2, t3 = ["instrument_id", "timestamp"], T1 + pd.Timedelta(days=1), T1 + pd.Timedelta(days=2)
+    downloads = [_bars([("1", "2026-01-02", c), ("2", "2026-01-02", 5.0)], t)
+                 for c, t in ((1.0, T0), (2.0, T1), (2.0, t2), (1.0, t3))]
+    one_by_one = pd.DataFrame()
+    for fresh in downloads:
+        one_by_one, _ = merge_versions(one_by_one, fresh, key)
+    at_once, added = merge_versions(pd.DataFrame(), pd.concat(downloads, ignore_index=True), key)
+    assert added == 4
+    order = [*key, "known_from"]
+    pd.testing.assert_frame_equal(at_once.sort_values(order, ignore_index=True),
+                                  one_by_one.sort_values(order, ignore_index=True))
+
+def test_merge_versions_older_download_is_ignored():
+    """
+    A download older than the stored current version changes nothing, so
+    known_to is never before known_from; its new keys are still added.
+    """
+
+    key = ["instrument_id", "timestamp"]
+    stored, _ = merge_versions(pd.DataFrame(), _bars([("1", "2026-01-02", 2.0)], T1), key)
+    merged, added = merge_versions(stored, _bars([("1", "2026-01-02", 1.0), ("2", "2026-01-02", 3.0)], T0), key)
+    assert added == 1 and merged["close"].tolist() == [2.0, 3.0] and merged["known_to"].isna().all()
+
 # %%
 # Overwriting Merge
+
+def test_merge_overwrite_deletes_rows_whose_key_changed():
+    """
+    With complete_per, a row whose key changed is replaced; rows of an
+    instrument not in the new rows stay.
+    """
+
+    stored = pd.DataFrame({"valid_from": [1, 5], "instrument_id": ["1", "2"], "known_from": [T0, T0]})
+    fresh = pd.DataFrame({"valid_from": [2], "instrument_id": ["1"], "known_from": [T1]})
+    merged, changed = merge_overwrite(stored, fresh, ["valid_from"], "instrument_id")
+    assert changed == 2
+    assert sorted(zip(merged["instrument_id"], merged["valid_from"])) == [("1", 2), ("2", 5)]
 
 def test_merge_overwrite_replaces_changed_and_appends_new():
     """
@@ -205,8 +246,8 @@ def test_update_table_partitions_daily_bars_by_year(data_dir):
 
 def test_update_table_unchanged_rows_leave_files_alone(data_dir):
     """
-    Writing the same rows again adds nothing and does not rewrite the file
-    or its CleanRecord sources.
+    Writing the same rows again adds nothing and does not rewrite the file;
+    its CleanRecord still lists the new bronze file, as loaded.
     """
 
     first = data_dir / "providers" / "a.csv"
@@ -216,7 +257,7 @@ def test_update_table_unchanged_rows_leave_files_alone(data_dir):
     before = path.stat().st_mtime_ns
     assert update_table("daily_bar", fresh.assign(known_from=T1), [data_dir / "providers" / "b.csv"]) == 0
     assert path.stat().st_mtime_ns == before
-    assert json.loads(path.with_suffix(".json").read_text())["sources"] == ["providers/a.csv"]
+    assert json.loads(path.with_suffix(".json").read_text())["sources"] == ["providers/a.csv", "providers/b.csv"]
 
 def test_update_table_sources_accumulate(data_dir):
     """
@@ -239,6 +280,18 @@ def test_update_table_unpartitioned_overwrites(data_dir):
     rows, files = read_table("instrument")
     assert [f.name for f in files] == ["instrument.parquet"]
     assert rows["multiplier"].tolist() == [50.0] and "known_to" not in rows
+
+def test_read_instruments_lists_its_file(data_dir):
+    """
+    read_instruments returns the table and its file as gold_inputs; nothing
+    is listed without gold.
+    """
+
+    assert read_instruments()[1] == []
+    update_table("instrument", pd.DataFrame([{"instrument_id": "1", "multiplier": 5.0}]), [])
+    rows, inputs = read_instruments()
+    assert rows["multiplier"].tolist() == [5.0]
+    assert inputs == [{"key": "gold/instrument/instrument.parquet", "version_id": None}]
 
 def test_read_table_years_and_empty(data_dir):
     """

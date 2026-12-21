@@ -10,7 +10,7 @@ import pandas as pd
 import pytest
 import yaml
 
-from oxs.etl import gold
+from oxs.etl import feature, gold
 from oxs.etl.feature import collect_feature_sets, read_features, update_features
 from tests.schema_check import schema_errors
 
@@ -97,6 +97,40 @@ def test_rerun_writes_only_what_the_gold_changed(data_dir):
     assert update_features(root) == {"basic/v1": 1}
     rows, _, _ = read_features(SETTINGS, bars(["A"]), KNOWN)
     assert rows["ret_1"].iloc[-1] == pytest.approx(0.1)
+
+def test_unchanged_gold_is_not_read(data_dir, monkeypatch):
+    """
+    With the gold as the newest record saw it, no gold file is read.
+    """
+
+    root = strategies(data_dir, a=SETTINGS)
+    save_bars({"A": [100.0, 110.0, 99.0]})
+    update_features(root)
+    monkeypatch.setattr(feature, "read_table", lambda *args: pytest.fail("gold read"))
+    assert update_features(root) == {"basic/v1": 0}
+
+def test_incremental_update_equals_a_rebuild(data_dir):
+    """
+    A revision in the last year recomputes from that year only, from the
+    bars before it, and gives what a full recompute gives; a record without
+    source_etags is recomputed in full once.
+    """
+
+    root = strategies(data_dir, a=SETTINGS)
+    save_bars({"A": [100.0, 110.0, 99.0]})
+    update_features(root)
+    old = (data_dir / "feature/basic/v1/year=2025/feature.parquet").stat().st_mtime_ns
+    save_bars({"A": [100.0, 110.0, 121.0]}, KNOWN + pd.Timedelta(days=1))
+    assert update_features(root) == {"basic/v1": 1}
+    assert (data_dir / "feature/basic/v1/year=2025/feature.parquet").stat().st_mtime_ns == old
+    incremental = read_features(SETTINGS, bars(["A"]), KNOWN)[0]
+    assert update_features(root, rebuild=True) == {"basic/v1": 0}
+    pd.testing.assert_frame_equal(read_features(SETTINGS, bars(["A"]), KNOWN)[0], incremental)
+    path = data_dir / "feature/basic/v1/year=2026/feature.json"
+    record = json.loads(path.read_text())
+    path.write_text(json.dumps({k: v for k, v in record.items() if k != "source_etags"}))
+    assert update_features(root) == {"basic/v1": 0}
+    assert json.loads(path.read_text())["source_etags"] == record["source_etags"]
 
 def test_no_features_writes_nothing(data_dir):
     """

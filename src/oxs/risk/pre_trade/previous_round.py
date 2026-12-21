@@ -8,14 +8,7 @@ risk_previous_round_check   ⑱: no open order left after the cancel (the unfill
 
 # %%
 # Imports
-from oxs.live.brokers.base import is_strategy_order, order_round
-
-# %%
-# Constants
-
-# Order statuses that can still fill (as in OrderRecord.status)
-OPEN_STATUSES = ("pending_new", "accepted", "new", "partially_filled", "pending_cancel",
-                 "accepted_for_bidding", "pending_replace", "held")
+from oxs.live.brokers.base import CALENDAR, NY, OPEN_STATUSES, is_strategy_order, order_round, round_sort_key
 
 # %%
 # Previous Round
@@ -54,7 +47,7 @@ def _round(client_order_id, strategy):
     return key
 
 # Reconcile the previous round
-def risk_previous_round(broker, strategy, before, since, cancel):
+def risk_previous_round(broker, strategy, before, since, cancel, calendar=CALENDAR, timezone=NY.key):
     """
     Get the latest status of the strategy's orders from rounds before this
     one (⑯.1), earlier slots of the same session included, cancel the ones
@@ -74,6 +67,11 @@ def risk_previous_round(broker, strategy, before, since, cancel):
         Only orders submitted after this time.
     cancel : bool
         True to send the cancels; False only reports the open orders (dry run).
+    calendar : str
+        exchange_calendars name of the strategy; with `timezone` it tells an
+        evening slot, which comes before the session's daytime slots.
+    timezone : str
+        Time zone of the slots.
 
     Returns
     -------
@@ -122,10 +120,14 @@ def risk_previous_round(broker, strategy, before, since, cancel):
     prefix = f"{strategy}-"
     before = before if isinstance(before, str) else before.isoformat()
 
+    # Rounds in time order
+    def when(round_key):
+        return round_sort_key(round_key, calendar, timezone)
+
     # Earlier orders of this strategy and their latest status
     def earlier():
         return [o for o in broker.orders_with_prefix(prefix, since)
-                if (r := _round(o.client_order_id, strategy)) is not None and r < before]
+                if (r := _round(o.client_order_id, strategy)) is not None and when(r) < when(before)]
 
     orders = earlier()
 
@@ -139,7 +141,7 @@ def risk_previous_round(broker, strategy, before, since, cancel):
 
     # Unfilled part of the latest earlier round
     rounds = [_round(o.client_order_id, strategy) for o in orders]
-    last = max(rounds) if rounds else None
+    last = max(rounds, key=when) if rounds else None
     in_round = [o for o, r in zip(orders, rounds) if r == last]
     ordered = sum(o.qty for o in in_round)
     unfilled = sum(max(o.qty - o.filled_qty, 0.0) for o in in_round)

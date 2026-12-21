@@ -12,7 +12,9 @@ Commands:
                  PDF in records/; a paper account is also compared with the
                  returns saved by the last `python -m oxs.simulation backtest` run.
                  Also writes strategy-pnl.csv and, for the sessions the daily
-                 simulation has saved, performance-attribution.csv
+                 simulation has saved, performance-attribution.csv; keeps the
+                 closing prices in ibkr-closes.csv, so IBKR is asked only for
+                 recent sessions
     halt         cancel all open orders; with flatten=True also close every
                  position (the CLI's `flatten` command)
 
@@ -94,7 +96,9 @@ rebalance runs these steps in order; a failure in step 4 or 5 blocks the run
         Check that config.yaml `paper.enabled` is true, the market is open,
         and, for moc orders, there are more than `moc_cutoff_minutes` before
         the close. Skip orders already sent for this slot (same
-        client_order_id), so running twice never trades twice. Send the rest
+        client_order_id, or an order on the same contract still open), so
+        running twice never trades twice; an order the broker rejected or
+        cancelled unfilled is sent again. Send the rest
         as paper.order_type orders; retry a temporary error up to
         paper.submit_retries times, after checking the order did not arrive.
         Write records/{exec_session}T{HHMM}-rebalance.json. The after-close
@@ -114,7 +118,7 @@ from zoneinfo import ZoneInfo
 
 import pandas as pd
 
-from oxs import risk, storage
+from oxs import risk
 from oxs.execution import (execution_contract_info, execution_estimate_costs, execution_limit_prices,
                            execution_pick_slot, execution_plan_orders, execution_rebalance_label, execution_rebalance_sessions,
                            execution_remove_invalid_assets, execution_schedule, execution_session_slots,
@@ -126,6 +130,7 @@ from oxs.live.brokers.base import is_strategy_order, order_id_parts, session_clo
 from oxs.live.loader import load_strategy
 from oxs.live.simulation_results import read_simulation
 from oxs.risk.post_trade.performance_metrics import BARS_PER_YEAR
+from oxs.runtime import storage
 
 # %%
 # Constants
@@ -136,12 +141,19 @@ NY = ZoneInfo("America/New_York")
 # Days of orders the previous-round reconciliation reads; covers a monthly rebalance
 PREVIOUS_ROUND_DAYS = 40
 
-# Gold table of the dated contracts (step ⑪.2)
-INSTRUMENT_TABLE = "instrument"
+# Run record statuses of a run that sent orders
+SENT_STATUSES = ("submitted", "partial")
 
 # Files performance writes to records/, recomputed on every run
 STRATEGY_PNL = "strategy-pnl.csv"
 ATTRIBUTION = "performance-attribution.csv"
+
+# Closing prices performance keeps in records/, extended on every run
+CLOSES = "ibkr-closes.csv"
+
+# Days before a contract's last kept close that are asked again, in case
+# IBKR revised a bar after it was kept
+CLOSE_OVERLAP_DAYS = 5
 
 # %%
 # Helpers
@@ -204,8 +216,9 @@ def _write_record(strategy, record):
     """
     Write the run record to records/{exec_session}T{HHMM}-rebalance.json. A
     dry run and a --submit run of the same slot use the same name; `mode`
-    inside tells them apart. A dry run never overwrites a submitted record of
-    the same slot, since performance finds the first live trade from it.
+    inside tells them apart. Only a run that sent orders overwrites the
+    record of one that did: a later dry run or blocked --submit run of the
+    same slot leaves it, since performance finds the first live trade from it.
 
     Parameters
     ----------
@@ -240,13 +253,19 @@ def _write_record(strategy, record):
     >>> _write_record(demo, {**record, "mode": "dry_run", "status": "dry_run"}) is None
     record not written: strategy/demo/records/2026-12-14T1445-rebalance.json is a submitted run
     True
+
+    So does a blocked --submit run:
+
+    >>> _write_record(demo, {**record, "status": "blocked"}) is None
+    record not written: strategy/demo/records/2026-12-14T1445-rebalance.json is a submitted run
+    True
     """
 
     folder = strategy.folder / "records"
     path = folder / f"{_round_key(record)}-rebalance.json"
     shown = path.relative_to(strategy.folder.parents[1])
-    if record["mode"] != "submit" and path.exists():
-        if json.loads(path.read_text()).get("status") in ("submitted", "partial"):
+    if record["status"] not in SENT_STATUSES and path.exists():
+        if json.loads(path.read_text()).get("status") in SENT_STATUSES:
             print(f"record not written: {shown} is a submitted run")
             return None
     storage.save(path, json.dumps(record, indent=2, default=str), "oxs.live.runner")
@@ -545,13 +564,13 @@ def _instruments():
     -------
     instruments : pd.DataFrame
         Columns as oxs.etl.provider.ibkr.instruments.INSTRUMENT_COLUMNS.
+    gold_inputs : list of dict
+        Gold files read: key, version_id.
     """
 
-    from oxs.etl.gold import read_table
+    from oxs.etl.gold import read_instruments
 
-    instruments, _ = read_table(INSTRUMENT_TABLE)
-
-    return instruments
+    return read_instruments()
 
 # Contracts of a position snapshot
 def _snapshot_multipliers(strategy, instruments, positions, session):
@@ -565,7 +584,7 @@ def _snapshot_multipliers(strategy, instruments, positions, session):
     strategy : Strategy
         The loaded strategy: universe, calendar and paper.roll_days.
     instruments : pd.DataFrame
-        Output of _instruments.
+        Gold instrument table, from _instruments.
     positions : dict of str to int
         Contracts held per instrument_id.
     session : date
@@ -632,6 +651,7 @@ def _account_snapshot(strategy, broker, weights, exec_session):
         failures : list of str, members without a contract to trade
         notes : list of str, contracts held that gold does not know and
             members without a target or a contract to trade
+        gold_inputs : list of dict, gold files read for the contracts
 
     Examples
     --------
@@ -649,7 +669,7 @@ def _account_snapshot(strategy, broker, weights, exec_session):
     'MESH7'
     """
 
-    instruments = _instruments()
+    instruments, gold_inputs = _instruments()
     contracts, failures = execution_trade_contracts(list(weights.index), instruments, exec_session,
                                                     strategy.calendar, strategy.paper["roll_days"])
     account = broker.account()
@@ -665,7 +685,7 @@ def _account_snapshot(strategy, broker, weights, exec_session):
     snapshot = {"account": account, "positions": positions, "contracts": contracts, "held": held,
                 "assets": {m: assets[c["instrument_id"]] for m, c in contracts.items()},
                 "prices": broker.latest_prices(sorted({*ids, *multipliers})), "failures": failures, "notes": notes,
-                "taken_at": taken_at, "multipliers": multipliers}
+                "taken_at": taken_at, "multipliers": multipliers, "gold_inputs": gold_inputs}
 
     return snapshot
 
@@ -830,6 +850,74 @@ def _plan(strategy, snapshot, weights, round_key):
 # %%
 # Performance Steps
 
+# ㉖.2 Closing prices of the traded contracts, kept between runs
+def _live_closes(strategy, broker, orders, begin, last):
+    """
+    Closing prices of every contract the strategy traded, from
+    records/ibkr-closes.csv plus what IBKR has after it. A contract is asked
+    from CLOSE_OVERLAP_DAYS before its last kept close, from its first order
+    session if none is kept, and not at all once it is flat and its last
+    order session has a kept close. The file is rewritten when it changed.
+
+    Parameters
+    ----------
+    strategy : Strategy
+        The loaded strategy.
+    broker : Broker
+        The strategy's broker.
+    orders : list of OrderRecord
+        All of the strategy's orders since its first trade.
+    begin, last : date
+        First and last session wanted.
+
+    Returns
+    -------
+    closes : pd.DataFrame
+        Closing prices from `begin` to `last`. Index = session, Columns =
+        instrument_id.
+    """
+
+    path = strategy.folder / "records" / CLOSES
+    kept = pd.DataFrame()
+    if path.exists():
+        rows = pd.read_csv(path, dtype={"instrument_id": str}, parse_dates=["session"])
+        kept = rows.pivot(index="session", columns="instrument_id", values="close")
+
+    # Contracts still held or traded after their last kept close are asked again
+    held, traded = {}, {}
+    for o in orders:
+        if not o.instrument_id:
+            continue
+        session = parse_date(order_id_parts(o.client_order_id)[0])
+        traded[o.instrument_id] = max(traded.get(o.instrument_id, session), session)
+        qty = float(o.filled_qty or 0)
+        held[o.instrument_id] = held.get(o.instrument_id, 0.0) + (qty if str(o.side).lower() == "buy" else -qty)
+    asks = {}
+    for i in sorted(traded):
+        known = kept[i].dropna().index if i in kept else pd.DatetimeIndex([])
+        if not len(known):
+            first = min(parse_date(order_id_parts(o.client_order_id)[0]) for o in orders if o.instrument_id == i)
+            asks.setdefault(max(begin, first), []).append(i)
+        elif abs(held[i]) > 1e-9 or traded[i] > known[-1].date():
+            asks.setdefault(max(begin, known[-1].date() - timedelta(days=CLOSE_OVERLAP_DAYS)), []).append(i)
+
+    # New closes replace the kept ones of the same session
+    fresh = [broker.daily_closes(ids, start, last) for start, ids in sorted(asks.items())]
+    closes = kept
+    for f in fresh:
+        closes = f.combine_first(closes) if len(closes) else f
+    if len(closes):
+        closes = closes.sort_index()
+        closes.index.name, closes.columns.name = "session", "instrument_id"
+        body = (closes.stack().dropna().rename("close").reset_index().sort_values(["session", "instrument_id"])
+                .to_csv(index=False, date_format="%Y-%m-%d"))
+        if not path.exists() or path.read_text() != body:
+            storage.save(path, body, "oxs.live.runner")
+        closes = closes[(closes.index >= pd.Timestamp(begin)) & (closes.index <= pd.Timestamp(last))]
+    closes.index.name, closes.columns.name = "day", "instrument_id"
+
+    return closes
+
 # ㉖.3-㉖.4 Live minus simulated return, by cause
 def _attribution(strategy, orders, closes, pnl):
     """
@@ -865,10 +953,11 @@ def _attribution(strategy, orders, closes, pnl):
     snapshots = (pd.read_csv(path, dtype={"instrument_id": str, "session": str, "slot": str}) if path.exists()
                  else pd.DataFrame(columns=["session", "slot", "instrument_id", "price"]))
     chosen = strategy.config.get("attribution") or {}
-    contracts = execution_contract_info(_instruments(), sorted({o.instrument_id for o in orders if o.instrument_id}))
+    contracts = execution_contract_info(_instruments()[0], sorted({o.instrument_id for o in orders if o.instrument_id}))
     table, gaps = risk.risk_attribution(orders, closes, pnl, sim_pnl, sim_positions, snapshots,
                                         {i: c["product"] for i, c in contracts.items()},
-                                        float(strategy.paper["capital"]), **chosen)
+                                        float(strategy.paper["capital"]), calendar=strategy.calendar,
+                                       timezone=strategy.timezone, **chosen)
     if len(table) and table["within_threshold"].iloc[-1] is False:
         gaps.append(f"live minus simulated over the last {chosen['rolling_sessions']} sessions is "
                     f"{table['rolling_diff'].iloc[-1]:.2%}, beyond the threshold of {chosen['threshold']:.2%}")
@@ -977,7 +1066,8 @@ def rebalance(name, submit=False, asof=None, force=False):
     record["targets"] = {k: round(float(v), 6) for k, v in weights.items()}
     since = clock.timestamp - timedelta(days=PREVIOUS_ROUND_DAYS)
     previous = risk.risk_previous_round(broker, name, round_key, since,
-                                        cancel=submit and bool(s.paper["enabled"]))
+                                        cancel=submit and bool(s.paper["enabled"]),
+                                        calendar=s.calendar, timezone=s.timezone)
     record["previous_round"] = previous
     if previous["cancelled"]:
         print("cancelled previous-round orders: " + ", ".join(previous["cancelled"]))
@@ -986,6 +1076,7 @@ def rebalance(name, submit=False, asof=None, force=False):
                                + ", ".join(previous["open"]))
     if not failures:
         snapshot = _account_snapshot(s, broker, weights, exec_session)
+        record["gold_inputs"] = record.get("gold_inputs", []) + snapshot["gold_inputs"]
         # ⑰ Position snapshot before the orders; a dry run writes none
         if submit:
             left_out = broker.record_positions(snapshot["taken_at"], exec_session, slot, snapshot["positions"],
@@ -1143,7 +1234,7 @@ def _submitted_sessions(strategy):
 
     records = [json.loads(p.read_text()) for p in (strategy.folder / "records").glob("*-rebalance.json")]
 
-    return [parse_date(r["exec_session"]) for r in records if r.get("status") in ("submitted", "partial")]
+    return [parse_date(r["exec_session"]) for r in records if r.get("status") in SENT_STATUSES]
 
 # First live trade
 def _first_exec(strategy):
@@ -1211,7 +1302,7 @@ def _record_close_positions(strategy, broker, now):
 
     positions = broker.positions()
     taken_at = datetime.now(timezone.utc)
-    multipliers, missing = _snapshot_multipliers(strategy, _instruments(), positions, today)
+    multipliers, missing = _snapshot_multipliers(strategy, _instruments()[0], positions, today)
 
     # A few days of bars: a one-day request can return the next session's bar only
     closes = broker.daily_closes(sorted({*multipliers, *positions}), today - timedelta(days=5), today)
@@ -1270,7 +1361,7 @@ def performance(name, start=None):
     # open; while the market is open, today's orders are left alone
     after = now.date() if clock.is_open else now.date() + timedelta(days=1)
     previous = risk.risk_previous_round(broker, name, after, clock.timestamp - timedelta(days=PREVIOUS_ROUND_DAYS),
-                                        cancel=bool(s.paper["enabled"]))
+                                        cancel=bool(s.paper["enabled"]), calendar=s.calendar, timezone=s.timezone)
     if previous["cancelled"]:
         print(f"{name}: cancelled previous-round orders: " + ", ".join(previous["cancelled"]))
 
@@ -1290,7 +1381,7 @@ def performance(name, start=None):
     last = now.date() if session_closed(now, s.calendar) else max(d for d in sessions if d < now.date())
 
     # Live daily returns = the strategy's own P&L in USD, after commissions / paper.capital
-    closes = broker.daily_closes(sorted({o.instrument_id for o in orders if o.instrument_id}), begin, last)
+    closes = _live_closes(s, broker, orders, begin, last)
     fills = [f for f in broker.fills_with_prefix(f"{name}-") if is_strategy_order(f["client_order_id"], name)]
     pnl = risk.risk_strategy_pnl(orders, fills, closes, [d for d in sessions if begin <= d <= last])
     attribution, attribution_gaps = None, []

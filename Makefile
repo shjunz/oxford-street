@@ -6,9 +6,10 @@ BIN    := $(VENV)/bin
 
 # C4 diagrams: Structurizr DSL -> PlantUML -> SVG. Tools are plain Java jars (no brew needed);
 # `make diagram-tools` downloads pinned versions once into TOOLS.
-ARCH  := docs/C4_Architecture
-DATA  := docs/D4_architecture
-TEST  := docs/T2_architecture
+ARCH  := docs/C4_System_architecture
+DATA  := docs/D4_Data_architecture
+TEST  := docs/T2_Test_architecture
+NET   := docs/N5_Networking_architecture
 PUML  := build/diagrams
 TOOLS ?= $(HOME)/.local/share/oxs-diagram-tools
 JAVA  ?= $(firstword $(wildcard /opt/homebrew/opt/openjdk/bin/java) java)
@@ -20,7 +21,7 @@ LAYOUT := $(if $(DOT),-graphvizdot $(DOT),-Playout=smetana)
 PY    := uv run --no-project python
 STRUCTURIZR_VERSION := 2025.11.09
 PLANTUML_VERSION    := 1.2025.10
-.PHONY: help install lock upgrade env clean clean-bronze diagram-tools diagrams diagrams-preview data-diagrams test-diagrams
+.PHONY: help install lock upgrade env clean clean-bronze diagram-tools diagrams diagrams-preview data-diagrams test-diagrams network-diagrams
 
 help:  ## List available commands
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-13s %s\n", $$1, $$2}'
@@ -49,7 +50,7 @@ diagram-tools:  ## Download Structurizr CLI and PlantUML (pinned versions) into 
 	unzip -qo $(TOOLS)/structurizr-cli.zip -d $(TOOLS)/structurizr-cli
 	curl -fsSL -o $(TOOLS)/plantuml.jar https://github.com/plantuml/plantuml/releases/download/v$(PLANTUML_VERSION)/plantuml-$(PLANTUML_VERSION).jar
 
-diagrams:  ## Render docs/C4_Architecture/workspace.dsl to the SVGs in docs/C4_Architecture/
+diagrams:  ## Render docs/C4_System_architecture/workspace.dsl to the SVGs in docs/C4_System_architecture/
 	# The D diagrams and documents must use the C4 step numbers with the same meaning
 	$(PY) $(ARCH)/render/steps.py .
 	mkdir -p $(PUML)
@@ -62,7 +63,7 @@ diagrams:  ## Render docs/C4_Architecture/workspace.dsl to the SVGs in docs/C4_A
 	$(PY) $(ARCH)/render/code-diagrams.py . $(PUML)
 	$(JAVA) -Djava.awt.headless=true -jar $(TOOLS)/plantuml.jar -tsvg -charset UTF-8 $(LAYOUT) \
 		$$(ls $(PUML)/structurizr-*.puml | grep -v -- '-key.puml') $(PUML)/code-*.puml
-	# C1 / C2 go in docs/C4_Architecture/; each container's C3 and C4 go together in its own folder
+	# C1 / C2 go in docs/C4_System_architecture/; each container's C3 and C4 go together in its own folder
 	# (C3-etl, C4-etl -> etl/; C3-live-rebalance -> live/)
 	for f in $(PUML)/structurizr-*.svg $(PUML)/code-*.svg; do \
 		n=$$(basename $$f .svg); case $$n in *-key) continue;; esac; \
@@ -80,15 +81,20 @@ diagrams-preview: diagrams  ## Also render PNGs into build/diagrams/ for reviewi
 	$(JAVA) -Djava.awt.headless=true -jar $(TOOLS)/plantuml.jar -tpng -charset UTF-8 $(LAYOUT) \
 		$$(ls $(PUML)/structurizr-*.puml | grep -v -- '-key.puml') $(PUML)/code-*.puml
 
-data-diagrams:  ## Render the PlantUML data diagrams in docs/D4_architecture/D*/ (D1-D4) to SVG
+data-diagrams:  ## Render the PlantUML data diagrams in docs/D4_Data_architecture/D*/ (D1-D4) to SVG
 	$(PY) $(ARCH)/render/steps.py .
 	$(JAVA) -Djava.awt.headless=true -jar $(TOOLS)/plantuml.jar -tsvg -charset UTF-8 $(LAYOUT) \
 		$(wildcard $(DATA)/D*/*.puml)
 
-test-diagrams:  ## Count the tests and render the test diagrams in docs/T2_architecture/T*/ (T1, T2) to SVG
+test-diagrams:  ## Count the tests and render the test diagrams in docs/T2_Test_architecture/T*/ (T1, T2) to SVG
 	uv run --no-sync python $(TEST)/render/test-diagrams.py .
 	$(JAVA) -Djava.awt.headless=true -jar $(TOOLS)/plantuml.jar -tsvg -charset UTF-8 $(LAYOUT) \
 		$(TEST)/T1_coverage/*.puml $(TEST)/T2_traceability/*.puml
+
+network-diagrams:  ## Render the PlantUML network diagrams in docs/N5_Networking_architecture/ (N1-N5) to SVG
+	$(PY) $(ARCH)/render/steps.py .
+	$(JAVA) -Djava.awt.headless=true -jar $(TOOLS)/plantuml.jar -tsvg -charset UTF-8 $(LAYOUT) \
+		$(wildcard $(NET)/N*.puml)
 
 clean-bronze:  ## Delete all downloaded data in data/bronze
 	@read -p "Delete everything in data/bronze? [y/N] " ans && [ "$$ans" = y ]

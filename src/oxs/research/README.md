@@ -4,11 +4,11 @@
 
 ## C3 组件
 
-![C3 策略研究](../../../docs/C4_Architecture/research/C3-research.svg)
+![C3 策略研究](../../../docs/C4_System_architecture/research/C3-research.svg)
 
 ## C4 代码
 
-![C4 策略研究](../../../docs/C4_Architecture/research/C4-research.svg)
+![C4 策略研究](../../../docs/C4_System_architecture/research/C4-research.svg)
 
 ## 运行
 
