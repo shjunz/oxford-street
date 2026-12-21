@@ -4,11 +4,11 @@
 
 ## C3 组件
 
-![C3 订单生成与提交](../../../docs/C4_Architecture/execution/C3-execution.svg)
+![C3 订单生成与提交](../../../docs/C4_System_architecture/execution/C3-execution.svg)
 
 ## C4 代码
 
-![C4 订单生成与提交](../../../docs/C4_Architecture/execution/C4-execution.svg)
+![C4 订单生成与提交](../../../docs/C4_System_architecture/execution/C4-execution.svg)
 
 ## 运行
 

@@ -12,7 +12,9 @@ Commands:
                  PDF in records/; a paper account is also compared with the
                  returns saved by the last `python -m oxs.simulation backtest` run.
                  Also writes strategy-pnl.csv and, for the sessions the daily
-                 simulation has saved, performance-attribution.csv
+                 simulation has saved, performance-attribution.csv; keeps the
+                 closing prices in ibkr-closes.csv, so IBKR is asked only for
+                 recent sessions
     halt         cancel all open orders; with flatten=True also close every
                  position (the CLI's `flatten` command)
 
@@ -145,6 +147,13 @@ SENT_STATUSES = ("submitted", "partial")
 # Files performance writes to records/, recomputed on every run
 STRATEGY_PNL = "strategy-pnl.csv"
 ATTRIBUTION = "performance-attribution.csv"
+
+# Closing prices performance keeps in records/, extended on every run
+CLOSES = "ibkr-closes.csv"
+
+# Days before a contract's last kept close that are asked again, in case
+# IBKR revised a bar after it was kept
+CLOSE_OVERLAP_DAYS = 5
 
 # %%
 # Helpers
@@ -841,6 +850,74 @@ def _plan(strategy, snapshot, weights, round_key):
 # %%
 # Performance Steps
 
+# ㉖.2 Closing prices of the traded contracts, kept between runs
+def _live_closes(strategy, broker, orders, begin, last):
+    """
+    Closing prices of every contract the strategy traded, from
+    records/ibkr-closes.csv plus what IBKR has after it. A contract is asked
+    from CLOSE_OVERLAP_DAYS before its last kept close, from its first order
+    session if none is kept, and not at all once it is flat and its last
+    order session has a kept close. The file is rewritten when it changed.
+
+    Parameters
+    ----------
+    strategy : Strategy
+        The loaded strategy.
+    broker : Broker
+        The strategy's broker.
+    orders : list of OrderRecord
+        All of the strategy's orders since its first trade.
+    begin, last : date
+        First and last session wanted.
+
+    Returns
+    -------
+    closes : pd.DataFrame
+        Closing prices from `begin` to `last`. Index = session, Columns =
+        instrument_id.
+    """
+
+    path = strategy.folder / "records" / CLOSES
+    kept = pd.DataFrame()
+    if path.exists():
+        rows = pd.read_csv(path, dtype={"instrument_id": str}, parse_dates=["session"])
+        kept = rows.pivot(index="session", columns="instrument_id", values="close")
+
+    # Contracts still held or traded after their last kept close are asked again
+    held, traded = {}, {}
+    for o in orders:
+        if not o.instrument_id:
+            continue
+        session = parse_date(order_id_parts(o.client_order_id)[0])
+        traded[o.instrument_id] = max(traded.get(o.instrument_id, session), session)
+        qty = float(o.filled_qty or 0)
+        held[o.instrument_id] = held.get(o.instrument_id, 0.0) + (qty if str(o.side).lower() == "buy" else -qty)
+    asks = {}
+    for i in sorted(traded):
+        known = kept[i].dropna().index if i in kept else pd.DatetimeIndex([])
+        if not len(known):
+            first = min(parse_date(order_id_parts(o.client_order_id)[0]) for o in orders if o.instrument_id == i)
+            asks.setdefault(max(begin, first), []).append(i)
+        elif abs(held[i]) > 1e-9 or traded[i] > known[-1].date():
+            asks.setdefault(max(begin, known[-1].date() - timedelta(days=CLOSE_OVERLAP_DAYS)), []).append(i)
+
+    # New closes replace the kept ones of the same session
+    fresh = [broker.daily_closes(ids, start, last) for start, ids in sorted(asks.items())]
+    closes = kept
+    for f in fresh:
+        closes = f.combine_first(closes) if len(closes) else f
+    if len(closes):
+        closes = closes.sort_index()
+        closes.index.name, closes.columns.name = "session", "instrument_id"
+        body = (closes.stack().dropna().rename("close").reset_index().sort_values(["session", "instrument_id"])
+                .to_csv(index=False, date_format="%Y-%m-%d"))
+        if not path.exists() or path.read_text() != body:
+            storage.save(path, body, "oxs.live.runner")
+        closes = closes[(closes.index >= pd.Timestamp(begin)) & (closes.index <= pd.Timestamp(last))]
+    closes.index.name, closes.columns.name = "day", "instrument_id"
+
+    return closes
+
 # ㉖.3-㉖.4 Live minus simulated return, by cause
 def _attribution(strategy, orders, closes, pnl):
     """
@@ -1304,7 +1381,7 @@ def performance(name, start=None):
     last = now.date() if session_closed(now, s.calendar) else max(d for d in sessions if d < now.date())
 
     # Live daily returns = the strategy's own P&L in USD, after commissions / paper.capital
-    closes = broker.daily_closes(sorted({o.instrument_id for o in orders if o.instrument_id}), begin, last)
+    closes = _live_closes(s, broker, orders, begin, last)
     fills = [f for f in broker.fills_with_prefix(f"{name}-") if is_strategy_order(f["client_order_id"], name)]
     pnl = risk.risk_strategy_pnl(orders, fills, closes, [d for d in sessions if begin <= d <= last])
     attribution, attribution_gaps = None, []

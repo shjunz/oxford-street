@@ -4,11 +4,11 @@
 
 ## C3 组件
 
-![C3 Post-trade 风控](../../../../docs/C4_Architecture/risk-post-trade/C3-risk-post-trade.svg)
+![C3 Post-trade 风控](../../../../docs/C4_System_architecture/risk-post-trade/C3-risk-post-trade.svg)
 
 ## C4 代码
 
-![C4 Post-trade 风控](../../../../docs/C4_Architecture/risk-post-trade/C4-risk-post-trade.svg)
+![C4 Post-trade 风控](../../../../docs/C4_System_architecture/risk-post-trade/C4-risk-post-trade.svg)
 
 ## 运行
 

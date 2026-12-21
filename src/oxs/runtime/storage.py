@@ -562,6 +562,42 @@ def read(path):
 
     return (path.read_bytes() if path.exists() else None), None
 
+# Files read together
+def read_many(files):
+    """
+    Content of several files from the backend, as read gives each; with S3
+    the requests run in parallel.
+
+    Parameters
+    ----------
+    files : iterable of Path
+        Files.
+
+    Returns
+    -------
+    contents : list of tuple
+        (body, version_id) per file, in the order of `files`.
+
+    Raises
+    ------
+    StorageError
+        If a request failed.
+
+    Examples
+    --------
+    >>> import tempfile
+    >>> folder = Path(tempfile.mkdtemp())
+    >>> _ = (folder / "a.txt").write_bytes(b"a")
+    >>> read_many([folder / "a.txt", folder / "b.txt"])
+    [(b'a', None), (None, None)]
+    """
+
+    files = list(files)
+    if s3_store() is None or len(files) < 2:
+        return [read(f) for f in files]
+    with ThreadPoolExecutor(min(DOWNLOAD_WORKERS, len(files))) as pool:
+        return list(pool.map(read, files))
+
 # Files of a folder
 def list_files(folder, pattern):
     """
@@ -598,6 +634,51 @@ def list_files(folder, pattern):
 
     return sorted(folder.joinpath(*n) for n in names
                   if len(n) == len(wanted) and all(map(fnmatchcase, n, wanted)))
+
+# Content fingerprints of a folder's files
+def file_etags(folder, pattern):
+    """
+    ETag (quoted MD5 of the content) of each file of a folder that matches a
+    glob pattern, without downloading the files from S3.
+
+    Parameters
+    ----------
+    folder : Path
+        Folder.
+    pattern : str
+        Glob pattern without **.
+
+    Returns
+    -------
+    etags : dict of Path to str
+        ETag per local path, sorted by path.
+
+    Raises
+    ------
+    StorageError
+        If the listing failed.
+
+    Examples
+    --------
+    >>> import tempfile
+    >>> folder = Path(tempfile.mkdtemp())
+    >>> _ = (folder / "a.txt").write_bytes(b"1")
+    >>> list(file_etags(folder, "*.txt").values())
+    ['"c4ca4238a0b923820dcc509a6f75849b"']
+    """
+
+    store = s3_store()
+    if store is None:
+        return {p: content_etag(p.read_bytes()) for p in sorted(folder.glob(pattern))}
+    prefix = storage_key(folder)
+    wanted = pattern.split("/")
+    etags = {}
+    for key, etag in store.list_etags(prefix + "/").items():
+        name = key[len(prefix) + 1:].split("/")
+        if len(name) == len(wanted) and all(map(fnmatchcase, name, wanted)):
+            etags[folder.joinpath(*name)] = etag
+
+    return dict(sorted(etags.items()))
 
 # Bronze files onto the local disk
 def fetch(files):

@@ -53,5 +53,5 @@ def test_retention_rules(bucket):
     rules = {r["Id"]: r for r in bucket["Properties"]["LifecycleConfiguration"]["Rules"]}
     assert rules["abort-multipart"]["AbortIncompleteMultipartUpload"] == {"DaysAfterInitiation": 7}
     expiring = {r["Prefix"]: r["NoncurrentVersionExpiration"] for i, r in rules.items() if i != "abort-multipart"}
-    assert expiring == {"gold/": {"NoncurrentDays": 90}, "feature/": {"NoncurrentDays": 90}}
+    assert expiring == {"gold/": {"NoncurrentDays": 30}, "feature/": {"NoncurrentDays": 30}}
     assert not any("Transitions" in r or "ExpirationInDays" in r for r in rules.values())

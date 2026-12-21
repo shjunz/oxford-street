@@ -4,11 +4,11 @@
 
 ## C3 组件
 
-![C3 仿真交易](../../../docs/C4_Architecture/simulation/C3-simulation.svg)
+![C3 仿真交易](../../../docs/C4_System_architecture/simulation/C3-simulation.svg)
 
 ## C4 代码
 
-![C4 仿真交易](../../../docs/C4_Architecture/simulation/C4-simulation.svg)
+![C4 仿真交易](../../../docs/C4_System_architecture/simulation/C4-simulation.svg)
 
 ## 运行
 

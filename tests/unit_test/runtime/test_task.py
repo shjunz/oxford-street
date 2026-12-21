@@ -123,6 +123,22 @@ def test_replaced_local_records_are_kept(s3, demo):
     assert (demo / "records" / "ibkr-orders.json.bak").read_bytes() == b"{}"
     assert LEDGER + ".bak" not in s3.list_etags("strategy/")
 
+def test_unchanged_local_records_are_not_downloaded(s3, demo, monkeypatch):
+    """
+    A local record with the stored content is kept as it is, without a
+    download; a missing one is downloaded.
+    """
+
+    storage.S3Store(s3.bucket).put("strategy/demo/records/ibkr-fills.json", b"[]", "earlier")
+    storage.write_local(demo / "records" / "ibkr-orders.json", b'{"saved": 1}')
+    got = []
+    real_get = storage.S3Store.get
+    monkeypatch.setattr(storage.S3Store, "get", lambda self, key: got.append(key) or real_get(self, key))
+    assert task.run_task(lambda: 0, "cmd", strategy="demo") == 0
+    assert LEDGER not in got and "strategy/demo/records/ibkr-fills.json" in got
+    assert (demo / "records" / "ibkr-fills.json").read_bytes() == b"[]"
+    assert not (demo / "records" / "ibkr-orders.json.bak").exists()
+
 def test_second_task_does_not_run(s3, demo, capsys):
     """
     While another task holds the lock the command does not run and the lock

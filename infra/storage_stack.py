@@ -2,7 +2,7 @@
 storage_stack.py - The S3 bucket of all data and records, with its retention rules.
 """
 
-# The rules are D3.2 (docs/D4_architecture/D3_physical/D3-2-retention.svg).
+# The rules are D3.2 (docs/D4_Data_architecture/D3_physical/D3-2-retention.svg).
 # Every file stays in the Standard storage class: the files are small, and S3 does
 # not move objects under 128 KB to a cheaper class by default.
 
@@ -38,11 +38,11 @@ class StorageStack(cdk.Stack):
             # 没传完的分段上传，7 天后清理
             s3.LifecycleRule(id="abort-multipart", abort_incomplete_multipart_upload_after=days(7)),
             # Replaced gold files: rebuilt from bronze if ever needed
-            # gold 被覆盖的旧版本，90 天后删除；当前版本不动
-            s3.LifecycleRule(id="gold-old-versions", prefix="gold/", noncurrent_version_expiration=days(90)),
+            # gold 被覆盖的旧版本，30 天后删除；当前版本不动
+            s3.LifecycleRule(id="gold-old-versions", prefix="gold/", noncurrent_version_expiration=days(30)),
             # Replaced feature files: rebuilt from gold if ever needed
-            # feature 被覆盖的旧版本，90 天后删除；当前版本不动
-            s3.LifecycleRule(id="feature-old-versions", prefix="feature/", noncurrent_version_expiration=days(90)),
+            # feature 被覆盖的旧版本，30 天后删除；当前版本不动
+            s3.LifecycleRule(id="feature-old-versions", prefix="feature/", noncurrent_version_expiration=days(30)),
         ]
 
         # SSE-S3 rather than KMS: oxs.runtime.storage relies on an object's ETag being its MD5

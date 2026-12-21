@@ -17,6 +17,7 @@ pytest.importorskip("ib_async")
 
 from oxs.etl.gold import read_daily_bars, read_table
 from oxs.etl.provider.ibkr import pipeline
+from oxs.runtime import storage
 from tests.fakes import SMALL, TODAY, FakeIB
 from tests.schema_check import schema_errors
 
@@ -198,6 +199,104 @@ def test_revised_prices_are_versioned(data_dir, download_clock):
     as_of = pd.Timestamp("2026-12-12", tz="UTC")
     pd.testing.assert_series_equal(_closes("CONTFUT:MES:CME", as_of), before)
     pd.testing.assert_series_equal(_closes("CONTFUT:MGC:COMEX", as_of), _closes("CONTFUT:MGC:COMEX"))
+
+def test_catch_up_loads_what_a_stopped_update_left_in_bronze(data_dir, download_clock):
+    """
+    An incremental update with catch-up also loads the bronze files of an
+    earlier update that stopped before its gold write, so the gold equals a
+    full rebuild.
+    """
+
+    ib = FakeIB(SMALL)
+    download_clock(FIRST)
+    pipeline.download(ib, SMALL, START, today=TODAY)
+    ib.scale[("MES", "CME")] = 1.01
+    download_clock(SECOND)
+    paths = pipeline.download(ib, SMALL, START, today=date(2026, 12, 14))
+    pipeline.build_gold(paths, catch_up=True)
+    key = ["instrument_id", "timestamp", "known_from"]
+    caught = read_table("daily_bar")[0].sort_values(key, ignore_index=True)
+    shutil.rmtree(data_dir / "gold")
+    pipeline.build_gold()
+    pd.testing.assert_frame_equal(read_table("daily_bar")[0].sort_values(key, ignore_index=True), caught)
+
+def test_incremental_instruments_equal_a_full_rebuild(data_dir, download_clock, monkeypatch):
+    """
+    Instruments loaded one download at a time equal those rebuilt from every
+    download, first sightings included, and a later update reads only the
+    new contract details.
+    """
+
+    ib = FakeIB(SMALL)
+    _update(ib, TODAY, FIRST, download_clock)
+    read = []
+    reader = pipeline.read_bronze
+    monkeypatch.setattr(pipeline, "read_bronze", lambda path: read.append(path) or reader(path))
+    download_clock(SECOND)
+    paths = pipeline.download(ib, SMALL, START, today=date(2026, 12, 14))
+    pipeline.build_gold(paths)
+    details = [p for p in read if p.parent.name == "CONTRACT_DETAILS"]
+    assert details and all(p.name.startswith("20261214") for p in details)
+    tables = {t: read_table(t)[0] for t in ("instrument", "instrument_identifier")}
+    shutil.rmtree(data_dir / "gold")
+    pipeline.build_gold()
+    for table, incremental in tables.items():
+        rebuilt = read_table(table)[0]
+        columns = list(rebuilt.columns)
+        pd.testing.assert_frame_equal(incremental[columns].sort_values(columns[:3], ignore_index=True),
+                                      rebuilt.sort_values(columns[:3], ignore_index=True))
+
+def test_unchanged_contract_details_are_read_once(data_dir, download_clock, monkeypatch):
+    """
+    Contract details that change no instrument are still recorded as loaded,
+    so the next update does not read them again.
+    """
+
+    ib = FakeIB(SMALL)
+    _update(ib, TODAY, FIRST, download_clock)
+    assert _update(ib, date(2026, 12, 14), SECOND, download_clock)["instrument"] == 0
+    read = []
+    reader = pipeline.read_bronze
+    monkeypatch.setattr(pipeline, "read_bronze", lambda path: read.append(path) or reader(path))
+    _update(ib, date(2026, 12, 15), SECOND + timedelta(days=1), download_clock)
+    details = [p.name[:8] for p in read if p.parent.name == "CONTRACT_DETAILS"]
+    assert details and set(details) == {"20261215"}
+
+def test_daily_bars_are_read_once_per_update(data_dir, download_clock, monkeypatch):
+    """
+    A later update reads each stored daily_bar year once: filling the
+    missing half and merging use the same rows.
+    """
+
+    ib = FakeIB(SMALL)
+    _update(ib, TODAY, FIRST, download_clock)
+    read = []
+    read_many = storage.read_many
+
+    def counted(files):
+        files = list(files)
+        read.extend(f for f in files if f.parent.parent.name == "daily_bar" and f.suffix == ".parquet")
+        return read_many(files)
+
+    monkeypatch.setattr(storage, "read_many", counted)
+    _update(ib, date(2026, 12, 14), SECOND, download_clock)
+    assert read and len(read) == len(set(read))
+
+def test_catch_up_skips_loaded_bronze(data_dir, download_clock, monkeypatch):
+    """
+    Once the gold has loaded a bronze file, a later incremental update reads
+    only its own downloads.
+    """
+
+    ib = FakeIB(SMALL)
+    _update(ib, TODAY, FIRST, download_clock)
+    download_clock(SECOND)
+    paths = pipeline.download(ib, SMALL, START, today=date(2026, 12, 14))
+    seen = []
+    clean = pipeline.clean_bars
+    monkeypatch.setattr(pipeline, "clean_bars", lambda files, exchanges: seen.append(files) or clean(files, exchanges))
+    pipeline.build_gold(paths, catch_up=True)
+    assert seen == [[p for p in paths if p.parent.name != "CONTRACT_DETAILS"]]
 
 def test_full_rebuild_after_contfut_only_update(data_dir, download_clock):
     """

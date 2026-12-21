@@ -256,3 +256,61 @@ def test_attribution_covers_the_simulated_sessions(perform, tmp_path, capsys):
     out = capsys.readouterr().out
     assert "against the daily simulation over 2 sessions" in out
     assert "WARNING attribution 2026-12-08: MESH7: no price from before the order" in out
+
+# %%
+# Kept Closes
+
+# Broker that records each closes request
+class _ClosesBroker:
+    """
+    daily_closes answers from a fixed table and records (ids, start, end).
+    """
+
+    def __init__(self, closes):
+        self.closes, self.asked = closes, []
+
+    def daily_closes(self, instrument_ids, start, end):
+        self.asked.append((list(instrument_ids), start, end))
+        rows = self.closes.loc[(self.closes.index >= pd.Timestamp(start)) & (self.closes.index <= pd.Timestamp(end)),
+                               [i for i in instrument_ids if i in self.closes]]
+        return rows
+
+def test_closes_are_kept_and_only_recent_sessions_asked(tmp_path):
+    """
+    A contract still held is asked from CLOSE_OVERLAP_DAYS before its last
+    kept close, and a revised close replaces the kept one; a flat contract
+    whose last order has a kept close is not asked at all.
+    """
+
+    from dataclasses import replace
+
+    records = tmp_path / "records"
+    records.mkdir()
+    pd.DataFrame({"session": ["2026-12-01", "2026-12-04", "2026-12-10", "2026-12-11"],
+                  "instrument_id": ["1001", "1001", "1003", "1003"],
+                  "close": [6900.0, 6950.0, 6990.0, 7050.0]}).to_csv(records / runner.CLOSES, index=False)
+    orders = [replace(ORDER, client_order_id="demo-2026-12-01T1445-MESU6-open", instrument_id="1001"),
+              replace(ORDER, client_order_id="demo-2026-12-04T1445-MESU6-close", instrument_id="1001", side="sell"),
+              ORDER]
+    broker = _ClosesBroker(pd.DataFrame({"1003": [7055.0, 7060.0]},
+                                        index=pd.to_datetime(["2026-12-11", "2026-12-14"])))
+    strategy = SimpleNamespace(folder=tmp_path)
+    closes = runner._live_closes(strategy, broker, orders, date(2026, 12, 1), date(2026, 12, 14))
+    assert broker.asked == [(["1003"], date(2026, 12, 6), date(2026, 12, 14))]
+    assert closes.loc["2026-12-11", "1003"] == 7055.0 and closes.loc["2026-12-14", "1003"] == 7060.0
+    assert closes.loc["2026-12-04", "1001"] == 6950.0
+    saved = pd.read_csv(records / runner.CLOSES, dtype={"instrument_id": str})
+    assert len(saved) == 5 and saved["close"].tolist()[-2:] == [7055.0, 7060.0]
+
+def test_closes_without_kept_file_start_at_the_first_order(tmp_path):
+    """
+    Without kept closes each contract is asked from its first order session.
+    """
+
+    (tmp_path / "records").mkdir()
+    broker = _ClosesBroker(CLOSES)
+    strategy = SimpleNamespace(folder=tmp_path)
+    closes = runner._live_closes(strategy, broker, [ORDER], date(2026, 12, 1), date(2026, 12, 11))
+    assert broker.asked == [(["1003"], FIRST, date(2026, 12, 11))]
+    assert closes["1003"].tolist() == CLOSES["1003"].tolist()
+    assert (tmp_path / "records" / runner.CLOSES).exists()

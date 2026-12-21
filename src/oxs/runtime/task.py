@@ -21,6 +21,7 @@ import signal
 import sys
 import threading
 import traceback
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -135,15 +136,24 @@ def _download_records(store, folder):
     prefix = storage.storage_key(folder) + "/"
     etags = store.list_etags(prefix)
     store.etags.update(etags)
-    for key in sorted(k for k in etags if k.startswith(prefix + "records/")):
+
+    # A local file with the stored content is not downloaded again
+    def download(key):
+        path = folder / key[len(prefix):]
+        local = path.read_bytes() if path.exists() else None
+        if local is not None and storage.content_etag(local) == etags[key]:
+            return
         body, _ = store.get(key)
         if body is None:
             raise storage.StorageConflict(f"s3://{store.bucket}/{key} was deleted while the task started")
-        path = folder / key[len(prefix):]
-        if path.exists() and path.read_bytes() != body:
+        if local is not None and local != body:
             shutil.copy2(path, path.with_name(path.name + ".bak"))
             print(f"{key}: replaced by the S3 version, local file kept as {path.name}.bak")
         storage.write_local(path, body)
+
+    keys = sorted(k for k in etags if k.startswith(prefix + "records/"))
+    with ThreadPoolExecutor(storage.DOWNLOAD_WORKERS) as pool:
+        list(pool.map(download, keys))
 
 # ㉙ Files a task saves at its end
 def _task_files(store, strategy, provider):

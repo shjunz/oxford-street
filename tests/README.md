@@ -4,13 +4,13 @@
 
 ## T1 测试覆盖图
 
-![T1 测试覆盖图](../docs/T2_architecture/T1_coverage/T1-test-coverage-map.svg)
+![T1 测试覆盖图](../docs/T2_Test_architecture/T1_coverage/T1-test-coverage-map.svg)
 
 ## T2 测试追溯矩阵
 
-![T2 测试追溯矩阵](../docs/T2_architecture/T2_traceability/T2-test-traceability-matrix.svg)
+![T2 测试追溯矩阵](../docs/T2_Test_architecture/T2_traceability/T2-test-traceability-matrix.svg)
 
-图上的步骤编号 ①-㉚ 和 C4、D4 图相同，编号规则见 [docs/T2_architecture](../docs/T2_architecture/README.md)。
+图上的步骤编号 ①-㉚ 和 C4、D4 图相同，编号规则见 [docs/T2_Test_architecture](../docs/T2_Test_architecture/README.md)。
 
 ## 文件夹
 

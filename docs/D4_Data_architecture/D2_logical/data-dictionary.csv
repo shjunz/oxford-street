@@ -1,0 +1,262 @@
+﻿域,实体编号,实体,序号,字段,键,外键指向,类型,必填,说明,示例
+REF,REF-1,Instrument,1,instrument_id,PK,,string,是,到期月合约：IBKR conId；连续合约：CONTFUT:{symbol}:{exchange},515416632、CONTFUT:ES:CME
+REF,REF-1,Instrument,2,sec_type,,,string,是,IBKR secType：FUT = 单个到期月合约，CONTFUT = 连续合约（回测用）,FUT
+REF,REF-1,Instrument,3,symbol,,,string,是,品种代码，IBKR symbol,ES
+REF,REF-1,Instrument,4,local_symbol,,,string,是,交易所的合约代码，IBKR localSymbol,ESH5
+REF,REF-1,Instrument,5,trading_class,,,string,是,IBKR tradingClass,ES
+REF,REF-1,Instrument,6,name,,,string,是,IBKR longName,E-mini S&P 500
+REF,REF-1,Instrument,7,exchange,,,string,是,IBKR exchange,CME
+REF,REF-1,Instrument,8,currency,,,string,是,IBKR currency,USD
+REF,REF-1,Instrument,9,multiplier,,,float,是,合约乘数，IBKR multiplier,50
+REF,REF-1,Instrument,10,min_tick,,,float,是,最小价格变动，IBKR minTick,0.25
+REF,REF-1,Instrument,11,contract_month,,,string,是,合约月份 YYYYMM，IBKR contractMonth,202503
+REF,REF-1,Instrument,12,last_trade_date,,,date,是,最后交易日，IBKR lastTradeDateOrContractMonth,2025-03-21
+REF,REF-2,InstrumentIdentifier,1,id_type,PK,,string,是,代码类型，IBKR 合约信息里的字段名,local_symbol
+REF,REF-2,InstrumentIdentifier,2,id_value,PK,,string,是,,ESH5
+REF,REF-2,InstrumentIdentifier,3,valid_from,PK,,date,是,这个代码从哪天起指向这个合约,
+REF,REF-2,InstrumentIdentifier,4,valid_to,,,date,否,这个合约的最后交易日；空 = 还没定,2025-03-21
+REF,REF-2,InstrumentIdentifier,5,instrument_id,FK,Instrument,string,是,这个合约的 IBKR conId,
+REF,REF-2,InstrumentIdentifier,6,known_from,,,datetime,是,第一次在 IBKR 合约信息里看到这个代码有效期的 downloaded_at,
+MKT,MKT-1,DailyBar,1,instrument_id,"PK,FK",Instrument,string,是,IBKR conId,
+MKT,MKT-1,DailyBar,2,timestamp,PK,,timestamp UTC,是,交易日收盘时间，按合约交易所的交易日历，换成 UTC,
+MKT,MKT-1,DailyBar,3,known_from,PK,,datetime,是,第一次下载到这一行的 downloaded_at；IBKR 改了历史价格后（例如 ADJUSTED_LAST 重新复权），新版本取改动后那次下载的 downloaded_at,
+MKT,MKT-1,DailyBar,4,known_to,,,datetime,否,空 = 当前版本,
+MKT,MKT-1,DailyBar,5,provider,,,string,是,ibkr,
+MKT,MKT-1,DailyBar,6,open,,,float,否,成交价，TRADES 的开盘、最高、最低、收盘价,
+MKT,MKT-1,DailyBar,7,high,,,float,否,成交价，TRADES 的开盘、最高、最低、收盘价,
+MKT,MKT-1,DailyBar,8,low,,,float,否,成交价，TRADES 的开盘、最高、最低、收盘价,
+MKT,MKT-1,DailyBar,9,close,,,float,否,成交价，TRADES 的开盘、最高、最低、收盘价,
+MKT,MKT-1,DailyBar,10,close_raw,,,float,否,未调整收盘价，TRADES 的收盘价,
+MKT,MKT-1,DailyBar,11,close_adj,,,float,否,复权收盘价，ADJUSTED_LAST 的收盘价,
+MKT,MKT-1,DailyBar,12,volume,,,float,否,成交量，TRADES 的成交量,
+MKT,MKT-2,FeatureValue,1,feature_set,PK,,string,是,特征集名；不在文件里，从路径解析,price_basic
+MKT,MKT-2,FeatureValue,2,version,PK,,int ≥ 1,是,特征定义版本，改定义要写新版本；不在文件里，从路径解析,1
+MKT,MKT-2,FeatureValue,3,instrument_id,"PK,FK",Instrument,string,是,和 DailyBar 相同,CONTFUT:ES:CME
+MKT,MKT-2,FeatureValue,4,timestamp,PK,,timestamp UTC,是,和 DailyBar 相同,
+MKT,MKT-2,FeatureValue,5,{特征名},,,float,否,每个特征一列，列名和定义来自 config.yaml 的 features.values；历史长度不够时为空,0.0312
+STR,STR-1,Strategy,1,strategy,PK,,string,是,文件夹名 {name}；其他实体的 strategy 外键都指向这里,strategy_example
+STR,STR-1,Strategy,2,universe,,,list,是,品种池；每个成员带 valid_from / valid_to（UniverseMembership），YAML 写法：未定义,
+STR,STR-1,Strategy,3,rebalance,,,object,是,调仓时间：days（D | W | M，哪些交易日调仓）、times（当天的时间点 HH:MM 列表）或 every_minutes + start / end、timezone（默认交易所日历的时区）、window_minutes（默认 10）；每个时间点是一次调仓,"{days: M, times: [""14:45""]}"
+STR,STR-1,Strategy,4,lookback_sessions,,,int,是,每次往前取多少个交易日,300
+STR,STR-1,Strategy,5,backtest_start,,,date,否,手动回测（python -m oxs.simulation backtest）的起点；不填则取最近 lookback_sessions 个交易日,2018-01-01
+STR,STR-1,Strategy,6,split,,,object,否,is_end（date）、embargo_sessions（int）,
+STR,STR-1,Strategy,7,params,,,object,否,策略自己的参数，weights.py 读,
+STR,STR-1,Strategy,8,data.download,,,bool,否,调仓前是否先补下载品种池缺的数据（默认 true）；data.fetch 返回 DailyBar 的 open、high、low、close,true
+STR,STR-1,Strategy,9,data.today_bar,,,bool,否,调仓时是否用当天没走完的日线（默认 true）；false = 只用已收盘的日线，和回测、每日仿真选出同样的品种,false
+STR,STR-1,Strategy,10,paper,,,object,否,enabled、broker、mode、account、capital、order_type、moc_cutoff_minutes、submit_retries、submit_retry_seconds、roll_days（换月日前几个交易日换月，默认 5）、limits（含 max_margin：初始保证金上限 / capital）,
+STR,STR-1,Strategy,11,drawdown,,,object,否,回撤降仓：threshold（回撤达到多少开始降仓）、scale（权重乘以多少）、resume（回撤小于多少恢复）；不填就不启用,"{threshold: 0.10, scale: 0.5, resume: 0.05}"
+STR,STR-1,Strategy,12,costs,,,object,否,成本假设：commission_per_contract（每手单边手续费，USD）、slippage_ticks（每手滑几个最小价格变动）；不填就不算成本,"{commission_per_contract: 0.62, slippage_ticks: 1}"
+STR,STR-1,Strategy,13,attribution,,,object,否,收益归因：parts（拆哪几项，不填就五项都拆）、rolling_sessions（加总最近几个交易日）、threshold（累计差的阈值）,"{parts: [commission, rounding], rolling_sessions: 20, threshold: 0.01}"
+STR,STR-1,Strategy,14,features,,,object,否,共享特征：set（特征集名）、version（定义版本）、values（每个特征的 function、field、window）；不填就不用共享特征,"{set: price_basic, version: 1, values: {ret_21: {function: return, field: close, window: 21}}}"
+STR,STR-2,UniverseMembership,1,strategy,"PK,FK",Strategy,string,是,,
+STR,STR-2,UniverseMembership,2,instrument_id,"PK,FK",Instrument,string,是,,
+STR,STR-2,UniverseMembership,3,valid_from,PK,,date,是,加入品种池的日期,
+STR,STR-2,UniverseMembership,4,valid_to,,,date,否,空 = 还在品种池里,
+STR,STR-3,Run,1,strategy,"PK,FK",Strategy,string,是,,strategy_example
+STR,STR-3,Run,2,exec_session,PK,,date,是,下单的交易日（CME 期货：前一天 17:00 到当天 16:00 芝加哥时间）,2026-12-14
+STR,STR-3,Run,3,slot,PK,,string HH:MM,是,执行日的哪个调仓时间点（rebalance.times，rebalance.timezone 时区）,14:45
+STR,STR-3,Run,4,mode,,,dry_run | submit,是,干跑和提交共用一个文件名，靠它区分；干跑不覆盖已提交的记录,dry_run
+STR,STR-3,Run,5,backtest_report,,,string,否,旧字段：2026-12-18 以前每次 rebalance 先跑回测，这里是同一次运行的回测报告文件名；现在回测是独立命令，新记录不写,2026-12-14T1445-backtest_IS-20240701-20250630_OOS-20250731-20261211.pdf
+STR,STR-3,Run,6,signal_session,,,date,是,算信号用的交易日,2025-12-31
+STR,STR-3,Run,7,run_at,,,datetime,是,运行时间，America/New_York,2026-01-02T15:00:12-05:00
+STR,STR-3,Run,8,status,,,dry_run | blocked | submitted | partial,是,partial = 部分订单被拒,dry_run
+STR,STR-3,Run,9,failures,,,string[],是,失败原因；非空 = 不下单,[]
+STR,STR-3,Run,10,notes,,,string[],是,提示，例如缩量、跳过的小单,[]
+STR,STR-3,Run,11,targets,,,object,是,品种池成员 → 目标权重（名义金额 / capital；每个键值对 = 一条 TargetWeight）；键是连续合约 CONTFUT:{symbol}:{exchange}，下单时换成当前交易的到期月合约,"{""CONTFUT:MES:CME"": 0.3}"
+STR,STR-3,Run,12,orders,,,OrderIntent[],是,计划订单,
+STR,STR-3,Run,13,submitted,,,Submission[],是,提交结果；dry run 为空,
+STR,STR-3,Run,14,turnover,,,float,否,单边换手（手数 × 价格 × 合约乘数之和 / 2 / capital）；数据检查失败时没有,0.4766
+STR,STR-3,Run,15,margin,,,object,否,IBKR what-if 订单估算的初始保证金（不会真的下单），美元：init_before（现在的初始保证金）、init_change（每笔订单的变化之和）、equity_with_loan（含贷款净值）；账户基础货币不是美元时按 CME 微型外汇期货换算；没有订单或前面的检查失败时没有,"{""init_before"": 0.0, ""init_change"": 36277.62, ""equity_with_loan"": 1293714.88}"
+STR,STR-3,Run,16,data_as_of,,,datetime,否,读 gold 的截止时刻（⑪ 写完、⑫ 开始读的时刻），只取 known_from ≤ 它的版本,2026-01-02T20:00:05Z
+STR,STR-3,Run,17,gold_inputs,,,GoldInput[],否,读过的 gold 对象（日线、证券主表），key、version_id,
+STR,STR-3,Run,18,previous_round,,,object,否,⑯ 上一轮订单核对的结果：round（上一个调仓时间点 YYYY-MM-DDTHHMM）、orders、unfilled_ratio、cancelled、open、cancel；2026-12-18 以前的记录里，回测没通过时没有,
+STR,STR-3,Run,19,drawdown,,,object,否,到信号日为止的实盘回撤 drawdown 和全部目标权重乘的比例 scale（targets 已经乘过）；config.yaml 没填 drawdown 或回撤算不出来时没有,"{""drawdown"": 0.12, ""scale"": 0.5}"
+STR,STR-3,Run,20,cost_estimate,,,object,否,下单前估算的成本，USD：commission、slippage、cost、cost_bps、orders（每笔订单的成本）；只记录，不拦单；config.yaml 没填 costs 或没有订单时没有,
+STR,STR-3,Run,21,feature_inputs,,,object[],否,读过的共享特征文件，key、version_id；config.yaml 没填 features 时没有,
+STR,STR-3,OrderIntent,1,client_order_id,PK,,string,是,{strategy}-{exec_session}T{HHMM}-{symbol}-{reason}，同一个调仓时间点重跑不变；已有的跳过，没成交就被拒、撤销或过期的用同一个 id 重新发送,strategy_example-2026-12-14T1445-MESH7-open
+STR,STR-3,OrderIntent,2,instrument_id,FK,Instrument,string,是,下单的到期月合约的 IBKR conId,840227391
+STR,STR-3,OrderIntent,3,symbol,,,string,是,到期月合约代码，IBKR localSymbol,ESZ6
+STR,STR-3,OrderIntent,4,side,,,buy | sell,是,,buy
+STR,STR-3,OrderIntent,5,qty,,,int ≥ 1,是,合约手数,2
+STR,STR-3,OrderIntent,6,target_weight,,,float,是,这个合约所属品种的目标权重；平掉的合约为 0,0.3
+STR,STR-3,OrderIntent,7,reason,,,open | close | adjust | roll,是,roll = 换月时平掉旧合约,open
+STR,STR-3,OrderIntent,8,multiplier,,,float,是,合约乘数：名义金额 = 手数 × 价格 × 乘数,5.0
+STR,STR-3,OrderIntent,9,limit_price,,,float | null,否,限价，来自策略的 weights.limit_prices；paper.order_type 不是 limit 时为 null；按合约的 min_tick 取整,6012.25
+STR,STR-3,Submission,1,client_order_id,"PK,FK",OrderIntent,string,是,,
+STR,STR-3,Submission,2,status,,,string,是,券商订单状态（小写）、already_present（这个 id 已发过）、already_present: {client_order_id}（同一合约还有这笔挂单），或 rejected: {原因},accepted
+STR,STR-4,TargetWeight,1,strategy,"PK,FK",Run,,是,,
+STR,STR-4,TargetWeight,2,exec_session,"PK,FK",Run,,是,,
+STR,STR-4,TargetWeight,3,slot,"PK,FK",Run,,是,,
+STR,STR-4,TargetWeight,4,instrument_id,"PK,FK",Instrument,string,是,品种池成员，连续合约 CONTFUT:{symbol}:{exchange},
+STR,STR-4,TargetWeight,5,weight,,,float,是,,
+STR,STR-5,SimPnl,1,strategy,"PK,FK",Strategy,string,是,不在文件里，从路径解析,strategy_example
+STR,STR-5,SimPnl,2,session,PK,,date,是,仿真的交易日，事件时间,2026-12-14
+STR,STR-5,SimPnl,3,position_pnl,,,number,是,隔夜仿真持仓的盈亏，USD,361.0
+STR,STR-5,SimPnl,4,trade_pnl,,,number,是,当天仿真成交的盈亏 = 成交手数 ×（收盘价 − 仿真成交价）× 合约乘数，已含假设的滑点，USD,-12.0
+STR,STR-5,SimPnl,5,commission,,,number,是,假设的手续费，USD，正数 = 付出,0
+STR,STR-5,SimPnl,6,pnl,,,number,是,position_pnl + trade_pnl − commission，USD,349.0
+STR,STR-5,SimPnl,7,return,,,float,是,pnl / paper.capital,0.0035
+STR,STR-5,SimPnl,8,commission_per_contract,,,number ≥ 0,是,假设的每手手续费，USD；来自 config.yaml costs，没填为 0,0
+STR,STR-5,SimPnl,9,slippage_ticks,,,number ≥ 0,是,假设的滑点，几个最小价格变动；来自 config.yaml costs，没填或限价单为 0,0
+STR,STR-5,SimPnl,10,slippage,,,number,是,假设的滑点，USD，正数 = 付出；已含在 trade_pnl 里，收益归因的 fill_price 用它,0
+STR,STR-5,SimPnl,11,data_as_of,,,datetime,是,读 gold 的截止时刻，只取 known_from ≤ 它的版本,2026-12-14T23:30:00Z
+STR,STR-5,SimPnl,12,git_sha,,,string,是,运行时的代码版本（策略配置也在 git 里）,c7cdd1a…
+STR,STR-5,SimPnl,13,run_at,,,datetime,是,运行时间，America/New_York,2026-12-14T18:30:12-05:00
+STR,STR-6,SimPosition,1,strategy,"PK,FK",Strategy,string,是,和 PositionSnapshot 相同,strategy_example
+STR,STR-6,SimPosition,2,taken_at,PK,,datetime,是,这个交易日的收盘时刻（不是读 IBKR 的时刻）,2026-12-14T22:00:00Z
+STR,STR-6,SimPosition,3,instrument_id,"PK,FK",Instrument,string,是,连续合约（实盘是到期月合约），因为回测用连续合约,CONTFUT:ES:CME
+STR,STR-6,SimPosition,4,session,,,date,是,和 PositionSnapshot 相同,2026-12-14
+STR,STR-6,SimPosition,5,slot,,,string,否,总是空（只记收盘后）,
+STR,STR-6,SimPosition,6,qty,,,number,是,不取整，可以是小数 = 权重 × paper.capital /（price × multiplier）,1.83
+STR,STR-6,SimPosition,7,price,,,number > 0,是,连续合约的收盘价,6012.25
+STR,STR-6,SimPosition,8,multiplier,,,number > 0,是,和 PositionSnapshot 相同,50
+STR,STR-6,SimPosition,9,market_value,,,number,是,和 PositionSnapshot 相同：qty × price × multiplier，USD,550120.9
+EXE,EXE-1,Order,1,strategy,"PK,FK",Strategy,string,是,不在文件里，从路径 strategy/{name}/records/ 解析,strategy_example
+EXE,EXE-1,Order,2,client_order_id,"PK,FK",OrderIntent,string,是,同时是外层 key；{strategy}-{exec_session}T{HHMM}-{symbol}-{reason}，通过 exec_session 和时间点对应 Run,strategy_example-2026-11-21T1445-ESZ6-adjust
+EXE,EXE-1,Order,3,symbol,,,string,是,到期月合约代码，IBKR localSymbol,ESZ6
+EXE,EXE-1,Order,4,side,,,buy | sell,是,,buy
+EXE,EXE-1,Order,5,qty,,,number > 0,是,下单手数,2.0
+EXE,EXE-1,Order,6,filled_qty,,,number ≥ 0,是,已成交手数,2.0
+EXE,EXE-1,Order,7,filled_avg_price,,,number | null,是,成交均价（每份合约的报价，不乘合约乘数）；没成交为 null,6012.25
+EXE,EXE-1,Order,8,status,,,string,是,统一用小写状态：pending_new、accepted、new、partially_filled、filled、canceled、rejected…,filled
+EXE,EXE-1,Order,9,submitted_at,,,datetime | null,是,发单时间（America/New_York）；IBKR 同步回来的订单保留账本里的原值,2026-11-21T15:00:14.218000-05:00
+EXE,EXE-1,Order,10,exec_session,FK,Run,date | null,否,下单的交易日,2026-11-21
+EXE,EXE-1,Order,11,instrument_id,FK,Instrument,string | null,否,到期月合约的 IBKR conId；期货之前的旧记录为 null,515416632
+EXE,EXE-1,Order,12,reason,,,open | close | adjust | roll | null,否,来自 OrderIntent,adjust
+EXE,EXE-1,Order,13,multiplier,,,float,否,合约乘数，来自 OrderIntent；算成交金额和滑点用,50.0
+EXE,EXE-1,Order,14,updated_at,,,datetime | null,否,最后一次从券商同步的时间；旧记录为 null,
+EXE,EXE-2,Fill,1,broker,PK,,string,是,ibkr,
+EXE,EXE-2,Fill,2,exec_id,PK,,string,是,IBKR 的成交编号 execId,
+EXE,EXE-2,Fill,3,client_order_id,FK,Order,string,是,,
+EXE,EXE-2,Fill,4,qty,,,number,是,,
+EXE,EXE-2,Fill,5,price,,,number,是,,
+EXE,EXE-2,Fill,6,filled_at,,,datetime,是,事件时间,
+EXE,EXE-2,Fill,7,commission,,,number | null,否,手续费，美元；null = IBKR 还没回报，同一天再同步时补上,
+EXE,EXE-3,EquitySnapshot,1,strategy,"PK,FK",Strategy,string,是,不在文件里，从路径解析,strategy_example
+EXE,EXE-3,EquitySnapshot,2,session,PK,,date,是,交易日，事件时间,2026-11-21
+EXE,EXE-3,EquitySnapshot,3,known_from,PK,,datetime,是,写入时刻,2026-11-21T21:05:00Z
+EXE,EXE-3,EquitySnapshot,4,known_to,,,datetime,否,空 = 当前版本,
+EXE,EXE-3,EquitySnapshot,5,equity,,,number > 0,是,收盘后的账户净值，USD,100412.37
+EXE,EXE-3,EquitySnapshot,6,source,,,NetLiquidation | PreviousDayEquityWithLoanValue,是,,NetLiquidation
+EXE,EXE-4,PositionSnapshot,1,strategy,"PK,FK",Strategy,string,是,不在文件里，从路径解析,strategy_example
+EXE,EXE-4,PositionSnapshot,2,taken_at,PK,,datetime,是,从 IBKR 读到持仓的时刻，事件时间,2026-12-14T19:45:03Z
+EXE,EXE-4,PositionSnapshot,3,instrument_id,"PK,FK",Instrument,string,是,到期月合约的 IBKR conId,515416632
+EXE,EXE-4,PositionSnapshot,4,session,,,date,是,交易日,2026-12-14
+EXE,EXE-4,PositionSnapshot,5,slot,,,string HH:MM,否,下单前：调仓时间点，和 session 一起对应 Run；空 = 收盘后,14:45
+EXE,EXE-4,PositionSnapshot,6,qty,,,number,是,持仓手数，负 = 空头，0 = 没有持仓,2
+EXE,EXE-4,PositionSnapshot,7,price,,,number > 0,是,下单前：最新价；收盘后：收盘价,6012.25
+EXE,EXE-4,PositionSnapshot,8,multiplier,,,number > 0,是,合约乘数,50
+EXE,EXE-4,PositionSnapshot,9,market_value,,,number,是,名义市值 = qty × price × multiplier，USD,601225.0
+EXE,EXE-5,StrategyPnl,1,strategy,"PK,FK",Strategy,string,是,不在文件里，从路径解析,strategy_example
+EXE,EXE-5,StrategyPnl,2,session,PK,,date,是,交易日，事件时间,2026-12-14
+EXE,EXE-5,StrategyPnl,3,position_pnl,,,number,是,隔夜持仓的盈亏 = 手数 ×（收盘价 − 前一天收盘价）× 合约乘数，USD,350.0
+EXE,EXE-5,StrategyPnl,4,trade_pnl,,,number,是,当天成交的盈亏 = 成交手数 ×（收盘价 − 成交价）× 合约乘数，USD,-25.0
+EXE,EXE-5,StrategyPnl,5,commission,,,number,是,当天的手续费，USD，正数 = 付出,4.5
+EXE,EXE-5,StrategyPnl,6,pnl,,,number,是,position_pnl + trade_pnl − commission，USD,320.5
+EXE,EXE-5,StrategyPnl,7,return,,,float,是,pnl / paper.capital,0.0032
+EXE,EXE-6,PerformanceAttribution,1,strategy,"PK,FK",Strategy,string,是,不在文件里，从路径解析,
+EXE,EXE-6,PerformanceAttribution,2,session,"PK,FK",StrategyPnl、SimPnl,date,是,交易日，事件时间,
+EXE,EXE-6,PerformanceAttribution,3,live_return,,,float,是,StrategyPnl 的 return,
+EXE,EXE-6,PerformanceAttribution,4,sim_return,,,float,是,SimPnl 的 return,
+EXE,EXE-6,PerformanceAttribution,5,diff,,,float,是,live_return − sim_return,
+EXE,EXE-6,PerformanceAttribution,6,fill_price,,,float,否,成交价差：实际成交价和下单前价格的差，减去仿真假设的滑点；config.yaml attribution.parts 没选时为空,
+EXE,EXE-6,PerformanceAttribution,7,commission,,,float,否,手续费：实际手续费和仿真假设的差；config.yaml attribution.parts 没选时为空,
+EXE,EXE-6,PerformanceAttribution,8,unfilled,,,float,否,未成交：没成交或只成交一部分的订单；config.yaml attribution.parts 没选时为空,
+EXE,EXE-6,PerformanceAttribution,9,rounding,,,float,否,整数手取整：目标权重换成整数手带来的差；仿真持仓的 qty 不取整，和实盘同一天的 qty 相减得到；config.yaml attribution.parts 没选时为空,
+EXE,EXE-6,PerformanceAttribution,10,roll_basis,,,float,否,换月：实盘持有的到期月合约和仿真用的连续合约涨跌不同；config.yaml attribution.parts 没选时为空,
+EXE,EXE-6,PerformanceAttribution,11,residual,,,float,是,剩余项 = diff − 上面拆出来的各项；一直很大说明有没解释到的原因,
+EXE,EXE-6,PerformanceAttribution,12,rolling_diff,,,float,否,最近 m 个交易日的 diff 之和；m = config.yaml attribution.rolling_sessions，没填为空；不足 m 天为空,
+EXE,EXE-6,PerformanceAttribution,13,within_threshold,,,bool,否,rolling_diff 的绝对值是否在阈值以内；阈值 = config.yaml attribution.threshold，没填为空,
+EXE,EXE-7,ClosePrice,1,strategy,"PK,FK",Strategy,string,是,不在文件里，从路径解析,strategy_example
+EXE,EXE-7,ClosePrice,2,session,PK,,date,是,交易日，事件时间,2026-12-14
+EXE,EXE-7,ClosePrice,3,instrument_id,"PK,FK",Instrument,string,是,策略交易过的到期月合约的 IBKR conId,515416632
+EXE,EXE-7,ClosePrice,4,close,,,number > 0,是,IBKR 给的这个交易日的收盘价；performance 再次读到同一天的收盘价时覆盖,6012.25
+CAT,CAT-1,Provider,1,provider,PK,,string,是,小写，用于目录名和文件名,ibkr
+CAT,CAT-1,Provider,2,vendor,,,string,是,数据从哪个平台来,Interactive Brokers
+CAT,CAT-1,Provider,3,api,,,string,是,接口,TWS API，经 IB Gateway（ib_async）：reqContractDetails、reqHistoricalData
+CAT,CAT-1,Provider,4,connection_env,,,string,是,连接设置的环境变量名前缀（不是值）,IBKR_{ACCOUNT}_（HOST、PORT、CLIENT_ID、ACCOUNT_ID）
+CAT,CAT-1,Provider,5,extractor,,,string,是,下载代码,oxs.etl.provider.ibkr.extract
+CAT,CAT-2,ProviderDataset,1,provider,"PK,FK",Provider,string,是,,ibkr
+CAT,CAT-2,ProviderDataset,2,dataset,PK,,string,是,供应商表名,TRADES
+CAT,CAT-2,ProviderDataset,3,title,,,string,是,一句话说明,成交价日线
+CAT,CAT-2,ProviderDataset,4,request,,,string,是,下载用的 API 请求和参数,"reqHistoricalData(whatToShow=""TRADES"", barSizeSetting=""1 day"")"
+CAT,CAT-2,ProviderDataset,5,primary_key,,,string[],是,一行的主键,"[conId, date]"
+CAT,CAT-2,ProviderDataset,6,date_filter,,,string,否,增量下载用的列；空 = 参考表，每次全量,date
+CAT,CAT-2,ProviderDataset,7,asset_class,,,string,否,资产类别，只作说明，不决定 gold 路径,FUT
+CAT,CAT-2,ProviderDataset,8,category,,,string,否,数据种类，只作说明，不决定 gold 路径,bar
+CAT,CAT-2,ProviderDataset,9,frequency,,,string,否,数据频率，只作说明，不决定 gold 路径,daily
+CAT,CAT-3,ProviderField,1,provider,"PK,FK",ProviderDataset,string,是,,ibkr
+CAT,CAT-3,ProviderField,2,dataset,"PK,FK",ProviderDataset,string,是,,CONTRACT_DETAILS
+CAT,CAT-3,ProviderField,3,source_field,PK,,string,是,ib_async 的属性名,multiplier
+CAT,CAT-3,ProviderField,4,title,,,string,是,,Contract multiplier
+CAT,CAT-3,ProviderField,5,description,,,string,否,,
+CAT,CAT-3,ProviderField,6,unittype,,,string,否,单位，例 currency、date (YYYYMMDD)、text,text
+CAT,CAT-3,ProviderField,7,isfilter,,,Y | N,是,下载请求能不能按它过滤,N
+CAT,CAT-3,ProviderField,8,isprimarykey,,,Y | N,是,是否主键的一部分,N
+CAT,CAT-3,ProviderCode,1,provider,"PK,FK",Provider,string,是,,ibkr
+CAT,CAT-3,ProviderCode,2,code_set,PK,,string,是,代码表名，即字段或参数名,secType、whatToShow
+CAT,CAT-3,ProviderCode,3,code,PK,,string,是,,FUT、CONTFUT、TRADES、ADJUSTED_LAST
+CAT,CAT-3,ProviderCode,4,title,,,string,是,,Future
+CAT,CAT-4,FieldMap,1,provider,"PK,FK",ProviderDataset,string,是,数据供应商，小写,ibkr
+CAT,CAT-4,FieldMap,2,dataset,"PK,FK",ProviderDataset,string,是,数据表,ADJUSTED_LAST
+CAT,CAT-4,FieldMap,3,source_field,"PK,FK",ProviderField,string,是,供应商字段名,close
+CAT,CAT-4,FieldMap,4,field,,,string,是,标准字段名，成为 gold 表的列,close_adj
+CAT,CAT-5,DataFile,1,filename,PK,,string,是,完整路径（= S3 key）,providers/ibkr/bronze/TRADES/20261211_conId=515416632_date=20251215-.csv
+CAT,CAT-5,DataFile,2,provider,FK,ProviderDataset,string,否,只有 bronze 文件有；gold、feature 文件没有,ibkr
+CAT,CAT-5,DataFile,3,dataset,FK,ProviderDataset,string,否,只有 bronze 文件有；gold、feature 文件没有,TRADES
+CAT,CAT-5,DataFile,4,download_date,,,date,否,文件名里写成 YYYYMMDD；只有 bronze 文件有；gold、feature 文件没有,20261211
+CAT,CAT-5,DataFile,5,filters_token,,,string,否,"过滤条件按列名排序，列=值 用 _ 连接；范围写 起-止，列表用 , 连接；不过滤写 ALL；只有 bronze 文件有；gold、feature 文件没有",conId=515416632_date=20251215-、exchange=CME_symbol=ES
+CAT,CAT-5,DataFile,6,suffix,,,string,是,,.csv
+CAT,CAT-6,DownloadRecord,1,filename,"PK,FK",DataFile,string,是,隐含：数据文件的 filename，扩展名换成 .json,
+CAT,CAT-6,DownloadRecord,2,provider,,,string,是,供应商,ibkr
+CAT,CAT-6,DownloadRecord,3,table,,,string,是,供应商表名（= dataset）,TRADES
+CAT,CAT-6,DownloadRecord,4,filters,,,object,是,下载时的过滤条件，原样记录,"{""conId"": 515416632, ""date"": {""gte"": ""2025-12-15""}}"
+CAT,CAT-6,DownloadRecord,5,columns,,,string[] | null,是,选取的列；null = 全部,null
+CAT,CAT-6,DownloadRecord,6,downloaded_at,,,datetime,是,UTC，精确到秒,2026-01-02T03:04:05+00:00
+CAT,CAT-7,CleanRecord,1,filename,"PK,FK",DataFile,string,是,隐含：gold 文件的 filename，扩展名换成 .json,
+CAT,CAT-7,CleanRecord,2,start,,,date | null,是,最早一行的日期（instrument_identifier 取 valid_from）；没有日期列的表（instrument）为 null,2018-01-02
+CAT,CAT-7,CleanRecord,3,end,,,date | null,是,最晚一行的日期（instrument_identifier 取 valid_from）；没有日期列的表（instrument）为 null,2026-01-02
+CAT,CAT-7,CleanRecord,4,sources,FK,DataFile,string[],是,用到的 bronze 文件 key,"[""providers/ibkr/bronze/TRADES/20261211_conId=515416632_date=20251215-.csv""]"
+CAT,CAT-8,FeatureRecord,1,filename,"PK,FK",DataFile,string,是,隐含：feature 文件的 filename，扩展名换成 .json,
+CAT,CAT-8,FeatureRecord,2,feature_set,,,string,是,特征集名,price_basic
+CAT,CAT-8,FeatureRecord,3,version,,,int ≥ 1,是,特征定义版本,1
+CAT,CAT-8,FeatureRecord,4,values,,,object,是,每个特征的定义，和 config.yaml 的 features.values 相同,"{""ret_21"": {""function"": ""return"", ""field"": ""close"", ""window"": 21}}"
+CAT,CAT-8,FeatureRecord,5,start,,,date,是,最早一行的日期,2026-01-02
+CAT,CAT-8,FeatureRecord,6,end,,,date,是,最晚一行的日期,2026-12-18
+CAT,CAT-8,FeatureRecord,7,git_sha,,,string,是,写这个文件的代码版本,3eaab8d
+CAT,CAT-8,FeatureRecord,8,sources,FK,DataFile,string[],是,用到的 gold 文件 key,"[""gold/daily_bar/year=2026/daily_bar.parquet""]"
+CAT,CAT-8,FeatureRecord,9,source_etags,,,object,否,sources 里每个 gold 文件的 ETag，增量更新据此找出变了的年份,"{""gold/daily_bar/year=2026/daily_bar.parquet"": ""\""c4ca4238…\""""}"
+CAT,CAT-8,FeatureRecord,10,instruments,,,string[],否,这个特征集算了哪些品种,"[""CONTFUT:ES:CME""]"
+CAT,CAT-9,AuditLog,1,schema,,,const,是,urn:oxs:schema:audit-log:1,
+CAT,CAT-9,AuditLog,2,run_id,PK,,string,是,任务开始时间 UTC，YYYYMMDDTHHMMSSZ,20260102T200012Z
+CAT,CAT-9,AuditLog,3,strategy,FK,Strategy,string,二选一,策略任务写,strategy_example
+CAT,CAT-9,AuditLog,4,provider,FK,Provider,string,二选一,数据更新任务写,ibkr
+CAT,CAT-9,AuditLog,5,command,,,string,是,容器命令,python -m oxs.live rebalance strategy_example --submit
+CAT,CAT-9,AuditLog,6,started_at,,,datetime,是,,
+CAT,CAT-9,AuditLog,7,finished_at,,,datetime,是,,
+CAT,CAT-9,AuditLog,8,exit_code,,,int,是,0 正常；1 blocked 或部分拒单；其他 = 异常,0
+CAT,CAT-9,AuditLog,9,git_sha,,,string,是,镜像里的代码版本,3eaab8d
+CAT,CAT-9,AuditLog,10,image_digest,,,string,否,,sha256:…
+CAT,CAT-9,AuditLog,11,run_record,FK,Run,string | null,否,这次写出的调仓请求记录 key,
+CAT,CAT-9,AuditLog,12,objects,,,ObjectEntry[],是,新增或改动的对象,
+CAT,CAT-9,AuditLog,13,deleted,,,string[],是,在 S3 上删掉的 key（例如被替换的旧 gold 文件）,
+CAT,CAT-10,ObjectEntry,1,run_id,"PK,FK",AuditLog,string,是,隐含,
+CAT,CAT-10,ObjectEntry,2,key,"PK,FK",DataFile,string,是,S3 key,
+CAT,CAT-10,ObjectEntry,3,sha256,,,string(64 hex),是,文件内容哈希,
+CAT,CAT-10,ObjectEntry,4,size,,,int,是,字节,
+CAT,CAT-10,ObjectEntry,5,version_id,,,string,是,S3 PutObject 返回的 VersionId,
+CAT,CAT-10,ObjectEntry,6,content_type,,,string,否,,
+CAT,CAT-11,Report,1,filename,PK,,string,是,完整路径（= S3 key）,strategy/{name}/records/2026-12-11-backtest_IS-20240701-20250630_OOS-20250731-20261211.pdf
+CAT,CAT-11,Report,2,kind,,,backtest | backtest_returns | live_trading,是,backtest = 每次手动回测一份，{last_session}-backtest_IS-{起止}_OOS-{起止}.pdf（没有 split 时 _FULL-{起止}）；backtest_returns = backtest-returns.csv，每次回测覆盖；live_trading = {last_session}-live-trading.pdf,
+CAT,CAT-11,Report,3,strategy,FK,Strategy,string,是,从路径解析；回测是独立命令，不对应 Run,strategy_example
+CAT,CAT-11,backtest-returns.csv,1,session,,,date,是,交易日,
+CAT,CAT-11,backtest-returns.csv,2,strategy,,,float,是,策略当天的回测收益,
+CAT,CAT-11,backtest-returns.csv,3,benchmark,,,float,是,品种池等权基准当天的收益,
+CAT,CAT-11,backtest-returns.csv,4,turnover,,,float,是,当天的单边换手,
+CAT,,S3 对象元数据,1,x-amz-meta-sha256,,,string,是,文件内容 SHA-256,9f86d0…
+CAT,,S3 对象元数据,2,x-amz-meta-producer,,,string,是,写出文件的模块,oxs.etl.provider.ibkr.extract
+CAT,,S3 对象元数据,3,x-amz-meta-run-id,,,string,是,对应 AuditLog.run_id,20260102T200012Z
+CAT,,S3 对象元数据,4,x-amz-meta-git-sha,,,string,是,,3eaab8d
+CAT,,S3 对象元数据,5,x-amz-meta-schema,,,string,否,JSON 文件对应的 schema $id,urn:oxs:schema:run-record:1
+CAT,,S3 对象元数据,6,x-amz-meta-layer,,,string,否,bronze | gold | feature | state | records | meta | config | metadata（供应商目录：provider.yaml、field_map 等）,bronze
+CAT,,S3 对象元数据,7,x-amz-meta-sidecar,,,string,否,同名 .json 元数据的 key,

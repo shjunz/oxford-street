@@ -132,6 +132,39 @@ def test_rebalance_download_asks_only_continuous_futures(data_dir):
     assert sorted(p.parent.name for p in paths) == ["CONTFUT", "CONTFUT", "CONTRACT_DETAILS", "CONTRACT_DETAILS"]
     assert set(REBALANCE_DATASETS) < set(ALL_DATASETS)
 
+def test_contract_details_downloaded_once_a_day(data_dir, monkeypatch):
+    """
+    A second download on the same day reuses that day's contract details:
+    no request, and the file is not returned for loading again. The next
+    day asks again.
+    """
+
+    ib = FakeIB(SMALL)
+    asked = []
+    real = ib.reqContractDetails
+    monkeypatch.setattr(ib, "reqContractDetails", lambda c: asked.append(c.symbol) or real(c))
+    download(ib, [("MES", "CME")], date(2026, 12, 1), REBALANCE_DATASETS, today=TODAY)
+    paths = download(ib, [("MES", "CME")], date(2026, 12, 1), REBALANCE_DATASETS, today=TODAY)
+    assert asked == ["MES"]
+    assert [p.parent.name for p in paths] == ["CONTFUT"]
+    download(ib, [("MES", "CME")], date(2026, 12, 1), REBALANCE_DATASETS, today=date(2026, 12, 14))
+    assert asked == ["MES", "MES"]
+
+def test_expired_contract_downloaded_once_more_the_day_after_expiry(data_dir):
+    """
+    A download dated the day after the last trade date may have run before
+    the last session closed on the exchange, so the next run asks again.
+    """
+
+    ib = FakeIB(SMALL)
+    download(ib, [("MES", "CME")], date(2026, 9, 1), ("CONTRACT_DETAILS", "TRADES"), today=date(2026, 9, 19))
+    ib.requests.clear()
+    download(ib, [("MES", "CME")], date(2026, 9, 1), ("CONTRACT_DETAILS", "TRADES"), today=date(2026, 9, 21))
+    assert ("TRADES", 1001) in {(w, k) for w, k, _ in ib.requests}
+    ib.requests.clear()
+    download(ib, [("MES", "CME")], date(2026, 9, 1), ("CONTRACT_DETAILS", "TRADES"), today=date(2026, 9, 22))
+    assert ("TRADES", 1001) not in {(w, k) for w, k, _ in ib.requests}
+
 # %%
 # Standardization
 
@@ -186,24 +219,24 @@ def test_clean_bars_splits_trade_and_adjusted(data_dir):
 
 def test_main_parses_products(monkeypatch):
     """
-    --products SYMBOL:EXCHANGE,... and --incremental reach data_update_ibkr.
+    --products SYMBOL:EXCHANGE,... and --rebuild reach data_update_ibkr.
     """
 
     seen = {}
     monkeypatch.setattr(pipeline, "data_update_ibkr", lambda account, products, start, rebuild: seen.update(
         account=account, products=products, start=start, rebuild=rebuild))
     pipeline.main(["--account", "TEST", "--products", "MES:CME,N225M:OSE.JPN", "--start", "2024-01-02",
-                   "--incremental"])
+                   "--rebuild"])
     assert seen == {"account": "TEST", "products": [("MES", "CME"), ("N225M", "OSE.JPN")],
-                    "start": date(2024, 1, 2), "rebuild": False}
+                    "start": date(2024, 1, 2), "rebuild": True}
 
 def test_main_defaults(monkeypatch):
     """
-    Without --products the strategies' universes are used, with a full reconcile.
+    Without --products the strategies' universes are used, loaded incrementally.
     """
 
     seen = {}
     monkeypatch.setattr(pipeline, "data_update_ibkr", lambda account, products, start, rebuild: seen.update(
         products=products, start=start, rebuild=rebuild))
     pipeline.main(["--account", "TEST"])
-    assert seen["products"] is None and seen["rebuild"] is True and seen["start"] == pipeline.DEFAULT_START
+    assert seen["products"] is None and seen["rebuild"] is False and seen["start"] == pipeline.DEFAULT_START

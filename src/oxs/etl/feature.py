@@ -38,6 +38,10 @@ KEY = ["instrument_id", "timestamp"]
 # Feature set and feature names, also used in paths and column names
 NAME = re.compile(r"[a-z][a-z0-9_]*")
 
+# Fewest sessions of a year: an update reads this many bars per year of
+# history before the first year it recomputes
+SESSIONS_PER_YEAR = 200
+
 # %%
 # Feature Functions
 
@@ -302,13 +306,13 @@ def _read_set(feature_set, version, years=None):
     """
 
     wanted = None if years is None else set(years)
+    files = [path for path in storage.list_files(paths.FEATURE_DIR / feature_set / f"v{version}",
+                                                 "year=*/feature.parquet")
+             if wanted is None or int(path.parent.name.removeprefix("year=")) in wanted]
+    contents = storage.read_many(f for path in files for f in (path, path.with_suffix(".json")))
     frames, definitions, inputs = [], [], []
-    for path in storage.list_files(paths.FEATURE_DIR / feature_set / f"v{version}", "year=*/feature.parquet"):
-        if wanted is not None and int(path.parent.name.removeprefix("year=")) not in wanted:
-            continue
-        body, version_id = storage.read(path)
+    for path, (body, version_id), (record, _) in zip(files, contents[::2], contents[1::2]):
         frames.append(pd.read_parquet(io.BytesIO(body)))
-        record, _ = storage.read(path.with_suffix(".json"))
         if record is not None:
             definitions.append(json.loads(record)["values"])
         inputs.append({"key": path.relative_to(paths.DATA_DIR).as_posix(), "version_id": version_id})
@@ -316,11 +320,71 @@ def _read_set(feature_set, version, years=None):
 
     return rows, definitions, inputs
 
-# One year of a feature set and its FeatureRecord
-def _write_year(rows, feature_set, version, year, values, sources):
+# Newest FeatureRecord of a feature set
+def _last_record(feature_set, version):
     """
-    Write one feature file and the FeatureRecord next to it, unless the file
-    already has the same content.
+    FeatureRecord of the newest saved year of a feature set.
+
+    Parameters
+    ----------
+    feature_set : str
+        Feature set name.
+    version : int
+        Version of the definition.
+
+    Returns
+    -------
+    record : dict or None
+        The record; None if nothing is saved.
+    """
+
+    files = storage.list_files(paths.FEATURE_DIR / feature_set / f"v{version}", "year=*/feature.json")
+    body, _ = storage.read(files[-1]) if files else (None, None)
+
+    return json.loads(body) if body is not None else None
+
+# First year a feature set must be recomputed from
+def _first_changed_year(record, instruments, gold_etags):
+    """
+    Earliest gold year whose file changed since the newest FeatureRecord was
+    written; the first gold year if the set is not saved yet, has new
+    instruments, or its record predates source_etags.
+
+    Parameters
+    ----------
+    record : dict or None
+        Output of _last_record.
+    instruments : set of str
+        Instruments the set is wanted for.
+    gold_etags : dict of str to str
+        ETag per gold daily_bar key.
+
+    Returns
+    -------
+    year : int or None
+        First year to recompute; None if nothing changed.
+
+    Examples
+    --------
+    >>> etags = {"gold/daily_bar/year=2025/daily_bar.parquet": "a", "gold/daily_bar/year=2026/daily_bar.parquet": "b"}
+    >>> record = {"instruments": ["A"], "source_etags": {**etags, "gold/daily_bar/year=2026/daily_bar.parquet": "x"}}
+    >>> _first_changed_year(record, {"A"}, etags), _first_changed_year(record, {"A", "B"}, etags)
+    (2026, 2025)
+    """
+
+    years = {k: int(k.split("/")[-2].removeprefix("year=")) for k in gold_etags}
+    if (record is None or "source_etags" not in record or "instruments" not in record
+            or instruments - set(record["instruments"]) or set(record["source_etags"]) - set(gold_etags)):
+        return min(years.values())
+    changed = [years[k] for k, etag in gold_etags.items() if record["source_etags"].get(k) != etag]
+
+    return min(changed) if changed else None
+
+# One year of a feature set and its FeatureRecord
+def _write_year(rows, feature_set, version, year, values, sources, source_etags, instruments):
+    """
+    Write one feature file and the FeatureRecord next to it, each only if its
+    content changed (the record's git_sha aside).
 
     Parameters
     ----------
@@ -337,37 +401,49 @@ def _write_year(rows, feature_set, version, year, values, sources):
         Definition per feature.
     sources : list of str
         Gold files used, relative to data/.
+    source_etags : dict of str to str
+        ETag per gold file used.
+    instruments : list of str
+        Instruments the set is computed for.
 
     Returns
     -------
     written : bool
-        True if the file was written.
+        True if the feature file was written.
     """
 
     path = paths.feature_path(feature_set, version, year)
     body = rows.to_parquet(index=False)
     record_path = path.with_suffix(".json")
-    if storage.read(path)[0] == body and storage.read(record_path)[0] is not None:
-        return False
-    storage.save(path, body, "oxs.etl.feature")
+    (stored, _), (stored_record, _) = storage.read_many([path, record_path])
     record = {"feature_set": feature_set, "version": version, "values": values,
               "start": f"{rows['timestamp'].min():%Y-%m-%d}", "end": f"{rows['timestamp'].max():%Y-%m-%d}",
-              "git_sha": storage.code_version(), "sources": sources}
-    storage.save(record_path, json.dumps(record, indent=2), "oxs.etl.feature")
+              "git_sha": storage.code_version(), "sources": sources, "source_etags": source_etags,
+              "instruments": instruments}
+    old = json.loads(stored_record) if stored_record is not None else None
+    written = stored != body
+    if written:
+        storage.save(path, body, "oxs.etl.feature")
+    if written or old is None or {**old, "git_sha": None} != {**record, "git_sha": None}:
+        storage.save(record_path, json.dumps(record, indent=2), "oxs.etl.feature")
 
-    return True
+    return written
 
-# ⑪.5 Every feature set from the current gold
-def update_features(strategy_root):
+# ⑪.5 Feature sets from the gold that changed
+def update_features(strategy_root, rebuild=False):
     """
     Step ⑪.5: compute the feature sets of every strategy from the current
-    gold and write the years that changed. Instruments no strategy uses any
-    more stay in the set.
+    gold and write the years that changed. Incrementally, a set is recomputed
+    from the first gold year whose file changed since it was saved (every
+    year for a new set or new instruments), reading enough earlier bars for
+    its longest window. Instruments no strategy uses any more stay in the set.
 
     Parameters
     ----------
     strategy_root : Path
         Folder of the strategy folders.
+    rebuild : bool
+        True to recompute every year of every set.
 
     Returns
     -------
@@ -388,21 +464,48 @@ def update_features(strategy_root):
     # Under the gold's write lock, so the gold does not change halfway
     counts = {}
     with gold_lock("data_update_feature"):
-        gold, files = read_table("daily_bar")
-        if gold.empty:
+        gold_etags = {storage.storage_key(f): e for f, e in
+                      storage.file_etags(paths.GOLD_DIR / "daily_bar", "year=*/*.parquet").items()}
+        if not gold_etags:
             return {}
-        bars = as_of_rows(gold, None)
+        gold_years = {k: int(k.split("/")[-2].removeprefix("year=")) for k in gold_etags}
         for (name, version), wanted in sets.items():
-            saved, definitions, _ = _read_set(name, version)
+            key = f"{name}/v{version}"
+
+            # Saved definition and instruments, and the first year to recompute
+            if rebuild:
+                saved, definitions, _ = _read_set(name, version)
+                record, instruments = None, set(saved["instrument_id"]) if len(saved) else set()
+            else:
+                record = _last_record(name, version)
+                definitions = [record["values"]] if record is not None else []
+                instruments = set(record.get("instruments", [])) if record is not None else set()
             if any(d != wanted["values"] for d in definitions):
                 raise ValueError(f"feature set {name} v{version} is saved with another definition; use a new version")
-            instruments = wanted["instruments"] | (set(saved["instrument_id"]) if len(saved) else set())
+            since = _first_changed_year(record, wanted["instruments"], gold_etags)
+            if since is None:
+                counts[key] = 0
+                continue
+            if record is not None and "instruments" not in record:
+                saved, _, _ = _read_set(name, version)
+                instruments |= set(saved["instrument_id"]) if len(saved) else set()
+            instruments |= wanted["instruments"]
+
+            # Bars from enough years before `since` for the longest window
+            window = max(d["window"] for d in wanted["values"].values()) + 1
+            first = since - -(-window // SESSIONS_PER_YEAR)
+            gold, _ = read_table("daily_bar", range(first, max(gold_years.values()) + 1))
+            bars = as_of_rows(gold, None) if len(gold) else gold
+            if bars.empty:
+                counts[key] = 0
+                continue
             rows = compute_features(bars[bars["instrument_id"].isin(instruments)], wanted["values"])
+            rows = rows[rows["timestamp"].dt.year >= since]
             years = rows["timestamp"].dt.year
-            counts[f"{name}/v{version}"] = sum(
+            counts[key] = sum(
                 _write_year(rows[years == year].reset_index(drop=True), name, version, int(year), wanted["values"],
-                            [f.relative_to(paths.DATA_DIR).as_posix() for f in files
-                             if int(f.parent.name.removeprefix("year=")) <= year])
+                            sorted(k for k, y in gold_years.items() if y <= year),
+                            {k: e for k, e in gold_etags.items() if gold_years[k] <= year}, sorted(instruments))
                 for year in sorted(years.unique()))
 
     return counts

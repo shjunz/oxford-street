@@ -246,8 +246,8 @@ def test_update_table_partitions_daily_bars_by_year(data_dir):
 
 def test_update_table_unchanged_rows_leave_files_alone(data_dir):
     """
-    Writing the same rows again adds nothing and does not rewrite the file
-    or its CleanRecord sources.
+    Writing the same rows again adds nothing and does not rewrite the file;
+    its CleanRecord still lists the new bronze file, as loaded.
     """
 
     first = data_dir / "providers" / "a.csv"
@@ -257,7 +257,7 @@ def test_update_table_unchanged_rows_leave_files_alone(data_dir):
     before = path.stat().st_mtime_ns
     assert update_table("daily_bar", fresh.assign(known_from=T1), [data_dir / "providers" / "b.csv"]) == 0
     assert path.stat().st_mtime_ns == before
-    assert json.loads(path.with_suffix(".json").read_text())["sources"] == ["providers/a.csv"]
+    assert json.loads(path.with_suffix(".json").read_text())["sources"] == ["providers/a.csv", "providers/b.csv"]
 
 def test_update_table_sources_accumulate(data_dir):
     """

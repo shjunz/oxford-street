@@ -30,8 +30,8 @@ import pandas as pd
 import yaml
 
 from oxs.etl.feature import update_features
-from oxs.etl.gold import as_of_rows, gold_lock, read_table, update_table
-from oxs.etl.paths import PROVIDERS_DIR
+from oxs.etl.gold import as_of_rows, gold_lock, loaded_sources, read_table, update_table
+from oxs.etl.paths import PROVIDERS_DIR, bronze_path
 from oxs.etl.provider.ibkr.extract import (PROVIDER, download_contfut_bars, download_contract_bars,
                                            download_contracts, first_download, last_download,
                                            read_bronze)
@@ -138,10 +138,11 @@ def _download_start(start, last, covered_from):
 # Download of the products' missing data
 def download(ib, products, start, datasets=ALL_DATASETS, today=None):
     """
-    Steps ⑩, ⑪.1: download what bronze lacks for each product: its contract details,
-    daily bars of its dated contracts (live ones and those expired within
-    EXPIRED_DAYS and after `start`, an expired one only until a download after
-    its last trade date), and its continuous future's daily bars. Each series
+    Steps ⑩, ⑪.1: download what bronze lacks for each product: its contract
+    details (once per day), daily bars of its dated contracts (live ones and
+    those expired within EXPIRED_DAYS and after `start`, an expired one only
+    until a download two days after its last trade date), and its continuous
+    future's daily bars. Each series
     continues from its last download, or from `start` again when `start` is
     before everything downloaded so far.
 
@@ -154,7 +155,8 @@ def download(ib, products, start, datasets=ALL_DATASETS, today=None):
     start : datetime.date
         Earliest date wanted.
     datasets : tuple of str
-        Datasets to download; CONTRACT_DETAILS is always downloaded.
+        Datasets to download; CONTRACT_DETAILS always, unless already
+        downloaded `today`.
     today : datetime.date
         Today. date.today() if None.
 
@@ -168,9 +170,12 @@ def download(ib, products, start, datasets=ALL_DATASETS, today=None):
     paths = []
     for symbol, exchange in products:
 
-        # Contract details: every contract of the product
-        details_path = download_contracts(ib, symbol, exchange, today)
-        paths.append(details_path)
+        # Contract details: every contract of the product, once per day
+        if last_download("CONTRACT_DETAILS", symbol=symbol, exchange=exchange) == today:
+            details_path = bronze_path(PROVIDER, "CONTRACT_DETAILS", today, {"exchange": exchange, "symbol": symbol})
+        else:
+            details_path = download_contracts(ib, symbol, exchange, today)
+            paths.append(details_path)
         contracts, _ = read_bronze(details_path)
 
         # Dated contracts' bars, from where the last download ended
@@ -183,7 +188,10 @@ def download(ib, products, start, datasets=ALL_DATASETS, today=None):
                     continue
                 last = last_download(dataset, conId=c["conId"])
                 covered = first_download(dataset, conId=c["conId"])
-                if last is not None and last > last_trade and covered is not None and covered <= start:
+                # Done once downloaded two days after the last trade: the date in the file name is the
+                # downloading clock's, which may run a day ahead of the exchange's
+                done = last is not None and last > last_trade + timedelta(days=1)
+                if done and covered is not None and covered <= start:
                     continue
                 first = _download_start(start, last, covered)
                 path = download_contract_bars(ib, dataset, c, first, today)
@@ -331,13 +339,16 @@ def _daily_bar_rows(trades, adjusted):
     -------
     bars : pd.DataFrame
         Index = row number, Columns = STANDARD_FIELDS["daily_bar"], known_from.
+    stored : pd.DataFrame
+        Stored gold rows of the years of `bars`, as read_table gives them,
+        for update_table.
     """
 
     key = ["instrument_id", "timestamp"]
     halves = [(trades, TRADE_COLUMNS, "has_trades"), (adjusted, ADJUSTED_COLUMNS, "has_adjusted")]
     downloads = [half[[*key, "known_from"]].assign(**{has: True}) for half, _, has in halves if len(half)]
     if not downloads:
-        return pd.DataFrame(columns=[*STANDARD_FIELDS["daily_bar"], "known_from"])
+        return pd.DataFrame(columns=[*STANDARD_FIELDS["daily_bar"], "known_from"]), pd.DataFrame()
 
     # Every download of each row. Adjusted closes follow the trade prices in one update: trade
     # prices alone are no version of their own when the adjusted close came next on the same day
@@ -372,7 +383,7 @@ def _daily_bar_rows(trades, adjusted):
             fill = ~bars[has].to_numpy() & at.isin(current.index)
             bars.loc[fill, columns] = current.loc[at[fill], columns].to_numpy()
 
-    return bars[[*STANDARD_FIELDS["daily_bar"], "known_from"]]
+    return bars[[*STANDARD_FIELDS["daily_bar"], "known_from"]], stored
 
 # %%
 # ⑪.2-⑪.4 Gold
@@ -398,10 +409,98 @@ def _bronze_files(datasets):
 
     return sorted(p.with_suffix(".csv") for d in datasets for p in storage.list_files(bronze / d, "*.json"))
 
-# Instruments and daily bars into the public gold
-def build_gold(paths=None):
+# Bronze files not loaded into a gold table yet
+def _unloaded(datasets, table):
     """
-    Steps ⑪.2-⑪.4: instruments from every CONTRACT_DETAILS download, DailyBar
+    Bronze files of some datasets that no CleanRecord of a gold table lists:
+    all of them while the table is empty, later the downloads of a run that
+    stopped before its gold write.
+
+    Parameters
+    ----------
+    datasets : iterable of str
+        Dataset names.
+    table : str
+        Gold table built from them.
+
+    Returns
+    -------
+    files : list of Path
+        CSV files, sorted.
+    """
+
+    loaded = loaded_sources(table)
+
+    return [p for p in _bronze_files(datasets) if storage.storage_key(p) not in loaded]
+
+# Contract details to load incrementally
+def _new_details(paths):
+    """
+    CONTRACT_DETAILS files to load: those in `paths` and those not loaded
+    yet, with every file downloaded on or after the earliest of them, so the
+    latest download of a contract still wins.
+
+    Parameters
+    ----------
+    paths : list of Path
+        Bronze CSV files of this run.
+
+    Returns
+    -------
+    files : list of Path
+        CSV files, oldest download date first.
+    """
+
+    new = {p for p in paths if p.parent.name == "CONTRACT_DETAILS"} | set(_unloaded(["CONTRACT_DETAILS"], "instrument"))
+    if not new:
+        return []
+    first = min(p.name[:8] for p in new)
+
+    return sorted(set(p for p in _bronze_files(["CONTRACT_DETAILS"]) if p.name[:8] >= first) | new)
+
+# Instruments of some contract details, merged with the stored ones
+def _instrument_rows(detail_paths, incremental):
+    """
+    Step ⑪.2: Instrument and InstrumentIdentifier rows. Incrementally, a
+    contract seen before keeps the known_from of its first sighting, read
+    from the stored identifiers.
+
+    Parameters
+    ----------
+    detail_paths : list of Path
+        CONTRACT_DETAILS files, oldest first.
+    incremental : bool
+        True if `detail_paths` are only the new downloads.
+
+    Returns
+    -------
+    instruments, identifiers : pd.DataFrame
+        As build_instruments; empty if `detail_paths` is empty.
+    exchanges : pd.Series
+        IBKR exchange per instrument_id, stored ones included.
+    """
+
+    stored, _ = read_table("instrument") if incremental else (pd.DataFrame(), None)
+    if not detail_paths:
+        instruments, identifiers = pd.DataFrame(), pd.DataFrame()
+    else:
+        instruments, identifiers = build_instruments([read_bronze(p) for p in detail_paths])
+    if incremental and len(identifiers):
+        seen, _ = read_table("instrument_identifier")
+        if len(seen):
+            first = pd.to_datetime(seen.groupby("instrument_id")["known_from"].min(), utc=True)
+            earlier = pd.to_datetime(identifiers["instrument_id"].map(first), utc=True)
+            identifiers["known_from"] = earlier.where(earlier < identifiers["known_from"], identifiers["known_from"])
+    known = pd.concat([f[["instrument_id", "exchange"]] for f in (stored, instruments) if len(f)], ignore_index=True)
+    exchanges = (known.drop_duplicates("instrument_id", keep="last").set_index("instrument_id")["exchange"]
+                 if len(known) else pd.Series(dtype=object))
+
+    return instruments, identifiers, exchanges
+
+# Instruments and daily bars into the public gold
+def build_gold(paths=None, catch_up=False):
+    """
+    Steps ⑪.2-⑪.4: instruments from the CONTRACT_DETAILS downloads, DailyBar
     rows from the bar files in `paths`, merged into the public gold under its
     write lock. The bronze files are listed and read under the lock too, so a
     writer that waited for it does not merge an old view of bronze.
@@ -409,8 +508,11 @@ def build_gold(paths=None):
     Parameters
     ----------
     paths : list of Path or None
-        Bronze CSV files to load; CONTRACT_DETAILS among them are ignored, as
-        all contract details are always used. Every bronze bar file if None.
+        Bronze CSV files to load; the contract details not loaded yet are
+        added (_new_details). Every bronze file if None (a full rebuild).
+    catch_up : bool
+        True to also load the bronze bar files the gold has not loaded yet:
+        every file on the first update.
 
     Returns
     -------
@@ -420,9 +522,14 @@ def build_gold(paths=None):
 
     # Bronze files to load, and their local copies (S3)
     def files():
-        details = _bronze_files(["CONTRACT_DETAILS"])
-        bars = _bronze_files(BAR_DATASETS) if paths is None else [p for p in paths
-                                                                 if p.parent.name != "CONTRACT_DETAILS"]
+        if paths is None:
+            details, bars = _bronze_files(["CONTRACT_DETAILS"]), _bronze_files(BAR_DATASETS)
+        else:
+            details = _new_details(paths)
+            bars = [p for p in paths if p.parent.name != "CONTRACT_DETAILS"]
+            if catch_up:
+                given = set(bars)
+                bars += [p for p in _unloaded(BAR_DATASETS, "daily_bar") if p not in given]
         storage.fetch(f for p in [*details, *bars] for f in (p, p.with_suffix(".json")))
         return details, bars
 
@@ -431,9 +538,8 @@ def build_gold(paths=None):
     with gold_lock(f"data_update_{PROVIDER}"):
         detail_paths, bar_paths = files()
 
-        # ⑪.2 Instruments from every contract details download
-        instruments, identifiers = build_instruments([read_bronze(p) for p in detail_paths])
-        exchanges = instruments.set_index("instrument_id")["exchange"]
+        # ⑪.2 Instruments from the contract details downloads
+        instruments, identifiers, exchanges = _instrument_rows(detail_paths, paths is not None)
 
         # ⑪.3 Standard daily bars from the bar files
         trades, adjusted = clean_bars(bar_paths, exchanges)
@@ -441,7 +547,8 @@ def build_gold(paths=None):
         # ⑪.4 Merge into the public gold
         counts = {"instrument": update_table("instrument", instruments, detail_paths),
                   "instrument_identifier": update_table("instrument_identifier", identifiers, detail_paths)}
-        counts["daily_bar"] = update_table("daily_bar", _daily_bar_rows(trades, adjusted), bar_paths)
+        bars, stored = _daily_bar_rows(trades, adjusted)
+        counts["daily_bar"] = update_table("daily_bar", bars, bar_paths, stored)
 
     return counts
 
@@ -449,7 +556,7 @@ def build_gold(paths=None):
 # Data Update
 
 # Download and load the products' data
-def update(ib, products, start=DEFAULT_START, datasets=ALL_DATASETS, rebuild=False):
+def update(ib, products, start=DEFAULT_START, datasets=ALL_DATASETS, rebuild=False, catch_up=False):
     """
     Steps ⑩, ⑪.1-⑪.4 for some products.
 
@@ -465,7 +572,9 @@ def update(ib, products, start=DEFAULT_START, datasets=ALL_DATASETS, rebuild=Fal
         Datasets to download.
     rebuild : bool
         True to load every bronze bar file into gold, not only this download's
-        (the nightly full reconcile).
+        (a full reconcile).
+    catch_up : bool
+        True to also load the bronze bar files the gold has not loaded yet.
 
     Returns
     -------
@@ -474,17 +583,19 @@ def update(ib, products, start=DEFAULT_START, datasets=ALL_DATASETS, rebuild=Fal
     """
 
     paths = download(ib, products, start, datasets)
-    counts = build_gold(None if rebuild else paths)
+    counts = build_gold(None if rebuild else paths, catch_up)
     print(f"⑪.2-⑪.4 gold rows added or changed: {counts}")
 
     return counts
 
 # Nightly data update entry point
-def data_update_ibkr(account, products=None, start=DEFAULT_START, rebuild=True):
+def data_update_ibkr(account, products=None, start=DEFAULT_START, rebuild=False):
     """
     The nightly IBKR data update: every dataset for every product in the
-    strategies' universes, then a full reconcile of gold and the shared
-    features (step ⑪.5). An error in the features leaves the gold written.
+    strategies' universes, loaded into gold incrementally (this download and
+    any bronze file the gold has not loaded yet, so every file on the first
+    update), then the shared features (step ⑪.5). An error in the features
+    leaves the gold written.
 
     Parameters
     ----------
@@ -495,7 +606,8 @@ def data_update_ibkr(account, products=None, start=DEFAULT_START, rebuild=True):
     start : datetime.date
         Earliest date wanted; one before the first download backfills history.
     rebuild : bool
-        True to load every bronze bar file into gold.
+        True to load every bronze file into gold and recompute every feature
+        year (a full reconcile).
 
     Returns
     -------
@@ -516,8 +628,8 @@ def data_update_ibkr(account, products=None, start=DEFAULT_START, rebuild=True):
         raise ValueError("no CONTFUT:{symbol}:{exchange} product in any strategy universe; pass --products")
     ib = connect(settings(account))
 
-    counts = update(ib, products, start, ALL_DATASETS, rebuild)
-    years = update_features(STRATEGY_ROOT)
+    counts = update(ib, products, start, ALL_DATASETS, rebuild, catch_up=True)
+    years = update_features(STRATEGY_ROOT, rebuild)
     print(f"⑪.5 feature years written: {years}" if years else "⑪.5 no strategy has features")
 
     return counts
@@ -543,8 +655,8 @@ def main(argv=None):
     parser.add_argument("--products", help="SYMBOL:EXCHANGE,... (default: every strategy universe)")
     parser.add_argument("--start", type=date.fromisoformat, default=DEFAULT_START,
                         help="earliest date wanted (YYYY-MM-DD); a date before the first download backfills history")
-    parser.add_argument("--incremental", action="store_true",
-                        help="load only this download into gold, no full reconcile")
+    parser.add_argument("--rebuild", action="store_true",
+                        help="load every bronze file into gold (full reconcile), not only the new ones")
     argv = sys.argv[1:] if argv is None else argv
     args = parser.parse_args(argv)
 
@@ -553,7 +665,7 @@ def main(argv=None):
         products = [tuple(p.split(":", 1)) for p in args.products.split(",")]
 
     def run():
-        data_update_ibkr(args.account, products, args.start, rebuild=not args.incremental)
+        data_update_ibkr(args.account, products, args.start, rebuild=args.rebuild)
 
     return run_task(run, " ".join(["python -m oxs.etl.provider.ibkr.pipeline", *argv]), provider=PROVIDER)
 

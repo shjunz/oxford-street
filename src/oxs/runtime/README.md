@@ -4,11 +4,11 @@
 
 ## C3 组件
 
-![C3 任务运行与存储](../../../docs/C4_Architecture/runtime/C3-runtime.svg)
+![C3 任务运行与存储](../../../docs/C4_System_architecture/runtime/C3-runtime.svg)
 
 ## C4 代码
 
-![C4 任务运行与存储](../../../docs/C4_Architecture/runtime/C4-runtime.svg)
+![C4 任务运行与存储](../../../docs/C4_System_architecture/runtime/C4-runtime.svg)
 
 ## 运行
 

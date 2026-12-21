@@ -1,0 +1,159 @@
+@startuml D2-2-logical-model-metadata
+' D2.2 Logical Data Model - Metadata 逻辑数据模型：数据目录与运行元数据（crow's foot）
+' 把 D1 的 CAT 域展开成逻辑实体。
+' DataFile.filename 是存储位置，属于物理层，这里只把它当作一个不透明的 ID，规则见 D3.1。
+' 连线上只写编号，文字写在顶部 legend 的编号表；加、删、改连线时两处一起改。
+
+!include ../common/style.iuml
+set separator none
+hide circle
+hide empty members
+hide stereotype
+top to bottom direction
+skinparam nodesep 50
+skinparam ranksep 70
+skinparam linetype ortho
+skinparam ArrowFontSize 16
+skinparam ArrowFontColor #1F5FA8
+
+title
+<size:22><b>D2.2 逻辑数据模型：数据目录与运行元数据</b></size>
+<size:14><plain>目的：每份数据从哪来、哪次任务写的</plain></size>
+end title
+
+package "CAT 数据目录与运行元数据" $C_CAT {
+  package "供应商目录（人工维护）" {
+    entity "CAT-1 Provider 数据供应商" as Provider {
+      * provider : string <<PK>>
+      --
+      * vendor : string
+      * api : string
+      * connection_env : string（环境变量名前缀，不是值）
+      * extractor : string
+    }
+    entity "CAT-2 ProviderDataset 供应商数据表" as ProviderDataset {
+      * provider : string <<PK,FK>>
+      * dataset : string <<PK>>
+      --
+      * title : string
+      * request : string（API 请求和参数）
+      * primary_key : string[]
+      date_filter : string（空 = 参考表，全量）
+      asset_class / category / frequency : string
+    }
+    entity "CAT-3 ProviderField 字段" as ProviderField {
+      * provider / dataset : string <<PK,FK>>
+      * source_field : string <<PK>>
+      --
+      * title : string
+      unittype : string
+      * isfilter / isprimarykey : Y | N
+    }
+    entity "CAT-4 FieldMap 字段映射（契约）" as FieldMap #FFFFFF;line:1F5FA8;line.bold {
+      * provider / dataset : string <<PK,FK>>
+      * source_field : string <<PK,FK>>
+      --
+      * field : string（标准字段 = D2.1 事实的列）
+    }
+  }
+  package "数据文件目录（写文件时生成）" {
+    entity "CAT-5 DataFile 数据文件" as DataFile {
+      * filename : string <<PK>>（不透明 ID，规则见 D3.1）
+      --
+      provider / dataset : string <<FK>>（只有 bronze 文件有）
+    }
+    entity "CAT-6 DownloadRecord 下载记录" as DownloadRecord {
+      * filename : string <<PK,FK>>（bronze 文件）
+      --
+      * provider : string
+      * table : string
+      * filters : object
+      * columns : string[] | null
+      * downloaded_at : datetime（这批行最早的 known_from）
+    }
+    entity "CAT-7 CleanRecord 清洗记录" as CleanRecord {
+      * filename : string <<PK,FK>>（gold 文件）
+      --
+      * start / end : date | null
+      * sources : DataFile filename[] <<FK>>（用到的 bronze 文件）
+    }
+    entity "CAT-8 FeatureRecord 特征记录" as FeatureRecord {
+      * filename : string <<PK,FK>>（feature 文件）
+      --
+      * feature_set : string
+      * version : int（定义版本）
+      * values : object（每个特征的定义）
+      * start / end : date
+      * git_sha : string
+      * sources : DataFile filename[] <<FK>>（用到的 gold 文件）
+      source_etags : object（每个 gold 文件的 ETag）
+      instruments : string[]（算了哪些品种）
+    }
+  }
+  package "运行元数据（每次任务生成）" {
+    entity "CAT-9 AuditLog 运行审计" as AuditLog {
+      * run_id : string <<PK>>
+      --
+      strategy | provider : string <<FK>>（二选一）
+      * command : string
+      * started_at / finished_at : datetime
+      * exit_code : int
+      * git_sha : string
+    }
+    entity "CAT-10 ObjectEntry 写入对象" as ObjectEntry {
+      * run_id : string <<PK,FK>>
+      * key : string <<PK,FK>>
+      --
+      * sha256 : string
+      * size : int
+      * version_id : string
+    }
+    entity "CAT-11 Report 报告" as Report {
+      * filename : string <<PK>>
+      --
+      * kind : backtest | backtest_returns | live_trading
+      * strategy : <<FK>>（D2.1 Strategy）
+    }
+  }
+}
+
+Provider " <b>1</b> " ||--|{ ProviderDataset
+ProviderDataset " <b>2</b> " ||--|{ ProviderField
+ProviderField " <b>3</b> " ||--o| FieldMap
+ProviderDataset " <b>4</b> " |o--o{ DataFile
+DataFile " <b>5</b> " ||--o| DownloadRecord
+DataFile " <b>6</b> " ||--o| CleanRecord
+CleanRecord " <b>7</b> " }o--|{ DataFile
+AuditLog " <b>8</b> " ||--|{ ObjectEntry
+ObjectEntry " <b>9</b> " }o--|| DataFile
+DataFile " <b>10</b> " ||--o| FeatureRecord
+FeatureRecord " <b>11</b> " }o--|{ DataFile
+
+FieldMap -[hidden]-> DataFile
+
+legend top left
+  <b>箭头怎么看</b>　实体 — 实体：连线没有箭头，表示两个实体的记录怎么对应，不是数据流；两端的符号 = 另一端的 1 条记录对应这一端几条
+  |= 这一端的符号 |= 几条 |
+  | 两条短竖线 | 正好 1 条 |
+  | 圆圈 + 一条短竖线 | 0 或 1 条 |
+  | 短竖线 + 三叉 | 1 条或多条 |
+  | 圆圈 + 三叉 | 0 条或多条 |
+  例：线 4 的 ProviderDataset 端是圆圈 + 一条短竖线，DataFile 端是圆圈 + 三叉：1 张供应商的表有 0 到多个文件；bronze 文件属于 1 张表，gold、feature 文件不属于任何一张
+
+  <b>连线编号</b>　编号写在连线的起点旁边；只在本图内有效，和步骤编号 ①-㉚ 无关
+  |= 编号 |= 从 → 到 |= 关系 |= 编号 |= 从 → 到 |= 关系 |
+  | 1 | Provider → ProviderDataset | 提供 | 7 | CleanRecord → DataFile | 用到的 bronze（sources） |
+  | 2 | ProviderDataset → ProviderField | 字段 | 8 | AuditLog → ObjectEntry | 本次写入 |
+  | 3 | ProviderField → FieldMap | 映射到标准字段 | 9 | ObjectEntry → DataFile | 哪个文件 |
+  | 4 | ProviderDataset → DataFile | 文件 | 10 | DataFile → FeatureRecord | feature 文件的记录 |
+  | 5 | DataFile → DownloadRecord | bronze 文件的记录 | 11 | FeatureRecord → DataFile | 用到的 gold（sources） |
+  | 6 | DataFile → CleanRecord | gold 文件的记录 |  |  |  |
+
+  <b>契约</b>　蓝色粗框的实体改了，D2.1 事实的列就变
+  <b>和 D2.1 的连接</b>　DailyBar 的 provider → Provider；Report 的 strategy → Strategy
+  <b>读完应知道</b>：任何一份 gold 都能沿 CleanRecord.sources → DownloadRecord 追到供应商的哪张表、哪次下载；
+  任何一份共享特征都能沿 FeatureRecord.sources 追到用了哪些 gold；
+  任何一次任务写了哪些文件、哪个版本，查 AuditLog / ObjectEntry
+endlegend
+
+@enduml

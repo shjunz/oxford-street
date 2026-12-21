@@ -1,0 +1,270 @@
+@startuml D2-1-logical-model-business
+' D2.1 Logical Data Model - Business 逻辑数据模型：业务实体（crow's foot）
+' 把 D1 的 REF、MKT、STR、EXE 四个域的概念实体展开成逻辑实体：主键、外键、字段、基数、两个时间。
+' 不写文件、格式、存储（D3）。
+' 字段的完整定义见 data-dictionary.csv。
+' 连线上只写编号，文字写在顶部 legend 的编号表；加、删、改连线时两处一起改。
+
+!include ../common/style.iuml
+set separator none
+hide circle
+hide empty members
+hide stereotype
+top to bottom direction
+skinparam nodesep 50
+skinparam ranksep 70
+skinparam linetype ortho
+skinparam ArrowFontSize 16
+skinparam ArrowFontColor #1F5FA8
+
+title
+<size:22><b>D2.1 逻辑数据模型：业务实体</b></size>
+<size:14><plain>目的：每个业务实体的主键、字段和实体之间的基数</plain></size>
+end title
+
+package "REF 参考数据" $C_REF {
+  entity "REF-1 Instrument 证券" as Instrument {
+    * instrument_id : string <<PK>>（IBKR conId）
+    --
+    * sec_type : string（FUT …）
+    * symbol / local_symbol / trading_class : string
+    * name : string
+    * exchange / currency : string
+    * multiplier / min_tick : float
+    * contract_month : string（YYYYMM）
+    * last_trade_date : date
+  }
+  entity "REF-2 InstrumentIdentifier 代码有效期" as InstrumentIdentifier {
+    * id_type : string <<PK>>（local_symbol）
+    * id_value : string <<PK>>
+    * valid_from : date <<PK>>
+    --
+    * instrument_id : string <<FK>>
+    valid_to : date（最后交易日）
+    * known_from : datetime
+  }
+}
+
+package "MKT 市场数据（事实）" $C_MKT {
+  entity "MKT-1 DailyBar 日线" as DailyBar {
+    * instrument_id : string <<PK,FK>>
+    * timestamp : datetime <<PK>>（事件时间：收盘时刻 UTC）
+    * known_from : datetime <<PK>>
+    --
+    known_to : datetime
+    open / high / low / close : float（TRADES）
+    close_raw : float（TRADES）
+    close_adj : float（ADJUSTED_LAST）
+    volume : float（TRADES）
+    * provider : string（→ D2.2 Provider）
+  }
+  entity "MKT-2 FeatureValue 共享特征" as FeatureValue {
+    * feature_set : string <<PK>>
+    * version : int <<PK>>（定义版本）
+    * instrument_id : string <<PK,FK>>
+    * timestamp : datetime <<PK>>（事件时间：收盘时刻 UTC）
+    --
+    每个特征一列 : float
+  }
+}
+
+package "STR 策略与调仓" $C_STR {
+  entity "STR-1 Strategy 策略" as Strategy {
+    * strategy : string <<PK>>
+    --
+    * rebalance : object（days、times …）
+    * lookback_sessions : int
+    data : object（download、today_bar）
+    params / split / paper : object
+    drawdown / costs / attribution / features : object
+  }
+  entity "STR-2 UniverseMembership 品种池成员" as UniverseMembership {
+    * strategy : string <<PK,FK>>
+    * instrument_id : string <<PK,FK>>
+    * valid_from : date <<PK>>
+    --
+    valid_to : date
+  }
+  entity "STR-3 Run 调仓运行" as Run {
+    * strategy : string <<PK,FK>>
+    * exec_session : date <<PK>>（事件时间：下单的交易日）
+    * slot : HH:MM <<PK>>（事件时间：调仓时间点）
+    --
+    * signal_session : date（信号用到哪一天的数据）
+    data_as_of : datetime（读 gold 的时点 t）
+    * run_at : datetime
+    * mode : dry_run | submit
+    * status : dry_run | blocked | submitted | partial
+    turnover : float
+    drawdown / cost_estimate : object
+    gold_inputs / feature_inputs : object[]
+    * failures / notes : string[]
+  }
+  entity "STR-4 TargetWeight 目标权重" as TargetWeight {
+    * strategy : string <<PK,FK>>
+    * exec_session : date <<PK,FK>>
+    * slot : HH:MM <<PK,FK>>
+    * instrument_id : string <<PK,FK>>
+    --
+    * weight : float
+  }
+  entity "STR-5 SimPnl 仿真盈亏" as SimPnl {
+    * strategy : string <<PK,FK>>
+    * session : date <<PK>>（事件时间）
+    --
+    同 StrategyPnl 的字段：
+    * position_pnl / trade_pnl : number（USD）
+    * commission : number（USD，假设的）
+    * pnl : number（USD）
+    * return : float（pnl / capital）
+    只有仿真有：
+    * commission_per_contract / slippage_ticks : number
+    * slippage : number（USD，已含在 trade_pnl 里）
+    * data_as_of : datetime（读 gold 的时点）
+    * git_sha : string（代码版本）
+    * run_at : datetime
+  }
+  entity "STR-6 SimPosition 仿真持仓" as SimPosition {
+    * strategy : string <<PK,FK>>
+    * taken_at : datetime <<PK>>（收盘时刻）
+    * instrument_id : string <<PK,FK>>（连续合约）
+    --
+    同 PositionSnapshot 的字段：
+    * session : date
+    slot : 总是空（收盘后）
+    * qty : number（不取整）
+    * price / multiplier : number
+    * market_value : number（USD）
+  }
+}
+
+package "EXE 执行与账户" $C_EXE {
+  entity "EXE-1 Order 订单" as Order {
+    * strategy : string <<PK,FK>>
+    * client_order_id : string <<PK>>（{strategy}-{exec_session}T{HHMM}-{symbol}-{reason}，T{HHMM} = Run 的 slot）
+    --
+    exec_session : date <<FK>>（Run）
+    instrument_id : string <<FK>>
+    * side : buy | sell
+    * qty : number
+    reason : open | close | adjust | roll
+    * status : string（最新状态）
+    * submitted_at : datetime | null（事件时间）
+    updated_at : datetime（最后一次和券商同步）
+  }
+  entity "EXE-2 Fill 成交" as Fill {
+    * broker : string <<PK>>
+    * exec_id : string <<PK>>（券商的成交编号）
+    --
+    * client_order_id : string <<FK>>
+    * qty : number
+    * price : number
+    * filled_at : datetime（事件时间）
+    commission : number
+  }
+  entity "EXE-3 EquitySnapshot 账户净值" as EquitySnapshot {
+    * strategy : string <<PK,FK>>
+    * session : date <<PK>>（事件时间）
+    * known_from : datetime <<PK>>
+    --
+    known_to : datetime
+    * equity : number（USD）
+    * source : NetLiquidation | PreviousDayEquityWithLoanValue
+  }
+  entity "EXE-4 PositionSnapshot 持仓快照" as PositionSnapshot {
+    * strategy : string <<PK,FK>>
+    * taken_at : datetime <<PK>>（事件时间）
+    * instrument_id : string <<PK,FK>>
+    --
+    * session : date
+    slot : HH:MM（空 = 收盘后）
+    * qty : number（负 = 空头，0 = 没有持仓）
+    * price / multiplier : number
+    * market_value : number（USD）
+  }
+  entity "EXE-5 StrategyPnl 策略每日盈亏" as StrategyPnl {
+    * strategy : string <<PK,FK>>
+    * session : date <<PK>>（事件时间）
+    --
+    * position_pnl / trade_pnl : number（USD）
+    * commission : number（USD）
+    * pnl : number（USD）
+    * return : float（pnl / capital）
+  }
+  entity "EXE-6 PerformanceAttribution 收益归因" as PerformanceAttribution {
+    * strategy : string <<PK,FK>>
+    * session : date <<PK,FK>>
+    --
+    * live_return / sim_return / diff / residual : float
+    fill_price / commission / unfilled : float
+    rounding / roll_basis : float
+    rolling_diff : float
+    within_threshold : bool
+  }
+  entity "EXE-7 ClosePrice 合约收盘价" as ClosePrice {
+    * strategy : string <<PK,FK>>
+    * session : date <<PK>>（事件时间）
+    * instrument_id : string <<PK,FK>>（到期月合约）
+    --
+    * close : number（IBKR 的收盘价）
+  }
+}
+
+Instrument " <b>1</b> " ||--|{ InstrumentIdentifier
+Instrument " <b>2</b> " ||--o{ DailyBar
+Instrument " <b>3</b> " ||--o{ UniverseMembership
+Strategy " <b>4</b> " ||--o{ UniverseMembership
+Strategy " <b>5</b> " ||--o{ Run
+Run " <b>6</b> " ||--o{ TargetWeight
+Instrument " <b>7</b> " ||--o{ TargetWeight
+Run " <b>8</b> " ||--o{ Order
+Instrument " <b>9</b> " ||--o{ Order
+Order " <b>10</b> " ||--o{ Fill
+Strategy " <b>11</b> " ||--o{ EquitySnapshot
+Strategy " <b>12</b> " ||--o{ SimPnl
+SimPnl " <b>13</b> " ||--|{ SimPosition
+Instrument " <b>14</b> " ||--o{ SimPosition
+Strategy " <b>15</b> " ||--o{ PositionSnapshot
+Instrument " <b>16</b> " ||--o{ PositionSnapshot
+Strategy " <b>17</b> " ||--o{ StrategyPnl
+StrategyPnl " <b>18</b> " ||--o| PerformanceAttribution
+SimPnl " <b>19</b> " ||--o| PerformanceAttribution
+Instrument " <b>20</b> " ||--o{ FeatureValue
+Strategy " <b>21</b> " ||--o{ ClosePrice
+Instrument " <b>22</b> " ||--o{ ClosePrice
+
+InstrumentIdentifier -[hidden]-> DailyBar
+DailyBar -[hidden]-> Strategy
+
+legend top left
+  <b>箭头怎么看</b>　实体 — 实体：连线没有箭头，表示两个实体的记录怎么对应，不是数据流；两端的符号 = 另一端的 1 条记录对应这一端几条
+  |= 这一端的符号 |= 几条 |
+  | 两条短竖线 | 正好 1 条 |
+  | 圆圈 + 一条短竖线 | 0 或 1 条 |
+  | 短竖线 + 三叉 | 1 条或多条 |
+  | 圆圈 + 三叉 | 0 条或多条 |
+  例：线 5 的 Strategy 端是两条短竖线，Run 端是圆圈 + 三叉：1 个策略有 0 到多次调仓，每次调仓只属于 1 个策略
+
+  <b>连线编号</b>　编号写在连线的起点旁边；只在本图内有效，和步骤编号 ①-㉚ 无关
+  |= 编号 |= 从 → 到 |= 关系 |= 编号 |= 从 → 到 |= 关系 |= 编号 |= 从 → 到 |= 关系 |
+  | 1 | Instrument → InstrumentIdentifier | 代码历史 | 8 | Run → Order | 发出的订单 | 15 | Strategy → PositionSnapshot | 下单前、收盘后 |
+  | 2 | Instrument → DailyBar | 日线 | 9 | Instrument → Order | 买卖的证券 | 16 | Instrument → PositionSnapshot | 持仓的证券 |
+  | 3 | Instrument → UniverseMembership | 属于哪些策略 | 10 | Order → Fill | 一笔订单多笔成交 | 17 | Strategy → StrategyPnl | 每个交易日一行 |
+  | 4 | Strategy → UniverseMembership | 品种池 | 11 | Strategy → EquitySnapshot | 每个交易日的净值 | 18 | StrategyPnl → PerformanceAttribution | 同一天的实盘收益 |
+  | 5 | Strategy → Run | 每次调仓一条 | 12 | Strategy → SimPnl | 每个交易日一行 | 19 | SimPnl → PerformanceAttribution | 同一天的仿真收益 |
+  | 6 | Run → TargetWeight | 目标权重 | 13 | SimPnl → SimPosition | 同一天的仿真持仓 | 20 | Instrument → FeatureValue | 共享特征 |
+  | 7 | Instrument → TargetWeight | 权重对应的证券 | 14 | Instrument → SimPosition | 持仓的证券 | 21 | Strategy → ClosePrice | 交易过的合约每个交易日一行 |
+  |  |  |  |  |  |  | 22 | Instrument → ClosePrice | 收盘价对应的证券 |
+
+  <b>两个时间</b>　事件时间 = 值描述的时刻；known_from / known_to = 系统知道这个值的区间（UTC）
+  供应商改历史时不覆盖：给旧版本写 known_to，再加一个新版本
+  按时点 t 取数：known_from ≤ t 且（known_to 为空 或 t < known_to）
+  <b>instrument_id</b> = IBKR conId，所有事实都用它，不用合约代码（期货合约代码约十年重复一次）
+  <b>读完应知道</b>：每个实体的主键；Instrument 是所有事实的外键；
+  DailyBar 和 EquitySnapshot 带 known_from，回测可以按时点取数，不会用到事后修订的值；
+  FeatureValue 由 DailyBar 的最新版本算出，重算时覆盖，不带 known_from；
+  SimPnl、SimPosition 写下后不改，所以能看到当天的代码和数据算出来是多少；
+  它们和实盘的 StrategyPnl、PositionSnapshot 同一套字段，可以直接相减
+endlegend
+
+@enduml

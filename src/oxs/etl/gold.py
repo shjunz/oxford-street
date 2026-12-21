@@ -3,7 +3,7 @@ gold.py - Public gold: write lock, versioned merge and point-in-time reads.
 
 Step ⑪.4 writes the public gold under gold_lock(); strategies read it with
 read_daily_bars() as of data_as_of (step ⑫.2). Tables and their keys follow the
-data dictionary (docs/D4_architecture/D2_logical/data-dictionary.csv):
+data dictionary (docs/D4_Data_architecture/D2_logical/data-dictionary.csv):
     instrument             one row per instrument, overwritten
     instrument_identifier  one row per code validity, overwritten
     daily_bar              versioned with known_from / known_to, one file per year
@@ -356,7 +356,7 @@ def _read_versions(table, years=None):
         files = [f for f in files if int(f.parent.name.removeprefix("year=")) in wanted]
     if not files:
         return pd.DataFrame(), [], []
-    contents = [storage.read(f) for f in files]
+    contents = storage.read_many(files)
     rows = pd.concat([pd.read_parquet(io.BytesIO(body)) for body, _ in contents], ignore_index=True)
 
     return rows, files, [version for _, version in contents]
@@ -428,6 +428,62 @@ def read_instruments():
 
     return instruments, _gold_inputs(files, versions)
 
+# Bronze files a gold table was built from
+def loaded_sources(table):
+    """
+    Bronze files listed in the CleanRecords of a gold table: every file
+    loaded into it.
+
+    Parameters
+    ----------
+    table : str
+        Gold table name.
+
+    Returns
+    -------
+    sources : set of str
+        Bronze file paths relative to data/. Empty if nothing is stored.
+    """
+
+    records = storage.read_many(f.with_suffix(".json") for f in _table_files(table))
+
+    return {s for body, _ in records if body is not None for s in json.loads(body)["sources"]}
+
+# CleanRecord write
+def _write_record(path, sources, rows=None):
+    """
+    Write the CleanRecord .json next to a gold file, unless it would not
+    change. Its sources add to those already recorded, so a load that changed
+    no row is recorded too.
+
+    Parameters
+    ----------
+    path : Path
+        Parquet file.
+    sources : list of Path
+        Bronze files used in this write.
+    rows : pd.DataFrame or None
+        Rows of the file, for the date range. None to keep the recorded one;
+        nothing is written then if the file has no record yet.
+    """
+
+    record_path = path.with_suffix(".json")
+    stored, _ = storage.read(record_path)
+    old = json.loads(stored) if stored is not None else None
+    if old is None and rows is None:
+        return
+    used = sorted(set(old["sources"] if old else []) | {p.relative_to(DATA_DIR).as_posix() for p in sources})
+    if rows is None:
+        record = {**old, "sources": used}
+    else:
+        date_column = "timestamp" if "timestamp" in rows else "valid_from" if "valid_from" in rows else None
+        dates = pd.to_datetime(rows[date_column].dropna(), utc=True) if date_column else pd.Series()
+        record = {"start": f"{dates.min():%Y-%m-%d}" if len(dates) else None,
+                  "end": f"{dates.max():%Y-%m-%d}" if len(dates) else None,
+                  "sources": used}
+    if record != old:
+        storage.save(record_path, json.dumps(record, indent=2), "oxs.etl.gold")
+
 # Gold file and its CleanRecord write
 def _write_file(rows, path, sources, sort_by):
     """
@@ -448,21 +504,10 @@ def _write_file(rows, path, sources, sort_by):
 
     rows = rows.sort_values(sort_by, ignore_index=True)
     storage.save(path, rows.to_parquet(index=False), "oxs.etl.gold")
-
-    # CleanRecord: date range of the rows and every bronze file used so far
-    record_path = path.with_suffix(".json")
-    stored, _ = storage.read(record_path)
-    used = json.loads(stored)["sources"] if stored is not None else []
-    used = sorted(set(used) | {p.relative_to(DATA_DIR).as_posix() for p in sources})
-    date_column = "timestamp" if "timestamp" in rows else "valid_from" if "valid_from" in rows else None
-    dates = pd.to_datetime(rows[date_column].dropna(), utc=True) if date_column else pd.Series()
-    record = {"start": f"{dates.min():%Y-%m-%d}" if len(dates) else None,
-              "end": f"{dates.max():%Y-%m-%d}" if len(dates) else None,
-              "sources": used}
-    storage.save(record_path, json.dumps(record, indent=2), "oxs.etl.gold")
+    _write_record(path, sources, rows)
 
 # Gold table update
-def update_table(table, fresh, sources):
+def update_table(table, fresh, sources, stored=None):
     """
     Merge new rows into a gold table and rewrite the files that changed. The
     caller holds gold_lock().
@@ -475,7 +520,11 @@ def update_table(table, fresh, sources):
         New rows. Index = row number, Columns = the table's columns; known_from
         (UTC) for a versioned table.
     sources : list of Path
-        Bronze files `fresh` was built from.
+        Bronze files `fresh` was built from; recorded even if no row
+        changed, so loaded_sources lists them.
+    stored : pd.DataFrame or None
+        Rows already read with read_table: the whole table, or for a table
+        by year every year of `fresh`. Read here if None.
 
     Returns
     -------
@@ -485,26 +534,38 @@ def update_table(table, fresh, sources):
 
     spec = TABLES[table]
     key = spec["key"]
-    if fresh.empty:
-        return 0
     sort_by = key + (["known_from"] if spec["versioned"] else [])
+
+    # No rows: only the sources are recorded, in the newest file's record
+    if fresh.empty:
+        files = _table_files(table)
+        if sources and files:
+            _write_record(files[-1], sources)
+        return 0
 
     # Unpartitioned: one file
     if not spec["by_year"]:
-        stored, _ = read_table(table)
+        stored = read_table(table)[0] if stored is None else stored
         merged, added = merge_overwrite(stored, fresh, key, spec.get("complete_per"))
         if added:
             _write_file(merged, gold_path(table), sources, sort_by)
+        elif len(stored):
+            _write_record(gold_path(table), sources)
         return added
 
-    # By year of timestamp: only the years of the new rows are read and rewritten
+    # By year of timestamp: only the years of the new rows are read (one listing) and rewritten
     years = fresh["timestamp"].dt.year
+    if stored is None:
+        stored, _ = read_table(table, years.unique())
+    stored_years = stored["timestamp"].dt.year if len(stored) else pd.Series(dtype=int)
     total = 0
     for year in sorted(years.unique()):
-        stored, _ = read_table(table, [year])
-        merged, added = merge_versions(stored, fresh.loc[years == year], key)
+        rows = stored.loc[stored_years == year].reset_index(drop=True) if len(stored) else pd.DataFrame()
+        merged, added = merge_versions(rows, fresh.loc[years == year], key)
         if added:
             _write_file(merged, gold_path(table, year), sources, sort_by)
+        elif len(rows):
+            _write_record(gold_path(table, year), sources)
         total += added
 
     return total

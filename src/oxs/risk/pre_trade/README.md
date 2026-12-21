@@ -4,11 +4,11 @@
 
 ## C3 组件
 
-![C3 Pre-trade 风控](../../../../docs/C4_Architecture/risk-pre-trade/C3-risk-pre-trade.svg)
+![C3 Pre-trade 风控](../../../../docs/C4_System_architecture/risk-pre-trade/C3-risk-pre-trade.svg)
 
 ## C4 代码
 
-![C4 Pre-trade 风控](../../../../docs/C4_Architecture/risk-pre-trade/C4-risk-pre-trade.svg)
+![C4 Pre-trade 风控](../../../../docs/C4_System_architecture/risk-pre-trade/C4-risk-pre-trade.svg)
 
 ## 运行
 
