@@ -2,11 +2,11 @@
 
 下单前检查数据、权重、账户和订单，决定这次调仓能不能下单。
 
-## C3 组件
+## C3 Component
 
 ![C3 Pre-trade 风控](../../../../docs/C4_System_architecture/risk-pre-trade/C3-risk-pre-trade.svg)
 
-## C4 代码
+## C4 Code
 
 ![C4 Pre-trade 风控](../../../../docs/C4_System_architecture/risk-pre-trade/C4-risk-pre-trade.svg)
 

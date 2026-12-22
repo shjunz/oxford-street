@@ -13,7 +13,7 @@ C4 图（`docs/C4_System_architecture/`）讲**程序**怎么分；这里的图�
 | **D3 物理数据架构** | 存在哪、放多久 | 存储布局、物理 schema、保留规则 | 转换、任务 |
 | **D4 数据血缘** | 数据怎么流动、由哪个任务跑 | 数据集血缘、任务 DAG、执行流程 | 字段定义 |
 
-技术名词（S3、Parquet、ECS、EventBridge、模块名）只出现在 D3、D4。部署（ECS、镜像）不在这里另画，见 C4 的 [C2-deployment-ibkr.svg](../C4_System_architecture/C2-deployment-ibkr.svg)；网络（子网、安全组、DNS、路由）见 [docs/N5_Networking_architecture/](../N5_Networking_architecture/README.md)。
+技术名词（S3、Parquet、ECS、EventBridge、模块名）只出现在 D3、D4。部署不在这里另画：哪个代码包跑在哪个节点上见 C4 的 [C2-deployment-ibkr.svg](../C4_System_architecture/C2-deployment-ibkr.svg)；ECS、网络、安全、S3 桶的配置见 [docs/I_Infra_architecture/](../I_Infra_architecture/README.md)。
 
 ## 2. 图清单（建议阅读顺序）
 

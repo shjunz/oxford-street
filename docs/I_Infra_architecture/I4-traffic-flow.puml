@@ -1,5 +1,5 @@
-@startuml N2-traffic-flow
-' N2 Traffic Flow - 一次 rebalance 运行的网络流量：每个请求从谁到谁、走哪个出口、用什么协议
+@startuml I4-traffic-flow
+' I4 Traffic Flow - 一次 rebalance 运行的网络流量：每个请求从谁到谁、走哪个出口、用什么协议
 ' 步骤编号和 C4 的 workspace.dsl 相同；没有编号的是 ECS 自己做的事（拉镜像、写日志），C4 不画。
 ' performance、data_update 的路径相同，只是 TWS API 上的请求和 S3 上读写的文件不同。
 
@@ -11,13 +11,13 @@ skinparam BoxPadding 8
 autonumber stop
 
 title
-<size:22><b>N2 网络流量路径</b></size>
+<size:22><b>I4 网络流量路径</b></size>
 <size:14><plain>目的：一次 rebalance 运行里，每个请求走哪个出口、用什么协议</plain></size>
 end title
 
 legend top left
   <b>箭头怎么看</b>　从上往下是先后顺序；箭头从发起连接的一方指向对方，回包不画
-  每条消息先写连线标号（圈字母，N1-N5 共用，走哪个出口、用什么协议见下表），再写 C4 的步骤编号（圈数字）
+  每条消息先写连线标号（圈字母，本文件夹的图共用，走哪个出口、用什么协议见下表），再写 C4 的步骤编号（圈数字）
   $LINK_HEAD
   $LINK_A
   $LINK_B

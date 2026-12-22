@@ -11,6 +11,7 @@
 | 任何代码 | 所在模块的 `README.md`；`docs/C4_System_architecture/workspace.dsl` 里对应的容器和步骤 |
 | 数据、字段、文件路径、任务 | `docs/D4_Data_architecture/registry.md`，以及它指向的图和 schema |
 | 测试 | `docs/T2_Test_architecture/README.md` |
+| `infra/`、部署、AWS 资源 | `docs/I_Infra_architecture/README.md` 第 2 节的非功能需求、第 3 节的决策，再按第 5 节的表找到对应的 I 图 |
 
 ## 2. 写完代码之后
 
@@ -25,6 +26,7 @@
 | 实体、数据集、存储路径、任务变了 | 先改 `registry.md`，再按 `docs/D4_Data_architecture/README.md` 第 8 节同步 D1–D4 图 | `make data-diagrams` |
 | 记录或数据表的字段变了 | `docs/D4_Data_architecture/D3_physical/schemas/`；`D2_logical/data-dictionary.csv` | 图有变化时 `make data-diagrams` |
 | 新增、删除测试 | `test-diagrams.py` 的 `GROUPS` | `make test-diagrams` |
+| `infra/` 的资源、环境、网络、权限、密钥、存储配置、告警或发布流程变了 | `docs/I_Infra_architecture/` README 第 3 节的决策，再改对应的 I 图；和第 2 节的非功能需求冲突时先停下问用户；新增连接先改 `common/links.iuml` | `make infra-diagrams` |
 | 命令、配置项、规则变了 | 所在模块的 `README.md`；策略配置还要改 `strategy_template` | — |
 | `docs/src_next_update/` 里的待办做完了 | 删掉对应条目 | — |
 

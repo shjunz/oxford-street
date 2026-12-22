@@ -1,0 +1,54 @@
+@startuml I3-compute-scheduling
+' I3 Compute & Scheduling - 每个 ECS 服务、任务的运行配置（规格、架构、镜像、网络）、谁按什么时间启动它、一次运行从开始到结束做什么
+' 容器里跑哪些代码包、执行哪些步骤见 C4 的 C2-deployment-ibkr；这里只画运行配置和生命周期。
+
+!include common/style.iuml
+!include common/links.iuml
+left to right direction
+skinparam nodesep 25
+skinparam ranksep 70
+
+title
+<size:22><b>I3 计算与调度</b></size>
+<size:14><plain>目的：每个 ECS 服务、任务用什么规格和镜像运行，谁在什么时间启动它，一次运行从开始到结束做什么</plain></size>
+end title
+
+legend top left
+  <b>箭头怎么看</b>　实线箭头 = 启动（EventBridge 规则启动任务）；虚线箭头 = 拉镜像、写日志（容器 → 镜像仓库、日志组）；橙色点线框 = 未定义
+  线上的圈字母是连线标号（本文件夹的图共用），含义见下表；圈数字是 C4 的步骤编号
+  $LINK_HEAD
+  $LINK_A
+  $LINK_B
+  $LINK_I
+endlegend
+
+rectangle "<$EventBridge{scale=0.4,color=#E7157B}>\nEventBridge Scheduler（芝加哥时间）\n1：rebalance 每个策略的每个调仓时间点一条\n（来自 config.yaml 的 rebalance.times；每个工作日都触发，不是调仓日就直接结束）\n2：performance 每个策略一条，交易日 16:15\n3：data_update 每个数据供应商一条，交易日 16:45" as EB <<aws>>
+
+rectangle "<$ElasticContainerService{scale=0.4,color=#ED7100}>\nECS 集群 oxs（只用 Fargate）" as CLUSTER <<vpc>> {
+  rectangle "<$Fargate{scale=0.4,color=#ED7100}>\n<b>ECS service ib-gateway</b>\n常驻，desired count = 1（同一 IBKR 用户名同时只能有一个会话）\nx86_64（IBKR 只有 x64 安装包）\n镜像：IB Gateway + IBC + Xvfb\n服务发现：ib-gateway.oxs.local\n每天重启一次：收盘后，避开调仓时间点、performance、data_update" as GW <<app>>
+  rectangle "规格（vCPU / 内存）、重启的具体时间：未定义（PD-11、PD-13）" as GWSIZE <<unknown>>
+  rectangle "<$Fargate{scale=0.4,color=#ED7100}>\n<b>ECS task oxs-live</b>\n临时，每个请求启动一次，每次独立运行、互不重叠\nARM64（Graviton），镜像 oxs，1 个容器、无 sidecar\n命令：rebalance {name} --submit / performance {name}\n环境变量：OXS_S3_BUCKET、IBKR_*\n50 分钟后自己停止；任务锁 60 分钟后过期" as LIVE <<app>>
+  rectangle "规格（vCPU / 内存）：未定义（PD-12）" as LIVESIZE <<unknown>>
+  rectangle "<$Fargate{scale=0.4,color=#ED7100}>\n<b>ECS task oxs-data-update</b>\n临时，每个交易日休市后一次\nARM64（Graviton），镜像 oxs（和 oxs-live 同一个）\n命令：data_update_{provider}\n增量更新，失败整体重跑（每一步幂等）\n先用 1 vCPU / 4 GB，部署后按用量调整" as DATA <<app>>
+  rectangle "ECS task daily_sim：触发方式、task definition 未定义（PD-22）" as SIM <<unknown>>
+}
+
+rectangle "失败后重试：未定义（PD-1）\nNFR-1 要求 30 分钟内可以重试，\n但 rebalance --submit 只在调仓时间点后 window_minutes（默认 10 分钟）内运行" as RETRY <<unknown>>
+
+rectangle "<$ElasticContainerRegistry{scale=0.4,color=#ED7100}>\nECR\n1：oxs（linux/arm64）\n2：ib-gateway（linux/amd64）\n镜像怎么构建、推送见 I10" as ECR <<aws>>
+rectangle "<$CloudWatch{scale=0.4,color=#E7157B}>\nCloudWatch Logs\n每个服务、任务一个 log group\n保留 30 天" as CWL <<aws>>
+
+GW .. GWSIZE
+LIVE .. LIVESIZE
+EB --> LIVE : Ⓐ ㉘.1
+EB --> DATA : Ⓐ ㉘.1
+EB .. RETRY
+DATA --> SIM : ㉘.1（未定义）
+GW ..> ECR : Ⓑ
+LIVE ..> ECR : Ⓑ
+DATA ..> ECR : Ⓑ
+GW ..> CWL : Ⓘ
+LIVE ..> CWL : Ⓘ
+DATA ..> CWL : Ⓘ
+
+@enduml

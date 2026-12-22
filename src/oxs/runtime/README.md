@@ -2,11 +2,11 @@
 
 所有容器共用的库：读写本机或 S3 上的文件，管理写锁，并在每个任务开始时取回文件（㉘.5）、结束时保存文件和运行审计（㉙）。AWS 资源（S3 桶）的定义在 [infra/](../../../infra/README.md)，不在这里。
 
-## C3 组件
+## C3 Component
 
 ![C3 任务运行与存储](../../../docs/C4_System_architecture/runtime/C3-runtime.svg)
 
-## C4 代码
+## C4 Code
 
 ![C4 任务运行与存储](../../../docs/C4_System_architecture/runtime/C4-runtime.svg)
 

@@ -1,4 +1,4 @@
-' links.iuml - N1-N5 共用的连线标号。每条网络连接在这里定义一次，各图的线上只写标号（Ⓐ、Ⓑ…），
+' links.iuml - 本文件夹的图共用的连线标号。每条网络连接在这里定义一次，各图的线上只写标号（Ⓐ、Ⓑ…），
 ' 图上方的标号表只列这张图用到的行：legend 里先写 $LINK_HEAD，再写用到的 $LINK_A、$LINK_B…
 ' 用圈字母，不用 ①-㉚：圈数字是 C4 的步骤编号（workspace.dsl），两套编号不混用。
 ' 出口：IGW = 经 Internet Gateway 走公网地址；S3 endpoint = 经 S3 gateway endpoint；VPC 内网 = 同一个 VPC 里直接通；控制面 = AWS 自己的网络，不经 VPC。
@@ -16,3 +16,6 @@
 !$LINK_J = "| Ⓙ | 解析 AWS 服务、IBKR 的公网域名 | ECS task、ib-gateway → VPC DNS → 公网 DNS | VPC 内网 | UDP / TCP 53 |"
 !$LINK_K = "| Ⓚ | ECS 服务发现把 ib-gateway.oxs.local 改成 Gateway 新的内网 IP | ECS 控制面 → 私有 DNS 命名空间 oxs.local | 控制面 | AWS API |"
 !$LINK_L = "| Ⓛ | 公网主动连进来，被安全组挡住 | 任何公网地址 → ECS task、ib-gateway | — | 任何 |"
+!$LINK_M = "| Ⓜ | 读写 S3 桶（回测只读公有 gold；同步 records/） | Quant Developer 本机 → S3 | 公网 | HTTPS |"
+!$LINK_N = "| Ⓝ | 推送镜像 oxs（linux/arm64）、ib-gateway（linux/amd64） | 构建机器（未定义）→ ECR | 公网 | HTTPS |"
+!$LINK_O = "| Ⓞ | cdk deploy：上传模板，建、改 stack 里的资源 | 部署机器（Quant Developer 本机）→ CloudFormation | 公网 | HTTPS |"

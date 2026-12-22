@@ -2,11 +2,11 @@
 
 从数据供应商下载原始数据（bronze），统一格式后合并进公有 gold，再算多个策略共用的特征（feature）。现在只有 IBKR 一家，范围是账户免费能拿到的期货数据。
 
-## C3 组件
+## C3 Component
 
 ![C3 数据ETL](../../../docs/C4_System_architecture/etl/C3-etl.svg)
 
-## C4 代码
+## C4 Code
 
 ![C4 数据ETL](../../../docs/C4_System_architecture/etl/C4-etl.svg)
 

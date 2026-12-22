@@ -2,15 +2,15 @@
 
 ## 架构（C4）
 
-### C1 系统上下文
+### C1 System Context
 
-![C1 系统上下文](docs/C4_System_architecture/C1-context.svg)
+![C1 System Context](docs/C4_System_architecture/C1-context.svg)
 
 Quant Researcher 在 QuantConnect 上用 QuantConnect Data Provider API 的数据研究、回测策略（规则策略、因子策略），把策略通用函数移植到本系统的 `src/oxs/research/`；表现好的策略确定并购买它需要的数据（Oxford Street Data Provider，目前只有 IBKR TWS），再移植到 `strategy/`。Quant Developer 负责手动运行本系统的回测（只用历史数据，不需要账户）和实盘交易上线 / 下线。IBKR TWS 既用于交易，也是本系统目前唯一的数据源：本系统经 TWS API（IB Gateway）读账户、下单，也经它下载期货合约信息和日线（图上的 Oxford Street Data Provider）；IBKR 上有两个独立的账户，各有自己的 master 用户名和 paper 账户。prod 环境用 Account Owner 的账户，按用途分五个用户名：Account Owner 用 prod master 用户名，Quant Developer 部署的 IB Gateway 用自动交易用户名，Trader 用手动交易用户名手动调仓、撤单，Quant Researcher 用只读用户名盯盘，prod paper 用户名登录 paper 账户，在用真实资金前试运行。dev 环境用 Quant Developer 的账户：Quant Developer 用 dev master 用户名管理账户，用 dev paper 用户名登录 paper 账户测试下单。
 
-### C2 容器
+### C2 Container
 
-![C2 容器](docs/C4_System_architecture/C2-containers.svg)
+![C2 Container](docs/C4_System_architecture/C2-containers.svg)
 
 Oxford Street 框里分两块："/src/oxs" 是代码容器；"AWS S3 · Oxford Street 云数据" 是存储，放共享数据（原始数据 bronze 和所有策略共用的公有 gold）和运行记录。箭头表示数据流向，编号是先后顺序。图右边的表格分 6 类：研究、策略移植与上线，加上 [D4.1 任务 DAG](docs/D4_Data_architecture/D4_lineage/D4-1-pipeline-dag.svg) 的 5 个任务；几个任务共用的步骤在每个任务里各列一行：
 
@@ -33,9 +33,9 @@ C1–C3 的箭头起点是数据源，终点是处理这一步的代码所在的
 
 [docs/D4_Data_architecture/](docs/D4_Data_architecture/README.md) 的数据图用同一套编号、同一个含义，全表见 [registry.md](docs/D4_Data_architecture/registry.md) R4；生成图的脚本会检查两边是否一致，以及图上每个编号是否都在表格里。API 箭头：GET 从 API 指向读取方，POST 从发送方指向 API。
 
-### 网络（N1–N5）
+### 基础设施（I1–I10）
 
-[docs/N5_Networking_architecture/](docs/N5_Networking_architecture/README.md) 的五张图讲 AWS 上的网络：N1 网络拓扑、N2 一次运行的流量路径、N3 安全组和 IAM 角色、N4 每个 ECS 服务和任务的网络配置、N5 DNS 与路由。
+[docs/I_Infra_architecture/](docs/I_Infra_architecture/README.md) 讲这些程序在 AWS 上怎么运行。先看 I1 总览，再看非功能需求、关键决策（已决定和待定的都列在一张表里）和故障模式表；其余的图按视角分组：结构（I2 网络拓扑与路由、I3 计算与调度）、行为（I4 一次运行的流量路径）、横切关注点（I5 网络安全、I6 身份与密钥、I7 存储）、运维（I8）、构建与发布（I9 环境与 stack、I10 发布流程）。
 
 ### 测试（T1、T2）
 
@@ -43,7 +43,7 @@ C1–C3 的箭头起点是数据源，终点是处理这一步的代码所在的
 
 ### 各容器的 README
 
-每份 README 都按同样的顺序写：C3 组件、C4 代码、运行、规则、计划中。图上已经有的内容不再用文字重复。
+每份 README 都按同样的顺序写：C3 Component、C4 Code、运行、规则、计划中。图上已经有的内容不再用文字重复。
 
 | 容器 | 类型 | 代码 | C3 / C4 在哪看 |
 | --- | --- | --- | --- |

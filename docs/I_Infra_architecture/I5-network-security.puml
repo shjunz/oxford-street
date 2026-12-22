@@ -1,0 +1,46 @@
+@startuml I5-network-security
+' I5 Network Security - 谁能连谁：安全组规则、被挡住的入站、每段连接是否加密
+' IAM 角色、密钥和静态加密见 I6。
+' 没有 private subnet：任务和 Gateway 都有公网 IP，挡住公网入站的是安全组，不是"没有公网 IP"。
+
+!include common/style.iuml
+!include common/links.iuml
+left to right direction
+skinparam nodesep 30
+skinparam ranksep 80
+
+title
+<size:22><b>I5 网络安全</b></size>
+<size:14><plain>目的：谁能连谁、被什么挡住、每段连接是否加密</plain></size>
+end title
+
+legend top left
+  <b>箭头怎么看</b>　绿色实线 = 允许的连接，箭头从发起连接的一方指向对方（回包由安全组自动放行，不画）；红色虚线 = 被安全组挡住的入站
+  线上的圈字母是连线标号（本文件夹的图共用），含义见下表
+  $LINK_HEAD
+  $LINK_E
+  $LINK_G
+  $LINK_H
+  $LINK_L
+endlegend
+
+rectangle "公网（不可信）" as NET <<net>> {
+  rectangle "任何公网地址" as ANY <<net>>
+  rectangle "IBKR 交易服务器" as IBKR <<net>>
+}
+
+rectangle "VPC oxs · public subnet a、b" as VPC <<vpc>> {
+  rectangle "<$Fargate{scale=0.4,color=#ED7100}>\nECS task oxs-live / oxs-data-update\n<b>安全组 sg-oxs-task</b>\n入站：无；出站：全部放行\n公网 IP：有（只用于出站）" as TASK <<app>>
+  rectangle "<$Fargate{scale=0.4,color=#ED7100}>\nECS service ib-gateway\n<b>安全组 sg-ib-gateway</b>\n入站：只允许来源 = sg-oxs-task，TCP 4002（paper）/ 4001（live）\n出站：全部放行\n公网 IP：有（只用于出站）" as GW <<app>>
+}
+
+
+rectangle "<$SimpleStorageService{scale=0.4,color=#7AA116}>\nS3 桶 oxs-s3-bucket-1213\n禁止公开访问，只接受 HTTPS" as S3 <<aws>>
+
+TASK -[#2E7D32]-> GW : Ⓖ
+GW -[#2E7D32]-> IBKR : Ⓔ
+TASK -[#2E7D32]-> S3 : Ⓗ
+ANY -[#C62828,dashed]-> GW : Ⓛ
+ANY -[#C62828,dashed]-> TASK : Ⓛ
+
+@enduml

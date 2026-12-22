@@ -1,0 +1,52 @@
+@startuml I9-environments-stacks
+' I9 Environments & Stacks - 有哪些环境，每个环境由哪些 CDK stack 组成，每个 stack 建哪些资源，在哪张图里细看
+' 实线框 = infra/ 里已经有代码的 stack；橙色点线框 = 已经决定要建、stack 怎么划分还没定义（PR 5）。
+
+!include common/style.iuml
+!include common/links.iuml
+left to right direction
+skinparam nodesep 30
+skinparam ranksep 70
+
+title
+<size:22><b>I9 环境与 stack</b></size>
+<size:14><plain>目的：有哪些环境，每个 CDK stack 建哪些 AWS 资源，stack 之间谁依赖谁</plain></size>
+end title
+
+legend top left
+  <b>箭头怎么看</b>　实线箭头 = 部署（cdk deploy 把 stack 部署成资源）；虚线箭头 = stack 依赖（箭头指向被依赖的 stack，要先部署它）；橙色点线框 = 未定义
+  线上的圈字母是连线标号（本文件夹的图共用），含义见下表；每个 stack 框的最后一行写细看哪张图
+  $LINK_HEAD
+  $LINK_O
+endlegend
+
+rectangle "Quant Developer 本机\ninfra/ 下运行 npx aws-cdk deploy\n（AWS CDK，Python）" as DEV <<net>>
+
+rectangle "AWS 账号：prod 一个账号；dev 以后部署到 AWS 时另开一个账号\n账号 ID、是否用 AWS Organizations：未定义（PD-2）" as ACCT <<unknown>>
+
+rectangle "AWS Region：未定义（PD-3）（和 S3 桶同一个）" as REGION <<aws>> {
+  rectangle "<$CloudFormation{scale=0.4,color=#E7157B}>\nCloudFormation\n每个 stack 一个 CloudFormation stack" as CFN <<aws>>
+
+  rectangle "<b>oxs-storage</b>　infra/storage_stack.py（已有）\nS3 桶 oxs-s3-bucket-1213\n删除保护开启；删 stack 时不删桶\n细看：I7" as ST <<aws>>
+
+  rectangle "网络：VPC、2 个 public subnet、Internet Gateway、\nS3 gateway endpoint、路由表、安全组、\n私有 DNS 命名空间 oxs.local\n细看：I2、I5\nstack 名、代码：未定义（PD-5）" as NW <<unknown>>
+  rectangle "计算：ECS 集群、task definition oxs-live、oxs-data-update、\nECS service ib-gateway、ECR 仓库、log group\n细看：I3\nstack 名、代码：未定义（PD-5）" as CP <<unknown>>
+  rectangle "身份与密钥：IAM 执行角色、任务角色、\nSecrets Manager secret、SSM 参数\n细看：I6\nstack 名、代码：未定义（PD-5）" as SC <<unknown>>
+  rectangle "定时：EventBridge Scheduler 规则\n（从 strategy/*/config.yaml 生成）\n细看：I3\nstack 名、代码：未定义（PD-5）" as SCH <<unknown>>
+  rectangle "运维：告警、通知\n细看：I8\nstack 名、代码：未定义（PD-5）" as OPS <<unknown>>
+}
+
+DEV --> CFN : Ⓞ
+CFN --> ST
+CFN --> NW
+CFN --> CP
+CFN --> SC
+CFN --> SCH
+CFN --> OPS
+CP ..> NW
+CP ..> SC
+CP ..> ST
+SCH ..> CP
+ACCT .. REGION
+
+@enduml

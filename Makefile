@@ -9,7 +9,7 @@ BIN    := $(VENV)/bin
 ARCH  := docs/C4_System_architecture
 DATA  := docs/D4_Data_architecture
 TEST  := docs/T2_Test_architecture
-NET   := docs/N5_Networking_architecture
+INFRA := docs/I_Infra_architecture
 PUML  := build/diagrams
 TOOLS ?= $(HOME)/.local/share/oxs-diagram-tools
 JAVA  ?= $(firstword $(wildcard /opt/homebrew/opt/openjdk/bin/java) java)
@@ -21,7 +21,7 @@ LAYOUT := $(if $(DOT),-graphvizdot $(DOT),-Playout=smetana)
 PY    := uv run --no-project python
 STRUCTURIZR_VERSION := 2025.11.09
 PLANTUML_VERSION    := 1.2025.10
-.PHONY: help install lock upgrade env clean clean-bronze diagram-tools diagrams diagrams-preview data-diagrams test-diagrams network-diagrams
+.PHONY: help install lock upgrade env clean clean-bronze diagram-tools diagrams diagrams-preview data-diagrams test-diagrams infra-diagrams
 
 help:  ## List available commands
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-13s %s\n", $$1, $$2}'
@@ -91,10 +91,10 @@ test-diagrams:  ## Count the tests and render the test diagrams in docs/T2_Test_
 	$(JAVA) -Djava.awt.headless=true -jar $(TOOLS)/plantuml.jar -tsvg -charset UTF-8 $(LAYOUT) \
 		$(TEST)/T1_coverage/*.puml $(TEST)/T2_traceability/*.puml
 
-network-diagrams:  ## Render the PlantUML network diagrams in docs/N5_Networking_architecture/ (N1-N5) to SVG
+infra-diagrams:  ## Render the PlantUML infra diagrams in docs/I_Infra_architecture/ (I1-I10) to SVG
 	$(PY) $(ARCH)/render/steps.py .
 	$(JAVA) -Djava.awt.headless=true -jar $(TOOLS)/plantuml.jar -tsvg -charset UTF-8 $(LAYOUT) \
-		$(wildcard $(NET)/N*.puml)
+		$(wildcard $(INFRA)/I*.puml)
 
 clean-bronze:  ## Delete all downloaded data in data/bronze
 	@read -p "Delete everything in data/bronze? [y/N] " ans && [ "$$ans" = y ]

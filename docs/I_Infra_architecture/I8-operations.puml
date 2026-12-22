@@ -1,0 +1,54 @@
+@startuml I8-operations
+' I8 Operations - 运行中看什么、出错时谁知道、谁按什么步骤处理；策略上线、下线和 IBKR 登录的人工操作
+' 骨架：已经决定的写实，没决定的用橙色点线框标出（告警、通知、恢复步骤都还没定义）。
+
+!include common/style.iuml
+!include common/links.iuml
+left to right direction
+skinparam nodesep 30
+skinparam ranksep 70
+
+title
+<size:22><b>I8 运维与可观测性</b></size>
+<size:14><plain>目的：运行中看什么，出错时谁知道、按什么步骤处理</plain></size>
+end title
+
+legend top left
+  <b>箭头怎么看</b>　实线箭头 = 运行中产生的信号（日志、退出码）流向哪里；虚线箭头 = 人的操作；橙色点线框 = 未定义
+  线上的圈字母是连线标号（本文件夹的图共用），含义见下表
+  $LINK_HEAD
+  $LINK_I
+endlegend
+
+rectangle "<$Fargate{scale=0.4,color=#ED7100}>\nECS task oxs-live / oxs-data-update\n退出码 0 / 1 / 2" as TASK <<app>>
+rectangle "<$Fargate{scale=0.4,color=#ED7100}>\nECS service ib-gateway\n每天收盘后自动重启一次" as GW <<app>>
+
+rectangle "<$CloudWatch{scale=0.4,color=#E7157B}>\nCloudWatch Logs\n标准输出、错误输出\n每个服务、任务一个 log group，保留 30 天\n要长期留的运行记录、运行审计在 S3" as CWL <<aws>>
+
+rectangle "告警" as ALARM <<aws>> {
+  rectangle "<$CloudWatch{scale=0.4,color=#E7157B}>\n任务失败、Gateway 掉线、data_update 没跑完、\n调仓时间点没有运行审计：\n告警规则、阈值：未定义（PD-16）" as ALR <<unknown>>
+  rectangle "<$SimpleNotificationService{scale=0.4,color=#E7157B}>\n通知：邮件 + 手机推送，发给 Quant Developer\n用哪个服务（SNS、第三方推送）：建议 SNS（PD-17）" as NOTIFY <<unknown>>
+  rectangle "监控面板：建议不做（PD-23）" as DASH <<unknown>>
+  rectangle "预算告警：每月超过 $30 通知，上限 $50\n用哪个服务（AWS Budgets）：建议 AWS Budgets（PD-17）" as BUDGET <<unknown>>
+}
+
+rectangle "人工操作（已经决定）" as HUMAN <<net>> {
+  rectangle "<b>策略上线</b>\nQuant Developer 启用这个策略的 EventBridge 规则" as GOLIVE <<net>>
+  rectangle "<b>策略下线</b>\n1：Quant Developer 停用 EventBridge 规则\n2：Quant Developer 停掉正在运行的 oxs-live 任务\n3：Trader 在 TWS 撤单、平仓" as GODOWN <<net>>
+  rectangle "<b>IBKR 登录</b>\n真钱账户大约每周在 IBKR Mobile 批准一次登录（2FA）\npaper 账户一般不需要" as LOGIN <<net>>
+  rectangle "<b>查看、紧急停止</b>\npython -m oxs.live status / halt / flatten\n不拿锁、不上传，S3 不通时也能用" as CTRL <<net>>
+}
+
+rectangle "事故处理步骤（S3 文件丢失或损坏时按版本恢复、Gateway 长时间连不上）：未定义（PD-21）" as RUNBOOK <<unknown>>
+
+TASK --> CWL : Ⓘ
+GW --> CWL : Ⓘ
+CWL --> ALR
+TASK --> ALR
+ALR --> NOTIFY
+NOTIFY ..> RUNBOOK
+LOGIN ..> GW
+CTRL ..> GW
+GODOWN ..> TASK
+
+@enduml

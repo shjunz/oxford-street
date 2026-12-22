@@ -1,0 +1,49 @@
+@startuml I7-storage
+' I7 Storage - S3 桶这个资源本身：怎么配置、谁从哪条路读写、哪些文件丢了不能重建、怎么恢复
+' 桶里的路径和文件格式见 D4 的 D3.1，每个前缀的保留规则见 D3.2；这里不重复画路径，只画资源和访问。
+
+!include common/style.iuml
+!include common/links.iuml
+left to right direction
+skinparam nodesep 30
+skinparam ranksep 80
+
+title
+<size:22><b>I7 存储</b></size>
+<size:14><plain>目的：S3 桶怎么配置，谁从哪条路读写，哪些文件丢了不能重建、怎么恢复</plain></size>
+end title
+
+legend top left
+  <b>箭头怎么看</b>　实线箭头 = 读写（从发起请求的一方指向桶）；橙色点线框 = 未定义
+  线上的圈字母是连线标号（本文件夹的图共用），含义见下表
+  $LINK_HEAD
+  $LINK_H
+  $LINK_M
+endlegend
+
+rectangle "VPC oxs · public subnet a、b" as VPC <<vpc>> {
+  rectangle "<$Fargate{scale=0.4,color=#ED7100}>\nECS task oxs-live\n读写 strategy/{name}/；读写公有 gold" as LIVE <<app>>
+  rectangle "<$Fargate{scale=0.4,color=#ED7100}>\nECS task oxs-data-update\n读写 providers/、gold/、feature/" as DATA <<app>>
+  rectangle "ECS task daily_sim：未定义（PD-22）" as SIM <<unknown>>
+  rectangle "<$VPCEndpoints{scale=0.4,color=#8C4FFF}>\nS3 gateway endpoint" as S3EP <<vpc>>
+}
+
+rectangle "Quant Developer 本机\n回测只读公有 gold\n同步 strategy/{name}/records/" as LOCAL <<net>>
+
+rectangle "<$SimpleStorageService{scale=0.4,color=#7AA116}>\n<b>S3 桶 oxs-s3-bucket-1213</b>\n版本控制、SSE-S3、禁止公开访问、只接受 HTTPS\n删 stack 时保留；全部 Standard 存储类别\n顶层前缀（详见 D3.1）：\nstrategy/{name}/　每个策略一份，含 records/、_meta/lock、_meta/audit/\nproviders/{provider}/　bronze、metadata、_meta/audit/\ngold/　公有 gold，所有策略只读\nfeature/　共享特征，所有策略只读" as S3 <<aws>>
+
+rectangle "<b>丢了不能重建的文件</b>（只存在这个桶里）\nstrategy/{name}/records/ibkr-orders.json　丢了会重复下单\nstrategy/{name}/records/ibkr-fills.json　丢了缺成交记录\nstrategy/{name}/records/ibkr-equity.csv　丢了缺每日净值\nstrategy/{name}/records/ibkr-positions.csv　丢了缺持仓快照\n这些前缀没有生命周期规则：旧版本一直保留，可以按版本恢复\n（bronze、gold、feature 能从供应商、bronze、gold 重建）" as CRIT <<aws>>
+
+rectangle "备份到另一个 Region 或账号：MVP 不做（AD-20）\n用真实资金前再定" as BACKUP <<aws>>
+rectangle "恢复步骤（找回哪个版本、谁来做、做完怎么核对）：未定义（PD-21）" as RESTORE <<unknown>>
+
+LIVE --> S3EP : Ⓗ
+DATA --> S3EP : Ⓗ
+SIM --> S3EP : Ⓗ
+S3EP --> S3 : Ⓗ
+LOCAL --> S3 : Ⓜ
+S3 .. CRIT
+S3 .. BACKUP
+S3 .. RESTORE
+
+@enduml

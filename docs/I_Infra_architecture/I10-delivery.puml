@@ -1,0 +1,58 @@
+@startuml I10-delivery
+' I10 Delivery - 代码怎么变成正在运行的任务：构建镜像、推送 ECR、cdk deploy、新的 task definition 生效
+' 骨架：PR 5 之前都没有做，已经决定的写实，没决定的用橙色点线框标出。
+
+!include common/style.iuml
+!include common/links.iuml
+left to right direction
+skinparam nodesep 30
+skinparam ranksep 70
+
+title
+<size:22><b>I10 发布流程</b></size>
+<size:14><plain>目的：代码从仓库到正在运行的任务要经过哪些步骤，每一步在哪里做</plain></size>
+end title
+
+legend top left
+  <b>箭头怎么看</b>　实线箭头 = 发布的先后（从上一步指向下一步）；橙色点线框 = 未定义
+  线上的圈字母是连线标号（本文件夹的图共用），含义见下表
+  $LINK_HEAD
+  $LINK_B
+  $LINK_N
+  $LINK_O
+endlegend
+
+rectangle "Git 仓库\nmain 分支" as GIT <<net>>
+rectangle "测试：make 里的哪些检查要先通过：未定义（PD-20）" as TEST <<unknown>>
+
+rectangle "构建（在哪台机器上构建：本机还是 CI，未定义（PD-6））" as BUILD <<net>> {
+  rectangle "<b>镜像 oxs</b>\nDockerfile（PR 5）\nlinux/arm64（Graviton）\n镜像里设 OXS_GIT_SHA = 当前提交" as IMG_OXS <<net>>
+  rectangle "<b>镜像 ib-gateway</b>\nlinux/amd64（IBKR 只有 x64 安装包）\n镜像来源、IB Gateway 版本怎么升级：未定义（PD-9）" as IMG_GW <<net>>
+  rectangle "镜像 tag 规则（git sha、latest）：建议 git sha（PD-7）" as TAG <<unknown>>
+}
+
+rectangle "<$ElasticContainerRegistry{scale=0.4,color=#ED7100}>\nECR\noxs、ib-gateway" as ECR <<aws>>
+
+rectangle "Quant Developer 本机\ninfra/ 下 npx aws-cdk diff、deploy\n只在周末或收盘后发布" as DEPLOY <<net>>
+rectangle "<$CloudFormation{scale=0.4,color=#E7157B}>\nCloudFormation\n更新 stack（见 I9）" as CFN <<aws>>
+
+rectangle "<$ElasticContainerService{scale=0.4,color=#ED7100}>\nECS\n新的 task definition 版本" as ECS <<aws>>
+rectangle "oxs-live、oxs-data-update 什么时候用上新版本（EventBridge 指向哪个版本）：未定义（PD-8）" as ECS_TASK <<unknown>>
+rectangle "ib-gateway 怎么换成新版本：建议（PD-18）\n同一 IBKR 用户名只能有一个会话，新旧容器不能同时登录\n（建议先停旧的再起新的：发布只在收盘后，短暂断开可以接受）" as ECS_GW <<unknown>>
+
+rectangle "出问题时回到上一个版本：未定义（PD-19）" as ROLLBACK <<unknown>>
+
+GIT --> TEST
+TEST --> IMG_OXS
+TEST --> IMG_GW
+IMG_OXS --> ECR : Ⓝ
+IMG_GW --> ECR : Ⓝ
+ECR --> DEPLOY
+DEPLOY --> CFN : Ⓞ
+CFN --> ECS
+ECS --> ECR : Ⓑ
+ECS .. ECS_TASK
+ECS .. ECS_GW
+ECS .. ROLLBACK
+
+@enduml

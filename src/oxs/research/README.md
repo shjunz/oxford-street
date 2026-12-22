@@ -2,11 +2,11 @@
 
 研究因子用的函数库，实盘交易不调用。
 
-## C3 组件
+## C3 Component
 
 ![C3 策略研究](../../../docs/C4_System_architecture/research/C3-research.svg)
 
-## C4 代码
+## C4 Code
 
 ![C4 策略研究](../../../docs/C4_System_architecture/research/C4-research.svg)
 

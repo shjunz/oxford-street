@@ -1,4 +1,4 @@
-' style.iuml - 所有 N1-N5 网络图共用的颜色、边框和 AWS 图标。每张 @startuml 图 !include 它；
+' style.iuml - 本文件夹所有图共用的颜色、边框和 AWS 图标。每张 @startuml 图 !include 它；
 ' 颜色只表示「在哪个网络区域」；橙色点线框只表示「未定义」。
 
 ' ---- AWS 图标（PlantUML 自带的 awslib14）----
@@ -7,6 +7,7 @@
 !include <awslib14/Containers/ElasticContainerRegistry>
 !include <awslib14/Containers/ElasticContainerService>
 !include <awslib14/Containers/Fargate>
+!include <awslib14/ManagementGovernance/CloudFormation>
 !include <awslib14/ManagementGovernance/CloudWatch>
 !include <awslib14/ManagementGovernance/SystemsManagerParameterStore>
 !include <awslib14/NetworkingContentDelivery/CloudMap>
@@ -16,6 +17,7 @@
 !include <awslib14/SecurityIdentityCompliance/IdentityandAccessManagement>
 !include <awslib14/SecurityIdentityCompliance/SecretsManager>
 !include <awslib14/Storage/SimpleStorageService>
+!include <awslib14/ApplicationIntegration/SimpleNotificationService>
 
 ' ---- 区域颜色 ----
 ' NET 公网（VPC 外、AWS 外）/ AWS AWS Region 服务（VPC 外）/ VPC VPC 内 / SUB public subnet / APP 运行我们代码的容器

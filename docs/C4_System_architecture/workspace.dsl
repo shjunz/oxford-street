@@ -516,11 +516,11 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
             ibkrSimulationGroup = deploymentGroup "daily-sim"
 
             deploymentNode "Amazon Web Services" "" "AWS" {
-                ibkrScheduler = infrastructureNode "EventBridge Scheduler" "（1）策略上线\nQuant Developer 启用 EventBridge，\n每个策略的规则：\nrebalance 每个调仓时间点一条；\nperformance 一条，每个交易日收盘后\n（回测没有规则，在本机手动运行）\n----\n（2）策略下线\n1：Quant Developer 停用 EventBridge\n2：Quant Developer 停掉 ECS live task\n3：Trader 在 TWS 撤单、平仓" "Amazon EventBridge"
+                ibkrScheduler = infrastructureNode "EventBridge Scheduler" "每个策略的规则：\nrebalance 每个调仓时间点一条；\nperformance 一条，每个交易日收盘后\n（回测没有规则，在本机手动运行）\n上线、下线步骤见 I8" "Amazon EventBridge"
                 ibkrSecrets = infrastructureNode "Secrets Manager" "一个 secret：Gateway 登录的 IBKR 用户名、密码\n（IBKR 没有 API key）" "AWS Secrets Manager"
                 ibkrParams = infrastructureNode "SSM Parameter Store" "标准参数（免费）：IBKR 账户 ID、\nGateway 地址和端口、client ID\n不是机密，不放 Secrets Manager" "AWS Systems Manager Parameter Store"
 
-                ibkrLiveTask = deploymentNode "ECS task: oxs-live" "Docker 容器 1/2，临时任务：1 个 task definition、1 个容器、无 sidecar，镜像 oxs；EventBridge 的每个请求启动一次（同一 task definition，每次独立运行、互不重叠）。开始时建 _meta/lock，从 S3 取回 strategy/{name}/records/（含 IBKR 账本；config 用镜像里的），行情数据直接读写公有 gold；结束时（失败也一样）全部上传、删除 _meta/lock，然后磁盘清空。下面 7 个方框是同一个 Python 进程里的包，不是 7 个容器" "Fargate ARM64（Graviton）, 1 container, image: oxs" {
+                ibkrLiveTask = deploymentNode "ECS task: oxs-live" "临时任务，EventBridge 的每个请求启动一次，每次独立运行。下面 7 个方框是同一个 Python 进程里的包，不是 7 个容器｜规格、生命周期见 I3" "Fargate ARM64, image: oxs" {
                     instances 1
                     ibkrLive = containerInstance live ibkrLiveGroup
                     containerInstance strategy ibkrLiveGroup
@@ -531,18 +531,18 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
                     containerInstance runtime ibkrLiveGroup
                 }
 
-                deploymentNode "ECS service: ib-gateway" "Docker 容器 2/2，常驻服务：1 个 task definition、1 个容器，desired count = 1（同一 IBKR 账号同时只能有一个会话），一直保持登录；每天自动重启，时间设在收盘后、远离实盘调仓请求" "Fargate x86_64（IBKR 只有 x64 安装包）, 1 container, IB Gateway" {
+                deploymentNode "ECS service: ib-gateway" "常驻服务，desired count = 1，一直保持登录｜规格、重启时间见 I3" "Fargate x86_64, IB Gateway" {
                     instances 1
-                    gateway = infrastructureNode "IB Gateway" "1：IB Gateway：IBKR 的无界面登录程序\n2：IBC：自动填用户名、密码\n3：Xvfb：虚拟显示\n内网域名 ib-gateway.oxs.local（ECS 服务发现）\npublic subnet，安全组只放行 oxs 任务的 API 连接" "IB Gateway, IBC"
+                    gateway = infrastructureNode "IB Gateway" "IBKR 的无界面登录程序，IBC 自动登录\n内网域名 ib-gateway.oxs.local（见 I2）" "IB Gateway, IBC"
                 }
 
-                ibkrS3 = deploymentNode "Amazon S3" "策略数据和共享数据的长期副本；ibkr-orders.json（订单去重）、ibkr-equity.csv（每日净值）和 ibkr-positions.csv（持仓快照）只存在这里，丢了就会重复下单 / 缺净值 / 缺持仓" "s3://oxs-s3-bucket-1213/" {
+                ibkrS3 = deploymentNode "Amazon S3" "策略数据和共享数据的长期副本；IBKR 账本只存在这里｜桶的配置、恢复见 I7" "s3://oxs-s3-bucket-1213/" {
                     containerInstance records ibkrLiveGroup,ibkrSimulationGroup
                     ibkrShared = containerInstance sharedData ibkrLiveGroup,ibkrBacktestGroup,ibkrSimulationGroup
                 }
 
                 # The daily Daily Sim: what is decided is when it runs and what it writes; trigger and task definition are open (registry.md R8)
-                ibkrSimulationTask = deploymentNode "daily_sim_{strategy}" "每日仿真：从策略上线日起（paper 和真实账户都跑），用当天的代码和公有 gold 跑一遍回测，只追加当天的行到 sim-pnl.csv、sim-positions.csv，已有就不改；不连 IBKR，和 oxs-live 互不调用。代码在 src/oxs/simulation；触发方式、ECS 任务定义：未定义" "ECS 任务：未定义｜每个交易日自动运行" {
+                ibkrSimulationTask = deploymentNode "daily_sim_{strategy}" "每日仿真：用当天的代码和公有 gold 跑一遍回测，只追加当天的行；不连 IBKR｜触发方式、ECS 任务：未定义" "ECS 任务：未定义｜每个交易日自动运行" {
                     instances 1
                     containerInstance strategy ibkrSimulationGroup
                     containerInstance simulation ibkrSimulationGroup
@@ -551,16 +551,16 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
 
                 # The nightly incremental update (⑨ → ⑩ → ⑪.1 → ... → ⑪.5), one task per data provider: same image and 数据ETL code as oxs-live, another command;
                 # oxs-live runs the same steps incrementally before ⑫ (⑨-⑪)
-                ibkrDataTask = deploymentNode "ECS task: oxs-data-update" "镜像 oxs（和 oxs-live 同一个），启动命令 data_update_{provider}；每个数据供应商一条 EventBridge 规则，每个交易日 16:45（芝加哥时间，休市后）启动一次，增量更新：重下最近 3 天以补上供应商的修订，只把这次下载和还没写进 gold 的 bronze 合并进 gold（第一次运行即全量，`--rebuild` 手动全量重建），证券主表只合并新的合约信息，共享特征只从 gold 变了的年份起重算；oxs-live 调仓前只合并本次下载；两边写公有 gold 共用一个写锁；失败整体重跑（每一步幂等）。先用 1 vCPU / 4 GB，部署后按实际用量调整；task definition：未定义" "Fargate ARM64（Graviton）, 1 container, image: oxs｜每日休市执行" {
+                ibkrDataTask = deploymentNode "ECS task: oxs-data-update" "镜像 oxs，命令 data_update_{provider}；每个数据供应商一条 EventBridge 规则，每个交易日休市后增量更新｜规格、生命周期见 I3" "Fargate ARM64, image: oxs｜每日休市执行" {
                     dataUpdate = containerInstance etl ibkrDataGroup
                     containerInstance runtime ibkrDataGroup
                 }
             }
             deploymentNode "Interactive Brokers" "" "外部服务" {
-                ibkrServers = infrastructureNode "IBKR 交易服务器" "账户、持仓、行情、订单\n真钱账户每周要在 IBKR Mobile 批准一次登录（2FA）\nGateway 在 paper 阶段用 prod paper 用户名登录，用真实资金后改用 自动交易用户名；手动交易、只读用户名在 TWS 同时登录，不会挤掉 Gateway" "IBKR"
+                ibkrServers = infrastructureNode "IBKR 交易服务器" "账户、持仓、行情、订单\n真钱账户每周要在 IBKR Mobile 批准一次登录（2FA，见 I8）" "IBKR"
             }
             # The backtest runs on the Quant Developer's machine, outside AWS: no ECS task, no IBKR connection, no secrets
-            ibkrBacktestLocal = deploymentNode "Quant Developer 本机" "在仓库里运行 python -m oxs.simulation backtest {name}，随时可跑；只读 S3 上的公有 gold（环境变量 OXS_S3_BUCKET），不连 IBKR、不下载行情。回测报告 PDF、每日回测收益（⑮）写在本机的 strategy/{name}/records/，不上传 S3" "本机 Python（uv）｜手动运行" {
+            ibkrBacktestLocal = deploymentNode "Quant Developer 本机" "运行 python -m oxs.simulation backtest {name}；只读 S3 上的公有 gold，不连 IBKR；结果写在本机，不上传 S3" "本机 Python（uv）｜手动运行" {
                 containerInstance strategy ibkrBacktestGroup
                 containerInstance simulation ibkrBacktestGroup
                 containerInstance runtime ibkrBacktestGroup
@@ -621,7 +621,7 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
 
     views {
 
-        systemContext oxs "C1-context" "C1 系统上下文｜{steps}｜⑦、⑨、⑪-⑮、⑱-㉒、㉔、㉖-㉗ 在系统内部，见 C2-containers" {
+        systemContext oxs "C1-context" "C1 System Context｜{steps}｜⑦、⑨、⑪-⑮、⑱-㉒、㉔、㉖-㉗ 在系统内部，见 C2-containers" {
             include *
             include qcDp
             include owner trader masterUser apiUser tradingUser readUser prodPaperUser devMasterUser devUser
@@ -636,7 +636,7 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
             }
         }
 
-        container oxs "C2-containers" "C2 容器｜{steps}｜箭头起点 = 数据源，终点 = 代码位置（写进存储、提交给外部系统时代码在起点），编号 = 先后顺序；每个容器的内部见 C3-*" {
+        container oxs "C2-containers" "C2 Container｜{steps}｜箭头起点 = 数据源，终点 = 代码位置（写进存储、提交给外部系统时代码在起点），编号 = 先后顺序；每个容器的内部见 C3-*" {
             include *
             exclude "preTradeRisk -> live"
             exclude "execution -> records"
@@ -662,7 +662,7 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
             }
         }
 
-        component live "C3-live" "C3 组件：实盘交易 /src/oxs/live｜{steps}｜rebalance（⑥-⑬、⑯-㉔）EventBridge 按调仓频率定时触发，performance（㉕-㉗）收盘后；⑨-⑫ 见 C3-strategy、C3-etl；⑯ 上一轮订单核对见 C3-risk-pre-trade" {
+        component live "C3-live" "C3 Component：实盘交易 /src/oxs/live｜{steps}｜rebalance（⑥-⑬、⑯-㉔）EventBridge 按调仓频率定时触发，performance（㉕-㉗）收盘后；⑨-⑫ 见 C3-strategy、C3-etl；⑯ 上一轮订单核对见 C3-risk-pre-trade" {
             include *
             exclude "execution -> records"
             exclude "relationship.tag==Aside"
@@ -680,7 +680,7 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
             }
         }
 
-        component preTradeRisk "C3-risk-pre-trade" "C3 组件：Pre-trade 风控 /src/oxs/risk/pre_trade｜{steps}｜rebalance 实盘调仓请求里，算出每日权重之后、下单之前；上一轮订单核对 performance（㉕）也调用" {
+        component preTradeRisk "C3-risk-pre-trade" "C3 Component：Pre-trade 风控 /src/oxs/risk/pre_trade｜{steps}｜rebalance 实盘调仓请求里，算出每日权重之后、下单之前；上一轮订单核对 performance（㉕）也调用" {
             include *
             exclude "execution -> records"
             exclude "live -> execution"
@@ -694,7 +694,7 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
             }
         }
 
-        component postTradeRisk "C3-risk-post-trade" "C3 组件：Post-trade 风控 /src/oxs/risk/post_trade｜{steps}｜performance 请求，每个交易日收盘后；㉕ 上一轮订单核对见 C3-risk-pre-trade，券商数据和 IBKR 账本读写见 C3-live" {
+        component postTradeRisk "C3-risk-post-trade" "C3 Component：Post-trade 风控 /src/oxs/risk/post_trade｜{steps}｜performance 请求，每个交易日收盘后；㉕ 上一轮订单核对见 C3-risk-pre-trade，券商数据和 IBKR 账本读写见 C3-live" {
             include *
             exclude "preTradeRisk -> live"
             exclude "execution -> records"
@@ -709,7 +709,7 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
             }
         }
 
-        component execution "C3-execution" "C3 组件：订单生成与提交 /src/oxs/execution｜{steps}｜rebalance 实盘调仓请求的最后一段" {
+        component execution "C3-execution" "C3 Component：订单生成与提交 /src/oxs/execution｜{steps}｜rebalance 实盘调仓请求的最后一段" {
             include *
             exclude "preTradeRisk -> live"
             exclude "execution -> records"
@@ -724,7 +724,7 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
             }
         }
 
-        component simulation "C3-simulation" "C3 组件：仿真交易 /src/oxs/simulation｜{steps}｜backtest 由 Quant Developer 手动运行，随时可跑，不需要账户；Daily Sim 每个交易日自动运行，实盘交易都不调用；输入是策略包算出的原始每日权重，不经过风控和整数手取整" {
+        component simulation "C3-simulation" "C3 Component：仿真交易 /src/oxs/simulation｜{steps}｜backtest 由 Quant Developer 手动运行，随时可跑，不需要账户；Daily Sim 每个交易日自动运行，实盘交易都不调用；输入是策略包算出的原始每日权重，不经过风控和整数手取整" {
             include *
             exclude postTradeRisk
             exclude "sharedData -> qd"
@@ -752,7 +752,7 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
             }
         }
 
-        component etl "C3-etl" "C3 组件：数据ETL /src/oxs/etl｜{steps}｜oxs-live 调仓前增量运行，oxs-data-update 每日休市后增量更新（第一次即全量），⑨-⑪.4 相同，⑪.5 只在 data_update 里" {
+        component etl "C3-etl" "C3 Component：数据ETL /src/oxs/etl｜{steps}｜oxs-live 调仓前增量运行，oxs-data-update 每日休市后增量更新（第一次即全量），⑨-⑪.4 相同，⑪.5 只在 data_update 里" {
             include *
             autoLayout lr
             properties {
@@ -761,7 +761,7 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
             }
         }
 
-        component strategy "C3-strategy" "C3 组件：策略包 /strategy/{name}｜{steps}｜⑩-⑪ 见 C3-etl" {
+        component strategy "C3-strategy" "C3 Component：策略包 /strategy/{name}｜{steps}｜⑩-⑪ 见 C3-etl" {
             include *
             exclude "etl -> sharedData"
             autoLayout lr
@@ -771,7 +771,7 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
             }
         }
 
-        component research "C3-research" "C3 组件：策略研究 /src/oxs/research｜{steps}｜① 数据、④ 购买数据、⑤ 移植策略见 C1-context、C2-containers" {
+        component research "C3-research" "C3 Component：策略研究 /src/oxs/research｜{steps}｜① 数据、④ 购买数据、⑤ 移植策略见 C1-context、C2-containers" {
             include *
             autoLayout lr
             properties {
@@ -780,7 +780,7 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
             }
         }
 
-        component runtime "C3-runtime" "C3 组件：任务运行与存储 /src/oxs/runtime｜{steps}｜每个任务开始和结束时运行；各容器读写文件也经过 storage.py，写在各自的 C3 图里" {
+        component runtime "C3-runtime" "C3 Component：任务运行与存储 /src/oxs/runtime｜{steps}｜每个任务开始和结束时运行；各容器读写文件也经过 storage.py，写在各自的 C3 图里" {
             include *
             exclude "live -> records"
             exclude "records -> live"
@@ -795,7 +795,7 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
             }
         }
 
-        dynamic live "C3-live-rebalance" "C3 动态图：一次 python -m oxs.live rebalance {name} --submit｜{steps}｜收盘后单独运行的 performance（㉕-㉗）见 C3-risk-post-trade" {
+        dynamic live "C3-live-rebalance" "C3 Dynamic：一次 python -m oxs.live rebalance {name} --submit｜{steps}｜收盘后单独运行的 performance（㉕-㉗）见 C3-risk-post-trade" {
             qd -> cli "⑥ 上线 / 下线指令 >> 策略实盘交易上线 / 下线｜定时任务启动 rebalance {name} --submit"
             cli -> runner "⑥ 上线 / 下线指令 >> 策略实盘交易上线 / 下线｜交给调仓流程"
             runner -> loader "⑦ 策略配置、取数和算权重的代码 >> 加载并校验这个策略｜加载策略配置、取数和算权重的代码"
@@ -823,7 +823,7 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
             }
         }
 
-        deployment oxs "AWS-IBKR" "C2-deployment-ibkr" "C2 部署图：AWS 定时运行，券商 IBKR（Docker 容器：临时的 oxs-live task + 常驻的 ib-gateway service）｜{steps}｜rebalance ⑦-⑬、⑯-㉔ EventBridge 按调仓频率定时触发，performance ㉕-㉗ 每个交易日收盘后，backtest ⑭-⑮ 在 Quant Developer 本机手动运行，Daily Sim ⑭-⑮ 每个交易日自动（部署未定义），data_update ⑨-⑪ 每日休市后；①-⑥ 见 C2-containers" {
+        deployment oxs "AWS-IBKR" "C2-deployment-ibkr" "C2 Deployment：AWS 定时运行，券商 IBKR（Docker 容器：临时的 oxs-live task + 常驻的 ib-gateway service）｜{steps}｜rebalance ⑦-⑬、⑯-㉔ EventBridge 按调仓频率定时触发，performance ㉕-㉗ 每个交易日收盘后，backtest ⑭-⑮ 在 Quant Developer 本机手动运行，Daily Sim ⑭-⑮ 每个交易日自动（部署未定义），data_update ⑨-⑪ 每日休市后；①-⑥ 见 C2-containers" {
             include *
             exclude "preTradeRisk -> live"
             exclude "relationship.tag==Aside"

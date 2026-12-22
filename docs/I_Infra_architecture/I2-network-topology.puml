@@ -1,0 +1,94 @@
+@startuml I2-network-topology
+' I2 Network Topology & Routing - 有哪些网络、子网、出口，每个服务挂在哪里；名字怎么解析成地址，发往每个地址的流量走哪个出口
+' 只画连通关系，不画一次运行的先后（见 I4）和安全组规则（见 I5）。
+' ib-gateway 每次重启换一个内网 IP，所以任务只用域名 ib-gateway.oxs.local 连它，不写死 IP。
+
+!include common/style.iuml
+!include common/links.iuml
+left to right direction
+skinparam nodesep 30
+skinparam ranksep 70
+
+title
+<size:22><b>I2 网络拓扑与路由</b></size>
+<size:14><plain>目的：有哪些网络、子网和出口，每个服务挂在哪里；名字怎么解析成地址，流量走哪个出口</plain></size>
+end title
+
+legend top left
+  <b>线怎么看</b>　线 = 两边之间网络能通（不表示谁先谁后）；线上的圈字母是连线标号，一条线上有几个标号就有几种连接走它，含义见下表（本文件夹的图共用一套标号）
+  任务、Gateway 发出的流量都先进路由表 rt-public，按表里的行选下一跳；DNS 查询先问 VPC DNS，它先查私有托管区，查不到再查公网 DNS
+  $LINK_HEAD
+  $LINK_A
+  $LINK_B
+  $LINK_C
+  $LINK_D
+  $LINK_E
+  $LINK_F
+  $LINK_G
+  $LINK_H
+  $LINK_I
+  $LINK_J
+  $LINK_K
+endlegend
+
+rectangle "公网" as NET <<net>> {
+  rectangle "IBKR 交易服务器\n账户、持仓、行情、订单" as IBKR <<net>>
+  rectangle "公网 DNS\nAWS 服务的 Region 域名（ecr、ssm、secretsmanager、logs、s3）\nIBKR 服务器域名" as PUBDNS <<net>>
+}
+
+rectangle "AWS Region：和 S3 桶 oxs-s3-bucket-1213 同一个 Region（Region 名：未定义，PD-3）" as REGION <<aws>> {
+
+  rectangle "AWS Region 服务（在 VPC 外，经公网地址访问）" as SVC <<aws>> {
+    rectangle "<$ElasticContainerRegistry{scale=0.4,color=#ED7100}>\nECR\n镜像 oxs、ib-gateway" as ECR <<aws>>
+    rectangle "<$SystemsManagerParameterStore{scale=0.4,color=#E7157B}>\nSSM Parameter Store\n连接设置" as SSM <<aws>>
+    rectangle "<$SecretsManager{scale=0.4,color=#DD344C}>\nSecrets Manager\nIBKR 用户名、密码" as SEC <<aws>>
+    rectangle "<$CloudWatch{scale=0.4,color=#E7157B}>\nCloudWatch Logs\n保留 30 天" as CWL <<aws>>
+    rectangle "<$EventBridge{scale=0.4,color=#E7157B}>\nEventBridge Scheduler\n+ ECS 控制面" as EB <<aws>>
+    rectangle "<$SimpleStorageService{scale=0.4,color=#7AA116}>\nS3\noxs-s3-bucket-1213" as S3 <<aws>>
+  }
+
+  rectangle "VPC oxs　DNS 解析、DNS 主机名：开启" as VPC <<vpc>> {
+    rectangle "<$VPCInternetGateway{scale=0.4,color=#8C4FFF}>\nInternet Gateway\n免费，进出公网的唯一出口" as IGW <<vpc>>
+    rectangle "<$VPCEndpoints{scale=0.4,color=#8C4FFF}>\nS3 gateway endpoint\n免费，S3 流量不出 AWS 网络" as S3EP <<vpc>>
+    rectangle "<$Route53{scale=0.4,color=#8C4FFF}>\nVPC DNS（Route 53 Resolver）\n地址 = VPC 网段第 2 个地址" as RES <<vpc>>
+    rectangle "<$CloudMap{scale=0.4,color=#8C4FFF}>\n私有 DNS 命名空间 oxs.local（Cloud Map）\n只在这个 VPC 里能查到\n<b>ib-gateway.oxs.local</b>　A 记录 → Gateway 当前的内网 IP，TTL 10 秒\nGateway 重启时 ECS 自动删掉旧 IP、写入新 IP" as ZONE <<vpc>>
+
+    rectangle "<b>路由表 rt-public</b>（public subnet a、b 共用）\n按最长前缀匹配：S3 的前缀列表比 0.0.0.0/0 具体，所以 S3 走 endpoint\n|= 目的地 |= 下一跳 |= 用到它的流量 |\n| VPC 网段 | local | Ⓕ Ⓖ Ⓙ |\n| S3 前缀列表（本 Region） | S3 gateway endpoint | Ⓑ（镜像层）Ⓗ |\n| 0.0.0.0/0 | Internet Gateway | Ⓑ（API）Ⓒ Ⓓ Ⓔ Ⓘ |" as RT <<subnet>>
+
+    rectangle "AZ a" as AZA <<az>> {
+      rectangle "public subnet a" as SUBA <<subnet>> {
+        rectangle "<$Fargate{scale=0.4,color=#ED7100}>\nECS service ib-gateway\n常驻 1 个，公网 IP + 内网 IP\n内网 IP 每次重启都变，可能落在 a 或 b" as GW <<app>>
+      }
+    }
+    rectangle "AZ b" as AZB <<az>> {
+      rectangle "public subnet b" as SUBB <<subnet>> {
+        rectangle "<$Fargate{scale=0.4,color=#ED7100}>\nECS task oxs-live / oxs-data-update\n临时，每次运行一个，公网 IP + 内网 IP，落在 a 或 b\nIBKR_*_HOST = ib-gateway.oxs.local" as TASK <<app>>
+      }
+    }
+    rectangle "没有 private subnet，没有 NAT Gateway" as NONAT <<vpc>>
+  }
+}
+
+TASK -- GW : Ⓖ
+TASK -- RES : Ⓕ Ⓙ
+GW -- RES : Ⓙ
+RES -- ZONE : Ⓕ
+RES -- PUBDNS : Ⓙ
+EB -- ZONE : Ⓚ
+GW -- IGW : Ⓑ Ⓓ Ⓔ Ⓘ
+TASK -- IGW : Ⓑ Ⓒ Ⓘ
+IGW -- IBKR : Ⓔ
+IGW -- ECR : Ⓑ
+IGW -- SSM : Ⓒ
+IGW -- SEC : Ⓓ
+IGW -- CWL : Ⓘ
+TASK -- S3EP : Ⓑ Ⓗ
+GW -- S3EP : Ⓑ
+S3EP -- S3 : Ⓑ Ⓗ
+EB -- TASK : Ⓐ
+SUBA .. RT
+SUBB .. RT
+' 只管排版：把 S3 endpoint 放在 public subnet a 同一列，任务到 S3 endpoint 的线就不会穿过「public subnet a」的标题
+SUBA -[hidden]- S3EP
+
+@enduml

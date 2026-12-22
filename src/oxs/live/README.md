@@ -2,7 +2,7 @@
 
 按调仓时间点给策略下单，收盘后评估表现。现在只支持 IBKR paper 账户，真实资金暂不实现。
 
-## C3 组件
+## C3 Component
 
 ![C3 实盘交易](../../../docs/C4_System_architecture/live/C3-live.svg)
 
@@ -10,7 +10,7 @@
 
 ![一次 rebalance](../../../docs/C4_System_architecture/live/C3-live-rebalance.svg)
 
-## C4 代码
+## C4 Code
 
 ![C4 实盘交易](../../../docs/C4_System_architecture/live/C4-live.svg)
 
@@ -42,7 +42,7 @@ IB Gateway 每天会自动重启，每周需要重新登录，paper 账户一般
 
 ### AWS 定时运行
 
-这是已经决定的设计，还没部署。IBKR 需要一个常驻的 IB Gateway 服务，任务在 VPC 内网连它，由它转发到 IBKR。子网、安全组、DNS 和路由见 [网络架构](../../../docs/N5_Networking_architecture/README.md)。
+这是已经决定的设计，还没部署。IBKR 需要一个常驻的 IB Gateway 服务，任务在 VPC 内网连它，由它转发到 IBKR。规格、网络、安全组、角色、密钥和存储配置见 [基础设施架构](../../../docs/I_Infra_architecture/README.md)。
 
 ![AWS 定时运行：IBKR](../../../docs/C4_System_architecture/C2-deployment-ibkr.svg)
 
@@ -50,11 +50,11 @@ IB Gateway 每天会自动重启，每周需要重新登录，paper 账户一般
   - **实盘调仓请求**：运行 `rebalance --submit`。config.yaml `rebalance.times` 的每个时间点一条 EventBridge Scheduler 规则（`python -m oxs.live schedule 策略名` 打印 cron 表达式和时区），所以可以一天调仓多次。同一个时间点可以重发（例如失败后重试），已发出的订单不会再发。cron 表达不了"每月 / 每周最后一个交易日"（遇到节假日会错开），所以规则每个工作日都触发，由 `rebalance` 按 config.yaml 的 `rebalance.days` 判断：不是调仓日就直接结束
   - **实盘表现评估请求**：运行 `performance`（post-trade：核对当天的成交，写表现评估报告）。每个交易日一次，必须在收盘之后：要用收盘价和当天的成交，并记下当天净值和收盘后的持仓
 - **数据**：Fargate 任务的磁盘在任务结束后清空，所以共享数据（bronze、公有 gold）和 `records/` 长期存在 S3：① 任务开始时从 S3 下载 `strategy/策略名/records/` 到容器磁盘（config.yaml 和代码用镜像里的），行情数据直接读写 S3 上的公有 gold，策略文件夹里不保存数据。两种请求都要读 `records/`：实盘调仓请求在 IBKR 下要读 `records/ibkr-orders.json` 去重、往 `ibkr-equity.csv` 写净值、往 `ibkr-positions.csv` 写持仓；实盘表现评估请求要读调仓请求记录 JSON（`-rebalance.json`）和两个 IBKR 账本；② runner 像在本机一样运行；③ runner 结束后（无论下单成功、被拦下还是报错）把 `records/` 上传回 S3；下次运行时数据更新按下载记录仍然只增量下载。在本机跑之前也要先同步一次 `records/`
-- **连接设置和密钥**：作为环境变量注入，不用 .env。`IBKR_账户名_ACCOUNT_ID / _HOST / _PORT / _CLIENT_ID` 不是机密，存在 SSM Parameter Store 的标准参数（免费），注入任务（`_HOST` 是 Gateway 的固定内网域名 `ib-gateway.oxs.local`，不写 IP：Gateway 每次重启都换内网 IP）；IBKR 用户名、密码存在 Secrets Manager 的一个 secret，注入 Gateway 服务；行情数据也经 Gateway 下载，不需要另外的数据 API key
-- **日志**：任务和 Gateway 的输出写进 CloudWatch Logs，保留 30 天后自动删除；要长期留的运行记录、运行审计在 S3
+- **连接设置和密钥**：作为环境变量注入任务（`IBKR_账户名_ACCOUNT_ID / _HOST / _PORT / _CLIENT_ID`，`_HOST` 是 Gateway 的固定内网域名 `ib-gateway.oxs.local`）；存在哪里、谁能读见[基础设施架构](../../../docs/I_Infra_architecture/README.md) 的 I6
+- **日志**：任务和 Gateway 的输出写进 CloudWatch Logs，要长期留的运行记录、运行审计在 S3；保留期和告警见[基础设施架构](../../../docs/I_Infra_architecture/README.md) 的 I8
 - **重复运行**：同一个调仓时间点跑两次不会重复下单（规则见 [oxs.execution](../execution/README.md#提交)）
 - **IBKR 额外要求**：
-  - **常驻 Gateway**：一个 ECS 服务（desired count = 1）运行 IB Gateway + IBC 镜像，一直保持登录；每天自动重启的时间设在收盘后、实盘表现评估请求之后，避开实盘调仓请求。Gateway 和任务都放在 public subnet（没有 NAT Gateway），安全组只放行 oxs 任务连 Gateway 的 API 端口，不暴露公网
+  - **常驻 Gateway**：一个 ECS 服务运行 IB Gateway + IBC，一直保持登录；规格、重启时间、网络和安全组见[基础设施架构](../../../docs/I_Infra_architecture/README.md) 的 I2、I3、I5
   - **账本同步**：`records/` 里的 `ibkr-orders.json`、`ibkr-fills.json`、`ibkr-equity.csv` 和 `ibkr-positions.csv` 在任务开始时下载，每次写完立刻上传，结束时再补传没传上的（见“数据”）。丢了会重复下单，或缺成交、净值、持仓记录
   - **登录**：Gateway 没登录时 runner 连不上，会报错退出、不下单。paper 账户一般没有两步验证；真钱账户大约每周要在 IBKR Mobile 上批准一次登录
 

@@ -371,7 +371,7 @@ def build(key, repo, files):
             label = f" : {import_label(names)}" if names else " : 导入整个模块"
             arrows.add(f"{alias(module)} ..> {alias(target)}{label}")
 
-    title = f"C4 代码：{name} {shown_path}｜C3 的每个文件里有哪些函数和类｜流程见 {parent}"
+    title = f"C4 Code：{name} {shown_path}｜C3 的每个文件里有哪些函数和类｜流程见 {parent}"
     if any(" +-- " in x for block in boxes.values() for x in block):
         kinds.add("class")
     guide = [" ", ARROW_RULE, "|= 连线 |= 含义 |"] + [text for kind, text in ARROWS.items() if kind in kinds]

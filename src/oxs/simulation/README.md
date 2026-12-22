@@ -2,11 +2,11 @@
 
 用历史数据模拟策略的表现，不需要账户。它和 [oxs.live](../live/README.md) 用同一份策略代码，但互不调用。
 
-## C3 组件
+## C3 Component
 
 ![C3 仿真交易](../../../docs/C4_System_architecture/simulation/C3-simulation.svg)
 
-## C4 代码
+## C4 Code
 
 ![C4 仿真交易](../../../docs/C4_System_architecture/simulation/C4-simulation.svg)
 
