@@ -96,7 +96,7 @@ test-diagrams:  ## Count the tests and render the test diagrams in docs/T2_Test_
 alert-preview:  ## Print every alert e-mail with a sample ECS event; EVENT=file.json for a saved one
 	$(PY) infra/alert_messages.py $(EVENT)
 
-infra-diagrams:  ## Render the PlantUML infra diagrams in docs/I_Infra_architecture/ (I1-I4) to SVG
+infra-diagrams:  ## Render the PlantUML infra diagrams in docs/I_Infra_architecture/ (I1-I5) to SVG
 	$(PY) $(ARCH)/render/steps.py .
 	$(JAVA) -Djava.awt.headless=true -jar $(TOOLS)/plantuml.jar -tsvg -charset UTF-8 $(LAYOUT) \
 		$(wildcard $(INFRA)/I*.puml)
