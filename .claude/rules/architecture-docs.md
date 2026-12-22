@@ -4,11 +4,11 @@
 
 ## 1. 写代码之前
 
-先读这次改动对应的架构文档，确认代码放在哪个容器、对应哪个步骤、读写哪些数据：
+先读这次改动对应的架构文档，确认代码放在哪个 container、对应哪个步骤、读写哪些数据：
 
 | 改动 | 先读 |
 | --- | --- |
-| 任何代码 | 所在模块的 `README.md`；`docs/C4_System_architecture/workspace.dsl` 里对应的容器和步骤 |
+| 任何代码 | 所在模块的 `README.md`；`docs/C4_System_architecture/workspace.dsl` 里对应的 container 和步骤 |
 | 数据、字段、文件路径、任务 | `docs/D4_Data_architecture/registry.md`，以及它指向的图和 schema |
 | 测试 | `docs/T2_Test_architecture/README.md` |
 | `infra/`、部署、AWS 资源 | `docs/I_Infra_architecture/README.md` 第 2 节的非功能需求、第 3 节的决策，再按第 5 节的表找到对应的 I 图 |
@@ -21,12 +21,12 @@
 | --- | --- | --- |
 | 新增、改名、删除代码文件 | `workspace.dsl` 的 C3 组件；`docs/T2_Test_architecture/render/test-diagrams.py` 的 `GROUPS` | `make diagrams`、`make test-diagrams` |
 | 公开函数、类的参数、返回值或文件间的导入变了 | 不用手改，C4 图从代码生成 | `make diagrams` |
-| 新增容器、外部系统，或容器之间的数据流变了 | `workspace.dsl`；根目录 `README.md` 的架构部分 | `make diagrams` |
+| 新增 container、外部系统，或 container 之间的数据流变了 | `workspace.dsl`；根目录 `README.md` 的架构部分 | `make diagrams` |
 | 步骤的含义、顺序、编号变了 | `workspace.dsl`；`registry.md` R4；根目录 `README.md`；用到这个编号的 D4 图和代码注释 | 三个命令都运行 |
 | 实体、数据集、存储路径、任务变了 | 先改 `registry.md`，再按 `docs/D4_Data_architecture/README.md` 第 8 节同步 D1–D4 图 | `make data-diagrams` |
 | 记录或数据表的字段变了 | `docs/D4_Data_architecture/D3_physical/schemas/`；`D2_logical/data-dictionary.csv` | 图有变化时 `make data-diagrams` |
 | 新增、删除测试 | `test-diagrams.py` 的 `GROUPS` | `make test-diagrams` |
-| `infra/` 的资源、环境、网络、权限、密钥、存储配置、告警或发布流程变了 | `docs/I_Infra_architecture/` README 第 3 节的决策，再改对应的 I 图；和第 2 节的非功能需求冲突时先停下问用户；新增连接先改 `common/links.iuml` | `make infra-diagrams` |
+| `infra/` 的资源、环境、网络、权限、密钥、存储配置、alarm 或发布流程变了 | `docs/I_Infra_architecture/` README 第 3 节的决策，再改对应的 I 图；和第 2 节的非功能需求冲突时先停下问用户；新增连接先改 `common/links.iuml` | `make infra-diagrams` |
 | 命令、配置项、规则变了 | 所在模块的 `README.md`；策略配置还要改 `strategy_template` | — |
 | `docs/src_next_update/` 里的待办做完了 | 删掉对应条目 | — |
 

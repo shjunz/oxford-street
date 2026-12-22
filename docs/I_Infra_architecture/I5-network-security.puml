@@ -1,13 +1,15 @@
 @startuml I5-network-security
-' I5 Network Security - 谁能连谁：安全组规则、被挡住的入站、每段连接是否加密
-' IAM 角色、密钥和静态加密见 I6。
-' 没有 private subnet：任务和 Gateway 都有公网 IP，挡住公网入站的是安全组，不是"没有公网 IP"。
+' I5 Network Security - 谁能连谁：security group rules、被挡住的 inbound、每段连接是否加密
+' IAM role、密钥和 encryption at rest 见 I6。
+' 没有 private subnet：task 和 Gateway 都有 public IP，挡住 internet inbound 的是 security group，不是"没有 public IP"。
+' 布局：从左往右 = internet → VPC 里的两个 security group → 对方；方框里只写名称、security group 和 inbound，细节在图下方的表里。
 
 !include common/style.iuml
 !include common/links.iuml
+!include common/resources.iuml
 left to right direction
-skinparam nodesep 30
-skinparam ranksep 80
+skinparam nodesep 40
+skinparam ranksep 90
 
 title
 <size:22><b>I5 网络安全</b></size>
@@ -15,32 +17,62 @@ title
 end title
 
 legend top left
-  <b>箭头怎么看</b>　绿色实线 = 允许的连接，箭头从发起连接的一方指向对方（回包由安全组自动放行，不画）；红色虚线 = 被安全组挡住的入站
-  线上的圈字母是连线标号（本文件夹的图共用），含义见下表
+  <b>怎么看</b>　两个 $awst("security group") 是唯一的边界：internet 主动连进来全部被挡住，$aws("VPC") 里只有 $res("sg-oxs-task") 能连 $job("ib-gateway")
+  <b>箭头怎么看</b>　绿色实线 = 允许的连接，从发起连接的一方指向对方（回包由 $awst("security group") 自动放行，不画），线上写是否加密；红色虚线 = 被 $awst("security group") 挡住的 inbound
+  $awst("security group") 规则、加密、资源表、连线标号表见图下方
+  $COLOR_KEY
+endlegend
+
+rectangle "Internet（不可信）" as NET <<net>> {
+  rectangle "任何 internet 地址" as ANY <<net>>
+  rectangle "IBKR 交易服务器" as IBKR <<net>>
+}
+
+rectangle "$aws("VPC") $res("oxs") · $awst("public subnet") a、b" as VPC <<vpc>> {
+  rectangle "<$Fargate{scale=0.4,color=#ED7100}>\n<b>$awst("ECS task") $job("oxs-live") / $job("oxs-data-update")</b>\n$awst("security group") $res("sg-oxs-task")\ninbound：无" as TASK <<app>>
+  rectangle "<$Fargate{scale=0.4,color=#ED7100}>\n<b>常驻 $awst("ECS task") $job("ib-gateway")</b>\n$awst("security group") $res("sg-ib-gateway")\ninbound：只允许 $res("sg-oxs-task")\nTCP 4002（paper）/ 4001（live）" as GW <<app>>
+}
+
+rectangle "<$SimpleStorageService{scale=0.4,color=#7AA116}>\n$aws("S3") bucket $res("oxs-s3-bucket-1213")\n禁止公开访问，只接受 HTTPS" as S3 <<aws>>
+
+TASK -[#2E7D32]---> GW : Ⓖ 明文（只在 VPC 内）
+GW -[#2E7D32]-> IBKR : Ⓔ TLS
+TASK -[#2E7D32]-> S3 : Ⓗ HTTPS
+ANY -[#C62828,dashed]-> GW : Ⓛ 挡住
+ANY -[#C62828,dashed]-> TASK : Ⓛ 挡住
+
+caption
+  <b>$awst("security group") 规则</b>
+  |= $awst("security group") |= 挂在 |= inbound |= outbound |= $awst("public IP") |
+  | $res("sg-oxs-task") | $awst("ECS task") $job("oxs-live")、$job("oxs-data-update") | 无 | 全部放行（连 $job("ib-gateway")、$aws("ECR")、$aws("SSM Parameter Store")、$aws("S3")、$aws("CloudWatch Logs")） | 有（只用于 outbound） |
+  | $res("sg-ib-gateway") | 常驻 $awst("ECS task") $job("ib-gateway") | 只允许来源 = $res("sg-oxs-task")，TCP 4002（paper）/ 4001（live） | 全部放行（连 IBKR、$aws("ECR")、$aws("Secrets Manager")、$aws("CloudWatch Logs")） | 有（只用于 outbound） |
+
+  <b>encryption in transit</b>
+  |= 连接 |= 加密 |= 保护方式 |
+  | Ⓖ $awst("ECS task") → $job("ib-gateway")（TWS API） | 明文 TCP | 只在 $aws("VPC") 内走；$res("sg-ib-gateway") 只放行 $res("sg-oxs-task") |
+  | Ⓔ $job("ib-gateway") → IBKR 交易服务器 | TLS | — |
+  | Ⓗ $awst("ECS task") → $aws("S3") | HTTPS | bucket 只接受 HTTPS |
+  | 到其他 AWS service | TLS | — |
+
+  <b>说明</b>
+  没有 private subnet：task 和 Gateway 都有 $awst("public IP")，挡住 internet inbound 的是 $awst("security group")，不是"没有 $awst("public IP")"
+  IAM role、密钥和 encryption at rest 见 I6
+
+  <b>我们创建的 AWS 资源</b>（本图里出现的；全部见 I1）
+  $RES_HEAD
+  $RES_VPC
+  $RES_SUBNET
+  $RES_SG
+  $RES_TASKDEF
+  $RES_SERVICE
+  $RES_BUCKET
+
+  <b>连线标号</b>（本文件夹的图共用）
   $LINK_HEAD
   $LINK_E
   $LINK_G
   $LINK_H
   $LINK_L
-endlegend
-
-rectangle "公网（不可信）" as NET <<net>> {
-  rectangle "任何公网地址" as ANY <<net>>
-  rectangle "IBKR 交易服务器" as IBKR <<net>>
-}
-
-rectangle "VPC oxs · public subnet a、b" as VPC <<vpc>> {
-  rectangle "<$Fargate{scale=0.4,color=#ED7100}>\nECS task oxs-live / oxs-data-update\n<b>安全组 sg-oxs-task</b>\n入站：无；出站：全部放行\n公网 IP：有（只用于出站）" as TASK <<app>>
-  rectangle "<$Fargate{scale=0.4,color=#ED7100}>\nECS service ib-gateway\n<b>安全组 sg-ib-gateway</b>\n入站：只允许来源 = sg-oxs-task，TCP 4002（paper）/ 4001（live）\n出站：全部放行\n公网 IP：有（只用于出站）" as GW <<app>>
-}
-
-
-rectangle "<$SimpleStorageService{scale=0.4,color=#7AA116}>\nS3 桶 oxs-s3-bucket-1213\n禁止公开访问，只接受 HTTPS" as S3 <<aws>>
-
-TASK -[#2E7D32]-> GW : Ⓖ
-GW -[#2E7D32]-> IBKR : Ⓔ
-TASK -[#2E7D32]-> S3 : Ⓗ
-ANY -[#C62828,dashed]-> GW : Ⓛ
-ANY -[#C62828,dashed]-> TASK : Ⓛ
+endcaption
 
 @enduml

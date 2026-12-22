@@ -22,6 +22,7 @@ legend top left
   | 任务 → 触发 | 这个任务在什么时候、由什么启动 |
   | 触发 → 步骤 | 启动后做的第一步 |
   | 步骤 → 步骤 | 起点做完，才做终点 |
+  框里的圈数字是 C4 的步骤编号（和 workspace.dsl、registry.md R4 同一套），步骤的名字写在编号后面
 endlegend
 
 skinparam rectangle<<ref>> {
@@ -69,22 +70,22 @@ hide stereotype
 </style>
 
 rectangle " " as E $C_PIPE {
-  rectangle "<size:20><b>backtest_{strategy}</b></size>\n<size:17><b>历史数据回测</b></size>\n独立命令，不是 ECS 任务，不连 IBKR" as E0 <<task>> <<name>>
+  rectangle "<size:20><b>backtest_{strategy}</b></size>\n<size:17><b>历史数据回测</b></size>\n独立命令，不是 $awst("ECS task")，不连 IBKR" as E0 <<task>> <<name>>
   rectangle "<size:20><b>手动</b></size>\n㉘.1 Quant Developer 在本机运行" as E1 <<when>> <<freq>>
   rectangle "<b>⑭ 算权重、回测</b>\n读 <b>REF-1、MKT-1</b> gold/、<b>MKT-2</b> feature/" as E2 <<step>> <<box>>
-  rectangle "<b>⑮ 写报告</b>\n(1) 写 <b>CAT-11</b> 回测报告 PDF\n(2) 写 <b>CAT-11</b> backtest-returns.csv\n(3) 只写本机，不上传 S3" as E3 <<step>> <<box>>
+  rectangle "<b>⑮ 写报告</b>\n(1) 写 <b>CAT-11</b> 回测报告 PDF\n(2) 写 <b>CAT-11</b> backtest-returns.csv\n(3) 只写本机，不上传 $aws("S3")" as E3 <<step>> <<box>>
 }
 rectangle " " as B $C_PIPE {
   rectangle "<size:20><b>daily_sim_{strategy}</b></size>\n<size:17><b>每日仿真</b></size>\n每个策略一个任务，不连 IBKR" as B0 <<task>> <<name>>
-  rectangle "<size:20><b>每个交易日</b></size>\n<size:20><b>data_update 成功后</b></size>\n<color:#8A5A00>㉘.1 触发方式：未定义</color>" as B1 <<when>> <<freq>>
+  rectangle "<size:20><b>每个交易日</b></size>\n<size:20><b>$job("data_update") 成功后</b></size>\n<color:#8A5A00>㉘.1 触发方式：未定义</color>" as B1 <<when>> <<freq>>
   rectangle "<b>㉘.5 任务开始</b>\n取回策略文件" as B2 <<step>> <<box>>
   rectangle "<b>⑭ 算权重、回测</b>\n读 <b>REF-1、MKT-1</b> gold/、<b>MKT-2</b> feature/" as B3 <<step>> <<box>>
   rectangle "<b>⑮ 只写当天</b>\n(1) 写 <b>STR-5</b> sim-pnl.csv\n(2) 写 <b>STR-6</b> sim-positions.csv" as B4 <<step>> <<box>>
   rectangle "<b>㉙ 任务结束</b>\n(1) 保存策略文件\n(2) 写 <b>CAT-9、CAT-10</b> 运行审计" as B5 <<step>> <<box>>
 }
 rectangle " " as A $C_PIPE {
-  rectangle "<size:20><b>data_update_{provider}</b></size>\n<size:17><b>数据更新</b></size>\n每个供应商一个 ECS 任务，增量更新（第一次即全量）" as A0 <<task>> <<name>>
-  rectangle "<size:20><b>每个交易日</b></size>\n<size:20><b>16:45</b></size>\n㉘.1 EventBridge，芝加哥时间，休市后" as A1 <<when>> <<freq>>
+  rectangle "<size:20><b>data_update_{provider}</b></size>\n<size:17><b>数据更新</b></size>\n每个供应商一个 $awst("ECS task")，增量更新（第一次即全量）" as A0 <<task>> <<name>>
+  rectangle "<size:20><b>每个交易日</b></size>\n<size:20><b>16:45</b></size>\n㉘.1 $aws("EventBridge")，芝加哥时间，休市后" as A1 <<when>> <<freq>>
   rectangle "<b>⑨-⑩、⑪.1 采集</b>\n(1) 看 bronze 文件名，从上次接着下\n(2) 各表增量；合约信息全量，每天一次\n(3) 写 <b>CAT-5、CAT-6</b> bronze/" as A2 <<step>> <<box>>
   rectangle "<b>⑪.2 建证券主表</b>\n写 <b>REF-1、REF-2</b> gold/instrument*/" as A3 <<step>> <<box>>
   rectangle "<b>⑪.3 标准化</b>\nsilver，不保存" as A4 <<step>> <<box>>
@@ -93,21 +94,21 @@ rectangle " " as A $C_PIPE {
   rectangle "<b>㉙ 任务结束</b>\n(1) 供应商目录有变化时\n写 <b>CAT-1 ~ CAT-4</b> metadata/\n(2) 写 <b>CAT-9、CAT-10</b> 运行审计" as A7 <<step>> <<box>>
 }
 rectangle " " as D $C_PIPE {
-  rectangle "<size:20><b>trading_round_{strategy}</b></size>\n<size:20><b>performance</b></size>\n<size:17><b>实盘表现评估</b></size>\n每个策略一个 ECS 任务" as D0 <<task>> <<name>>
-  rectangle "<size:20><b>每个交易日</b></size>\n<size:20><b>16:15</b></size>\n㉘.1 EventBridge，芝加哥时间，收盘后" as D1 <<when>> <<freq>>
+  rectangle "<size:20><b>trading_round_{strategy}</b></size>\n<size:20><b>$job("performance")</b></size>\n<size:17><b>实盘表现评估</b></size>\n每个策略一个 $awst("ECS task")" as D0 <<task>> <<name>>
+  rectangle "<size:20><b>每个交易日</b></size>\n<size:20><b>16:15</b></size>\n㉘.1 $aws("EventBridge")，芝加哥时间，收盘后" as D1 <<when>> <<freq>>
   rectangle "<b>㉘.5 任务开始</b>\n取回策略文件" as D2 <<step>> <<box>>
   rectangle "<b>㉕ 核对上一轮</b>\n(1) 撤未成交单\n(2) 写 <b>EXE-1</b> 订单、<b>EXE-2</b> 成交\n(3) 写 <b>EXE-3</b> 净值、<b>EXE-4</b> 持仓" as D3 <<step>> <<box>>
-  rectangle "<b>㉖ 盈亏和归因</b>\n(1) 补 <b>EXE-7</b> 收盘价，只向 IBKR 要最近几天\n(2) 写 <b>EXE-5</b> 策略每日盈亏\n(3) 读 <b>STR-5、STR-6</b>，不等 daily_sim\n(4) 写 <b>EXE-6</b> 收益归因" as D4 <<step>> <<box>>
+  rectangle "<b>㉖ 盈亏和归因</b>\n(1) 补 <b>EXE-7</b> 收盘价，只向 IBKR 要最近几天\n(2) 写 <b>EXE-5</b> 策略每日盈亏\n(3) 读 <b>STR-5、STR-6</b>，不等 $job("daily_sim")\n(4) 写 <b>EXE-6</b> 收益归因" as D4 <<step>> <<box>>
   rectangle "<b>㉗ 写报告</b>\n<b>CAT-11</b> live-trading.pdf" as D5 <<step>> <<box>>
   rectangle "<b>㉙ 任务结束</b>\n(1) 保存策略文件\n(2) 写 <b>CAT-9、CAT-10</b> 运行审计" as D6 <<step>> <<box>>
 }
 rectangle " " as C $C_PIPE {
-  rectangle "<size:20><b>trading_round_{strategy}</b></size>\n<size:20><b>rebalance</b></size>\n<size:17><b>实盘调仓</b></size>\n每个策略一个 ECS 任务" as C0 <<task>> <<name>>
-  rectangle "<size:20><b>调仓日的</b></size>\n<size:20><b>每个调仓时间点</b></size>\n㉘.1 EventBridge，每个策略在 config.yaml\n的 rebalance 里定，一天可以多次" as C1 <<when>> <<freq>>
+  rectangle "<size:20><b>trading_round_{strategy}</b></size>\n<size:20><b>$job("rebalance")</b></size>\n<size:17><b>实盘调仓</b></size>\n每个策略一个 $awst("ECS task")" as C0 <<task>> <<name>>
+  rectangle "<size:20><b>调仓日的</b></size>\n<size:20><b>每个调仓时间点</b></size>\n㉘.1 $aws("EventBridge")，每个策略在 config.yaml\n的 $job("rebalance") 里定，一天可以多次" as C1 <<when>> <<freq>>
   rectangle "<b>㉘.5 任务开始</b>\n取回策略文件" as C2 <<step>> <<box>>
   rectangle "<b>⑦-⑧ 准备</b>\n(1) 读策略配置\n(2) 查交易日历\n(3) 写 <b>EXE-3</b> 上一交易日净值" as C3 <<step>> <<box>>
   rectangle "<b>⑨-⑪ 补数据</b>\n(1) 只补缺的数据\n(2) 写到 ⑪.4，同一个写锁" as C4 <<step>> <<box>>
-  rectangle "<b>⑫-⑬ 算权重</b>\n(1) 读 <b>MKT-1</b> gold/、<b>MKT-2</b> feature/\n(2) 算权重，不等 data_update" as C5 <<step>> <<box>>
+  rectangle "<b>⑫-⑬ 算权重</b>\n(1) 读 <b>MKT-1</b> gold/、<b>MKT-2</b> feature/\n(2) 算权重，不等 $job("data_update")" as C5 <<step>> <<box>>
   rectangle "<b>⑯-⑰ 核对上一轮</b>\n(1) 撤未成交单\n(2) 写 <b>EXE-1</b> 订单、<b>EXE-2</b> 成交\n(3) 读 <b>REF-1</b> 选合约\n(4) 写 <b>EXE-4</b> 下单前持仓" as C6 <<step>> <<box>>
   rectangle "<b>⑱-㉔ 风控、下单</b>\n(1) 读 <b>EXE-5</b> 算实盘回撤，先降仓（可选）\n(2) 写 <b>EXE-1</b> 订单账本\n(3) 写 <b>STR-3、STR-4</b> rebalance.json" as C7 <<step>> <<box>>
   rectangle "<b>㉙ 任务结束</b>\n(1) 保存策略文件\n(2) 写 <b>CAT-9、CAT-10</b> 运行审计" as C8 <<step>> <<box>>

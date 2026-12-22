@@ -4,6 +4,7 @@
 
 !include common/style.iuml
 !include common/links.iuml
+!include common/resources.iuml
 left to right direction
 skinparam nodesep 35
 skinparam ranksep 80
@@ -15,33 +16,63 @@ end title
 
 legend top left
   <b>箭头怎么看</b>　箭头从发起连接的一方指向对方（回包不画）；方框最后一行写细看哪张图
+  $COLOR_KEY
   线上的圈字母是连线标号（本文件夹的图共用），含义见下表
   $LINK_HEAD
   $LINK_A
+  $LINK_B
+  $LINK_C
+  $LINK_D
   $LINK_E
   $LINK_G
   $LINK_H
+  $LINK_I
   $LINK_M
-  一个箭头上写了多个标号（例如 Ⓑ Ⓒ Ⓓ Ⓘ）时，含义见 I2
+  一个箭头上写了多个标号时，每个标号是一种连接，分别见上表
 endlegend
+
+caption
+  <b>我们创建的 AWS 资源</b>（全部）
+  $RES_HEAD
+  $RES_VPC
+  $RES_SUBNET
+  $RES_IGW
+  $RES_S3EP
+  $RES_RT
+  $RES_SG
+  $RES_NS
+  $RES_CLUSTER
+  $RES_TASKDEF
+  $RES_SERVICE
+  $RES_ECR
+  $RES_SCHED
+  $RES_ROLE
+  $RES_SECRET
+  $RES_PARAM
+  $RES_LOGS
+  $RES_BUCKET
+  $RES_STACK
+  $RES_ALARM
+  $RES_NOTIFY
+end caption
 
 rectangle "Quant Developer 本机\n回测、部署（cdk deploy）\n细看：I7、I10" as QD <<net>>
 
-rectangle "公网" as NET <<net>> {
+rectangle "Internet" as NET <<net>> {
   rectangle "IBKR 交易服务器\n账户、持仓、行情、订单" as IBKR <<net>>
 }
 
-rectangle "AWS（一个 prod 账号，一个 Region）" as AWS <<aws>> {
-  rectangle "<$EventBridge{scale=0.4,color=#E7157B}>\nEventBridge Scheduler\n按调仓时间、收盘后、休市后启动任务\n细看：I3" as EB <<aws>>
+rectangle "AWS（一个 prod 账号，一个 $awst("Region")）" as AWS <<aws>> {
+  rectangle "<$EventBridge{scale=0.4,color=#E7157B}>\n$aws("EventBridge Scheduler")\n按调仓时间、收盘后、休市后启动 task\n细看：I3" as EB <<aws>>
 
-  rectangle "VPC oxs · public subnet a、b\n细看：I2、I5" as VPC <<vpc>> {
-    rectangle "<$Fargate{scale=0.4,color=#ED7100}>\n<b>临时任务</b>\noxs-live（rebalance、performance）\noxs-data-update\n每次运行几分钟，跑完就停\n细看：I3、I4" as TASK <<app>>
-    rectangle "<$Fargate{scale=0.4,color=#ED7100}>\n<b>常驻服务 ib-gateway</b>\n一直登录 IBKR，每天收盘后重启\n细看：I3" as GW <<app>>
+  rectangle "$aws("VPC") $res("oxs") · $awst("public subnet") a、b\n细看：I2、I5" as VPC <<vpc>> {
+    rectangle "<$Fargate{scale=0.4,color=#ED7100}>\n<b>临时 $awst("ECS task")</b>\n$job("oxs-live")（$job("rebalance")、$job("performance")）\n$job("oxs-data-update")\n每次运行几分钟，跑完就停\n细看：I3、I4" as TASK <<app>>
+    rectangle "<$Fargate{scale=0.4,color=#ED7100}>\n<b>常驻 $awst("ECS task") $job("ib-gateway")</b>\n由 $awst("ECS service") 保持一直有 1 个在运行\n一直登录 IBKR，每天 16:05 重启\n细看：I3" as GW <<app>>
   }
 
-  rectangle "<$SimpleStorageService{scale=0.4,color=#7AA116}>\n<b>S3 桶</b>\n全部数据和运行记录\nIBKR 账本只存在这里\n细看：I7" as S3 <<aws>>
+  rectangle "<$SimpleStorageService{scale=0.4,color=#7AA116}>\n<b>$aws("S3") bucket</b>\n全部数据和运行记录\nIBKR 账本只存在这里\n细看：I7" as S3 <<aws>>
 
-  rectangle "支撑服务\nECR（镜像）、SSM、Secrets Manager（连接设置、密码）、\nCloudWatch Logs（日志）、IAM（角色）\n细看：I6、I8" as SUP <<aws>>
+  rectangle "支撑服务\n$aws("ECR")（image）、$aws("SSM")、$aws("Secrets Manager")（连接设置、密码）、\n$aws("CloudWatch Logs")（日志）、$aws("IAM")（role）\n细看：I6、I8" as SUP <<aws>>
 }
 
 EB --> TASK : Ⓐ

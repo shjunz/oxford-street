@@ -1,6 +1,6 @@
 # oxs.runtime：任务运行与存储
 
-所有容器共用的库：读写本机或 S3 上的文件，管理写锁，并在每个任务开始时取回文件（㉘.5）、结束时保存文件和运行审计（㉙）。AWS 资源（S3 桶）的定义在 [infra/](../../../infra/README.md)，不在这里。
+所有 container 共用的库：读写本机或 S3 上的文件，管理写锁，并在每个任务开始时取回文件（㉘.5）、结束时保存文件和运行审计（㉙）。AWS 资源（S3 bucket）的定义在 [infra/](../../../infra/README.md)，不在这里。
 
 ## C3 Component
 
@@ -12,7 +12,7 @@
 
 ## 运行
 
-没有自己的命令，由 `oxs.live`、`oxs.simulation` 和 `oxs.etl` 的命令行入口调用。进程环境变量 `OXS_S3_BUCKET` 有值就读写这个 S3 桶，没有就用本机文件。
+没有自己的命令，由 `oxs.live`、`oxs.simulation` 和 `oxs.etl` 的命令行入口调用。进程环境变量 `OXS_S3_BUCKET` 有值就读写这个 S3 bucket，没有就用本机文件。
 
 ## 规则
 

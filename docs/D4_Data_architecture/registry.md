@@ -124,7 +124,7 @@
 | ③ | 策略通用函数 | 不涉及数据集 | 人工 | C1、C2、C3-research |
 | ④ | 表现好的策略需要的数据清单 | 不涉及数据集 | 人工 | C1、C2 |
 | ⑤ | 表现好的策略 | 移植策略 → src.strategy_config | 人工 | C1、C2 |
-| ⑥ | 上线 / 下线指令 | 启用 / 停用策略的 EventBridge 规则（不是每轮的定时触发，定时触发是 ㉘.1） | 人工 | C1、C2、C3-live |
+| ⑥ | 上线 / 下线指令 | 启用 / 停用策略的 EventBridge schedule（不是每轮的定时触发，定时触发是 ㉘.1） | 人工 | C1、C2、C3-live |
 | ⑦ | 策略配置、取数和算权重的代码 | 读 src.strategy_config | rebalance | C2、C2-deployment、C3-strategy、C3-live |
 | ⑧ | GET 时钟和交易日历 | (1) 读 src.ibkr 的时钟、交易日历<br>(2) src.ibkr → equity_snapshot（上一交易日的收盘净值） | rebalance | C1、C2、C2-deployment、C3-live |
 | ⑨ | 已有数据、下载记录 | 读 bronze 的文件名（有同名 `.json` 的才算下载完，不读文件内容）：rebalance 找出本策略缺的数据，data_update 找出每张表上次下载到哪天 | (1) rebalance<br>(2) data_update | C2、C2-deployment、C3-etl、C3-strategy |
@@ -186,7 +186,7 @@
 | `data_update_{provider}` | 数据供应商 | ㉘.1-㉘.4、⑨、⑩、⑪.1-⑪.5、㉙ | EventBridge，每个交易日 16:45（芝加哥时间），增量更新，第一次即全量；`--rebuild` 手动全量重建 |
 | `trading_round_{strategy}` · 请求 `rebalance` | 策略 | ㉘、⑦-⑬、⑯-㉔、㉙ | EventBridge，按调仓频率定时触发 |
 | `trading_round_{strategy}` · 请求 `performance` | 策略 | ㉘、㉕-㉗、㉙ | EventBridge，每个交易日 16:15（芝加哥时间） |
-| `backtest_{strategy}` | 策略 | ㉘.1、⑭、⑮ | Quant Developer 在本机手动运行（不是 ECS 任务，结果写在本机），随时可跑，不需要账户；上线前必须看过报告 |
+| `backtest_{strategy}` | 策略 | ㉘.1、⑭、⑮ | Quant Developer 在本机手动运行（不是 ECS task，结果写在本机），随时可跑，不需要账户；上线前必须看过报告 |
 | `daily_sim_{strategy}` | 策略 | ㉘.1、㉘.5、⑭、⑮（只写当天的 SimPnl、SimPosition）、㉙ | 每个交易日，data_update 成功后自动运行，从策略上线日起（部署：未定义） |
 
 **基础设施组件**（只在 D3 出现）
@@ -194,17 +194,17 @@
 | 组件 | 用途 | 出处 |
 |---|---|---|
 | Git 仓库 | 策略配置、供应商目录的真相来源 | D3.1 |
-| Amazon S3 桶 `oxs-s3-bucket-1213` | 全部数据（版本控制、SSE-S3） | D3.1、D3.2、C2-deployment-ibkr、I7 |
-| ECS Fargate | 运行 data_update、trading_round 的两个请求（backtest 在 Quant Developer 本机运行；daily_sim 的任务定义：未定义）；镜像 oxs 用 ARM64（Graviton），ib-gateway 用 x86_64（IBKR 只有 x64 安装包） | C2-deployment-ibkr、I3 |
-| CloudWatch Logs | ECS 任务和 ib-gateway 的标准输出、错误输出，只用来排查问题（运行记录和审计在 S3）；每个 log group 保留 30 天 | I3、I8 |
-| ECS 任务（data_update） | 运行 data_update；先用 1 vCPU / 4 GB，部署后按实际用量调整；任务定义：未定义 | D4.1、C2-deployment-ibkr、I3 |
+| Amazon S3 bucket `oxs-s3-bucket-1213` | 全部数据（versioning、SSE-S3） | D3.1、D3.2、C2-deployment-ibkr、I7 |
+| ECS Fargate | 运行 data_update、trading_round 的两个请求（backtest 在 Quant Developer 本机运行；daily_sim 的 task definition：未定义）；image oxs 用 ARM64（Graviton），ib-gateway 用 x86_64（IBKR 只有 x64 安装包） | C2-deployment-ibkr、I3 |
+| CloudWatch Logs | ECS task 和 ib-gateway 的标准输出、错误输出，只用来排查问题（运行记录和审计在 S3）；每个 log group 保留 30 天 | I3、I8 |
+| ECS task（data_update） | 运行 data_update；先用 1 vCPU / 4 GB，部署后按实际用量调整；task definition：未定义 | D4.1、C2-deployment-ibkr、I3 |
 | EventBridge | 定时触发 data_update、trading_round（backtest 没有规则；daily_sim 怎么触发：未定义） | D4.1、C2-deployment-ibkr、I3 |
 | AWS Secrets Manager | 一个 secret：IBKR 用户名和密码（给 IB Gateway）；IBKR 没有 API key | C2-deployment-ibkr、I6 |
-| SSM Parameter Store | 标准参数（免费）：IBKR 账户 ID、Gateway 地址和端口、client ID，作为环境变量注入 ECS 任务 | C2-deployment-ibkr、I6 |
-| IB Gateway | 连接 IBKR；内网域名 `ib-gateway.oxs.local` | C2-deployment-ibkr、I2–I5 |
-| VPC | 两个 AZ 各一个 public subnet，没有 NAT Gateway；S3 走 S3 gateway endpoint；入站靠安全组挡住 | I2、I4、I5 |
-| 容器磁盘 `/tmp/` | 任务内的临时文件，任务结束清空 | D4.3 |
-| AWS CDK（Python） | 定义上面的 AWS 资源，部署成 CloudFormation stack；代码在仓库根目录 `infra/`，每个策略的 EventBridge 规则（每个调仓时间点一条 rebalance，加一条 performance）从 `strategy/*/config.yaml` 生成 | I9 |
+| SSM Parameter Store | standard parameter（免费）：IBKR 账户 ID、Gateway 地址和端口、client ID，作为环境变量注入 ECS task | C2-deployment-ibkr、I6 |
+| IB Gateway | 连接 IBKR；private DNS name `ib-gateway.oxs.local` | C2-deployment-ibkr、I2–I5 |
+| VPC | 两个 AZ 各一个 public subnet，没有 NAT Gateway；S3 走 S3 gateway endpoint；inbound 靠 security group 挡住 | I2、I4、I5 |
+| container 磁盘 `/tmp/` | 任务内的临时文件，任务结束清空 | D4.3 |
+| AWS CDK（Python） | 定义上面的 AWS 资源，部署成 CloudFormation stack；代码在仓库根目录 `infra/`，每个策略的 EventBridge schedule（每个调仓时间点一条 rebalance，加一条 performance）从 `strategy/*/config.yaml` 生成 | I9 |
 
 ## R6 追溯矩阵
 
@@ -257,7 +257,7 @@ C4 图上的"调仓请求记录 JSON""IBKR 订单账本""IBKR 成交账本""IBKR
 | EquitySnapshot | EquityLedger |
 | SimPnl、SimPosition | SimSnapshot、每日仿真结果、`{session}-sim.json` |
 | 收益归因（PerformanceAttribution） | 收益差分解 |
-| 仿真交易（C2 容器，`src/oxs/simulation/`）；包含 Backtest、Daily Sim | 回测（作容器名用时）、`src/oxs/backtesting/` |
+| 仿真交易（C2 container，`src/oxs/simulation/`）；包含 Backtest、Daily Sim | 回测（作 container 名用时）、`src/oxs/backtesting/` |
 | 仿真引擎、仿真报告（C3 分组，`simulation_engine.py`、`simulation_report.py`）；Backtest 写出的 PDF 仍叫回测报告 | 回测引擎、回测报告（作组件名用时）、`backtest_engine.py`、`backtest_report.py` |
 | `daily_sim_{strategy}`（Daily Sim 每日仿真） | `simulation_{strategy}` |
 | DailyBar | GoldPrices、sharadar_SEP、私有 gold |
@@ -276,9 +276,9 @@ C4 图上的"调仓请求记录 JSON""IBKR 订单账本""IBKR 成交账本""IBKR
 | 每个域的负责人 | D1、R1 | 每个域对哪个人负责 |
 | 报告的读者 | R6 | 谁读回测报告和表现评估报告 |
 | 供应商目录的维护人 | D1 | 谁维护数据字典、字段映射、provider.yaml |
-| data_update 的部署 | R5 | ECS 任务定义 |
+| data_update 的部署 | R5 | ECS task definition |
 | 第一个特征集的内容 | R2 FeatureValue、D4.2 | 先放哪些共享特征。定义写在策略 config.yaml 的 `features`（特征集、版本、每个特征的函数、价格字段、窗口） |
 | 多个供应商时 ⑪.5 放在哪 | D4.1、R5 | 特征用到多个供应商的 gold 时，⑪.5 在哪个任务里跑、等哪些 data_update |
-| daily_sim 的部署 | D4.1、R5 | data_update 成功后用什么方式触发、ECS 任务定义；代码是 `python -m oxs.simulation daily-sim {name}` |
+| daily_sim 的部署 | D4.1、R5 | data_update 成功后用什么方式触发、ECS task definition；代码是 `python -m oxs.simulation daily-sim {name}` |
 | 收益归因各部分的算式 | PerformanceAttribution | 代码里是第一版（`oxs.risk.post_trade.attribution`，算式见 `src/oxs/risk/post_trade/README.md`），要确认 |
 | 一个 IBKR 账户跑多个策略时的持仓 | PositionSnapshot | IBKR 只给整个账户的持仓，怎么分到每个策略 |

@@ -1,49 +1,107 @@
 @startuml I7-storage
-' I7 Storage - S3 桶这个资源本身：怎么配置、谁从哪条路读写、哪些文件丢了不能重建、怎么恢复
-' 桶里的路径和文件格式见 D4 的 D3.1，每个前缀的保留规则见 D3.2；这里不重复画路径，只画资源和访问。
+' I7 Storage - S3 bucket 这个资源本身：怎么配置、谁从哪条路读写、哪些文件丢了不能重建、怎么恢复
+' bucket 里的路径和文件格式以 D4 的 D3.1 为准，每个 prefix 的保留规则以 D3.2 为准，谁读写哪个 prefix 以 registry.md R4 为准；四个顶层 prefix 和 D3.1、D3.2 的四张卡片一一对应。
+' 布局：从左往右 = 谁读写（VPC 里的 task 经 S3 gateway endpoint；本机经 internet）→ bucket 和四个顶层 prefix；细节在图下方的表里。
 
 !include common/style.iuml
 !include common/links.iuml
+!include common/resources.iuml
 left to right direction
 skinparam nodesep 30
-skinparam ranksep 80
+skinparam ranksep 90
+' bucket 分组：外框绿色 = S3 的颜色
+skinparam rectangle<<s3>> {
+  BackgroundColor $C_AWS
+  BorderColor #7AA116
+  BorderThickness 2
+}
 
 title
 <size:22><b>I7 存储</b></size>
-<size:14><plain>目的：S3 桶怎么配置，谁从哪条路读写，哪些文件丢了不能重建、怎么恢复</plain></size>
+<size:14><plain>目的：$aws("S3") bucket 怎么配置，谁从哪条路读写，哪些文件丢了不能重建、怎么恢复</plain></size>
 end title
 
 legend top left
-  <b>箭头怎么看</b>　实线箭头 = 读写（从发起请求的一方指向桶）；橙色点线框 = 未定义
-  线上的圈字母是连线标号（本文件夹的图共用），含义见下表
-  $LINK_HEAD
-  $LINK_H
-  $LINK_M
+  <b>怎么看</b>　从左往右：谁读写 → 走哪条路 → bucket 里的四个顶层 prefix（和 D3.1、D3.2 的四张卡片相同）
+  <b>箭头怎么看</b>　实线箭头 = 读写，从发起请求的一方指向 bucket；橙色点线框 = 未定义
+  bucket 配置、每个 prefix 的内容和保留规则、谁读写哪个 prefix、丢了不能重建的文件、资源表、连线标号表见图下方
+  $COLOR_KEY
 endlegend
 
-rectangle "VPC oxs · public subnet a、b" as VPC <<vpc>> {
-  rectangle "<$Fargate{scale=0.4,color=#ED7100}>\nECS task oxs-live\n读写 strategy/{name}/；读写公有 gold" as LIVE <<app>>
-  rectangle "<$Fargate{scale=0.4,color=#ED7100}>\nECS task oxs-data-update\n读写 providers/、gold/、feature/" as DATA <<app>>
-  rectangle "ECS task daily_sim：未定义（PD-22）" as SIM <<unknown>>
-  rectangle "<$VPCEndpoints{scale=0.4,color=#8C4FFF}>\nS3 gateway endpoint" as S3EP <<vpc>>
+rectangle "$aws("VPC") $res("oxs") · $awst("public subnet") a、b" as VPC <<vpc>> {
+  rectangle "<$Fargate{scale=0.4,color=#ED7100}>\n<b>$awst("ECS task") $job("oxs-live")</b>\n$job("rebalance")、$job("performance")\n读写 strategy/{name}/\n$job("rebalance") 还读写 providers/、gold/，读 feature/" as LIVE <<app>>
+  rectangle "<$Fargate{scale=0.4,color=#ED7100}>\n<b>$awst("ECS task") $job("oxs-data-update")</b>\n读写 providers/、gold/、feature/" as DATA <<app>>
+  rectangle "$awst("ECS task") $job("daily_sim")\n读 gold/、feature/；读写 strategy/{name}/\n$awst("task definition") 未定义（PD-22）" as SIM <<unknown>>
+  rectangle "<$VPCEndpoints{scale=0.4,color=#8C4FFF}>\n$awst("S3 gateway endpoint")\n$res("vpce-s3")" as S3EP <<vpc>>
 }
 
 rectangle "Quant Developer 本机\n回测只读公有 gold\n同步 strategy/{name}/records/" as LOCAL <<net>>
 
-rectangle "<$SimpleStorageService{scale=0.4,color=#7AA116}>\n<b>S3 桶 oxs-s3-bucket-1213</b>\n版本控制、SSE-S3、禁止公开访问、只接受 HTTPS\n删 stack 时保留；全部 Standard 存储类别\n顶层前缀（详见 D3.1）：\nstrategy/{name}/　每个策略一份，含 records/、_meta/lock、_meta/audit/\nproviders/{provider}/　bronze、metadata、_meta/audit/\ngold/　公有 gold，所有策略只读\nfeature/　共享特征，所有策略只读" as S3 <<aws>>
-
-rectangle "<b>丢了不能重建的文件</b>（只存在这个桶里）\nstrategy/{name}/records/ibkr-orders.json　丢了会重复下单\nstrategy/{name}/records/ibkr-fills.json　丢了缺成交记录\nstrategy/{name}/records/ibkr-equity.csv　丢了缺每日净值\nstrategy/{name}/records/ibkr-positions.csv　丢了缺持仓快照\n这些前缀没有生命周期规则：旧版本一直保留，可以按版本恢复\n（bronze、gold、feature 能从供应商、bronze、gold 重建）" as CRIT <<aws>>
-
-rectangle "备份到另一个 Region 或账号：MVP 不做（AD-20）\n用真实资金前再定" as BACKUP <<aws>>
-rectangle "恢复步骤（找回哪个版本、谁来做、做完怎么核对）：未定义（PD-21）" as RESTORE <<unknown>>
+rectangle "<$SimpleStorageService{scale=0.4,color=#7AA116}>\n<b>$aws("S3") bucket $res("oxs-s3-bucket-1213")</b>\n$awst("versioning")、$awst("SSE-S3")、禁止公开访问、只接受 HTTPS\n删 $awst("stack") 时保留；全部 Standard $awst("storage class")" as S3 <<s3>> {
+  rectangle "<b>strategy/{name}/</b>　每个策略一份\nconfig.yaml、records/、_meta/\n<b>永不删除</b>，records/ 旧版本也保留\nrecords/ 里 4 个账本丢了不能重建" as P_STR <<aws>>
+  rectangle "<b>feature/</b>　共享特征，所有策略只读\n{feature_set}/v{n}/year={YYYY}/\n当前版本永不删除；旧版本 30 天后删除" as P_FEAT <<aws>>
+  rectangle "<b>gold/</b>　公有 gold，所有策略只读\ninstrument/、daily_bar/ 等、_meta/lock\n当前版本永不删除；旧版本 30 天后删除" as P_GOLD <<aws>>
+  rectangle "<b>providers/{provider}/</b>　所有策略共享\nmetadata/、bronze/、_meta/audit/\n永不删除" as P_PROV <<aws>>
+}
 
 LIVE --> S3EP : Ⓗ
 DATA --> S3EP : Ⓗ
 SIM --> S3EP : Ⓗ
 S3EP --> S3 : Ⓗ
 LOCAL --> S3 : Ⓜ
-S3 .. CRIT
-S3 .. BACKUP
-S3 .. RESTORE
+' 四个 prefix 用隐藏的线串起来，图上从左往右和 D3.1 的卡片顺序相同：providers、gold、feature、strategy
+P_PROV -[hidden]- P_GOLD
+P_GOLD -[hidden]- P_FEAT
+P_FEAT -[hidden]- P_STR
+
+caption
+  <b>bucket 配置</b>
+  |= 配置 |= 值 |
+  | $awst("versioning") | 开启 |
+  | 加密 | $awst("SSE-S3")（AD-11） |
+  | 公开访问 | 全部禁止；只接受 HTTPS |
+  | 删除 | 删 $awst("stack") 时保留 bucket 和数据 |
+  | $awst("storage class") | 全部 Standard |
+  | $awst("lifecycle rules") | 没传完的 $awst("multipart upload") 7 天后清理；gold/、feature/ 被覆盖的旧版本 30 天后删除；其他 prefix 没有规则（D3.2） |
+
+  <b>每个顶层 prefix 的内容和保留规则</b>（以 D3.1、D3.2 为准）
+  |= prefix |= 内容（实体） |= 保留规则 |
+  | providers/{provider}/ | metadata/（CAT-1–CAT-4）；bronze/{dataset}/{download_date}_{filters}.csv + .json（CAT-5、CAT-6）；_meta/audit/{run_id}.json（CAT-9、CAT-10） | 永不删除 |
+  | gold/ | instrument/、instrument_identifier/（REF-1、REF-2）；daily_bar/year={YYYY}/（MKT-1）；每个 .parquet 旁边的同名 .json（CAT-7）；_meta/lock 写锁 | 当前版本永不删除，被覆盖的旧版本 30 天后删除；写锁写完删除，崩溃留下的过期后由下一个任务接管 |
+  | feature/ | {feature_set}/v{n}/year={YYYY}/feature.parquet（MKT-2）；同名 .json（CAT-8） | 当前版本永不删除，被覆盖的旧版本 30 天后删除 |
+  | strategy/{name}/ | config.yaml（STR-1、STR-2）；records/（STR-3–STR-6、EXE-1–EXE-7、CAT-11）；_meta/audit/{run_id}.json（CAT-9、CAT-10）；_meta/lock 任务锁 | records/ 永不删除，旧版本也保留；config.yaml、_meta/audit/ 永不删除；任务锁任务结束删除，崩溃留下的过期后由下一个任务接管 |
+
+  <b>谁读写哪个 prefix</b>（步骤见 registry.md R4）
+  |= 谁 |= 走哪条路 |= 读写 |
+  | $awst("ECS task") $job("oxs-live")（$job("rebalance")） | Ⓗ $awst("S3 gateway endpoint") | 读写 strategy/{name}/（㉘.5、㉙）；读写 providers/ 的 bronze、gold/（⑨–⑪.4，增量）；读 gold/、feature/（⑫.2） |
+  | $awst("ECS task") $job("oxs-live")（$job("performance")） | Ⓗ $awst("S3 gateway endpoint") | 读写 strategy/{name}/（㉘.5、㉙） |
+  | $awst("ECS task") $job("oxs-data-update") | Ⓗ $awst("S3 gateway endpoint") | 读写 providers/、gold/、feature/（⑨–⑪.5、㉙） |
+  | $awst("ECS task") $job("daily_sim")（未定义，PD-22） | Ⓗ $awst("S3 gateway endpoint") | 读 gold/、feature/（⑭）；读写 strategy/{name}/（㉘.5、⑮、㉙） |
+  | Quant Developer 本机 | Ⓜ internet | 回测只读公有 gold；同步 strategy/{name}/records/ |
+
+  <b>丢了不能重建的文件</b>（只存在这个 bucket 里；strategy/ 没有 $awst("lifecycle rules")，旧版本一直保留，可以按版本恢复）
+  |= 文件 |= 丢了的后果 |
+  | strategy/{name}/records/ibkr-orders.json | 会重复下单 |
+  | strategy/{name}/records/ibkr-fills.json | 缺成交记录 |
+  | strategy/{name}/records/ibkr-equity.csv | 缺每日净值 |
+  | strategy/{name}/records/ibkr-positions.csv | 缺持仓快照 |
+  bronze、gold、feature 能从供应商、bronze、gold 重建
+
+  <b>备份和恢复</b>
+  备份到另一个 $awst("Region") 或账号：MVP 不做（AD-20），用真实资金前再定
+  恢复步骤（找回哪个版本、谁来做、做完怎么核对）：未定义（PD-21）
+
+  <b>我们创建的 AWS 资源</b>（本图里出现的；全部见 I1）
+  $RES_HEAD
+  $RES_BUCKET
+  $RES_S3EP
+  $RES_TASKDEF
+  $RES_STACK
+
+  <b>连线标号</b>（本文件夹的图共用）
+  $LINK_HEAD
+  $LINK_H
+  $LINK_M
+endcaption
 
 @enduml

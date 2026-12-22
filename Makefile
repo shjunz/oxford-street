@@ -59,6 +59,8 @@ diagrams:  ## Render docs/C4_System_architecture/workspace.dsl to the SVGs in do
 		-workspace $(ARCH)/workspace.dsl -format plantuml/structurizr -output $(PUML)
 	# Every view: arrows show only the step number (next to the arrow's start), full text in a key table
 	$(PY) $(ARCH)/render/compact-labels.py $$(ls $(PUML)/structurizr-*.puml | grep -v -- '-key.puml')
+	# Same text colours as the D4 and I diagrams: AWS service, AWS resource type, our task, our AWS resource name
+	$(PY) $(ARCH)/render/text-colors.py c4 $$(ls $(PUML)/structurizr-*.puml | grep -v -- '-key.puml')
 	# C4 code views (one per C3 container) are drawn from the .py files, not from workspace.dsl
 	$(PY) $(ARCH)/render/code-diagrams.py . $(PUML)
 	$(JAVA) -Djava.awt.headless=true -jar $(TOOLS)/plantuml.jar -tsvg -charset UTF-8 $(LAYOUT) \

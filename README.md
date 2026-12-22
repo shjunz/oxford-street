@@ -12,22 +12,22 @@ Quant Researcher 在 QuantConnect 上用 QuantConnect Data Provider API 的数�
 
 ![C2 Container](docs/C4_System_architecture/C2-containers.svg)
 
-Oxford Street 框里分两块："/src/oxs" 是代码容器；"AWS S3 · Oxford Street 云数据" 是存储，放共享数据（原始数据 bronze 和所有策略共用的公有 gold）和运行记录。箭头表示数据流向，编号是先后顺序。图右边的表格分 6 类：研究、策略移植与上线，加上 [D4.1 任务 DAG](docs/D4_Data_architecture/D4_lineage/D4-1-pipeline-dag.svg) 的 5 个任务；几个任务共用的步骤在每个任务里各列一行：
+Oxford Street 框里分两块："/src/oxs" 是代码 container；"AWS S3 · Oxford Street 云数据" 是存储，放共享数据（原始数据 bronze 和所有策略共用的公有 gold）和运行记录。箭头表示数据流向，编号是先后顺序。图右边的表格分 6 类：研究、策略移植与上线，加上 [D4.1 任务 DAG](docs/D4_Data_architecture/D4_lineage/D4-1-pipeline-dag.svg) 的 5 个任务；几个任务共用的步骤在每个任务里各列一行：
 
 - **研究、策略移植与上线（①–⑥、㉚，人工）**：① QuantConnect Data Provider API 给 QuantConnect 提供行情与基本面数据 → ② Quant Researcher 在 QuantConnect 研究、回测策略（规则策略、因子策略）→ ③ 从 QuantConnect 移植策略通用函数到 `src/oxs/research/` → ④ 表现好的策略：确定并购买它需要的数据（Oxford Street Data Provider）→ ⑤ 移植策略到 `strategy/` → ⑥ Quant Developer 让策略实盘交易上线 / 下线。㉚ Quant Researcher / Developer 随时可以把 gold、bronze 取到本机研究、排查。
 - **rebalance 实盘调仓（㉘、⑦–⑬、⑯–㉔、㉙，EventBridge 按调仓频率定时触发，`python -m oxs.live rebalance {name}`）**：㉘.1 EventBridge 启动任务 → ㉘.2 把连接设置（账户 ID、Gateway 地址）注入任务 → ㉘.3 把 IBKR 用户名、密码给常驻的 IB Gateway → ㉘.4 IB Gateway 登录 IBKR，转发请求和订单 → ㉘.5 取回本策略上次保存的文件 → ⑦ 启动策略包 → ⑧ GET 时钟和交易日历（不是调仓日就结束），并把上一交易日的收盘净值写进 IBKR 净值账本→ ⑨ 看下载记录，找出本策略缺的数据 → ⑩ 增量下载 → ⑪.1–⑪.4 保存、清洗、写公有 gold（和 data_update 相同，只补缺的）→ ⑫.1 按日期选出品种池（universe 每个成员带 valid_from / valid_to，只画在 C3-strategy）→ ⑫.2 直接读公有 gold 和共享特征，按品种池和 data_as_of 过滤 → ⑬ 返回每日权重 → ⑯.1 Pre-trade 核对上一轮：GET 上一轮本策略订单的最新状态 → ⑯.2 上一轮仍未成交的本策略订单撤单 → ⑯.3 订单状态和成交追加写进 IBKR 订单账本、成交账本 → ⑰ GET 撤单之后的账户、持仓、最新价、可借券，下单前的持仓和价格追加写进持仓快照 → ⑱ Pre-trade 风控检查数据、调仓权重、账户、上一轮核对结果 → ⑲ 通过检查的调仓权重进入订单生成与提交 → ⑳ 整数手订单回到 Pre-trade 检查订单数、金额、换手 → ㉑ 通过检查的订单进入订单提交 → ㉒ 下单前读 IBKR 订单账本，已发过的 client_order_id 跳过 → ㉓ 提交订单（干跑跳过）→ ㉔ 写运行记录 JSON → ㉙ 任务结束时保存文件、写运行审计。
 - **performance 实盘表现评估（㉘、㉕–㉗、㉙，每个交易日收盘后，`python -m oxs.live performance {name}`）**：㉘.1–㉘.5 和 rebalance 相同 → ㉕.1 和 ⑯.1 一样 GET 上一轮本策略订单的最新状态 → ㉕.2 上一轮仍未成交的本策略订单撤单 → ㉕.3 订单状态和成交追加写进 IBKR 订单账本、成交账本 → ㉕.4 GET 账户净值和收盘价，净值追加写进 IBKR 净值账本，收盘后的持仓和价格追加写进持仓快照 → ㉖.1 读调仓请求记录 JSON，找策略上线第一天（最早一次真正下单的执行日，成交核对从这天开始；每日仿真和收益归因也从这天开始）→ ㉖.2 读 IBKR 订单账本、成交账本，得到上线以来的订单成交和手续费，算出的策略每日盈亏存进运行记录 → ㉖.3 读已保存的仿真盈亏、仿真持仓 → ㉖.4 把成交、手续费、收盘价、持仓快照、仿真盈亏、仿真持仓交给 Post-trade 风控，收益归因（同一天的实盘减仿真）存进运行记录 → ㉗ Post-trade 风控核对成交质量，按持仓和成交算策略每日盈亏（不用账户净值），表现评估报告 PDF（含收益归因）写入运行记录 → ㉙ 任务结束时保存文件、写运行审计。performance 不跑回测和仿真；当天的仿真一般还没算，当天的收益归因在下一个交易日补上。
 - **data_update 数据更新（㉘、⑨–⑪、㉙，oxs-data-update 每日休市后增量更新，第一次运行即全量，每个数据供应商一个任务）**：㉘.1 EventBridge 启动任务，㉘.2–㉘.4 和 rebalance 相同 → ⑨ 看下载记录，找出每张表上次下载到哪天 → ⑩ 按表增量下载 → ⑪.1 原样保存原始数据（bronze），记下载记录 → ⑪.2 用期货合约信息建证券主表 → ⑪.3 按字段映射标准化（silver，不落盘，箭头只画在 C3-etl）→ ⑪.4 先加写锁，再把这次下载和还没写进 gold 的 bronze 写进公有 gold 到「共享数据」（按主键合并，值变了加新版本；`--rebuild` 手动全量重建），所有策略读同一份 → ⑪.5 由公有 gold 算多个策略共用的特征，写进 `feature/`（只在这个任务里，定义在各策略的 config.yaml）→ ㉙ 供应商目录有变化时写进 `metadata/`，写运行审计。
-- **daily_sim 每日仿真（㉘、⑭–⑮、㉙，`daily_sim_{strategy}`，代码已有，还没部署）**：从策略上线日起，每个交易日数据更新成功后自动运行，paper 和真实账户都跑，不连 IBKR。㉘.1 启动任务 → ㉘.5 取回文件 → ⑭ 用当天的代码和公有 gold 跑一遍同样的回测 → ⑮ 只追加当天的仿真盈亏、仿真持仓，已有就不改；列和实盘的策略每日盈亏、持仓快照相同，可以直接相减 → ㉙ 任务结束时保存文件、写运行审计。触发方式和 ECS 任务未定义，见 [registry.md](docs/D4_Data_architecture/registry.md) R8。
-- **backtest 历史数据回测（㉘、⑭–⑮，独立命令，`python -m oxs.simulation backtest {name}`）**：由 Quant Developer 在本机手动运行（不是 ECS 任务），随时可跑，只用历史数据，不需要 paper 或真实账户；实盘交易和仿真交易互不调用。㉘.1 手动启动 → ⑭ 直接从策略包和共享数据取每日权重、历史价格（只读 gold，不下载、不连 IBKR）→ ⑮ 回测报告 PDF、每日回测收益写入本机的运行记录，不上传 S3。策略上线（⑥，先 paper 账户，再真实账户）前必须看过回测报告。
+- **daily_sim 每日仿真（㉘、⑭–⑮、㉙，`daily_sim_{strategy}`，代码已有，还没部署）**：从策略上线日起，每个交易日数据更新成功后自动运行，paper 和真实账户都跑，不连 IBKR。㉘.1 启动任务 → ㉘.5 取回文件 → ⑭ 用当天的代码和公有 gold 跑一遍同样的回测 → ⑮ 只追加当天的仿真盈亏、仿真持仓，已有就不改；列和实盘的策略每日盈亏、持仓快照相同，可以直接相减 → ㉙ 任务结束时保存文件、写运行审计。触发方式和 ECS task 未定义，见 [registry.md](docs/D4_Data_architecture/registry.md) R8。
+- **backtest 历史数据回测（㉘、⑭–⑮，独立命令，`python -m oxs.simulation backtest {name}`）**：由 Quant Developer 在本机手动运行（不是 ECS task），随时可跑，只用历史数据，不需要 paper 或真实账户；实盘交易和仿真交易互不调用。㉘.1 手动启动 → ⑭ 直接从策略包和共享数据取每日权重、历史价格（只读 gold，不下载、不连 IBKR）→ ⑮ 回测报告 PDF、每日回测收益写入本机的运行记录，不上传 S3。策略上线（⑥，先 paper 账户，再真实账户）前必须看过回测报告。
 
 带小数点的是同一步的几个子步骤；C1–C3 的图上几个子步骤共用一根箭头时合写，例如 ㉖.1/2/3 = ㉖.1、㉖.2、㉖.3，每张图的图例列出本图用到的缩写，表格里每个子步骤一行：⑯.1–⑯.3 和 ㉕.1–㉕.3 由 Pre-trade 风控的"上一轮订单核对"执行，两个请求共用；㉖.1–㉖.4 的数据都从「策略数据 → 实盘交易」这根箭头读进来，㉖.4 再由「实盘交易 → Post-trade 风控」交过去；㉖.2 算出的策略每日盈亏、㉖.4 算出的收益归因和 ㉗ 共用「Post-trade 风控 → 策略数据」这根箭头。
 
 编号按实际执行顺序排（⑭、⑮ 除外：回测和每日仿真不在 rebalance 里，保留原来的编号）：rebalance（⑦–⑬、⑯–㉔）由 EventBridge 按调仓频率定时触发，performance（㉕–㉗）每个交易日收盘后再跑。两个请求各自核对上一轮订单（⑯、㉕），互不等待。C1 图上的编号和这里一致。
 
-每张图的图例先写"箭头怎么看"：这张图有哪几种箭头（例如 代码文件 → 代码文件、容器 → 存储），每种是什么意思。C1–C3 的箭头是数据流，C4 的虚线箭头是代码依赖（谁用到谁的代码），方向常和 C3 相反。
+每张图的图例先写"箭头怎么看"：这张图有哪几种箭头（例如 代码文件 → 代码文件、container → 存储），每种是什么意思。C1–C3 的箭头是数据流，C4 的虚线箭头是代码依赖（谁用到谁的代码），方向常和 C3 相反。
 
-C1–C3 的箭头起点是数据源，终点是处理这一步的代码所在的容器；写进存储（运行记录、共享数据）或提交给外部系统时，代码在起点。例如 ⑰ 的数据从 IBKR TWS 来，代码在实盘交易（券商接口，唯一连接 IBKR 的地方），⑰ 再把账户快照交给 Pre-trade 风控；⑯ 的核对代码在 Pre-trade 风控，箭头直接指向 Pre-trade 风控（代码里同样经过券商接口）。图右边的表格每步分两列：转移数据、作用；代码位置一列是代码所在的容器。
+C1–C3 的箭头起点是数据源，终点是处理这一步的代码所在的 container；写进存储（运行记录、共享数据）或提交给外部系统时，代码在起点。例如 ⑰ 的数据从 IBKR TWS 来，代码在实盘交易（券商接口，唯一连接 IBKR 的地方），⑰ 再把账户快照交给 Pre-trade 风控；⑯ 的核对代码在 Pre-trade 风控，箭头直接指向 Pre-trade 风控（代码里同样经过券商接口）。图右边的表格每步分两列：转移数据、作用；代码位置一列是代码所在的 container。
 
 ㉘.1–㉘.4 的箭头只画在 C2-deployment-ibkr 上；㉘.5、㉙ 由「任务运行与存储」执行，也画在 C2 和 C3-runtime 上。
 
@@ -39,13 +39,13 @@ C1–C3 的箭头起点是数据源，终点是处理这一步的代码所在的
 
 ### 测试（T1、T2）
 
-[docs/T2_Test_architecture/](docs/T2_Test_architecture/README.md) 的两张图用同一套编号：T1 是每个容器有哪些测试，T2 是每个步骤由哪些测试检查。
+[docs/T2_Test_architecture/](docs/T2_Test_architecture/README.md) 的两张图用同一套编号：T1 是每个 container 有哪些测试，T2 是每个步骤由哪些测试检查。
 
-### 各容器的 README
+### 各 container 的 README
 
 每份 README 都按同样的顺序写：C3 Component、C4 Code、运行、规则、计划中。图上已经有的内容不再用文字重复。
 
-| 容器 | 类型 | 代码 | C3 / C4 在哪看 |
+| container | 类型 | 代码 | C3 / C4 在哪看 |
 | --- | --- | --- | --- |
 | 策略包 | 每个策略一个，被 live 和回测加载 | `strategy/{name}/` | [strategy/README.md](strategy/README.md) |
 | 数据ETL | 命令行（data_update，还没部署，先手动运行）；调仓前也由策略的 data.py 调用 | `src/oxs/etl/` | [src/oxs/etl/README.md](src/oxs/etl/README.md) |

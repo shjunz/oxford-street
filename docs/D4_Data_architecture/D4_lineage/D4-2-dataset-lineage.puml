@@ -21,6 +21,7 @@ legend top left
   | 输入数据集 → 转换 | 这个转换读左边的数据集 |
   | 转换 → 输出数据集 | 这个转换得到右边的数据集 |
   右边框里的 → = 这个数据集对应哪个实体
+  框里的圈数字是 C4 的步骤编号（和 workspace.dsl、registry.md R4 同一套），步骤的名字写在编号后面
 endlegend
 
 skinparam rectangle<<ref>> {

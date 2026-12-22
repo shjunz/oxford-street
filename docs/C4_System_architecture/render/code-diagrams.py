@@ -6,7 +6,8 @@ box here, with the same name. The run fails if a file is missing in C3 or no lon
 docstring's Returns section, or the annotation) and its public classes (fields and methods,
 drawn inside the file's box with the UML nesting mark); a config .yaml lists its top-level keys. Dashed arrows are imports between
 files of the container, labelled with the imported names; imports from other containers
-point to grey boxes. Private names (leading "_") and empty files are left out.
+point to grey boxes. Private names (leading "_") and empty files are left out. Step numbers quoted in the
+docstrings get a key row each, named as in workspace.dsl; the run fails if workspace.dsl has no such step.
 Run by `make diagrams`, which renders the .puml files to SVG.
 
     uv run --no-project python docs/C4_System_architecture/render/code-diagrams.py <repo root> <output dir>
@@ -18,6 +19,8 @@ import ast
 import re
 import sys
 from pathlib import Path
+
+from steps import STEPS, dsl_steps, step_refs
 
 # %%
 # Diagrams
@@ -58,15 +61,18 @@ LEGEND = [
     "    <color:#2E7D32>输入</color> 参数 : 类型  含义",
     "    <color:#C62828>输出</color> 返回值 : 类型  含义",
     "浅蓝标题的方框 = 文件里定义的类（数据结构的字段，或对象的方法）",
-    "灰色方框 = 其他容器的代码",
+    "灰色方框 = 其他 container 的代码",
     "说明文字摘自代码的 docstring（英文）",
 ]
+# Step numbers quoted in the docstrings: one row each, named as the arrow in workspace.dsl (text before ">>")
+WORKSPACE = Path(__file__).resolve().parent.parent / "workspace.dsl"
+STEP_HEAD = ["**步骤编号**　说明文字里的圈数字是 C4 的步骤编号，和 C1-C3 同一套", "|= 编号 |= 转移数据 |"]
 # Below LEGEND: one row per kind of line the view draws
 ARROW_RULE = ("**箭头怎么看**　箭头 = 代码依赖：起点的代码用到终点的代码，箭头上写用到的名字；"
               "不是数据流，方向常和 C3 相反（C3 画数据从哪来、到哪去）")
 ARROWS = {
     "file": "| 代码文件 ⇢ 代码文件 | 起点文件调用终点文件的函数，或用到它的类、常量 |",
-    "other": "| 代码文件 ⇢ 其他容器的代码 | 起点文件用到另一个容器的函数、类、常量（灰色方框） |",
+    "other": "| 代码文件 ⇢ 其他 container 的代码 | 起点文件用到另一个 container 的函数、类、常量（灰色方框） |",
     "class": "| 代码文件 ⊕— 类 | 这个类定义在这个文件里 |",
 }
 STYLE = """skinparam defaultFontName "PingFang SC"
@@ -291,6 +297,21 @@ def yaml_box(path, a):
 
 
 # PlantUML text of one C4 code diagram
+# Key rows for the step numbers written in the boxes, in step order; none when the boxes quote no step
+def step_table(boxes):
+    refs = step_refs("\n".join(x for block in boxes.values() for x in block))
+    if not refs:
+        return []
+    names = {}
+    for (step, _), text in dsl_steps(WORKSPACE).items():
+        names.setdefault(step, text.split(">>")[0].strip())
+    missing = sorted(refs - set(names))
+    if missing:
+        sys.exit(f"code-diagrams: workspace.dsl 里没有这些步骤：{'、'.join(missing)}")
+    order = sorted(refs, key=lambda r: (STEPS.index(r[0]), int(r[2:] or 0)))
+    return [" "] + STEP_HEAD + [f"| {r} | {names[r]} |" for r in order]
+
+
 def build(key, repo, files):
     name, shown_path, src, prefix, parent = DIAGRAMS[key]
     root = repo / src
@@ -376,8 +397,8 @@ def build(key, repo, files):
         kinds.add("class")
     guide = [" ", ARROW_RULE, "|= 连线 |= 含义 |"] + [text for kind, text in ARROWS.items() if kind in kinds]
     if not kinds:
-        guide = [" ", "**箭头怎么看**　本图没有箭头：这些文件互相不调用，也不用其他容器的代码"]
-    legend = ["legend top left"] + LEGEND + guide + ["endlegend"]
+        guide = [" ", "**箭头怎么看**　本图没有箭头：这些文件互相不调用，也不用其他 container 的代码"]
+    legend = ["legend top left"] + LEGEND + guide + step_table(boxes) + ["endlegend"]
     lines = ["@startuml", LAYOUT_INCLUDE, STYLE, f"title {title}"] + legend
     # Groups in the order of C3, then files C3 does not show
     order = list(files[key]) + sorted(set(boxes) - set(files[key]))
@@ -387,7 +408,7 @@ def build(key, repo, files):
             lines += [f"  {x}" for x in boxes[component]]
             lines.append("}")
     if others:
-        lines.append('package "其他容器" {')
+        lines.append('package "其他 container" {')
         lines += [f'  class "{s}" as {alias(s)} <<other>>' for s in sorted(others)]
         lines.append("}")
     lines += sorted(arrows)

@@ -5,7 +5,7 @@
 ' 由使用方的读法推出：回测 = 一段日期 × 一组证券按时点取数 → 事实按年分区、文件内按 (instrument_id, 事件时间, known_from) 排序；
 '   实盘调仓 = 最近 lookback_sessions 天 → 只读最近一两个年分区。为什么按年：所有期货品种一年的日线 Parquet 不大，按月会变成很多小文件。
 ' feature/ 同样按年分区；定义版本 v{n} 放在年分区上面，改定义 = 写新前缀，旧版本不动，老回测可以复现。
-' 账本写法、容器怎么读、可复现的规则见 README「D3 物理规则」。
+' 账本写法、container 怎么读、可复现的规则见 README「D3 物理规则」。
 
 !include ../common/style.iuml
 left to right direction
@@ -16,7 +16,7 @@ skinparam linetype ortho
 
 title
 <size:22><b>D3.1 存储布局</b></size>
-<size:14><plain>目的：每个实体存在 S3 的哪个文件</plain></size>
+<size:14><plain>目的：每个实体存在 $aws("S3") 的哪个文件</plain></size>
 end title
 
 legend top left
@@ -52,7 +52,7 @@ hide stereotype
 ' 左半边 = 共享数据，右半边 = 策略数据。Graphviz 在 left to right 里从下往上排，所以这里卡片和行都倒着写，图上才是正的顺序。
 ' AuditLog、ObjectEntry 在 providers/ 和 strategy/ 各存一份，所以画两次。
 
-package "s3://oxs-s3-bucket-1213/　版本控制开启，SSE-S3 加密，禁止公开访问" as S3 $C_PIPE {
+package "s3://$res("oxs-s3-bucket-1213")/　$awst("versioning") 开启，$awst("SSE-S3") encryption，禁止公开访问" as S3 $C_PIPE {
   package "strategy/{name}/　每个策略一份" as S #FFFFFF {
     rectangle "任务锁（不存实体）" as Se13 <<none>> <<entity>>
     rectangle "_meta/lock" as Sf13 <<none>> <<file>>

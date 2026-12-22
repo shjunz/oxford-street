@@ -1,7 +1,7 @@
 @startuml D3-2-retention
-' D3.2 Retention - 保留规则：每个实体在 S3 上放多久、什么时候删除；全部用 Standard 存储类别
+' D3.2 Retention - 保留规则：每个实体在 S3 上放多久、什么时候删除；全部用 Standard storage class
 ' 四张卡片和每一行的实体跟 D3.1 完全相同（左 = 实体，右 = 保留规则）；D3.1 加、删一行时这里同步。
-' 规则按 S3 前缀配置，所以同一个前缀下的实体规则相同；存储类别的说明见 README「D3 物理规则」。
+' 规则按 S3 prefix 配置，所以同一个 prefix 下的实体规则相同；storage class 的说明见 README「D3 物理规则」。
 ' Graphviz 在 left to right 里从下往上排，所以这里卡片和行都倒着写，图上才是正的顺序。
 
 !include ../common/style.iuml
@@ -45,7 +45,7 @@ hide stereotype
 }
 </style>
 
-package "s3://oxs-s3-bucket-1213/　未完成的分段上传 7 天后清理" as S3 $C_PIPE {
+package "s3://$res("oxs-s3-bucket-1213")/　未完成的 $awst("multipart upload") 7 天后清理" as S3 $C_PIPE {
   package "strategy/{name}/　每个策略一份" as S #FFFFFF {
     rectangle "任务锁（不存实体）" as Se13 <<none>> <<entity>>
     rectangle "任务结束删除\n崩溃留下的：过期后下一个任务接管" as Sr13 <<none>> <<rule>>

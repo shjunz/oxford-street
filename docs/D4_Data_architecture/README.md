@@ -13,7 +13,7 @@ C4 图（`docs/C4_System_architecture/`）讲**程序**怎么分；这里的图�
 | **D3 物理数据架构** | 存在哪、放多久 | 存储布局、物理 schema、保留规则 | 转换、任务 |
 | **D4 数据血缘** | 数据怎么流动、由哪个任务跑 | 数据集血缘、任务 DAG、执行流程 | 字段定义 |
 
-技术名词（S3、Parquet、ECS、EventBridge、模块名）只出现在 D3、D4。部署不在这里另画：哪个代码包跑在哪个节点上见 C4 的 [C2-deployment-ibkr.svg](../C4_System_architecture/C2-deployment-ibkr.svg)；ECS、网络、安全、S3 桶的配置见 [docs/I_Infra_architecture/](../I_Infra_architecture/README.md)。
+技术名词（S3、Parquet、ECS、EventBridge、模块名）只出现在 D3、D4。部署不在这里另画：哪个代码包跑在哪个节点上见 C4 的 [C2-deployment-ibkr.svg](../C4_System_architecture/C2-deployment-ibkr.svg)；ECS、网络、安全、S3 bucket 的配置见 [docs/I_Infra_architecture/](../I_Infra_architecture/README.md)。
 
 ## 2. 图清单（建议阅读顺序）
 
@@ -55,7 +55,9 @@ C4 图（`docs/C4_System_architecture/`）讲**程序**怎么分；这里的图�
 
 - **ID**：域（`REF`、`MKT`、`STR`、`EXE`、`CAT`）、实体（PascalCase）、数据集（`层.名字`）、步骤（①-㉚）、任务（`data_update_{provider}`、`trading_round_{strategy}`、`backtest_{strategy}`、`daily_sim_{strategy}`）在所有图里写法一致，定义见 registry.md。
 - **实体编号**：每个实体有一个固定编号 `域-序号`，例如 `STR-3` = Run，全表见 registry.md R2。D1、D2 标在实体名前，D3、D4 标在实体名和它的文件名前，数据字典是"实体编号"列；搜同一个编号就能找到这个实体的定义、文件和读写它的步骤。
-- **颜色只表示域**：绿 = REF，蓝 = MKT，橙 = STR，粉 = EXE，紫 = CAT，黄 = 系统外部，灰 = 数据层或基础设施。D1、D2.1、D2.2、D3.1、D4.2 用同一套颜色，所以同一个实体在各级图上颜色相同。例外是 D4.1：深蓝卡片 = 任务名，黄色卡片 = 触发频率。
+- **底色只表示域**：绿 = REF，蓝 = MKT，橙 = STR，粉 = EXE，紫 = CAT，黄 = 系统外部，灰 = 数据层或基础设施。D1、D2.1、D2.2、D3.1、D4.2 用同一套颜色，所以同一个实体在各级图上颜色相同。例外是 D4.1：深蓝卡片 = 任务名，黄色卡片 = 触发频率。
+- **文字颜色**：和 C4、I 图用同一套：红 = AWS service（S3、EventBridge），紫 = AWS 资源类型和概念（ECS task、versioning），蓝 = 我们的任务、服务、命令（`rebalance`、`data_update`），绿 = 我们给 AWS 资源起的名字（`oxs-s3-bucket-1213`）。`.puml` 里写成 `$aws("S3")`、`$awst("ECS task")`、`$job("rebalance")`、`$res("oxs-s3-bucket-1213")`，函数在 C4 的 [render/text-colors.iuml](../C4_System_architecture/render/text-colors.iuml)。
+- **换行**：方框文字不按宽度自动换行（`common/style.iuml` 设了 `wrapWidth 0`，C4 和 I 图也一样），每行在意思完整的地方手动写 `\n`，一行不超过约 28 个汉字。
 - **边框**：实线黑框 = 已经决定的设计；橙色点线框 = 未定义。图上只画已经决定的设计，代码还没做到的地方列在 [docs/src_next_update/](../src_next_update/)。
 - **编号**：步骤编号 ①-㉚ 只有一套，定义在 C4 的 [workspace.dsl](../C4_System_architecture/workspace.dsl)，数据图直接用；带小数点的是子步骤，例如 ⑪.2 是 ⑪ 的第 2 步。全表见 registry.md R4。生成图之前脚本会检查：D 图用了 C4 没有的编号，或 R4 的文字和 C4 不一样，就报错。
 - **一步有多个作用**：按执行顺序写成 (1)、(2)、(3)，每个占一行，不用"｜"连成一句；C4 图里的表格也一样。
@@ -91,15 +93,15 @@ C4 图（`docs/C4_System_architecture/`）讲**程序**怎么分；这里的图�
 
 **账本怎么写**：账本只存在 S3（和 C2-deployment-ibkr 一致）。
 
-- 写完立刻上传：⑧ 写上一交易日的净值、⑯.3 写状态、㉓ 写 pending_new、⑰ 写下单前的持仓、㉕.3 写状态、㉕.4 写净值和收盘后的持仓之后，马上把这一个文件 PUT 到 S3，不等任务结束（㉙）。㉓ 发单直接失败 = IBKR 没收到，从账本删掉这条。发单后容器死掉也不会丢记录；当天重跑还有 ㉒ 查 IBKR orderRef 兜底。
+- 写完立刻上传：⑧ 写上一交易日的净值、⑯.3 写状态、㉓ 写 pending_new、⑰ 写下单前的持仓、㉕.3 写状态、㉕.4 写净值和收盘后的持仓之后，马上把这一个文件 PUT 到 S3，不等任务结束（㉙）。㉓ 发单直接失败 = IBKR 没收到，从账本删掉这条。发单后 container 死掉也不会丢记录；当天重跑还有 ㉒ 查 IBKR orderRef 兜底。
 - 加锁：任务开始时用条件写（`If-None-Match: *`）建 `_meta/lock`，已存在就退出；任务结束删除。锁里写 `started_at` 和 `expires`，过期的锁视为崩溃留下的，用 `If-Match` 覆盖；任务在锁过期之前自己停下。同一策略同一时间只有一个任务在跑，整文件上传不会互相覆盖。
-- 账本被误删或误改：靠 S3 版本控制恢复，`records/` 永不过期（D3.2）。
+- 账本被误删或误改：靠 S3 versioning 恢复，`records/` 永不过期（D3.2）。
 
-**容器怎么读数据**：调仓前 ⑨-⑪ 增量补本策略缺的数据，⑫ 直接读公有 `gold/`；策略文件夹里没有数据副本。
+**container 怎么读数据**：调仓前 ⑨-⑪ 增量补本策略缺的数据，⑫ 直接读公有 `gold/`；策略文件夹里没有数据副本。
 
 - 只读 gold，不读 bronze；按 universe 的 instrument_id 和日期范围（rebalance 用 lookback_sessions，手动回测用 backtest_start）过滤。
 - 直接读 `s3://…/gold/{表}/year=YYYY/`，只取需要的年分区，在内存里过滤行，不落盘。
-- 需要落盘时放容器的 `/tmp/gold/`，不能放 `strategy/{name}/` 下（㉙ 会把那里整个上传，又变成私有 gold）。任务结束容器磁盘自动清空。
+- 需要落盘时放 container 的 `/tmp/gold/`，不能放 `strategy/{name}/` 下（㉙ 会把那里整个上传，又变成私有 gold）。任务结束 container 磁盘自动清空。
 - 使用者本机（㉚）可以留一份本地缓存，只在自己电脑上，不上传。
 
 **可复现**：每次调仓在 rebalance.json 里记两样东西。
@@ -114,9 +116,9 @@ C4 图（`docs/C4_System_architecture/`）讲**程序**怎么分；这里的图�
 - 锁里写持有者、`started_at` 和 `expires`，过期的锁视为崩溃留下的，用 `If-Match` 覆盖。
 - 拿到锁后再读、合并、写回年分区，写完删除锁。同一时刻只有一个任务在写，不会丢更新。data_update 要合并的 bronze 文件（这次下载的，加上 gold 的 CleanRecord sources 里还没有的）也在拿到锁之后才确定，等锁期间别的任务新下载、上次中断没写进 gold 的文件都不会漏；第一次运行 gold 为空，所有 bronze 都合并。
 
-**gold 年分区怎么写**：在内存里生成新的 `year=YYYY/daily_bar.parquet`，直接上传覆盖同一个 key，不落盘（没有配置 S3 时写本地文件）。S3 单个对象的 PUT 是原子的，读的人要么读到旧文件、要么读到新文件；旧版本靠 S3 版本控制留着（D3.2）。
+**gold 年分区怎么写**：在内存里生成新的 `year=YYYY/daily_bar.parquet`，直接上传覆盖同一个 key，不落盘（没有配置 S3 时写本地文件）。S3 单个对象的 PUT 是原子的，读的人要么读到旧文件、要么读到新文件；旧版本靠 S3 versioning 留着（D3.2）。
 
-**存储类别**：全部用 Standard，不转低频存储。文件都很小，S3 默认不转存小于 128 KB 的对象，转了也省不了多少钱。
+**storage class**：全部用 Standard，不转低频存储。文件都很小，S3 默认不转存小于 128 KB 的对象，转了也省不了多少钱。
 
 **元数据记三层**（从细到粗）：
 
@@ -182,7 +184,7 @@ C4 图（`docs/C4_System_architecture/`）讲**程序**怎么分；这里的图�
 2. 写 `metadata/datasets.csv`、`fields.csv`、`codes.csv`，对应 ProviderDataset、ProviderField、ProviderCode。供应商有可下载的数据字典就从它整理，没有就人工维护（例如 IBKR）。
 3. 写 `metadata/field_map.csv`，把字段映射到标准字段（D2.1 事实的列）。
 4. 写 `metadata/provider.yaml`：provider、vendor、api、**connection_env（只写环境变量的名字或前缀，不写值；IBKR 是 `IBKR_{ACCOUNT}_`）**、extractor。
-5. 放连接设置的值，不进 git（IBKR 没有 API key，只有账户 ID、Gateway 地址和端口、client ID，用户名和密码只给 IB Gateway；别的供应商有 API key 时也放在这里）：本地在仓库根目录 `.env` 里按 `connection_env` 的名字加；生产在 SSM Parameter Store 建同名的标准参数（免费），API key 这类机密在 AWS Secrets Manager 建 secret，都加到 ECS 任务定义的 `secrets` 里，作为同名环境变量注入。
+5. 放连接设置的值，不进 git（IBKR 没有 API key，只有账户 ID、Gateway 地址和端口、client ID，用户名和密码只给 IB Gateway；别的供应商有 API key 时也放在这里）：本地在仓库根目录 `.env` 里按 `connection_env` 的名字加；生产在 SSM Parameter Store 建同名的 standard parameter（免费），API key 这类机密在 AWS Secrets Manager 建 secret，都加到 ECS task definition的 `secrets` 里，作为同名环境变量注入。
 
 gold 的格式和引擎都不用改。
 

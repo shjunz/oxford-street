@@ -5,7 +5,7 @@ hide stereotype
 
 title
 <size:22><b>T1 测试覆盖图</b></size>
-<size:14><plain>每个 C4 容器有哪些测试。共 676 个：单元 587 个，集成 71 个，端到端 18 个</plain></size>
+<size:14><plain>每个 C4 container 有哪些测试。共 676 个：单元 587 个，集成 71 个，端到端 18 个</plain></size>
 end title
 
 left to right direction
@@ -14,13 +14,28 @@ skinparam ranksep 14
 skinparam packageStyle rectangle
 
 legend top left
-  <b>怎么看</b>　一行 = 一个 C4 容器，一张卡片 = 一组测试；图上没有箭头
+  <b>怎么看</b>　一行 = 一个 C4 container，一张卡片 = 一组测试；图上没有箭头
   |= 颜色 |= 含义 |
   |<#E3F2FD> 蓝 | 单元测试：只测一个功能的代码 |
   |<#FFF3D6> 黄 | 集成测试：几个模块一起跑，券商和行情是假的 |
   |<#E4F4E4> 绿 | 端到端测试：从命令行跑完整流程 |
   卡片从上到下：测试组、测试编号、检查的 C4 步骤、被测的代码文件
-  同一组测到几个容器，就在几行里各出现一次，个数不重复计
+  同一组测到几个 container，就在几行里各出现一次，个数不重复计
+  卡片上的圈数字是 C4 的步骤编号，和 C4、D4 图同一套：
+  |= 步骤 |= C4 转移数据 |= 步骤 |= C4 转移数据 |= 步骤 |= C4 转移数据 |
+  | ③ | 策略通用函数 | ⑮ | 回测报告 PDF、每日回测收益 | ㉕.2 | 撤单请求 |
+  | ⑦ | 策略配置、取数和算权重的代码 | ⑯.1 | GET 上一轮本策略订单的最新状态 | ㉕.3 | 上一轮订单的最新状态、成交 |
+  | ⑧ | GET 时钟和交易日历 | ⑯.2 | 撤单请求 | ㉕.4 | GET 账户净值和收盘价 |
+  | ⑨ | 已有数据、下载记录 | ⑯.3 | 上一轮订单的最新状态、成交 | ㉖.1 | 调仓请求记录 JSON |
+  | ⑩ | GET 期货合约信息和日线 | ⑰ | GET 账户、持仓、最新价、可借券 | ㉖.2 | IBKR 订单账本、成交账本 |
+  | ⑪.1 | 原始数据（bronze）、下载记录 | ⑱ | 数据、信号日调仓权重、账户、上一轮核对结果（未成交订单已撤） | ㉖.3 | 仿真盈亏、仿真持仓 |
+  | ⑪.2 | 期货合约信息 | ⑲ | 通过检查的调仓权重 | ㉖.4 | 上线以来的订单成交、手续费、收盘价、持仓快照、仿真盈亏、仿真持仓 |
+  | ⑪.3 | 原始数据（bronze） | ⑳ | 整数手订单 | ㉗ | 表现评估报告 PDF |
+  | ⑪.4 | 公有 gold | ㉑ | 通过检查的整数手订单 | ㉘.1 | 启动请求 |
+  | ⑪.5 | 共享特征 | ㉒ | IBKR 订单账本 + IBKR 当前订单 | ㉘.2 | 连接设置（账户 ID、Gateway 地址） |
+  | ⑫.2 | 公有 gold（价格表）、共享特征 | ㉓ | 整数手订单 | ㉘.5 | 本策略上次保存的文件 |
+  | ⑬ | 每日权重 | ㉔ | 调仓请求记录 JSON | ㉙ | 本策略的文件、运行审计 |
+  | ⑭ | 全部历史价格（gold）、每日权重（策略包） | ㉕.1 | GET 上一轮本策略订单的最新状态 |   |   |
 endlegend
 
 skinparam rectangle<<unit>> {
@@ -49,7 +64,7 @@ skinparam rectangle<<box>> {
 rectangle " " as common $C_PIPE {
   rectangle "<size:18><b>公共代码和部署</b></size>\nsrc/oxs、infra" as common_0 <<box>>
   rectangle "<b>T-26 两处相同的文件</b>\n单元　test 582–585（4 个）\n⑮\n<color:#555555><size:11>loader.py, report_table.py</size></color>\n<color:#555555><size:11>backtest_returns.py, backtest_returns.py</size></color>\n<color:#555555><size:11>performance_metrics.py, report_table.py</size></color>" as common_1 <<unit>> <<card>>
-  rectangle "<b>T-27 S3 桶和保留规则</b>\n单元　test 586–587（2 个）\n<color:#555555><size:11>storage_stack.py</size></color>" as common_2 <<unit>> <<card>>
+  rectangle "<b>T-27 S3 bucket 和保留规则</b>\n单元　test 586–587（2 个）\n<color:#555555><size:11>storage_stack.py</size></color>" as common_2 <<unit>> <<card>>
 }
 rectangle " " as runtime $C_PIPE {
   rectangle "<size:18><b>任务运行与存储</b></size>\nsrc/oxs/runtime" as runtime_0 <<box>>

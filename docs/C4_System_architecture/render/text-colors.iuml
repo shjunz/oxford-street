@@ -1,0 +1,19 @@
+' text-colors.iuml - 所有架构图共用的文字颜色（C4、D4、I 用同一套）。
+' 红 = AWS service（S3、ECS、IAM…）；紫 = AWS 资源类型和概念（task、subnet、security group、public IP…）；
+' 蓝 = 我们的任务、服务、命令（oxs-live、rebalance…）；绿 = 我们给 AWS 资源起的名字（sg-oxs-task、oxs-s3-bucket-1213…）。
+' D4、I 的 .puml 在标签里写 $aws("ECS")、$awst("ECS task")、$job("oxs-live")、$res("sg-oxs-task")；
+' 在 !$变量 = "..." 里要用 + 拼接："| " + $aws("S3") + " |"。
+' C4 的图由 render/text-colors.py 在生成的 .puml 上按术语表上色，颜色从这个文件读，术语表在 text-colors.py。
+!function $aws($t)
+!return "<color:#C62828>" + $t + "</color>"
+!endfunction
+!function $awst($t)
+!return "<color:#7B1FA2>" + $t + "</color>"
+!endfunction
+!function $job($t)
+!return "<color:#1565C0>" + $t + "</color>"
+!endfunction
+!function $res($t)
+!return "<color:#2E7D32>" + $t + "</color>"
+!endfunction
+!$COLOR_KEY = "<b>文字颜色</b>　" + $aws("红") + " = AWS service；" + $awst("紫") + " = AWS 资源类型和概念；" + $job("蓝") + " = 我们的任务、服务、命令；" + $res("绿") + " = 我们给 AWS 资源起的名字"
