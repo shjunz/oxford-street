@@ -1,11 +1,11 @@
 @startuml D3-1-storage-layout
-' D3.1 Storage - 目标存储布局：每个 D2 实体存在 S3 的哪个文件
-' 一根线 = 左边的实体存在右边的文件里。
+' D3.1 Storage - 目标存储布局和保留规则：每个 D2 实体存在 S3 的哪个文件、放多久、什么时候删除
+' 一根线 = 左边的实体存在右边的文件里；文件框第二行是保留规则。规则按 S3 prefix 配置（lifecycle rules），所以同一个 prefix 下的规则相同。
 ' 图上只画对应关系；格式、分区、排序、写入方式见 README「D3 物理规则」，读写步骤见 registry.md R6。
 ' 由使用方的读法推出：回测 = 一段日期 × 一组证券按时点取数 → 事实按年分区、文件内按 (instrument_id, 事件时间, known_from) 排序；
 '   实盘调仓 = 最近 lookback_sessions 天 → 只读最近一两个年分区。为什么按年：所有期货品种一年的日线 Parquet 不大，按月会变成很多小文件。
 ' feature/ 同样按年分区；定义版本 v{n} 放在年分区上面，改定义 = 写新前缀，旧版本不动，老回测可以复现。
-' 账本写法、容器怎么读、可复现的规则见 README「D3 物理规则」。
+' 账本写法、container 怎么读、可复现的规则见 README「D3 物理规则」。
 
 !include ../common/style.iuml
 left to right direction
@@ -15,12 +15,12 @@ skinparam packageStyle rectangle
 skinparam linetype ortho
 
 title
-<size:22><b>D3.1 存储布局</b></size>
-<size:14><plain>目的：每个实体存在 S3 的哪个文件</plain></size>
+<size:22><b>D3.1 存储布局和保留规则</b></size>
+<size:14><plain>目的：每个实体存在 $aws("S3") 的哪个文件，放多久、什么时候删</plain></size>
 end title
 
 legend top left
-  <b>箭头怎么看</b>　实体 → 文件：左边的实体存在右边的文件里；不是数据流，也不表示先后
+  <b>箭头怎么看</b>　实体 → 文件：左边的实体存在右边的文件里，文件框里灰字是保留规则；不是数据流，也不表示先后
 endlegend
 
 skinparam rectangle<<ref>> {
@@ -52,70 +52,70 @@ hide stereotype
 ' 左半边 = 共享数据，右半边 = 策略数据。Graphviz 在 left to right 里从下往上排，所以这里卡片和行都倒着写，图上才是正的顺序。
 ' AuditLog、ObjectEntry 在 providers/ 和 strategy/ 各存一份，所以画两次。
 
-package "s3://oxs-s3-bucket-1213/　版本控制开启，SSE-S3 加密，禁止公开访问" as S3 $C_PIPE {
+package "s3://$res("oxs-s3-bucket-1213")/　$awst("versioning") 开启，$awst("SSE-S3") encryption，禁止公开访问；全部 Standard $awst("storage class")，未完成的 $awst("multipart upload") 7 天后清理" as S3 $C_PIPE {
   package "strategy/{name}/　每个策略一份" as S #FFFFFF {
     rectangle "任务锁（不存实体）" as Se13 <<none>> <<entity>>
-    rectangle "_meta/lock" as Sf13 <<none>> <<file>>
+    rectangle "_meta/lock\n<color:#555555>保留：任务结束删除；崩溃留下的过期后下一个任务接管</color>" as Sf13 <<none>> <<file>>
     rectangle "<b>CAT-9</b> AuditLog + <b>CAT-10</b> ObjectEntry" as Se12 <<cat>> <<entity>>
-    rectangle "<b>CAT-9、CAT-10</b>　_meta/audit/{run_id}.json" as Sf12 <<cat>> <<file>>
+    rectangle "<b>CAT-9、CAT-10</b>　_meta/audit/{run_id}.json\n<color:#555555>保留：永不删除</color>" as Sf12 <<cat>> <<file>>
     rectangle "<b>CAT-11</b> Report" as Se11 <<cat>> <<entity>>
-    rectangle "<b>CAT-11</b>　records/{last_session}-backtest_IS-{起止}_OOS-{起止}.pdf\n<b>CAT-11</b>　records/backtest-returns.csv\n<b>CAT-11</b>　records/{last_session}-live-trading.pdf" as Sf11 <<cat>> <<file>>
+    rectangle "<b>CAT-11</b>　records/{last_session}-backtest_IS-{起止}_OOS-{起止}.pdf\n<b>CAT-11</b>　records/backtest-returns.csv\n<b>CAT-11</b>　records/{last_session}-live-trading.pdf\n<color:#555555>保留：永不删除，旧版本也保留</color>" as Sf11 <<cat>> <<file>>
     rectangle "<b>EXE-7</b> ClosePrice" as Se14 <<exe>> <<entity>>
-    rectangle "<b>EXE-7</b>　records/ibkr-closes.csv" as Sf14 <<exe>> <<file>>
+    rectangle "<b>EXE-7</b>　records/ibkr-closes.csv\n<color:#555555>保留：永不删除，旧版本也保留</color>" as Sf14 <<exe>> <<file>>
     rectangle "<b>EXE-6</b> PerformanceAttribution" as Se10 <<exe>> <<entity>>
-    rectangle "<b>EXE-6</b>　records/performance-attribution.csv" as Sf10 <<exe>> <<file>>
+    rectangle "<b>EXE-6</b>　records/performance-attribution.csv\n<color:#555555>保留：永不删除，旧版本也保留</color>" as Sf10 <<exe>> <<file>>
     rectangle "<b>EXE-5</b> StrategyPnl" as Se9 <<exe>> <<entity>>
-    rectangle "<b>EXE-5</b>　records/strategy-pnl.csv" as Sf9 <<exe>> <<file>>
+    rectangle "<b>EXE-5</b>　records/strategy-pnl.csv\n<color:#555555>保留：永不删除，旧版本也保留</color>" as Sf9 <<exe>> <<file>>
     rectangle "<b>EXE-4</b> PositionSnapshot" as Se8 <<exe>> <<entity>>
-    rectangle "<b>EXE-4</b>　records/ibkr-positions.csv" as Sf8 <<exe>> <<file>>
+    rectangle "<b>EXE-4</b>　records/ibkr-positions.csv\n<color:#555555>保留：永不删除，旧版本也保留</color>" as Sf8 <<exe>> <<file>>
     rectangle "<b>EXE-3</b> EquitySnapshot" as Se7 <<exe>> <<entity>>
-    rectangle "<b>EXE-3</b>　records/ibkr-equity.csv" as Sf7 <<exe>> <<file>>
+    rectangle "<b>EXE-3</b>　records/ibkr-equity.csv\n<color:#555555>保留：永不删除，旧版本也保留</color>" as Sf7 <<exe>> <<file>>
     rectangle "<b>EXE-2</b> Fill" as Se6 <<exe>> <<entity>>
-    rectangle "<b>EXE-2</b>　records/ibkr-fills.json" as Sf6 <<exe>> <<file>>
+    rectangle "<b>EXE-2</b>　records/ibkr-fills.json\n<color:#555555>保留：永不删除，旧版本也保留</color>" as Sf6 <<exe>> <<file>>
     rectangle "<b>EXE-1</b> Order" as Se5 <<exe>> <<entity>>
-    rectangle "<b>EXE-1</b>　records/ibkr-orders.json" as Sf5 <<exe>> <<file>>
+    rectangle "<b>EXE-1</b>　records/ibkr-orders.json\n<color:#555555>保留：永不删除，旧版本也保留</color>" as Sf5 <<exe>> <<file>>
     rectangle "<b>STR-6</b> SimPosition" as Se4 <<str>> <<entity>>
-    rectangle "<b>STR-6</b>　records/sim-positions.csv" as Sf4 <<str>> <<file>>
+    rectangle "<b>STR-6</b>　records/sim-positions.csv\n<color:#555555>保留：永不删除，旧版本也保留</color>" as Sf4 <<str>> <<file>>
     rectangle "<b>STR-5</b> SimPnl" as Se3 <<str>> <<entity>>
-    rectangle "<b>STR-5</b>　records/sim-pnl.csv" as Sf3 <<str>> <<file>>
+    rectangle "<b>STR-5</b>　records/sim-pnl.csv\n<color:#555555>保留：永不删除，旧版本也保留</color>" as Sf3 <<str>> <<file>>
     rectangle "<b>STR-3</b> Run + <b>STR-4</b> TargetWeight" as Se2 <<str>> <<entity>>
-    rectangle "<b>STR-3、STR-4</b>　records/{exec_session}T{HHMM}-rebalance.json" as Sf2 <<str>> <<file>>
+    rectangle "<b>STR-3、STR-4</b>　records/{exec_session}T{HHMM}-rebalance.json\n<color:#555555>保留：永不删除，旧版本也保留</color>" as Sf2 <<str>> <<file>>
     rectangle "<b>STR-1</b> Strategy + <b>STR-2</b> UniverseMembership" as Se1 <<str>> <<entity>>
-    rectangle "<b>STR-1、STR-2</b>　config.yaml" as Sf1 <<str>> <<file>>
+    rectangle "<b>STR-1、STR-2</b>　config.yaml\n<color:#555555>保留：永不删除</color>" as Sf1 <<str>> <<file>>
   }
   package "feature/　共享特征，全系统一份，所有策略只读" as F #FFFFFF {
     rectangle "<b>CAT-8</b> FeatureRecord" as Fe2 <<cat>> <<entity>>
-    rectangle "<b>CAT-8</b>　每个 .parquet 旁边的同名 .json" as Ff2 <<cat>> <<file>>
+    rectangle "<b>CAT-8</b>　每个 .parquet 旁边的同名 .json\n<color:#555555>保留：当前版本永不删除，旧版本 30 天后删除</color>" as Ff2 <<cat>> <<file>>
     rectangle "<b>MKT-2</b> FeatureValue" as Fe1 <<mkt>> <<entity>>
-    rectangle "<b>MKT-2</b>　{feature_set}/v{n}/year={YYYY}/feature.parquet" as Ff1 <<mkt>> <<file>>
+    rectangle "<b>MKT-2</b>　{feature_set}/v{n}/year={YYYY}/feature.parquet\n<color:#555555>保留：当前版本永不删除，旧版本 30 天后删除</color>" as Ff1 <<mkt>> <<file>>
   }
   package "gold/　公有 gold，全系统一份，所有策略只读" as G #FFFFFF {
     rectangle "写锁（不存实体）" as Ge5 <<none>> <<entity>>
-    rectangle "_meta/lock" as Gf5 <<none>> <<file>>
+    rectangle "_meta/lock\n<color:#555555>保留：写完删除；崩溃留下的过期后下一个任务接管</color>" as Gf5 <<none>> <<file>>
     rectangle "<b>CAT-7</b> CleanRecord" as Ge4 <<cat>> <<entity>>
-    rectangle "<b>CAT-7</b>　每个 .parquet 旁边的同名 .json" as Gf4 <<cat>> <<file>>
+    rectangle "<b>CAT-7</b>　每个 .parquet 旁边的同名 .json\n<color:#555555>保留：当前版本永不删除，旧版本 30 天后删除</color>" as Gf4 <<cat>> <<file>>
     rectangle "<b>MKT-1</b> DailyBar" as Ge3 <<mkt>> <<entity>>
-    rectangle "<b>MKT-1</b>　daily_bar/year={YYYY}/daily_bar.parquet" as Gf3 <<mkt>> <<file>>
+    rectangle "<b>MKT-1</b>　daily_bar/year={YYYY}/daily_bar.parquet\n<color:#555555>保留：当前版本永不删除，旧版本 30 天后删除</color>" as Gf3 <<mkt>> <<file>>
     rectangle "<b>REF-2</b> InstrumentIdentifier" as Ge2 <<ref>> <<entity>>
-    rectangle "<b>REF-2</b>　instrument_identifier/instrument_identifier.parquet" as Gf2 <<ref>> <<file>>
+    rectangle "<b>REF-2</b>　instrument_identifier/instrument_identifier.parquet\n<color:#555555>保留：当前版本永不删除，旧版本 30 天后删除</color>" as Gf2 <<ref>> <<file>>
     rectangle "<b>REF-1</b> Instrument" as Ge1 <<ref>> <<entity>>
-    rectangle "<b>REF-1</b>　instrument/instrument.parquet" as Gf1 <<ref>> <<file>>
+    rectangle "<b>REF-1</b>　instrument/instrument.parquet\n<color:#555555>保留：当前版本永不删除，旧版本 30 天后删除</color>" as Gf1 <<ref>> <<file>>
   }
   package "providers/{provider}/　所有策略共享" as P #FFFFFF {
     rectangle "<b>CAT-9</b> AuditLog + <b>CAT-10</b> ObjectEntry" as Pe7 <<cat>> <<entity>>
-    rectangle "<b>CAT-9、CAT-10</b>　_meta/audit/{run_id}.json" as Pf7 <<cat>> <<file>>
+    rectangle "<b>CAT-9、CAT-10</b>　_meta/audit/{run_id}.json\n<color:#555555>保留：永不删除</color>" as Pf7 <<cat>> <<file>>
     rectangle "<b>CAT-6</b> DownloadRecord" as Pe6 <<cat>> <<entity>>
-    rectangle "<b>CAT-6</b>　bronze/{dataset}/{download_date}_{filters}.json" as Pf6 <<cat>> <<file>>
+    rectangle "<b>CAT-6</b>　bronze/{dataset}/{download_date}_{filters}.json\n<color:#555555>保留：永不删除</color>" as Pf6 <<cat>> <<file>>
     rectangle "<b>CAT-5</b> DataFile" as Pe5 <<cat>> <<entity>>
-    rectangle "<b>CAT-5</b>　bronze/{dataset}/{download_date}_{filters}.csv" as Pf5 <<cat>> <<file>>
+    rectangle "<b>CAT-5</b>　bronze/{dataset}/{download_date}_{filters}.csv\n<color:#555555>保留：永不删除</color>" as Pf5 <<cat>> <<file>>
     rectangle "<b>CAT-4</b> FieldMap" as Pe4 <<cat>> <<entity>>
-    rectangle "<b>CAT-4</b>　metadata/field_map.csv" as Pf4 <<cat>> <<file>>
+    rectangle "<b>CAT-4</b>　metadata/field_map.csv\n<color:#555555>保留：永不删除</color>" as Pf4 <<cat>> <<file>>
     rectangle "<b>CAT-3</b> ProviderField" as Pe3 <<cat>> <<entity>>
-    rectangle "<b>CAT-3</b>　metadata/fields.csv、codes.csv" as Pf3 <<cat>> <<file>>
+    rectangle "<b>CAT-3</b>　metadata/fields.csv、codes.csv\n<color:#555555>保留：永不删除</color>" as Pf3 <<cat>> <<file>>
     rectangle "<b>CAT-2</b> ProviderDataset" as Pe2 <<cat>> <<entity>>
-    rectangle "<b>CAT-2</b>　metadata/datasets.csv" as Pf2 <<cat>> <<file>>
+    rectangle "<b>CAT-2</b>　metadata/datasets.csv\n<color:#555555>保留：永不删除</color>" as Pf2 <<cat>> <<file>>
     rectangle "<b>CAT-1</b> Provider" as Pe1 <<cat>> <<entity>>
-    rectangle "<b>CAT-1</b>　metadata/provider.yaml" as Pf1 <<cat>> <<file>>
+    rectangle "<b>CAT-1</b>　metadata/provider.yaml\n<color:#555555>保留：永不删除</color>" as Pf1 <<cat>> <<file>>
   }
 }
 

@@ -152,9 +152,9 @@ def check(root: Path) -> list[str]:
     known = {step for step, _ in texts}
     errors = []
 
-    # Numbers used by the D and network diagrams and documents
+    # Numbers used by the D and infra diagrams and documents
     data = root / "docs/D4_Data_architecture"
-    folders = [data, root / "docs/N5_Networking_architecture"]
+    folders = [data, root / "docs/I_Infra_architecture"]
     files = [p for folder in folders for p in folder.rglob("*") if p.suffix in {".puml", ".iuml", ".md", ".csv", ".json"}]
     for path in sorted(files):
         for n, line in enumerate(path.read_text(encoding="utf-8").split("\n"), 1):
@@ -164,7 +164,7 @@ def check(root: Path) -> list[str]:
             for step in sorted(step_refs(line) - known):
                 errors.append(f"{where}: {step} 在 workspace.dsl 里没有定义")
 
-    # Every D and network diagram says what its arrows (or lines) mean (C1-C3: arrows.py, C4: code-diagrams.py)
+    # Every D and infra diagram says what its arrows (or lines) mean (C1-C3: arrows.py, C4: code-diagrams.py)
     for path in sorted(p for folder in folders for p in folder.rglob("*.puml")):
         text = path.read_text(encoding="utf-8")
         if "箭头怎么看" not in text and "线怎么看" not in text:

@@ -1,0 +1,432 @@
+# Infra Architecture 基础设施架构
+
+本文件讲 Oxford Street 的程序在 AWS 上**怎么运行**。程序怎么分见 C4（[workspace.dsl](../C4_System_architecture/workspace.dsl)，哪个代码包跑在哪个节点上见 [C2-deployment-ibkr.svg](../C4_System_architecture/C2-deployment-ibkr.svg)）；数据怎么流、bucket 里的路径和保留规则见 D4（[D3.1](../D4_Data_architecture/D3_physical/D3-1-storage-layout.svg)）。
+
+除了 S3 bucket（`infra/storage_stack.py`），这里的设计都还没部署，部署在 PR 5 做（见 [PR 计划](../src_next_update/2026_12_13_pr_plan.md)）。
+
+本文件分为 8 节，第一次读按顺序读前 5 节：
+
+1. 总览：一段话和一张图
+2. 约束和非功能需求：设计要满足什么
+3. 关键决策：已经决定了什么、为什么，还有什么没决定
+4. 故障模式：出了问题系统会怎样
+5. 视图：I1–I5 五张图，以及还没部署的运维、环境与 stack、发布流程
+6. 费用
+7. 写法约定
+8. 修改和重新生成
+
+## 1. 总览
+
+每个交易日，EventBridge Scheduler 按策略的调仓时间、收盘后、休市后各启动一次临时的 ECS Fargate task。task 跑几分钟：从 S3 取回上次的记录，经常驻的 ib-gateway 服务连 IBKR 读账户、下单，再把记录存回 S3，然后停止。ib-gateway 一直登录 IBKR，是唯一常驻的部分。所有数据和运行记录都在一个 S3 bucket 里；回测和部署在 Quant Developer 本机做。
+
+我们在 AWS 里创建的资源如下表，每种资源类型占一行。名字按 AD-27 的规则起；资源本身还没定的写"未定义"或"建议"，对应第 3.2 节的 PD。目前已部署的只有 S3 bucket 和它的 stack。这张表是资源的唯一清单，I 图里不再重复列。
+
+| AWS service | 资源类型 | 我们创建的（名字） | 细看 |
+| --- | --- | --- | --- |
+| VPC | VPC | `oxs` | I1 |
+| VPC | subnet | 2 个 public subnet：`subnet-public-a`、`subnet-public-b` | I1 |
+| VPC | Internet Gateway | `igw-oxs` | I1 |
+| VPC | S3 gateway endpoint | `vpce-s3` | I1、I4 |
+| VPC | route table | `rt-public` | I1 |
+| VPC | security group | `sg-ib-gateway`、`sg-oxs-task` | I1 |
+| Cloud Map | private DNS namespace | `oxs.local`，记录 `ib-gateway.oxs.local` | I1 |
+| ECS | cluster | `oxs` | I1、I2 |
+| ECS | task definition | `oxs-live`、`oxs-data-update`；`daily_sim` 未定义（PD-22） | I2 |
+| ECS | service | `ib-gateway` | I2 |
+| ECR | repository | `oxs`、`ib-gateway` | I2、5.8 |
+| EventBridge Scheduler | schedule | schedule group `oxs`；`oxs-rebalance-{strategy}-{HHMM}`（每个策略的每个调仓时间点一条）、`oxs-performance-{strategy}`（每个策略一条）、`oxs-data-update-{provider}`（每个数据供应商一条） | I2 |
+| IAM | role | task execution role `oxs-task-execution`、task role `oxs`、task role `ib-gateway`、EventBridge Scheduler 的 role `oxs-scheduler`、Lambda 的 role `oxs-cost-stop` | I3 |
+| Secrets Manager | secret | `oxs/ibkr/credentials`（IBKR 用户名、密码） | I3 |
+| SSM Parameter Store | standard parameter | `/oxs/ibkr/IBKR_*_ACCOUNT_ID`、`_HOST`、`_PORT`、`_CLIENT_ID`（路径 `/oxs/ibkr/` 加环境变量名） | I3 |
+| CloudWatch Logs | log group | `/ecs/oxs-live`、`/ecs/oxs-data-update`、`/ecs/ib-gateway`、`/aws/lambda/oxs-cost-stop` | I2、5.6 |
+| S3 | bucket | `oxs-s3-bucket-1213`（已部署） | I4 |
+| CloudFormation | stack | `oxs-storage`（已部署）、`oxs-network`、`oxs-identity`、`oxs-compute`、`oxs-schedule`、`oxs-ops` | 5.7 |
+| EventBridge | rule | task 失败（AD-36）、Gateway 掉线（AD-46）；每个 task 一条，邮件文字见 `infra/alert_messages.py`（AD-48） | I5 |
+| CloudWatch | alarm | data_update 没跑完、调仓没有运行审计（AD-46） | I5 |
+| SNS | topic | `oxs-alerts`（所有通知，AD-37）、`oxs-cost-stop`（只收费用 $3 这一档，AD-47） | I5 |
+| AWS Budgets | budget | `oxs-monthly`（AD-22、AD-37） | I5 |
+| Lambda | function | `oxs-cost-stop`（AD-47） | I5 |
+
+总览图用 C4 的 C2 Deployment：它画出哪些 task 跑在 AWS 的哪个节点上、各自装着哪些代码包，每个节点写了细看哪张 I 图。网络连接（连线标号 Ⓐ–Ⓜ）从 I1 开始看。
+
+![C2 Deployment](../C4_System_architecture/C2-deployment-ibkr.svg)
+
+## 2. 约束和非功能需求
+
+非功能需求指设计要满足的目标，2026-12-22 定下。第 3 节的每个决策都要能追溯到这里的某一条；设计和某一条冲突时，在第 3 节标"冲突"。
+
+### 2.1 环境
+
+| 环境 | IBKR 账户 | 在哪运行 | AWS 账号 | 选法 |
+|---|---|---|---|---|
+| prod | Account Owner 的账户（先 paper，再真实资金） | AWS | prod 账号 `444533562476` | `cdk -c env=prod` |
+| dev | Quant Developer 的账户（paper） | 本机；以后部署到 AWS 时另开一个账号 | — | `cdk -c env=dev` |
+
+### 2.2 非功能需求
+
+| ID | 类别 | 要求 |
+|---|---|---|
+| NFR-1 | 可用性 | 一个调仓时间点没跑成可以接受；只在调仓时间点后 10 分钟内可以重跑，超过就跳过这一轮并 alarm |
+| NFR-2 | 可用性 | performance 某天没跑，第二天补跑 |
+| NFR-3 | 可用性 | data_update 某天失败，第二天整体重跑，只发提醒 |
+| NFR-4 | 可用性 | 一个 AZ 故障时，Gateway 在另一个 AZ 重启、断开几分钟可以接受，不做多活 |
+| NFR-5 | 可用性 | 接受每周在 IBKR Mobile 手动批准一次 2FA；批准前不下单 |
+| NFR-6 | 数据 | IBKR 账本（订单、成交、净值、持仓）RPO = 0，不能丢 |
+| NFR-7 | 数据 | 账本损坏或误删后，下一个调仓时间点之前恢复（RTO）；恢复前停用这个策略的 schedule |
+| NFR-8 | 数据 | MVP 不做账号外的备份，用真实资金前再定 |
+| NFR-9 | 数据 | 日志保留 30 天；S3 上的运行记录永久保留，不加对象锁 |
+| NFR-10 | 安全 | 个人或家庭账户，没有合规要求 |
+| NFR-11 | 安全 | 只有 Quant Developer 进 AWS |
+| NFR-12 | 安全 | 接受 public subnet 加 public IP、只靠 security group 挡 inbound |
+| NFR-13 | 安全 | 所有进 AWS 的人（含 root）都必须开 MFA |
+| NFR-14 | 成本 | 测试阶段：AWS 预测当月花费超过 $1 提前通知，实际超过 $2 通知，实际到 $3 自动停用；正式上线前重新定 |
+| NFR-15 | 运维 | 只有 Quant Developer 处理问题；交易时段 30 分钟内看 alarm |
+| NFR-16 | 运维 | alarm 发邮件加手机推送，不打电话 |
+| NFR-17 | 运维 | 只在周末或收盘后部署 |
+| NFR-18 | 规模 | 一年内同时上线的策略不超过 5 个 |
+| NFR-19 | 规模 | 一年内数据供应商不超过 3 个 |
+| NFR-20 | 规模 | dev 暂时不部署到 AWS；以后部署时和 prod 分账号 |
+
+## 3. 关键决策
+
+关键决策是本文件的事实来源：图只画结果，原因、其他方案和状态写在这里。状态有三种：
+
+- **已决定**：图上画成实线框。
+- **建议**：有建议的做法，但还没确认，图上仍画成橙色点线框。
+- **待定**：图上画成橙色点线框。
+
+### 3.1 已决定
+
+| ID | 决定 | 原因 | 考虑过的其他方案 | 依据 | 图 |
+|---|---|---|---|---|---|
+| AD-1 | 只用 ECS Fargate：临时 task 加一个常驻 ECS service，不管服务器 | task 每次只跑几分钟；不用打补丁、不用管主机 | 一台常驻 EC2 跑所有东西 | PR 计划 | I2 |
+| AD-2 | oxs image ARM64（Graviton）；ib-gateway image x86_64 | Graviton 更便宜；IBKR 只有 x64 安装包 | 全部 x86_64 | PR 计划 | I2、5.8 |
+| AD-3 | ib-gateway 是 desired count = 1 的 ECS service，每天收盘后重启 | 同一 IBKR 用户名同时只能有一个会话；IB Gateway 本身每天要重启一次，定在收盘后才不会撞上调仓 | 主备两个 Gateway（同一用户名做不到） | NFR-4 | I2 |
+| AD-4 | 一个 VPC，两个 AZ 各一个 public subnet，没有 private subnet 和 NAT Gateway；inbound 靠 security group 挡住 | 省 NAT 的钱；task 只需要 outbound | private subnet + NAT Gateway（每月约 $32 起）；每个 AWS service 一个 interface endpoint（每个每月约 $7） | NFR-12、NFR-14 | I1 |
+| AD-5 | S3 走 S3 gateway endpoint；其余 outbound 经 Internet Gateway | gateway endpoint 免费，S3 流量不出 AWS 网络 | 全部经 Internet Gateway | 成本 | I1 |
+| AD-6 | ib-gateway 用 Cloud Map private DNS name `ib-gateway.oxs.local`，TTL 10 秒；SSM 的 `IBKR_*_HOST` 写域名不写 IP | Fargate 每次重启换 private IP | 内网 NLB 提供固定地址（每月约 $16 起） | 成本 | I1 |
+| AD-7 | security group rules 的来源写 security group，不写 IP 段；sg-ib-gateway 只放行 sg-oxs-task 的 4001 / 4002 | task IP 每次都变 | 按 subnet 网段放行 | — | I1 |
+| AD-8 | ECS service 和 task 都设 `assignPublicIp = ENABLED` | 没有 NAT，不开就拉不到 image | — | AD-4 | I1、I2 |
+| AD-9 | 机密（IBKR 用户名、密码）只放 Secrets Manager，只注入 ib-gateway；不是机密的连接设置放 SSM standard parameter | standard parameter 免费；代码运行时拿不到密码 | 全部放 Secrets Manager（每个每月 $0.4） | 成本 | I3 |
+| AD-10 | task execution role 只在启动 container 时用；task role oxs 只能读写这一个 bucket；ib-gateway 的 task role 没有权限 | 最小权限 | 一个 role 给所有权限 | — | I3 |
+| AD-11 | S3 用 SSE-S3，不用 KMS | `oxs.runtime.storage` 把对象的 ETag 当 MD5 用，KMS 加密后 ETag 不是 MD5 | SSE-KMS | — | I3、I4 |
+| AD-12 | 一个 bucket `oxs-s3-bucket-1213`：versioning、禁止公开访问、只接受 HTTPS、删 stack 时保留、stack 开启 termination protection | 账本只存在这里（NFR-6）；versioning 让误删、误写可以按版本恢复 | 每个策略一个 bucket | NFR-6 | I4 |
+| AD-13 | gold、feature 的旧版本 30 天后删除；strategy、providers 的旧版本永久保留 | gold、feature 能重建；账本不能 | 全部永久保留 | NFR-9 | I4 |
+| AD-14 | CloudWatch Logs 每个 log group 保留 30 天；要长期留的记录在 S3 | 日志只用来排查问题 | — | NFR-9 | I2、5.6 |
+| AD-15 | 策略 task 50 分钟后自己停止；task 锁 60 分钟后自动过期 | task 被强制停掉、没来得及删锁时，锁最多挡住 60 分钟（`oxs.runtime.task`） | 人工清锁 | NFR-7 | 5.6 |
+| AD-16 | AWS 资源用 AWS CDK（Python）定义，代码在 `infra/` | 和项目同一种语言 | Terraform、手动建 | PR 计划 | 5.7 |
+| AD-17 | 现在只部署 prod；dev 在本机，以后部署到 AWS 时另开账号 | 先跑通 prod；分账号让 dev 碰不到 prod 的数据 | 同一账号分环境 | NFR-20 | 5.7 |
+| AD-18 | 只在周末或收盘后发布；例外：只改 oxs-live 的紧急修复可以在交易时段发布 | 发布时 Gateway 可能断开；只改 oxs-live 不碰 Gateway，也不打断正在跑的 task，下一次定时触发才用新版本 | 随时发布 | NFR-17 | 5.8 |
+| AD-19 | 所有人（含 root）开 MFA；root 不用于日常操作 | — | — | NFR-13 | I3 |
+| AD-20 | MVP 不做跨账号、跨 Region 备份 | versioning 已能防误删；账号级事故的风险暂时接受 | S3 复制到另一个账号、AWS Backup | NFR-8 | I4 |
+| AD-21 | alarm 发邮件加手机推送，只发给 Quant Developer | 只有一个人处理 | 打电话 | NFR-15、NFR-16 | I5 |
+| AD-22 | 测试阶段的费用线：预测当月花费超过 $1 通知，实际超过 $2 通知，实际到 $3 通知并自动停用（AD-47）；正式上线前重新定 | 现在是测试阶段 | 上限 $50，超过 $30 alarm | NFR-14 | I5 |
+| AD-23 | 真钱账户每周手动批准 2FA；没批准时 Gateway 连不上，task 报错退出、不下单 | IBKR 的要求 | — | NFR-5 | 5.6 |
+| AD-24 | `rebalance --submit` 只在调仓时间点后 `rebalance.window_minutes`（默认 10 分钟）内运行；过了窗口就跳过这一轮 | 过时的信号不下单（`oxs.execution`） | 迟到也照样下单 | NFR-1 | I2 |
+| AD-25 | 除 `oxs-storage` 外再分 5 个 stack：`oxs-network`、`oxs-identity`、`oxs-compute`、`oxs-schedule`、`oxs-ops` | 改动频率不同：schedule 跟着策略配置常改，网络和身份几乎不改；分开后改一个不会重建其他资源 | 全部放一个 stack | — | 5.7 |
+| AD-26 | EventBridge Scheduler 的 IAM role `oxs-scheduler` 只给 `ecs:RunTask` 和 `iam:PassRole`，限定在 `oxs-live`、`oxs-data-update` 的 task definition | 最小权限：只能启动这两个 task | 用 AWS 自动生成的 role | — | I3 |
+| AD-27 | 命名规则：网络资源用类型前缀（`subnet-`、`igw-`、`vpce-`、`rt-`、`sg-`）；其他资源用 `oxs` 或 `oxs-` 前缀；log group 用 `/ecs/<task 名>`；SSM 参数用 `/oxs/ibkr/<环境变量名>`；secret 用 `oxs/ibkr/credentials` | 在 console 里一眼认出是谁的什么资源；SSM 路径和代码里的环境变量名一一对应 | 不起名，只用 AWS 生成的 ID | — | 第 1 节的表 |
+| AD-28 | EventBridge Scheduler 只在启动 task 失败（RunTask 调用失败）时重试，事件最多保留 10 分钟；task 启动以后失败不自动重试 | 和 AD-24 的 10 分钟窗口一致，过了窗口再启动也会跳过这一轮 | EventBridge Scheduler 默认的重试（最多 24 小时） | NFR-1、AD-24；原 PD-1 | I2 |
+| AD-29 | Quant Developer 用 IAM 用户进 AWS，必须开 MFA | 只有一个账号、一个人进 AWS；不用 AWS Organizations 时，IAM Identity Center 不能用来登录 AWS 账号 | IAM Identity Center（要先有 AWS Organizations，见 AD-42） | NFR-11、NFR-13、AD-42；原 PD-4 | I3 |
+| AD-30 | image 先在本机构建；ib-gateway 的 amd64 image 用 buildx 模拟构建 | 只有 Quant Developer 一个人发布，先不搭 CI | CI 构建 | NFR-11；原 PD-6 | 5.8 |
+| AD-31 | image tag 用 git sha，不用 latest；和 `OXS_GIT_SHA` 一致 | 每个运行中的 task 都能对上一个提交；回滚时有确定的版本可以指回去 | latest | 原 PD-7 | 5.8 |
+| AD-32 | EventBridge schedule 写死 task definition 的版本号 | 新版本只在发布时生效，回滚时把版本号改回去 | 指向最新版本 | 原 PD-8 | 5.8 |
+| AD-33 | ib-gateway 用 0.5 vCPU / 2 GB | 1 vCPU 每月约 $36，比 0.5 vCPU 贵约 $15（见第 6 节） | 1 vCPU / 2 GB | NFR-14；原 PD-11 | I2 |
+| AD-34 | 同时运行的程序按"每个策略、每种命令各一个固定的 client ID"分配 | 最多 5 个策略可能同一时间调仓，再加 data_update、status、halt、flatten，固定分配不会撞号 | — | NFR-18；原 PD-14 | I2 |
+| AD-35 | Secrets Manager 手动 rotation：IBKR 改密码后更新 secret | IBKR 的密码在 IBKR 那边改，改完同步更新 secret 即可 | 自动 rotation | 原 PD-15 | I3 |
+| AD-36 | 第一版 alarm 是"task 退出码不是 0" | 第 4 节的大部分故障都靠退出码发现 | — | NFR-1、NFR-15；原 PD-16 的一部分 | I5 |
+| AD-37 | 通知用 SNS 发邮件（topic `oxs-alerts`），手机推送用邮件 App 的通知；预算用 AWS Budgets（budget `oxs-monthly`） | 不需要第三方推送服务 | 第三方推送服务 | NFR-14、NFR-16、AD-21、AD-22；原 PD-17 | I5 |
+| AD-38 | ib-gateway 换新版本时先停旧的再起新的（ECS 的 minimumHealthyPercent = 0）；只在收盘后发布 | 同一 IBKR 用户名只能有一个会话，新旧 container 不能同时登录；收盘后短暂断开可以接受 | 先起新的再停旧的 | AD-3、AD-18；原 PD-18 | 5.8 |
+| AD-39 | 出问题时回滚：把 task definition 的版本号改回上一个 | 有了 AD-31、AD-32，每个版本都能指回去 | — | AD-31、AD-32；原 PD-19 | 5.8 |
+| AD-40 | 不做监控面板，有 alarm 就够 | 只有 Quant Developer 一个人处理问题 | CloudWatch dashboard | NFR-15；原 PD-23 | I5 |
+| AD-41 | Region 用 eu-west-2（London） | 团队和交易都在英国运行 | — | 原 PD-3 | I1、5.7 |
+| AD-42 | prod 账号 ID `444533562476`；现在不用 AWS Organizations，dev 账号开出来时再建，届时登录方式换成 IAM Identity Center | 三人团队、只有一个账号；以后加入 Organizations 不影响账号里已有的资源 | 现在就建 Organizations | NFR-11、NFR-20、AD-17；原 PD-2 | 5.7 |
+| AD-43 | ib-gateway image 用社区做好的 image（IB Gateway + IBC + Xvfb），按 digest 固定版本，复制到我们的 ECR `ib-gateway` 再运行；升级 = 复制新版本到 ECR，按 AD-38 收盘后发布 | 让 IB Gateway 在没有人、没有屏幕的 container 里自动登录、处理弹窗和重启，社区项目已经做好；复制到 ECR 后版本固定，不依赖外部仓库 | 自己写 Dockerfile；ECS 直接从社区仓库拉 | AD-2、AD-31、AD-38；原 PD-9 | 5.8 |
+| AD-44 | 社区 image 用 `gnzsnz/ib-gateway`（GitHub `gnzsnz/ib-gateway-docker`），用 stable 系列；第一次复制到 ECR 时记下版本和 digest | 维护最活跃，跟着 IBKR 版本更新，专为没人值守的 container 设计；image 版本号和 IB Gateway 版本号对应 | 其他社区 image；自己写 Dockerfile | AD-43；原 PD-24 | I2、5.8 |
+| AD-45 | ib-gateway 每天 16:05（芝加哥时间）重启，由 IBC 在 container 里重启 IB Gateway（gnzsnz 的 `AUTO_RESTART_TIME`），不停 ECS task | 16:05 在 CME 每日休市（16:00–17:00）里：调仓时间点都在开市时间，16:05 也避开了 performance（16:15）、data_update（16:45）；IBC 的重启不用重新批准 2FA，所以 2FA 仍是每周一次 | ECS 每天停掉 task 再起新的（每次都是新登录，真钱账户每天都要批准 2FA） | AD-3、NFR-5、AD-23；原 PD-13 | I1、I2、5.6 |
+| AD-46 | 其余 alarm：ib-gateway task 停止的 ECS 事件马上通知（Gateway 掉线）；data_update 24 小时内没有成功日志就 alarm；调仓每天检查一次，有调仓的日子没有成功日志就 alarm | ECS 事件规则和日志过滤器不收钱，每个 alarm 每月约 $0.10；精确到每个调仓时间点要另写检查程序，第一版不值得 | 每个调仓时间点单独检查 S3 的运行审计 | NFR-1、NFR-3、NFR-15、AD-36、AD-37；原 PD-16 | I5 |
+| AD-47 | 费用到 $3 时自动停用：AWS Budgets 把这一档另发到 SNS topic `oxs-cost-stop`，触发 Lambda `oxs-cost-stop`，停用 schedule group `oxs` 的所有 schedule，把 ib-gateway 的 desired count 改成 0；不删资源和数据，恢复由人手动做 | Budget action 只能套 IAM policy、SCP 或停 EC2、RDS，停不了 ECS service 和 EventBridge schedule；单独的 topic 让其他 alarm 不会触发停用 | Budget action；只通知、不停用 | NFR-14、AD-22、AD-37 | I3、I5 |
+| AD-48 | 通知邮件写成几行能直接看懂的文字：ECS 事件经 EventBridge rule 的 input transformer 改写，每个 task 一条 rule，邮件里写 task 名、退出码、停止原因、退出码的含义、看日志的命令和 log group 的链接；CloudWatch alarm 的 description 写先查什么。所有文字写在 `infra/alert_messages.py` 一个文件里，`make alert-preview` 在本机预览 | 收到邮件就知道哪个 task、什么情况、去哪看日志；测试阶段改文字只改一个文件，本机预览后只部署 `oxs-ops` | 原样转发 ECS 事件的 JSON；所有 task 共用一条 rule（log group 名没法从事件里取出来） | NFR-15、NFR-16、AD-36、AD-37、AD-46 | I5 |
+
+### 3.2 建议和待定
+
+按应该决定的先后排列：前面的会挡住后面的。
+
+| ID | 待定的事 | 状态 | 建议 | 什么时候必须定 | 图 |
+|---|---|---|---|---|---|
+| PD-4 | Quant Developer 的 IAM 用户的权限范围 | 待定 | — | 部署 S3 bucket 之前 | I3 |
+| PD-12 | oxs-live 的规格 | 待定 | 先猜一个值，部署后按用量调整 | 写计算部分的 CDK 之前 | I2 |
+| PD-20 | 发布前要通过哪些检查 | 待定 | — | 用真实资金之前 | 5.8 |
+| PD-21 | 事故处理步骤：账本按版本恢复、Gateway 长时间连不上 | 待定 | — | 用真实资金之前（NFR-7） | I4、5.6 |
+| PD-22 | daily_sim 的触发方式和 task definition | 待定 | — | 和其他事无关，随时 | I2、I4 |
+
+## 4. 故障模式
+
+故障模式指每种出错的情况下，系统会怎样、怎么发现、怎么恢复。"待定"的地方见第 3.2 节。
+
+| 故障 | 影响 | 系统怎么做 | 怎么发现 | 怎么恢复 | 依据 |
+|---|---|---|---|---|---|
+| Gateway 掉线或没登录（含 2FA 没批准） | 这一轮不能调仓 | task 连不上，报错退出（返回 2），不下单 | 退出码 alarm（AD-36） | 批准 2FA 或等 Gateway 重启；10 分钟窗口内可以手动重跑，过了就跳过这一轮 | NFR-1、NFR-5、AD-24 |
+| 一个 AZ 故障 | Gateway 断开几分钟 | ECS 在另一个 AZ 的 subnet 重启 Gateway，域名自动指向新 IP；新 task 启动在另一个 subnet | Gateway 掉线 alarm（AD-46） | 自动 | NFR-4、AD-6 |
+| rebalance、performance 运行中出错 | 这一轮没完成 | 照样上传文件、写审计、删锁，返回 2 | 退出码 alarm | 同一个调仓时间点重新运行，不会重复下单 | NFR-1 |
+| task 被正常停止（ECS 发 SIGTERM） | 这一轮没完成 | 照样上传文件、删锁，返回 143 | 退出码 alarm | 同上 | AD-15 |
+| task 被强制杀掉（SIGKILL），锁没删 | 这个策略最多 60 分钟内的运行都直接退出（返回 1），这段时间里的调仓时间点会错过 | 锁 60 分钟后自动过期 | 退出码 alarm | 自动；急的话人工删 `_meta/lock` | AD-15、AD-24 |
+| EventBridge 没有触发 | 这一轮没跑 | — | "调仓没有运行审计"alarm（AD-46） | 手动运行 | NFR-1 |
+| data_update 失败 | 当天的共享数据没更新 | 每一步幂等 | data_update 没跑完的提醒 | 第二天整体重跑；调仓前 oxs-live 自己合并当天下载的数据 | NFR-3 |
+| S3 不通 | task 拿不到锁 | task 不运行；`status`、`halt`、`flatten` 用本机记录照样能用 | 退出码 alarm | 等 S3 恢复 | — |
+| 账本误删或损坏 | 可能重复下单，或缺记录 | — | 人工发现 | 先停用这个策略的 schedule，再按 S3 的旧版本恢复（步骤见 PD-21） | NFR-6、NFR-7、AD-12 |
+| 部署出错 | 新 task 启动失败或行为不对 | — | 退出码 alarm | 回滚（AD-39） | AD-18 |
+| 每月费用超出 | 到 $3 后 schedule 停用、Gateway 停止，策略不再调仓 | Lambda `oxs-cost-stop` 自动停用（AD-47） | 预测超过 $1、实际超过 $2 的 budget 通知 | 查出花钱的 service，处理后手动恢复 schedule 和 Gateway | NFR-14、AD-22 |
+| AWS 账号被盗或被封 | bucket 和数据可能一起没有 | MFA 降低被盗的概率 | — | MVP 没有账号外的备份，风险暂时接受 | NFR-8、AD-20 |
+
+## 5. 视图
+
+本节按视角分为 8 部分。前 5 部分各有一张图；后 3 部分在 PR 5 才部署，先写成文字和待办，部署后再决定要不要画图。总览图用 C4 的 C2 Deployment（见第 1 节）。
+
+| 部分 | 图 | 回答的问题 | 对应的 infra 代码 |
+|---|---|---|---|
+| 5.1 网络 | I1 | 有哪些网络、subnet 和出口，名字怎么解析，谁能连谁，每段连接是否加密？ | `oxs-network` |
+| 5.2 计算与调度 | I2 | 每个 ECS service、task 用什么规格和 image 运行，谁在什么时间启动它？ | `oxs-compute`、`oxs-schedule` |
+| 5.3 身份与密钥 | I3 | 每个 role 能访问什么，密钥存在哪里、怎么交给 container，存下来的数据怎么加密？ | `oxs-identity` |
+| 5.4 存储 | I4 | S3 bucket 怎么配置，谁从哪条路读写，哪些文件丢了不能重建？ | `infra/storage_stack.py` |
+| 5.5 告警与自动停用 | I5 | 哪些情况会通知人，费用到哪条线自动停用，收到通知后怎么处理？ | `oxs-ops` |
+| 5.6 运维 | — | 日志看哪里，人平时要做哪些操作？ | `oxs-ops` |
+| 5.7 环境与 stack | — | 每个 CDK stack 建哪些资源，stack 之间谁依赖谁？ | `infra/app.py` |
+| 5.8 发布流程 | — | 代码从仓库到正在运行的 task 要经过哪些步骤？ | Dockerfile、本机构建（AD-30） |
+
+### 5.1 网络
+
+网络指 VPC、subnet、出口、DNS 和 security group：task 发出的每个请求走哪个出口，谁能连进来。
+
+每个 ECS service 和 task 的网络配置相同：subnet = public subnet a、b（ECS 自己挑一个），`assignPublicIp = ENABLED`（AD-8）。
+
+图上 ECS cluster `oxs` 到两个 subnet 的虚线表示 task 可以落的位置，不表示 task 同时在两个 AZ 运行：
+
+- **Scheduled Tasks**：EventBridge Scheduler 每次调用 `RunTask` 启动 1 个独立的 task，task 跑完就退出，不由 ECS service 管理。
+- **ECS Service `ib-gateway`**：desired count = 1，任何时候只有 1 个 ib-gateway task；task 停了，ECS 会补启一个新的。这是单实例自动恢复，不是两个 AZ 同时运行的多活（AD-3）。
+- **Placement**：每个 task 每次启动只在一个 subnet 里建一块新 ENI。一个 AZ 故障时，ECS 在另一个 AZ 的 subnet 补启 ib-gateway，断开几分钟（NFR-4）。
+- **Private IP**：新 ENI 的 private IP 由 subnet 分配，可能和上一次不同，不能指定。ECS service 每次启动 task 后，通过 Cloud Map 把 `ib-gateway.oxs.local` 的 A record（DNS 里把一个域名对应到一个 IPv4 地址的记录）改成新 IP（Ⓚ，TTL 10 秒），task 按域名连接（AD-6）。
+
+没有 private subnet：task 和 Gateway 都有 public IP，挡住 internet inbound 的是 security group，不是"没有 public IP"。
+
+DNS 查询（Ⓕ Ⓙ）发给 VPC DNS，不经 route table，security group 也管不到。
+
+| security group | 挂在 | inbound | outbound |
+|---|---|---|---|
+| sg-ib-gateway | ib-gateway | 只允许来源 = sg-oxs-task，TCP 4002（paper）、4001（live） | 全部放行（连 IBKR、ECR、Secrets Manager、CloudWatch Logs） |
+| sg-oxs-task | oxs-live、oxs-data-update | 无 | 全部放行（连 ib-gateway、ECR、SSM、S3、CloudWatch Logs） |
+
+| 连接 | encryption in transit | 保护方式 |
+|---|---|---|
+| Ⓖ task → ib-gateway（TWS API） | 明文 TCP | 只在 VPC 内走；sg-ib-gateway 只放行 sg-oxs-task |
+| Ⓔ ib-gateway → IBKR 交易服务器 | TLS | — |
+| Ⓗ task → S3 | HTTPS | bucket 只接受 HTTPS |
+| 到其他 AWS service | TLS | — |
+
+一次 rebalance 运行按下表的顺序发请求；performance、data_update 的路径相同，只是 TWS API 上的请求和 S3 上读写的文件不同。
+
+| 顺序 | 标号 | 步骤 | 从 → 到 | 做什么 |
+|---|---|---|---|---|
+| 1 | Ⓐ | ㉘.1 | EventBridge Scheduler → ECS control plane → task | 启动 task，分配 public IP + private IP |
+| 2 | Ⓑ | — | task → ECR | 拉 image `oxs`（linux/arm64） |
+| 3 | Ⓒ | ㉘.2 | task → SSM Parameter Store | 读连接设置 `IBKR_*_ACCOUNT_ID` / `_HOST` / `_PORT` / `_CLIENT_ID` |
+| 4 | Ⓗ | ㉘.5 | task → S3 | 建 `_meta/lock`，取回 `strategy/{name}/records/` |
+| 5 | Ⓕ | — | task → VPC DNS | 解析 `ib-gateway.oxs.local` |
+| 6 | Ⓖ Ⓔ | ⑧ ⑩ ⑯ ⑰ ㉓ | task → ib-gateway → IBKR | TWS API 请求和订单，Gateway 转发给 IBKR |
+| 7 | Ⓗ | ⑨ ⑪ | task → S3 | 读写共享数据（bronze、公有 gold） |
+| 8 | Ⓗ | ㉙ | task → S3 | 保存 `strategy/{name}/`、写运行审计、删 `_meta/lock` |
+| 整个运行期间 | Ⓘ | — | task → CloudWatch Logs | 标准输出、错误输出 |
+
+ib-gateway 的 task 由 ECS 启动时（发布、AZ 故障，和 rebalance 无关）：Ⓑ 拉 image `ib-gateway`（linux/amd64），Ⓓ ㉘.3 读 IBKR 用户名、密码，Ⓔ ㉘.4 登录 IBKR 并一直保持连接，Ⓚ ECS 把 `ib-gateway.oxs.local` 改成新的 private IP。每天 16:05 的重启在 container 里进行，只重新登录 Ⓔ（AD-45）。
+
+![I1 网络](I1-network.svg)
+
+### 5.2 计算与调度
+
+计算与调度指每个 ECS service、task 的运行配置（规格、架构、image、命令、超时、重试），以及谁在什么时间启动它。
+
+一次临时 task 从开始到结束（oxs-live、oxs-data-update 相同；data_update 不拿策略的 task lock，公有 gold 有自己的写锁）：
+
+| 顺序 | 做什么 |
+|---|---|
+| 1 | ㉘.1 EventBridge 启动 task，Fargate 拉 image，注入环境变量 ㉘.2 |
+| 2 | ㉘.5 建 `_meta/lock`（被占用就退出，返回 1），从 S3 取回 `records/`；config 用 image 里的 |
+| 3 | 运行命令；行情数据直接读写 S3 上的公有 gold；策略 task 50 分钟后自己停止，data_update 没有时间限制 |
+| 4 | ㉙ 成功、失败都上传文件、写运行审计、删 `_meta/lock`；出错返回 2 |
+| 5 | task 退出，Fargate 清空磁盘 |
+
+![I2 计算与调度](I2-compute-scheduling.svg)
+
+### 5.3 身份与密钥
+
+身份与密钥指 IAM role 的权限、密钥和连接设置的存放与注入方式，以及静态数据的加密。
+
+密钥和连接设置都在 container 启动前由 Fargate 用 task execution role 读取、作为环境变量注入，不用本机的环境变量文件；代码运行时不能读 Secrets Manager。
+
+| 内容 | 存在哪里 | 是否机密 | 注入给谁 |
+|---|---|---|---|
+| IBKR 用户名、密码（IBKR 没有 API key） | Secrets Manager，1 个 secret | 是 | ib-gateway |
+| `IBKR_*_ACCOUNT_ID` / `_HOST` / `_PORT` / `_CLIENT_ID` | SSM Parameter Store standard parameter | 否 | oxs-live、oxs-data-update |
+| `OXS_S3_BUCKET` | task definition 的环境变量 | 否 | oxs-live、oxs-data-update |
+
+| 资源 | encryption at rest |
+|---|---|
+| S3 bucket | SSE-S3（AD-11） |
+| Secrets Manager | AWS managed KMS key `aws/secretsmanager` |
+| CloudWatch Logs | 默认加密 |
+
+![I3 身份与密钥](I3-identity-secrets.svg)
+
+### 5.4 存储
+
+存储指 S3 bucket 这个资源本身：怎么配置、谁从哪条路读写、哪些文件丢了不能重建、怎么恢复。bucket 里的路径、格式和保留规则见 D4 的 D3.1。
+
+![I4 存储](I4-storage.svg)
+
+### 5.5 告警与自动停用
+
+告警与自动停用指哪些情况会通知 Quant Developer、费用到哪条线时自动停用，以及收到通知后人怎么处理。这部分在 PR 5 部署（`oxs-ops` stack）。所有通知都发到 SNS topic `oxs-alerts`，再发邮件给 Quant Developer，手机推送用邮件 App 的通知（AD-21、AD-37）；不做监控面板（AD-40）。邮件写成几行能直接看懂的文字（AD-48），见下面的「通知邮件」。出错时系统怎么做见第 4 节。
+
+| 告警 | 状态 | 怎么判断 | 什么时候通知 |
+|---|---|---|---|
+| task 失败 | 已决定（AD-36） | EventBridge rule 收到 ECS task 停止事件：`oxs-live`、`oxs-data-update` 退出码不是 0，或 task 没启动起来 | 马上 |
+| Gateway 掉线 | 已决定（AD-46） | EventBridge rule 收到 `ib-gateway` task 停止的 ECS 事件 | 马上 |
+| data_update 没跑完 | 已决定（AD-46） | CloudWatch alarm：成功日志经日志过滤器计数，24 小时内没有 | 24 小时内没有成功日志时 |
+| 调仓没有运行审计 | 已决定（AD-46） | CloudWatch alarm：有调仓的日子没有成功日志 | 每天检查一次 |
+| 费用：预测超过 $1 | 已决定（AD-22） | AWS Budgets：AWS 预测的当月花费 | 到线时，每月一次 |
+| 费用：实际超过 $2 | 已决定（AD-22） | AWS Budgets：当月实际花费 | 到线时，每月一次 |
+| 费用：实际到 $3 | 已决定（AD-22、AD-47） | AWS Budgets：当月实际花费；另发到 `oxs-cost-stop`，自动停用 | 到线时，每月一次 |
+
+费用的数字是测试阶段的，都很低，正式上线前重新定（AD-22）。budget `oxs-monthly` 每月 1 号重新算，同一个月里每条线只通知一次。AWS 账单一天更新几次、有几个小时的延迟，所以收到通知时花费可能已经超过这条线。自动停用后，S3、ECR、CloudWatch Logs 的存储和 Secrets Manager 还在收费。
+
+![I5 告警与自动停用](I5-alerts.svg)
+
+通知邮件（AD-48）：
+
+| 来源 | 邮件里有什么 | 文字在哪 |
+|---|---|---|
+| EventBridge rule（task 失败、Gateway 掉线） | 第一行是 task 名和退出码，接着是停止原因、时间、退出码的含义、先查什么、看日志的命令和 log group 的链接、task ARN | `infra/alert_messages.py` 的 `task_stopped`、`TASKS` |
+| CloudWatch alarm（data_update 没跑完、调仓没有运行审计） | alarm 名字和 description：先查什么、看日志的命令、第 4 节对应的故障 | `ALARM_DESCRIPTIONS` |
+| AWS Budgets | AWS 的固定格式：到了哪条线、当月花费 | 改不了 |
+
+SNS 邮件的标题固定是 "AWS Notification Message"，所以第一行写摘要。测试阶段改文字的步骤：
+
+1. 改 `infra/alert_messages.py`，运行 `make alert-preview` 看效果；有真实事件时存成 JSON，用 `make alert-preview EVENT=event.json` 看。
+2. 在 `infra/` 下运行 `npx aws-cdk deploy oxs-ops`，只更新告警，不动其他 stack。
+3. 用一次真的失败测试整条链路：`aws ecs run-task` 启动 `oxs-data-update`，用 command override 让它直接 `exit 2`，几分钟内应该收到邮件。换行和事件里缺的字段（例如 task 没启动起来时没有退出码）在邮件里长什么样，以这一步为准。
+
+收到通知后，Quant Developer 按下面的步骤处理：
+
+- **task 失败、Gateway 掉线、data_update 没跑完、调仓没有运行审计**：按第 4 节对应故障的“怎么恢复”处理。
+- **预测超过 $1**：在 Cost Explorer 按 service 看当月花费，确认是不是预期内的。
+- **实际超过 $2**：在 Cost Explorer 找出花钱最多的 service 和资源；不是预期内的，手动停掉它。
+- **实际到 $3，已自动停用**：
+  1. 确认 schedule group `oxs` 里的 schedule 都是 DISABLED，`ib-gateway` 的 desired count 是 0。邮件到了但还没停用（例如 Lambda 出错）时，手动停用。
+  2. 停掉 Gateway 不会撤单、平仓，IBKR 上的挂单和持仓不变；要撤单、平仓时，Trader 在 TWS 里做。
+  3. 在 Cost Explorer 找出原因并处理。
+  4. 要恢复时，手动把 `ib-gateway` 的 desired count 改回 1，再重新启用 schedule。同一个月里 $3 这一档不会再触发，这个月剩下的时间不再自动停用。
+
+待办：
+
+- [ ] PR 5：在 `oxs-ops` stack 里写 EventBridge rule、CloudWatch alarm、budget、两个 SNS topic、Lambda `oxs-cost-stop`；邮件文字用 `infra/alert_messages.py`（AD-48）
+
+### 5.6 运维
+
+运维指日志看哪里、退出码是什么意思，以及人平时要做的操作。告警和通知见第 5.5 节。
+
+| 项目 | 状态 | 内容 |
+|---|---|---|
+| 日志 | 已决定 | 标准输出、错误输出写到 CloudWatch Logs，每个 ECS service、task 一个 log group（`/ecs/…`），保留 30 天；要长期留的运行记录、运行审计在 S3 |
+| 退出码 | 已决定 | `oxs-live`、`oxs-data-update` 返回 0 / 1 / 2（含义见第 4 节） |
+
+人工操作（已决定）：
+
+- **策略上线**：Quant Developer 启用这个策略的 EventBridge schedule。
+- **策略下线**：Quant Developer 停用 EventBridge schedule，再停掉正在运行的 `oxs-live` task；Trader 在 TWS 撤单、平仓。
+- **IBKR 登录**：真钱账户大约每周在 IBKR Mobile 批准一次登录（2FA）；paper 账户一般不需要。
+- **查看、紧急停止**：`python -m oxs.live status / halt / flatten`；不拿锁、不上传，S3 不通时也能用。
+
+待办：
+
+- [ ] PD-21：事故处理步骤（S3 文件丢失或损坏时按版本恢复；Gateway 长时间连不上）
+
+### 5.7 环境与 stack
+
+环境与 stack 指每个环境由哪些 CDK stack 组成、每个 stack 建哪些资源、stack 之间谁依赖谁。环境和账号见第 2.1 节；现在不用 AWS Organizations，开 dev 账号时再建（AD-42）。
+
+Quant Developer 在本机 `infra/` 下运行 `npx aws-cdk deploy`，每个 stack 部署成一个 CloudFormation stack，Region 是 eu-west-2（AD-41）。
+
+| stack | 状态 | 建哪些资源 | 依赖 |
+|---|---|---|---|
+| `oxs-storage` | 已部署（`infra/storage_stack.py`） | S3 bucket `oxs-s3-bucket-1213`；termination protection 开启，删 stack 时不删 bucket | — |
+| `oxs-network` | PR 5（AD-25） | VPC、2 个 public subnet、Internet Gateway、S3 gateway endpoint、route table、security group、private DNS namespace `oxs.local` | — |
+| `oxs-identity` | PR 5（AD-25） | IAM task execution role、task role、Secrets Manager secret、SSM 参数 | — |
+| `oxs-compute` | PR 5（AD-25） | ECS cluster、task definition `oxs-live`、`oxs-data-update`、ECS service `ib-gateway`、ECR repository、log group | `oxs-network`、`oxs-identity`、`oxs-storage` |
+| `oxs-schedule` | PR 5（AD-25） | EventBridge Scheduler schedule（从 `strategy/*/config.yaml` 生成） | `oxs-compute` |
+| `oxs-ops` | PR 5（AD-25） | alarm、SNS topic `oxs-alerts`、`oxs-cost-stop`、budget `oxs-monthly`、Lambda `oxs-cost-stop` 和它的 role | — |
+
+待办：
+
+- [ ] PR 5：写上表中 5 个未部署的 stack
+
+### 5.8 发布流程
+
+发布流程指代码从 Git 仓库到正在运行的 task 要经过的步骤，以及出错时怎么回滚。
+
+1. **测试**：make 里哪些检查要先通过：未定义（PD-20）。
+2. **构建**：在 Quant Developer 本机构建两个 image（AD-30）。
+   - `oxs`：Dockerfile（PR 5），linux/arm64（Graviton）；image 里设 `OXS_GIT_SHA` = 当前提交。
+   - `ib-gateway`：linux/amd64（IBKR 只有 x64 安装包），用 buildx 模拟构建；社区 image `gnzsnz/ib-gateway` 的 stable 系列（AD-44），按 digest 固定版本，复制到我们的 ECR（AD-43）。
+   - image tag 用 git sha，不用 `latest`，和 `OXS_GIT_SHA` 一致（AD-31）。
+3. **推送**：本机把两个 image 推到 ECR，经 internet，HTTPS。
+4. **部署**：本机在 `infra/` 下运行 `npx aws-cdk diff`、`deploy`，只在周末或收盘后发布；CloudFormation 更新 stack，ECS 生成新的 task definition 版本。
+5. **换新版本**：
+   - `oxs-live`、`oxs-data-update`：EventBridge schedule 写死 task definition 版本号，发布时改成新版本号（AD-32）。
+   - `ib-gateway`：先停旧的再起新的（`minimumHealthyPercent = 0`），因为同一 IBKR 用户名只能有一个会话；只在收盘后发布，短暂断开可以接受（AD-38）。
+6. **回滚**：把 task definition 版本号改回上一个（AD-39）。
+
+待办：
+
+- [ ] PD-20：发布前要通过哪些检查
+- [ ] PR 5：写 Dockerfile 和构建、推送脚本
+
+## 6. 费用
+
+费用指每月要付的钱，按 us-east-1 的价格估算；Region 已定为 eu-west-2（AD-41），按 London 的价格还没重新核算。
+
+| 项目 | 每月 |
+|---|---|
+| ib-gateway 的 Fargate（x86_64，常驻） | 0.5 vCPU / 2 GB 约 $21；1 vCPU / 2 GB 约 $36；选 0.5 vCPU / 2 GB（AD-33） |
+| ib-gateway 的 public IPv4（常驻） | 约 $3.6 |
+| oxs task 的 Fargate 和 public IPv4（每次只跑几分钟） | 不到 $1 |
+| Cloud Map private DNS namespace（含一个 Route 53 private hosted zone） | 约 $0.6 |
+| Secrets Manager（1 个 secret） | 约 $0.4 |
+| S3、ECR 存储、CloudWatch Logs | 按用量，预计几美元 |
+| SSM standard parameter、Internet Gateway、S3 gateway endpoint、route table、security group | 免费 |
+| **合计** | Gateway 用 0.5 vCPU 时约 $27–30 |
+
+最大的一项是常驻的 ib-gateway。成本超标时，先看 Gateway 的规格。
+
+合计远高于测试阶段 $3 的停用线（NFR-14）：Gateway 每天约 $0.9，一直开着时每月 3–4 号前后就会被自动停用（第 5.5 节）。
+
+## 7. 写法约定
+
+- **编号**：图上的步骤编号（例如 ㉘.2、⑩）和 C4 的 [workspace.dsl](../C4_System_architecture/workspace.dsl) 是同一套编号、同一个含义；拉 image、写日志、DNS 查询是 ECS 和 VPC 自己做的事，C4 不画，所以没有编号。用到步骤编号的图，图例里列出这些编号的含义，行在 [common/steps.iuml](common/steps.iuml) 里定义，名字抄 [registry.md](../D4_Data_architecture/registry.md) R4。
+- **连线标号**：线上的圈字母（Ⓐ–Ⓜ）是连接的标号，每个标号是一种连接（从谁到谁、走哪个出口、用什么协议），在 [common/links.iuml](common/links.iuml) 里定义一次，本文件夹的图共用。每张图的图例只列这张图用到的行；一条线上写几个标号，就有几种连接走这条线。用圈字母不用圈数字，是为了不和 C4 的步骤编号混用。
+- **未定义**：橙色点线框表示第 3.2 节里"建议"或"待定"的事。决定之后，把它移到第 3.1 节，并在图上改成实线框。
+- **文字颜色**：图上红色是 AWS service（ECS、S3、IAM），紫色是 AWS 资源类型和概念（task、security group、public IP），蓝色是我们的任务、服务、命令（`oxs-live`、`performance`），绿色是我们给 AWS 资源起的名字（`sg-oxs-task`、`oxs-s3-bucket-1213`）。颜色由 `$aws`、`$awst`、`$job`、`$res` 四个函数给出，定义在 [render/text-colors.iuml](../C4_System_architecture/render/text-colors.iuml)，C4、D4 的图用同一套。
+- **换行**：方框里的文字不自动换行（`common/style.iuml` 关掉了 awslib14 的自动换行），每行在意思完整的地方手动写 `\n`，一行不超过约 28 个汉字。
+- **标号都有解释**：图上出现的每个连线标号、步骤编号，都要在这张图上方的图例表里找得到。
+- **资源清单**：我们创建的 AWS 资源只列在第 1 节的表里，图上不重复列。
+- **表格**：图例里只放连线标号表和步骤编号表；其他表格放在本 README，方便搜索和看 diff。
+- **决策的依据**：新增一个决策时，在第 3 节写明它满足哪一条 NFR；和 NFR 冲突时标"冲突"，不直接改设计。
+
+## 8. 修改和重新生成
+
+改了 `infra/` 的代码，或者改了环境、subnet、出口、security group、role、密钥、存储配置、alarm、发布流程时：
+
+1. 先改第 3 节的决策。
+2. 按第 5 节的表改对应的 `.puml`；运维、环境与 stack、发布流程没有图，改第 5.6–5.8 节的文字和待办。
+3. 在仓库根目录运行 `make infra-diagrams`。
+
+`common/style.iuml` 是所有图共用的颜色和 AWS 图标；`common/links.iuml` 是共用的连线标号，新增一种连接时先在这里加一行，再在用到它的图的图例里加上；新建或改名一种 AWS 资源时先改第 1 节的表，再把新名字加进 C4 的 [render/text-colors.py](../C4_System_architecture/render/text-colors.py) 的术语表（C4 的图按这张表上色）。`common/steps.iuml` 是图上用到的 C4 步骤编号，R4 改了步骤名字或编号时同步改这里。container 之间的数据流也变了时，同步改 C4 的 workspace.dsl。

@@ -2,7 +2,7 @@
 storage_stack.py - The S3 bucket of all data and records, with its retention rules.
 """
 
-# The rules are D3.2 (docs/D4_Data_architecture/D3_physical/D3-2-retention.svg).
+# The rules are D3.1 (docs/D4_Data_architecture/D3_physical/D3-1-storage-layout.svg).
 # Every file stays in the Standard storage class: the files are small, and S3 does
 # not move objects under 128 KB to a cheaper class by default.
 

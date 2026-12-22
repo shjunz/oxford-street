@@ -1,4 +1,4 @@
-' style.iuml - 所有 N1-N5 网络图共用的颜色、边框和 AWS 图标。每张 @startuml 图 !include 它；
+' style.iuml - 本文件夹所有图共用的颜色、边框和 AWS 图标。每张 @startuml 图 !include 它；
 ' 颜色只表示「在哪个网络区域」；橙色点线框只表示「未定义」。
 
 ' ---- AWS 图标（PlantUML 自带的 awslib14）----
@@ -7,6 +7,7 @@
 !include <awslib14/Containers/ElasticContainerRegistry>
 !include <awslib14/Containers/ElasticContainerService>
 !include <awslib14/Containers/Fargate>
+!include <awslib14/ManagementGovernance/CloudFormation>
 !include <awslib14/ManagementGovernance/CloudWatch>
 !include <awslib14/ManagementGovernance/SystemsManagerParameterStore>
 !include <awslib14/NetworkingContentDelivery/CloudMap>
@@ -16,15 +17,27 @@
 !include <awslib14/SecurityIdentityCompliance/IdentityandAccessManagement>
 !include <awslib14/SecurityIdentityCompliance/SecretsManager>
 !include <awslib14/Storage/SimpleStorageService>
+!include <awslib14/ApplicationIntegration/SimpleNotificationService>
+!include <awslib14/CloudFinancialManagement/Budgets>
+!include <awslib14/Compute/Lambda>
+!include <awslib14/ManagementGovernance/CloudWatchLogs>
+!include <awslib14/ManagementGovernance/CloudWatchAlarm>
+!include <awslib14/ApplicationIntegration/EventBridgeRule>
+
+' ---- 文字颜色（和 C4、D4 共用）----
+!include ../../C4_System_architecture/render/text-colors.iuml
 
 ' ---- 区域颜色 ----
-' NET 公网（VPC 外、AWS 外）/ AWS AWS Region 服务（VPC 外）/ VPC VPC 内 / SUB public subnet / APP 运行我们代码的容器
+' NET internet（VPC 外、AWS 外）/ AWS AWS regional services（VPC 外）/ VPC VPC 内 / SUB public subnet / APP 运行我们代码的 container
 !$C_NET = "#FFF8E1"
 !$C_AWS = "#F5F5F5"
 !$C_VPC = "#F4EEFF"
 !$C_SUB = "#EEF7EE"
 !$C_APP = "#EAF3FB"
 
+' awslib14 的 AWSCommon 会让方框文字按宽度自动换行；这里关掉，换行只按 \n 手动写，每行在意思完整的地方断开
+skinparam wrapWidth 0
+skinparam maxMessageSize 0
 skinparam shadowing false
 skinparam defaultFontName sans-serif
 skinparam ArrowColor #444444
@@ -40,7 +53,7 @@ skinparam rectangle {
   BorderColor #444444
   RoundCorner 6
 }
-' VPC 紫框、子网绿框、AZ 蓝色虚线框，和 AWS 官方架构图的约定一致
+' VPC 紫框、subnet 绿框、AZ 蓝色虚线框，和 AWS 官方架构图的约定一致
 skinparam rectangle<<vpc>> {
   BackgroundColor $C_VPC
   BorderColor #8C4FFF

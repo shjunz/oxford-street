@@ -14,6 +14,12 @@
 !$C_PIPE = "#F5F5F5"
 !$C_TASK = "#1F3A5F"
 
+' ---- 文字颜色（和 C4、I 共用）----
+!include ../../C4_System_architecture/render/text-colors.iuml
+
+' 方框文字不按宽度自动换行，只在 \n 处换行（和 C4、I 一样）
+skinparam wrapWidth 0
+skinparam maxMessageSize 0
 skinparam shadowing false
 skinparam defaultFontName sans-serif
 skinparam ArrowColor #444444

@@ -2,11 +2,11 @@
 
 把通过风控的目标权重变成期货订单并提交。它不改目标权重，只决定下哪个合约、下几手、什么时候下。
 
-## C3 组件
+## C3 Component
 
 ![C3 订单生成与提交](../../../docs/C4_System_architecture/execution/C3-execution.svg)
 
-## C4 代码
+## C4 Code
 
 ![C4 订单生成与提交](../../../docs/C4_System_architecture/execution/C4-execution.svg)
 

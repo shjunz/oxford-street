@@ -130,6 +130,14 @@ legend top left
   | 12 | SimPnl → PerformanceAttribution | 仿真收益 | 24 | ProviderField → FieldMap | 映射到标准字段 | 36 | FeatureRecord → DataFile | 用到的 gold |
   | 37 | ClosePrice → StrategyPnl | 算出 | 38 | ClosePrice → Instrument | 指向 |  |  |  |
 
+  <b>步骤编号</b>　域标题里的圈数字是 C4 的步骤编号（和 workspace.dsl、registry.md R4 同一套），不是上面的连线编号
+  |= 步骤 |= 内容 |
+  | ⑤ | 表现好的策略移植到 strategy/ |
+  | ⑥ | 策略实盘交易上线 / 下线 |
+  | ⑪.2 | 期货合约信息写成证券、代码有效期 |
+  | ⑪.4 | silver 合并进公有 gold |
+  | ⑪.5 | 由 gold 算共享特征 |
+
   <b>真相来源</b>　两个来源冲突时以它为准；来源名字和 C1 的外部系统一致
   <b>负责人</b>　每个域对哪个人负责：未定义（C1 只有角色，没有分配到域）
   <b>读完应知道</b>：业务对象分五个域；证券（Instrument）是 REF、MKT、STR、EXE 共同指向的中心；

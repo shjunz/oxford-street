@@ -2,11 +2,11 @@
 
 每个策略一个文件夹 `strategy/{name}/`，策略名就是文件夹名。实盘和回测用同一份策略代码。
 
-## C3 组件
+## C3 Component
 
 ![C3 策略包](../docs/C4_System_architecture/strategy/C3-strategy.svg)
 
-## C4 代码
+## C4 Code
 
 ![C4 策略包](../docs/C4_System_architecture/strategy/C4-strategy.svg)
 

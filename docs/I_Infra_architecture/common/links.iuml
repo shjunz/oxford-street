@@ -1,0 +1,21 @@
+' links.iuml - 本文件夹的图共用的连线标号。每条网络连接在这里定义一次，各图的线上只写标号（Ⓐ、Ⓑ…），
+' 图上方的标号表只列这张图用到的行：legend 里先写 $LINK_HEAD，再写用到的 $LINK_A、$LINK_B…
+' 用圈字母，不用 ①-㉚：圈数字是 C4 的步骤编号（workspace.dsl），两套编号不混用。
+' 出口：IGW = 经 Internet Gateway 走 public endpoint；S3 endpoint = 经 S3 gateway endpoint；VPC local = 同一个 VPC 里直接通；control plane = AWS 自己的网络，不经 VPC。
+
+!$LINK_HEAD = "|= 标号 |= 连接 |= 从 → 到 |= 出口 |= 协议、端口 |"
+!$LINK_A = "| Ⓐ | 启动 task（" + $awst("RunTask") + "），分配 " + $awst("public IP") + " + " + $awst("private IP") + " | " + $aws("EventBridge Scheduler") + " → " + $awst("ECS control plane") + " → " + $awst("ECS task") + " | " + $awst("control plane") + " | AWS API |"
+!$LINK_B = "| Ⓑ | 拉 image | " + $awst("ECS task") + "、" + $job("ib-gateway") + " → " + $aws("ECR") + " | API 经 " + $awst("IGW") + "；image layer 经 " + $awst("S3 endpoint") + " | HTTPS |"
+!$LINK_C = "| Ⓒ | 读 IBKR 连接设置，container 启动前由 " + $aws("Fargate") + " 用 " + $awst("task execution role") + " 读取、注入 | " + $awst("ECS task") + " → " + $aws("SSM Parameter Store") + " | " + $awst("IGW") + " | HTTPS |"
+!$LINK_D = "| Ⓓ | 读 IBKR 用户名、密码，container 启动前由 " + $aws("Fargate") + " 用 " + $awst("task execution role") + " 读取、注入 | " + $job("ib-gateway") + " → " + $aws("Secrets Manager") + " | " + $awst("IGW") + " | HTTPS |"
+!$LINK_E = "| Ⓔ | 登录、转发请求和订单，一直保持连接 | " + $job("ib-gateway") + " → IBKR 交易服务器 | " + $awst("IGW") + " | outbound TLS |"
+!$LINK_F = "| Ⓕ | 解析 " + $res("ib-gateway.oxs.local") + " | " + $awst("ECS task") + " → " + $awst("VPC DNS") + " → " + $awst("private DNS namespace") + " " + $res("oxs.local") + " | " + $aws("VPC") + " local | UDP / TCP 53 |"
+!$LINK_G = "| Ⓖ | TWS API 请求和订单 | " + $awst("ECS task") + " → " + $job("ib-gateway") + " | " + $aws("VPC") + " local | TCP 4002（paper）/ 4001（live），明文，只在 " + $aws("VPC") + " 内走 |"
+!$LINK_H = "| Ⓗ | 读写 " + $aws("S3") + " bucket " + $res("oxs-s3-bucket-1213") + " | " + $awst("ECS task") + " → " + $aws("S3") + " | " + $awst("S3 endpoint") + " | HTTPS |"
+!$LINK_I = "| Ⓘ | 写日志（标准输出、错误输出） | " + $awst("ECS task") + "、" + $job("ib-gateway") + " → " + $aws("CloudWatch Logs") + " | " + $awst("IGW") + " | HTTPS |"
+!$LINK_J = "| Ⓙ | 解析 AWS service、IBKR 的 public DNS name | " + $awst("ECS task") + "、" + $job("ib-gateway") + " → " + $awst("VPC DNS") + " → public DNS | " + $aws("VPC") + " local | UDP / TCP 53 |"
+!$LINK_K = "| Ⓚ | " + $awst("ECS service") + " discovery 把 " + $res("ib-gateway.oxs.local") + " 改成 Gateway 新的 " + $awst("private IP") + " | " + $awst("ECS control plane") + " → " + $awst("private DNS namespace") + " " + $res("oxs.local") + " | " + $awst("control plane") + " | AWS API |"
+!$LINK_L = "| Ⓛ | internet 主动连进来，被 " + $awst("security group") + " 挡住 | 任何 internet 地址 → " + $awst("ECS task") + "、" + $job("ib-gateway") + " | — | 任何 |"
+!$LINK_M = "| Ⓜ | 读写 " + $aws("S3") + " bucket（回测只读公有 gold；同步 records/） | Quant Developer 本机 → " + $aws("S3") + " | internet | HTTPS |"
+!$LINK_N = "| Ⓝ | 发通知：预算到线、alarm 或 ECS 事件规则触发时发消息，再发邮件给 Quant Developer | " + $aws("AWS Budgets") + "、" + $aws("CloudWatch") + " alarm、" + $aws("EventBridge") + " rule → " + $aws("SNS") + " " + $awst("topic") + " " + $res("oxs-alerts") + " → 邮箱 | AWS 内部；邮件经 internet | AWS API；邮件 |"
+!$LINK_O = "| Ⓞ | 自动停用：停用所有 schedule，把 " + $job("ib-gateway") + " 的 " + $awst("desired count") + " 改成 0 | " + $aws("SNS") + " " + $awst("topic") + " " + $res("oxs-cost-stop") + " → " + $aws("Lambda") + " " + $res("oxs-cost-stop") + " → " + $aws("EventBridge Scheduler") + "、" + $awst("ECS control plane") + " | " + $awst("control plane") + " | AWS API |"

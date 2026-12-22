@@ -4,7 +4,7 @@ C4 图讲程序怎么分，D4 图讲数据怎么流，这里的两张图讲 `tes
 
 | 层 | 图 | 回答什么 | 文件 |
 |---|---|---|---|
-| T1 | 测试覆盖图 | 每个 C4 容器有哪些测试？ | [svg](T1_coverage/T1-test-coverage-map.svg) · [源](T1_coverage/T1-test-coverage-map.puml) |
+| T1 | 测试覆盖图 | 每个 C4 container 有哪些测试？ | [svg](T1_coverage/T1-test-coverage-map.svg) · [源](T1_coverage/T1-test-coverage-map.puml) |
 | T2 | 测试追溯矩阵 | 每个 C4 步骤由哪些测试检查？哪些步骤没有测试？ | [svg](T2_traceability/T2-test-traceability-matrix.svg) · [源](T2_traceability/T2-test-traceability-matrix.puml) |
 
 ## T1 测试覆盖图
@@ -28,4 +28,4 @@ C4 图讲程序怎么分，D4 图讲数据怎么流，这里的两张图讲 `tes
 
 加、删测试后，在仓库根目录运行 `make test-diagrams`。它自动数用例、重排编号、生成两张图。
 
-新加测试文件或代码文件时，先把它写进 [test-diagrams.py](render/test-diagrams.py) 的 `GROUPS`（属于哪一组、测哪个容器、检查哪几步），漏写会报错。两个 `.puml` 是生成的，不要手改。
+新加测试文件或代码文件时，先把它写进 [test-diagrams.py](render/test-diagrams.py) 的 `GROUPS`（属于哪一组、测哪个 container、检查哪几步），漏写会报错。两个 `.puml` 是生成的，不要手改。

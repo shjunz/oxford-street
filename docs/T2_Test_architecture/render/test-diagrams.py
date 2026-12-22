@@ -19,7 +19,7 @@ from pathlib import Path
 
 ROOT = Path(sys.argv[1]).resolve()
 sys.path.insert(0, str(ROOT / "docs/C4_System_architecture/render"))
-from steps import TASKS, dsl_steps, step_refs, tasks_of  # noqa: E402
+from steps import STEPS, TASKS, dsl_steps, step_refs, tasks_of  # noqa: E402
 
 # %%
 # Test groups
@@ -99,7 +99,8 @@ GROUPS = [
      ["src/oxs/simulation/loader.py", "src/oxs/simulation/report_table.py", "src/oxs/simulation/backtest_returns.py",
       "src/oxs/live/backtest_returns.py", "src/oxs/risk/post_trade/performance_metrics.py",
       "src/oxs/risk/post_trade/report_table.py"], "⑮[backtest]"),
-    ("unit", "S3 桶和保留规则", ["common"], ["infra/test_storage_stack.py"], ["infra/storage_stack.py"], ""),
+    ("unit", "S3 bucket 和保留规则", ["common"], ["infra/test_storage_stack.py"], ["infra/storage_stack.py"], ""),
+    ("unit", "告警邮件文字", ["common"], ["infra/test_alert_messages.py"], ["infra/alert_messages.py"], ""),
     ("integration", "下载到 gold", ["etl"], ["test_etl_pipeline.py"], [], "⑨ ⑩ ⑪.1 ⑪.2 ⑪.3 ⑪.4"),
     ("integration", "策略取数和权重", ["strategy", "etl"], ["test_strategy_data.py"], [],
      "⑨ ⑩ ⑪.1 ⑪.2 ⑪.3 ⑪.4 ⑪.5 ⑫.2 ⑬"),
@@ -244,6 +245,49 @@ def card(group, container):
 
     return r"\n".join(lines)
 
+# Key table split side by side into a few column blocks, so a long list stays short
+def wide_table(head, rows, blocks=3):
+    """
+    Legend lines of a table whose rows are spread over `blocks` side-by-side column blocks.
+
+    Parameters
+    ----------
+    head : list of str
+        Column titles of one block.
+    rows : list of list of str
+        Cells of every row, in reading order (down the first block, then the next).
+    blocks : int
+        Number of side-by-side blocks.
+
+    Returns
+    -------
+    lines : list of str
+        Table lines for a legend.
+    """
+
+    height = -(-len(rows) // blocks)
+    lines = ["  " + "".join(f"|= {h} " for h in head * blocks) + "|"]
+    for i in range(height):
+        cells = []
+        for b in range(blocks):
+            k = b * height + i
+            cells += rows[k] if k < len(rows) else [" "] * len(head)
+        lines.append("  " + "".join(f"| {c} " for c in cells) + "|")
+
+    return lines
+
+# Step names of workspace.dsl: the moved data, the text before " >> "
+def step_names():
+    """
+    Moved data per step number, the first text where a step differs per task.
+    """
+
+    names = {}
+    for (step, _), text in dsl_steps(ROOT / "docs/C4_System_architecture/workspace.dsl").items():
+        names.setdefault(step, text.split(" >> ")[0].strip())
+
+    return names
+
 # T1 source
 def coverage_map(groups):
     """
@@ -264,15 +308,21 @@ def coverage_map(groups):
     for g in groups:
         sizes[g["level"]] += g["last"] - g["first"] + 1
     parts = "，".join(f"{label} {sizes[level]} 个" for level, label in LEVELS.items())
-    out = header("T1-test-coverage-map", "T1 测试覆盖图", f"每个 C4 容器有哪些测试。共 {groups[-1]['last']} 个：{parts}")
+    out = header("T1-test-coverage-map", "T1 测试覆盖图", f"每个 C4 container 有哪些测试。共 {groups[-1]['last']} 个：{parts}")
     out += ["left to right direction", "skinparam nodesep 10", "skinparam ranksep 14",
             "skinparam packageStyle rectangle", "", "legend top left",
-            "  <b>怎么看</b>　一行 = 一个 C4 容器，一张卡片 = 一组测试；图上没有箭头", "  |= 颜色 |= 含义 |",
+            "  <b>怎么看</b>　一行 = 一个 C4 container，一张卡片 = 一组测试；图上没有箭头", "  |= 颜色 |= 含义 |",
             f"  |<{COLORS['unit']}> 蓝 | 单元测试：只测一个功能的代码 |",
             f"  |<{COLORS['integration']}> 黄 | 集成测试：几个模块一起跑，券商和行情是假的 |",
             f"  |<{COLORS['functional']}> 绿 | 端到端测试：从命令行跑完整流程 |",
             "  卡片从上到下：测试组、测试编号、检查的 C4 步骤、被测的代码文件",
-            "  同一组测到几个容器，就在几行里各出现一次，个数不重复计", "endlegend", ""]
+            "  同一组测到几个 container，就在几行里各出现一次，个数不重复计"]
+    # Every step number written on a card, with its name from workspace.dsl
+    names = step_names()
+    used = {re.sub(r"\[\w+\]", "", s) for g in groups for s in g["steps"]}
+    order = sorted(used, key=lambda s: (STEPS.index(s[0]), int(s.partition(".")[2] or 0)))
+    out += ["  卡片上的圈数字是 C4 的步骤编号，和 C4、D4 图同一套："]
+    out += wide_table(["步骤", "C4 转移数据"], [[s, names[s]] for s in order]) + ["endlegend", ""]
     for level, color in COLORS.items():
         out += [f"skinparam rectangle<<{level}>> {{", f"  BackgroundColor {color}", "}"]
     out += ["skinparam rectangle<<box>> {", "  BackgroundColor $C_TASK", "  BorderColor $C_TASK", "  FontColor #FFFFFF",
@@ -393,7 +443,8 @@ def traceability_matrix(groups, rows):
                  f"每个步骤由哪些测试检查。共 {len(rows)} 行，{tested} 行有测试")
     out += ["legend top left", "  <b>怎么看</b>　一行 = C4 的一个步骤，一格 = 检查这一步的测试组和测试编号；图上没有箭头",
             "  步骤编号和 C4、D4 图相同，D4 实体 = 这一步写、读的实体；测试组编号和 T1 相同",
-            "  橙色字 = 没有自动测试，后面写原因", "endlegend", "",
+            "  橙色字 = 没有自动测试，后面写原因", "  格子里的测试组：",
+            *wide_table(["测试组", "名称"], [[g["id"], g["name"]] for g in groups]), "endlegend", "",
             "skinparam rectangle {", "  BackgroundColor #FFFFFF", "  BorderColor #FFFFFF", "}", "",
             "rectangle matrix [", *table, "]", "", "@enduml", ""]
 

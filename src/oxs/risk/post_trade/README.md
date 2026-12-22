@@ -2,11 +2,11 @@
 
 收盘后核对成交，计算策略的实盘盈亏，写表现评估报告 PDF。
 
-## C3 组件
+## C3 Component
 
 ![C3 Post-trade 风控](../../../../docs/C4_System_architecture/risk-post-trade/C3-risk-post-trade.svg)
 
-## C4 代码
+## C4 Code
 
 ![C4 Post-trade 风控](../../../../docs/C4_System_architecture/risk-post-trade/C4-risk-post-trade.svg)
 

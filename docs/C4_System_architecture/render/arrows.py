@@ -19,8 +19,8 @@ _TAGS = re.compile(r"<<(?:Element|DeploymentNode)-([\w+/=]+)>>")
 _ALIAS = re.compile(r"\bas (\S+)")
 
 PERSON, EXTERNAL, SYSTEM, USERNAME = "人", "外部系统", "Oxford Street", "IBKR 用户名"
-CONTAINER, STORE, CODE = "容器", "存储", "代码文件"
-AWS, GATEWAY, IBKR, TASK, S3, LOCAL = "AWS 服务", "IB Gateway", "IBKR 服务器", "ECS 任务", "S3", "本机"
+CONTAINER, STORE, CODE = "container", "存储", "代码文件"
+AWS, GATEWAY, IBKR, TASK, S3, LOCAL = "AWS service", "IB Gateway", "IBKR 服务器", "ECS task", "S3", "本机"
 
 # Boxes of the deployment view that the tags do not tell apart: text in the box -> kind
 DEPLOYMENT_KINDS = [
@@ -33,17 +33,16 @@ DEPLOYMENT_KINDS = [
     ("Quant Developer 本机", LOCAL),
     ("==Quant Developer", PERSON),
     ("ECS task", TASK),
-    ("ECS 任务", TASK),
 ]
 
 FROM_EXTERNAL = "外部系统的数据或代码进来，由终点接收、处理；GET 由终点发出请求，箭头仍按数据的方向画"
-DEPLOY = "启动任务，或把连接设置交给任务"
+DEPLOY = "启动 ECS task，或把连接设置交给 task"
 TWO_WAY = "双向连接：请求过去，数据回来"
 # (start, end) -> meaning, in the order shown; a line without arrowhead is a kind of its own (see LINE)
 MEANINGS = {
     (PERSON, EXTERNAL): "人在外部系统里工作",
     (PERSON, SYSTEM): "人给出指令，系统执行",
-    (PERSON, CONTAINER): "人给出指令，容器里的代码执行",
+    (PERSON, CONTAINER): "人给出指令，container 里的代码执行",
     (PERSON, CODE): "人给出指令或输入，这个文件执行",
     (PERSON, LOCAL): "人在本机手动启动",
     (EXTERNAL, EXTERNAL): "两个外部系统之间传数据，不经过本系统的代码",
@@ -52,20 +51,20 @@ MEANINGS = {
     (EXTERNAL, CODE): FROM_EXTERNAL,
     (EXTERNAL, GATEWAY): "外部系统的数据先到 IB Gateway，再转给任务",
     (SYSTEM, EXTERNAL): "本系统向外部系统提交订单",
-    (CONTAINER, EXTERNAL): "容器里的代码向外部系统提交订单",
+    (CONTAINER, EXTERNAL): "container 里的代码向外部系统提交订单",
     (CODE, EXTERNAL): "这个文件向外部系统提交订单或撤单",
-    (CONTAINER, GATEWAY): "容器里的代码把订单交给 IB Gateway，由它转给 IBKR",
-    (CONTAINER, CONTAINER): "起点容器的输出（数据、配置或代码）交给终点容器用",
-    (CONTAINER, CODE): "另一个容器的输出交给这个文件用",
-    (CODE, CONTAINER): "这个文件的输出交给另一个容器用",
+    (CONTAINER, GATEWAY): "container 里的代码把订单交给 IB Gateway，由它转给 IBKR",
+    (CONTAINER, CONTAINER): "起点 container 的输出（数据、配置或代码）交给终点 container 用",
+    (CONTAINER, CODE): "另一个 container 的输出交给这个文件用",
+    (CODE, CONTAINER): "这个文件的输出交给另一个 container 用",
     (CODE, CODE): "起点文件的输出（数据、配置或规则）交给终点文件用；不表示谁调用谁，调用关系看 C4",
-    (CONTAINER, STORE): "容器里的代码把结果写进存储",
+    (CONTAINER, STORE): "container 里的代码把结果写进存储",
     (CODE, STORE): "这个文件把结果写进存储",
-    (STORE, CONTAINER): "容器里的代码从存储读数据",
+    (STORE, CONTAINER): "container 里的代码从存储读数据",
     (STORE, CODE): "这个文件从存储读数据",
     (STORE, PERSON): "人把存储里的数据取到自己的电脑",
     (AWS, TASK): DEPLOY,
-    (AWS, CONTAINER): DEPLOY + "（任务从这个容器开始运行）",
+    (AWS, CONTAINER): DEPLOY + "（task 从这个 container 开始运行）",
     (AWS, GATEWAY): "把 IBKR 用户名、密码交给 IB Gateway",
     (TASK, TASK): "起点任务成功后，启动终点任务",
     (TASK, S3): "任务把文件存进 S3",

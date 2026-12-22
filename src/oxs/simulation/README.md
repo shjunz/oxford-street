@@ -2,11 +2,11 @@
 
 用历史数据模拟策略的表现，不需要账户。它和 [oxs.live](../live/README.md) 用同一份策略代码，但互不调用。
 
-## C3 组件
+## C3 Component
 
 ![C3 仿真交易](../../../docs/C4_System_architecture/simulation/C3-simulation.svg)
 
-## C4 代码
+## C4 Code
 
 ![C4 仿真交易](../../../docs/C4_System_architecture/simulation/C4-simulation.svg)
 
@@ -84,6 +84,6 @@ python -m oxs.simulation daily-sim strategy_example --session 2026-12-14   # 补
 
 ## 计划中
 
-- **每日仿真自动运行**：触发方式和 ECS 任务定义还没定，现在手动运行。
+- **每日仿真自动运行**：触发方式和 ECS task definition还没定，现在手动运行。
 - **和实盘一致的风控**：按上限调整权重、按回撤降低仓位做好后，回测改成按日循环，调用 [oxs.risk](../risk/README.md) 的同一套函数。
 - **共用指标**：改用 [oxs.research.eval](../research/eval/README.md) 的指标。

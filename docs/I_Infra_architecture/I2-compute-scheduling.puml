@@ -1,0 +1,102 @@
+@startuml I2-compute-scheduling
+' I2 Compute & Scheduling - 谁在什么时间启动哪个 ECS task；哪个是常驻 ECS service；每个 service、task 的运行配置（规格、架构、image、命令、超时、重试）
+' container 里跑哪些代码包、执行哪些步骤见 C4 的 C2-deployment-ibkr；这里只画运行配置和生命周期。
+' 布局：从左往右 = 调度（3 条 schedule）→ ECS cluster（定时启动的临时 task；常驻 service）→ 公共依赖。
+' 方框里只写名称、职责、关键运行方式；运行配置的细节在图下方的「运行配置」表里，待决事项也在图下方。
+
+!include common/style.iuml
+!include common/links.iuml
+!include common/steps.iuml
+left to right direction
+skinparam nodesep 30
+skinparam ranksep 160
+' 分组框：外框橙色 = ECS 的颜色；灰色细框 = 普通分组
+skinparam rectangle<<grp>> {
+  BackgroundColor #FFFFFF
+  BorderColor #888888
+}
+skinparam rectangle<<ecs>> {
+  BackgroundColor #FFFFFF
+  BorderColor #ED7100
+  BorderThickness 2
+}
+
+title
+<size:22><b>I2 计算与调度</b></size>
+<size:14><plain>目的：谁在什么时间启动哪个 $awst("ECS task")；哪个是常驻 $awst("ECS service")；每个 service、task 用什么规格和 image 运行</plain></size>
+end title
+
+legend top left
+  <b>怎么看</b>　从左往右：$aws("EventBridge Scheduler") 的 3 条 schedule → 它启动的 $awst("ECS task")；$job("ib-gateway") 是常驻 $awst("ECS service")，不由 schedule 启动
+  <b>箭头怎么看</b>　实线箭头 = 启动 task（Ⓐ）；虚线箭头 = 拉 image（Ⓑ）、写日志（Ⓘ），整个 cluster 共用一条；橙色点线框 = 未定义；圈数字 ㉘.1 = C4 步骤「启动请求」
+  运行配置、资源表、连线标号表、待决事项见图下方
+  $COLOR_KEY
+endlegend
+
+' ---- 调度：3 条 schedule，芝加哥时间 ----
+' left to right direction 下同一组里先声明的排在下面，所以 3、2、1 倒着写，图上从上往下是 1、2、3
+rectangle "<$EventBridge{scale=0.4,color=#E7157B}>\n$aws("EventBridge Scheduler")（芝加哥时间）\n$awst("schedule group") $res("oxs")" as EB <<grp>> {
+  rectangle "<b>3：$job("data_update")</b>\n$res("oxs-data-update-{provider}")\n<b>交易日 16:45</b>\n每个数据供应商一条\n→ $job("data_update_{provider}")" as S_DATA <<aws>>
+  rectangle "<b>2：$job("performance")</b>\n$res("oxs-performance-{strategy}")\n<b>交易日 16:15</b>\n每个策略一条\n→ $job("performance") {name}" as S_PERF <<aws>>
+  rectangle "<b>1：$job("rebalance")</b>\n$res("oxs-rebalance-{strategy}-{HHMM}")\n<b>每个工作日 · 每个调仓时间点</b>\n每个策略的每个时间点一条\n→ $job("rebalance") {name} --submit" as S_REB <<aws>>
+}
+
+' ---- 计算：只用 Fargate ----
+rectangle "<$ElasticContainerService{scale=0.4,color=#ED7100}>\n$awst("ECS cluster") $res("oxs")（只用 $aws("Fargate")）" as CLUSTER <<vpc>> {
+  rectangle "常驻 service：一直运行" as RESIDENT <<ecs>> {
+    rectangle "<$Fargate{scale=0.4,color=#ED7100}>\n<b>$awst("ECS service") $job("ib-gateway")</b>\n登录 IBKR，转发请求和订单\n一直有 1 个在运行（$awst("desired count") = 1）\n$res("ib-gateway.oxs.local")\n每天 16:05 重启一次" as GW <<app>>
+  }
+  rectangle "定时启动的临时 task：每次运行完就停止" as SCHEDULED <<ecs>> {
+    rectangle "<$Fargate{scale=0.4,color=#ED7100}>\n<b>$awst("ECS task") $job("oxs-data-update")</b>\n增量更新各数据供应商的数据\n每个交易日休市后一次\n失败整体重跑" as DATA <<app>>
+    rectangle "<$Fargate{scale=0.4,color=#ED7100}>\n<b>$awst("ECS task") $job("oxs-live")</b>\n调仓下单、计算绩效\n每个请求启动一次，互不重叠\n50 分钟后自己停止" as LIVE <<app>>
+    rectangle "$awst("ECS task") $job("daily_sim")\n触发方式、$awst("task definition")\n未定义（PD-22）" as SIM <<unknown>>
+  }
+}
+
+' ---- 公共依赖：所有 service、task 共用，排在 ECS cluster 右边 ----
+rectangle "公共依赖（所有 service、task 共用）" as DEPS <<grp>> {
+  rectangle "<$ElasticContainerRegistry{scale=0.4,color=#ED7100}>\n$aws("ECR")\n$res("oxs")、$res("ib-gateway")\nⒷ 每个 task 启动时拉 image" as ECR <<aws>>
+  rectangle "<$CloudWatch{scale=0.4,color=#E7157B}>\n$aws("CloudWatch Logs")\n每个 service、task 一个 $awst("log group")\n保留 30 天\nⒾ 每个 task 写日志" as CWL <<aws>>
+}
+
+' 主流程：schedule → task
+S_REB --> LIVE : Ⓐ ㉘.1
+S_PERF --> LIVE : Ⓐ ㉘.1
+S_DATA --> DATA : Ⓐ ㉘.1
+DATA ...> SIM : ㉘.1（未定义）
+
+' 公共依赖：整个 cluster 一条线，不按 task 重复画
+CLUSTER ..> ECR
+CLUSTER ..> CWL
+' 只管排版：把公共依赖排在 ECS cluster 右边
+SIM -[hidden]- ECR
+SIM -[hidden]- CWL
+
+caption
+  <b>运行配置</b>（每个 $awst("ECS service")、task 一行）
+  |= 运行单元 |= 启动方式 |= 架构 |= image（$aws("ECR") repository） |= 命令 |= 环境变量 |= 规格（vCPU / 内存） |= 运行时长、超时 |= 失败后 |= $awst("log group") |
+  | $awst("ECS service") $job("ib-gateway") | 常驻，$awst("desired count") = 1（同一 IBKR 用户名同时只能有一个会话）；\n$awst("service discovery") $res("ib-gateway.oxs.local") | x86_64（IBKR 只有 x64 安装包） | $res("ib-gateway")（linux/amd64）：社区 image\ngnzsnz/ib-gateway（IB Gateway + IBC + Xvfb，AD-44） | image 自带 | IBKR 用户名、密码（见 I3） | 0.5 vCPU / 2 GB（AD-33） | 一直运行；每天 16:05（芝加哥时间，CME 每日休市内）\n由 IBC 在 container 里重启，不停 task（AD-45） | $awst("ECS service") 保持\n一直有 1 个在运行 | $res("/ecs/ib-gateway") |
+  | $awst("ECS task") $job("oxs-live") | schedule 1、2；每个请求启动一次，\n每次独立运行、互不重叠 | ARM64（$aws("Graviton")） | $res("oxs")（linux/arm64）；\n1 个 container、无 sidecar | $job("rebalance") {name} --submit\n$job("performance") {name} | OXS_S3_BUCKET、IBKR_* | 未定义（PD-12） | 50 分钟后自己停止；\ntask lock 60 分钟后过期 | 启动失败由 $aws("EventBridge") 重试，最多 10 分钟（AD-28）；\n$job("rebalance") --submit 只在调仓时间点后\n10 分钟内运行（AD-24） | $res("/ecs/oxs-live") |
+  | $awst("ECS task") $job("oxs-data-update") | schedule 3；每个交易日休市后一次 | ARM64（$aws("Graviton")） | $res("oxs")（和 $job("oxs-live") 同一个） | $job("data_update_{provider}") | IBKR_*（见 I3） | 先用 1 vCPU / 4 GB，\n部署后按用量调整 | 没有时间限制；增量更新 | 整体重跑（每一步幂等）；\n启动失败由 $aws("EventBridge") 重试，最多 10 分钟（AD-28） | $res("/ecs/oxs-data-update") |
+  | $awst("ECS task") $job("daily_sim") | 未定义（PD-22） | 未定义 | 未定义 | 未定义 | 未定义 | 未定义 | 未定义 | 未定义 | 未定义 |
+
+  <b>schedule 和运行说明</b>
+  task 启动以后失败不自动重试（AD-28）；同时运行的程序每个策略、每种命令各一个固定的 client ID（AD-34）
+  1：$job("rebalance") 的时间点来自 config.yaml 的 rebalance.times；每个工作日都触发，不是调仓日就直接结束
+  所有 schedule 都用芝加哥时间；$awst("log group") 都保留 30 天；image 怎么构建、推送见 README 第 5.8 节
+
+  <b>待决事项</b>（见 README 第 3.2 节）
+  PD-12：$job("oxs-live") 的规格
+  PD-22：$job("daily_sim") 的触发方式和 $awst("task definition")
+
+  <b>连线标号</b>（本文件夹的图共用）
+  $LINK_HEAD
+  $LINK_A
+  $LINK_B
+  $LINK_I
+  <b>C4 步骤编号</b>（和 workspace.dsl 同一套）
+  $STEP_HEAD
+  $STEP_28_1
+endcaption
+
+@enduml

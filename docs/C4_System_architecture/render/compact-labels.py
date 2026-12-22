@@ -191,6 +191,16 @@ def add_aws_icons(puml: str) -> str:
     return puml.replace("@startuml", "@startuml\n" + "\n".join(AWS_INCLUDES), 1)
 
 
+def no_auto_wrap(puml: str) -> str:
+    """All views: no box wraps its text by width (lines break only at \\n in workspace.dsl), as in the D4 and I diagrams."""
+    puml = re.sub(r"^\s*MaximumWidth: \d+;\n", "", puml, flags=re.M)
+    lines = puml.split("\n")
+    # After the awslib14 includes, whose AWSCommon turns wrapping on
+    at = max((i for i, line in enumerate(lines) if line.startswith(("@startuml", "!include <awslib"))), default=0)
+    lines[at + 1:at + 1] = ["skinparam wrapWidth 0", "skinparam maxMessageSize 0"]
+    return "\n".join(lines)
+
+
 def node_notes(puml: str) -> str:
     """Deployment views: a node technology 'X｜note' shows the note on its own line under '[Deployment Node: X]' (#C00001: aws-icons.py centres it and turns it red)."""
     return re.sub(r'(<size:22>\[Deployment Node: [^\]｜]*)｜([^\]]*)\]</size>',
@@ -293,6 +303,7 @@ def check_table(view: str, shown: set[str], listed: set[str], texts: list[str]) 
 def compact(puml: str) -> str:
     puml = unwrap_nodes(puml)
     puml = add_aws_icons(puml)
+    puml = no_auto_wrap(puml)
     puml = node_notes(puml)
     puml = add_username_group(puml)
     puml = title_boundaries(puml)
