@@ -100,6 +100,7 @@ GROUPS = [
       "src/oxs/live/backtest_returns.py", "src/oxs/risk/post_trade/performance_metrics.py",
       "src/oxs/risk/post_trade/report_table.py"], "⑮[backtest]"),
     ("unit", "S3 bucket 和保留规则", ["common"], ["infra/test_storage_stack.py"], ["infra/storage_stack.py"], ""),
+    ("unit", "告警邮件文字", ["common"], ["infra/test_alert_messages.py"], ["infra/alert_messages.py"], ""),
     ("integration", "下载到 gold", ["etl"], ["test_etl_pipeline.py"], [], "⑨ ⑩ ⑪.1 ⑪.2 ⑪.3 ⑪.4"),
     ("integration", "策略取数和权重", ["strategy", "etl"], ["test_strategy_data.py"], [],
      "⑨ ⑩ ⑪.1 ⑪.2 ⑪.3 ⑪.4 ⑪.5 ⑫.2 ⑬"),

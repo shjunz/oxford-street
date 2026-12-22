@@ -516,11 +516,11 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
             ibkrSimulationGroup = deploymentGroup "daily-sim"
 
             deploymentNode "Amazon Web Services" "" "AWS" {
-                ibkrScheduler = infrastructureNode "EventBridge Scheduler" "每个策略的 schedule：\nrebalance 每个调仓时间点一条；\nperformance 一条，每个交易日收盘后\n（回测没有 schedule，在本机手动运行）\n上线、下线步骤见 I8" "Amazon EventBridge"
+                ibkrScheduler = infrastructureNode "EventBridge Scheduler" "每个策略的 schedule：\nrebalance 每个调仓时间点一条；\nperformance 一条，每个交易日收盘后\n（回测没有 schedule，在本机手动运行）\n上线、下线步骤见 基础设施 README 5.6" "Amazon EventBridge"
                 ibkrSecrets = infrastructureNode "Secrets Manager" "一个 secret：Gateway 登录的 IBKR 用户名、密码\n（IBKR 没有 API key）" "AWS Secrets Manager"
                 ibkrParams = infrastructureNode "SSM Parameter Store" "standard parameter（免费）：IBKR 账户 ID、\nGateway 地址和端口、client ID\n不是机密，不放 Secrets Manager" "AWS Systems Manager Parameter Store"
 
-                ibkrLiveTask = deploymentNode "ECS task: oxs-live" "临时任务，EventBridge 的每个请求启动一次，每次独立运行。下面 7 个方框是同一个 Python 进程里的包，不是 7 个 container｜规格、生命周期见 I3" "Fargate ARM64, image: oxs" {
+                ibkrLiveTask = deploymentNode "ECS task: oxs-live" "临时任务，EventBridge 的每个请求启动一次，每次独立运行。下面 7 个方框是同一个 Python 进程里的包，不是 7 个 container｜规格、生命周期见 I2" "Fargate ARM64, image: oxs" {
                     instances 1
                     ibkrLive = containerInstance live ibkrLiveGroup
                     containerInstance strategy ibkrLiveGroup
@@ -532,14 +532,14 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
                 }
 
                 # The service keeps one task running (restarts it when it stops); the task is what runs the Gateway
-                deploymentNode "ECS service: ib-gateway" "desired count = 1：task 停了就自动起一个新的｜每天收盘后重启，时间见 I3" "ECS service" {
-                    deploymentNode "ECS task: ib-gateway" "常驻，一直保持登录｜规格见 I3" "Fargate x86_64, IB Gateway" {
+                deploymentNode "ECS service: ib-gateway" "desired count = 1：task 停了就自动起一个新的｜每天收盘后重启，时间见 I2" "ECS service" {
+                    deploymentNode "ECS task: ib-gateway" "常驻，一直保持登录｜规格见 I2" "Fargate x86_64, IB Gateway" {
                         instances 1
-                        gateway = infrastructureNode "IB Gateway" "IBKR 的无界面登录程序，IBC 自动登录\nprivate DNS name ib-gateway.oxs.local（见 I2）" "IB Gateway, IBC"
+                        gateway = infrastructureNode "IB Gateway" "IBKR 的无界面登录程序，IBC 自动登录\nprivate DNS name ib-gateway.oxs.local（见 I1）" "IB Gateway, IBC"
                     }
                 }
 
-                ibkrS3 = deploymentNode "Amazon S3" "策略数据和共享数据的长期副本；IBKR 账本只存在这里｜桶的配置、恢复见 I7" "s3://oxs-s3-bucket-1213/" {
+                ibkrS3 = deploymentNode "Amazon S3" "策略数据和共享数据的长期副本；IBKR 账本只存在这里｜桶的配置、恢复见 I4" "s3://oxs-s3-bucket-1213/" {
                     containerInstance records ibkrLiveGroup,ibkrSimulationGroup
                     ibkrShared = containerInstance sharedData ibkrLiveGroup,ibkrBacktestGroup,ibkrSimulationGroup
                 }
@@ -554,13 +554,13 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
 
                 # The nightly incremental update (⑨ → ⑩ → ⑪.1 → ... → ⑪.5), one task per data provider: same image and 数据ETL code as oxs-live, another command;
                 # oxs-live runs the same steps incrementally before ⑫ (⑨-⑪)
-                ibkrDataTask = deploymentNode "ECS task: oxs-data-update" "image oxs，命令 data_update_{provider}；每个数据供应商一条 EventBridge schedule，每个交易日休市后增量更新｜规格、生命周期见 I3" "Fargate ARM64, image: oxs｜每日休市执行" {
+                ibkrDataTask = deploymentNode "ECS task: oxs-data-update" "image oxs，命令 data_update_{provider}；每个数据供应商一条 EventBridge schedule，每个交易日休市后增量更新｜规格、生命周期见 I2" "Fargate ARM64, image: oxs｜每日休市执行" {
                     dataUpdate = containerInstance etl ibkrDataGroup
                     containerInstance runtime ibkrDataGroup
                 }
             }
             deploymentNode "Interactive Brokers" "" "外部服务" {
-                ibkrServers = infrastructureNode "IBKR 交易服务器" "账户、持仓、行情、订单\n真钱账户每周要在 IBKR Mobile 批准一次登录（2FA，见 I8）" "IBKR"
+                ibkrServers = infrastructureNode "IBKR 交易服务器" "账户、持仓、行情、订单\n真钱账户每周要在 IBKR Mobile 批准一次登录（2FA，见 基础设施 README 5.6）" "IBKR"
             }
             # The backtest runs on the Quant Developer's machine, outside AWS: no ECS task, no IBKR connection, no secrets
             ibkrBacktestLocal = deploymentNode "Quant Developer 本机" "运行 python -m oxs.simulation backtest {name}；只读 S3 上的公有 gold，不连 IBKR；结果写在本机，不上传 S3" "本机 Python（uv）｜手动运行" {

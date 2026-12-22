@@ -194,17 +194,17 @@
 | 组件 | 用途 | 出处 |
 |---|---|---|
 | Git 仓库 | 策略配置、供应商目录的真相来源 | D3.1 |
-| Amazon S3 bucket `oxs-s3-bucket-1213` | 全部数据（versioning、SSE-S3） | D3.1、D3.2、C2-deployment-ibkr、I7 |
-| ECS Fargate | 运行 data_update、trading_round 的两个请求（backtest 在 Quant Developer 本机运行；daily_sim 的 task definition：未定义）；image oxs 用 ARM64（Graviton），ib-gateway 用 x86_64（IBKR 只有 x64 安装包） | C2-deployment-ibkr、I3 |
-| CloudWatch Logs | ECS task 和 ib-gateway 的标准输出、错误输出，只用来排查问题（运行记录和审计在 S3）；每个 log group 保留 30 天 | I3、I8 |
-| ECS task（data_update） | 运行 data_update；先用 1 vCPU / 4 GB，部署后按实际用量调整；task definition：未定义 | D4.1、C2-deployment-ibkr、I3 |
-| EventBridge | 定时触发 data_update、trading_round（backtest 没有规则；daily_sim 怎么触发：未定义） | D4.1、C2-deployment-ibkr、I3 |
-| AWS Secrets Manager | 一个 secret：IBKR 用户名和密码（给 IB Gateway）；IBKR 没有 API key | C2-deployment-ibkr、I6 |
-| SSM Parameter Store | standard parameter（免费）：IBKR 账户 ID、Gateway 地址和端口、client ID，作为环境变量注入 ECS task | C2-deployment-ibkr、I6 |
-| IB Gateway | 连接 IBKR；private DNS name `ib-gateway.oxs.local` | C2-deployment-ibkr、I2–I5 |
-| VPC | 两个 AZ 各一个 public subnet，没有 NAT Gateway；S3 走 S3 gateway endpoint；inbound 靠 security group 挡住 | I2、I4、I5 |
+| Amazon S3 bucket `oxs-s3-bucket-1213` | 全部数据（versioning、SSE-S3） | D3.1、C2-deployment-ibkr、I4 |
+| ECS Fargate | 运行 data_update、trading_round 的两个请求（backtest 在 Quant Developer 本机运行；daily_sim 的 task definition：未定义）；image oxs 用 ARM64（Graviton），ib-gateway 用 x86_64（IBKR 只有 x64 安装包） | C2-deployment-ibkr、I2 |
+| CloudWatch Logs | ECS task 和 ib-gateway 的标准输出、错误输出，只用来排查问题（运行记录和审计在 S3）；每个 log group 保留 30 天 | I2、基础设施 README 5.6 |
+| ECS task（data_update） | 运行 data_update；先用 1 vCPU / 4 GB，部署后按实际用量调整；task definition：未定义 | D4.1、C2-deployment-ibkr、I2 |
+| EventBridge | 定时触发 data_update、trading_round（backtest 没有规则；daily_sim 怎么触发：未定义） | D4.1、C2-deployment-ibkr、I2 |
+| AWS Secrets Manager | 一个 secret：IBKR 用户名和密码（给 IB Gateway）；IBKR 没有 API key | C2-deployment-ibkr、I3 |
+| SSM Parameter Store | standard parameter（免费）：IBKR 账户 ID、Gateway 地址和端口、client ID，作为环境变量注入 ECS task | C2-deployment-ibkr、I3 |
+| IB Gateway | 连接 IBKR；private DNS name `ib-gateway.oxs.local` | C2-deployment-ibkr、I1 |
+| VPC | 两个 AZ 各一个 public subnet，没有 NAT Gateway；S3 走 S3 gateway endpoint；inbound 靠 security group 挡住 | I1 |
 | container 磁盘 `/tmp/` | 任务内的临时文件，任务结束清空 | D4.3 |
-| AWS CDK（Python） | 定义上面的 AWS 资源，部署成 CloudFormation stack；代码在仓库根目录 `infra/`，每个策略的 EventBridge schedule（每个调仓时间点一条 rebalance，加一条 performance）从 `strategy/*/config.yaml` 生成 | I9 |
+| AWS CDK（Python） | 定义上面的 AWS 资源，部署成 CloudFormation stack；代码在仓库根目录 `infra/`，每个策略的 EventBridge schedule（每个调仓时间点一条 rebalance，加一条 performance）从 `strategy/*/config.yaml` 生成 | 基础设施 README 5.7 |
 
 ## R6 追溯矩阵
 

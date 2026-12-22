@@ -2,7 +2,8 @@
 code-diagrams.py - Draw the C4 code diagrams (one per C3 container) from the Python source.
 
 Files and their groups are the ones C3 shows (c3_files reads them from workspace.dsl): one C3 box = one file
-box here, with the same name. The run fails if a file is missing in C3 or no longer exists. Each .py file is one box listing its public functions (arguments -> return type from the
+box here, with the same name. Files C3 does not list are drawn in an extra group "其他文件（C3 未列出）"; the run fails
+only if a file listed in C3 no longer exists. Each .py file is one box listing its public functions (arguments -> return type from the
 docstring's Returns section, or the annotation) and its public classes (fields and methods,
 drawn inside the file's box with the UML nesting mark); a config .yaml lists its top-level keys. Dashed arrows are imports between
 files of the container, labelled with the imported names; imports from other containers
@@ -281,13 +282,16 @@ def c3_files(repo):
     return files
 
 
-# C3 group a file belongs to, or "（未归类）" (and an error) if C3 does not show the file
+# C3 group a file belongs to. C3 lists only the files that carry a C4 step or are a container's entry point
+# (.claude/rules/architecture-docs.md), so the other files go to one extra group instead of failing the run
+OTHER = "其他文件（C3 未列出）"
+
+
 def component_of(key, rel, files):
     for component, entries in files[key].items():
         if rel in entries:
             return component
-    ERRORS.append(f"{key}: {rel} is not in C3; add it to the C3 files in workspace.dsl")
-    return "（未归类）"
+    return OTHER
 
 
 # Box listing the top-level keys of a YAML file (the strategy config), without parsing YAML

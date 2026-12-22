@@ -1,0 +1,97 @@
+@startuml I5-alerts
+' I5 Alerts - 告警与自动停用：哪些信号会通知 Quant Developer，费用到哪条线自动停用，通知怎么送到人，停用后还剩什么
+' 信号有三类：ECS task 停止事件（AD-36、AD-46）、日志里的成功记录（AD-46）、当月花费（AD-22）；都发到 SNS topic oxs-alerts。
+' 费用到 $3 时另发到 oxs-cost-stop，触发 Lambda 停用 schedule 和 Gateway（AD-47）。处理步骤在 README 第 5.5 节。
+' 布局：从左往右 = 信号来源 → 判断规则 → 两个 SNS topic → 邮件 / Lambda → 停用后的状态。
+
+!include common/style.iuml
+!include common/links.iuml
+left to right direction
+skinparam nodesep 60
+skinparam ranksep 110
+' 「还在收费」的四个方框统一宽度
+<style>
+.left {
+  MinimumWidth 170
+}
+</style>
+skinparam rectangle<<grp>> {
+  BackgroundColor #FFFFFF
+  BorderColor #888888
+}
+
+title
+<size:22><b>I5 告警与自动停用</b></size>
+<size:14><plain>目的：哪些情况会通知 Quant Developer，费用到哪条线自动停用，通知怎么送到人</plain></size>
+end title
+
+legend top left
+  <b>箭头怎么看</b>　没有标号的实线箭头 = 判断规则从哪里取数据；有圈字母的实线箭头 = 消息或调用的方向，从一组画出时表示组里每一项都这样发；圈字母是连线标号（本文件夹的图共用），含义见下表
+  费用的数字是测试阶段的（AD-22），正式上线前重新定；收到通知后怎么处理见 README 第 5.5 节
+  $COLOR_KEY
+  $LINK_HEAD
+  $LINK_N
+  $LINK_O
+endlegend
+
+rectangle "AWS（一个 prod 账号）" as AWS <<aws>> {
+  rectangle "AWS 账单\n所有资源的花费\n一天更新几次，有几个小时的延迟" as BILL <<aws>>
+  rectangle "<$Budgets{scale=0.3,color=#7AA116}> <b>$aws("AWS Budgets") $awst("budget") $res("oxs-monthly")</b>\n每月 1 号重新算，每条线每月只通知一次" as BUD <<grp>> {
+    rectangle "<b>预测</b>当月超过 <b>$1</b>\n通知" as T1 <<aws>>
+    rectangle "<b>实际</b>当月超过 <b>$2</b>\n通知" as T2 <<aws>>
+    rectangle "<b>实际</b>当月到 <b>$3</b>\n通知 + 自动停用" as T3 <<aws>>
+  }
+  rectangle "<$CloudWatchLogs{scale=0.4,color=#E7157B}>\n$aws("CloudWatch Logs")\n$res("/ecs/oxs-live")、$res("/ecs/oxs-data-update")\n里的成功日志" as LOGS <<aws>>
+  rectangle "<$CloudWatchAlarm{scale=0.3,color=#E7157B}> <b>$aws("CloudWatch") alarm</b>\n日志过滤器数成功日志\n邮件写先查什么（AD-48）" as ALARMS <<grp>> {
+    rectangle "<b>data_update 没跑完</b>（AD-46）\n24 小时内没有成功日志" as A1 <<aws>>
+    rectangle "<b>调仓没有运行审计</b>（AD-46）\n每天检查一次：有调仓的日子\n没有成功日志" as A2 <<aws>>
+  }
+  rectangle "<$ElasticContainerService{scale=0.4,color=#ED7100}>\n$awst("ECS control plane")\ntask 停止时发出事件\n（含退出码、停止原因）" as ECS <<aws>>
+  rectangle "<$EventBridgeRule{scale=0.3,color=#E7157B}> <b>$aws("EventBridge") rule</b>（默认 event bus）\n事件一到马上通知，每个 task 一条\n邮件由 input transformer 改写（AD-48）" as RULES <<grp>> {
+    rectangle "<b>task 失败</b>（AD-36）\n$job("oxs-live")、$job("oxs-data-update")\n退出码不是 0，或没启动起来\n\n<b>退出码</b>（$res("oxs.runtime.task")）\n|= 码 |= 含义 |\n| 0 | 成功，不通知 |\n| 1 | 没完成或被挡住（例如另一个 task 占着锁） |\n| 2 | 出错或文件没保存 |\n| 143 | 被 ECS 停止或超时 |" as R1 <<aws>>
+    rectangle "<b>Gateway 掉线</b>（AD-46）\n$job("ib-gateway") 的 task 停止" as R2 <<aws>>
+  }
+  rectangle "<$SimpleNotificationService{scale=0.4,color=#E7157B}>\n<b>$aws("SNS") $awst("topic") $res("oxs-cost-stop")</b>\n只有 $3 这一档发到这里\n订阅：$aws("Lambda") $res("oxs-cost-stop")" as STOPT <<aws>>
+  rectangle "<$SimpleNotificationService{scale=0.4,color=#E7157B}>\n<b>$aws("SNS") $awst("topic") $res("oxs-alerts")</b>\n所有通知都发到这里\n订阅：Quant Developer 的邮箱" as ALERTS <<aws>>
+
+
+
+
+
+  rectangle "<$Lambda{scale=0.4,color=#ED7100}>\n<b>$aws("Lambda") $res("oxs-cost-stop")</b>\n停用 $awst("schedule group") $res("oxs") 里的所有 schedule\n把 $job("ib-gateway") 的 $awst("desired count") 改成 0\n不删任何资源和数据" as LAMBDA <<app>>
+
+  rectangle "自动停用后" as STOPPED <<grp>> {
+    rectangle "<$EventBridge{scale=0.4,color=#E7157B}>\n$aws("EventBridge Scheduler")\n所有 schedule：DISABLED\n不再启动新的 task" as EB <<aws>>
+    rectangle "<$Fargate{scale=0.4,color=#ED7100}>\n$awst("ECS service") $job("ib-gateway")\n$awst("desired count") = 0\nGateway 停止，IBKR 上的挂单和持仓不变" as GW <<app>>
+    rectangle "还在收费（每月几美分到几美元）" as LEFT <<grp>> {
+      rectangle "<$SimpleStorageService{scale=0.4,color=#7AA116}>\n$aws("S3")\n存储" as L1 <<aws>><<left>>
+      rectangle "<$ElasticContainerRegistry{scale=0.4,color=#ED7100}>\n$aws("ECR")\nimage 存储" as L2 <<aws>><<left>>
+      rectangle "<$CloudWatchLogs{scale=0.4,color=#E7157B}>\n$aws("CloudWatch Logs")\n日志存储" as L3 <<aws>><<left>>
+      rectangle "<$SecretsManager{scale=0.4,color=#DD344C}>\n$aws("Secrets Manager")\n1 个 secret" as L4 <<aws>><<left>>
+    }
+  }
+}
+
+rectangle "Quant Developer 的邮箱\n邮件 App 推送到手机（AD-21、AD-37）" as MAIL <<net>>
+
+ECS --> R1
+ECS --> R2
+LOGS --> A1
+LOGS --> A2
+BILL --> BUD
+' 每组只画一条 Ⓝ：组里的每一项都发到 oxs-alerts
+RULES --> ALERTS : Ⓝ
+ALARMS --> ALERTS : Ⓝ
+BUD --> ALERTS : Ⓝ
+T3 --> STOPT : Ⓞ
+ALERTS --> MAIL : Ⓝ
+STOPT --> LAMBDA : Ⓞ
+LAMBDA --> GW : Ⓞ
+LAMBDA --> EB : Ⓞ
+' 只管排版：「还在收费」和被停用的两项放在同一列，排在它们下面；四个图标排成一列
+LAMBDA -[hidden]-> LEFT
+L1 -[hidden]left- L2
+L2 -[hidden]left- L3
+L3 -[hidden]left- L4
+
+@enduml

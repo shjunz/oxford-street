@@ -43,7 +43,7 @@ TERMS = {
         "oxs-s3-bucket-1213", "ib-gateway.oxs.local", "oxs.local", "sg-ib-gateway", "sg-oxs-task", "rt-public",
         "subnet-public-a", "subnet-public-b", "igw-oxs", "vpce-s3", "oxs-task-execution", "oxs-scheduler",
         "oxs/ibkr/credentials", "oxs-storage", "oxs-network", "oxs-identity", "oxs-compute", "oxs-schedule",
-        "oxs-ops", "oxs-alerts", "oxs-monthly",
+        "oxs-ops", "oxs-alerts", "oxs-monthly", "oxs-cost-stop",
     ],
 }
 

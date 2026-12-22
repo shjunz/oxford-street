@@ -18,6 +18,11 @@
 !include <awslib14/SecurityIdentityCompliance/SecretsManager>
 !include <awslib14/Storage/SimpleStorageService>
 !include <awslib14/ApplicationIntegration/SimpleNotificationService>
+!include <awslib14/CloudFinancialManagement/Budgets>
+!include <awslib14/Compute/Lambda>
+!include <awslib14/ManagementGovernance/CloudWatchLogs>
+!include <awslib14/ManagementGovernance/CloudWatchAlarm>
+!include <awslib14/ApplicationIntegration/EventBridgeRule>
 
 ' ---- 文字颜色（和 C4、D4 共用）----
 !include ../../C4_System_architecture/render/text-colors.iuml

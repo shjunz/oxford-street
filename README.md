@@ -33,9 +33,9 @@ C1–C3 的箭头起点是数据源，终点是处理这一步的代码所在的
 
 [docs/D4_Data_architecture/](docs/D4_Data_architecture/README.md) 的数据图用同一套编号、同一个含义，全表见 [registry.md](docs/D4_Data_architecture/registry.md) R4；生成图的脚本会检查两边是否一致，以及图上每个编号是否都在表格里。API 箭头：GET 从 API 指向读取方，POST 从发送方指向 API。
 
-### 基础设施（I1–I10）
+### 基础设施（I1–I4）
 
-[docs/I_Infra_architecture/](docs/I_Infra_architecture/README.md) 讲这些程序在 AWS 上怎么运行。先看 I1 总览，再看非功能需求、关键决策（已决定和待定的都列在一张表里）和故障模式表；其余的图按视角分组：结构（I2 网络拓扑与路由、I3 计算与调度）、行为（I4 一次运行的流量路径）、横切关注点（I5 网络安全、I6 身份与密钥、I7 存储）、运维（I8）、构建与发布（I9 环境与 stack、I10 发布流程）。
+[docs/I_Infra_architecture/](docs/I_Infra_architecture/README.md) 讲这些程序在 AWS 上怎么运行。先看资源表和总览图（C4 的 C2 Deployment），再看非功能需求、关键决策（已决定和待定的都列在一张表里）和故障模式表；然后看 4 张图：I1 网络、I2 计算与调度、I3 身份与密钥、I4 存储。运维、环境与 stack、发布流程还没部署，先写成 README 里的文字和待办，部署后再决定要不要画图。
 
 ### 测试（T1、T2）
 

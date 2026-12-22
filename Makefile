@@ -21,7 +21,7 @@ LAYOUT := $(if $(DOT),-graphvizdot $(DOT),-Playout=smetana)
 PY    := uv run --no-project python
 STRUCTURIZR_VERSION := 2025.11.09
 PLANTUML_VERSION    := 1.2025.10
-.PHONY: help install lock upgrade env clean clean-bronze diagram-tools diagrams diagrams-preview data-diagrams test-diagrams infra-diagrams
+.PHONY: help install lock upgrade env clean clean-bronze diagram-tools diagrams diagrams-preview data-diagrams test-diagrams infra-diagrams alert-preview
 
 help:  ## List available commands
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-13s %s\n", $$1, $$2}'
@@ -93,7 +93,10 @@ test-diagrams:  ## Count the tests and render the test diagrams in docs/T2_Test_
 	$(JAVA) -Djava.awt.headless=true -jar $(TOOLS)/plantuml.jar -tsvg -charset UTF-8 $(LAYOUT) \
 		$(TEST)/T1_coverage/*.puml $(TEST)/T2_traceability/*.puml
 
-infra-diagrams:  ## Render the PlantUML infra diagrams in docs/I_Infra_architecture/ (I1-I10) to SVG
+alert-preview:  ## Print every alert e-mail with a sample ECS event; EVENT=file.json for a saved one
+	$(PY) infra/alert_messages.py $(EVENT)
+
+infra-diagrams:  ## Render the PlantUML infra diagrams in docs/I_Infra_architecture/ (I1-I4) to SVG
 	$(PY) $(ARCH)/render/steps.py .
 	$(JAVA) -Djava.awt.headless=true -jar $(TOOLS)/plantuml.jar -tsvg -charset UTF-8 $(LAYOUT) \
 		$(wildcard $(INFRA)/I*.puml)

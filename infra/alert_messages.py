@@ -1,0 +1,202 @@
+"""
+alert_messages.py - The text of every alert e-mail, and a preview of it with a sample or saved event.
+"""
+
+# All alert texts live here, so they can be read and changed in one place (AD-48):
+#     make alert-preview                       # the e-mails with the sample event below
+#     make alert-preview EVENT=event.json      # the e-mails with a saved ECS event
+#     npx aws-cdk deploy oxs-ops               # put the changed texts live (from infra/)
+# The oxs-ops stack (PR 5) makes one EventBridge rule per task in TASKS, whose SNS target gets
+# events.RuleTargetInput.from_multiline_text(task_stopped(task, events.EventField.from_path)),
+# and gives each CloudWatch alarm its text from ALARM_DESCRIPTIONS.
+
+# %%
+# Imports
+import json
+import re
+import sys
+from pathlib import Path
+
+# %%
+# Texts
+
+# Region of every resource (AD-41)
+REGION = "eu-west-2"
+
+# JSON paths of the ECS task state change event
+TASK_ARN = "$.detail.taskArn"
+EXIT_CODE = "$.detail.containers[0].exitCode"
+STOP_CODE = "$.detail.stopCode"
+STOPPED_REASON = "$.detail.stoppedReason"
+TIME = "$.time"
+
+# Exit codes of oxs-live and oxs-data-update (oxs.runtime.task)
+OXS_EXIT_CODES = "退出码：0 = 成功，1 = 没完成或被挡住（例如另一个 task 占着锁），2 = 出错或文件没保存，143 = 被 ECS 停止或超时"
+
+# Tasks with an alert when they stop: task name -> (what it runs, lines on what to check first)
+TASKS = {
+    "oxs-live": ("实盘交易（rebalance、performance）", [
+        OXS_EXIT_CODES,
+        "调仓时间点后 10 分钟内可以手动重跑，过了就跳过这一轮（AD-24）",
+    ]),
+    "oxs-data-update": ("数据ETL（休市后增量更新）", [
+        OXS_EXIT_CODES,
+        "第二天会整体重跑；调仓前 oxs-live 自己合并当天下载的数据（NFR-3）",
+    ]),
+    "ib-gateway": ("IB Gateway（连接 IBKR）", [
+        "ECS service 会自动启动新的 task；几分钟后还没恢复，看日志，常见原因是 2FA 没批准",
+        "刚收到 $3 自动停用的邮件时，这次停止是预期的",
+    ]),
+}
+
+# CloudWatch alarms: alarm name -> description, which the alarm e-mail shows
+ALARM_DESCRIPTIONS = {
+    "oxs-data-update-missing": (
+        "data_update 24 小时内没有成功日志。"
+        "先看 aws logs tail /ecs/oxs-data-update --since 24h；没有日志说明 task 没启动，查 schedule group oxs。"
+        "处理见 docs/I_Infra_architecture/README.md 第 4 节「data_update 失败」。"),
+    "oxs-rebalance-audit-missing": (
+        "今天有调仓，但没有 oxs-live 的成功日志。"
+        "先看 aws logs tail /ecs/oxs-live --since 24h；没有日志说明 schedule 没触发或已停用，查 schedule group oxs。"
+        "处理见 docs/I_Infra_architecture/README.md 第 4 节「EventBridge 没有触发」。"),
+}
+
+# Console page of a task's log group, newest log stream first
+def log_group_url(task):
+    """
+    CloudWatch console link to the log group /ecs/<task>.
+
+    Parameters
+    ----------
+    task : str
+        Task name.
+
+    Returns
+    -------
+    url : str
+        Console URL; the console wants each / of the name written as $252F.
+    """
+
+    return (f"https://{REGION}.console.aws.amazon.com/cloudwatch/home?region={REGION}"
+            f"#logsV2:log-groups/log-group/$252Fecs$252F{task}")
+
+# E-mail of a stopped task
+def task_stopped(task, field):
+    """
+    E-mail text when a task stops, one line per item; the first line is the summary.
+
+    Parameters
+    ----------
+    task : str
+        Task name, a key of TASKS.
+    field : callable
+        Takes a JSON path of the ECS event and returns the text that stands for its value:
+        events.EventField.from_path in the stack, the value in a saved event in the preview.
+
+    Returns
+    -------
+    text : str
+        The e-mail text.
+
+    Examples
+    --------
+    >>> print(task_stopped("oxs-live", lambda path: "?").splitlines()[0])
+    [oxs] oxs-live 停止，退出码 ?：实盘交易（rebalance、performance）
+    """
+
+    what, hints = TASKS[task]
+    lines = [
+        f"[oxs] {task} 停止，退出码 {field(EXIT_CODE)}：{what}",
+        f"停止原因：{field(STOPPED_REASON)}（{field(STOP_CODE)}）",
+        f"时间（UTC）：{field(TIME)}",
+        *hints,
+        f"看日志：aws logs tail /ecs/{task} --since 1h",
+        f"控制台：{log_group_url(task)}",
+        f"task：{field(TASK_ARN)}",
+    ]
+
+    return "\n".join(lines)
+
+# %%
+# Preview
+
+# ECS task state change event of a failed oxs-live run, with only the fields the texts use
+SAMPLE_EVENT = {
+    "source": "aws.ecs",
+    "detail-type": "ECS Task State Change",
+    "time": "2026-12-22T15:05:12Z",
+    "region": REGION,
+    "detail": {
+        "taskArn": "arn:aws:ecs:eu-west-2:123456789012:task/oxs/0123456789abcdef0123456789abcdef",
+        "group": "family:oxs-live",
+        "lastStatus": "STOPPED",
+        "stopCode": "EssentialContainerExited",
+        "stoppedReason": "Essential container in task exited",
+        "containers": [{"name": "oxs-live", "exitCode": 2}],
+    },
+}
+
+# Value at a JSON path such as $.detail.containers[0].exitCode
+def lookup(event, path):
+    """
+    Value at a JSON path of the event, as EventBridge reads it.
+
+    Parameters
+    ----------
+    event : dict
+        Event.
+    path : str
+        JSON path: $ followed by .key and [index] parts.
+
+    Returns
+    -------
+    value : object
+        The value, or None if the path is not in the event.
+
+    Examples
+    --------
+    >>> lookup(SAMPLE_EVENT, EXIT_CODE)
+    2
+    >>> lookup(SAMPLE_EVENT, "$.detail.containers[1].exitCode") is None
+    True
+    """
+
+    value = event
+    for key, index in re.findall(r"\.([^.\[]+)|\[(\d+)\]", path[1:]):
+        try:
+            value = value[key] if key else value[int(index)]
+        except (KeyError, IndexError, TypeError):
+            return None
+
+    return value
+
+# Text of every alert e-mail with one event
+def preview(event):
+    """
+    Every alert e-mail as the given event would fill it.
+
+    Parameters
+    ----------
+    event : dict
+        ECS task state change event; the same event fills every task's text.
+
+    Returns
+    -------
+    text : str
+        The e-mails, one block each, then the alarm descriptions; a path missing from the
+        event shows as (事件里没有).
+    """
+
+    def field(path):
+        value = lookup(event, path)
+        return "(事件里没有)" if value is None else str(value)
+
+    blocks = [f"===== EventBridge rule: {task} 停止 =====\n{task_stopped(task, field)}" for task in TASKS]
+    blocks += [f"===== CloudWatch alarm: {name} =====\n{text}" for name, text in ALARM_DESCRIPTIONS.items()]
+
+    return "\n\n".join(blocks)
+
+# %%
+# Command line
+if __name__ == "__main__":
+    print(preview(json.loads(Path(sys.argv[1]).read_text()) if len(sys.argv) > 1 else SAMPLE_EVENT))

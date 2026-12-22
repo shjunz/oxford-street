@@ -46,7 +46,7 @@ def test_bucket_is_private_versioned_and_kept(bucket):
 
 def test_retention_rules(bucket):
     """
-    The rules of D3.2: only old gold and feature versions are ever deleted,
+    The rules of D3.1: only old gold and feature versions are ever deleted,
     and no file changes its storage class.
     """
 

@@ -23,8 +23,7 @@ C4 图（`docs/C4_System_architecture/`）讲**程序**怎么分；这里的图�
 | D2.1 | 逻辑数据模型：业务实体 | ERD | 每个业务实体的主键、字段、基数，怎么按时点取数？ | D1 REF、MKT、STR、EXE | [svg](D2_logical/D2-1-logical-model-business.svg) · [源](D2_logical/D2-1-logical-model-business.puml) |
 | D2.2 | 逻辑数据模型：数据目录与运行元数据 | ERD | 每份数据从哪来、哪次任务写的？ | D1 CAT | [svg](D2_logical/D2-2-logical-model-metadata.svg) · [源](D2_logical/D2-2-logical-model-metadata.puml) |
 | — | 数据字典 | 字段契约 | 每个实体的字段、类型、必填、时间语义 | D2.1、D2.2 | [data-dictionary.csv](D2_logical/data-dictionary.csv) |
-| D3.1 | 目标存储布局 | 存储 | 每个实体存在哪个文件？ | D2.1、D2.2、D4.2 | [svg](D3_physical/D3-1-storage-layout.svg) · [源](D3_physical/D3-1-storage-layout.puml) |
-| D3.2 | 保留规则 | 生命周期 | 每个实体放多久、什么时候删？ | D3.1 | [svg](D3_physical/D3-2-retention.svg) · [源](D3_physical/D3-2-retention.puml) |
+| D3.1 | 目标存储布局和保留规则 | 存储、生命周期 | 每个实体存在哪个文件，放多久、什么时候删？ | D2.1、D2.2、D4.2 | [svg](D3_physical/D3-1-storage-layout.svg) · [源](D3_physical/D3-1-storage-layout.puml) |
 | — | JSON Schema | 物理 schema | 每类元数据 JSON 的结构（机器可校验） | D2.2 | [schemas/](D3_physical/schemas/) |
 | D4.1 | 任务 DAG | 流水线 DAG | 有哪些任务，多久触发一次，按什么顺序跑哪些步骤？ | [C2-deployment-ibkr](../C4_System_architecture/C2-deployment-ibkr.svg) | [svg](D4_lineage/D4-1-pipeline-dag.svg) · [源](D4_lineage/D4-1-pipeline-dag.puml) |
 | D4.2 | 数据集血缘 | 血缘 | 每个数据集由谁经过什么转换得到？ | D4.1；实现 D2.1、D2.2 的实体 | [svg](D4_lineage/D4-2-dataset-lineage.svg) · [源](D4_lineage/D4-2-dataset-lineage.puml) |
@@ -95,7 +94,7 @@ C4 图（`docs/C4_System_architecture/`）讲**程序**怎么分；这里的图�
 
 - 写完立刻上传：⑧ 写上一交易日的净值、⑯.3 写状态、㉓ 写 pending_new、⑰ 写下单前的持仓、㉕.3 写状态、㉕.4 写净值和收盘后的持仓之后，马上把这一个文件 PUT 到 S3，不等任务结束（㉙）。㉓ 发单直接失败 = IBKR 没收到，从账本删掉这条。发单后 container 死掉也不会丢记录；当天重跑还有 ㉒ 查 IBKR orderRef 兜底。
 - 加锁：任务开始时用条件写（`If-None-Match: *`）建 `_meta/lock`，已存在就退出；任务结束删除。锁里写 `started_at` 和 `expires`，过期的锁视为崩溃留下的，用 `If-Match` 覆盖；任务在锁过期之前自己停下。同一策略同一时间只有一个任务在跑，整文件上传不会互相覆盖。
-- 账本被误删或误改：靠 S3 versioning 恢复，`records/` 永不过期（D3.2）。
+- 账本被误删或误改：靠 S3 versioning 恢复，`records/` 永不过期（D3.1）。
 
 **container 怎么读数据**：调仓前 ⑨-⑪ 增量补本策略缺的数据，⑫ 直接读公有 `gold/`；策略文件夹里没有数据副本。
 
@@ -107,7 +106,7 @@ C4 图（`docs/C4_System_architecture/`）讲**程序**怎么分；这里的图�
 **可复现**：每次调仓在 rebalance.json 里记两样东西。
 
 - `data_as_of`：读 gold 的截止时刻（= ⑪ 写完、⑫ 开始读的时刻，这样 ⑪ 刚补的数据也能读到）。⑫ 只取 `known_from ≤ data_as_of` 且 `known_to` 为空或 `> data_as_of` 的行，以后 gold 再更新、修正，用同一个 `data_as_of` 读出来的行也和当时一样。这一层不过期。
-- `gold_inputs`：读过的每个 gold 对象（日线、证券主表）的 key、S3 `version_id`。30 天内可以按 `version_id` 读回当时的文件逐字节核对；30 天后旧版本被删（D3.2），只剩 `data_as_of` 这一层。证券主表直接覆盖、不带 `known_from`，`data_as_of` 管不到它，所以 30 天后不能再还原当时的合约乘数、最小变动价位。
+- `gold_inputs`：读过的每个 gold 对象（日线、证券主表）的 key、S3 `version_id`。30 天内可以按 `version_id` 读回当时的文件逐字节核对；30 天后旧版本被删（D3.1），只剩 `data_as_of` 这一层。证券主表直接覆盖、不带 `known_from`，`data_as_of` 管不到它，所以 30 天后不能再还原当时的合约乘数、最小变动价位。
 - 前提：⑪.4 只加新版本、不改旧行的值（只补 `known_to`）；`known_from` 取 bronze 的下载时间，重建时每次下载都按先后合并，所以从 bronze 重建 gold 后结果也不变（例外：同一天用同样的过滤条件下载两次，bronze 只留后一次，前一次的版本重建不出来）。代码版本记在同一次运行的 AuditLog（`git_sha`），用 AuditLog 的 `run_record`（rebalance.json 的 key）对上。
 
 **公有 gold 怎么加锁**：data_update 和每个策略的 rebalance（都是 ⑪.2、⑪.4）都会写公有 gold，可能同时改同一个年分区。
@@ -116,7 +115,7 @@ C4 图（`docs/C4_System_architecture/`）讲**程序**怎么分；这里的图�
 - 锁里写持有者、`started_at` 和 `expires`，过期的锁视为崩溃留下的，用 `If-Match` 覆盖。
 - 拿到锁后再读、合并、写回年分区，写完删除锁。同一时刻只有一个任务在写，不会丢更新。data_update 要合并的 bronze 文件（这次下载的，加上 gold 的 CleanRecord sources 里还没有的）也在拿到锁之后才确定，等锁期间别的任务新下载、上次中断没写进 gold 的文件都不会漏；第一次运行 gold 为空，所有 bronze 都合并。
 
-**gold 年分区怎么写**：在内存里生成新的 `year=YYYY/daily_bar.parquet`，直接上传覆盖同一个 key，不落盘（没有配置 S3 时写本地文件）。S3 单个对象的 PUT 是原子的，读的人要么读到旧文件、要么读到新文件；旧版本靠 S3 versioning 留着（D3.2）。
+**gold 年分区怎么写**：在内存里生成新的 `year=YYYY/daily_bar.parquet`，直接上传覆盖同一个 key，不落盘（没有配置 S3 时写本地文件）。S3 单个对象的 PUT 是原子的，读的人要么读到旧文件、要么读到新文件；旧版本靠 S3 versioning 留着（D3.1）。
 
 **storage class**：全部用 Standard，不转低频存储。文件都很小，S3 默认不转存小于 128 KB 的对象，转了也省不了多少钱。
 

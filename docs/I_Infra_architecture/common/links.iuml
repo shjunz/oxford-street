@@ -17,5 +17,5 @@
 !$LINK_K = "| Ⓚ | " + $awst("ECS service") + " discovery 把 " + $res("ib-gateway.oxs.local") + " 改成 Gateway 新的 " + $awst("private IP") + " | " + $awst("ECS control plane") + " → " + $awst("private DNS namespace") + " " + $res("oxs.local") + " | " + $awst("control plane") + " | AWS API |"
 !$LINK_L = "| Ⓛ | internet 主动连进来，被 " + $awst("security group") + " 挡住 | 任何 internet 地址 → " + $awst("ECS task") + "、" + $job("ib-gateway") + " | — | 任何 |"
 !$LINK_M = "| Ⓜ | 读写 " + $aws("S3") + " bucket（回测只读公有 gold；同步 records/） | Quant Developer 本机 → " + $aws("S3") + " | internet | HTTPS |"
-!$LINK_N = "| Ⓝ | 推送 image " + $res("oxs") + "（linux/arm64）、" + $res("ib-gateway") + "（linux/amd64） | Quant Developer 本机（AD-30）→ " + $aws("ECR") + " | internet | HTTPS |"
-!$LINK_O = "| Ⓞ | cdk deploy：上传模板，建、改 " + $awst("stack") + " 里的资源 | 部署机器（Quant Developer 本机）→ " + $aws("CloudFormation") + " | internet | HTTPS |"
+!$LINK_N = "| Ⓝ | 发通知：预算到线、alarm 或 ECS 事件规则触发时发消息，再发邮件给 Quant Developer | " + $aws("AWS Budgets") + "、" + $aws("CloudWatch") + " alarm、" + $aws("EventBridge") + " rule → " + $aws("SNS") + " " + $awst("topic") + " " + $res("oxs-alerts") + " → 邮箱 | AWS 内部；邮件经 internet | AWS API；邮件 |"
+!$LINK_O = "| Ⓞ | 自动停用：停用所有 schedule，把 " + $job("ib-gateway") + " 的 " + $awst("desired count") + " 改成 0 | " + $aws("SNS") + " " + $awst("topic") + " " + $res("oxs-cost-stop") + " → " + $aws("Lambda") + " " + $res("oxs-cost-stop") + " → " + $aws("EventBridge Scheduler") + "、" + $awst("ECS control plane") + " | " + $awst("control plane") + " | AWS API |"
