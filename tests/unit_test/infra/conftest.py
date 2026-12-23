@@ -1,0 +1,88 @@
+"""
+conftest.py - Shared fixtures of the infra tests: an environment, sample strategies and the synthesized templates.
+"""
+
+# %%
+# Imports
+import shutil
+from types import SimpleNamespace
+
+import pytest
+
+# %%
+# Fixtures
+
+# Settings of a test environment, with overrides
+@pytest.fixture
+def make_env():
+    """
+    Build an Environment like cdk.json's prod, with some fields replaced.
+    """
+
+    from deploy_config import Environment
+
+    def make(**overrides):
+        values = dict(name="prod", account="123456789012", region="eu-west-2", bucket_name="oxs-test-bucket",
+                      stack_prefix="oxs", secret_name="oxs/ibkr/credentials", schedules_enabled=True,
+                      trading_mode="paper", client_id_base={"DEMO": 10, "OTHER": 20}, data_update={"ibkr": "DEMO"},
+                      ib_gateway_version="10.50.1l", ib_gateway_digest="", ib_gateway_count=1,
+                      alert_email="ops@example.com")
+        return Environment(**{**values, **overrides})
+
+    return make
+
+# Strategy objects as oxs.live.loader returns them, with only what the stacks read
+@pytest.fixture
+def strategies():
+    """
+    demo: enabled, two rebalance times; other: not enabled, one time.
+    """
+
+    def strategy(name, account, enabled, times):
+        return SimpleNamespace(name=name, paper={"account": account, "enabled": enabled},
+                               config={"rebalance": {"days": "D", "times": times}},
+                               calendar="CMES", timezone="America/Chicago")
+
+    return [strategy("demo", "DEMO", True, ["09:00", "14:45"]), strategy("other", "OTHER", False, ["14:45"])]
+
+# All stacks of one environment, synthesized
+@pytest.fixture
+def synth(strategies):
+    """
+    Build every stack of an environment and return their templates as dicts;
+    skipped without aws-cdk-lib or Node.js.
+    """
+
+    cdk = pytest.importorskip("aws_cdk")
+    if shutil.which("node") is None:
+        pytest.skip("CDK needs Node.js")
+    from aws_cdk.assertions import Template
+
+    from compute_stack import ComputeStack
+    from identity_stack import IdentityStack
+    from network_stack import NetworkStack
+    from ops_stack import OpsStack
+
+    def run(env, strategies=strategies, rebalance_scheduled=True):
+        app = cdk.App()
+        aws = cdk.Environment(account=env.account, region=env.region)
+        network = NetworkStack(app, "network", env, env=aws)
+        identity = IdentityStack(app, "identity", env, env=aws)
+        compute = ComputeStack(app, "compute", env, network, identity, strategies, "abc123", env=aws)
+        ops = OpsStack(app, "ops", env, rebalance_scheduled=rebalance_scheduled, env=aws)
+        return {name: Template.from_stack(stack).to_json()
+                for name, stack in [("network", network), ("identity", identity), ("compute", compute), ("ops", ops)]}
+
+    return run
+
+# Resources of one type in a template
+@pytest.fixture
+def resources():
+    """
+    Function giving the resources of one CloudFormation type, by logical id.
+    """
+
+    def pick(template, kind):
+        return {k: r for k, r in template["Resources"].items() if r["Type"] == kind}
+
+    return pick

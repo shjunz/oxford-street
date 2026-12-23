@@ -134,7 +134,7 @@ class Runner:
         self.broker = FakeBroker(datetime(2026, 12, 14, hour, minute, tzinfo=CT), previous, **(broker or {}))
         self.folder = strategy.folder
         self.monkeypatch.setattr(runner, "load_strategy", lambda name: strategy)
-        self.monkeypatch.setattr(runner, "make_broker", lambda s: self.broker)
+        self.monkeypatch.setattr(runner, "make_broker", lambda s, command="rebalance": self.broker)
         self.monkeypatch.setattr(runner, "_instruments", lambda: (INSTRUMENTS, []))
 
         self.code = runner.rebalance("demo", **kwargs)

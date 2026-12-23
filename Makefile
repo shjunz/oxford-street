@@ -21,7 +21,17 @@ LAYOUT := $(if $(DOT),-graphvizdot $(DOT),-Playout=smetana)
 PY    := uv run --no-project python
 STRUCTURIZR_VERSION := 2025.11.09
 PLANTUML_VERSION    := 1.2025.10
-.PHONY: help install lock upgrade env clean clean-bronze diagram-tools diagrams diagrams-preview data-diagrams test-diagrams infra-diagrams alert-preview
+
+# Images (AD-30, AD-31, AD-43): built and pushed from the Quant Developer's machine to the prod ECR
+AWS_ACCOUNT ?= 444533562476
+AWS_REGION  ?= eu-west-2
+ECR         := $(AWS_ACCOUNT).dkr.ecr.$(AWS_REGION).amazonaws.com
+ECR_LOGIN   := aws ecr get-login-password --region $(AWS_REGION) | docker login --username AWS --password-stdin $(ECR)
+GIT_SHA     := $(shell git rev-parse HEAD)
+OXS_IMAGE   := oxs
+IB_GATEWAY_SOURCE  := ghcr.io/gnzsnz/ib-gateway
+IB_GATEWAY_VERSION ?= $(shell $(PY) -c "import json; print(json.load(open('infra/cdk.json'))['context']['environments']['prod']['ib_gateway_version'])")
+.PHONY: help install lock upgrade env clean clean-bronze diagram-tools diagrams diagrams-preview data-diagrams test-diagrams infra-diagrams alert-preview image push-image ib-gateway-image
 
 help:  ## List available commands
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-13s %s\n", $$1, $$2}'
@@ -92,6 +102,24 @@ test-diagrams:  ## Count the tests and render the test diagrams in docs/T2_Test_
 	uv run --no-sync python $(TEST)/render/test-diagrams.py .
 	$(JAVA) -Djava.awt.headless=true -jar $(TOOLS)/plantuml.jar -tsvg -charset UTF-8 $(LAYOUT) \
 		$(TEST)/T1_coverage/*.puml $(TEST)/T2_traceability/*.puml
+
+image:  ## Build the oxs image (linux/arm64), tagged with the current commit; needs a clean working tree
+	@git diff --quiet HEAD -- || (echo "commit first: the image tag and OXS_GIT_SHA are the git sha (AD-31)"; exit 1)
+	docker buildx build --platform linux/arm64 --build-arg OXS_GIT_SHA=$(GIT_SHA) -t $(OXS_IMAGE):$(GIT_SHA) --load .
+
+push-image: image  ## Push the oxs image to ECR (prod account, eu-west-2)
+	$(ECR_LOGIN)
+	docker tag $(OXS_IMAGE):$(GIT_SHA) $(ECR)/$(OXS_IMAGE):$(GIT_SHA)
+	docker push $(ECR)/$(OXS_IMAGE):$(GIT_SHA)
+
+ib-gateway-image:  ## Copy gnzsnz/ib-gateway:$(IB_GATEWAY_VERSION) (linux/amd64) to ECR and print its digest for cdk.json
+	$(ECR_LOGIN)
+	docker pull --platform linux/amd64 $(IB_GATEWAY_SOURCE):$(IB_GATEWAY_VERSION)
+	docker tag $(IB_GATEWAY_SOURCE):$(IB_GATEWAY_VERSION) $(ECR)/ib-gateway:$(IB_GATEWAY_VERSION)
+	docker push $(ECR)/ib-gateway:$(IB_GATEWAY_VERSION)
+	@echo "put this in infra/cdk.json ib_gateway_digest:"
+	@aws ecr describe-images --region $(AWS_REGION) --repository-name ib-gateway \
+		--image-ids imageTag=$(IB_GATEWAY_VERSION) --query 'imageDetails[0].imageDigest' --output text
 
 alert-preview:  ## Print every alert e-mail with a sample ECS event; EVENT=file.json for a saved one
 	$(PY) infra/alert_messages.py $(EVENT)

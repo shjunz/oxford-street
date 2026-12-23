@@ -42,6 +42,9 @@ ERROR_CODE = 2
 INTERRUPTED_CODE = 130
 STOPPED_CODE = 143
 
+# Start of the last log line of an S3 task: "task finished: {command} exit_code={code}"
+TASK_FINISHED = "task finished:"
+
 # Files of a strategy folder that stay on the local disk
 SKIPPED_FOLDERS = ("data", "_meta", "__pycache__")
 SKIPPED_SUFFIXES = (".part", ".tmp", ".pyc", ".bak")
@@ -332,6 +335,9 @@ def run_task(run, command, strategy=None, provider=None):
                 except storage.StorageError as exc:
                     print(f"{strategy}: lock not removed, it expires by itself: {exc}", file=sys.stderr)
                     code = ERROR_CODE
+
+    # Last log line; the CloudWatch metric filters of the oxs-ops alarms count "exit_code=0" (AD-46)
+    print(f"{TASK_FINISHED} {command} exit_code={code}")
 
     return code
 

@@ -1,18 +1,37 @@
 """
-app.py - AWS CDK app of Oxford Street. Run through the CDK CLI from infra/.
+app.py - AWS CDK app of Oxford Street. Run through the CDK CLI from infra/ with -c env=prod or -c env=dev.
 """
+
+# Stacks (AD-25, docs/I_Infra_architecture/README.md 5.7):
+#     oxs-storage    S3 bucket                                       (already deployed)
+#     oxs-network    VPC, subnets, S3 gateway endpoint, security groups, oxs.local
+#     oxs-identity   roles, the IBKR secret, the SSM connection settings
+#     oxs-compute    ECS cluster, ECR, task definitions, ib-gateway, EventBridge schedules
+#     oxs-ops        alerts, budget, Lambda oxs-cost-stop             (depends on no stack)
 
 # %%
 # Imports
 import aws_cdk as cdk
 
+from compute_stack import ComputeStack
+from deploy_config import deployed_strategies, environment, image_tag
+from identity_stack import IdentityStack
+from network_stack import NetworkStack
+from ops_stack import OpsStack
 from storage_stack import StorageStack
 
 # %%
 # App
-app = cdk.App()                                           # 整个 CDK 程序的根
-StorageStack(
-    app, "oxs-storage",                                   # 挂在 app 下，stack 名为 oxs-storage
-    bucket_name=app.node.try_get_context("bucket_name"),  # 命令行 -c bucket_name=桶名，没传就是 None
-    termination_protection=True)                          # 防止误删 stack
-app.synth()                                               # 生成 CloudFormation 模板
+app = cdk.App()                                                # 整个 CDK 程序的根
+env = environment(app.node)                                    # -c env=prod 选出 cdk.json 里的一组设置
+aws = cdk.Environment(account=env.account, region=env.region)  # 部署到哪个账号、哪个 Region（AD-41）
+strategies = deployed_strategies()                             # strategy/*/config.yaml，跳过空模板
+
+StorageStack(app, env.stack("storage"), bucket_name=env.bucket_name, env=aws,
+             termination_protection=True)                      # 防止误删 stack
+network = NetworkStack(app, env.stack("network"), env, env=aws)
+identity = IdentityStack(app, env.stack("identity"), env, env=aws)
+ComputeStack(app, env.stack("compute"), env, network, identity, strategies, image_tag(app.node), env=aws)
+OpsStack(app, env.stack("ops"), env, env=aws,
+         rebalance_scheduled=env.schedules_enabled and any(s.paper["enabled"] for s in strategies))
+app.synth()                                                    # 生成 CloudFormation 模板

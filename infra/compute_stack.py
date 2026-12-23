@@ -1,0 +1,278 @@
+"""
+compute_stack.py - The ECS cluster, ECR repositories, task definitions, the ib-gateway service and the EventBridge schedules.
+"""
+
+# The design is I2 (docs/I_Infra_architecture/I2-compute-scheduling.svg). The schedules are in
+# this stack so that every deploy points them at the new task definition revisions (AD-32):
+# a schedule in another stack would hold the revision ARN as a CloudFormation export, which
+# cannot change while it is imported (AD-25).
+#
+# First deploy: the ECR repositories are created here, so deploy once with
+# -c ib_gateway_count=0, push both images (make push-image, make ib-gateway-image), then deploy
+# again; with a desired count of 1 and no image the service never becomes stable.
+
+# %%
+# Imports
+import aws_cdk as cdk
+from aws_cdk import aws_ec2 as ec2
+from aws_cdk import aws_ecr as ecr
+from aws_cdk import aws_ecs as ecs
+from aws_cdk import aws_iam as iam
+from aws_cdk import aws_logs as logs
+from aws_cdk import aws_scheduler as scheduler
+from aws_cdk import aws_servicediscovery as sd
+from aws_cdk import aws_ssm as ssm
+
+from deploy_config import (CLUSTER, CONNECTION_KEYS, DATA_TASK, GATEWAY, GATEWAY_PORTS, GATEWAY_REPOSITORY,
+                           LIVE_TASK, OXS_REPOSITORY, SCHEDULE_GROUP, env_name, log_group, rebalance_schedules,
+                           ssm_name)
+
+# %%
+# Constants
+
+# Sizes: (vCPU units, MiB); oxs-live AD-49, oxs-data-update R5, ib-gateway AD-33
+LIVE_SIZE = (512, 2048)
+DATA_SIZE = (1024, 4096)
+GATEWAY_SIZE = (512, 2048)
+
+# Seconds between SIGTERM and SIGKILL, the Fargate maximum: time to upload and drop the lock (㉙)
+STOP_TIMEOUT = cdk.Duration.seconds(120)
+
+# Daily IBC restart inside the container, in GATEWAY_TIME_ZONE (AD-45)
+GATEWAY_RESTART = "04:05 PM"
+GATEWAY_TIME_ZONE = "America/Chicago"
+
+# Java heap of IB Gateway in MB: the gnzsnz default 768 is small for a 2 GB task
+GATEWAY_HEAP_MB = "1024"
+
+# Scheduler: RunTask through the AWS SDK target, with the RunTask request as input
+RUN_TASK_TARGET = "arn:aws:scheduler:::aws-sdk:ecs:runTask"
+
+# A start that keeps failing is given up after 10 minutes, the rebalance window (AD-28, AD-24)
+RETRY_MAX_AGE = 600
+RETRY_ATTEMPTS = 10
+
+# performance and data_update: every weekday after the CME close, Chicago time (R5)
+PERFORMANCE_CRON = "cron(15 16 ? * MON-FRI *)"
+DATA_UPDATE_CRON = "cron(45 16 ? * MON-FRI *)"
+CLOSE_TIMEZONE = "America/Chicago"
+
+# Data update command per provider
+DATA_UPDATE_MODULES = {"ibkr": "oxs.etl.provider.ibkr.pipeline"}
+
+# %%
+# Stack
+class ComputeStack(cdk.Stack):
+    """
+    Everything that runs, and when it starts.
+
+    Parameters
+    ----------
+    scope : Construct
+        CDK app.
+    construct_id : str
+        Stack name.
+    env_config : Environment
+        Settings of the environment.
+    network : NetworkStack
+        VPC, security groups and namespace.
+    identity : IdentityStack
+        Roles and the IBKR secret.
+    strategies : list of Strategy
+        Strategies to schedule (deploy_config.deployed_strategies).
+    image_tag : str
+        Git sha of the oxs image.
+    **kwargs
+        cdk.Stack options.
+
+    Raises
+    ------
+    ValueError
+        If a strategy's or a data update's account has no client_id_base.
+        If a data update's provider has no command.
+    """
+
+    def __init__(self, scope, construct_id, env_config, network, identity, strategies, image_tag, **kwargs):
+        super().__init__(scope, construct_id, **kwargs)
+
+        # Every account used must have its connection settings in SSM
+        accounts = {s.name: s.paper["account"].upper() for s in strategies}
+        data_accounts = {p: a.upper() for p, a in env_config.data_update.items()}
+        known = {a.upper() for a in env_config.client_id_base}
+        missing = sorted((set(accounts.values()) | set(data_accounts.values())) - known)
+        if missing:
+            raise ValueError(f"cdk.json client_id_base has no entry for {missing}")
+        unknown = sorted(set(data_accounts) - set(DATA_UPDATE_MODULES))
+        if unknown:
+            raise ValueError(f"no data update command for providers {unknown}")
+
+        self.cluster = ecs.Cluster(self, "Cluster", cluster_name=CLUSTER, vpc=network.vpc)
+
+        # Roles of oxs-identity, imported read-only: their permissions are complete there (pull,
+        # logs, /oxs/ibkr/*, the secret), and grants from here would make the stacks depend on each other
+        def role(name, r):
+            return iam.Role.from_role_arn(self, name, r.role_arn, mutable=False)
+        execution_role = role("ExecutionRole", identity.execution_role)
+        task_role = role("TaskRole", identity.task_role)
+        gateway_role = role("GatewayRole", identity.gateway_role)
+
+        # Images: tags are git shas or IB Gateway versions, never moved (AD-31)
+        oxs_repo = ecr.Repository(
+            self, "OxsRepository", repository_name=OXS_REPOSITORY, removal_policy=cdk.RemovalPolicy.RETAIN,
+            image_tag_mutability=ecr.TagMutability.IMMUTABLE,
+            lifecycle_rules=[ecr.LifecycleRule(description="keep the last 30 images", max_image_count=30)])
+        gateway_repo = ecr.Repository(
+            self, "GatewayRepository", repository_name=GATEWAY_REPOSITORY, removal_policy=cdk.RemovalPolicy.RETAIN,
+            image_tag_mutability=ecr.TagMutability.IMMUTABLE)
+        oxs_image = ecs.ContainerImage.from_ecr_repository(oxs_repo, tag=image_tag)
+
+        # Connection settings of the accounts, injected from SSM before the container starts (AD-9)
+        params = {}
+
+        def connection(names):
+            secrets = {}
+            for account in sorted(set(names)):
+                for key in CONNECTION_KEYS:
+                    if (account, key) not in params:
+                        params[account, key] = ssm.StringParameter.from_string_parameter_name(
+                            self, f"{account}{key}", ssm_name(account, key))
+                    secrets[env_name(account, key)] = ecs.Secret.from_ssm_parameter(params[account, key])
+            return secrets
+
+        # One oxs task definition (oxs-live, oxs-data-update), ARM64 (AD-2)
+        def oxs_task(name, size, names):
+            task = ecs.FargateTaskDefinition(
+                self, f"{name}Task", family=name, cpu=size[0], memory_limit_mib=size[1],
+                runtime_platform=ecs.RuntimePlatform(cpu_architecture=ecs.CpuArchitecture.ARM64,
+                                                     operating_system_family=ecs.OperatingSystemFamily.LINUX),
+                execution_role=execution_role, task_role=task_role)
+            task.add_container(
+                name, container_name=name, image=oxs_image, essential=True, stop_timeout=STOP_TIMEOUT,
+                environment={"OXS_S3_BUCKET": env_config.bucket_name},
+                secrets=connection(names),
+                logging=ecs.LogDriver.aws_logs(stream_prefix=name, log_group=logs.LogGroup(
+                    self, f"{name}Logs", log_group_name=log_group(name), retention=logs.RetentionDays.ONE_MONTH,
+                    removal_policy=cdk.RemovalPolicy.DESTROY)))
+            return task
+
+        self.live_task = oxs_task(LIVE_TASK, LIVE_SIZE, accounts.values())
+        self.data_task = oxs_task(DATA_TASK, DATA_SIZE, data_accounts.values())
+
+        # IB Gateway: community image with IBC (AD-43, AD-44), x86_64 only (AD-2)
+        gateway_task = ecs.FargateTaskDefinition(
+            self, "GatewayTask", family=GATEWAY, cpu=GATEWAY_SIZE[0], memory_limit_mib=GATEWAY_SIZE[1],
+            runtime_platform=ecs.RuntimePlatform(cpu_architecture=ecs.CpuArchitecture.X86_64,
+                                                 operating_system_family=ecs.OperatingSystemFamily.LINUX),
+            execution_role=execution_role, task_role=gateway_role)
+        gateway_task.add_container(
+            GATEWAY, container_name=GATEWAY, essential=True,
+            image=ecs.ContainerImage.from_ecr_repository(gateway_repo, tag=env_config.gateway_image),
+            environment={
+                "TRADING_MODE": env_config.trading_mode,
+                "READ_ONLY_API": "no",
+                "AUTO_RESTART_TIME": GATEWAY_RESTART,
+                "TWOFA_TIMEOUT_ACTION": "restart",
+                "RELOGIN_AFTER_TWOFA_TIMEOUT": "yes",
+                "EXISTING_SESSION_DETECTED_ACTION": "primary",
+                "TIME_ZONE": GATEWAY_TIME_ZONE,
+                "TZ": GATEWAY_TIME_ZONE,
+                "JAVA_HEAP_SIZE": GATEWAY_HEAP_MB,
+            },
+            secrets={"TWS_USERID": ecs.Secret.from_secrets_manager(identity.secret, "username"),
+                     "TWS_PASSWORD": ecs.Secret.from_secrets_manager(identity.secret, "password")},
+            port_mappings=[ecs.PortMapping(container_port=p, protocol=ecs.Protocol.TCP)
+                           for p in GATEWAY_PORTS.values()],
+            logging=ecs.LogDriver.aws_logs(stream_prefix=GATEWAY, log_group=logs.LogGroup(
+                self, "GatewayLogs", log_group_name=log_group(GATEWAY), retention=logs.RetentionDays.ONE_MONTH,
+                removal_policy=cdk.RemovalPolicy.DESTROY)))
+
+        # One gateway at a time: stop the old one before the new one logs in (AD-3, AD-38)
+        self.gateway = ecs.FargateService(
+            self, "GatewayService", service_name=GATEWAY, cluster=self.cluster, task_definition=gateway_task,
+            desired_count=env_config.ib_gateway_count, min_healthy_percent=0, max_healthy_percent=100,
+            assign_public_ip=True, security_groups=[network.gateway_sg],                       # AD-8
+            vpc_subnets=ec2.SubnetSelection(subnet_type=ec2.SubnetType.PUBLIC),
+            circuit_breaker=ecs.DeploymentCircuitBreaker(enable=True, rollback=False),        # fail fast
+            cloud_map_options=ecs.CloudMapOptions(
+                cloud_map_namespace=network.namespace, name=GATEWAY,
+                dns_record_type=sd.DnsRecordType.A, dns_ttl=cdk.Duration.seconds(10)))      # AD-6
+
+        self._schedules(env_config, network, identity, strategies, data_accounts)
+
+    def _schedules(self, env_config, network, identity, strategies, data_accounts):
+        """
+        The schedule group oxs, its role, and one schedule per rebalance time,
+        per strategy's performance and per provider's data update.
+
+        Parameters
+        ----------
+        env_config : Environment
+            Settings of the environment; schedules_enabled switches them on.
+        network : NetworkStack
+            Subnets and sg-oxs-task.
+        identity : IdentityStack
+            Roles the started tasks get.
+        strategies : list of Strategy
+            Strategies to schedule; one with paper.enabled false gets DISABLED schedules.
+        data_accounts : dict
+            Account name per provider.
+
+        Returns
+        -------
+        None
+        """
+
+        group = scheduler.CfnScheduleGroup(self, "ScheduleGroup", name=SCHEDULE_GROUP)
+
+        # Scheduler role: start these two task definitions and nothing else (AD-26)
+        role = iam.Role(self, "SchedulerRole", role_name="oxs-scheduler",
+                        assumed_by=iam.ServicePrincipal("scheduler.amazonaws.com", conditions={
+                            "StringEquals": {"aws:SourceAccount": self.account}}))
+        role.add_to_policy(iam.PolicyStatement(
+            actions=["ecs:RunTask"],
+            resources=[self.live_task.task_definition_arn, self.data_task.task_definition_arn],
+            conditions={"ArnEquals": {"ecs:cluster": self.cluster.cluster_arn}}))
+        role.add_to_policy(iam.PolicyStatement(
+            actions=["iam:PassRole"], resources=[identity.execution_role.role_arn, identity.task_role.role_arn]))
+
+        subnets = [s.subnet_id for s in network.vpc.public_subnets]
+
+        def add(name, expression, timezone, task, command, enabled, description):
+            # RunTask request, with the task definition revision of this deploy (AD-32)
+            request = {
+                "Cluster": self.cluster.cluster_arn,
+                "TaskDefinition": task.task_definition_arn,
+                "LaunchType": "FARGATE",
+                "PlatformVersion": "LATEST",
+                "Count": 1,
+                "NetworkConfiguration": {"AwsvpcConfiguration": {
+                    "Subnets": subnets, "SecurityGroups": [network.task_sg.security_group_id],
+                    "AssignPublicIp": "ENABLED"}},
+                "Overrides": {"ContainerOverrides": [{"Name": task.default_container.container_name,
+                                                      "Command": command}]},
+            }
+            scheduler.CfnSchedule(
+                self, name, name=name, group_name=group.ref, description=description,
+                schedule_expression=expression, schedule_expression_timezone=timezone,
+                flexible_time_window=scheduler.CfnSchedule.FlexibleTimeWindowProperty(mode="OFF"),
+                state="ENABLED" if enabled else "DISABLED",
+                target=scheduler.CfnSchedule.TargetProperty(
+                    arn=RUN_TASK_TARGET, role_arn=role.role_arn, input=self.to_json_string(request),
+                    retry_policy=scheduler.CfnSchedule.RetryPolicyProperty(
+                        maximum_event_age_in_seconds=RETRY_MAX_AGE, maximum_retry_attempts=RETRY_ATTEMPTS)))
+
+        # Per strategy: one rebalance per time (AD-24 skips late ones), one performance
+        live = ["python", "-m", "oxs.live"]
+        for s in strategies:
+            enabled = env_config.schedules_enabled and bool(s.paper["enabled"])
+            for x in rebalance_schedules(s):
+                add(x["name"], x["expression"], x["timezone"], self.live_task,
+                    [*live, "rebalance", s.name, "--submit"], enabled, f"{s.name} rebalance --submit")
+            add(f"oxs-performance-{s.name}", PERFORMANCE_CRON, CLOSE_TIMEZONE, self.live_task,
+                [*live, "performance", s.name], enabled, f"{s.name} performance")
+
+        # Per provider: the nightly data update
+        for provider, account in sorted(data_accounts.items()):
+            add(f"oxs-data-update-{provider}", DATA_UPDATE_CRON, CLOSE_TIMEZONE, self.data_task,
+                ["python", "-m", DATA_UPDATE_MODULES[provider], "--account", account],
+                env_config.schedules_enabled, f"{provider} data update")

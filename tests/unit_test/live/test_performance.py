@@ -78,7 +78,7 @@ def perform(tmp_path, monkeypatch):
             return path
 
         monkeypatch.setattr(runner, "load_strategy", lambda name: strategy)
-        monkeypatch.setattr(runner, "make_broker", lambda s: broker)
+        monkeypatch.setattr(runner, "make_broker", lambda s, command="rebalance": broker)
         monkeypatch.setattr(runner, "_instruments", lambda: (INSTRUMENTS, []))
         monkeypatch.setattr("oxs.risk.post_trade.live_report.write_live_report", write_live_report)
         code = runner.performance("demo", start=start)
@@ -125,7 +125,7 @@ def test_too_few_live_sessions(perform, capsys):
     """
 
     code, cmp, _ = perform(orders=())
-    assert code == 1 and cmp is None
+    assert code == 0 and cmp is None
     assert "nothing to report" in capsys.readouterr().out
 
 def test_returns_come_from_fills_and_positions(perform):
@@ -168,7 +168,7 @@ def test_positions_recorded_before_the_early_returns(perform, orders, start):
 
     code, _, _ = perform(orders=orders, start=start, positions={}, now=AFTER_CLOSE, closes=MONDAY)
     snapshot, = perform.broker.snapshots
-    assert code == 1
+    assert code == 0
     assert (snapshot["session"], snapshot["slot"]) == (date(2026, 12, 14), None)
     assert snapshot["positions"] == {} and snapshot["multipliers"] == {"1003": 5.0}
     assert snapshot["prices"] == {"1003": 7060.0}

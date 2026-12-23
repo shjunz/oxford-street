@@ -1,0 +1,167 @@
+"""
+test_compute_stack.py - Unit tests of infra/compute_stack.py: task definitions, ib-gateway and the schedules of I2.
+"""
+
+# %%
+# Imports
+import json
+
+import pytest
+
+# %%
+# Helpers
+
+# Template of the compute stack
+@pytest.fixture
+def compute(synth, make_env):
+    """
+    The synthesized oxs-compute template.
+    """
+
+    return synth(make_env())["compute"]
+
+# Task definitions by family
+@pytest.fixture
+def tasks(compute, resources):
+    """
+    Task definition properties per family.
+    """
+
+    return {t["Properties"]["Family"]: t["Properties"] for t in resources(compute, "AWS::ECS::TaskDefinition").values()}
+
+# %%
+# Tasks
+
+def test_sizes_and_architectures(tasks):
+    """
+    oxs tasks on ARM64, the gateway on x86_64, with the sizes of AD-33, AD-49 and R5.
+    """
+
+    sizes = {f: (t["Cpu"], t["Memory"], t["RuntimePlatform"]["CpuArchitecture"]) for f, t in tasks.items()}
+    assert sizes == {"oxs-live": ("512", "2048", "ARM64"), "oxs-data-update": ("1024", "4096", "ARM64"),
+                     "ib-gateway": ("512", "2048", "X86_64")}
+
+def test_oxs_tasks_get_the_bucket_and_connection_settings(tasks):
+    """
+    OXS_S3_BUCKET plus the four IBKR_* settings of each account they use, from SSM.
+    """
+
+    live, = tasks["oxs-live"]["ContainerDefinitions"]
+    assert live["Environment"] == [{"Name": "OXS_S3_BUCKET", "Value": "oxs-test-bucket"}]
+    names = sorted(s["Name"] for s in live["Secrets"])
+    assert names == sorted(f"IBKR_{a}_{k}" for a in ("DEMO", "OTHER") for k in ("ACCOUNT_ID", "HOST", "PORT", "CLIENT_ID"))
+    assert "parameter/oxs/ibkr/IBKR_DEMO_ACCOUNT_ID" in json.dumps(live["Secrets"])
+    data, = tasks["oxs-data-update"]["ContainerDefinitions"]
+    assert {s["Name"] for s in data["Secrets"]} == {f"IBKR_DEMO_{k}" for k in ("ACCOUNT_ID", "HOST", "PORT", "CLIENT_ID")}
+    assert live["StopTimeout"] == 120 and "abc123" in json.dumps(live["Image"])
+
+def test_gateway_logs_in_and_restarts_after_the_close(tasks):
+    """
+    The gateway gets the IBKR login from the secret and restarts at 16:05 Chicago (AD-45).
+    """
+
+    gateway, = tasks["ib-gateway"]["ContainerDefinitions"]
+    env = {e["Name"]: e["Value"] for e in gateway["Environment"]}
+    assert env["AUTO_RESTART_TIME"] == "04:05 PM" and env["TIME_ZONE"] == "America/Chicago"
+    assert env["TRADING_MODE"] == "paper" and env["READ_ONLY_API"] == "no"
+    assert {s["Name"] for s in gateway["Secrets"]} == {"TWS_USERID", "TWS_PASSWORD"}
+    assert sorted(p["ContainerPort"] for p in gateway["PortMappings"]) == [4003, 4004]
+    assert "10.50.1l" in json.dumps(gateway["Image"])
+
+def test_one_gateway_at_a_time(compute, resources):
+    """
+    desired count 1, the old task stops first (AD-38), public IP (AD-8), DNS TTL 10 s (AD-6).
+    """
+
+    service, = resources(compute, "AWS::ECS::Service").values()
+    p = service["Properties"]
+    assert p["DesiredCount"] == 1 and p["DeploymentConfiguration"]["MinimumHealthyPercent"] == 0
+    assert p["DeploymentConfiguration"]["MaximumPercent"] == 100
+    assert p["NetworkConfiguration"]["AwsvpcConfiguration"]["AssignPublicIp"] == "ENABLED"
+    discovery, = resources(compute, "AWS::ServiceDiscovery::Service").values()
+    assert discovery["Properties"]["Name"] == "ib-gateway"
+    assert discovery["Properties"]["DnsConfig"]["DnsRecords"] == [{"TTL": 10, "Type": "A"}]
+
+def test_images_are_kept_and_never_retagged(compute, resources):
+    """
+    Both ECR repositories outlive the stack and have immutable tags (AD-31).
+    """
+
+    repos = {r["Properties"]["RepositoryName"]: r for r in resources(compute, "AWS::ECR::Repository").values()}
+    assert set(repos) == {"oxs", "ib-gateway"}
+    assert all(r["DeletionPolicy"] == "Retain" and r["Properties"]["ImageTagMutability"] == "IMMUTABLE"
+               for r in repos.values())
+
+def test_missing_client_id_base_is_refused(synth, make_env):
+    """
+    A strategy whose account has no client id base cannot be deployed.
+    """
+
+    with pytest.raises(ValueError, match="client_id_base has no entry for \\['OTHER'\\]"):
+        synth(make_env(client_id_base={"DEMO": 10}))
+
+# %%
+# Schedules
+
+# Schedules by name
+@pytest.fixture
+def schedules(compute, resources):
+    """
+    Schedule properties per name.
+    """
+
+    return {s["Properties"]["Name"]: s["Properties"] for s in resources(compute, "AWS::Scheduler::Schedule").values()}
+
+def test_one_schedule_per_time_strategy_and_provider(schedules):
+    """
+    A rebalance per time, a performance per strategy, a data update per provider.
+    """
+
+    assert {n: s["ScheduleExpression"] for n, s in schedules.items()} == {
+        "oxs-rebalance-demo-0900": "cron(0 9 ? * MON-FRI *)",
+        "oxs-rebalance-demo-1445": "cron(45 14 ? * MON-FRI *)",
+        "oxs-performance-demo": "cron(15 16 ? * MON-FRI *)",
+        "oxs-rebalance-other-1445": "cron(45 14 ? * MON-FRI *)",
+        "oxs-performance-other": "cron(15 16 ? * MON-FRI *)",
+        "oxs-data-update-ibkr": "cron(45 16 ? * MON-FRI *)",
+    }
+    assert {s["ScheduleExpressionTimezone"] for s in schedules.values()} == {"America/Chicago"}
+
+def test_only_enabled_strategies_run(schedules, synth, make_env, resources):
+    """
+    A strategy with paper.enabled false, or every schedule with schedules_enabled false, is DISABLED.
+    """
+
+    assert {n: s["State"] for n, s in schedules.items() if "other" in n} == {
+        "oxs-rebalance-other-1445": "DISABLED", "oxs-performance-other": "DISABLED"}
+    assert schedules["oxs-rebalance-demo-0900"]["State"] == "ENABLED"
+    off = synth(make_env(schedules_enabled=False))["compute"]
+    assert {s["Properties"]["State"] for s in resources(off, "AWS::Scheduler::Schedule").values()} == {"DISABLED"}
+
+def test_run_task_pins_the_revision_and_command(schedules):
+    """
+    The RunTask input names this deploy's task definition (AD-32), the command and
+    the network of sg-oxs-task; a late start is given up after 10 minutes (AD-28).
+    """
+
+    target = schedules["oxs-rebalance-demo-1445"]["Target"]
+    assert target["Arn"] == "arn:aws:scheduler:::aws-sdk:ecs:runTask"
+    assert target["RetryPolicy"]["MaximumEventAgeInSeconds"] == 600
+    text = json.dumps(target["Input"])
+    assert '{"Ref": "oxsliveTask' in text
+    assert '\\"Command\\":[\\"python\\",\\"-m\\",\\"oxs.live\\",\\"rebalance\\",\\"demo\\",\\"--submit\\"]' in text
+    assert '\\"AssignPublicIp\\":\\"ENABLED\\"' in text
+    data = json.dumps(schedules["oxs-data-update-ibkr"]["Target"]["Input"])
+    assert '\\"oxs.etl.provider.ibkr.pipeline\\",\\"--account\\",\\"DEMO\\"' in data
+
+def test_scheduler_role_starts_only_the_two_tasks(compute, resources):
+    """
+    oxs-scheduler: RunTask on oxs-live and oxs-data-update, PassRole on their roles (AD-26).
+    """
+
+    role, = resources(compute, "AWS::IAM::Role").values()
+    assert role["Properties"]["RoleName"] == "oxs-scheduler"
+    policy, = resources(compute, "AWS::IAM::Policy").values()
+    run, pass_role = policy["Properties"]["PolicyDocument"]["Statement"]
+    assert run["Action"] == "ecs:RunTask" and len(run["Resource"]) == 2
+    assert pass_role["Action"] == "iam:PassRole"

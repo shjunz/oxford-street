@@ -220,6 +220,22 @@ def test_settings_overrides(monkeypatch):
     assert ibkr.settings("t1") == {"account_id": "DF7654321", "host": "10.0.0.5", "port": 7497, "client_id": 9,
                                    "market_data_type": 1}
 
+def test_client_id_is_base_plus_command_offset(monkeypatch):
+    """
+    Each command adds its own offset to the base, so commands running at the
+    same time on one gateway never share a client id (AD-34).
+    """
+
+    monkeypatch.setattr(ibkr, "load_dotenv", lambda: None)
+    monkeypatch.setenv("IBKR_T3_ACCOUNT_ID", "DU1")
+    monkeypatch.setenv("IBKR_T3_CLIENT_ID", "10")
+    ids = {c: ibkr.settings("t3", c)["client_id"] for c in ibkr.CLIENT_ID_OFFSETS}
+    assert ids == {"rebalance": 10, "performance": 11, "status": 12, "halt": 13, "flatten": 14, "data_update": 15}
+    monkeypatch.delenv("IBKR_T3_CLIENT_ID")
+    assert ibkr.settings("t3")["client_id"] == 1
+    with pytest.raises(KeyError):
+        ibkr.settings("t3", "backtest")
+
 def test_settings_need_a_paper_account_id(monkeypatch):
     """
     A missing id and a live id (U...) both raise RuntimeError.

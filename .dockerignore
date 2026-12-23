@@ -1,0 +1,13 @@
+# Only what the Dockerfile copies goes to the build; everything else (local secrets, data,
+# .venv, docs, infra) stays out of the image
+*
+!pyproject.toml
+!uv.lock
+!src/
+!strategy/
+**/__pycache__
+**/*.pyc
+**/.DS_Store
+src/*.egg-info
+strategy/*/data
+strategy/*/_meta

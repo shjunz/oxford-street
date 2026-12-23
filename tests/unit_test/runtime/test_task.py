@@ -175,6 +175,16 @@ def test_failed_command_is_saved_and_audited(s3, demo):
     assert task.run_task(run, "cmd", strategy="demo") == task.ERROR_CODE
     assert _audit(s3)["exit_code"] == 2 and "strategy/demo/records/note.txt" in s3.list_etags("strategy/")
 
+def test_last_line_gives_the_exit_code(s3, demo, capsys):
+    """
+    The last log line names the command and its exit code, which the
+    CloudWatch metric filters count.
+    """
+
+    assert task.run_task(lambda: 0, "python -m oxs.live rebalance demo --submit", strategy="demo") == 0
+    last = capsys.readouterr().out.splitlines()[-1]
+    assert last == "task finished: python -m oxs.live rebalance demo --submit exit_code=0"
+
 @pytest.mark.parametrize("stop", ["sigterm", "time limit"])
 def test_stopped_task_still_finishes(s3, demo, monkeypatch, stop):
     """

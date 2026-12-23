@@ -61,6 +61,11 @@ DEFAULT_PORT = 4002
 DEFAULT_CLIENT_ID = 1
 CONNECT_TIMEOUT = 15
 
+# Added to IBKR_{ACCOUNT}_CLIENT_ID per command, so commands that run at the same time on one
+# IB Gateway never share a client id (AD-34). On AWS each strategy's base is a multiple of 10
+# (10, 20, ...), so strategies never share one either
+CLIENT_ID_OFFSETS = {"rebalance": 0, "performance": 1, "status": 2, "halt": 3, "flatten": 4, "data_update": 5}
+
 # reqMarketDataType: 1 live only, 3 live if subscribed else 15-minute delayed
 DEFAULT_MARKET_DATA_TYPE = 3
 
@@ -113,7 +118,7 @@ _CONNECTIONS = {}
 # Settings
 
 # Connection settings of one paper account
-def settings(account):
+def settings(account, command="rebalance"):
     """
     Connection settings of one IBKR paper account, from the environment or
     .env:
@@ -121,13 +126,17 @@ def settings(account):
         IBKR_{ACCOUNT}_ACCOUNT_ID        required, the paper account id DU...
         IBKR_{ACCOUNT}_HOST              default 127.0.0.1
         IBKR_{ACCOUNT}_PORT              default 4002 (IB Gateway paper)
-        IBKR_{ACCOUNT}_CLIENT_ID         default 1
+        IBKR_{ACCOUNT}_CLIENT_ID         base client id, default 1
         IBKR_{ACCOUNT}_MARKET_DATA_TYPE  default 3
+
+    The client id is the base plus the command's CLIENT_ID_OFFSETS value.
 
     Parameters
     ----------
     account : str
         Account name from config.yaml paper.account.
+    command : str
+        Command that connects, a key of CLIENT_ID_OFFSETS.
 
     Returns
     -------
@@ -138,12 +147,16 @@ def settings(account):
     ------
     RuntimeError
         If IBKR_{ACCOUNT}_ACCOUNT_ID is missing or is not a paper account id.
+    KeyError
+        If `command` is not a key of CLIENT_ID_OFFSETS.
 
     Examples
     --------
     >>> os.environ["IBKR_DEMO_ACCOUNT_ID"] = "DU1234567"
     >>> settings("demo")
     {'account_id': 'DU1234567', 'host': '127.0.0.1', 'port': 4002, 'client_id': 1, 'market_data_type': 3}
+    >>> settings("demo", "status")["client_id"]
+    3
     >>> os.environ["IBKR_DEMO_ACCOUNT_ID"] = "U1234567"
     >>> settings("demo")
     Traceback (most recent call last):
@@ -152,6 +165,7 @@ def settings(account):
     >>> del os.environ["IBKR_DEMO_ACCOUNT_ID"]
     """
 
+    offset = CLIENT_ID_OFFSETS[command]
     load_dotenv()
     prefix = f"IBKR_{account.upper()}"
     account_id = os.getenv(f"{prefix}_ACCOUNT_ID", "").strip()
@@ -164,7 +178,7 @@ def settings(account):
         "account_id": account_id,
         "host": os.getenv(f"{prefix}_HOST", DEFAULT_HOST),
         "port": int(os.getenv(f"{prefix}_PORT", DEFAULT_PORT)),
-        "client_id": int(os.getenv(f"{prefix}_CLIENT_ID", DEFAULT_CLIENT_ID)),
+        "client_id": int(os.getenv(f"{prefix}_CLIENT_ID", DEFAULT_CLIENT_ID)) + offset,
         "market_data_type": int(os.getenv(f"{prefix}_MARKET_DATA_TYPE", DEFAULT_MARKET_DATA_TYPE)),
     }
 
@@ -694,7 +708,7 @@ class IBKRBroker:
         exchange_calendars name of the strategy's universe, e.g. "CMES".
     """
 
-    def __init__(self, account, mode="paper", state_dir=None, calendar=CALENDAR):
+    def __init__(self, account, mode="paper", state_dir=None, calendar=CALENDAR, command="rebalance"):
         """
         Connect to the gateway, sync the local order ledger and record equity.
 
@@ -708,6 +722,8 @@ class IBKRBroker:
             Folder for the local order ledger and equity history.
         calendar : str
             exchange_calendars name for the clock and the sessions.
+        command : str
+            Command that connects, a key of CLIENT_ID_OFFSETS; picks the client id.
 
         Returns
         -------
@@ -736,7 +752,7 @@ class IBKRBroker:
         if mode != "paper":
             raise ValueError("IBKRBroker only supports mode='paper'")
 
-        s = settings(account)
+        s = settings(account, command)
         self._account = s["account_id"]
         self._calendar = calendar
         self._ib = connect(s)

@@ -69,11 +69,11 @@ def round_env(tmp_path, data_dir, monkeypatch):
     for module in (loader, backtest_loader):
         monkeypatch.setattr(module, "STRATEGY_ROOT", tmp_path / "strategy")
         monkeypatch.setattr(module, "REPO_ROOT", tmp_path)
-    monkeypatch.setattr(ibkr, "settings", lambda account: {"account": account})
+    monkeypatch.setattr(ibkr, "settings", lambda account, command="rebalance": {"account": account, "command": command})
     monkeypatch.setattr(ibkr, "connect", lambda s: FakeIB())
     brokers = []
     monkeypatch.setattr(runner, "make_broker",
-                        lambda s: brokers.append(FakeBroker(NOW, margin_per_contract=10.0)) or brokers[-1])
+                        lambda s, command="rebalance": brokers.append(FakeBroker(NOW, margin_per_contract=10.0)) or brokers[-1])
 
     def config():
         return yaml.safe_load((folder / "config.yaml").read_text())
@@ -251,7 +251,7 @@ def test_data_update_command(data_dir, monkeypatch):
     """
 
     from oxs.live.brokers import ibkr
-    monkeypatch.setattr(ibkr, "settings", lambda account: {"account": account})
+    monkeypatch.setattr(ibkr, "settings", lambda account, command="rebalance": {"account": account, "command": command})
     monkeypatch.setattr(ibkr, "connect", lambda s: FakeIB())
     pipeline.main(["--account", "demo", "--products", "MES:CME,MGC:COMEX", "--start", "2026-11-02"])
     ids = set(read_table("instrument")[0]["instrument_id"].astype(str))

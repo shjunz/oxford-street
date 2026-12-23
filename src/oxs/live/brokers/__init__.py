@@ -15,7 +15,7 @@ from oxs.live.brokers.base import (ORDER_TYPES, AccountState, AssetInfo, Broker,
 BROKERS = ("ibkr",)
 
 # Broker of one strategy
-def make_broker(strategy):
+def make_broker(strategy, command="rebalance"):
     """
     Connect the broker named by config.yaml paper.broker (default "ibkr").
 
@@ -23,6 +23,9 @@ def make_broker(strategy):
     ----------
     strategy : Strategy
         The loaded strategy.
+    command : str
+        Command that connects (rebalance, performance, status, halt, flatten); with ibkr it
+        picks the client id (ibkr.CLIENT_ID_OFFSETS).
 
     Returns
     -------
@@ -50,7 +53,7 @@ def make_broker(strategy):
     if name == "ibkr":
         from oxs.live.brokers.ibkr import IBKRBroker
         return IBKRBroker(paper["account"], mode, state_dir=strategy.folder / "records",
-                          calendar=getattr(strategy, "calendar", "XNYS"))
+                          calendar=getattr(strategy, "calendar", "XNYS"), command=command)
     raise ValueError(f"config.yaml paper.broker must be one of {BROKERS}, got {name!r}")
 
 

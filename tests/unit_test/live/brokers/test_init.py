@@ -26,7 +26,10 @@ def test_ibkr_gets_account_mode_records_and_calendar(monkeypatch):
     monkeypatch.setattr(ibkr, "IBKRBroker", lambda *args, **kwargs: seen.append((args, kwargs)) or "broker")
     strategy = SimpleNamespace(paper={"account": "DEMO"}, folder=Path("/x/demo"), calendar="CMES")
     assert make_broker(strategy) == "broker"
-    assert seen == [(("DEMO", "paper"), {"state_dir": Path("/x/demo/records"), "calendar": "CMES"})]
+    assert make_broker(strategy, command="status") == "broker"
+    kwargs = {"state_dir": Path("/x/demo/records"), "calendar": "CMES"}
+    assert seen == [(("DEMO", "paper"), {**kwargs, "command": "rebalance"}),
+                    (("DEMO", "paper"), {**kwargs, "command": "status"})]
 
 def test_calendar_defaults_to_nyse(monkeypatch):
     """

@@ -1198,7 +1198,7 @@ def status(name):
     """
 
     s = load_strategy(name)
-    broker = make_broker(s)
+    broker = make_broker(s, command="status")
 
     # Account
     acct = broker.account()
@@ -1332,7 +1332,9 @@ def performance(name, start=None):
     Returns
     -------
     code : int
-        0 if the PDF was written, 1 if there are no live results yet.
+        0, also before the first live trade and with fewer than 2 sessions of
+        live returns, when only the reason is printed and no PDF is written:
+        the daily run is not a failure then.
 
     Examples
     --------
@@ -1352,7 +1354,7 @@ def performance(name, start=None):
     from oxs.risk.post_trade.live_report import write_live_report
 
     s = load_strategy(name)
-    broker = make_broker(s)
+    broker = make_broker(s, command="performance")
     clock = broker.clock()
     now = clock.timestamp.astimezone(NY)
     capital = float(s.paper["capital"])
@@ -1373,7 +1375,7 @@ def performance(name, start=None):
     first = start or _first_exec(s)
     if first is None:
         print(f"{name}: no submitted rebalance in records/; pass --start YYYY-MM-DD")
-        return 1
+        return 0
     orders = broker.orders_with_prefix(f"{name}-", datetime(2000, 1, 1, tzinfo=NY))
     orders = [o for o in orders if is_strategy_order(o.client_order_id, name)]
     begin = min([parse_date(order_id_parts(o.client_order_id)[0]) for o in orders] + [first])
@@ -1396,7 +1398,7 @@ def performance(name, start=None):
 
     if len(live) < 2:
         print(f"{name}: fewer than 2 sessions of live returns since {first}; nothing to report")
-        return 1
+        return 0
 
     # Paper account: backtest and benchmark returns saved by the last backtest run, NaN after its last session
     cmp = pd.DataFrame({"live": live, "backtest": float("nan"), "benchmark": float("nan")})
@@ -1484,7 +1486,7 @@ def halt(name, flatten=False):
     """
 
     s = load_strategy(name)
-    broker = make_broker(s)
+    broker = make_broker(s, command="flatten" if flatten else "halt")
     if flatten:
         broker.close_all_positions()
         print(f"{name}: cancelled open orders and sent orders to close all positions")

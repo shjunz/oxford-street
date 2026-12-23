@@ -93,8 +93,8 @@ def test_restart_does_not_send_orders_twice(s3, round_env, monkeypatch):  # noqa
 
     make, sent = runner.make_broker, []
 
-    def ledger_broker(strategy):
-        broker, path = make(strategy), strategy.folder / "records" / ibkr.ORDERS_FILE
+    def ledger_broker(strategy, command="rebalance"):
+        broker, path = make(strategy, command), strategy.folder / "records" / ibkr.ORDERS_FILE
 
         def submit(intent, order_type):
             ledger = ibkr._load_orders(path)

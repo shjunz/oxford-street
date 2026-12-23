@@ -246,7 +246,7 @@ def test_status_lists_only_this_strategys_orders(strategy, monkeypatch, capsys):
                                                                        if o.client_order_id.startswith(prefix)])
     strategy.paper = {"account": "DEMO"}
     monkeypatch.setattr(runner, "load_strategy", lambda name: strategy)
-    monkeypatch.setattr(runner, "make_broker", lambda s: broker)
+    monkeypatch.setattr(runner, "make_broker", lambda s, command="rebalance": broker)
     assert runner.status("demo") == 0
     out = capsys.readouterr().out
     assert "demo-2026-12-14T1445-MESH7-open" in out and "demo-x-" not in out

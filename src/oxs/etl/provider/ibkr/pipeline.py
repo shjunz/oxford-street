@@ -626,7 +626,7 @@ def data_update_ibkr(account, products=None, start=DEFAULT_START, rebuild=False)
     products = products if products is not None else strategy_products()
     if not products:
         raise ValueError("no CONTFUT:{symbol}:{exchange} product in any strategy universe; pass --products")
-    ib = connect(settings(account))
+    ib = connect(settings(account, "data_update"))
 
     counts = update(ib, products, start, ALL_DATASETS, rebuild, catch_up=True)
     years = update_features(STRATEGY_ROOT, rebuild)
