@@ -319,6 +319,19 @@ def test_merge_keeps_ledger_only_orders_and_live_times():
 # %%
 # Equity History
 
+def test_equity_file_without_rows_saves_again(tmp_path):
+    """
+    A new paper account has no previous-day equity, so the first run writes only the header; the next run
+    reads that file and saves it again without adding a row.
+    """
+
+    path = tmp_path / ibkr.EQUITY_FILE
+    ibkr._save_equity(path, ibkr._load_equity(None))
+    versions = ibkr._load_equity(path)
+    assert versions.empty and pd.api.types.is_datetime64_any_dtype(versions["session"])
+    ibkr._save_equity(path, versions)
+    assert path.read_text().strip() == ",".join(ibkr.EQUITY_COLUMNS)
+
 def test_equity_change_below_half_cent_adds_no_version():
     """
     A value within 0.005 USD of the current version is the same value.

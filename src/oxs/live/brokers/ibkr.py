@@ -466,9 +466,11 @@ def _load_equity(path):
                              "known_from": pd.Series(dtype="datetime64[ns, UTC]"),
                              "known_to": pd.Series(dtype="datetime64[ns, UTC]"),
                              "equity": pd.Series(dtype=float), "source": pd.Series(dtype=str)})
-    df = pd.read_csv(path, parse_dates=["session"])
+    df = pd.read_csv(path)
     if "known_from" not in df.columns:
         df = df.assign(known_from=None, known_to=None, source="legacy")
+    # Dates also for a file with only the header, which read_csv gives as text columns
+    df["session"] = pd.to_datetime(df["session"])
     for col in ("known_from", "known_to"):
         df[col] = pd.to_datetime(df[col], utc=True)
     df["equity"] = df["equity"].astype(float)
