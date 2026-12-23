@@ -24,6 +24,10 @@ from pathlib import Path
 # Region of every resource (AD-41)
 REGION = "eu-west-2"
 
+# CloudWatch dashboard of AD-40, made by ops_stack.py, and its console page
+DASHBOARD = "oxs"
+DASHBOARD_URL = f"https://{REGION}.console.aws.amazon.com/cloudwatch/home?region={REGION}#dashboards/dashboard/{DASHBOARD}"
+
 # JSON paths of the ECS task state change event
 TASK_ARN = "$.detail.taskArn"
 EXIT_CODE = "$.detail.containers[0].exitCode"
@@ -126,6 +130,7 @@ def task_stopped(task, field):
         *hints,
         f"看日志：aws logs tail /ecs/{task} --since 1h",
         f"控制台：{log_group_url(task)}",
+        f"面板：{DASHBOARD_URL}",
         f"task：{field(TASK_ARN)}",
     ]
 

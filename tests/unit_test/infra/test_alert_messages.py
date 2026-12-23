@@ -36,13 +36,14 @@ def test_every_path_is_in_the_ecs_event(task):
 @pytest.mark.parametrize("task", TASKS)
 def test_text_names_the_task_its_exit_code_and_its_logs(task):
     """
-    The first line gives the task and exit code; the text gives its log group.
+    The first line gives the task and exit code; the text gives its log group and the dashboard.
     """
 
     text = task_stopped(task, lambda path: str(lookup(SAMPLE_EVENT, path)))
     first = text.splitlines()[0]
     assert task in first and str(lookup(SAMPLE_EVENT, EXIT_CODE)) in first
     assert f"aws logs tail /ecs/{task} " in text and f"$252Fecs$252F{task}" in text
+    assert "#dashboards/dashboard/oxs" in text
 
 def test_alarm_descriptions_fit_cloudwatch():
     """

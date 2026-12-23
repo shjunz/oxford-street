@@ -33,7 +33,7 @@ TERMS = {
         "service discovery", "A record", "public IP", "private IP", "standard parameter", "log group",
         "schedule group", "control plane", "desired count", "termination protection", "versioning",
         "storage class", "lifecycle rules", "lifecycle rule", "multipart upload", "SSE-S3", "KMS key",
-        "AWS Region", "Region", "AZ", "VPC DNS", "VPC CIDR", "prefix list", "RunTask",
+        "AWS Region", "Region", "AZ", "VPC DNS", "VPC CIDR", "prefix list", "RunTask", "dashboard", "resource policy",
     ],
     "job": [
         "oxs-live", "oxs-data-update", "ib-gateway", "daily_sim", "rebalance", "performance", "data_update",

@@ -1,5 +1,5 @@
 """
-test_ops_stack.py - Unit tests of infra/ops_stack.py: the rules, alarms, budget and Lambda of I5.
+test_ops_stack.py - Unit tests of infra/ops_stack.py: the rules, stop event log, alarms, dashboard, budget and Lambda of I5.
 """
 
 # %%
@@ -41,7 +41,7 @@ def test_rule_mail_is_the_readable_text(ops, resources):
 
     rule = next(r for r in resources(ops, "AWS::Events::Rule").values()
                 if r["Properties"]["Name"] == "oxs-oxs-live-stopped")
-    target, = rule["Properties"]["Targets"]
+    target, _ = rule["Properties"]["Targets"]
     transformer = target["InputTransformer"]
     assert "$.detail.containers[0].exitCode" in transformer["InputPathsMap"].values()
     assert "[oxs] oxs-live" in transformer["InputTemplate"]
@@ -100,3 +100,42 @@ def test_email_subscription_only_when_given(synth, make_env, resources):
 
     ops = synth(make_env(alert_email=""))["ops"]
     assert [s["Properties"]["Protocol"] for s in resources(ops, "AWS::SNS::Subscription").values()] == ["lambda"]
+
+def test_stop_events_are_logged(ops, resources):
+    """
+    Every rule also sends the whole event to one log group under /aws/events/, kept 30 days (AD-14, AD-40).
+    """
+
+    group, = [g["Properties"] for g in resources(ops, "AWS::Logs::LogGroup").values()
+              if g["Properties"]["LogGroupName"] == "/aws/events/oxs-task-stopped"]
+    assert group["RetentionInDays"] == 30
+    for rule in resources(ops, "AWS::Events::Rule").values():
+        sns_target, log_target = rule["Properties"]["Targets"]
+        assert "InputTransformer" in sns_target and "InputTransformer" not in log_target
+        assert "log-group:/aws/events/oxs-task-stopped" in json.dumps(log_target["Arn"])
+    policy, = resources(ops, "AWS::Logs::ResourcePolicy").values()
+    assert "events.amazonaws.com" in json.dumps(policy["Properties"]["PolicyDocument"])
+    assert not [k for k, r in ops["Resources"].items() if r["Type"].startswith("Custom::")]
+
+def test_dashboard_shows_alarms_gateway_and_logs(ops, resources):
+    """
+    Dashboard oxs: the alarms, ib-gateway CPU and memory, the stop events and the error lines (AD-40).
+    """
+
+    board, = resources(ops, "AWS::CloudWatch::Dashboard").values()
+    assert board["Properties"]["DashboardName"] == "oxs"
+    body = json.dumps(board["Properties"]["DashboardBody"])
+    assert '\\"type\\":\\"alarm\\"' in body and "DataUpdateSucceeded" in body and "RebalanceSucceeded" in body
+    assert "MemoryUtilization" in body and "ib-gateway" in body
+    assert "/aws/events/oxs-task-stopped" in body
+    assert all(f"/ecs/{task}" in body for task in TASKS) and "/aws/lambda/oxs-cost-stop" in body
+
+def test_dashboard_without_alarms(synth, make_env, resources):
+    """
+    With nothing scheduled the dashboard still shows the gateway and the logs.
+    """
+
+    ops = synth(make_env(schedules_enabled=False), rebalance_scheduled=False)["ops"]
+    board, = resources(ops, "AWS::CloudWatch::Dashboard").values()
+    body = json.dumps(board["Properties"]["DashboardBody"])
+    assert "Succeeded" not in body and "MemoryUtilization" in body

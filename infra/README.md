@@ -11,7 +11,7 @@ AWS 资源用 AWS CDK（Python）定义，分成 5 个 stack，每个 stack 部�
 | `oxs-network`：VPC、subnet、security group、`oxs.local` | [network_stack.py](network_stack.py) | I1 |
 | `oxs-identity`：IAM role、secret、SSM 参数 | [identity_stack.py](identity_stack.py) | I3 |
 | `oxs-compute`：ECS cluster、task definition、ib-gateway service、ECR、schedule | [compute_stack.py](compute_stack.py) | I2 |
-| `oxs-ops`：告警、budget `oxs-monthly`、$3 自动停用 | [ops_stack.py](ops_stack.py) | I5 |
+| `oxs-ops`：告警、task 停止事件的 log group、dashboard `oxs`、budget `oxs-monthly`、$3 自动停用 | [ops_stack.py](ops_stack.py) | I5 |
 | Lambda `oxs-cost-stop` 的代码 | [cost_stop.py](cost_stop.py) | I5 |
 | 所有告警邮件的文字（AD-48） | [alert_messages.py](alert_messages.py) | I5 |
 

@@ -38,11 +38,13 @@
 | IAM | role | task execution role `oxs-task-execution`、task role `oxs`、task role `ib-gateway`、EventBridge Scheduler 的 role `oxs-scheduler`、Lambda 的 role `oxs-cost-stop` | I3 |
 | Secrets Manager | secret | `oxs/ibkr/credentials`（IBKR 用户名、密码） | I3 |
 | SSM Parameter Store | standard parameter | `/oxs/ibkr/IBKR_*_ACCOUNT_ID`（手动放入，AD-52）、`_HOST`、`_PORT`、`_CLIENT_ID`（路径 `/oxs/ibkr/` 加环境变量名） | I3 |
-| CloudWatch Logs | log group | `/ecs/oxs-live`、`/ecs/oxs-data-update`、`/ecs/ib-gateway`、`/aws/lambda/oxs-cost-stop` | I2、5.6 |
+| CloudWatch Logs | log group | `/ecs/oxs-live`、`/ecs/oxs-data-update`、`/ecs/ib-gateway`、`/aws/lambda/oxs-cost-stop`、`/aws/events/oxs-task-stopped`（task 停止事件，AD-40） | I2、I5、5.6 |
+| CloudWatch Logs | resource policy | 允许 EventBridge 写 `/aws/events/oxs-task-stopped`（AD-40） | I5 |
 | S3 | bucket | `oxs-s3-bucket-1213`（已部署） | I4 |
 | CloudFormation | stack | `oxs-storage`、`oxs-network`、`oxs-identity`、`oxs-ops`（已部署）、`oxs-compute` | 5.7 |
 | EventBridge | rule | `oxs-oxs-live-stopped`、`oxs-oxs-data-update-stopped`（task 失败，AD-36）、`oxs-ib-gateway-stopped`（Gateway 掉线，AD-46）；邮件文字见 `infra/alert_messages.py`（AD-48） | I5 |
 | CloudWatch | alarm | `oxs-data-update-missing`、`oxs-rebalance-audit-missing`（AD-46），各带一个 CloudWatch Logs metric filter | I5 |
+| CloudWatch | dashboard | `oxs`（AD-40） | I5、5.5 |
 | SNS | topic | `oxs-alerts`（所有通知，AD-37）、`oxs-cost-stop`（只收费用 $3 这一档，AD-47） | I5 |
 | AWS Budgets | budget | `oxs-monthly`（AD-22、AD-37） | I5 |
 | Lambda | function | `oxs-cost-stop`（AD-47） | I5 |
@@ -138,7 +140,7 @@
 | AD-37 | 通知用 SNS 发邮件（topic `oxs-alerts`），手机推送用邮件 App 的通知；预算用 AWS Budgets（budget `oxs-monthly`） | 不需要第三方推送服务 | 第三方推送服务 | NFR-14、NFR-16、AD-21、AD-22；原 PD-17 | I5 |
 | AD-38 | ib-gateway 换新版本时先停旧的再起新的（ECS 的 minimumHealthyPercent = 0）；只在收盘后发布 | 同一 IBKR 用户名只能有一个会话，新旧 container 不能同时登录；收盘后短暂断开可以接受 | 先起新的再停旧的 | AD-3、AD-18；原 PD-18 | 5.8 |
 | AD-39 | 出问题时回滚：用上一个 git sha deploy `oxs-compute`（`-c image_tag=…`），schedule 指回上一个 image | 有了 AD-31、AD-32，每个版本都能指回去；CDK 管着 schedule，在 console 里改版本号会被下一次 deploy 改回去 | 在 console 里把版本号改回上一个 | AD-31、AD-32；原 PD-19 | 5.8 |
-| AD-40 | 不做监控面板，有 alarm 就够 | 只有 Quant Developer 一个人处理问题 | CloudWatch dashboard | NFR-15；原 PD-23 | I5 |
+| AD-40 | 一个 CloudWatch dashboard `oxs`：alarm 状态、每小时的成功次数、ib-gateway 的 CPU 和内存、task 停止事件、所有 log group 里最近的错误行，默认显示最近 7 天；EventBridge rule 除了发邮件，还把整条 ECS 事件写进 log group `/aws/events/oxs-task-stopped`，保留 30 天。告警仍以邮件为准，每封 task 停止的邮件带 dashboard 的链接 | 邮件只说这一次哪里出错，dashboard 一页看到 3 个 task 和 alarm 现在的状态和最近的历史；EventBridge rule 发出的事件本来不留记录。CloudWatch Logs 的 resource policy 每个 Region 最多 10 条，所以只建一条，不用 CDK 的 `CloudWatchLogGroup` target（它每条 rule 建一条） | 不做监控面板，只靠 alarm（2026-12-23 改掉）；开 Container Insights（每月要钱） | NFR-9、NFR-14、NFR-15；原 PD-23 | I5 |
 | AD-41 | Region 用 eu-west-2（London） | 团队和交易都在英国运行 | — | 原 PD-3 | I1、5.7 |
 | AD-42 | prod 账号 ID `444533562476`；现在不用 AWS Organizations，dev 账号开出来时再建，届时登录方式换成 IAM Identity Center | 三人团队、只有一个账号；以后加入 Organizations 不影响账号里已有的资源 | 现在就建 Organizations | NFR-11、NFR-20、AD-17；原 PD-2 | 5.7 |
 | AD-43 | ib-gateway image 用社区做好的 image（IB Gateway + IBC + Xvfb），按 digest 固定版本，复制到我们的 ECR `ib-gateway` 再运行；升级 = 复制新版本到 ECR，按 AD-38 收盘后发布 | 让 IB Gateway 在没有人、没有屏幕的 container 里自动登录、处理弹窗和重启，社区项目已经做好；复制到 ECR 后版本固定，不依赖外部仓库 | 自己写 Dockerfile；ECS 直接从社区仓库拉 | AD-2、AD-31、AD-38；原 PD-9 | 5.8 |
@@ -289,7 +291,7 @@ ib-gateway 的 task 由 ECS 启动时（发布、AZ 故障，和 rebalance 无�
 
 ### 5.5 告警与自动停用
 
-告警与自动停用指哪些情况会通知 Quant Developer、费用到哪条线时自动停用，以及收到通知后人怎么处理。这部分在 `oxs-ops` stack（`infra/ops_stack.py`）。所有通知都发到 SNS topic `oxs-alerts`，再发邮件给 Quant Developer，手机推送用邮件 App 的通知（AD-21、AD-37）；不做监控面板（AD-40）。邮件写成几行能直接看懂的文字（AD-48），见下面的「通知邮件」。出错时系统怎么做见第 4 节。
+告警与自动停用指哪些情况会通知 Quant Developer、费用到哪条线时自动停用，以及收到通知后人怎么处理。这部分在 `oxs-ops` stack（`infra/ops_stack.py`）。所有通知都发到 SNS topic `oxs-alerts`，再发邮件给 Quant Developer，手机推送用邮件 App 的通知（AD-21、AD-37）；现在的状态和最近的历史看 dashboard `oxs`（AD-40），见下面的「dashboard」。邮件写成几行能直接看懂的文字（AD-48），见下面的「通知邮件」。出错时系统怎么做见第 4 节。
 
 | 告警 | 状态 | 怎么判断 | 什么时候通知 |
 |---|---|---|---|
@@ -314,11 +316,25 @@ ib-gateway 的 task 由 ECS 启动时（发布、AZ 故障，和 rebalance 无�
 | AWS Budgets（$1、$2） | AWS 的固定格式：到了哪条线、当月花费 | 改不了 |
 | Lambda `oxs-cost-stop`（$3） | 停用了哪些 schedule、Gateway 已停、怎么恢复 | `COST_STOPPED` |
 
-SNS 邮件的标题固定是 "AWS Notification Message"，所以第一行写摘要。测试阶段改文字的步骤：
+SNS 邮件的标题固定是 "AWS Notification Message"，所以第一行写摘要。task 停止的邮件最后一行是 dashboard `oxs` 的链接。测试阶段改文字的步骤：
 
 1. 改 `infra/alert_messages.py`，运行 `make alert-preview` 看效果；有真实事件时存成 JSON，用 `make alert-preview EVENT=event.json` 看。
 2. 在 `infra/` 下运行 `npx aws-cdk deploy oxs-ops -c env=prod`，只更新告警，不动其他 stack。
 3. 用一次真的失败测试整条链路：`aws ecs run-task` 启动 `oxs-data-update`，用 command override 让它直接 `exit 2`，几分钟内应该收到邮件。换行和事件里缺的字段（例如 task 没启动起来时没有退出码）在邮件里长什么样，以这一步为准。
+
+dashboard（AD-40）：
+
+CloudWatch dashboard `oxs` 在 console 的 CloudWatch → Dashboards 里，默认显示最近 7 天，从上到下是：
+
+| 部分 | 内容 | 没有数据时 |
+|---|---|---|
+| alarm | `oxs-data-update-missing`、`oxs-rebalance-audit-missing` 现在的状态 | schedule 都关着时没有 alarm，这一部分不显示 |
+| 每小时的成功次数 | 两个 alarm 用的成功日志计数 | 同上 |
+| ib-gateway CPU、内存 | ECS service 自带的 metric，每 5 分钟一个点 | 没有点 = Gateway 没在运行 |
+| task 停止事件 | `/aws/events/oxs-task-stopped` 里的事件：时间、task、退出码、停止原因 | 没有行 = 这段时间没有 task 失败、Gateway 没停 |
+| 最近的错误日志 | 3 个 task 和 Lambda `oxs-cost-stop` 的 log group 里含 error、exception、traceback 的行 | 没有行 = 没有错误；`oxs-compute` 部署前 log group 不存在，这一部分报错 |
+
+dashboard 只用来看；alarm、通知都不依赖它。
 
 收到通知后，Quant Developer 按下面的步骤处理：
 
@@ -337,7 +353,8 @@ SNS 邮件的标题固定是 "AWS Notification Message"，所以第一行写摘�
 
 | 项目 | 状态 | 内容 |
 |---|---|---|
-| 日志 | 已决定 | 标准输出、错误输出写到 CloudWatch Logs，每个 ECS service、task 一个 log group（`/ecs/…`），保留 30 天；要长期留的运行记录、运行审计在 S3 |
+| 日志 | 已决定 | 标准输出、错误输出写到 CloudWatch Logs，每个 ECS service、task 一个 log group（`/ecs/…`），保留 30 天；task 停止事件在 `/aws/events/oxs-task-stopped`，也保留 30 天（AD-40）；要长期留的运行记录、运行审计在 S3 |
+| 状态 | 已决定 | dashboard `oxs` 一页看 alarm、Gateway、task 停止事件和错误日志（AD-40、第 5.5 节） |
 | 退出码 | 已决定 | `oxs-live`、`oxs-data-update` 返回 0 / 1 / 2（含义见第 4 节）；performance 在上线前、实盘收益不足 2 天时只打印原因，返回 0 |
 | 成功日志 | 已决定 | S3 上运行的 task 最后一行是 `task finished: {命令} exit_code={退出码}`，alarm 按它计数（AD-46） |
 
@@ -408,6 +425,8 @@ Quant Developer 在本机 `infra/` 下运行 `npx aws-cdk deploy <stack> -c env=
 | Cloud Map private DNS namespace（含一个 Route 53 private hosted zone） | 约 $0.6 |
 | Secrets Manager（1 个 secret） | 约 $0.4 |
 | S3、ECR 存储、CloudWatch Logs | 按用量，预计几美元 |
+| CloudWatch dashboard `oxs` | 每个账号前 3 个免费，之后每个约 $3 |
+| Logs Insights（dashboard 里两个日志查询，每次打开或刷新都跑一次） | 按扫描量 $0.0063/GB，日志很少，几美分以内 |
 | SSM standard parameter、Internet Gateway、S3 gateway endpoint、route table、security group | 免费 |
 | **合计** | Gateway 用 0.5 vCPU 时约 $27–30 |
 
