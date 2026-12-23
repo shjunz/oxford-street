@@ -8,12 +8,15 @@ universe: [CONTFUT:MES:CME, CONTFUT:MNQ:CME, CONTFUT:M2K:CME,
            CONTFUT:MYM:CBOT, CONTFUT:MGC:COMEX, CONTFUT:MCL:NYMEX]
 
 # 调仓频率：哪些交易日调仓（days）+ 当天几点调仓（times），每个时间点是一次调仓（slot）
-# 本策略：每月第一个交易日（上个月最后一个交易日之后的那个交易日）芝加哥时间 14:45 调仓一次
-# 时间点由 EventBridge Scheduler 按 times 触发 --submit 运行（python -m oxs.live schedule strategy_example 打印表达式）
+# 本策略：每个交易日芝加哥时间 08:30–15:00（CME 日盘）每 30 分钟调仓一次，一天 14 次
+# 也可以用 times 列出时间点，例如 times: ["09:00", "12:00", "14:45"]；times 和 every_minutes 只能写一个
+# 时间点由 EventBridge Scheduler 按时间点触发 --submit 运行（python -m oxs.live schedule strategy_example 打印表达式）
 rebalance:
-  days: M                     # D = 每个交易日 / W = 每周第一个交易日 / M = 每月第一个交易日
-  times: ["14:45"]            # 交易所时区的时间，可写多个做日内调仓，例如 ["09:00", "12:00", "14:45"]
-  timezone: America/Chicago   # times 的时区；不写即品种池交易所日历的时区（CME 为芝加哥）
+  days: D                     # D = 每个交易日 / W = 每周第一个交易日 / M = 每月第一个交易日
+  every_minutes: 30           # 从 start 到 end 每 30 分钟一个时间点
+  start: "08:30"              # 第一个时间点（CME 日盘开盘）
+  end: "15:00"                # 最后一个时间点；在 16:00 的每日休市、16:05 的 Gateway 重启和 16:15 的 performance 之前
+  timezone: America/Chicago   # 时间点的时区；不写即品种池交易所日历的时区（CME 为芝加哥）
   window_minutes: 10          # 定时运行在时间点后 10 分钟内启动才算这一次调仓，晚了就不下单
 
 # 回看长度：每次读取 150 个交易日 = 动量要用的 126 个交易日 + 余量

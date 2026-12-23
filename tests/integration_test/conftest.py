@@ -28,6 +28,9 @@ INSTRUMENTS = pd.DataFrame({
     "exchange": ["CME", "CME", "COMEX"], "multiplier": [5.0, 5.0, 10.0], "min_tick": [0.25, 0.25, 0.1],
     "last_trade_date": [date(2026, 12, 18), date(2027, 3, 19), date(2027, 2, 24)]})
 
+# Rebalance rule of the fake strategy, whatever strategy_example ships with: one slot at 14:45
+REBALANCE = {"days": "M", "times": ["14:45"], "timezone": "America/Chicago", "window_minutes": 10}
+
 # %%
 # Fake Strategy
 
@@ -128,7 +131,7 @@ class Runner:
         strategy = make_strategy(self.tmp_path, weight)
         strategy = replace(strategy, paper={**strategy.paper, **(paper or {})},
                            config={**strategy.config,
-                                   "rebalance": {**strategy.config["rebalance"], "days": "D", **(rebalance or {})},
+                                   "rebalance": {**REBALANCE, "days": "D", **(rebalance or {})},
                                    **(config or {})})
         hour, minute = at or (14, 50)
         self.broker = FakeBroker(datetime(2026, 12, 14, hour, minute, tzinfo=CT), previous, **(broker or {}))

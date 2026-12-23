@@ -36,7 +36,7 @@ endlegend
 ' ---- 调度：4 种 schedule，芝加哥时间 ----
 ' left to right direction 下同一组里先声明的排在下面，所以 4、3、2、1 倒着写，图上从上往下是 1、2、3、4
 rectangle "<$EventBridge{scale=0.4,color=#E7157B}>\n$aws("EventBridge Scheduler")（芝加哥时间）\n$awst("schedule group") $res("oxs")" as EB <<grp>> {
-  rectangle "<b>4：Gateway 启停</b>（paper 阶段，AD-55）\n$res("oxs-gateway-start-{HHMM}")、$res("oxs-gateway-stop-{HHMM}")\n<b>每个工作日 · 每个时间窗口的开始、结束</b>\n窗口 = 第一次运行前 15 分钟到最后一次运行后 50 分钟\n现在是 14:30–17:35\n→ $job("ib-gateway") 的 $awst("desired count") 改成 1、0" as S_GW <<aws>>
+  rectangle "<b>4：Gateway 启停</b>（paper 阶段，AD-55）\n$res("oxs-gateway-start-{HHMM}")、$res("oxs-gateway-stop-{HHMM}")\n<b>每个工作日 · 每个时间窗口的开始、结束</b>\n窗口 = 第一次运行前 15 分钟到最后一次运行后 50 分钟\n现在是 08:15–17:35\n→ $job("ib-gateway") 的 $awst("desired count") 改成 1、0" as S_GW <<aws>>
   rectangle "<b>3：$job("data_update")</b>\n$res("oxs-data-update-{provider}")\n<b>交易日 16:45</b>\n每个数据供应商一条\n→ $job("data_update_{provider}")" as S_DATA <<aws>>
   rectangle "<b>2：$job("performance")</b>\n$res("oxs-performance-{strategy}")\n<b>交易日 16:15</b>\n每个策略一条\n→ $job("performance") {name}" as S_PERF <<aws>>
   rectangle "<b>1：$job("rebalance")</b>\n$res("oxs-rebalance-{strategy}-{HHMM}")\n<b>每个工作日 · 每个调仓时间点</b>\n每个策略的每个时间点一条\n→ $job("rebalance") {name} --submit" as S_REB <<aws>>

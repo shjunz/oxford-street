@@ -36,6 +36,9 @@ STRATEGY_FILES = ("config.yaml", "data.py", "weights.py")
 # Clock of the run: Monday 2026-12-14, five minutes after the 14:45 slot
 NOW = datetime(2026, 12, 14, 14, 50, tzinfo=CT)
 
+# Rebalance rule of these rounds, whatever strategy_example ships with: the first session of the month at 14:45
+REBALANCE = {"days": "M", "times": ["14:45"], "timezone": "America/Chicago", "window_minutes": 10}
+
 # %%
 # Helpers
 
@@ -63,9 +66,9 @@ def round_env(tmp_path, data_dir, monkeypatch):
     folder.mkdir(parents=True)
     for name in STRATEGY_FILES:
         shutil.copy(source / name, folder / name)
-    # No shared features: these rounds run without the nightly data_update that computes them
+    # No shared features: these rounds run without the nightly data_update that computes them; the rebalance rule is fixed
     content = yaml.safe_load((folder / "config.yaml").read_text())
-    (folder / "config.yaml").write_text(yaml.safe_dump({**content, "features": None}))
+    (folder / "config.yaml").write_text(yaml.safe_dump({**content, "features": None, "rebalance": REBALANCE}))
     for module in (loader, backtest_loader):
         monkeypatch.setattr(module, "STRATEGY_ROOT", tmp_path / "strategy")
         monkeypatch.setattr(module, "REPO_ROOT", tmp_path)

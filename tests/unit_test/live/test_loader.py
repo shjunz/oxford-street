@@ -20,8 +20,10 @@ from oxs.live.loader import load_strategy
 # Strategy folders checked into the repository
 REPO_STRATEGIES = loader.STRATEGY_ROOT
 
-# config.yaml of strategy_example, the base of every test config
-BASE = yaml.safe_load((REPO_STRATEGIES / "strategy_example" / "config.yaml").read_text())
+# config.yaml of strategy_example, the base of every test config, with a fixed monthly rebalance rule whatever
+# strategy_example ships with: the roll_days and embargo checks depend on it
+BASE = {**yaml.safe_load((REPO_STRATEGIES / "strategy_example" / "config.yaml").read_text()),
+        "rebalance": {"days": "M", "times": ["14:45"], "timezone": "America/Chicago", "window_minutes": 10}}
 
 # data.py and weights.py of the test strategy
 DATA_PY = "def fetch(config, start, end):\n    return None\n"

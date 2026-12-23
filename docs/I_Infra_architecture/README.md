@@ -155,7 +155,7 @@
 | AD-51 | EventBridge Scheduler 经 universal target `aws-sdk:ecs:runTask` 启动 task，输入是完整的 RunTask 请求（cluster、task definition 版本、subnet、security group、command） | 请求和 RunTask API 一一对应，没有歧义；command 按 schedule 写死 | templated target `EcsParameters` | AD-26、AD-32 | I2 |
 | AD-52 | IBKR 用户名、密码和每个账户的 `IBKR_*_ACCOUNT_ID` 不进 git，由 Quant Developer 第一次部署后手动放进 Secrets Manager、SSM；CDK 只建 secret（值先是生成的占位）和其余三个 SSM 参数 | 账户号和密码不进仓库；CloudFormation 不会覆盖手动放进去的值 | 写在 `cdk.json` | NFR-10、AD-9 | I3 |
 | AD-54 | 每个上线的策略在 CloudWatch 上有 4 个 metric（dimension `Strategy`）：`RebalanceFailed`（`--submit` 的一轮被挡住或部分被拒为 1，发出为 0）、`DailyPnl`（最后一个交易日的策略盈亏，USD，扣手续费）、`CumulativeReturn`、`Drawdown`（权益 = 1 + 上线以来日收益之和，和 drawdown 规则同一算法）；`oxs-live` 在 S3 上运行时每个 metric 打印一行 JSON 日志 `{"oxs_metric": 名字, "strategy": …, "value": …}`（`oxs.runtime.task.print_metric`），`oxs-ops` 用 metric filter 生成 metric。每个策略一个回撤 alarm `oxs-drawdown-{strategy}`：当天回撤 ≥ `config.yaml` 的 `drawdown.threshold`（没有规则时 10%）就发邮件；dashboard `oxs-strategies` 每个策略一行图，默认显示最近 90 天。只为 schedule 已启用的策略建（AD-50），策略上线、下线后要 deploy `oxs-ops`。分析（实盘与仿真对比、归因、持仓）仍看表现评估报告 PDF | 回答"策略在不在正常跑"；metric filter 不需要给 task 加 IAM 权限，和 AD-46 同一种做法；每个策略 4 个 metric，前 10 个免费，2 个策略以内不收费 | EMF（CloudWatch embedded metric format；要先确认 Fargate 的 awslogs 日志驱动下会不会自动解析，metric filter 不用确认）；task 调 `PutMetricData`（要加 IAM 权限）；Redshift 或 Athena 做策略报表（数据量很小，用不上） | NFR-14、NFR-15 | I5、5.5 |
-| AD-55 | paper 阶段（`cdk.json` 的 `trading_mode` 是 paper）ib-gateway 只在时间窗口内运行：每个工作日按启用的 rebalance 时间点、performance（16:15）、data_update（16:45），从第一次运行前 15 分钟到最后一次运行后 50 分钟（task 的时间上限，AD-15），相隔不到 60 分钟的窗口合成一个；每个窗口两条 EventBridge Scheduler schedule `oxs-gateway-start-{HHMM}`、`oxs-gateway-stop-{HHMM}`（芝加哥时间），经 universal target `aws-sdk:ecs:updateService` 把 desired count 改成 1、0，放在 schedule group `oxs`；deploy 时 desired count 是 `cdk.json` 的 `ib_gateway_count`（paper 阶段 0）。strategy_example 现在的窗口是 14:30–17:35。`trading_mode` 改成 live 时不建窗口，`ib_gateway_count` 改成 1，回到全天运行 | Gateway 全天运行每月约 $28，只在窗口内运行约 $2.6；rebalance 每个工作日都先连 IBKR 读时钟再判断是不是调仓日，所以窗口每个工作日都要有；paper 账户登录一般不需要 2FA，每次启动重新登录可以接受 | 全天运行（真钱账户仍用，NFR-5：每次登录都要批准 2FA）；Fargate Spot 全天运行（约 $11，随时被回收后要重新登录） | NFR-5、NFR-14、AD-3、AD-45、AD-47 | I2、I6 |
+| AD-55 | paper 阶段（`cdk.json` 的 `trading_mode` 是 paper）ib-gateway 只在时间窗口内运行：每个工作日按启用的 rebalance 时间点、performance（16:15）、data_update（16:45），从第一次运行前 15 分钟到最后一次运行后 50 分钟（task 的时间上限，AD-15），相隔不到 60 分钟的窗口合成一个；每个窗口两条 EventBridge Scheduler schedule `oxs-gateway-start-{HHMM}`、`oxs-gateway-stop-{HHMM}`（芝加哥时间），经 universal target `aws-sdk:ecs:updateService` 把 desired count 改成 1、0，放在 schedule group `oxs`；deploy 时 desired count 是 `cdk.json` 的 `ib_gateway_count`（paper 阶段 0）。strategy_example 现在的窗口是 08:15–17:35（08:30–15:00 每 30 分钟调仓）。`trading_mode` 改成 live 时不建窗口，`ib_gateway_count` 改成 1，回到全天运行 | Gateway 全天运行每月约 $28，只在窗口内运行约 $7.9（strategy_example 现在的窗口）；rebalance 每个工作日都先连 IBKR 读时钟再判断是不是调仓日，所以窗口每个工作日都要有；paper 账户登录一般不需要 2FA，每次启动重新登录可以接受 | 全天运行（真钱账户仍用，NFR-5：每次登录都要批准 2FA）；Fargate Spot 全天运行（约 $11，随时被回收后要重新登录） | NFR-5、NFR-14、AD-3、AD-45、AD-47 | I2、I6 |
 | AD-56 | paper 账户和真钱账户用不同的 IBKR 用户名、密码：secret `oxs/ibkr/credentials` 里存两套键 `paper_username`、`paper_password`、`live_username`、`live_password`，ib-gateway 按 `cdk.json` 的 `trading_mode` 只注入那一套到 `TWS_USERID`、`TWS_PASSWORD`；换成 live 时改 `trading_mode` 再 deploy `oxs-compute`。没有 live 账户时 secret 里可以只有 paper 两个键 | IBKR 的 paper 账户有自己单独的用户名和密码；一个 secret 每月 $0.40，两个 secret 要 $0.80，权限也要给两份；切换只改一个设置 | 两个 secret（`oxs/ibkr/paper`、`oxs/ibkr/live`）；一个 container 同时跑 paper 和 live（gnzsnz 的 `TRADING_MODE=both`，现在不需要） | NFR-10、NFR-14、AD-9、AD-52 | I3 |
 | AD-53 | 第一次部署 `oxs-compute` 时 ib-gateway 的 desired count 先设成 0（`-c ib_gateway_count=0`；paper 阶段 `cdk.json` 本来就是 0），推完两个 image 再设成 1 | ECR repository 在 `oxs-compute` 里，第一次部署前还没有 image；desired count 为 1 时 service 一直起不来，部署会卡住 | ECR repository 单独一个 stack | AD-25 | 5.7 |
 
@@ -437,9 +437,9 @@ Quant Developer 在本机 `infra/` 下运行 `npx aws-cdk deploy <stack> -c env=
 
 | 项目 | 类别 | 每月 |
 |---|---|---|
-| ib-gateway 的 Fargate（x86_64，0.5 vCPU / 2 GB，AD-33）：paper 阶段每个工作日 14:30–17:35，每月约 67.8 小时（AD-55） | 时间窗口 | $2.27（全天运行 $24.46） |
-| ib-gateway 的 public IPv4：同上 | 时间窗口 | $0.34（全天运行 $3.65） |
-| `oxs-live`（ARM64，0.5 vCPU / 2 GB，含 public IPv4）：每个策略每月约 2.9 小时 | 按次运行 | 每个策略约 $0.10 |
+| ib-gateway 的 Fargate（x86_64，0.5 vCPU / 2 GB，AD-33）：paper 阶段每个工作日 08:15–17:35，每月约 205.3 小时（AD-55） | 时间窗口 | $6.88（全天运行 $24.46） |
+| ib-gateway 的 public IPv4：同上 | 时间窗口 | $1.03（全天运行 $3.65） |
+| `oxs-live`（ARM64，0.5 vCPU / 2 GB，含 public IPv4）：strategy_example 每天 14 次调仓和 1 次 performance，每月约 17.2 小时 | 按次运行 | strategy_example 约 $0.55 |
 | `oxs-data-update`（ARM64，1 vCPU / 4 GB，含 public IPv4）：每个数据供应商每月约 5.5 小时 | 按次运行 | 每个数据供应商约 $0.32 |
 | Cloud Map private DNS namespace `oxs.local`（Route 53 private hosted zone $0.50，注册的 Gateway $0.10） | 固定月费 | $0.60 |
 | Secrets Manager（1 个 secret） | 固定月费 | $0.40 |
@@ -447,13 +447,13 @@ Quant Developer 在本机 `infra/` 下运行 `npx aws-cdk deploy <stack> -c env=
 | ECR（$0.10 / GB·月；假设两个 repository 共 1.5 GB） | 按存储量 | 约 $0.15 |
 | CloudWatch：metric 2 + 每个策略 4 个、alarm 2 + 每个策略 1 个、dashboard 2 个、Logs 5 GB 以内 | 免费额度内 | $0；第 3 个策略起 metric 每个策略 +$1.20 |
 | Lambda、SNS 邮件、EventBridge rule 和 Scheduler、Budgets、SSM standard parameter、IAM、VPC、Internet Gateway、S3 gateway endpoint、security group、CloudFormation、每月 100 GB 以内的流出流量 | 免费额度内 | $0 |
-| **合计**（部署 `oxs-compute`，1 个策略、1 个数据供应商，paper 阶段） | — | **约 $4.3**（全天运行约 $29.8） |
+| **合计**（schedule 已启用，strategy_example、1 个数据供应商，paper 阶段） | — | **约 $10.1**（全天运行约 $30.3） |
 
 ![I6 费用](I6-costs.svg)
 
-最大的一项是 ib-gateway。paper 阶段它只在时间窗口内运行，Fargate 和 public IPv4 一共约 $2.6，占 61%；上真钱改回全天运行后约 $28.1，占 94%。成本超标时，先看 Gateway 的运行时间和规格。
+最大的一项是 ib-gateway。paper 阶段它只在时间窗口内运行，Fargate 和 public IPv4 一共约 $7.9，占 79%；上真钱改回全天运行后约 $28.1，占 93%。窗口的长短由策略的调仓时间决定：strategy_example 从 08:30 到 15:00 每 30 分钟调仓，窗口有 9 小时 20 分钟。成本超标时，先看 Gateway 的运行时间和规格。
 
-schedule 没启用时 Gateway 不运行，每月只有固定月费约 $1.0，正好在"预测当月超过 $1"这条通知线上。启用以后（现在的状态），paper 阶段合计约 $4.3，仍高于测试阶段 $3 的停用线（NFR-14），每月 21 号前后会被自动停用（第 5.5 节）；全天运行时 Gateway 每天约 $0.92，每月 3–4 号就会停用。停用后每月还剩约 $1.3 的固定月费和存储。
+schedule 没启用时 Gateway 不运行，每月只有固定月费约 $1.0，正好在"预测当月超过 $1"这条通知线上。启用以后（现在的状态），paper 阶段合计约 $10.1，高于测试阶段 $3 的停用线（NFR-14），每月 9–10 号前后会被自动停用（第 5.5 节）；全天运行时 Gateway 每天约 $0.92，每月 3–4 号就会停用。停用后每月还剩约 $1.3 的固定月费和存储。
 
 ## 7. 写法约定
 
