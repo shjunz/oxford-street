@@ -85,7 +85,7 @@ features:
 
 # Paper trading：dry run 也会用到（读账户持仓、做风控检查）。
 paper:
-  enabled: false              # 开关：dry run 核对无误后才改为 true
+  enabled: true               # 开关：dry run 核对无误后才改为 true
   broker: ibkr                # 券商：ibkr
   mode: paper                 # 只接受 paper，不支持真金白银交易
   account: STRATEGY_EXAMPLE   # 账户号从 IBKR_STRATEGY_EXAMPLE_ACCOUNT_ID 读取

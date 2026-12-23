@@ -199,9 +199,10 @@ def test_submitted_round(round_env, nightly):
 
 def test_disabled_strategy_is_not_submitted(round_env):
     """
-    strategy_example ships with paper.enabled false: --submit is blocked.
+    With paper.enabled false, --submit is blocked.
     """
 
+    round_env["set_config"](paper={"enabled": False})
     assert cli.main(["rebalance", "strategy_example", "--submit", "--force"]) == 1
     record = _record(round_env["folder"])
     assert record["status"] == "blocked" and round_env["brokers"][-1].submitted == []

@@ -2,7 +2,7 @@
 
 本文件讲 Oxford Street 的程序在 AWS 上**怎么运行**。程序怎么分见 C4（[workspace.dsl](../C4_System_architecture/workspace.dsl)，哪个代码包跑在哪个节点上见 [C2-deployment-ibkr.svg](../C4_System_architecture/C2-deployment-ibkr.svg)）；数据怎么流、bucket 里的路径和保留规则见 D4（[D3.1](../D4_Data_architecture/D3_physical/D3-1-storage-layout.svg)）。
 
-已部署的是 `oxs-storage`、`oxs-network`、`oxs-identity`、`oxs-ops` 四个 stack；`oxs-compute` 的 CDK 代码在 `infra/`，还没部署；部署步骤见第 5.7、5.8 节，还没做的事见[部署待办清单](../src_next_update/2026_12_23.md)。
+`oxs-storage`、`oxs-network`、`oxs-identity`、`oxs-compute`、`oxs-ops` 五个 stack 都已部署，CDK 代码在 `infra/`；`strategy_example` 的 paper schedule 已启用；部署步骤见第 5.7、5.8 节，还没做的事见[部署待办清单](../src_next_update/2026_12_23.md)。
 
 本文件分为 8 节，第一次读按顺序读前 5 节：
 
@@ -19,7 +19,7 @@
 
 每个交易日，EventBridge Scheduler 按策略的调仓时间、收盘后、休市后各启动一次临时的 ECS Fargate task。task 跑几分钟：从 S3 取回上次的记录，经 ib-gateway 服务连 IBKR 读账户、下单，再把记录存回 S3，然后停止。ib-gateway 一直登录 IBKR，是唯一长时间运行的部分；paper 阶段它只在这些 task 前后的时间窗口内运行（AD-55）。所有数据和运行记录都在一个 S3 bucket 里；回测和部署在 Quant Developer 本机做。
 
-我们在 AWS 里创建的资源如下表，每种资源类型占一行。名字按 AD-27 的规则起；资源本身还没定的写"未定义"或"建议"，对应第 3.2 节的 PD。目前 `oxs-compute` 里的资源还没部署，其余已部署。这张表是资源的唯一清单，I 图里不再重复列。
+我们在 AWS 里创建的资源如下表，每种资源类型占一行。名字按 AD-27 的规则起；资源本身还没定的写"未定义"或"建议"，对应第 3.2 节的 PD。表里的资源都已部署。这张表是资源的唯一清单，I 图里不再重复列。
 
 | AWS service | 资源类型 | 我们创建的（名字） | 细看 |
 | --- | --- | --- | --- |
@@ -41,7 +41,7 @@
 | CloudWatch Logs | log group | `/ecs/oxs-live`、`/ecs/oxs-data-update`、`/ecs/ib-gateway`、`/aws/lambda/oxs-cost-stop`、`/aws/events/oxs-task-stopped`（task 停止事件，AD-40） | I2、I5、5.6 |
 | CloudWatch Logs | resource policy | 允许 EventBridge 写 `/aws/events/oxs-task-stopped`（AD-40） | I5 |
 | S3 | bucket | `oxs-s3-bucket-1213`（已部署） | I4 |
-| CloudFormation | stack | `oxs-storage`、`oxs-network`、`oxs-identity`、`oxs-ops`（已部署）、`oxs-compute` | 5.7 |
+| CloudFormation | stack | `oxs-storage`、`oxs-network`、`oxs-identity`、`oxs-compute`、`oxs-ops`（都已部署） | 5.7 |
 | EventBridge | rule | `oxs-oxs-live-stopped`、`oxs-oxs-data-update-stopped`（task 失败，AD-36）、`oxs-ib-gateway-stopped`（Gateway 掉线，AD-46）；邮件文字见 `infra/alert_messages.py`（AD-48） | I5 |
 | CloudWatch | alarm | `oxs-data-update-missing`、`oxs-rebalance-audit-missing`（AD-46），各带一个 CloudWatch Logs metric filter；`oxs-drawdown-{strategy}`（每个上线的策略一个，AD-54） | I5 |
 | CloudWatch | metric | 命名空间 `oxs`：`DataUpdateSucceeded`、`RebalanceSucceeded`（AD-46）；`RebalanceFailed`、`DailyPnl`、`CumulativeReturn`、`Drawdown`，dimension `Strategy`（AD-54），都由 `/ecs/…` 上的 metric filter 生成 | I5 |
@@ -398,7 +398,7 @@ Quant Developer 在本机 `infra/` 下运行 `npx aws-cdk deploy <stack> -c env=
 | `oxs-storage` | 已部署（`infra/storage_stack.py`） | S3 bucket `oxs-s3-bucket-1213`；termination protection 开启，删 stack 时不删 bucket | — |
 | `oxs-network` | 已部署（`infra/network_stack.py`） | VPC、2 个 public subnet、Internet Gateway、S3 gateway endpoint、route table、security group、private DNS namespace `oxs.local` | — |
 | `oxs-identity` | 已部署（`infra/identity_stack.py`） | IAM task execution role、task role、Secrets Manager secret、SSM 参数（`ACCOUNT_ID` 除外，AD-52） | — |
-| `oxs-compute` | 未部署（`infra/compute_stack.py`） | ECS cluster、task definition `oxs-live`、`oxs-data-update`、`ib-gateway`、ECS service `ib-gateway`、ECR repository、log group、schedule group `oxs` 和 schedule（从 `strategy/*/config.yaml` 生成）、role `oxs-scheduler` | `oxs-network`、`oxs-identity` |
+| `oxs-compute` | 已部署（`infra/compute_stack.py`） | ECS cluster、task definition `oxs-live`、`oxs-data-update`、`ib-gateway`、ECS service `ib-gateway`、ECR repository、log group、schedule group `oxs` 和 schedule（从 `strategy/*/config.yaml` 生成）、role `oxs-scheduler` | `oxs-network`、`oxs-identity` |
 | `oxs-ops` | 已部署（`infra/ops_stack.py`） | EventBridge rule、task 停止事件的 log group、alarm 和 metric filter（含每个上线策略的回撤 alarm）、dashboard `oxs-infra`、`oxs-strategies`、SNS topic `oxs-alerts`、`oxs-cost-stop`、budget `oxs-monthly`、Lambda `oxs-cost-stop` 和它的 role | 不依赖其他 stack；读 `strategy/*/config.yaml` |
 
 第一次部署按下面的顺序做（AD-53）：
@@ -453,7 +453,7 @@ Quant Developer 在本机 `infra/` 下运行 `npx aws-cdk deploy <stack> -c env=
 
 最大的一项是 ib-gateway。paper 阶段它只在时间窗口内运行，Fargate 和 public IPv4 一共约 $2.6，占 61%；上真钱改回全天运行后约 $28.1，占 94%。成本超标时，先看 Gateway 的运行时间和规格。
 
-现在 `oxs-compute` 还没部署，每月只有固定月费约 $1.0，正好在"预测当月超过 $1"这条通知线上。部署以后，paper 阶段合计约 $4.3，仍高于测试阶段 $3 的停用线（NFR-14），每月 21 号前后会被自动停用（第 5.5 节）；全天运行时 Gateway 每天约 $0.92，每月 3–4 号就会停用。停用后每月还剩约 $1.3 的固定月费和存储。
+schedule 没启用时 Gateway 不运行，每月只有固定月费约 $1.0，正好在"预测当月超过 $1"这条通知线上。启用以后（现在的状态），paper 阶段合计约 $4.3，仍高于测试阶段 $3 的停用线（NFR-14），每月 21 号前后会被自动停用（第 5.5 节）；全天运行时 Gateway 每天约 $0.92，每月 3–4 号就会停用。停用后每月还剩约 $1.3 的固定月费和存储。
 
 ## 7. 写法约定
 

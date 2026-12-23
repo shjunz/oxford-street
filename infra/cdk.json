@@ -7,7 +7,7 @@
         "bucket_name": "oxs-s3-bucket-1213",
         "stack_prefix": "oxs",
         "secret_name": "oxs/ibkr/credentials",
-        "schedules_enabled": false,
+        "schedules_enabled": true,
         "trading_mode": "paper",
         "client_id_base": {"STRATEGY_EXAMPLE": 10},
         "data_update": {"ibkr": "STRATEGY_EXAMPLE"},
