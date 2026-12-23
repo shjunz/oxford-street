@@ -27,8 +27,9 @@ RUN uv sync --locked --no-dev --extra live --extra aws --no-install-project
 COPY src ./src
 COPY strategy ./strategy
 
-# Non-root user; data/ and strategy/ are written during a run and emptied when the task ends
-RUN useradd --create-home --uid 1000 oxs && mkdir -p data && chown -R oxs:oxs data strategy
+# Non-root user; data/ and strategy/ are written during a run and emptied when the task ends.
+# COPY keeps the file modes of the build machine, so src/ is made readable for every user
+RUN useradd --create-home --uid 1000 oxs && mkdir -p data && chown -R oxs:oxs data strategy && chmod -R a+rX src
 USER oxs
 
 # Commit of this image, written into every audit log (oxs.runtime.storage)
