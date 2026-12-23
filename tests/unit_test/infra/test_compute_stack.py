@@ -57,25 +57,29 @@ def test_oxs_tasks_get_the_bucket_and_connection_settings(tasks):
 
 def test_gateway_logs_in_and_restarts_after_the_close(tasks):
     """
-    The gateway gets the IBKR login from the secret and restarts at 16:05 Chicago (AD-45).
+    The gateway gets the IBKR login of its trading mode from the secret (AD-56) and restarts at
+    16:05 Chicago (AD-45).
     """
 
     gateway, = tasks["ib-gateway"]["ContainerDefinitions"]
     env = {e["Name"]: e["Value"] for e in gateway["Environment"]}
     assert env["AUTO_RESTART_TIME"] == "04:05 PM" and env["TIME_ZONE"] == "America/Chicago"
     assert env["TRADING_MODE"] == "paper" and env["READ_ONLY_API"] == "no"
-    assert {s["Name"] for s in gateway["Secrets"]} == {"TWS_USERID", "TWS_PASSWORD"}
+    secrets = {s["Name"]: json.dumps(s["ValueFrom"]) for s in gateway["Secrets"]}
+    assert set(secrets) == {"TWS_USERID", "TWS_PASSWORD"}
+    assert ":paper_username::" in secrets["TWS_USERID"] and ":paper_password::" in secrets["TWS_PASSWORD"]
     assert sorted(p["ContainerPort"] for p in gateway["PortMappings"]) == [4003, 4004]
     assert "10.50.1l" in json.dumps(gateway["Image"])
 
 def test_one_gateway_at_a_time(compute, resources):
     """
-    desired count 1, the old task stops first (AD-38), public IP (AD-8), DNS TTL 10 s (AD-6).
+    desired count from cdk.json (0 in the paper phase, AD-55), the old task stops first (AD-38),
+    public IP (AD-8), DNS TTL 10 s (AD-6).
     """
 
     service, = resources(compute, "AWS::ECS::Service").values()
     p = service["Properties"]
-    assert p["DesiredCount"] == 1 and p["DeploymentConfiguration"]["MinimumHealthyPercent"] == 0
+    assert p["DesiredCount"] == 0 and p["DeploymentConfiguration"]["MinimumHealthyPercent"] == 0
     assert p["DeploymentConfiguration"]["MaximumPercent"] == 100
     assert p["NetworkConfiguration"]["AwsvpcConfiguration"]["AssignPublicIp"] == "ENABLED"
     discovery, = resources(compute, "AWS::ServiceDiscovery::Service").values()
@@ -117,7 +121,7 @@ def test_one_schedule_per_time_strategy_and_provider(schedules):
     A rebalance per time, a performance per strategy, a data update per provider.
     """
 
-    assert {n: s["ScheduleExpression"] for n, s in schedules.items()} == {
+    assert {n: s["ScheduleExpression"] for n, s in schedules.items() if not n.startswith("oxs-gateway-")} == {
         "oxs-rebalance-demo-0900": "cron(0 9 ? * MON-FRI *)",
         "oxs-rebalance-demo-1445": "cron(45 14 ? * MON-FRI *)",
         "oxs-performance-demo": "cron(15 16 ? * MON-FRI *)",
@@ -156,12 +160,52 @@ def test_run_task_pins_the_revision_and_command(schedules):
 
 def test_scheduler_role_starts_only_the_two_tasks(compute, resources):
     """
-    oxs-scheduler: RunTask on oxs-live and oxs-data-update, PassRole on their roles (AD-26).
+    oxs-scheduler: RunTask on oxs-live and oxs-data-update, PassRole on their roles (AD-26),
+    UpdateService on ib-gateway only (AD-55).
     """
 
     role, = resources(compute, "AWS::IAM::Role").values()
     assert role["Properties"]["RoleName"] == "oxs-scheduler"
     policy, = resources(compute, "AWS::IAM::Policy").values()
-    run, pass_role = policy["Properties"]["PolicyDocument"]["Statement"]
+    run, pass_role, update = policy["Properties"]["PolicyDocument"]["Statement"]
     assert run["Action"] == "ecs:RunTask" and len(run["Resource"]) == 2
     assert pass_role["Action"] == "iam:PassRole"
+    assert update["Action"] == "ecs:UpdateService" and "GatewayService" in json.dumps(update["Resource"])
+
+def test_paper_gateway_runs_in_windows(schedules, compute, resources):
+    """
+    Paper phase: the deploy leaves ib-gateway at 0 and schedules start and stop it around the
+    enabled runs, every weekday in Chicago time; other's 14:45 is disabled, so it adds nothing (AD-55).
+    """
+
+    gateway = {n: s for n, s in schedules.items() if n.startswith("oxs-gateway-")}
+    assert {n: s["ScheduleExpression"] for n, s in gateway.items()} == {
+        "oxs-gateway-start-0845": "cron(45 8 ? * MON-FRI *)", "oxs-gateway-stop-0950": "cron(50 9 ? * MON-FRI *)",
+        "oxs-gateway-start-1430": "cron(30 14 ? * MON-FRI *)", "oxs-gateway-stop-1735": "cron(35 17 ? * MON-FRI *)"}
+    for name, s in gateway.items():
+        assert s["Target"]["Arn"] == "arn:aws:scheduler:::aws-sdk:ecs:updateService" and s["State"] == "ENABLED"
+        text = "".join(p for p in s["Target"]["Input"]["Fn::Join"][1] if isinstance(p, str))
+        assert ('"DesiredCount":1' if "-start-" in name else '"DesiredCount":0') in text
+    service, = resources(compute, "AWS::ECS::Service").values()
+    assert service["Properties"]["DesiredCount"] == 0
+
+@pytest.mark.parametrize("overrides", [{"trading_mode": "live", "ib_gateway_count": 1}, {"schedules_enabled": False}])
+def test_no_gateway_windows(synth, make_env, resources, overrides):
+    """
+    Live trading keeps the gateway running all day (AD-3); with the schedules off there is nothing to cover.
+    """
+
+    compute = synth(make_env(**overrides))["compute"]
+    names = [s["Properties"]["Name"] for s in resources(compute, "AWS::Scheduler::Schedule").values()]
+    assert not [n for n in names if n.startswith("oxs-gateway-")]
+
+def test_live_gateway_reads_the_live_login(synth, make_env, resources):
+    """
+    trading_mode live: the gateway gets live_username and live_password (AD-56).
+    """
+
+    compute = synth(make_env(trading_mode="live", ib_gateway_count=1))["compute"]
+    gateway, = [c for t in resources(compute, "AWS::ECS::TaskDefinition").values()
+                for c in t["Properties"]["ContainerDefinitions"] if c["Name"] == "ib-gateway"]
+    text = json.dumps(gateway["Secrets"])
+    assert ":live_username::" in text and ":live_password::" in text and "paper_" not in text

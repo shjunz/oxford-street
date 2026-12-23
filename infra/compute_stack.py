@@ -10,9 +10,14 @@ compute_stack.py - The ECS cluster, ECR repositories, task definitions, the ib-g
 # First deploy: the ECR repositories are created here, so deploy once with
 # -c ib_gateway_count=0, push both images (make push-image, make ib-gateway-image), then deploy
 # again; with a desired count of 1 and no image the service never becomes stable.
+#
+# Paper phase (AD-55): ib_gateway_count is 0 in cdk.json and schedules in the group oxs set the
+# desired count to 1 and back to 0 around the runs; a deploy inside a window stops the gateway.
 
 # %%
 # Imports
+from datetime import time
+
 import aws_cdk as cdk
 from aws_cdk import aws_ec2 as ec2
 from aws_cdk import aws_ecr as ecr
@@ -24,8 +29,9 @@ from aws_cdk import aws_servicediscovery as sd
 from aws_cdk import aws_ssm as ssm
 
 from deploy_config import (CLUSTER, CONNECTION_KEYS, DATA_TASK, GATEWAY, GATEWAY_PORTS, GATEWAY_REPOSITORY,
-                           LIVE_TASK, OXS_REPOSITORY, SCHEDULE_GROUP, env_name, log_group, rebalance_schedules,
-                           ssm_name)
+                           LIVE_TASK, OXS_REPOSITORY, SCHEDULE_GROUP, env_name, gateway_windows, log_group,
+                           rebalance_schedules, ssm_name)
+from oxs.execution.rebalance_schedule import execution_rebalance_times
 
 # %%
 # Constants
@@ -45,8 +51,10 @@ GATEWAY_TIME_ZONE = "America/Chicago"
 # Java heap of IB Gateway in MB: the gnzsnz default 768 is small for a 2 GB task
 GATEWAY_HEAP_MB = "1024"
 
-# Scheduler: RunTask through the AWS SDK target, with the RunTask request as input
+# Scheduler: RunTask through the AWS SDK target, with the RunTask request as input; UpdateService
+# for the gateway windows (AD-55)
 RUN_TASK_TARGET = "arn:aws:scheduler:::aws-sdk:ecs:runTask"
+UPDATE_SERVICE_TARGET = "arn:aws:scheduler:::aws-sdk:ecs:updateService"
 
 # A start that keeps failing is given up after 10 minutes, the rebalance window (AD-28, AD-24)
 RETRY_MAX_AGE = 600
@@ -55,6 +63,8 @@ RETRY_ATTEMPTS = 10
 # performance and data_update: every weekday after the CME close, Chicago time (R5)
 PERFORMANCE_CRON = "cron(15 16 ? * MON-FRI *)"
 DATA_UPDATE_CRON = "cron(45 16 ? * MON-FRI *)"
+PERFORMANCE_TIME = time(16, 15)
+DATA_UPDATE_TIME = time(16, 45)
 CLOSE_TIMEZONE = "America/Chicago"
 
 # Data update command per provider
@@ -90,6 +100,8 @@ class ComputeStack(cdk.Stack):
     ValueError
         If a strategy's or a data update's account has no client_id_base.
         If a data update's provider has no command.
+        If a scheduled strategy's rebalance.timezone is not CLOSE_TIMEZONE in
+        the paper phase, where the gateway windows need one time zone.
     """
 
     def __init__(self, scope, construct_id, env_config, network, identity, strategies, image_tag, **kwargs):
@@ -178,8 +190,11 @@ class ComputeStack(cdk.Stack):
                 "TZ": GATEWAY_TIME_ZONE,
                 "JAVA_HEAP_SIZE": GATEWAY_HEAP_MB,
             },
-            secrets={"TWS_USERID": ecs.Secret.from_secrets_manager(identity.secret, "username"),
-                     "TWS_PASSWORD": ecs.Secret.from_secrets_manager(identity.secret, "password")},
+            # The login of the trading mode: paper_username / live_username ... (AD-56)
+            secrets={"TWS_USERID": ecs.Secret.from_secrets_manager(identity.secret,
+                                                                   f"{env_config.trading_mode}_username"),
+                     "TWS_PASSWORD": ecs.Secret.from_secrets_manager(identity.secret,
+                                                                     f"{env_config.trading_mode}_password")},
             port_mappings=[ecs.PortMapping(container_port=p, protocol=ecs.Protocol.TCP)
                            for p in GATEWAY_PORTS.values()],
             logging=ecs.LogDriver.aws_logs(stream_prefix=GATEWAY, log_group=logs.LogGroup(
@@ -234,6 +249,8 @@ class ComputeStack(cdk.Stack):
             conditions={"ArnEquals": {"ecs:cluster": self.cluster.cluster_arn}}))
         role.add_to_policy(iam.PolicyStatement(
             actions=["iam:PassRole"], resources=[identity.execution_role.role_arn, identity.task_role.role_arn]))
+        role.add_to_policy(iam.PolicyStatement(
+            actions=["ecs:UpdateService"], resources=[self.gateway.service_arn]))
 
         subnets = [s.subnet_id for s in network.vpc.public_subnets]
 
@@ -276,3 +293,29 @@ class ComputeStack(cdk.Stack):
             add(f"oxs-data-update-{provider}", DATA_UPDATE_CRON, CLOSE_TIMEZONE, self.data_task,
                 ["python", "-m", DATA_UPDATE_MODULES[provider], "--account", account],
                 env_config.schedules_enabled, f"{provider} data update")
+
+        # Paper phase: ib-gateway only runs in windows around the enabled runs (AD-55)
+        if env_config.trading_mode != "paper" or not env_config.schedules_enabled:
+            return
+        starts = [DATA_UPDATE_TIME] if data_accounts else []
+        for s in strategies:
+            if not s.paper["enabled"]:
+                continue
+            if s.timezone != CLOSE_TIMEZONE:
+                raise ValueError(f"{s.name}: gateway windows need rebalance times in {CLOSE_TIMEZONE}")
+            starts += [*execution_rebalance_times(s.config["rebalance"]), PERFORMANCE_TIME]
+        for start, stop in gateway_windows(starts):
+            for name, at, count in [("start", start, 1), ("stop", stop, 0)]:
+                scheduler.CfnSchedule(
+                    self, f"Gateway{name}{at:%H%M}", name=f"oxs-gateway-{name}-{at:%H%M}", group_name=group.ref,
+                    description=f"{GATEWAY} desired count {count}",
+                    schedule_expression=f"cron({at.minute} {at.hour} ? * MON-FRI *)",
+                    schedule_expression_timezone=CLOSE_TIMEZONE,
+                    flexible_time_window=scheduler.CfnSchedule.FlexibleTimeWindowProperty(mode="OFF"),
+                    state="ENABLED",
+                    target=scheduler.CfnSchedule.TargetProperty(
+                        arn=UPDATE_SERVICE_TARGET, role_arn=role.role_arn,
+                        input=self.to_json_string({"Cluster": self.cluster.cluster_arn,
+                                                   "Service": self.gateway.service_name, "DesiredCount": count}),
+                        retry_policy=scheduler.CfnSchedule.RetryPolicyProperty(
+                            maximum_event_age_in_seconds=RETRY_MAX_AGE, maximum_retry_attempts=RETRY_ATTEMPTS)))

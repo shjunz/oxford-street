@@ -131,6 +131,7 @@ from oxs.live.loader import load_strategy
 from oxs.live.simulation_results import read_simulation
 from oxs.risk.post_trade.performance_metrics import BARS_PER_YEAR
 from oxs.runtime import storage
+from oxs.runtime.task import print_metric
 
 # %%
 # Constants
@@ -270,6 +271,8 @@ def _write_record(strategy, record):
             return None
     storage.save(path, json.dumps(record, indent=2, default=str), "oxs.live.runner")
     print(f"record: {shown}")
+    if record["mode"] == "submit":
+        print_metric(strategy.name, "RebalanceFailed", record["status"] in ("blocked", "partial"))
 
     return path
 
@@ -1395,6 +1398,13 @@ def performance(name, start=None):
         attribution, attribution_gaps = _attribution(s, orders, closes, pnl)
     pnl = pnl[pnl.index >= pd.Timestamp(first)]
     live = pnl["pnl"] / capital if any(o.filled_qty for o in orders) else pnl["pnl"].iloc[0:0]
+
+    # Strategy metrics of the dashboard oxs-strategies; equity = 1 + the sum of the returns, as for the drawdown rule
+    if len(live):
+        equity = pd.concat([pd.Series([1.0]), 1 + live.cumsum()], ignore_index=True)
+        print_metric(name, "DailyPnl", pnl["pnl"].iloc[-1])
+        print_metric(name, "CumulativeReturn", equity.iloc[-1] - 1)
+        print_metric(name, "Drawdown", 1 - equity.iloc[-1] / equity.max())
 
     if len(live) < 2:
         print(f"{name}: fewer than 2 sessions of live returns since {first}; nothing to report")

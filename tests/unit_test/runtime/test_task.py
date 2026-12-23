@@ -275,3 +275,17 @@ def test_read_only_works_without_s3(s3, demo, monkeypatch, capsys):
     monkeypatch.setattr(s3, "list_etags", broken)
     assert task.run_read_only(lambda: 0, "demo") == 0
     assert "using the local ones" in capsys.readouterr().err
+
+def test_metric_lines_only_on_s3(monkeypatch, capsys):
+    """
+    A strategy metric is a JSON log line on S3, nothing locally; an unknown name fails.
+    """
+
+    monkeypatch.setattr(storage, "BUCKET", None)
+    task.print_metric("demo", "Drawdown", 0.05)
+    assert capsys.readouterr().out == ""
+    monkeypatch.setattr(storage, "BUCKET", "demo-bucket")
+    task.print_metric("demo", "Drawdown", 0.05)
+    assert json.loads(capsys.readouterr().out) == {"oxs_metric": "Drawdown", "strategy": "demo", "value": 0.05}
+    with pytest.raises(KeyError):
+        task.print_metric("demo", "drawdown", 0.05)

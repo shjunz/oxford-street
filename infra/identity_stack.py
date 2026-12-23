@@ -7,7 +7,9 @@ identity_stack.py - The task roles, the IBKR secret and the SSM connection setti
 # (AD-9); the code itself can only reach the bucket (AD-10).
 #
 # Two values are put in by hand once, so they are never in git:
-#     the secret oxs/ibkr/credentials           {"username": ..., "password": ...}
+#     the secret oxs/ibkr/credentials           {"paper_username": ..., "paper_password": ...,
+#                                               "live_username": ..., "live_password": ...}
+#                                               (AD-56: ib-gateway reads the pair of trading_mode)
 #     /oxs/ibkr/IBKR_{ACCOUNT}_ACCOUNT_ID       the paper account id DU..., one per account
 # CloudFormation never overwrites them: the secret's value is only generated on creation, and
 # the ACCOUNT_ID parameters are not in the template.

@@ -23,8 +23,10 @@ from aws_cdk import aws_logs as logs
 from aws_cdk import aws_sns as sns
 from aws_cdk import aws_sns_subscriptions as subscriptions
 
-from alert_messages import ALARM_DESCRIPTIONS, COST_STOPPED, DASHBOARD, TASKS, task_stopped
+from alert_messages import (ALARM_DESCRIPTIONS, COST_STOPPED, DASHBOARD, STRATEGY_DASHBOARD, TASKS, drawdown_alarm,
+                            task_stopped)
 from deploy_config import CLUSTER, DATA_TASK, GATEWAY, LIVE_TASK, SCHEDULE_GROUP, log_group
+from oxs.runtime.task import METRIC_KEY, STRATEGY_METRICS
 
 # %%
 # Constants
@@ -57,6 +59,12 @@ STOP_EVENTS_LOG = "/aws/events/oxs-task-stopped"
 # Time range the dashboard of AD-40 opens with
 DASHBOARD_RANGE = "-P7D"
 
+# Strategy metrics (AD-54): one value per session, kept as the daily maximum; the drawdown alarm
+# uses config.yaml drawdown.threshold, or DRAWDOWN_ALARM for a strategy without the rule
+DAY = cdk.Duration.days(1)
+DRAWDOWN_ALARM = 0.10
+STRATEGY_RANGE = "-P90D"
+
 # Logs Insights queries of the dashboard: the stop events, and the error lines of every log group
 STOP_EVENTS_QUERY = [
     "fields @timestamp, detail.group, detail.containers.0.exitCode, detail.stopCode, detail.stoppedReason",
@@ -84,14 +92,15 @@ class OpsStack(cdk.Stack):
         Stack name.
     env_config : Environment
         Settings of the environment: alert_email, schedules_enabled.
-    rebalance_scheduled : bool
-        True if at least one strategy's rebalance schedules are enabled; the
-        rebalance alarm is only made then.
+    live_strategies : list of Strategy
+        Strategies whose schedules are enabled (schedules_enabled and
+        paper.enabled); the rebalance alarm, the strategy metrics and the
+        drawdown alarms are only made for them.
     **kwargs
         cdk.Stack options.
     """
 
-    def __init__(self, scope, construct_id, env_config, rebalance_scheduled, **kwargs):
+    def __init__(self, scope, construct_id, env_config, live_strategies, **kwargs):
         super().__init__(scope, construct_id, **kwargs)
 
         # oxs-alerts: every e-mail (AD-37); oxs-cost-stop: only the $3 line (AD-47)
@@ -107,10 +116,12 @@ class OpsStack(cdk.Stack):
 
         self._stop_events()
         self._task_rules()
-        alarms = self._alarms(env_config, rebalance_scheduled)
+        self._task_logs = {}
+        alarms = self._alarms(env_config, bool(live_strategies))
         self._budget(cost_stop_topic)
         self._cost_stop(cost_stop_topic)
         self._dashboard(alarms)
+        self._strategy_dashboard(live_strategies)
 
     def _stop_events(self):
         """
@@ -134,8 +145,8 @@ class OpsStack(cdk.Stack):
 
     def _task_rules(self):
         """
-        One EventBridge rule per task in TASKS: a failed oxs task (AD-36) or any
-        stop of ib-gateway (AD-46) becomes a readable e-mail (AD-48), and the
+        One EventBridge rule per task in TASKS: a failed oxs task (AD-36) or an
+        unplanned stop of ib-gateway (AD-46, AD-55) becomes a readable e-mail (AD-48), and the
         whole event goes to the log group STOP_EVENTS_LOG (AD-40).
 
         Returns
@@ -150,6 +161,9 @@ class OpsStack(cdk.Stack):
             detail = {"clusterArn": [cluster_arn], "lastStatus": ["STOPPED"], "group": [groups[task]]}
             if task != GATEWAY:
                 detail["$or"] = failed
+            else:
+                # A planned stop (window end, deployment, desired count 0) is not an alert (AD-55)
+                detail["stopCode"] = [{"anything-but": ["ServiceSchedulerInitiated"]}]
             events.Rule(
                 self, f"{task}Stopped", rule_name=f"oxs-{task}-stopped",
                 description=f"{task} stopped" + ("" if task == GATEWAY else " with an exit code other than 0"),
@@ -188,9 +202,8 @@ class OpsStack(cdk.Stack):
         for name, (task, metric_name, terms, wanted) in checks.items():
             if not wanted:
                 continue
-            group = logs.LogGroup.from_log_group_name(self, f"{task}Logs", log_group(task))
             count = logs.MetricFilter(
-                self, f"{metric_name}Filter", log_group=group, metric_namespace=NAMESPACE, metric_name=metric_name,
+                self, f"{metric_name}Filter", log_group=self._task_log(task), metric_namespace=NAMESPACE, metric_name=metric_name,
                 filter_pattern=logs.FilterPattern.all_terms(*terms), metric_value="1").metric(
                 statistic="Sum", period=PERIOD)
             alarm = cloudwatch.Alarm(
@@ -203,6 +216,26 @@ class OpsStack(cdk.Stack):
             alarms.append((alarm, count))
 
         return alarms
+
+    def _task_log(self, task):
+        """
+        Log group /ecs/<task> of oxs-compute, imported once by its fixed name.
+
+        Parameters
+        ----------
+        task : str
+            Task name.
+
+        Returns
+        -------
+        group : logs.ILogGroup
+            The log group.
+        """
+
+        if task not in self._task_logs:
+            self._task_logs[task] = logs.LogGroup.from_log_group_name(self, f"{task}Logs", log_group(task))
+
+        return self._task_logs[task]
 
     def _budget(self, cost_stop_topic):
         """
@@ -284,7 +317,7 @@ class OpsStack(cdk.Stack):
 
     def _dashboard(self, alarms):
         """
-        CloudWatch dashboard oxs (AD-40): alarm states, the hourly success counts,
+        CloudWatch dashboard oxs-infra (AD-40): alarm states, the hourly success counts,
         CPU and memory of ib-gateway, the task stop events and recent error lines.
 
         Parameters
@@ -307,7 +340,7 @@ class OpsStack(cdk.Stack):
         # ib-gateway: the ECS service metrics come without Container Insights; no data = not running
         service = {"ClusterName": CLUSTER, "ServiceName": GATEWAY}
         board.add_widgets(cloudwatch.GraphWidget(
-            title=f"{GATEWAY} CPU、内存（%，没有数据 = 没在运行）", width=24, height=6,
+            title=f"{GATEWAY} CPU、内存（%，没有数据 = 没在运行；paper 阶段只在时间窗口内运行）", width=24, height=6,
             left=[cloudwatch.Metric(namespace="AWS/ECS", metric_name=name, dimensions_map=service,
                                     statistic="Average", period=cdk.Duration.minutes(5))
                   for name in ("CPUUtilization", "MemoryUtilization")]))
@@ -319,6 +352,62 @@ class OpsStack(cdk.Stack):
         board.add_widgets(cloudwatch.LogQueryWidget(
             title="最近的错误日志", log_group_names=[*task_logs, COST_STOP_LOG],
             query_lines=ERRORS_QUERY, width=24, height=8))
+    def _strategy_dashboard(self, live_strategies):
+        """
+        Dashboard oxs-strategies (AD-54): the metric lines of oxs-live become one
+        metric per strategy, each strategy gets a drawdown alarm and a row of graphs.
+
+        Parameters
+        ----------
+        live_strategies : list of Strategy
+            Strategies whose schedules are enabled.
+
+        Returns
+        -------
+        None
+        """
+
+        board = cloudwatch.Dashboard(self, "StrategyDashboard", dashboard_name=STRATEGY_DASHBOARD,
+                                     start=STRATEGY_RANGE)
+        if not live_strategies:
+            board.add_widgets(cloudwatch.TextWidget(
+                markdown="没有上线的策略：schedules_enabled 或 paper.enabled 是 false", width=24, height=2))
+            return
+
+        # One metric filter per metric name; the Strategy dimension comes from the line
+        for name in STRATEGY_METRICS:
+            logs.MetricFilter(
+                self, f"{name}Filter", log_group=self._task_log(LIVE_TASK), metric_namespace=NAMESPACE,
+                metric_name=name, metric_value="$.value", dimensions={"Strategy": "$.strategy"},
+                filter_pattern=logs.FilterPattern.string_value(f"$.{METRIC_KEY}", "=", name))
+
+        def metric(name, strategy, statistic="Maximum"):
+            return cloudwatch.Metric(namespace=NAMESPACE, metric_name=name, dimensions_map={"Strategy": strategy},
+                                     statistic=statistic, period=DAY)
+
+        alarms, rows = [], []
+        for s in live_strategies:
+            threshold = float((s.config.get("drawdown") or {}).get("threshold", DRAWDOWN_ALARM))
+            alarm = cloudwatch.Alarm(
+                self, f"{s.name}Drawdown", alarm_name=f"oxs-drawdown-{s.name}",
+                alarm_description=drawdown_alarm(s.name, threshold), metric=metric("Drawdown", s.name),
+                threshold=threshold, comparison_operator=cloudwatch.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
+                evaluation_periods=1, treat_missing_data=cloudwatch.TreatMissingData.NOT_BREACHING)
+            alarm.add_alarm_action(cw_actions.SnsAction(self.alerts))
+            alarms.append(alarm)
+            rows.append([
+                cloudwatch.GraphWidget(title=f"{s.name}：累计收益、回撤（占 paper.capital）", width=10, height=6,
+                                       left=[metric("CumulativeReturn", s.name), metric("Drawdown", s.name)],
+                                       left_annotations=[cloudwatch.HorizontalAnnotation(
+                                           value=threshold, label="回撤 alarm", color=cloudwatch.Color.RED)]),
+                cloudwatch.GraphWidget(title=f"{s.name}：每日 PnL（USD）", width=8, height=6,
+                                       left=[metric("DailyPnl", s.name)]),
+                cloudwatch.GraphWidget(title=f"{s.name}：调仓失败次数（每天）", width=6, height=6,
+                                       left=[metric("RebalanceFailed", s.name, "Sum")]),
+            ])
+        board.add_widgets(cloudwatch.AlarmStatusWidget(title="回撤 alarm", alarms=alarms, width=24, height=3))
+        for row in rows:
+            board.add_widgets(*row)
 
 # %%
 # Rule target that writes the whole event to a log group

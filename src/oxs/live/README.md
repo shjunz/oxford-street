@@ -42,7 +42,7 @@ IB Gateway 每天会自动重启，每周需要重新登录，paper 账户一般
 
 ### AWS 定时运行
 
-这是已经决定的设计，还没部署。IBKR 需要一个常驻的 IB Gateway 服务，任务在 VPC 内连它，由它转发到 IBKR。规格、网络、security group、IAM role、密钥和存储配置见 [基础设施架构](../../../docs/I_Infra_architecture/README.md)。
+这是已经决定的设计，还没部署。IBKR 需要一个 IB Gateway 服务，任务在 VPC 内连它，由它转发到 IBKR；paper 阶段它只在任务前后的时间窗口内运行（基础设施架构 AD-55）。规格、网络、security group、IAM role、密钥和存储配置见 [基础设施架构](../../../docs/I_Infra_architecture/README.md)。
 
 ![AWS 定时运行：IBKR](../../../docs/C4_System_architecture/C2-deployment-ibkr.svg)
 
@@ -52,9 +52,10 @@ IB Gateway 每天会自动重启，每周需要重新登录，paper 账户一般
 - **数据**：Fargate 任务的磁盘在任务结束后清空，所以共享数据（bronze、公有 gold）和 `records/` 长期存在 S3：① 任务开始时从 S3 下载 `strategy/策略名/records/` 到 container 磁盘（config.yaml 和代码用 image 里的），行情数据直接读写 S3 上的公有 gold，策略文件夹里不保存数据。两种请求都要读 `records/`：实盘调仓请求在 IBKR 下要读 `records/ibkr-orders.json` 去重、往 `ibkr-equity.csv` 写净值、往 `ibkr-positions.csv` 写持仓；实盘表现评估请求要读调仓请求记录 JSON（`-rebalance.json`）和两个 IBKR 账本；② runner 像在本机一样运行；③ runner 结束后（无论下单成功、被拦下还是报错）把 `records/` 上传回 S3；下次运行时数据更新按下载记录仍然只增量下载。在本机跑之前也要先同步一次 `records/`
 - **连接设置和密钥**：作为环境变量注入任务（`IBKR_账户名_ACCOUNT_ID / _HOST / _PORT / _CLIENT_ID`，`_HOST` 是 Gateway 的固定 private DNS name `ib-gateway.oxs.local`）；存在哪里、谁能读见[基础设施架构](../../../docs/I_Infra_architecture/README.md) 的 I3
 - **日志**：任务和 Gateway 的输出写进 CloudWatch Logs，要长期留的运行记录、运行审计在 S3；alarm 见[基础设施架构](../../../docs/I_Infra_architecture/README.md) 第 5.5 节，日志保留期见第 5.6 节
+- **策略 metric**：`rebalance --submit` 每一轮打印 `RebalanceFailed`，`performance` 打印 `DailyPnl`、`CumulativeReturn`、`Drawdown`，各一行 JSON 日志，变成 dashboard `oxs-strategies` 的图和回撤 alarm（[基础设施架构](../../../docs/I_Infra_architecture/README.md) 第 5.5 节）；本机运行时不打印
 - **重复运行**：同一个调仓时间点跑两次不会重复下单（规则见 [oxs.execution](../execution/README.md#提交)）
 - **IBKR 额外要求**：
-  - **常驻 Gateway**：一个 ECS service 运行 IB Gateway + IBC，一直保持登录；规格、重启时间、网络和 security group 见[基础设施架构](../../../docs/I_Infra_architecture/README.md) 的 I1、I2
+  - **Gateway**：一个 ECS service 运行 IB Gateway + IBC，运行时一直保持登录；paper 阶段由 EventBridge Scheduler 在每个工作日的时间窗口开始、结束时启停；规格、重启时间、网络和 security group 见[基础设施架构](../../../docs/I_Infra_architecture/README.md) 的 I1、I2
   - **账本同步**：`records/` 里的 `ibkr-orders.json`、`ibkr-fills.json`、`ibkr-equity.csv` 和 `ibkr-positions.csv` 在任务开始时下载，每次写完立刻上传，结束时再补传没传上的（见“数据”）。丢了会重复下单，或缺成交、净值、持仓记录
   - **登录**：Gateway 没登录时 runner 连不上，会报错退出、不下单。paper 账户一般没有两步验证；真钱账户大约每周要在 IBKR Mobile 上批准一次登录
 

@@ -532,8 +532,8 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
                 }
 
                 # The service keeps one task running (restarts it when it stops); the task is what runs the Gateway
-                deploymentNode "ECS service: ib-gateway" "desired count = 1：task 停了就自动起一个新的｜每天收盘后重启，时间见 I2" "ECS service" {
-                    deploymentNode "ECS task: ib-gateway" "常驻，一直保持登录｜规格见 I2" "Fargate x86_64, IB Gateway" {
+                deploymentNode "ECS service: ib-gateway" "desired count 最多 1：task 停了就自动起一个新的｜paper 阶段只在时间窗口内为 1｜每天收盘后重启，时间见 I2" "ECS service" {
+                    deploymentNode "ECS task: ib-gateway" "运行时一直保持登录（live 全天，paper 阶段时间窗口内）｜规格见 I2" "Fargate x86_64, IB Gateway" {
                         instances 1
                         gateway = infrastructureNode "IB Gateway" "IBKR 的无界面登录程序，IBC 自动登录\nprivate DNS name ib-gateway.oxs.local（见 I1）" "IB Gateway, IBC"
                     }
@@ -596,7 +596,7 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
             ibkrScheduler -> ibkrLive "㉘.1[rebalance] 启动请求 >> EventBridge 按调仓频率定时启动 / ㉘.1[performance] 启动请求 >> EventBridge 每个交易日收盘后启动" "" "Infra"
             ibkrQd -> ibkrBacktestLocal "㉘.1[backtest] 启动请求 >> Quant Developer 在本机手动运行" "" "Infra"
             ibkrParams -> ibkrLive "㉘.2[rebalance,performance] 连接设置（账户 ID、Gateway 地址） >> 作为环境变量 IBKR_*_ACCOUNT_ID / _HOST / _PORT 注入 oxs-live 任务；下单和下载数据共用；变量名见 provider.yaml 的 connection_env；IBKR 没有 API key" "" "Infra"
-            ibkrSecrets -> gateway "㉘.3[rebalance,performance,data_update] IBKR 用户名、密码 >> 注入常驻的 ib-gateway；IBC 自动登录" "" "Infra"
+            ibkrSecrets -> gateway "㉘.3[rebalance,performance,data_update] IBKR 用户名、密码 >> 注入 ib-gateway；IBC 自动登录" "" "Infra"
             # one undirected line: ⑧ / ⑩ / ⑯ / ⑰ / ㉕ flow Gateway -> oxs through brokers/ in the live runner
             ibkrExecution -> gateway "㉓ 整数手订单 >> 提交订单（只在 --submit 时，干跑跳过）；由 order_submit.py 经 brokers/ 发出" "TWS API socket（VPC local，ib_async）" "Step23"
             ibkrLive -> gateway "⑧ GET 时钟和交易日历 >> 判断今天是不是调仓日，不是就结束｜连接后把上一交易日的收盘净值追加写进 IBKR 净值账本 / ⑩ GET 期货合约信息和日线 >> 增量下载缺的原始数据 bronze；通过 ETL 管道生成清洗数据 gold｜经 IB Gateway 获取 / ⑯.1 GET 上一轮本策略订单的最新状态 >> 核对上一轮：哪些已成交、哪些仍未成交 / ⑯.2 撤单请求 >> 撤掉上一轮仍未成交的本策略订单；只撤 client_order_id 前缀是本策略的单，不动人工下的单 / ⑰ GET 账户、持仓、最新价、可借券 >> 取撤单之后的账户快照；交给 Pre-trade 检查账户；交给订单生成算订单｜下单前的持仓和价格追加写进持仓快照 / ㉕.1 GET 上一轮本策略订单的最新状态 >> 核对上一轮：哪些已成交、哪些仍未成交 / ㉕.2 撤单请求 >> 撤掉上一轮仍未成交的本策略订单；只撤 client_order_id 前缀是本策略的单，不动人工下的单 / ㉕.4 GET 账户净值和收盘价 >> 净值追加写进 IBKR 净值账本｜同时 GET 收盘后的持仓，和收盘价一起追加写进持仓快照" "TWS API socket（VPC local，ib_async）" "Step08,Undirected"

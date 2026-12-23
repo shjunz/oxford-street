@@ -238,6 +238,31 @@ def test_saves_the_strategy_pnl(perform, tmp_path):
     assert saved["return"].round(6).tolist() == [0.00099, 0.001, -0.003, 0.006]
     assert not (records / "performance-attribution.csv").exists()
 
+@pytest.mark.parametrize("start, expected", [
+    (date(2026, 12, 10), {"DailyPnl": 600.0, "CumulativeReturn": 0.003, "Drawdown": 0.0}),
+    (date(2026, 12, 9), {"DailyPnl": 600.0, "CumulativeReturn": 0.004, "Drawdown": 0.0}),
+])
+def test_gives_the_strategy_metrics(perform, monkeypatch, start, expected):
+    """
+    DailyPnl, CumulativeReturn and Drawdown of the live period, with
+    equity = 1 + the sum of the returns (AD-54).
+    """
+
+    seen = {}
+    monkeypatch.setattr(runner, "print_metric", lambda strategy, name, value: seen.update({(strategy, name): value}))
+    perform(start=start)
+    assert {name: round(value, 6) for (strategy, name), value in seen.items() if strategy == "demo"} == expected
+
+def test_drawdown_from_the_peak(perform, monkeypatch):
+    """
+    Live period ending in a loss: the drawdown is the fall from the peak.
+    """
+
+    seen = {}
+    monkeypatch.setattr(runner, "print_metric", lambda strategy, name, value: seen.update({name: value}))
+    perform(start=date(2026, 12, 9), now=datetime(2026, 12, 11, 12, 0, tzinfo=CT))
+    assert round(seen["Drawdown"], 6) == round(1 - (1 + 0.001 - 0.003) / 1.001, 6)
+
 def test_attribution_covers_the_simulated_sessions(perform, tmp_path, capsys):
     """
     Saved with every column of the data dictionary; the missing price before

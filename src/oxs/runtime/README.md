@@ -20,4 +20,5 @@
 - **防覆盖**：`gold/` 和 `strategy/` 的文件只有在 S3 上还是自己读过的版本时才能覆盖。
 - **任务锁**：策略的任务先拿 `strategy/{name}/_meta/lock`，拿不到就退出；data_update 没有任务锁，只用公有 gold 的写锁。
 - **任务结束**：[task.py](task.py) 在命令出错或被停止时也保存文件、写运行审计、删除锁。
+- **策略 metric**：`print_metric` 在 S3 上运行时打印一行 `{"oxs_metric": 名字, "strategy": 策略, "value": 值}`，CloudWatch 的 metric filter 按它生成 dashboard `oxs-strategies` 的 metric；本机不打印。名字和含义见 [task.py](task.py) 的 `STRATEGY_METRICS`。
 - **只读命令**：`status`、`halt`、`flatten` 不拿锁、不上传，S3 不通时用本机的记录。

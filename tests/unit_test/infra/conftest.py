@@ -25,7 +25,7 @@ def make_env():
         values = dict(name="prod", account="123456789012", region="eu-west-2", bucket_name="oxs-test-bucket",
                       stack_prefix="oxs", secret_name="oxs/ibkr/credentials", schedules_enabled=True,
                       trading_mode="paper", client_id_base={"DEMO": 10, "OTHER": 20}, data_update={"ibkr": "DEMO"},
-                      ib_gateway_version="10.50.1l", ib_gateway_digest="", ib_gateway_count=1,
+                      ib_gateway_version="10.50.1l", ib_gateway_digest="", ib_gateway_count=0,
                       alert_email="ops@example.com")
         return Environment(**{**values, **overrides})
 
@@ -35,15 +35,16 @@ def make_env():
 @pytest.fixture
 def strategies():
     """
-    demo: enabled, two rebalance times; other: not enabled, one time.
+    demo: enabled, two rebalance times, drawdown rule at 8%; other: not enabled, one time, no drawdown rule.
     """
 
-    def strategy(name, account, enabled, times):
+    def strategy(name, account, enabled, times, drawdown=None):
         return SimpleNamespace(name=name, paper={"account": account, "enabled": enabled},
-                               config={"rebalance": {"days": "D", "times": times}},
+                               config={"rebalance": {"days": "D", "times": times}, "drawdown": drawdown},
                                calendar="CMES", timezone="America/Chicago")
 
-    return [strategy("demo", "DEMO", True, ["09:00", "14:45"]), strategy("other", "OTHER", False, ["14:45"])]
+    return [strategy("demo", "DEMO", True, ["09:00", "14:45"], {"threshold": 0.08, "scale": 0.5, "resume": 0.04}),
+            strategy("other", "OTHER", False, ["14:45"])]
 
 # All stacks of one environment, synthesized
 @pytest.fixture
@@ -63,13 +64,14 @@ def synth(strategies):
     from network_stack import NetworkStack
     from ops_stack import OpsStack
 
-    def run(env, strategies=strategies, rebalance_scheduled=True):
+    def run(env, strategies=strategies, live_strategies=None):
         app = cdk.App()
         aws = cdk.Environment(account=env.account, region=env.region)
         network = NetworkStack(app, "network", env, env=aws)
         identity = IdentityStack(app, "identity", env, env=aws)
         compute = ComputeStack(app, "compute", env, network, identity, strategies, "abc123", env=aws)
-        ops = OpsStack(app, "ops", env, rebalance_scheduled=rebalance_scheduled, env=aws)
+        live = [s for s in strategies if s.paper["enabled"]] if live_strategies is None else live_strategies
+        ops = OpsStack(app, "ops", env, live_strategies=live, env=aws)
         return {name: Template.from_stack(stack).to_json()
                 for name, stack in [("network", network), ("identity", identity), ("compute", compute), ("ops", ops)]}
 

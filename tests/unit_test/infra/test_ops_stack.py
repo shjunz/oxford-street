@@ -9,6 +9,7 @@ import json
 import pytest
 
 from alert_messages import ALARM_DESCRIPTIONS, TASKS
+from oxs.runtime.task import STRATEGY_METRICS
 
 # %%
 # Ops
@@ -52,21 +53,24 @@ def test_alarms_skip_weekends(ops, resources):
     """
 
     alarms = {a["Properties"]["AlarmName"]: a["Properties"] for a in resources(ops, "AWS::CloudWatch::Alarm").values()}
-    assert set(alarms) == set(ALARM_DESCRIPTIONS)
-    for alarm in alarms.values():
+    assert set(alarms) == set(ALARM_DESCRIPTIONS) | {"oxs-drawdown-demo"}
+    for name, alarm in alarms.items():
+        if name not in ALARM_DESCRIPTIONS:
+            continue
         expression, metric = sorted(alarm["Metrics"], key=lambda m: "Expression" not in m)
         assert expression["Expression"] == "IF(DAY(m) >= 6, 1, FILL(m, 0))"
         assert metric["MetricStat"]["Period"] == 3600
         assert alarm["EvaluationPeriods"] == alarm["DatapointsToAlarm"] == 24
-    patterns = [f["Properties"]["FilterPattern"] for f in resources(ops, "AWS::Logs::MetricFilter").values()]
-    assert len(patterns) == 2 and all("exit_code=0" in p and "task finished:" in p for p in patterns)
+    patterns = [f["Properties"]["FilterPattern"] for f in resources(ops, "AWS::Logs::MetricFilter").values()
+                if "task finished:" in f["Properties"]["FilterPattern"]]
+    assert len(patterns) == 2 and all("exit_code=0" in p for p in patterns)
 
 def test_no_alarm_while_nothing_is_scheduled(synth, make_env, resources):
     """
     With the schedules off there is no run to miss, so no alarm.
     """
 
-    ops = synth(make_env(schedules_enabled=False), rebalance_scheduled=False)["ops"]
+    ops = synth(make_env(schedules_enabled=False), live_strategies=[])["ops"]
     assert not resources(ops, "AWS::CloudWatch::Alarm")
 
 def test_budget_lines(ops, resources):
@@ -122,8 +126,9 @@ def test_dashboard_shows_alarms_gateway_and_logs(ops, resources):
     Dashboard oxs: the alarms, ib-gateway CPU and memory, the stop events and the error lines (AD-40).
     """
 
-    board, = resources(ops, "AWS::CloudWatch::Dashboard").values()
-    assert board["Properties"]["DashboardName"] == "oxs"
+    board, = [b for b in resources(ops, "AWS::CloudWatch::Dashboard").values()
+              if b["Properties"]["DashboardName"] == "oxs-infra"]
+    assert board["Properties"]["DashboardName"] == "oxs-infra"
     body = json.dumps(board["Properties"]["DashboardBody"])
     assert '\\"type\\":\\"alarm\\"' in body and "DataUpdateSucceeded" in body and "RebalanceSucceeded" in body
     assert "MemoryUtilization" in body and "ib-gateway" in body
@@ -135,7 +140,58 @@ def test_dashboard_without_alarms(synth, make_env, resources):
     With nothing scheduled the dashboard still shows the gateway and the logs.
     """
 
-    ops = synth(make_env(schedules_enabled=False), rebalance_scheduled=False)["ops"]
-    board, = resources(ops, "AWS::CloudWatch::Dashboard").values()
+    ops = synth(make_env(schedules_enabled=False), live_strategies=[])["ops"]
+    board, = [b for b in resources(ops, "AWS::CloudWatch::Dashboard").values()
+              if b["Properties"]["DashboardName"] == "oxs-infra"]
     body = json.dumps(board["Properties"]["DashboardBody"])
     assert "Succeeded" not in body and "MemoryUtilization" in body
+
+def test_strategy_metric_filters(ops, resources):
+    """
+    One filter per strategy metric on /ecs/oxs-live: the value and the Strategy dimension come from the line (AD-54).
+    """
+
+    filters = {f["Properties"]["MetricTransformations"][0]["MetricName"]: f["Properties"]
+               for f in resources(ops, "AWS::Logs::MetricFilter").values()}
+    for name in STRATEGY_METRICS:
+        f = filters[name]
+        assert f["LogGroupName"] == "/ecs/oxs-live" and f["FilterPattern"] == f'{{ $.oxs_metric = "{name}" }}'
+        transform, = f["MetricTransformations"]
+        assert transform["MetricValue"] == "$.value" and transform["Dimensions"] == [
+            {"Key": "Strategy", "Value": "$.strategy"}]
+
+def test_drawdown_alarm_per_live_strategy(ops, resources):
+    """
+    Only enabled strategies get an alarm, at config.yaml drawdown.threshold, and a row on oxs-strategies.
+    """
+
+    alarms = {a["Properties"]["AlarmName"]: a["Properties"] for a in resources(ops, "AWS::CloudWatch::Alarm").values()}
+    demo = alarms["oxs-drawdown-demo"]
+    assert "oxs-drawdown-other" not in alarms
+    assert demo["Threshold"] == 0.08 and demo["ComparisonOperator"] == "GreaterThanOrEqualToThreshold"
+    assert demo["Dimensions"] == [{"Name": "Strategy", "Value": "demo"}] and demo["Period"] == 86400
+    assert demo["TreatMissingData"] == "notBreaching" and "demo" in demo["AlarmDescription"]
+    boards = {b["Properties"]["DashboardName"]: json.dumps(b["Properties"]["DashboardBody"], ensure_ascii=False)
+              for b in resources(ops, "AWS::CloudWatch::Dashboard").values()}
+    assert "CumulativeReturn" in boards["oxs-strategies"] and "other" not in boards["oxs-strategies"]
+
+def test_drawdown_alarm_default_threshold(synth, make_env, strategies, resources):
+    """
+    A strategy without a drawdown rule is alarmed at 10%.
+    """
+
+    ops = synth(make_env(), live_strategies=[strategies[1]])["ops"]
+    alarm, = [a["Properties"] for a in resources(ops, "AWS::CloudWatch::Alarm").values()
+              if a["Properties"]["AlarmName"] == "oxs-drawdown-other"]
+    assert alarm["Threshold"] == 0.1
+
+def test_strategy_dashboard_without_live_strategies(synth, make_env, resources):
+    """
+    Nothing scheduled: oxs-strategies says so, with no metric filter or drawdown alarm.
+    """
+
+    ops = synth(make_env(schedules_enabled=False), live_strategies=[])["ops"]
+    boards = {b["Properties"]["DashboardName"]: json.dumps(b["Properties"]["DashboardBody"], ensure_ascii=False)
+              for b in resources(ops, "AWS::CloudWatch::Dashboard").values()}
+    assert "没有上线的策略" in boards["oxs-strategies"]
+    assert not resources(ops, "AWS::Logs::MetricFilter") and not resources(ops, "AWS::CloudWatch::Alarm")

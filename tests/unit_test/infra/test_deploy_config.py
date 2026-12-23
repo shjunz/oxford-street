@@ -10,7 +10,8 @@ from pathlib import Path
 import pytest
 
 import deploy_config
-from deploy_config import Environment, deployed_strategies, environment, rebalance_schedules, ssm_name
+from deploy_config import (PRIVATE_SETTINGS, Environment, deployed_strategies, environment, rebalance_schedules,
+                           ssm_name)
 
 # %%
 # Helpers
@@ -30,17 +31,59 @@ class Node:
     def try_get_context(self, key):
         return self.context.get(key)
 
+# Private settings of every environment, and no dotenv file read
+@pytest.fixture(autouse=True)
+def private_settings(monkeypatch, tmp_path):
+    """
+    Test values of OXS_{ENV}_AWS_ACCOUNT and OXS_{ENV}_ALERT_EMAIL; the repo's dotenv file is not read.
+    """
+
+    monkeypatch.setattr(deploy_config, "DOTENV", tmp_path / "missing")
+    for name in ("PROD", "DEV"):
+        monkeypatch.setenv(f"OXS_{name}_AWS_ACCOUNT", "123456789012")
+        monkeypatch.setenv(f"OXS_{name}_ALERT_EMAIL", "ops@example.com")
+
 # %%
 # Environment
 
 def test_prod_is_the_deployed_account_and_bucket():
     """
-    -c env=prod gives the prod account, London and the bucket already deployed.
+    -c env=prod gives the account from OXS_PROD_AWS_ACCOUNT, London and the bucket already deployed.
     """
 
     env = environment(Node(env="prod"))
-    assert (env.account, env.region, env.bucket_name) == ("444533562476", "eu-west-2", "oxs-s3-bucket-1213")
+    assert (env.account, env.region, env.bucket_name) == ("123456789012", "eu-west-2", "oxs-s3-bucket-1213")
+    assert env.alert_email == "ops@example.com"
     assert env.stack("storage") == "oxs-storage" and env.gateway_port == 4004
+
+def test_cdk_json_holds_no_private_setting():
+    """
+    The account and the alert e-mail never come from the public cdk.json (AD-42).
+    """
+
+    context = json.loads(CDK_JSON.read_text())["context"]["environments"]
+    assert not any(set(PRIVATE_SETTINGS) & set(values) for values in context.values())
+
+@pytest.mark.parametrize("variable", ["OXS_PROD_AWS_ACCOUNT", "OXS_PROD_ALERT_EMAIL"])
+def test_missing_private_setting_stops_the_synth(monkeypatch, variable):
+    """
+    Without the account or the alert e-mail nothing is synthesized, so a deploy never drops the subscriber.
+    """
+
+    monkeypatch.delenv(variable)
+    with pytest.raises(ValueError, match=variable):
+        environment(Node(env="prod"))
+
+def test_empty_account_stops_the_synth_and_empty_email_means_no_subscriber(monkeypatch):
+    """
+    An empty account is an error; an empty alert e-mail is allowed and gives no subscriber.
+    """
+
+    monkeypatch.setenv("OXS_PROD_ALERT_EMAIL", "")
+    assert environment(Node(env="prod")).alert_email == ""
+    monkeypatch.setenv("OXS_PROD_AWS_ACCOUNT", " ")
+    with pytest.raises(ValueError, match="OXS_PROD_AWS_ACCOUNT"):
+        environment(Node(env="prod"))
 
 def test_every_environment_has_the_same_fields():
     """
@@ -118,3 +161,19 @@ def test_one_schedule_per_rebalance_time(strategies):
     assert [s["name"] for s in schedules] == ["oxs-rebalance-demo-0900", "oxs-rebalance-demo-1445"]
     assert [s["expression"] for s in schedules] == ["cron(0 9 ? * MON-FRI *)", "cron(45 14 ? * MON-FRI *)"]
     assert {s["timezone"] for s in schedules} == {"America/Chicago"}
+
+def test_gateway_windows_join_close_runs():
+    """
+    Runs closer than an hour share one window; none gives none; a window past midnight fails (AD-55).
+    """
+
+    from datetime import time
+
+    from deploy_config import gateway_windows
+
+    assert gateway_windows([]) == []
+    assert gateway_windows([time(14, 45), time(14, 45)]) == [(time(14, 30), time(15, 35))]
+    assert gateway_windows([time(13, 30), time(14, 45)]) == [(time(13, 15), time(15, 35))]
+    assert len(gateway_windows([time(12, 0), time(14, 45)])) == 2
+    with pytest.raises(ValueError):
+        gateway_windows([time(23, 30)])

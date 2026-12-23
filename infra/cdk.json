@@ -3,7 +3,6 @@
   "context": {
     "environments": {
       "prod": {
-        "account": "444533562476",
         "region": "eu-west-2",
         "bucket_name": "oxs-s3-bucket-1213",
         "stack_prefix": "oxs",
@@ -14,11 +13,9 @@
         "data_update": {"ibkr": "STRATEGY_EXAMPLE"},
         "ib_gateway_version": "10.50.1l",
         "ib_gateway_digest": "",
-        "ib_gateway_count": 1,
-        "alert_email": "leon.liangxiao@gmail.com"
+        "ib_gateway_count": 0
       },
       "dev": {
-        "account": null,
         "region": "eu-west-2",
         "bucket_name": "oxs-dev-s3-bucket-1213",
         "stack_prefix": "oxs-dev",
@@ -29,8 +26,7 @@
         "data_update": {"ibkr": "STRATEGY_EXAMPLE"},
         "ib_gateway_version": "10.50.1l",
         "ib_gateway_digest": "",
-        "ib_gateway_count": 1,
-        "alert_email": ""
+        "ib_gateway_count": 0
       }
     }
   }

@@ -7,7 +7,7 @@ app.py - AWS CDK app of Oxford Street. Run through the CDK CLI from infra/ with 
 #     oxs-network    VPC, subnets, S3 gateway endpoint, security groups, oxs.local
 #     oxs-identity   roles, the IBKR secret, the SSM connection settings
 #     oxs-compute    ECS cluster, ECR, task definitions, ib-gateway, EventBridge schedules
-#     oxs-ops        alerts, budget, Lambda oxs-cost-stop             (depends on no stack)
+#     oxs-ops        alerts, dashboards, budget, Lambda oxs-cost-stop (depends on no stack; reads strategy/*/config.yaml)
 
 # %%
 # Imports
@@ -32,6 +32,6 @@ StorageStack(app, env.stack("storage"), bucket_name=env.bucket_name, env=aws,
 network = NetworkStack(app, env.stack("network"), env, env=aws)
 identity = IdentityStack(app, env.stack("identity"), env, env=aws)
 ComputeStack(app, env.stack("compute"), env, network, identity, strategies, image_tag(app.node), env=aws)
-OpsStack(app, env.stack("ops"), env, env=aws,
-         rebalance_scheduled=env.schedules_enabled and any(s.paper["enabled"] for s in strategies))
+OpsStack(app, env.stack("ops"), env, env=aws,                 # 只给 schedule 已启用的策略做 metric 和回撤 alarm
+         live_strategies=[s for s in strategies if env.schedules_enabled and s.paper["enabled"]])
 app.synth()                                                    # 生成 CloudFormation 模板

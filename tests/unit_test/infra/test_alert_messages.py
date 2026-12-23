@@ -8,7 +8,7 @@ import re
 
 import pytest
 
-from alert_messages import (ALARM_DESCRIPTIONS, EXIT_CODE, SAMPLE_EVENT, TASKS, lookup, preview,
+from alert_messages import (ALARM_DESCRIPTIONS, EXIT_CODE, SAMPLE_EVENT, TASKS, drawdown_alarm, lookup, preview,
                             task_stopped)
 
 # %%
@@ -43,7 +43,7 @@ def test_text_names_the_task_its_exit_code_and_its_logs(task):
     first = text.splitlines()[0]
     assert task in first and str(lookup(SAMPLE_EVENT, EXIT_CODE)) in first
     assert f"aws logs tail /ecs/{task} " in text and f"$252Fecs$252F{task}" in text
-    assert "#dashboards/dashboard/oxs" in text
+    assert "#dashboards/dashboard/oxs-infra" in text
 
 def test_alarm_descriptions_fit_cloudwatch():
     """
@@ -60,3 +60,12 @@ def test_preview_marks_a_missing_field():
 
     event = {**SAMPLE_EVENT, "detail": {**SAMPLE_EVENT["detail"], "containers": [{"name": "oxs-live"}]}}
     assert "退出码 (事件里没有)" in preview(event)
+
+def test_drawdown_alarm_text():
+    """
+    The drawdown alarm names the strategy, the threshold and the strategy dashboard, within 1024 characters.
+    """
+
+    text = drawdown_alarm("strategy_example", 0.08)
+    assert "strategy_example" in text and "8%" in text and "#dashboards/dashboard/oxs-strategies" in text
+    assert len(text) <= 1024

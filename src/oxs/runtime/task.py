@@ -45,6 +45,16 @@ STOPPED_CODE = 143
 # Start of the last log line of an S3 task: "task finished: {command} exit_code={code}"
 TASK_FINISHED = "task finished:"
 
+# Strategy metric log lines {"oxs_metric": name, "strategy": ..., "value": ...}, which CloudWatch
+# metric filters turn into metrics with the dimension Strategy (AD-54): name -> what the value is
+METRIC_KEY = "oxs_metric"
+STRATEGY_METRICS = {
+    "RebalanceFailed": "1 if a --submit round was blocked or partly rejected, 0 if it was sent",
+    "DailyPnl": "the strategy's P&L of the last session in USD, after commissions",
+    "CumulativeReturn": "sum of the daily P&L over paper.capital since the first trade",
+    "Drawdown": "fall of 1 + CumulativeReturn from its peak, the starting capital included",
+}
+
 # Files of a strategy folder that stay on the local disk
 SKIPPED_FOLDERS = ("data", "_meta", "__pycache__")
 SKIPPED_SUFFIXES = (".part", ".tmp", ".pyc", ".bak")
@@ -190,6 +200,43 @@ def _task_files(store, strategy, provider):
     folder = Path(paths.__file__).parent / "provider" / provider / "metadata"
 
     return {prefix + p.name: p for p in folder.iterdir() if p.is_file() and not p.name.startswith(".")}
+
+# Strategy metric as a log line
+def print_metric(strategy, name, value):
+    """
+    Print one strategy metric as a JSON log line. Only with the S3 backend,
+    where the task's output goes to CloudWatch Logs; locally nothing is printed.
+
+    Parameters
+    ----------
+    strategy : str
+        Strategy name, the metric's Strategy dimension.
+    name : str
+        A key of STRATEGY_METRICS.
+    value : float
+        Metric value.
+
+    Returns
+    -------
+    None
+
+    Raises
+    ------
+    KeyError
+        If `name` is not in STRATEGY_METRICS.
+
+    Examples
+    --------
+    >>> from unittest import mock
+    >>> with mock.patch.object(storage, "BUCKET", "demo-bucket"):
+    ...     print_metric("strategy_example", "Drawdown", 0.0312345678)
+    {"oxs_metric": "Drawdown", "strategy": "strategy_example", "value": 0.031235}
+    """
+
+    STRATEGY_METRICS[name]
+    if storage.BUCKET is None:
+        return
+    print(json.dumps({METRIC_KEY: name, "strategy": strategy, "value": round(float(value), 6)}))
 
 # ㉙ Saved files and audit log
 def _finish(store, code, command, strategy, provider):

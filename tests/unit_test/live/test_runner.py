@@ -102,6 +102,22 @@ def test_only_a_sent_round_overwrites_a_sent_round(strategy, old_status):
     runner._write_record(strategy, _record(status=new_status, mode="submit"))
     assert json.loads(path.read_text())["status"] == new_status
 
+@pytest.mark.parametrize("mode, status, printed", [
+    ("submit", "submitted", 0.0), ("submit", "partial", 1.0), ("submit", "blocked", 1.0), ("dry_run", "blocked", None),
+])
+def test_submit_record_prints_the_rebalance_metric(strategy, capsys, monkeypatch, mode, status, printed):
+    """
+    On S3 a --submit round prints RebalanceFailed: 1 if blocked or partly
+    rejected, 0 if sent; a dry run prints none (AD-54).
+    """
+
+    monkeypatch.setattr(runner.storage, "BUCKET", "demo-bucket")
+    monkeypatch.setattr(runner.storage, "save", lambda path, body, producer: None)
+    runner._write_record(strategy, _record(status=status, mode=mode))
+    lines = [json.loads(line) for line in capsys.readouterr().out.splitlines() if line.startswith("{")]
+    expected = [] if printed is None else [{"oxs_metric": "RebalanceFailed", "strategy": "demo", "value": printed}]
+    assert lines == expected
+
 def test_dry_run_overwrites_a_dry_run(strategy):
     """
     Re-running a dry run of the same round replaces its record.

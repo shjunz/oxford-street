@@ -7,9 +7,13 @@ deploy_config.py - Names shared by the stacks, the settings of one environment, 
 
 # %%
 # Imports
+import os
 import subprocess
 from dataclasses import dataclass, field
+from datetime import datetime, time, timedelta
 from pathlib import Path
+
+from dotenv import load_dotenv
 
 # %%
 # Names
@@ -17,6 +21,11 @@ from pathlib import Path
 # Repo root: strategy/ holds the configs the schedules are made from
 REPO_ROOT = Path(__file__).resolve().parents[1]
 STRATEGY_ROOT = REPO_ROOT / "strategy"
+
+# Settings kept out of the public repo (AD-42): read from OXS_{ENV}_{KEY} in the environment or
+# the git-ignored file DOTENV, never from cdk.json. Environment field -> KEY
+DOTENV = REPO_ROOT / ".env"
+PRIVATE_SETTINGS = {"account": "AWS_ACCOUNT", "alert_email": "ALERT_EMAIL"}
 
 # Strategy folders that are never deployed
 SKIPPED_STRATEGIES = ("strategy_template",)
@@ -50,6 +59,60 @@ SSM_PREFIX = "/oxs/ibkr/"
 
 # Connection settings per account; ACCOUNT_ID is put in SSM by hand, the rest by oxs-identity
 CONNECTION_KEYS = ("ACCOUNT_ID", "HOST", "PORT", "CLIENT_ID")
+
+# Gateway windows of the paper phase (AD-55): start this long before the first run, stop this
+# long after the last one (the oxs task time limit, AD-15), and join windows closer than WINDOW_GAP
+GATEWAY_LEAD = timedelta(minutes=15)
+GATEWAY_TAIL = timedelta(minutes=50)
+WINDOW_GAP = timedelta(minutes=60)
+
+# Windows in which ib-gateway runs
+def gateway_windows(starts):
+    """
+    Time windows that cover every run that needs ib-gateway, joined when
+    they are close.
+
+    Parameters
+    ----------
+    starts : iterable of time
+        Start times of the runs, all in one time zone.
+
+    Returns
+    -------
+    windows : list of (time, time)
+        (start, stop) per window, sorted; empty for no runs.
+
+    Raises
+    ------
+    ValueError
+        If a window would cross midnight.
+
+    Examples
+    --------
+    Rebalance 14:45, performance 16:15, data update 16:45: one window.
+
+    >>> gateway_windows([time(14, 45), time(16, 15), time(16, 45)])
+    [(datetime.time(14, 30), datetime.time(17, 35))]
+
+    A morning rebalance gets a window of its own.
+
+    >>> gateway_windows([time(9, 0), time(16, 15)])
+    [(datetime.time(8, 45), datetime.time(9, 50)), (datetime.time(16, 0), datetime.time(17, 5))]
+    """
+
+    day = datetime(2000, 1, 3)
+    spans = sorted((datetime.combine(day, t) - GATEWAY_LEAD, datetime.combine(day, t) + GATEWAY_TAIL)
+                   for t in set(starts))
+    joined = []
+    for start, stop in spans:
+        if joined and start - joined[-1][1] <= WINDOW_GAP:
+            joined[-1][1] = max(joined[-1][1], stop)
+        else:
+            joined.append([start, stop])
+    if any(start.date() != day.date() or stop.date() != day.date() for start, stop in joined):
+        raise ValueError("an ib-gateway window crosses midnight")
+
+    return [(start.time(), stop.time()) for start, stop in joined]
 
 # Log group of one task
 def log_group(task):
@@ -124,21 +187,47 @@ def ssm_name(account, key):
 
     return f"{SSM_PREFIX}{env_name(account, key)}"
 
+# Environment variable of one private setting
+def private_name(env, key):
+    """
+    Environment variable that holds one setting kept out of cdk.json (AD-42).
+
+    Parameters
+    ----------
+    env : str
+        Environment name, prod or dev.
+    key : str
+        A value of PRIVATE_SETTINGS.
+
+    Returns
+    -------
+    name : str
+        OXS_{ENV}_{KEY}.
+
+    Examples
+    --------
+    >>> private_name("prod", "AWS_ACCOUNT")
+    'OXS_PROD_AWS_ACCOUNT'
+    """
+
+    return f"OXS_{env.upper()}_{key}"
+
 # %%
 # Environment
 
-# Settings of one environment, from cdk.json
+# Settings of one environment, from cdk.json and the private settings
 @dataclass(frozen=True)
 class Environment:
     """
-    One environment (prod or dev) of cdk.json context.environments.
+    One environment (prod or dev) of cdk.json context.environments, with
+    its account and alert e-mail from OXS_{ENV}_AWS_ACCOUNT and OXS_{ENV}_ALERT_EMAIL.
 
     Parameters
     ----------
     name : str
         prod or dev.
-    account : str or None
-        AWS account id; None for an environment-agnostic synth.
+    account : str
+        AWS account id.
     region : str
         AWS Region.
     bucket_name : str
@@ -160,13 +249,14 @@ class Environment:
     ib_gateway_digest : str
         sha256 digest of that image in ECR; the tag is used while it is empty.
     ib_gateway_count : int
-        Desired count of the ib-gateway service; 0 before the images are in ECR.
+        Desired count of the ib-gateway service a deploy sets; 0 before the images are in ECR
+        and in the paper phase, where the gateway windows start and stop it (AD-55).
     alert_email : str
         Address of the oxs-alerts subscription; none if empty.
     """
 
     name: str
-    account: str | None
+    account: str
     region: str
     bucket_name: str
     stack_prefix: str
@@ -226,7 +316,8 @@ class Environment:
 # Environment named on the command line
 def environment(node):
     """
-    The environment of `cdk ... -c env=prod`, with the overrides given with -c.
+    The environment of `cdk ... -c env=prod`, with the overrides given with -c
+    and the private settings from the environment or DOTENV.
 
     Parameters
     ----------
@@ -242,6 +333,7 @@ def environment(node):
     ------
     ValueError
         If env is not given or not in cdk.json.
+        If OXS_{ENV}_AWS_ACCOUNT is missing or empty, or OXS_{ENV}_ALERT_EMAIL is missing.
         If trading_mode is not paper or live.
     """
 
@@ -250,6 +342,15 @@ def environment(node):
     if name not in environments:
         raise ValueError(f"pass -c env=<{'|'.join(environments)}>, got {name!r}")
     values = dict(environments[name])
+
+    # Account and alert e-mail; an empty OXS_{ENV}_ALERT_EMAIL means no e-mail subscriber
+    load_dotenv(DOTENV)
+    for setting, key in PRIVATE_SETTINGS.items():
+        variable = private_name(name, key)
+        value = os.environ.get(variable)
+        if value is None or (setting == "account" and not value.strip()):
+            raise ValueError(f"set {variable} in {DOTENV.name} (see .env.example)")
+        values[setting] = value.strip()
 
     # -c ib_gateway_count=0 / -c schedules_enabled=false for one deploy; -c gives strings
     count = node.try_get_context("ib_gateway_count")

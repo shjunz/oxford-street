@@ -23,10 +23,12 @@ STRUCTURIZR_VERSION := 2025.11.09
 PLANTUML_VERSION    := 1.2025.10
 
 # Images (AD-30, AD-31, AD-43): built and pushed from the Quant Developer's machine to the prod ECR
-AWS_ACCOUNT ?= 444533562476
+# The account is the one of the current AWS login, not written in the public repo (AD-42); it is
+# looked up once, only by the targets that use ECR
 AWS_REGION  ?= eu-west-2
-ECR         := $(AWS_ACCOUNT).dkr.ecr.$(AWS_REGION).amazonaws.com
-ECR_LOGIN   := aws ecr get-login-password --region $(AWS_REGION) | docker login --username AWS --password-stdin $(ECR)
+AWS_ACCOUNT ?= $(shell aws sts get-caller-identity --region $(AWS_REGION) --query Account --output text)
+ECR          = $(eval ECR := $(AWS_ACCOUNT).dkr.ecr.$(AWS_REGION).amazonaws.com)$(ECR)
+ECR_LOGIN    = aws ecr get-login-password --region $(AWS_REGION) | docker login --username AWS --password-stdin $(ECR)
 GIT_SHA     := $(shell git rev-parse HEAD)
 OXS_IMAGE   := oxs
 IB_GATEWAY_SOURCE  := ghcr.io/gnzsnz/ib-gateway
@@ -124,7 +126,7 @@ ib-gateway-image:  ## Copy gnzsnz/ib-gateway:$(IB_GATEWAY_VERSION) (linux/amd64)
 alert-preview:  ## Print every alert e-mail with a sample ECS event; EVENT=file.json for a saved one
 	$(PY) infra/alert_messages.py $(EVENT)
 
-infra-diagrams:  ## Render the PlantUML infra diagrams in docs/I_Infra_architecture/ (I1-I5) to SVG
+infra-diagrams:  ## Render the PlantUML infra diagrams in docs/I_Infra_architecture/ (I1-I6) to SVG
 	$(PY) $(ARCH)/render/steps.py .
 	$(JAVA) -Djava.awt.headless=true -jar $(TOOLS)/plantuml.jar -tsvg -charset UTF-8 $(LAYOUT) \
 		$(wildcard $(INFRA)/I*.puml)
