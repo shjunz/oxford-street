@@ -33,7 +33,7 @@ GIT_SHA     := $(shell git rev-parse HEAD)
 OXS_IMAGE   := oxs
 IB_GATEWAY_SOURCE  := ghcr.io/gnzsnz/ib-gateway
 IB_GATEWAY_VERSION ?= $(shell $(PY) -c "import json; print(json.load(open('infra/cdk.json'))['context']['environments']['prod']['ib_gateway_version'])")
-.PHONY: help install lock upgrade env clean clean-bronze diagram-tools diagrams diagrams-preview data-diagrams test-diagrams infra-diagrams strategy-diagrams gitnexus alert-preview image push-image ib-gateway-image
+.PHONY: help install lock upgrade env clean clean-bronze diagram-tools diagrams diagrams-preview data-diagrams test-diagrams infra-diagrams strategy-diagrams docs-copy docs-copy-watch gitnexus alert-preview image push-image ib-gateway-image
 
 help:  ## List available commands
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-13s %s\n", $$1, $$2}'
@@ -107,6 +107,12 @@ test-diagrams:  ## Count the tests and render the test diagrams in docs/T2_Test_
 
 strategy-diagrams:  ## Draw docs/strategy/{name}/run-timeline.svg for every deployed strategy from AWS (ENV=prod, DAYS=10; needs an AWS login)
 	$(PY) docs/strategy/render/run-timeline.py . --env $(or $(ENV),prod) --days $(or $(DAYS),10)
+
+docs-copy:  ## Copy every hand-written file in docs/ (no SVG or other generated file) flat into docs/copy/ (git-ignored)
+	$(PY) docs/render/copy-sources.py .
+
+docs-copy-watch:  ## Keep docs/copy/ in sync with docs/, checking every second until Ctrl-C
+	$(PY) docs/render/copy-sources.py . --watch
 
 gitnexus:  ## Rebuild the GitNexus code graph in .gitnexus/ (git-ignored) and its block in CLAUDE.md / AGENTS.md
 	gitnexus analyze

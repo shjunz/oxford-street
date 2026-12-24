@@ -233,6 +233,9 @@ strategy/*/data/
 strategy/*/records/*.bak
 strategy/*/deployments/*/records/*.bak
 
+# Local copy of the hand-written docs/ files, kept in sync by `make docs-copy` / `make docs-copy-watch`
+/docs/copy/
+
 # AWS CDK output
 /infra/cdk.out/
 

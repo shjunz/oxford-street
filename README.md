@@ -47,6 +47,10 @@ C1–C3 的箭头起点是数据源，终点是处理这一步的代码所在的
 
 [docs/strategy/](docs/strategy/README.md) 给每个已部署的策略一张图：每天几点触发几次，每次运行每个环节多长时间。图按 AWS 上实际部署的 schedule 和每次运行写的运行审计生成（`make strategy-diagrams`），没部署的策略没有图。
 
+### 源文件副本
+
+`docs/copy/` 是 `docs/` 里所有手写文件的平铺副本，没有子文件夹，可以一次拖进 ChatGPT 这类对话里，不进 git。文件名是原来在 `docs/` 里的路径，文件夹之间用 `__` 连接，例如 `D4_Data_architecture/D2_logical/data-dictionary.csv` 复制成 `D4_Data_architecture__D2_logical__data-dictionary.csv`；`.puml`、`.iuml`、`.dsl` 再加 `.txt`，上传时按文本读。生成的文件不复制：所有 `.svg`、`docs/T2_Test_architecture/` 里的 `.puml`、`run-timeline.json`，还有报告 `.pdf` 和缓存文件。`make docs-copy` 同步一次；`make docs-copy-watch` 一直运行，每秒检查一次，`docs/` 里新增、修改、删除的文件同步到 `docs/copy/`，按 Ctrl-C 停止。
+
 ### 各 container 的 README
 
 每份 README 都按同样的顺序写：C3 Component、C4 Code、运行、规则、计划中。图上已经有的内容不再用文字重复。
