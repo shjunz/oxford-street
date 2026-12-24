@@ -4,11 +4,12 @@ copy-sources.py - Keep docs/copy/ a flat copy of every hand-written file in docs
 docs/copy/ has no subfolders, so the whole folder can be dropped into a chat at once, and is git-ignored.
 Each file is named after its path in docs/ with "__" between the folders, e.g.
 D4_Data_architecture/D2_logical/data-dictionary.csv -> D4_Data_architecture__D2_logical__data-dictionary.csv.
-PlantUML and Structurizr files (.puml, .iuml, .dsl) get an extra .txt, so chat uploads take them as text.
 
-A file is left out if a make command writes it (every .svg, the .puml in docs/T2_Test_architecture/ written
-by test-diagrams.py, the run-timeline.json written by run-timeline.py), if it is a report output (.pdf) or if
-it is Python or Finder cache (__pycache__/, .pyc, .DS_Store). Anything else in docs/copy/ is removed.
+Every file keeps its own format. A file is left out if a make command writes it (every .svg, the .puml in
+docs/T2_Test_architecture/ written by test-diagrams.py, the run-timeline.json written by run-timeline.py), if
+it is a report output (.pdf), a Python script (.py: render scripts and provider checks), a README.md, a .csv
+other than data-dictionary.csv (report examples, provider checks) or Python or Finder cache (__pycache__/,
+.pyc, .DS_Store). Anything else in docs/copy/ is removed.
 
 Run once by `make docs-copy`, or keep running by `make docs-copy-watch` (checks every second):
 
@@ -35,15 +36,17 @@ COPY_DIR = DOCS_DIR / "copy"
 SKIP_DIRS = {"__pycache__"}
 
 # Files skipped anywhere under docs/: by suffix and by name
-SKIP_SUFFIXES = {".svg", ".pdf", ".pyc"}
-SKIP_NAMES = {".DS_Store", "run-timeline.json"}
+SKIP_SUFFIXES = {".svg", ".pdf", ".py", ".pyc"}
+SKIP_NAMES = {".DS_Store", "run-timeline.json", "README.md"}
+
+# The only .csv files copied
+KEEP_CSV_NAMES = {"data-dictionary.csv"}
 
 # Folders, relative to docs/, whose .puml files are generated (test-diagrams.py)
 GENERATED_PUML_DIRS = [Path("T2_Test_architecture")]
 
-# Text between folder names in a copy's file name, and suffixes that get an extra .txt
+# Text between folder names in a copy's file name
 SEPARATOR = "__"
-TXT_SUFFIXES = {".puml", ".iuml", ".dsl"}
 
 
 # %%
@@ -54,6 +57,8 @@ def _is_source(rel):
     if any(part in SKIP_DIRS for part in rel.parts):
         return False
     if rel.suffix in SKIP_SUFFIXES or rel.name in SKIP_NAMES:
+        return False
+    if rel.suffix == ".csv" and rel.name not in KEEP_CSV_NAMES:
         return False
     if rel.suffix == ".puml" and any(rel.is_relative_to(d) for d in GENERATED_PUML_DIRS):
         return False
@@ -73,10 +78,9 @@ def flat_name(rel):
     Returns
     -------
     name : str
-        The path with SEPARATOR between the folders, plus .txt for TXT_SUFFIXES.
+        The path with SEPARATOR between the folders.
     """
-    name = SEPARATOR.join(rel.parts)
-    return name + ".txt" if rel.suffix in TXT_SUFFIXES else name
+    return SEPARATOR.join(rel.parts)
 
 
 # Every hand-written file in docs/, keyed by the name of its copy

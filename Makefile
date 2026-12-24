@@ -108,7 +108,7 @@ test-diagrams:  ## Count the tests and render the test diagrams in docs/T2_Test_
 strategy-diagrams:  ## Draw docs/strategy/{name}/run-timeline.svg for every deployed strategy from AWS (ENV=prod, DAYS=10; needs an AWS login)
 	$(PY) docs/strategy/render/run-timeline.py . --env $(or $(ENV),prod) --days $(or $(DAYS),10)
 
-docs-copy:  ## Copy every hand-written file in docs/ (no SVG or other generated file) flat into docs/copy/ (git-ignored)
+docs-copy:  ## Copy every hand-written file in docs/ (no SVG, script, README or other generated file) flat into docs/copy/ (git-ignored)
 	$(PY) docs/render/copy-sources.py .
 
 docs-copy-watch:  ## Keep docs/copy/ in sync with docs/, checking every second until Ctrl-C
