@@ -12,7 +12,7 @@
 
 ## 运行
 
-共享库，自己不运行。在研究代码里导入使用，因子评价的用法见 [eval/README.md](eval/README.md)。
+共享库，自己不运行。在研究代码里导入使用，因子评价的用法见 [eval/README.md](eval/README.md)。依赖 scipy、statsmodels、numba 在 `research` extra 里（`make install` 会装），不装进 `oxs` image（AD-58），所以策略包和 task 的代码不能导入本模块。
 
 ## 规则
 

@@ -96,6 +96,18 @@ def test_images_are_kept_and_never_retagged(compute, resources):
     assert all(r["DeletionPolicy"] == "Retain" and r["Properties"]["ImageTagMutability"] == "IMMUTABLE"
                for r in repos.values())
 
+def test_oxs_keeps_three_tagged_images(compute, resources):
+    """
+    The oxs repository expires tagged images beyond the last three and has
+    no rule for untagged manifests (AD-58).
+    """
+
+    repo, = [r for r in resources(compute, "AWS::ECR::Repository").values()
+             if r["Properties"]["RepositoryName"] == "oxs"]
+    rules = json.loads(repo["Properties"]["LifecyclePolicy"]["LifecyclePolicyText"])["rules"]
+    assert [r["selection"] for r in rules] == [{"tagStatus": "tagged", "tagPatternList": ["*"],
+                                                "countType": "imageCountMoreThan", "countNumber": 3}]
+
 def test_missing_client_id_base_is_refused(synth, make_env):
     """
     A strategy whose account has no client id base cannot be deployed.

@@ -49,7 +49,7 @@ rectangle "AWS（一个 prod 账号，eu-west-2）" as AWS <<aws>> {
 
   rectangle "<b>按存储量</b>（估计约 $0.27 / 月）" as STORE <<grp>> {
     rectangle "<$SimpleStorageService{scale=0.4,color=#7AA116}>\n$aws("S3") $res("oxs-s3-bucket-1213")\n$0.024 / GB·月；现在是空的\n假设 5 GB（共享数据、records、旧版本）\n<b>约 $0.12</b>" as S3 <<aws>><<cost>>
-    rectangle "<$ElasticContainerRegistry{scale=0.4,color=#ED7100}>\n$aws("ECR") $res("oxs")、$res("ib-gateway")\n$0.10 / GB·月；$res("oxs") 最多留 30 个 image\n假设共 1.5 GB\n<b>约 $0.15</b>" as ECR <<aws>><<cost>>
+    rectangle "<$ElasticContainerRegistry{scale=0.4,color=#ED7100}>\n$aws("ECR") $res("oxs")、$res("ib-gateway")\n$0.10 / GB·月；$res("oxs") 最多留 3 个 image（AD-58）\n共约 1.3 GB\n<b>约 $0.13</b>" as ECR <<aws>><<cost>>
   }
 
   rectangle "<b>免费额度内：$0</b>（超出额度才收费）" as FREE <<grp>> {

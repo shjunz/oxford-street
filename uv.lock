@@ -1606,18 +1606,12 @@ version = "0.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "exchange-calendars" },
-    { name = "fastapi" },
-    { name = "numba" },
     { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
     { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
     { name = "pandas" },
     { name = "pyarrow" },
     { name = "python-dotenv" },
     { name = "pyyaml" },
-    { name = "scipy", version = "1.17.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
-    { name = "scipy", version = "1.18.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
-    { name = "statsmodels" },
-    { name = "uvicorn" },
 ]
 
 [package.optional-dependencies]
@@ -1637,6 +1631,14 @@ live = [
     { name = "ib-async" },
     { name = "matplotlib" },
 ]
+research = [
+    { name = "fastapi" },
+    { name = "numba" },
+    { name = "scipy", version = "1.17.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
+    { name = "scipy", version = "1.18.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
+    { name = "statsmodels" },
+    { name = "uvicorn" },
+]
 
 [package.metadata]
 requires-dist = [
@@ -1644,23 +1646,23 @@ requires-dist = [
     { name = "boto3", marker = "extra == 'aws'", specifier = ">=1.41" },
     { name = "constructs", marker = "extra == 'infra'" },
     { name = "exchange-calendars" },
-    { name = "fastapi" },
+    { name = "fastapi", marker = "extra == 'research'" },
     { name = "ib-async", marker = "extra == 'live'" },
     { name = "jsonschema", marker = "extra == 'dev'" },
     { name = "matplotlib", marker = "extra == 'live'" },
     { name = "moto", extras = ["s3"], marker = "extra == 'dev'" },
-    { name = "numba" },
+    { name = "numba", marker = "extra == 'research'" },
     { name = "numpy" },
     { name = "pandas" },
     { name = "pyarrow" },
     { name = "pytest", marker = "extra == 'dev'" },
     { name = "python-dotenv" },
     { name = "pyyaml" },
-    { name = "scipy" },
-    { name = "statsmodels" },
-    { name = "uvicorn" },
+    { name = "scipy", marker = "extra == 'research'" },
+    { name = "statsmodels", marker = "extra == 'research'" },
+    { name = "uvicorn", marker = "extra == 'research'" },
 ]
-provides-extras = ["dev", "live", "aws", "infra"]
+provides-extras = ["dev", "live", "research", "aws", "infra"]
 
 [[package]]
 name = "packaging"

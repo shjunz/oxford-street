@@ -159,6 +159,7 @@
 | AD-56 | paper 账户和真钱账户用不同的 IBKR 用户名、密码：secret `oxs/ibkr/credentials` 里存两套键 `paper_username`、`paper_password`、`live_username`、`live_password`，ib-gateway 按 `cdk.json` 的 `trading_mode` 只注入那一套到 `TWS_USERID`、`TWS_PASSWORD`；换成 live 时改 `trading_mode` 再 deploy `oxs-compute`。没有 live 账户时 secret 里可以只有 paper 两个键 | IBKR 的 paper 账户有自己单独的用户名和密码；一个 secret 每月 $0.40，两个 secret 要 $0.80，权限也要给两份；切换只改一个设置 | 两个 secret（`oxs/ibkr/paper`、`oxs/ibkr/live`）；一个 container 同时跑 paper 和 live（gnzsnz 的 `TRADING_MODE=both`，现在不需要） | NFR-10、NFR-14、AD-9、AD-52 | I3 |
 | AD-53 | 第一次部署 `oxs-compute` 时 ib-gateway 的 desired count 先设成 0（`-c ib_gateway_count=0`；paper 阶段 `cdk.json` 本来就是 0），推完两个 image 再设成 1 | ECR repository 在 `oxs-compute` 里，第一次部署前还没有 image；desired count 为 1 时 service 一直起不来，部署会卡住 | ECR repository 单独一个 stack | AD-25 | 5.7 |
 | AD-57 | 两个调仓时间点最短相隔 5 分钟：`every_minutes` 至少 5，`times` 里相邻两个时间点（含最后一个到第二天第一个）至少隔 5 分钟，`loader` 校验时拒绝更短的 | 每个时间点启动一个新的 `oxs-live` task（AD-1），2026-12-23–24 实测触发到结束中位 58 秒、最长 84 秒，其中约 50 秒是 Fargate 启动 task；同一策略同时只能有一个 task（AD-15 的锁），间隔再短上一轮可能还没结束；用到的 IBKR 日内 K 线最短 5 分钟（`INTRADAY_BAR_SIZES`） | 每分钟调仓：改成常驻进程每分钟循环一次，要改 AD-1、AD-15、AD-24、AD-55 | AD-1、AD-15、AD-24、NFR-1 | 5.6 |
+| AD-58 | `oxs` image 只装 task 用到的依赖：研究用的 scipy、statsmodels、numba 和还没用到的 fastapi、uvicorn 放进 `research` extra，不装进 image；uv 的下载缓存用构建缓存，不留在 image 里；构建时不加 provenance、SBOM 记录（`--provenance=false --sbom=false`），每次 push 在 ECR 只有一条带 tag 的记录；ECR `oxs` 只保留最近 3 个带 tag 的 image（正在运行的和两个可以回滚的），不带 tag 的记录没有规则 | 2026-12-24 实测 image 解压后从 2.52 GB 降到 0.9 GB，压缩后从 0.59 GB 降到约 0.22 GB；每次 task 启动拉 image 原来约 20 秒，是触发到程序开始的最大一段；回滚只需要退回前一两个提交（AD-39）；不带 tag 的记录可能属于保留着的 image index，删了会让它拉不下来 | 保留 30 个 image；多阶段构建去掉 uv（再省约 50 MB） | AD-31、AD-39、AD-57 | I6 |
 
 ### 3.2 建议和待定
 
@@ -420,7 +421,7 @@ Quant Developer 在本机 `infra/` 下运行 `npx aws-cdk deploy <stack> -c env=
 
 1. **测试**：make 里哪些检查要先通过：未定义（PD-20）。
 2. **构建**：在 Quant Developer 本机构建、准备两个 image（AD-30）。
-   - `oxs`：仓库根目录的 `Dockerfile`，`make image` 构建 linux/arm64（Graviton）；image 里设 `OXS_GIT_SHA` = 当前提交，工作区有没提交的改动时拒绝构建。
+   - `oxs`：仓库根目录的 `Dockerfile`，`make image` 构建 linux/arm64（Graviton）；image 里设 `OXS_GIT_SHA` = 当前提交，工作区有没提交的改动时拒绝构建。只装 task 用到的依赖，不加 provenance、SBOM 记录，ECR 只保留最近 3 个（AD-58）。
    - `ib-gateway`：linux/amd64（IBKR 只有 x64 安装包）；社区 image `gnzsnz/ib-gateway` 的 stable 系列（AD-44），版本写在 `cdk.json` 的 `ib_gateway_version`，`make ib-gateway-image` 原样复制到我们的 ECR，打印 digest 写进 `ib_gateway_digest`，task definition 按 digest 引用（AD-43）。
    - image tag 用 git sha 或 IB Gateway 版本号，不用 `latest`；ECR 的 tag 不能覆盖（AD-31）。
 3. **推送**：`make push-image` 把 `oxs` 推到 ECR，经 internet，HTTPS。
@@ -447,7 +448,7 @@ Quant Developer 在本机 `infra/` 下运行 `npx aws-cdk deploy <stack> -c env=
 | Cloud Map private DNS namespace `oxs.local`（Route 53 private hosted zone $0.50，注册的 Gateway $0.10） | 固定月费 | $0.60 |
 | Secrets Manager（1 个 secret） | 固定月费 | $0.40 |
 | S3（$0.024 / GB·月；现在是空的，假设 5 GB） | 按存储量 | 约 $0.12 |
-| ECR（$0.10 / GB·月；假设两个 repository 共 1.5 GB） | 按存储量 | 约 $0.15 |
+| ECR（$0.10 / GB·月；`oxs` 最多 3 个 image，每个约 0.22 GB，`ib-gateway` 约 0.57 GB，共约 1.3 GB，AD-58） | 按存储量 | 约 $0.13 |
 | CloudWatch：metric 2 + 每个策略 4 个、alarm 2 + 每个策略 1 个、dashboard 2 个、Logs 5 GB 以内 | 免费额度内 | $0；第 3 个策略起 metric 每个策略 +$1.20 |
 | Lambda、SNS 邮件、EventBridge rule 和 Scheduler、Budgets、SSM standard parameter、IAM、VPC、Internet Gateway、S3 gateway endpoint、security group、CloudFormation、每月 100 GB 以内的流出流量 | 免费额度内 | $0 |
 | **合计**（schedule 已启用，strategy_example、1 个数据供应商，paper 阶段） | — | **约 $10.1**（全天运行约 $30.3） |

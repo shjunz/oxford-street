@@ -19,9 +19,12 @@ ENV UV_PYTHON_PREFERENCE=only-system \
 
 WORKDIR /app
 
-# Dependencies first, from uv.lock only, so a code change does not reinstall them
+# Dependencies first, from uv.lock only, so a code change does not reinstall them. Only what the tasks
+# import: no research extra (scipy, statsmodels, numba). uv's download cache is a build cache mount,
+# so it is not left in the image
 COPY pyproject.toml uv.lock ./
-RUN uv sync --locked --no-dev --extra live --extra aws --no-install-project
+RUN --mount=type=cache,target=/root/.cache/uv \
+    uv sync --locked --no-dev --extra live --extra aws --no-install-project
 
 # Code and strategy configs; records/ in the image are replaced by the S3 version at task start (㉘.5)
 COPY src ./src

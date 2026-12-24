@@ -33,13 +33,13 @@ GIT_SHA     := $(shell git rev-parse HEAD)
 OXS_IMAGE   := oxs
 IB_GATEWAY_SOURCE  := ghcr.io/gnzsnz/ib-gateway
 IB_GATEWAY_VERSION ?= $(shell $(PY) -c "import json; print(json.load(open('infra/cdk.json'))['context']['environments']['prod']['ib_gateway_version'])")
-.PHONY: help install lock upgrade env clean clean-bronze diagram-tools diagrams diagrams-preview data-diagrams test-diagrams infra-diagrams strategy-diagrams alert-preview image push-image ib-gateway-image
+.PHONY: help install lock upgrade env clean clean-bronze diagram-tools diagrams diagrams-preview data-diagrams test-diagrams infra-diagrams strategy-diagrams gitnexus alert-preview image push-image ib-gateway-image
 
 help:  ## List available commands
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-13s %s\n", $$1, $$2}'
 
-install:  ## Build .venv with the exact versions in uv.lock (incl. live extras)
-	uv sync --locked --extra live
+install:  ## Build .venv with the exact versions in uv.lock (incl. live and research extras)
+	uv sync --locked --extra live --extra research
 
 lock:  ## Re-resolve uv.lock after editing pyproject.toml by hand
 	uv lock
@@ -108,9 +108,14 @@ test-diagrams:  ## Count the tests and render the test diagrams in docs/T2_Test_
 strategy-diagrams:  ## Draw docs/strategy/{name}/run-timeline.svg for every deployed strategy from AWS (ENV=prod, DAYS=10; needs an AWS login)
 	$(PY) docs/strategy/render/run-timeline.py . --env $(or $(ENV),prod) --days $(or $(DAYS),10)
 
+gitnexus:  ## Rebuild the GitNexus code graph in .gitnexus/ (git-ignored) and its block in CLAUDE.md / AGENTS.md
+	gitnexus analyze
+
 image:  ## Build the oxs image (linux/arm64), tagged with the current commit; needs a clean working tree
 	@git diff --quiet HEAD -- || (echo "commit first: the image tag and OXS_GIT_SHA are the git sha (AD-31)"; exit 1)
-	docker buildx build --platform linux/arm64 --build-arg OXS_GIT_SHA=$(GIT_SHA) -t $(OXS_IMAGE):$(GIT_SHA) --load .
+	# No provenance / SBOM attestations: one manifest per push, so the ECR lifecycle rule counts versions (AD-31)
+	docker buildx build --platform linux/arm64 --provenance=false --sbom=false --build-arg OXS_GIT_SHA=$(GIT_SHA) \
+		-t $(OXS_IMAGE):$(GIT_SHA) --load .
 
 push-image: image  ## Push the oxs image to ECR (prod account, eu-west-2)
 	$(ECR_LOGIN)

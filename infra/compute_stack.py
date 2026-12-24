@@ -37,6 +37,9 @@ from oxs.execution.rebalance_schedule import execution_rebalance_times
 # %%
 # Constants
 
+# Tagged oxs images kept in ECR: the running one and two to roll back to (AD-58)
+OXS_IMAGES_KEPT = 3
+
 # Sizes: (vCPU units, MiB); oxs-live AD-49, oxs-data-update R5, ib-gateway AD-33
 LIVE_SIZE = (512, 2048)
 DATA_SIZE = (1024, 4096)
@@ -129,11 +132,15 @@ class ComputeStack(cdk.Stack):
         task_role = role("TaskRole", identity.task_role)
         gateway_role = role("GatewayRole", identity.gateway_role)
 
-        # Images: tags are git shas or IB Gateway versions, never moved (AD-31)
+        # Images: tags are git shas or IB Gateway versions, never moved (AD-31); oxs keeps the last
+        # OXS_IMAGES_KEPT tagged images, the running one and two to roll back to (AD-39, AD-58). Untagged
+        # manifests have no rule: they may belong to a kept image index
         oxs_repo = ecr.Repository(
             self, "OxsRepository", repository_name=OXS_REPOSITORY, removal_policy=cdk.RemovalPolicy.RETAIN,
             image_tag_mutability=ecr.TagMutability.IMMUTABLE,
-            lifecycle_rules=[ecr.LifecycleRule(description="keep the last 30 images", max_image_count=30)])
+            lifecycle_rules=[ecr.LifecycleRule(description=f"keep the last {OXS_IMAGES_KEPT} tagged images",
+                                               tag_status=ecr.TagStatus.TAGGED, tag_pattern_list=["*"],
+                                               max_image_count=OXS_IMAGES_KEPT)])
         gateway_repo = ecr.Repository(
             self, "GatewayRepository", repository_name=GATEWAY_REPOSITORY, removal_policy=cdk.RemovalPolicy.RETAIN,
             image_tag_mutability=ecr.TagMutability.IMMUTABLE)

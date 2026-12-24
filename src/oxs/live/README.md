@@ -61,7 +61,7 @@ IB Gateway 每天会自动重启，每周需要重新登录，paper 账户一般
 
 存储后端由进程环境变量 `OXS_S3_BUCKET` 决定：有值就读写这个 S3 bucket，没有就用本机文件。S3 的读写在 [storage.py](../runtime/storage.py)，任务开始和结束的步骤在 [task.py](../runtime/task.py)：
 
-- **依赖**：S3 后端要装 `aws` extra（`uv sync --extra live --extra aws`），代码版本从 `OXS_GIT_SHA` 读，没有就用仓库的 HEAD。
+- **依赖**：S3 后端要装 `aws` extra（`uv sync --extra live --extra aws`），代码版本从 `OXS_GIT_SHA` 读，没有就用仓库的 HEAD。`oxs` image 只装这些依赖，不装 `research` extra（AD-58），所以 live、etl、simulation、risk、execution、runtime 和策略包都不能导入 `oxs.research`、scipy、statsmodels、numba。
 - **rebalance、performance**：先拿这个策略的任务锁，再取回 `records/`；结束时保存文件、写运行审计、删除锁。锁被别的任务占用时直接退出，返回 1；出错时返回 2。
 - **status、halt、flatten**：只取回 `records/`，不拿锁、不上传，S3 不通时用本机的记录。
 - **本机的记录**：取回时，和 S3 不同的本机文件改名为 `{文件名}.bak` 留在原处。
