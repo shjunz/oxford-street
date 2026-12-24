@@ -110,7 +110,7 @@ rectangle " " as C $C_PIPE {
   rectangle "<b>⑨-⑪ 补数据</b>\n只补缺的，和 $job("data_update")\n共用 gold 写锁" as C4 <<step>> <<box>>
   rectangle "<b>⑫-⑬ 算权重</b>\n读最近一次成功的 gold，\n不等 $job("data_update")" as C5 <<step>> <<box>>
   rectangle "<b>⑯-⑰ 核对上一轮</b>\n撤未成交单，读账户" as C6 <<step>> <<box>>
-  rectangle "<b>⑱-㉔ 风控、下单</b>\n记录这次调仓" as C7 <<step>> <<box>>
+  rectangle "<b>⑱-㉔ 风控、下单</b>\n(1) <b>EXE-5</b> 没更新到信号日时，\n--submit 先跑一次 ㉕-㉗\n(2) 记录这次调仓" as C7 <<step>> <<box>>
   rectangle "<b>㉙ 任务结束</b>\n保存策略文件、写运行审计" as C8 <<step>> <<box>>
 }
 

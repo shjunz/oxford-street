@@ -436,7 +436,7 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
         orderPlan -> costEstimate "整数手订单 >> 下单前估算成本，写进调仓请求记录"
 
         # drawdown.py is the one post-trade file rebalance calls: between ⑬ and ⑱, on the P&L ㉖.2 saved
-        runner -> drawdown "实盘每日盈亏（strategy-pnl.csv） >> rebalance 算实盘回撤；先缩小目标权重，再做风控检查和下单" "" "Aside"
+        runner -> drawdown "实盘每日盈亏（strategy-pnl.csv） >> rebalance 算实盘回撤；先缩小目标权重，再做风控检查和下单；\n文件没更新到信号日时，--submit 先跑一次 performance 再读" "" "Aside"
         drawdown -> runner "回撤和缩放比例 >> rebalance 缩小目标权重，并写进调仓请求记录 JSON；drawdown.py 自己不写文件" "" "Aside"
 
         # post-trade (performance, every trading day after the close): ㉖.4 in from the live runner, ㉗ live report out

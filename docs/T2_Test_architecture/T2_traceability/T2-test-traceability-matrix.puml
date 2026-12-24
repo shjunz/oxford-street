@@ -43,33 +43,33 @@ rectangle matrix [
 |<b>④</b> |表现好的策略需要的数据清单 |人工 |— |<color:#B35C00>没有：人工步骤</color> |— |— |
 |<b>⑤</b> |表现好的策略 |人工 |— |<color:#B35C00>没有：人工步骤</color> |— |— |
 |<b>⑥</b> |上线 / 下线指令 |人工 |— |<color:#B35C00>没有：人工步骤</color> |— |— |
-|<b>⑦</b> |策略配置、取数和算权重的代码 |rebalance |读 STR-1 |<#E3F2FD>T-09　test 149–218 |— |<#E4F4E4>T-40　test 741–750 |
-|<b>⑧</b> |GET 时钟和交易日历 |rebalance |写 EXE-3 |<#E3F2FD>T-10　test 219–239\nT-12　test 262–346\nT-16　test 382–414 |<#FFF3D6>T-37　test 685–712 |— |
-|<b>⑨</b> |已有数据、下载记录 |rebalance\ndata_update |读 CAT-5、CAT-6 |<#E3F2FD>T-01　test 1–28\nT-03　test 43–72 |<#FFF3D6>T-35　test 664–677\nT-36　test 678–684 |<#E4F4E4>T-40　test 741–750 |
-|<b>⑩</b> |GET 期货合约信息和日线 |rebalance\ndata_update |读 CAT-1、CAT-2、CAT-3、CAT-4 |<#E3F2FD>T-01　test 1–28\nT-03　test 43–72 |<#FFF3D6>T-35　test 664–677\nT-36　test 678–684 |<#E4F4E4>T-40　test 741–750\nT-41　test 751–752 |
-|<b>⑪.1</b> |原始数据（bronze）、下载记录 |rebalance\ndata_update |写 CAT-5、CAT-6 |<#E3F2FD>T-01　test 1–28\nT-24　test 555–579 |<#FFF3D6>T-35　test 664–677\nT-36　test 678–684 |<#E4F4E4>T-40　test 741–750\nT-41　test 751–752 |
-|<b>⑪.2</b> |期货合约信息 |rebalance\ndata_update |写 REF-1、REF-2、CAT-5、CAT-7\n读 CAT-5、CAT-6 |<#E3F2FD>T-02　test 29–42 |<#FFF3D6>T-35　test 664–677\nT-36　test 678–684 |<#E4F4E4>T-40　test 741–750\nT-41　test 751–752 |
-|<b>⑪.3</b> |原始数据（bronze） |rebalance\ndata_update |读 REF-1、REF-2、CAT-1、CAT-2、CAT-3、CAT-4、CAT-5、CAT-6 |<#E3F2FD>T-03　test 43–72 |<#FFF3D6>T-35　test 664–677\nT-36　test 678–684 |<#E4F4E4>T-40　test 741–750 |
-|<b>⑪.4</b> |公有 gold |rebalance\ndata_update |写 MKT-1、CAT-5、CAT-7 |<#E3F2FD>T-04　test 73–94\nT-24　test 555–579 |<#FFF3D6>T-35　test 664–677\nT-36　test 678–684 |<#E4F4E4>T-40　test 741–750\nT-41　test 751–752 |
+|<b>⑦</b> |策略配置、取数和算权重的代码 |rebalance |读 STR-1 |<#E3F2FD>T-09　test 149–218 |— |<#E4F4E4>T-40　test 745–754 |
+|<b>⑧</b> |GET 时钟和交易日历 |rebalance |写 EXE-3 |<#E3F2FD>T-10　test 219–239\nT-12　test 262–346\nT-16　test 382–414 |<#FFF3D6>T-37　test 685–716 |— |
+|<b>⑨</b> |已有数据、下载记录 |rebalance\ndata_update |读 CAT-5、CAT-6 |<#E3F2FD>T-01　test 1–28\nT-03　test 43–72 |<#FFF3D6>T-35　test 664–677\nT-36　test 678–684 |<#E4F4E4>T-40　test 745–754 |
+|<b>⑩</b> |GET 期货合约信息和日线 |rebalance\ndata_update |读 CAT-1、CAT-2、CAT-3、CAT-4 |<#E3F2FD>T-01　test 1–28\nT-03　test 43–72 |<#FFF3D6>T-35　test 664–677\nT-36　test 678–684 |<#E4F4E4>T-40　test 745–754\nT-41　test 755–756 |
+|<b>⑪.1</b> |原始数据（bronze）、下载记录 |rebalance\ndata_update |写 CAT-5、CAT-6 |<#E3F2FD>T-01　test 1–28\nT-24　test 555–579 |<#FFF3D6>T-35　test 664–677\nT-36　test 678–684 |<#E4F4E4>T-40　test 745–754\nT-41　test 755–756 |
+|<b>⑪.2</b> |期货合约信息 |rebalance\ndata_update |写 REF-1、REF-2、CAT-5、CAT-7\n读 CAT-5、CAT-6 |<#E3F2FD>T-02　test 29–42 |<#FFF3D6>T-35　test 664–677\nT-36　test 678–684 |<#E4F4E4>T-40　test 745–754\nT-41　test 755–756 |
+|<b>⑪.3</b> |原始数据（bronze） |rebalance\ndata_update |读 REF-1、REF-2、CAT-1、CAT-2、CAT-3、CAT-4、CAT-5、CAT-6 |<#E3F2FD>T-03　test 43–72 |<#FFF3D6>T-35　test 664–677\nT-36　test 678–684 |<#E4F4E4>T-40　test 745–754 |
+|<b>⑪.4</b> |公有 gold |rebalance\ndata_update |写 MKT-1、CAT-5、CAT-7 |<#E3F2FD>T-04　test 73–94\nT-24　test 555–579 |<#FFF3D6>T-35　test 664–677\nT-36　test 678–684 |<#E4F4E4>T-40　test 745–754\nT-41　test 755–756 |
 |<b>⑪.5</b> |共享特征 |data_update |写 MKT-2、CAT-5、CAT-8\n读 MKT-1、STR-1 |<#E3F2FD>T-05　test 95–103 |<#FFF3D6>T-36　test 678–684 |— |
 |<b>⑫.1</b> |品种池有效期 |rebalance |读 REF-2、STR-2 |<color:#B35C00>没有：还没有代码</color> |— |— |
-|<b>⑫.2</b> |公有 gold（价格表）、共享特征 |rebalance |读 MKT-1、MKT-2 |<#E3F2FD>T-04　test 73–94\nT-05　test 95–103 |<#FFF3D6>T-36　test 678–684 |<#E4F4E4>T-40　test 741–750\nT-41　test 751–752 |
-|<b>⑬</b> |每日权重 |rebalance |— |<#E3F2FD>T-10　test 219–239 |<#FFF3D6>T-36　test 678–684\nT-37　test 685–712 |<#E4F4E4>T-40　test 741–750\nT-41　test 751–752 |
-|<b>⑭</b> |全部历史价格（gold）、每日权重（策略包） |backtest |读 REF-1、MKT-1、MKT-2 |<#E3F2FD>T-06　test 104–126 |— |<#E4F4E4>T-40　test 741–750 |
+|<b>⑫.2</b> |公有 gold（价格表）、共享特征 |rebalance |读 MKT-1、MKT-2 |<#E3F2FD>T-04　test 73–94\nT-05　test 95–103 |<#FFF3D6>T-36　test 678–684 |<#E4F4E4>T-40　test 745–754\nT-41　test 755–756 |
+|<b>⑬</b> |每日权重 |rebalance |— |<#E3F2FD>T-10　test 219–239 |<#FFF3D6>T-36　test 678–684\nT-37　test 685–716 |<#E4F4E4>T-40　test 745–754\nT-41　test 755–756 |
+|<b>⑭</b> |全部历史价格（gold）、每日权重（策略包） |backtest |读 REF-1、MKT-1、MKT-2 |<#E3F2FD>T-06　test 104–126 |— |<#E4F4E4>T-40　test 745–754 |
 |<b>⑭</b> |更新到当天的历史价格（gold）、用当天代码算的每日权重（… |daily_sim |读 REF-1、MKT-1、MKT-2 |<#E3F2FD>T-08　test 139–148 |— |— |
-|<b>⑮</b> |回测报告 PDF、每日回测收益 |backtest |写 CAT-11 |<#E3F2FD>T-06　test 104–126\nT-07　test 127–138\nT-26　test 597–600 |— |<#E4F4E4>T-40　test 741–750 |
+|<b>⑮</b> |回测报告 PDF、每日回测收益 |backtest |写 CAT-11 |<#E3F2FD>T-06　test 104–126\nT-07　test 127–138\nT-26　test 597–600 |— |<#E4F4E4>T-40　test 745–754 |
 |<b>⑮</b> |当天的仿真盈亏、仿真持仓 |daily_sim |写 STR-5、STR-6 |<#E3F2FD>T-08　test 139–148 |— |— |
-|<b>⑯.1</b> |GET 上一轮本策略订单的最新状态 |rebalance |— |<#E3F2FD>T-13　test 347–355 |<#FFF3D6>T-37　test 685–712\nT-38　test 713–734 |— |
-|<b>⑯.2</b> |撤单请求 |rebalance |— |<#E3F2FD>T-13　test 347–355 |<#FFF3D6>T-37　test 685–712\nT-38　test 713–734 |— |
+|<b>⑯.1</b> |GET 上一轮本策略订单的最新状态 |rebalance |— |<#E3F2FD>T-13　test 347–355 |<#FFF3D6>T-37　test 685–716\nT-38　test 717–738 |— |
+|<b>⑯.2</b> |撤单请求 |rebalance |— |<#E3F2FD>T-13　test 347–355 |<#FFF3D6>T-37　test 685–716\nT-38　test 717–738 |— |
 |<b>⑯.3</b> |上一轮订单的最新状态、成交 |rebalance |写 EXE-1、EXE-2 |<#E3F2FD>T-12　test 262–346 |— |— |
-|<b>⑰</b> |GET 账户、持仓、最新价、可借券 |rebalance |写 EXE-4\n读 REF-1 |<#E3F2FD>T-12　test 262–346 |<#FFF3D6>T-37　test 685–712 |<#E4F4E4>T-40　test 741–750 |
-|<b>⑱</b> |数据、信号日调仓权重、账户、上一轮核对结果（未成交订单已撤） |rebalance |读 EXE-5 |<#E3F2FD>T-10　test 219–239\nT-14　test 356–369\nT-21　test 497–508 |<#FFF3D6>T-37　test 685–712 |<#E4F4E4>T-40　test 741–750 |
-|<b>⑲</b> |通过检查的调仓权重 |rebalance |读 REF-1 |<#E3F2FD>T-17　test 415–455 |<#FFF3D6>T-37　test 685–712 |<#E4F4E4>T-40　test 741–750 |
-|<b>⑳</b> |整数手订单 |rebalance |— |<#E3F2FD>T-15　test 370–381 |<#FFF3D6>T-37　test 685–712\nT-38　test 713–734 |<#E4F4E4>T-40　test 741–750 |
-|<b>㉑</b> |通过检查的整数手订单 |rebalance |— |<#E3F2FD>T-18　test 456–473 |<#FFF3D6>T-37　test 685–712 |<#E4F4E4>T-40　test 741–750 |
-|<b>㉒</b> |IBKR 订单账本 + IBKR 当前订单 |rebalance |读 EXE-1 |<#E3F2FD>T-12　test 262–346\nT-18　test 456–473 |— |<#E4F4E4>T-41　test 751–752 |
-|<b>㉓</b> |整数手订单 |rebalance |写 EXE-1 |<#E3F2FD>T-12　test 262–346\nT-18　test 456–473 |<#FFF3D6>T-37　test 685–712\nT-38　test 713–734 |<#E4F4E4>T-40　test 741–750\nT-41　test 751–752 |
-|<b>㉔</b> |调仓请求记录 JSON |rebalance |写 STR-3、STR-4 |<#E3F2FD>T-10　test 219–239 |<#FFF3D6>T-37　test 685–712\nT-38　test 713–734 |<#E4F4E4>T-40　test 741–750\nT-41　test 751–752 |
+|<b>⑰</b> |GET 账户、持仓、最新价、可借券 |rebalance |写 EXE-4\n读 REF-1 |<#E3F2FD>T-12　test 262–346 |<#FFF3D6>T-37　test 685–716 |<#E4F4E4>T-40　test 745–754 |
+|<b>⑱</b> |数据、信号日调仓权重、账户、上一轮核对结果（未成交订单已撤） |rebalance |读 EXE-5 |<#E3F2FD>T-10　test 219–239\nT-14　test 356–369\nT-21　test 497–508 |<#FFF3D6>T-37　test 685–716 |<#E4F4E4>T-40　test 745–754 |
+|<b>⑲</b> |通过检查的调仓权重 |rebalance |读 REF-1 |<#E3F2FD>T-17　test 415–455 |<#FFF3D6>T-37　test 685–716 |<#E4F4E4>T-40　test 745–754 |
+|<b>⑳</b> |整数手订单 |rebalance |— |<#E3F2FD>T-15　test 370–381 |<#FFF3D6>T-37　test 685–716\nT-38　test 717–738 |<#E4F4E4>T-40　test 745–754 |
+|<b>㉑</b> |通过检查的整数手订单 |rebalance |— |<#E3F2FD>T-18　test 456–473 |<#FFF3D6>T-37　test 685–716 |<#E4F4E4>T-40　test 745–754 |
+|<b>㉒</b> |IBKR 订单账本 + IBKR 当前订单 |rebalance |读 EXE-1 |<#E3F2FD>T-12　test 262–346\nT-18　test 456–473 |— |<#E4F4E4>T-41　test 755–756 |
+|<b>㉓</b> |整数手订单 |rebalance |写 EXE-1 |<#E3F2FD>T-12　test 262–346\nT-18　test 456–473 |<#FFF3D6>T-37　test 685–716\nT-38　test 717–738 |<#E4F4E4>T-40　test 745–754\nT-41　test 755–756 |
+|<b>㉔</b> |调仓请求记录 JSON |rebalance |写 STR-3、STR-4 |<#E3F2FD>T-10　test 219–239 |<#FFF3D6>T-37　test 685–716\nT-38　test 717–738 |<#E4F4E4>T-40　test 745–754\nT-41　test 755–756 |
 |<b>㉕.1</b> |GET 上一轮本策略订单的最新状态 |performance |— |<#E3F2FD>T-13　test 347–355 |— |— |
 |<b>㉕.2</b> |撤单请求 |performance |— |<#E3F2FD>T-13　test 347–355 |— |— |
 |<b>㉕.3</b> |上一轮订单的最新状态、成交 |performance |写 EXE-1、EXE-2 |<#E3F2FD>T-12　test 262–346 |— |— |
@@ -79,12 +79,12 @@ rectangle matrix [
 |<b>㉖.3</b> |仿真盈亏、仿真持仓 |performance |读 STR-5、STR-6 |<#E3F2FD>T-08　test 139–148\nT-11　test 240–261 |— |— |
 |<b>㉖.4</b> |上线以来的订单成交、手续费、收盘价、持仓快照、仿真盈亏、仿… |performance |写 EXE-6\n读 REF-1、EXE-1、EXE-2、EXE-4、EXE-5、EXE-7 |<#E3F2FD>T-11　test 240–261\nT-20　test 486–496 |— |— |
 |<b>㉗</b> |表现评估报告 PDF |performance |写 CAT-11\n读 EXE-5、EXE-6、EXE-7 |<#E3F2FD>T-11　test 240–261\nT-22　test 509–512 |— |— |
-|<b>㉘.1</b> |启动请求 |rebalance\nperformance\ndata_update\ndaily_sim\nbacktest |— |<#E3F2FD>T-16　test 382–414 |— |<#E4F4E4>T-39　test 735–740 |
+|<b>㉘.1</b> |启动请求 |rebalance\nperformance\ndata_update\ndaily_sim\nbacktest |— |<#E3F2FD>T-16　test 382–414 |— |<#E4F4E4>T-39　test 739–744 |
 |<b>㉘.2</b> |连接设置（账户 ID、Gateway 地址） |rebalance\nperformance\ndata_update |— |<#E3F2FD>T-12　test 262–346 |— |— |
 |<b>㉘.3</b> |IBKR 用户名、密码 |rebalance\nperformance\ndata_update |— |<color:#B35C00>没有：要连真实的 IB Gateway</color> |— |— |
 |<b>㉘.4</b> |登录信息、请求、订单 |rebalance\nperformance\ndata_update |— |<color:#B35C00>没有：要连真实的 IB Gateway</color> |— |— |
-|<b>㉘.5</b> |本策略上次保存的文件 |rebalance\nperformance\ndaily_sim |— |<#E3F2FD>T-24　test 555–579\nT-25　test 580–596 |— |<#E4F4E4>T-41　test 751–752 |
-|<b>㉙</b> |本策略的文件、运行审计 |rebalance\nperformance\ndata_update\ndaily_sim |写 CAT-1、CAT-2、CAT-3、CAT-4、CAT-9、CAT-10 |<#E3F2FD>T-24　test 555–579\nT-25　test 580–596 |— |<#E4F4E4>T-41　test 751–752 |
+|<b>㉘.5</b> |本策略上次保存的文件 |rebalance\nperformance\ndaily_sim |— |<#E3F2FD>T-24　test 555–579\nT-25　test 580–596 |— |<#E4F4E4>T-41　test 755–756 |
+|<b>㉙</b> |本策略的文件、运行审计 |rebalance\nperformance\ndata_update\ndaily_sim |写 CAT-1、CAT-2、CAT-3、CAT-4、CAT-9、CAT-10 |<#E3F2FD>T-24　test 555–579\nT-25　test 580–596 |— |<#E4F4E4>T-41　test 755–756 |
 |<b>㉚</b> |gold、bronze |人工 |读 REF-1、REF-2、MKT-1、CAT-5、CAT-6 |<color:#B35C00>没有：人工步骤</color> |— |— |
 ]
 

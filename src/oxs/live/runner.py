@@ -61,8 +61,11 @@ rebalance runs these steps in order; a failure in step 4 or 5 blocks the run
         computes the target weight of every member on every session. With
         config.yaml drawdown, the live drawdown up to the signal session
         (records/strategy-pnl.csv, written by `performance`) can scale all
-        weights down before the checks; the run is blocked if that file does
-        not reach the signal session.
+        weights down before the checks. If that file does not reach the
+        signal session (e.g. the scheduled performance failed), a --submit
+        run first runs `performance` once (㉕-㉗); the run is blocked if
+        performance fails or the file still does not reach it, and a dry run
+        is blocked without running it.
 
     Step 4: Pre-trade (oxs.risk.pre_trade): previous round, account, checks.
         Reconcile the previous round: the latest status of this strategy's
@@ -492,11 +495,43 @@ def _signal_weights(strategy, data, frame, signal, exec_session=None, scale=1.0)
 
     return weights, failures
 
+# Step 4: live returns up to the signal session
+def _live_returns(path, signal):
+    """
+    Live daily returns of records/strategy-pnl.csv up to the signal session.
+
+    Parameters
+    ----------
+    path : Path
+        records/strategy-pnl.csv.
+    signal : date
+        Signal session.
+
+    Returns
+    -------
+    returns : pd.Series or None
+        Return per session up to `signal`. None if the file does not reach it.
+    gap : str or None
+        Why the file does not reach the signal session.
+    """
+
+    if not path.exists():
+        return None, f"no records/{STRATEGY_PNL}"
+    returns = pd.read_csv(path, index_col="session", parse_dates=["session"])["return"].astype(float).sort_index()
+    returns = returns[returns.index <= pd.Timestamp(signal)]
+    if pd.Timestamp(signal) not in returns.index:
+        last = returns.index[-1].date() if len(returns) else "before it"
+        return None, f"records/{STRATEGY_PNL} ends {last}, expected {signal}"
+
+    return returns, None
+
 # Step 4: live drawdown
-def _drawdown_scale(strategy, broker, signal):
+def _drawdown_scale(strategy, broker, signal, catch_up=False):
     """
     Live drawdown up to the signal session and the factor it puts on the
-    target weights, by config.yaml drawdown.
+    target weights, by config.yaml drawdown. If records/strategy-pnl.csv
+    does not reach the signal session and `catch_up` is set, `performance`
+    runs once first (㉕-㉗), e.g. after the scheduled one failed.
 
     Parameters
     ----------
@@ -506,6 +541,9 @@ def _drawdown_scale(strategy, broker, signal):
         The strategy's broker, asked for fills only if the file is missing.
     signal : date
         Signal session.
+    catch_up : bool
+        True to run `performance` when the file is behind (--submit runs;
+        a dry run changes nothing, and performance cancels open orders).
 
     Returns
     -------
@@ -538,14 +576,20 @@ def _drawdown_scale(strategy, broker, signal):
         orders = broker.orders_with_prefix(f"{strategy.name}-", datetime(2000, 1, 1, tzinfo=NY))
         if not any(o.filled_qty for o in orders if is_strategy_order(o.client_order_id, strategy.name)):
             return flat, []
-        return None, [f"drawdown: no records/{STRATEGY_PNL}; run performance first"]
 
-    # Every session up to the signal session has to be in the file
-    returns = pd.read_csv(path, index_col="session", parse_dates=["session"])["return"].astype(float).sort_index()
-    returns = returns[returns.index <= pd.Timestamp(signal)]
-    if pd.Timestamp(signal) not in returns.index:
-        last = returns.index[-1].date() if len(returns) else "before it"
-        return None, [f"drawdown: records/{STRATEGY_PNL} ends {last}, expected {signal}; run performance first"]
+    # Every session up to the signal session has to be in the file; if not, run performance once
+    returns, gap = _live_returns(path, signal)
+    if gap is not None and not catch_up:
+        return None, [f"drawdown: {gap}; run performance first"]
+    if gap is not None:
+        print(f"{strategy.name}: {gap}; running performance first")
+        try:
+            performance(strategy.name)
+        except Exception as exc:
+            return None, [f"drawdown: {gap}; performance failed: {type(exc).__name__}: {exc}"]
+        returns, gap = _live_returns(path, signal)
+        if gap is not None:
+            return None, [f"drawdown: {gap} after running performance"]
     try:
         drawdown, scale = risk.risk_live_drawdown(returns, rounds, **rule)
     except ValueError as exc:
@@ -1056,7 +1100,7 @@ def rebalance(name, submit=False, asof=None, force=False):
     # 4. Pre-trade: reconcile the previous round (cancel only when orders may be sent),
     #    pick the contracts, read the account, then check data, weights, contracts,
     #    account and previous round together
-    drawdown, drawdown_failures = _drawdown_scale(s, broker, signal)
+    drawdown, drawdown_failures = _drawdown_scale(s, broker, signal, catch_up=submit)
     if drawdown is not None:
         record["drawdown"] = drawdown
         if drawdown["scale"] != 1:

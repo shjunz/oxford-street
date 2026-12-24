@@ -11,6 +11,7 @@ from datetime import date, datetime
 import pandas as pd
 import pytest
 
+from oxs.live import runner
 from oxs.live.brokers.base import OrderRecord
 from tests.fakes import CT
 from tests.schema_check import schema_errors
@@ -242,6 +243,69 @@ def test_missing_pnl_blocks_only_after_a_fill(run, tmp_path):
                          filled_qty=1.0, filled_avg_price=100.0, status="filled", submitted_at=None,
                          exec_session="2026-12-10", reason="open", instrument_id="102", multiplier=5.0)
     assert "run performance first" in run(config={"drawdown": RULE}, previous=[filled])["failures"][0]
+
+def test_submit_runs_performance_when_pnl_is_behind(run, tmp_path, monkeypatch):
+    """
+    strategy-pnl.csv one session short on a --submit run: performance runs
+    once, writes the signal session, and the round trades on the drawdown.
+    """
+
+    _history(tmp_path, [-0.05])
+    calls = []
+
+    def performance(name, start=None):
+        calls.append(name)
+        _history(tmp_path, [-0.05, -0.07])
+        return 0
+
+    monkeypatch.setattr(runner, "performance", performance)
+    record = run(weight=0.3, config={"drawdown": RULE}, submit=True, broker={"margin_per_contract": 0.0})
+    assert calls == ["demo"]
+    assert record["drawdown"] == {"drawdown": 0.12, "scale": 0.5} and record["failures"] == []
+    assert run.broker.submitted
+
+def test_failed_catch_up_performance_blocks(run, tmp_path, monkeypatch):
+    """
+    performance raises (e.g. IBKR has no close): no orders, the reason is in
+    the record.
+    """
+
+    _history(tmp_path, [-0.05])
+
+    def performance(name, start=None):
+        raise RuntimeError("IBKR returned no daily close for MESH7 (102) from 2026-12-11 to 2026-12-11")
+
+    monkeypatch.setattr(runner, "performance", performance)
+    record = run(config={"drawdown": RULE}, submit=True)
+    assert run.code == 1 and record["orders"] == [] and run.broker.submitted == []
+    assert record["failures"] == [
+        "drawdown: records/strategy-pnl.csv ends 2026-12-10, expected 2026-12-11; performance failed: "
+        "RuntimeError: IBKR returned no daily close for MESH7 (102) from 2026-12-11 to 2026-12-11"]
+
+def test_catch_up_performance_still_behind_blocks(run, tmp_path, monkeypatch):
+    """
+    performance runs but the file still ends before the signal session: no
+    orders.
+    """
+
+    _history(tmp_path, [-0.05])
+    monkeypatch.setattr(runner, "performance", lambda name, start=None: 0)
+    record = run(config={"drawdown": RULE}, submit=True)
+    assert run.code == 1 and run.broker.submitted == []
+    assert record["failures"] == [
+        "drawdown: records/strategy-pnl.csv ends 2026-12-10, expected 2026-12-11 after running performance"]
+
+def test_dry_run_does_not_run_performance(run, tmp_path, monkeypatch):
+    """
+    A dry run changes nothing: it is blocked without running performance,
+    which would cancel open orders.
+    """
+
+    _history(tmp_path, [-0.05])
+    calls = []
+    monkeypatch.setattr(runner, "performance", lambda name, start=None: calls.append(name))
+    assert "run performance first" in run(config={"drawdown": RULE})["failures"][0]
+    assert calls == []
 
 def test_first_round_has_no_drawdown(run):
     """

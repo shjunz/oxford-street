@@ -103,7 +103,7 @@ IB Gateway 每天会自动重启，每周需要重新登录，paper 账户一般
 
 config.yaml 里填了对应的块，才有下面几项：
 
-- **回撤降仓**（`drawdown`）：算出权重后，先按到信号日为止的实盘回撤缩小全部目标权重，再做风控检查。回撤取自 `performance` 写的 `strategy-pnl.csv`，没更新到信号日就不下单。记录里写 `drawdown`。
+- **回撤降仓**（`drawdown`）：算出权重后，先按到信号日为止的实盘回撤缩小全部目标权重，再做风控检查。回撤取自 `performance` 写的 `strategy-pnl.csv`；这个文件没更新到信号日时，`--submit` 的 rebalance 先跑一次 performance（㉕–㉗）再读；performance 失败或仍没更新到就不下单（dry run 不跑 performance，直接不下单）。记录里写 `drawdown`。
 - **成本估算**（`costs`）：记录里写 `cost_estimate`，不拦单。
 - **共享特征**（`features`）：记录里写读过的文件 `feature_inputs`；特征比已收盘的日线旧时写进 `notes`。
 

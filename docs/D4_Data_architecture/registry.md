@@ -155,17 +155,17 @@
 | ㉒ | IBKR 订单账本 + IBKR 当前订单 | 读 order，去重 | rebalance | C2、C2-deployment、C3-live、C3-execution |
 | ㉓ | 整数手订单 | run → order（先记再发） | rebalance | C1、C2、C2-deployment、C3-live、C3-execution |
 | ㉔ | 调仓请求记录 JSON | 写 run、target_weight | rebalance | C2、C2-deployment、C3-live |
-| ㉕ | 上一轮本策略订单、账户净值和收盘价 | ㉕.1-㉕.4 的合称 | performance | 不单独画，写成子步骤 |
-| ㉕.1 | GET 上一轮本策略订单的最新状态 | 读 src.ibkr 的订单状态、成交 | performance | C1、C2、C2-deployment、C3-live、C3-risk-pre-trade |
-| ㉕.2 | 撤单请求 | 撤单，不写数据集 | performance | C1、C2、C2-deployment、C3-live、C3-risk-pre-trade |
-| ㉕.3 | 上一轮订单的最新状态、成交 | src.ibkr → order、fill | performance | C1、C2、C2-deployment、C3-live、C3-risk-pre-trade |
-| ㉕.4 | GET 账户净值和收盘价 | src.ibkr → equity_snapshot、position_snapshot（收盘后） | performance | C1、C2、C2-deployment、C3-live、C3-risk-pre-trade |
-| ㉖ | 上线以来的运行记录 | ㉖.1-㉖.4 的合称 | performance | 不单独画，写成子步骤 |
-| ㉖.1 | 调仓请求记录 JSON | 读 run，找上线日 | performance | C2、C2-deployment、C3-live、C3-risk-post-trade |
-| ㉖.2 | IBKR 订单账本、成交账本 | order、fill、close_price → strategy_pnl | performance | C2、C2-deployment、C3-live、C3-risk-post-trade |
-| ㉖.3 | 仿真盈亏、仿真持仓 | 读 sim_pnl、sim_position | performance | C2、C2-deployment、C3-live、C3-risk-post-trade |
-| ㉖.4 | 上线以来的订单成交、手续费、收盘价、持仓快照、仿真盈亏、仿真持仓 | strategy_pnl、sim_pnl、sim_position、position_snapshot、order、fill → performance_attribution | performance | C2、C2-deployment、C3-live、C3-risk-post-trade |
-| ㉗ | 表现评估报告 PDF | order、fill、strategy_pnl、performance_attribution → report | performance | C2、C2-deployment、C3-live、C3-risk-post-trade |
+| ㉕ | 上一轮本策略订单、账户净值和收盘价 | ㉕.1-㉕.4 的合称 | (1) performance<br>(2) rebalance：`strategy-pnl.csv` 没更新到信号日时先跑一次（只限 `--submit`） | 不单独画，写成子步骤 |
+| ㉕.1 | GET 上一轮本策略订单的最新状态 | 读 src.ibkr 的订单状态、成交 | (1) performance<br>(2) rebalance：`strategy-pnl.csv` 没更新到信号日时先跑一次（只限 `--submit`） | C1、C2、C2-deployment、C3-live、C3-risk-pre-trade |
+| ㉕.2 | 撤单请求 | 撤单，不写数据集 | (1) performance<br>(2) rebalance：`strategy-pnl.csv` 没更新到信号日时先跑一次（只限 `--submit`） | C1、C2、C2-deployment、C3-live、C3-risk-pre-trade |
+| ㉕.3 | 上一轮订单的最新状态、成交 | src.ibkr → order、fill | (1) performance<br>(2) rebalance：`strategy-pnl.csv` 没更新到信号日时先跑一次（只限 `--submit`） | C1、C2、C2-deployment、C3-live、C3-risk-pre-trade |
+| ㉕.4 | GET 账户净值和收盘价 | src.ibkr → equity_snapshot、position_snapshot（收盘后） | (1) performance<br>(2) rebalance：`strategy-pnl.csv` 没更新到信号日时先跑一次（只限 `--submit`） | C1、C2、C2-deployment、C3-live、C3-risk-pre-trade |
+| ㉖ | 上线以来的运行记录 | ㉖.1-㉖.4 的合称 | (1) performance<br>(2) rebalance：`strategy-pnl.csv` 没更新到信号日时先跑一次（只限 `--submit`） | 不单独画，写成子步骤 |
+| ㉖.1 | 调仓请求记录 JSON | 读 run，找上线日 | (1) performance<br>(2) rebalance：`strategy-pnl.csv` 没更新到信号日时先跑一次（只限 `--submit`） | C2、C2-deployment、C3-live、C3-risk-post-trade |
+| ㉖.2 | IBKR 订单账本、成交账本 | order、fill、close_price → strategy_pnl | (1) performance<br>(2) rebalance：`strategy-pnl.csv` 没更新到信号日时先跑一次（只限 `--submit`） | C2、C2-deployment、C3-live、C3-risk-post-trade |
+| ㉖.3 | 仿真盈亏、仿真持仓 | 读 sim_pnl、sim_position | (1) performance<br>(2) rebalance：`strategy-pnl.csv` 没更新到信号日时先跑一次（只限 `--submit`） | C2、C2-deployment、C3-live、C3-risk-post-trade |
+| ㉖.4 | 上线以来的订单成交、手续费、收盘价、持仓快照、仿真盈亏、仿真持仓 | strategy_pnl、sim_pnl、sim_position、position_snapshot、order、fill → performance_attribution | (1) performance<br>(2) rebalance：`strategy-pnl.csv` 没更新到信号日时先跑一次（只限 `--submit`） | C2、C2-deployment、C3-live、C3-risk-post-trade |
+| ㉗ | 表现评估报告 PDF | order、fill、strategy_pnl、performance_attribution → report | (1) performance<br>(2) rebalance：`strategy-pnl.csv` 没更新到信号日时先跑一次（只限 `--submit`） | C2、C2-deployment、C3-live、C3-risk-post-trade |
 | ㉘ | 启动请求、连接设置、本策略上次保存的文件 | ㉘.1-㉘.5 的合称 | 全部任务 | 不单独画，写成子步骤 |
 | ㉘.1 | 启动请求 | 不涉及数据集 | (1) rebalance、performance、data_update：EventBridge 定时<br>(2) daily_sim：data_update 成功后<br>(3) backtest：手动 | C2-deployment |
 | ㉘.2 | 连接设置（账户 ID、Gateway 地址） | 不涉及数据集 | (1) rebalance<br>(2) performance<br>(3) data_update | C2-deployment |

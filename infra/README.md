@@ -37,6 +37,6 @@ npx aws-cdk deploy <stack> -c env=prod         # 部署
 - **账号和告警邮箱**：仓库是公开的，这两项不写在 `cdk.json`，写在仓库根目录 `.env` 的 `OXS_PROD_AWS_ACCOUNT`、`OXS_PROD_ALERT_EMAIL`（格式见 `.env.example`，I 文档 AD-42）；缺了 `cdk synth` 报错，邮箱留空表示不发邮件。`make push-image`、`make ib-gateway-image` 推到当前 AWS 登录的账号。
 - **桶名**：写在 `cdk.json` 的 `bucket_name`，部署后不要改，改了会新建一个空桶。
 - **删除 stack**：`oxs-storage` 开了 termination protection，要先关掉才能删；删了 stack，桶和数据也会保留（`RemovalPolicy.RETAIN`）。
-- **Gateway 的时间窗口**：paper 阶段 `cdk.json` 的 `ib_gateway_count` 是 0，ib-gateway 只在每个工作日的时间窗口内运行（I 文档 AD-55）；窗口内 deploy `oxs-compute` 会把它停掉，所以在窗口外发布。要临时启动：`aws ecs update-service --cluster oxs --service ib-gateway --desired-count 1 --region eu-west-2`。
+- **Gateway 的时间窗口**：paper 阶段 `cdk.json` 的 `ib_gateway_count` 是 0，ib-gateway 只在每个工作日的时间窗口内运行（I 文档 AD-55）；窗口内 deploy `oxs-compute` 时，只有 ib-gateway 自己的资源有变化（`cdk diff` 里出现 `GatewayService` 或 `GatewayTask`，例如改了 `ib_gateway_digest`、密钥或 service 设置），CloudFormation 才会按 `ib_gateway_count` 把 desired count 改回 0、停掉 Gateway；只换 oxs image 或改 schedule 时 Gateway 继续运行。所以先看 `cdk diff`：有这两项就在窗口外发布，或发布后手动启动。要临时启动：`aws ecs update-service --cluster oxs --service ib-gateway --desired-count 1 --region eu-west-2`。
 - **策略上线、下线**：改了 `paper.enabled` 或 `cdk.json` 的 `schedules_enabled` 后，deploy `oxs-compute` 和 `oxs-ops`；`oxs-ops` 按 schedule 已启用的策略建回撤 alarm 和 `oxs-strategies` 的图。
 - **告警邮件**：在仓库根目录运行 `make alert-preview` 预览；`make alert-preview EVENT=event.json` 用存下来的真实 ECS 事件预览。不需要 CDK 和 Node.js。

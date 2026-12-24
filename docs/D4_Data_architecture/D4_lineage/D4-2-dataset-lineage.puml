@@ -106,10 +106,10 @@ package "4　调仓与同步券商" as D $C_PIPE {
   rectangle "⑱-㉑　按实盘回撤降仓，再风控、算订单\n㉔　记录\n<b>任务</b>　$job("trading_round_{strategy} · rebalance")" as Ds2 <<step>>
   rectangle "<b>run_output.run</b>\n→ <b>STR-3</b> Run" as Do2 <<str>> <<output>>
   rectangle "<b>STR-3</b>　run_output.run\nsrc.ibkr" as Di3 <<none>> <<input>>
-  rectangle "㉒-㉓　去重后发单（先记订单再发）\n⑯.1-⑯.3、㉕.1-㉕.3　同步状态\n<b>任务</b>　$job("trading_round_{strategy} · rebalance")（㉒-㉓、⑯）\n<b>任务</b>　$job("trading_round_{strategy} · performance")（㉕）" as Ds3 <<step>>
+  rectangle "㉒-㉓　去重后发单（先记订单再发）\n⑯.1-⑯.3、㉕.1-㉕.3　同步状态\n<b>任务</b>　$job("trading_round_{strategy} · rebalance")（㉒-㉓、⑯，补跑时 ㉕）\n<b>任务</b>　$job("trading_round_{strategy} · performance")（㉕）" as Ds3 <<step>>
   rectangle "<b>run_output.order</b>\n→ <b>EXE-1</b> Order" as Do3 <<exe>> <<output>>
   rectangle "<b>EXE-1</b>　run_output.order\nsrc.ibkr" as Di4 <<none>> <<input>>
-  rectangle "⑯.3、㉕.3　同步成交，一笔订单多笔成交\n<b>任务</b>　$job("trading_round_{strategy} · rebalance")（⑯.3）\n<b>任务</b>　$job("trading_round_{strategy} · performance")（㉕.3）" as Ds4 <<step>>
+  rectangle "⑯.3、㉕.3　同步成交，一笔订单多笔成交\n<b>任务</b>　$job("trading_round_{strategy} · rebalance")（⑯.3，补跑时 ㉕）\n<b>任务</b>　$job("trading_round_{strategy} · performance")（㉕.3）" as Ds4 <<step>>
   rectangle "<b>run_output.fill</b>\n→ <b>EXE-2</b> Fill" as Do4 <<exe>> <<output>>
   rectangle "src.ibkr\n<b>REF-1</b>　gold.instrument" as Di5 <<none>> <<input>>
   rectangle "⑰　下单前的持仓和价格\n㉕.4　收盘后的持仓和价格\n<b>任务</b>　$job("trading_round_{strategy} · rebalance")（⑰）\n<b>任务</b>　$job("trading_round_{strategy} · performance")（㉕.4）" as Ds5 <<step>>
@@ -120,16 +120,16 @@ package "4　调仓与同步券商" as D $C_PIPE {
 }
 package "5　实盘表现评估" as E $C_PIPE {
   rectangle "src.ibkr\n<b>EXE-7</b>　run_output.close_price（上次保存的）\n<b>EXE-1</b>　run_output.order" as Ei0 <<none>> <<input>>
-  rectangle "㉖.2　补交易过的合约的收盘价\n只向 IBKR 要最近几天\n<b>任务</b>　$job("trading_round_{strategy} · performance")" as Es0 <<step>>
+  rectangle "㉖.2　补交易过的合约的收盘价\n只向 IBKR 要最近几天\n<b>任务</b>　$job("trading_round_{strategy} · performance")\n<b>任务</b>　$job("trading_round_{strategy} · rebalance")（补跑：strategy_pnl 没到信号日时）" as Es0 <<step>>
   rectangle "<b>run_output.close_price</b>\n→ <b>EXE-7</b> ClosePrice" as Eo0 <<exe>> <<output>>
   rectangle "<b>EXE-1</b>　run_output.order\n<b>EXE-2</b>　run_output.fill\n<b>EXE-7</b>　run_output.close_price" as Ei1 <<none>> <<input>>
-  rectangle "㉖.2　成交手数、成交价、手续费、收盘价\n→ 实盘收益\n<b>任务</b>　$job("trading_round_{strategy} · performance")" as Es1 <<step>>
+  rectangle "㉖.2　成交手数、成交价、手续费、收盘价\n→ 实盘收益\n<b>任务</b>　$job("trading_round_{strategy} · performance")\n<b>任务</b>　$job("trading_round_{strategy} · rebalance")（补跑：strategy_pnl 没到信号日时）" as Es1 <<step>>
   rectangle "<b>run_output.strategy_pnl</b>\n→ <b>EXE-5</b> StrategyPnl" as Eo1 <<exe>> <<output>>
   rectangle "<b>EXE-5</b>　run_output.strategy_pnl\n<b>STR-5</b>　run_output.sim_pnl\n<b>STR-6</b>　run_output.sim_position\n<b>EXE-4</b>　run_output.position_snapshot\n<b>EXE-1</b>　run_output.order\n<b>EXE-2</b>　run_output.fill\n<b>EXE-7</b>　run_output.close_price\n<b>REF-1</b>　gold.instrument" as Ei2 <<none>> <<input>>
-  rectangle "㉖.3　读仿真收益、仿真持仓\n㉖.4　实盘减仿真，把差额拆成各个原因\n<b>任务</b>　$job("trading_round_{strategy} · performance")" as Es2 <<step>>
+  rectangle "㉖.3　读仿真收益、仿真持仓\n㉖.4　实盘减仿真，把差额拆成各个原因\n<b>任务</b>　$job("trading_round_{strategy} · performance")\n<b>任务</b>　$job("trading_round_{strategy} · rebalance")（补跑：strategy_pnl 没到信号日时）" as Es2 <<step>>
   rectangle "<b>run_output.performance_attribution</b>\n→ <b>EXE-6</b> PerformanceAttribution" as Eo2 <<exe>> <<output>>
   rectangle "<b>EXE-1</b>　run_output.order\n<b>EXE-2</b>　run_output.fill\n<b>EXE-5</b>　run_output.strategy_pnl\n<b>EXE-6</b>　run_output.performance_attribution\n<b>EXE-7</b>　run_output.close_price" as Ei3 <<none>> <<input>>
-  rectangle "㉗　写表现评估报告\n(1) 成交核对\n(2) 滑点和手续费\n(3) 策略收益\n(4) 收益归因\n<b>任务</b>　$job("trading_round_{strategy} · performance")" as Es3 <<step>>
+  rectangle "㉗　写表现评估报告\n(1) 成交核对\n(2) 滑点和手续费\n(3) 策略收益\n(4) 收益归因\n<b>任务</b>　$job("trading_round_{strategy} · performance")\n<b>任务</b>　$job("trading_round_{strategy} · rebalance")（补跑：strategy_pnl 没到信号日时）" as Es3 <<step>>
   rectangle "<b>run_output.report</b>\n→ <b>CAT-11</b> Report（表现评估报告）" as Eo3 <<cat>> <<output>>
 }
 

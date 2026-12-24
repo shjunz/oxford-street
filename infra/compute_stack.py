@@ -12,7 +12,8 @@ compute_stack.py - The ECS cluster, ECR repositories, task definitions, the ib-g
 # again; with a desired count of 1 and no image the service never becomes stable.
 #
 # Paper phase (AD-55): ib_gateway_count is 0 in cdk.json and schedules in the group oxs set the
-# desired count to 1 and back to 0 around the runs; a deploy inside a window stops the gateway.
+# desired count to 1 and back to 0 around the runs; a deploy inside a window stops the gateway only
+# when GatewayService or GatewayTask changes (CloudFormation then sets ib_gateway_count again).
 
 # %%
 # Imports
