@@ -99,6 +99,7 @@ package "CAT 数据目录与运行元数据" $C_CAT {
       * started_at / finished_at : datetime
       * exit_code : int
       * git_sha : string
+      steps : object[]（每个环节的耗时）
     }
     entity "CAT-10 ObjectEntry 写入对象" as ObjectEntry {
       * run_id : string <<PK,FK>>

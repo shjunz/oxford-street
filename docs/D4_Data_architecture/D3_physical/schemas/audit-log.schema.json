@@ -63,6 +63,13 @@
       ],
       "description": "这次运行写出的 records/*.json 的 key；没写出则为 null"
     },
+    "steps": {
+      "type": "array",
+      "description": "这次运行每个环节的耗时（oxs.runtime.timing），按开始先后排；一个环节在另一个环节里面时 depth 更大。没有这个字段的是 2026-12-24 之前的运行",
+      "items": {
+        "$ref": "#/$defs/stepEntry"
+      }
+    },
     "objects": {
       "type": "array",
       "description": "这次新增或改动的对象",
@@ -80,6 +87,37 @@
   },
   "additionalProperties": false,
   "$defs": {
+    "stepEntry": {
+      "type": "object",
+      "required": [
+        "step",
+        "depth",
+        "offset",
+        "seconds"
+      ],
+      "properties": {
+        "step": {
+          "type": "string",
+          "description": "环节名，以 C4 步骤编号开头，例如 ⑨–⑬ data and weights"
+        },
+        "depth": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "0 = 不在别的环节里面；1 = 在一个环节里面，依此类推"
+        },
+        "offset": {
+          "type": "number",
+          "minimum": 0,
+          "description": "从 started_at 到这个环节开始的秒数"
+        },
+        "seconds": {
+          "type": "number",
+          "minimum": 0,
+          "description": "这个环节的耗时（秒）"
+        }
+      },
+      "additionalProperties": false
+    },
     "objectEntry": {
       "type": "object",
       "required": [

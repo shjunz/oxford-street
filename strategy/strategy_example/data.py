@@ -51,13 +51,14 @@ FIELDS = ["open", "high", "low", "close"]
 def _download(config, start):
     """
     Steps ⑩, ⑪.1-⑪.4 for the universe's products, contract details and
-    continuous futures only. The socket stays open for the broker of the same
+    continuous futures only, intraday bars too with config.yaml
+    data.bar_minutes. The socket stays open for the broker of the same
     run (oxs.live.brokers.ibkr closes it at exit).
 
     Parameters
     ----------
     config : dict
-        config.yaml: universe and paper.account are used.
+        config.yaml: universe, data.bar_minutes and paper.account are used.
     start : datetime.date
         Earliest date wanted for a product never downloaded.
 
@@ -69,7 +70,9 @@ def _download(config, start):
     from oxs.live.brokers.ibkr import connect, settings
 
     products = [contfut_product(m) for m in config["universe"]]
-    update(connect(settings(config["paper"]["account"])), products, start, REBALANCE_DATASETS)
+    minutes = (config.get("data") or {}).get("bar_minutes")
+    intraday = {product: [minutes] for product in products} if minutes else None
+    update(connect(settings(config["paper"]["account"])), products, start, REBALANCE_DATASETS, intraday=intraday)
 
 # Daily bars of the universe
 def fetch(config, start, end):

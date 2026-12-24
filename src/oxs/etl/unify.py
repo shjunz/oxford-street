@@ -11,10 +11,12 @@ import pandas as pd
 from exchange_calendars.errors import NoSessionsError
 
 # %%
-# Standard fields of each gold table (data dictionary: DailyBar)
+# Standard fields of each gold table (data dictionary: DailyBar, IntradayBar)
 STANDARD_FIELDS = {
     "daily_bar": ["instrument_id", "timestamp", "provider", "open", "high", "low", "close",
                   "close_raw", "close_adj", "volume"],
+    "intraday_bar": ["instrument_id", "bar_minutes", "timestamp", "provider", "open", "high", "low", "close",
+                     "volume"],
 }
 
 # %%

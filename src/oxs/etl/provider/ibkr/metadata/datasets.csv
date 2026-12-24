@@ -3,3 +3,4 @@ ibkr,CONTRACT_DETAILS,合约信息，含已到期合约,"reqContractDetails(Futu
 ibkr,TRADES,成交价日线,"reqHistoricalData(whatToShow=""TRADES"", barSizeSetting=""1 day"")","conId,date",date,FUT,bar,daily
 ibkr,ADJUSTED_LAST,复权价日线,"reqHistoricalData(whatToShow=""ADJUSTED_LAST"", barSizeSetting=""1 day"")","conId,date",date,FUT,bar,daily
 ibkr,CONTFUT,连续合约日线，回测用,"reqHistoricalData(ContFuture(symbol, exchange), whatToShow=""TRADES"", barSizeSetting=""1 day"")","symbol,exchange,date",date,FUT,bar,daily
+ibkr,CONTFUT_INTRADAY,连续合约日内 K 线，按策略的 data.bar_minutes,"reqHistoricalData(ContFuture(symbol, exchange), endDateTime="""", whatToShow=""TRADES"", barSizeSetting=bar_minutes 对应的 K 线长度, formatDate=2)","symbol,exchange,bar,date",date,FUT,bar,intraday

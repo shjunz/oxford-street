@@ -94,6 +94,8 @@ package "s3://$res("oxs-s3-bucket-1213")/　$awst("versioning") 开启，$awst("
     rectangle "_meta/lock\n<color:#555555>保留：写完删除；崩溃留下的过期后下一个任务接管</color>" as Gf5 <<none>> <<file>>
     rectangle "<b>CAT-7</b> CleanRecord" as Ge4 <<cat>> <<entity>>
     rectangle "<b>CAT-7</b>　每个 .parquet 旁边的同名 .json\n<color:#555555>保留：当前版本永不删除，旧版本 30 天后删除</color>" as Gf4 <<cat>> <<file>>
+    rectangle "<b>MKT-3</b> IntradayBar" as Ge6 <<mkt>> <<entity>>
+    rectangle "<b>MKT-3</b>　intraday_bar/date={YYYY-MM-DD}/intraday_bar.parquet\n<color:#555555>保留：当前版本永不删除，旧版本 30 天后删除</color>" as Gf6 <<mkt>> <<file>>
     rectangle "<b>MKT-1</b> DailyBar" as Ge3 <<mkt>> <<entity>>
     rectangle "<b>MKT-1</b>　daily_bar/year={YYYY}/daily_bar.parquet\n<color:#555555>保留：当前版本永不删除，旧版本 30 天后删除</color>" as Gf3 <<mkt>> <<file>>
     rectangle "<b>REF-2</b> InstrumentIdentifier" as Ge2 <<ref>> <<entity>>
@@ -138,6 +140,7 @@ Fe1 --> Ff1
 Ge5 --> Gf5
 Ge4 --> Gf4
 Ge3 --> Gf3
+Ge6 --> Gf6
 Ge2 --> Gf2
 Ge1 --> Gf1
 Pe7 --> Pf7

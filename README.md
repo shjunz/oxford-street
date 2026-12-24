@@ -41,6 +41,10 @@ C1–C3 的箭头起点是数据源，终点是处理这一步的代码所在的
 
 [docs/T2_Test_architecture/](docs/T2_Test_architecture/README.md) 的两张图用同一套编号：T1 是每个 container 有哪些测试，T2 是每个步骤由哪些测试检查。
 
+### 策略运行时间
+
+[docs/strategy/](docs/strategy/README.md) 给每个已部署的策略一张图：每天几点触发几次，每次运行每个环节多长时间。图按 AWS 上实际部署的 schedule 和每次运行写的运行审计生成（`make strategy-diagrams`），没部署的策略没有图。
+
 ### 各 container 的 README
 
 每份 README 都按同样的顺序写：C3 Component、C4 Code、运行、规则、计划中。图上已经有的内容不再用文字重复。

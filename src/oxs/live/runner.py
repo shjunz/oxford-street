@@ -135,6 +135,7 @@ from oxs.live.simulation_results import read_simulation
 from oxs.risk.post_trade.performance_metrics import BARS_PER_YEAR
 from oxs.runtime import storage
 from oxs.runtime.task import print_metric
+from oxs.runtime.timing import timed
 
 # %%
 # Constants
@@ -272,7 +273,8 @@ def _write_record(strategy, record):
         if json.loads(path.read_text()).get("status") in SENT_STATUSES:
             print(f"record not written: {shown} is a submitted run")
             return None
-    storage.save(path, json.dumps(record, indent=2, default=str), "oxs.live.runner")
+    with timed("㉔ run record"):
+        storage.save(path, json.dumps(record, indent=2, default=str), "oxs.live.runner")
     print(f"record: {shown}")
     if record["mode"] == "submit":
         print_metric(strategy.name, "RebalanceFailed", record["status"] in ("blocked", "partial"))
@@ -1053,16 +1055,17 @@ def rebalance(name, submit=False, asof=None, force=False):
     0
     """
 
-    s = load_strategy(name)
-    broker = make_broker(s)
-    clock = broker.clock()
-    now = clock.timestamp.astimezone(NY)
-    rule = s.config["rebalance"]
+    with timed("⑦–⑧ clock and calendar"):
+        s = load_strategy(name)
+        broker = make_broker(s)
+        clock = broker.clock()
+        now = clock.timestamp.astimezone(NY)
+        rule = s.config["rebalance"]
 
-    # Sessions around today, enough to cover lookback_sessions
-    lookback = int(s.config["lookback_sessions"])
-    sessions = broker.sessions(now.date() - timedelta(days=int(lookback * 1.6) + 30),
-                               now.date() + timedelta(days=10))
+        # Sessions around today, enough to cover lookback_sessions
+        lookback = int(s.config["lookback_sessions"])
+        sessions = broker.sessions(now.date() - timedelta(days=int(lookback * 1.6) + 30),
+                                   now.date() + timedelta(days=10))
 
     # 1. Signal and execution sessions, and the slot of this run
     signal, exec_session = _pick_sessions(clock, sessions, asof, submit)
@@ -1092,7 +1095,8 @@ def rebalance(name, submit=False, asof=None, force=False):
         return 0
 
     # 3. Data -> weights of every session (bars up to now; --asof: up to the signal session)
-    data, frame = _strategy_weights(s, sessions, signal, signal if asof is not None else exec_session)
+    with timed("⑨–⑬ data and weights"):
+        data, frame = _strategy_weights(s, sessions, signal, signal if asof is not None else exec_session)
     attrs = getattr(data, "attrs", {})
     record.update({k: attrs[k] for k in ("data_as_of", "gold_inputs", "feature_inputs") if k in attrs})
     record["notes"] += attrs.get("notes", [])
@@ -1100,7 +1104,8 @@ def rebalance(name, submit=False, asof=None, force=False):
     # 4. Pre-trade: reconcile the previous round (cancel only when orders may be sent),
     #    pick the contracts, read the account, then check data, weights, contracts,
     #    account and previous round together
-    drawdown, drawdown_failures = _drawdown_scale(s, broker, signal, catch_up=submit)
+    with timed("⑱ live drawdown"):
+        drawdown, drawdown_failures = _drawdown_scale(s, broker, signal, catch_up=submit)
     if drawdown is not None:
         record["drawdown"] = drawdown
         if drawdown["scale"] != 1:
@@ -1112,9 +1117,10 @@ def rebalance(name, submit=False, asof=None, force=False):
     failures += drawdown_failures
     record["targets"] = {k: round(float(v), 6) for k, v in weights.items()}
     since = clock.timestamp - timedelta(days=PREVIOUS_ROUND_DAYS)
-    previous = risk.risk_previous_round(broker, name, round_key, since,
-                                        cancel=submit and bool(s.paper["enabled"]),
-                                        calendar=s.calendar, timezone=s.timezone)
+    with timed("⑯ previous round"):
+        previous = risk.risk_previous_round(broker, name, round_key, since,
+                                            cancel=submit and bool(s.paper["enabled"]),
+                                            calendar=s.calendar, timezone=s.timezone)
     record["previous_round"] = previous
     if previous["cancelled"]:
         print("cancelled previous-round orders: " + ", ".join(previous["cancelled"]))
@@ -1122,13 +1128,14 @@ def rebalance(name, submit=False, asof=None, force=False):
         record["notes"].append("previous round still open (not cancelled in a dry run): "
                                + ", ".join(previous["open"]))
     if not failures:
-        snapshot = _account_snapshot(s, broker, weights, exec_session)
-        record["gold_inputs"] = record.get("gold_inputs", []) + snapshot["gold_inputs"]
-        # ⑰ Position snapshot before the orders; a dry run writes none
-        if submit:
-            left_out = broker.record_positions(snapshot["taken_at"], exec_session, slot, snapshot["positions"],
-                                               snapshot["multipliers"], snapshot["prices"])
-            record["notes"] += [f"conId {i}: not in the position snapshot, no price or multiplier" for i in left_out]
+        with timed("⑰ account snapshot"):
+            snapshot = _account_snapshot(s, broker, weights, exec_session)
+            record["gold_inputs"] = record.get("gold_inputs", []) + snapshot["gold_inputs"]
+            # ⑰ Position snapshot before the orders; a dry run writes none
+            if submit:
+                left_out = broker.record_positions(snapshot["taken_at"], exec_session, slot, snapshot["positions"],
+                                                   snapshot["multipliers"], snapshot["prices"])
+                record["notes"] += [f"conId {i}: not in the position snapshot, no price or multiplier" for i in left_out]
         record["notes"] += snapshot["notes"]
         failures += snapshot["failures"]
         failures += risk.risk_account(snapshot["account"], float(s.paper["capital"]))
@@ -1136,28 +1143,29 @@ def rebalance(name, submit=False, asof=None, force=False):
 
     # 5. Execution: account snapshot -> orders; then pre-trade: the orders and their margin
     if not failures:
-        orders, notes = _plan(s, snapshot, weights, round_key)
-        order_type = s.paper.get("order_type") or "market"
-        ticks = {c["instrument_id"]: c["min_tick"]
-                 for c in [*snapshot["contracts"].values(), *snapshot["held"].values()]}
-        if order_type == "limit":
-            orders, limit_failures = execution_limit_prices(orders, _limit_prices(s, data, snapshot), ticks)
-            failures += limit_failures
-        prices = snapshot["prices"]
-        to = execution_turnover(orders, prices, float(s.paper["capital"]))
-        record["turnover"] = round(to, 4)
-        record["orders"] = [asdict(o) for o in orders]
-        estimate, cost_notes = _cost_estimate(s, orders, prices, ticks, order_type)
-        if estimate is not None:
-            record["cost_estimate"] = estimate
-        record["notes"] += notes + cost_notes
-        failures += risk.risk_orders(orders, prices, to, s.paper["limits"])
-        if orders:
-            impact = broker.margin(orders, order_type)
-            record["margin"] = {"init_before": round(impact.init_before, 2),
-                                "init_change": round(impact.init_change, 2),
-                                "equity_with_loan": round(impact.equity_with_loan, 2)}
-            failures += risk.risk_margin(impact, float(s.paper["capital"]), s.paper["limits"])
+        with timed("⑲–⑳ orders and checks"):
+            orders, notes = _plan(s, snapshot, weights, round_key)
+            order_type = s.paper.get("order_type") or "market"
+            ticks = {c["instrument_id"]: c["min_tick"]
+                     for c in [*snapshot["contracts"].values(), *snapshot["held"].values()]}
+            if order_type == "limit":
+                orders, limit_failures = execution_limit_prices(orders, _limit_prices(s, data, snapshot), ticks)
+                failures += limit_failures
+            prices = snapshot["prices"]
+            to = execution_turnover(orders, prices, float(s.paper["capital"]))
+            record["turnover"] = round(to, 4)
+            record["orders"] = [asdict(o) for o in orders]
+            estimate, cost_notes = _cost_estimate(s, orders, prices, ticks, order_type)
+            if estimate is not None:
+                record["cost_estimate"] = estimate
+            record["notes"] += notes + cost_notes
+            failures += risk.risk_orders(orders, prices, to, s.paper["limits"])
+            if orders:
+                impact = broker.margin(orders, order_type)
+                record["margin"] = {"init_before": round(impact.init_before, 2),
+                                    "init_change": round(impact.init_change, 2),
+                                    "equity_with_loan": round(impact.equity_with_loan, 2)}
+                failures += risk.risk_margin(impact, float(s.paper["capital"]), s.paper["limits"])
     record["failures"] = failures
 
     # 6. Dry run or blocked: write the record, stop
@@ -1176,10 +1184,11 @@ def rebalance(name, submit=False, asof=None, force=False):
         print("NOT SUBMITTED: " + "; ".join(gate))
         _write_record(s, record)
         return 1
-    record["submitted"] = execution_submit(broker, orders, f"{name}-{round_key}-",
-                                           clock.timestamp - timedelta(days=3), order_type,
-                                           int(s.paper.get("submit_retries") or 0),
-                                           float(s.paper.get("submit_retry_seconds") or 0))
+    with timed("㉑–㉓ submit orders"):
+        record["submitted"] = execution_submit(broker, orders, f"{name}-{round_key}-",
+                                               clock.timestamp - timedelta(days=3), order_type,
+                                               int(s.paper.get("submit_retries") or 0),
+                                               float(s.paper.get("submit_retry_seconds") or 0))
     rejected = [x for x in record["submitted"] if x["status"].startswith("rejected")]
     record["status"] = "partial" if rejected else "submitted"
     _write_record(s, record)
@@ -1408,40 +1417,43 @@ def performance(name, start=None):
 
     # Previous round (㉕.1-㉕.3): latest status of this strategy's orders, cancel the ones still
     # open; while the market is open, today's orders are left alone
-    after = now.date() if clock.is_open else now.date() + timedelta(days=1)
-    previous = risk.risk_previous_round(broker, name, after, clock.timestamp - timedelta(days=PREVIOUS_ROUND_DAYS),
-                                        cancel=bool(s.paper["enabled"]), calendar=s.calendar, timezone=s.timezone)
+    with timed("㉕.1–㉕.3 previous round"):
+        after = now.date() if clock.is_open else now.date() + timedelta(days=1)
+        previous = risk.risk_previous_round(broker, name, after, clock.timestamp - timedelta(days=PREVIOUS_ROUND_DAYS),
+                                            cancel=bool(s.paper["enabled"]), calendar=s.calendar, timezone=s.timezone)
     if previous["cancelled"]:
         print(f"{name}: cancelled previous-round orders: " + ", ".join(previous["cancelled"]))
 
     # ㉕.4 Before the early returns below, so the first days are recorded too
-    _record_close_positions(s, broker, now)
+    with timed("㉕.4 close positions"):
+        _record_close_positions(s, broker, now)
 
     # Live period: first trade to the last completed session. The P&L needs every order since the
     # strategy's first one, also with a later --start, to know the positions it already held
-    first = start or _first_exec(s)
-    if first is None:
-        print(f"{name}: no submitted rebalance in records/; pass --start YYYY-MM-DD")
-        return 0
-    orders = broker.orders_with_prefix(f"{name}-", datetime(2000, 1, 1, tzinfo=NY))
-    orders = [o for o in orders if is_strategy_order(o.client_order_id, name)]
-    begin = min([parse_date(order_id_parts(o.client_order_id)[0]) for o in orders] + [first])
-    sessions = broker.sessions(begin - timedelta(days=10), now.date())
-    last = now.date() if session_closed(now, s.calendar) else max(d for d in sessions if d < now.date())
+    with timed("㉖ strategy P&L and attribution"):
+        first = start or _first_exec(s)
+        if first is None:
+            print(f"{name}: no submitted rebalance in records/; pass --start YYYY-MM-DD")
+            return 0
+        orders = broker.orders_with_prefix(f"{name}-", datetime(2000, 1, 1, tzinfo=NY))
+        orders = [o for o in orders if is_strategy_order(o.client_order_id, name)]
+        begin = min([parse_date(order_id_parts(o.client_order_id)[0]) for o in orders] + [first])
+        sessions = broker.sessions(begin - timedelta(days=10), now.date())
+        last = now.date() if session_closed(now, s.calendar) else max(d for d in sessions if d < now.date())
 
-    # Live daily returns = the strategy's own P&L in USD, after commissions / paper.capital
-    closes = _live_closes(s, broker, orders, begin, last)
-    fills = [f for f in broker.fills_with_prefix(f"{name}-") if is_strategy_order(f["client_order_id"], name)]
-    pnl = risk.risk_strategy_pnl(orders, fills, closes, [d for d in sessions if begin <= d <= last])
-    attribution, attribution_gaps = None, []
-    if any(o.filled_qty for o in orders):
-        # ㉖.2 Every session since the first trade, also with a later --start
-        saved_pnl = pnl.assign(**{"return": pnl["pnl"] / capital})
-        storage.save(s.folder / "records" / STRATEGY_PNL,
-                     saved_pnl.to_csv(index_label="session", date_format="%Y-%m-%d"), "oxs.live.runner")
-        attribution, attribution_gaps = _attribution(s, orders, closes, pnl)
-    pnl = pnl[pnl.index >= pd.Timestamp(first)]
-    live = pnl["pnl"] / capital if any(o.filled_qty for o in orders) else pnl["pnl"].iloc[0:0]
+        # Live daily returns = the strategy's own P&L in USD, after commissions / paper.capital
+        closes = _live_closes(s, broker, orders, begin, last)
+        fills = [f for f in broker.fills_with_prefix(f"{name}-") if is_strategy_order(f["client_order_id"], name)]
+        pnl = risk.risk_strategy_pnl(orders, fills, closes, [d for d in sessions if begin <= d <= last])
+        attribution, attribution_gaps = None, []
+        if any(o.filled_qty for o in orders):
+            # ㉖.2 Every session since the first trade, also with a later --start
+            saved_pnl = pnl.assign(**{"return": pnl["pnl"] / capital})
+            storage.save(s.folder / "records" / STRATEGY_PNL,
+                         saved_pnl.to_csv(index_label="session", date_format="%Y-%m-%d"), "oxs.live.runner")
+            attribution, attribution_gaps = _attribution(s, orders, closes, pnl)
+        pnl = pnl[pnl.index >= pd.Timestamp(first)]
+        live = pnl["pnl"] / capital if any(o.filled_qty for o in orders) else pnl["pnl"].iloc[0:0]
 
     # Strategy metrics of the dashboard oxs-strategies; equity = 1 + the sum of the returns, as for the drawdown rule
     if len(live):
@@ -1455,58 +1467,59 @@ def performance(name, start=None):
         return 0
 
     # Paper account: backtest and benchmark returns saved by the last backtest run, NaN after its last session
-    cmp = pd.DataFrame({"live": live, "backtest": float("nan"), "benchmark": float("nan")})
-    saved = read_backtest_returns(s.folder / "records") if s.paper.get("mode", "paper") == "paper" else None
-    if saved is not None:
-        cmp["backtest"], cmp["benchmark"] = saved["strategy"], saved["benchmark"]
-    both = cmp.dropna()
+    with timed("㉗ report"):
+        cmp = pd.DataFrame({"live": live, "backtest": float("nan"), "benchmark": float("nan")})
+        saved = read_backtest_returns(s.folder / "records") if s.paper.get("mode", "paper") == "paper" else None
+        if saved is not None:
+            cmp["backtest"], cmp["benchmark"] = saved["strategy"], saved["benchmark"]
+        both = cmp.dropna()
 
-    # Post-trade: fills against the close
-    ex = risk.risk_fills([o for o in orders if parse_date(order_id_parts(o.client_order_id)[0]) >= first],
-                         closes, name)
-    summary = risk.risk_fill_summary(ex)
+        # Post-trade: fills against the close
+        ex = risk.risk_fills([o for o in orders if parse_date(order_id_parts(o.client_order_id)[0]) >= first],
+                             closes, name)
+        summary = risk.risk_fill_summary(ex)
 
-    # Terminal summary
-    acct = broker.account()
-    total = pnl.sum()
-    info = [
-        f"Live since: {first}    Through: {cmp.index[-1].date()}    Sessions: {len(cmp)}",
-        f"Account {s.paper['account']}    Equity {acct.equity:,.0f} USD    Capital {capital:,.0f} USD"
-        f"    Rebalance {execution_rebalance_label(s.config['rebalance'], s.timezone)}",
-        f"Run at: {now.isoformat()[:19]}",
-        f"P&L {total['pnl']:,.0f} USD = positions {total['position_pnl']:,.0f} + trades {total['trade_pnl']:,.0f}"
-        f" - commissions {total['commission']:,.2f}",
-    ]
-    print(f"{name}: live {(1 + live).prod() - 1:.2%} over {len(live)} sessions")
-    print(info[-1])
-    if len(both) >= 2:
-        cum = (1 + both).prod() - 1
-        gap = both["live"] - both["backtest"]
-        info.append(f"Backtest comparison: {len(both)} sessions through {both.index[-1].date()}")
-        print(f"against the backtest over {len(both)} sessions: live {cum['live']:.2%}, backtest {cum['backtest']:.2%},"
-              f" equal-weight {cum['benchmark']:.2%}; tracking error {gap.std() * BARS_PER_YEAR ** 0.5:.2%}")
-        if both.index[-1] < cmp.index[-1]:
-            print(f"the last backtest ends {both.index[-1].date()}; run python -m oxs.simulation backtest {name} to extend it")
-    else:
-        info.append("No backtest comparison")
-        print("no backtest returns for these sessions: fills and live returns only")
-    print(f"orders {summary['orders']}, not fully filled {summary['not_filled']}, "
-          f"slippage {summary['slippage_bps']:.1f} bps ({summary['slippage_usd']:,.0f} USD)")
+        # Terminal summary
+        acct = broker.account()
+        total = pnl.sum()
+        info = [
+            f"Live since: {first}    Through: {cmp.index[-1].date()}    Sessions: {len(cmp)}",
+            f"Account {s.paper['account']}    Equity {acct.equity:,.0f} USD    Capital {capital:,.0f} USD"
+            f"    Rebalance {execution_rebalance_label(s.config['rebalance'], s.timezone)}",
+            f"Run at: {now.isoformat()[:19]}",
+            f"P&L {total['pnl']:,.0f} USD = positions {total['position_pnl']:,.0f} + trades {total['trade_pnl']:,.0f}"
+            f" - commissions {total['commission']:,.2f}",
+        ]
+        print(f"{name}: live {(1 + live).prod() - 1:.2%} over {len(live)} sessions")
+        print(info[-1])
+        if len(both) >= 2:
+            cum = (1 + both).prod() - 1
+            gap = both["live"] - both["backtest"]
+            info.append(f"Backtest comparison: {len(both)} sessions through {both.index[-1].date()}")
+            print(f"against the backtest over {len(both)} sessions: live {cum['live']:.2%}, backtest {cum['backtest']:.2%},"
+                  f" equal-weight {cum['benchmark']:.2%}; tracking error {gap.std() * BARS_PER_YEAR ** 0.5:.2%}")
+            if both.index[-1] < cmp.index[-1]:
+                print(f"the last backtest ends {both.index[-1].date()}; run python -m oxs.simulation backtest {name} to extend it")
+        else:
+            info.append("No backtest comparison")
+            print("no backtest returns for these sessions: fills and live returns only")
+        print(f"orders {summary['orders']}, not fully filled {summary['not_filled']}, "
+              f"slippage {summary['slippage_bps']:.1f} bps ({summary['slippage_usd']:,.0f} USD)")
 
-    # What makes the P&L incomplete: in full here, shortened in the PDF
-    if attribution is not None:
-        attribution = attribution[attribution.index >= pd.Timestamp(first)]
-        print(f"against the daily simulation over {len(attribution)} sessions: live minus simulated "
-              f"{attribution['diff'].sum():.2%}, unexplained {attribution['residual'].sum():.2%}")
-    for gap in [*risk.risk_pnl_gaps(orders, fills, closes, broker.positions()), *attribution_gaps]:
-        print(f"{name}: WARNING {gap}")
-        info.append("WARNING " + (gap if len(gap) <= 90 else gap[:87] + "..."))
+        # What makes the P&L incomplete: in full here, shortened in the PDF
+        if attribution is not None:
+            attribution = attribution[attribution.index >= pd.Timestamp(first)]
+            print(f"against the daily simulation over {len(attribution)} sessions: live minus simulated "
+                  f"{attribution['diff'].sum():.2%}, unexplained {attribution['residual'].sum():.2%}")
+        for gap in [*risk.risk_pnl_gaps(orders, fills, closes, broker.positions()), *attribution_gaps]:
+            print(f"{name}: WARNING {gap}")
+            info.append("WARNING " + (gap if len(gap) <= 90 else gap[:87] + "..."))
 
-    # PDF
-    folder = s.folder / "records"
-    folder.mkdir(exist_ok=True)
-    path = write_live_report(folder / f"{cmp.index[-1].date()}-live-trading.pdf", s, info, cmp, ex, attribution)
-    print(f"report: {path.relative_to(s.folder.parents[1])}")
+        # PDF
+        folder = s.folder / "records"
+        folder.mkdir(exist_ok=True)
+        path = write_live_report(folder / f"{cmp.index[-1].date()}-live-trading.pdf", s, info, cmp, ex, attribution)
+        print(f"report: {path.relative_to(s.folder.parents[1])}")
 
     return 0
 

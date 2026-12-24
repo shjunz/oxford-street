@@ -24,7 +24,7 @@
 | 域 | ID | 实体 | 真相来源 | 写入步骤 | 负责人 |
 |---|---|---|---|---|---|
 | 参考数据 | `REF` | Instrument、InstrumentIdentifier | 数据供应商 | ⑪.2 | 未定义 |
-| 市场数据 | `MKT` | DailyBar、FeatureValue | DailyBar：数据供应商；FeatureValue：本系统（由公有 gold 算出） | ⑪.4、⑪.5 | 未定义 |
+| 市场数据 | `MKT` | DailyBar、IntradayBar、FeatureValue | DailyBar、IntradayBar：数据供应商；FeatureValue：本系统（由公有 gold 算出） | ⑪.4、⑪.5 | 未定义 |
 | 策略与调仓 | `STR` | Strategy、UniverseMembership、Run、TargetWeight、SimPnl、SimPosition | Strategy、UniverseMembership：策略配置；Run、TargetWeight、SimPnl、SimPosition：本系统 | 人工、⑫.1、㉔、⑮（daily_sim） | 未定义 |
 | 执行与账户 | `EXE` | Order、Fill、EquitySnapshot、PositionSnapshot、StrategyPnl、PerformanceAttribution、ClosePrice | 订单意图和去重：本系统；订单状态、成交、净值、持仓、收盘价：IBKR；StrategyPnl、PerformanceAttribution：本系统（由其他实体算出） | ⑧、⑯.3、⑰、㉓、㉕.3、㉕.4、㉖.2、㉖.4 | 未定义 |
 | 数据目录与运行元数据 | `CAT` | Provider、ProviderDataset、ProviderField、FieldMap、DataFile、DownloadRecord、CleanRecord、FeatureRecord、AuditLog、ObjectEntry、Report | 供应商目录：人工维护的版本；其余：写数据的步骤 | 人工、⑪.1、⑪.2、⑪.4、⑪.5、⑮、㉗、㉙ | 未定义 |
@@ -37,7 +37,7 @@
 | Quant Researcher | `EXT-QR` | Quant Researcher（Person） | ㉚ 取数据到本机 |
 | Quant Developer | `EXT-QD` | Quant Developer（Person） | ⑥ 策略上线 / 下线；㉚ 取数据到本机 |
 | QuantConnect | `EXT-QC` | QuantConnect（External） | ⑤ 移植策略，带来策略配置 |
-| Oxford Street Data Provider | `EXT-DP` | 同名（External） | ⑩ 期货合约信息、日线 |
+| Oxford Street Data Provider | `EXT-DP` | 同名（External） | ⑩ 期货合约信息、日线、日内 K 线 |
 | IBKR TWS | `EXT-IBKR` | 同名（External） | ⑧ ⑯ ⑰ ㉕ 进，㉓ 出 |
 
 ## R2 实体
@@ -52,6 +52,7 @@
 | REF-2 | InstrumentIdentifier | REF | 一个代码的一段有效期 | 概念实体 |
 | MKT-1 | DailyBar | MKT | 证券 × 交易日 × 版本 | 概念实体 |
 | MKT-2 | FeatureValue | MKT | 特征集 × 定义版本 × 证券 × 交易日 | 概念实体 |
+| MKT-3 | IntradayBar | MKT | 证券 × K 线长度 × K 线结束时刻 × 版本 | 概念实体 |
 | STR-1 | Strategy | STR | 一个策略 | 概念实体 |
 | STR-2 | UniverseMembership | STR | 策略 × 证券 × 有效期 | 概念实体 |
 | STR-3 | Run | STR | 策略 × 执行日 × 调仓时间点 | 概念实体 |
@@ -95,6 +96,7 @@
 | `gold.instrument` | gold | REF-1 Instrument | 一个证券 | 每个交易日 |
 | `gold.instrument_identifier` | gold | REF-2 InstrumentIdentifier | 一个代码的一段有效期 | 每个交易日 |
 | `gold.daily_bar` | gold | MKT-1 DailyBar | 证券 × 交易日 × 版本 | 每个交易日 |
+| `gold.intraday_bar` | gold | MKT-3 IntradayBar | 证券 × K 线长度 × K 线结束时刻 × 版本 | 每次调仓；每个交易日 |
 | `feature.{feature_set}` | feature | MKT-2 FeatureValue | 特征集 × 定义版本 × 证券 × 交易日 | 每个交易日（gold 更新后） |
 | `strategy_input.universe_membership` | 策略输入 | STR-2 UniverseMembership | 策略 × 证券 × 有效期 | 修改策略配置时 |
 | `strategy_input.signal_panel` | 策略输入 | 不对应实体（中间结果，不保存） | 交易日 × 证券 的矩阵 | 每次调仓 |
@@ -215,6 +217,7 @@
 | REF-1 Instrument | `gold.instrument` | `gold/instrument/instrument.parquet` | ⑪.2 | ⑪.3、⑭（backtest）、⑭（daily_sim）、⑰、⑲、㉕.4、㉖.4、㉚ |
 | REF-2 InstrumentIdentifier | `gold.instrument_identifier` | `gold/instrument_identifier/instrument_identifier.parquet` | ⑪.2 | ⑪.3、⑫.1、㉚ |
 | MKT-1 DailyBar | `gold.daily_bar` | `gold/daily_bar/year={YYYY}/daily_bar.parquet` | ⑪.4 | ⑪.5、⑫.2、⑭（backtest）、⑭（daily_sim）、㉚ |
+| MKT-3 IntradayBar | `gold.intraday_bar` | `gold/intraday_bar/date={YYYY-MM-DD}/intraday_bar.parquet` | ⑪.4 | — |
 | MKT-2 FeatureValue | `feature.{feature_set}` | `feature/{feature_set}/v{n}/year={YYYY}/feature.parquet` | ⑪.5 | ⑫.2、⑭（backtest）、⑭（daily_sim） |
 | STR-1 Strategy | `src.strategy_config` | `strategy/{name}/config.yaml` | 人工 | ⑦、⑪.5（特征定义） |
 | STR-2 UniverseMembership | `strategy_input.universe_membership` | `strategy/{name}/config.yaml` 的 `universe`（每个成员加 valid_from / valid_to） | 人工 | ⑫.1 |

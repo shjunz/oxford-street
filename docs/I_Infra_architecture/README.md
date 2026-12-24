@@ -158,6 +158,7 @@
 | AD-55 | paper 阶段（`cdk.json` 的 `trading_mode` 是 paper）ib-gateway 只在时间窗口内运行：每个工作日按启用的 rebalance 时间点、performance（16:15）、data_update（16:45），从第一次运行前 15 分钟到最后一次运行后 50 分钟（task 的时间上限，AD-15），相隔不到 60 分钟的窗口合成一个；每个窗口两条 EventBridge Scheduler schedule `oxs-gateway-start-{HHMM}`、`oxs-gateway-stop-{HHMM}`（芝加哥时间），经 universal target `aws-sdk:ecs:updateService` 把 desired count 改成 1、0，放在 schedule group `oxs`；deploy 只在 ib-gateway 的 service 或 task definition 有变化时，才把 desired count 设成 `cdk.json` 的 `ib_gateway_count`（paper 阶段 0），窗口内会停掉 Gateway；只换 `oxs` image 或改 schedule 时 Gateway 不受影响。strategy_example 现在的窗口是 08:15–17:35（08:30–15:00 每 30 分钟调仓）。`trading_mode` 改成 live 时不建窗口，`ib_gateway_count` 改成 1，回到全天运行 | Gateway 全天运行每月约 $28，只在窗口内运行约 $7.9（strategy_example 现在的窗口）；rebalance 每个工作日都先连 IBKR 读时钟再判断是不是调仓日，所以窗口每个工作日都要有；paper 账户登录一般不需要 2FA，每次启动重新登录可以接受 | 全天运行（真钱账户仍用，NFR-5：每次登录都要批准 2FA）；Fargate Spot 全天运行（约 $11，随时被回收后要重新登录） | NFR-5、NFR-14、AD-3、AD-45、AD-47 | I2、I6 |
 | AD-56 | paper 账户和真钱账户用不同的 IBKR 用户名、密码：secret `oxs/ibkr/credentials` 里存两套键 `paper_username`、`paper_password`、`live_username`、`live_password`，ib-gateway 按 `cdk.json` 的 `trading_mode` 只注入那一套到 `TWS_USERID`、`TWS_PASSWORD`；换成 live 时改 `trading_mode` 再 deploy `oxs-compute`。没有 live 账户时 secret 里可以只有 paper 两个键 | IBKR 的 paper 账户有自己单独的用户名和密码；一个 secret 每月 $0.40，两个 secret 要 $0.80，权限也要给两份；切换只改一个设置 | 两个 secret（`oxs/ibkr/paper`、`oxs/ibkr/live`）；一个 container 同时跑 paper 和 live（gnzsnz 的 `TRADING_MODE=both`，现在不需要） | NFR-10、NFR-14、AD-9、AD-52 | I3 |
 | AD-53 | 第一次部署 `oxs-compute` 时 ib-gateway 的 desired count 先设成 0（`-c ib_gateway_count=0`；paper 阶段 `cdk.json` 本来就是 0），推完两个 image 再设成 1 | ECR repository 在 `oxs-compute` 里，第一次部署前还没有 image；desired count 为 1 时 service 一直起不来，部署会卡住 | ECR repository 单独一个 stack | AD-25 | 5.7 |
+| AD-57 | 两个调仓时间点最短相隔 5 分钟：`every_minutes` 至少 5，`times` 里相邻两个时间点（含最后一个到第二天第一个）至少隔 5 分钟，`loader` 校验时拒绝更短的 | 每个时间点启动一个新的 `oxs-live` task（AD-1），2026-12-23–24 实测触发到结束中位 58 秒、最长 84 秒，其中约 50 秒是 Fargate 启动 task；同一策略同时只能有一个 task（AD-15 的锁），间隔再短上一轮可能还没结束；用到的 IBKR 日内 K 线最短 5 分钟（`INTRADAY_BAR_SIZES`） | 每分钟调仓：改成常驻进程每分钟循环一次，要改 AD-1、AD-15、AD-24、AD-55 | AD-1、AD-15、AD-24、NFR-1 | 5.6 |
 
 ### 3.2 建议和待定
 
@@ -375,6 +376,8 @@ dashboard 只用来看；alarm、通知都不依赖它。
 | 策略 metric | 已决定 | S3 上运行的 `oxs-live` 每个 metric 打印一行 `{"oxs_metric": …}` 的 JSON 日志，metric filter 按它生成 metric（AD-54） |
 | 退出码 | 已决定 | `oxs-live`、`oxs-data-update` 返回 0 / 1 / 2（含义见第 4 节）；performance 在上线前、实盘收益不足 2 天时只打印原因，返回 0 |
 | 成功日志 | 已决定 | S3 上运行的 task 最后一行是 `task finished: {命令} exit_code={退出码}`，alarm 按它计数（AD-46） |
+| 每个环节的耗时 | 已决定 | S3 上运行的 task 把每个环节的耗时写进运行审计的 `steps`，并在日志里打印一行 `step timings: …`（`oxs.runtime.timing`） |
+| 运行时间图 | 已决定 | `make strategy-diagrams` 从 EventBridge Scheduler、ECS task definition 和 S3 上的运行审计画出每个已部署策略每天几点触发、每个环节多长时间，放在 [docs/strategy/](../strategy/README.md)；调仓间隔最短 5 分钟（AD-57） |
 
 人工操作（已决定）：
 

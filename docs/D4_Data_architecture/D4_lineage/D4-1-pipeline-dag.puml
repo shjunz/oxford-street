@@ -89,7 +89,7 @@ rectangle " " as A $C_PIPE {
   rectangle "<b>⑨-⑩、⑪.1 采集</b>\n(1) 看 bronze 文件名，从上次接着下\n(2) 各表增量；合约信息全量，每天一次\n(3) 写 <b>CAT-5、CAT-6</b> bronze/" as A2 <<step>> <<box>>
   rectangle "<b>⑪.2 建证券主表</b>\n写 <b>REF-1、REF-2</b> gold/instrument*/" as A3 <<step>> <<box>>
   rectangle "<b>⑪.3 标准化</b>\nsilver，不保存" as A4 <<step>> <<box>>
-  rectangle "<b>⑪.4 写公有 gold</b>\n(1) 先加写锁\n(2) 写 <b>MKT-1</b> gold/daily_bar/\n(3) 只重写有变化的年分区" as A5 <<step>> <<box>>
+  rectangle "<b>⑪.4 写公有 gold</b>\n(1) 先加写锁\n(2) 写 <b>MKT-1</b> gold/daily_bar/、<b>MKT-3</b> gold/intraday_bar/\n(3) 只重写有变化的年分区、日分区" as A5 <<step>> <<box>>
   rectangle "<b>⑪.5 算共享特征</b>\n(1) 特征定义来自各策略 config.yaml\n(2) 写 <b>MKT-2</b> feature/" as A6 <<step>> <<box>>
   rectangle "<b>㉙ 任务结束</b>\n(1) 供应商目录有变化时\n写 <b>CAT-1 ~ CAT-4</b> metadata/\n(2) 写 <b>CAT-9、CAT-10</b> 运行审计" as A7 <<step>> <<box>>
 }

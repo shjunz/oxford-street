@@ -47,7 +47,7 @@ IB Gateway 每天会自动重启，每周需要重新登录，paper 账户一般
 ![AWS 定时运行：IBKR](../../../docs/C4_System_architecture/C2-deployment-ibkr.svg)
 
 - **触发**：EventBridge Scheduler 发两种请求，每个请求启动一次 ECS Fargate 任务：
-  - **实盘调仓请求**：运行 `rebalance --submit`。config.yaml `rebalance.times` 的每个时间点一条 EventBridge Scheduler schedule（`python -m oxs.live schedule 策略名` 打印 cron 表达式和时区），所以可以一天调仓多次。同一个时间点可以重发（例如失败后重试），已发出的订单不会再发。cron 表达不了"每月 / 每周最后一个交易日"（遇到节假日会错开），所以规则每个工作日都触发，由 `rebalance` 按 config.yaml 的 `rebalance.days` 判断：不是调仓日就直接结束
+  - **实盘调仓请求**：运行 `rebalance --submit`。config.yaml `rebalance.times` 的每个时间点一条 EventBridge Scheduler schedule（`python -m oxs.live schedule 策略名` 打印 cron 表达式和时区），所以可以一天调仓多次，两个时间点最短相隔 5 分钟（AD-57）。同一个时间点可以重发（例如失败后重试），已发出的订单不会再发。cron 表达不了"每月 / 每周最后一个交易日"（遇到节假日会错开），所以规则每个工作日都触发，由 `rebalance` 按 config.yaml 的 `rebalance.days` 判断：不是调仓日就直接结束
   - **实盘表现评估请求**：运行 `performance`（post-trade：核对当天的成交，写表现评估报告）。每个交易日一次，必须在收盘之后：要用收盘价和当天的成交，并记下当天净值和收盘后的持仓
 - **数据**：Fargate 任务的磁盘在任务结束后清空，所以共享数据（bronze、公有 gold）和 `records/` 长期存在 S3：① 任务开始时从 S3 下载 `strategy/策略名/records/` 到 container 磁盘（config.yaml 和代码用 image 里的），行情数据直接读写 S3 上的公有 gold，策略文件夹里不保存数据。两种请求都要读 `records/`：实盘调仓请求在 IBKR 下要读 `records/ibkr-orders.json` 去重、往 `ibkr-equity.csv` 写净值、往 `ibkr-positions.csv` 写持仓；实盘表现评估请求要读调仓请求记录 JSON（`-rebalance.json`）和两个 IBKR 账本；② runner 像在本机一样运行；③ runner 结束后（无论下单成功、被拦下还是报错）把 `records/` 上传回 S3；下次运行时数据更新按下载记录仍然只增量下载。在本机跑之前也要先同步一次 `records/`
 - **连接设置和密钥**：作为环境变量注入任务（`IBKR_账户名_ACCOUNT_ID / _HOST / _PORT / _CLIENT_ID`，`_HOST` 是 Gateway 的固定 private DNS name `ib-gateway.oxs.local`）；存在哪里、谁能读见[基础设施架构](../../../docs/I_Infra_architecture/README.md) 的 I3

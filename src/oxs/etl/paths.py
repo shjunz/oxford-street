@@ -4,7 +4,8 @@ paths.py - Directories and file paths of the data layers.
 The local data folder <repo>/data/ has the same layout as the S3 bucket, so a
 local path relative to it is the S3 key:
     providers/{provider}/bronze/{dataset}/{download_date}_{filters}.csv
-    gold/{table}/{table}.parquet, or gold/{table}/year={YYYY}/{table}.parquet
+    gold/{table}/{table}.parquet, gold/{table}/year={YYYY}/{table}.parquet, or
+    gold/{table}/date={YYYY-MM-DD}/{table}.parquet
     feature/{feature_set}/v{version}/year={YYYY}/feature.parquet
 '''
 
@@ -125,17 +126,18 @@ def bronze_path(provider, dataset, download_date, filters, suffix=".csv"):
 
 # %%
 # Gold file path
-def gold_path(table, year=None):
+def gold_path(table, partition=None):
     """
     Public gold file of one table: gold/{table}/year={year}/{table}.parquet for
-    a table partitioned by year, gold/{table}/{table}.parquet otherwise.
+    a table partitioned by year, gold/{table}/date={YYYY-MM-DD}/{table}.parquet
+    for one partitioned by day, gold/{table}/{table}.parquet otherwise.
 
     Parameters
     ----------
     table : str
         Gold table name, e.g. 'daily_bar'.
-    year : int
-        Year partition. None for an unpartitioned table.
+    partition : int, datetime.date or None
+        Year (int) or day (date) partition. None for an unpartitioned table.
 
     Returns
     -------
@@ -146,12 +148,19 @@ def gold_path(table, year=None):
     --------
     >>> gold_path("daily_bar", 2026).relative_to(DATA_DIR).as_posix()
     'gold/daily_bar/year=2026/daily_bar.parquet'
+    >>> gold_path("intraday_bar", date(2026, 12, 24)).relative_to(DATA_DIR).as_posix()
+    'gold/intraday_bar/date=2026-12-24/intraday_bar.parquet'
     >>> gold_path("instrument").relative_to(DATA_DIR).as_posix()
     'gold/instrument/instrument.parquet'
     """
 
-    # Year partitions get their own folder
-    folder = GOLD_DIR / table if year is None else GOLD_DIR / table / f"year={year}"
+    # Year and day partitions get their own folder
+    if partition is None:
+        folder = GOLD_DIR / table
+    elif isinstance(partition, date):
+        folder = GOLD_DIR / table / f"date={partition:%Y-%m-%d}"
+    else:
+        folder = GOLD_DIR / table / f"year={partition}"
     path = folder / f"{table}.parquet"
 
     return path

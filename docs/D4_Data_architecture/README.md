@@ -76,6 +76,7 @@ C4 图（`docs/C4_System_architecture/`）讲**程序**怎么分；这里的图�
 | REF-1 Instrument | Parquet | 不分区 | 主键 | 只补新出现、有变化的证券；`--rebuild` 全量重写 |
 | REF-2 InstrumentIdentifier | Parquet | 不分区 | id_type, id_value, valid_from | 只补有变化的行；`--rebuild` 全量重写；IBKR 改了合约的日期时，这个合约的旧行删掉 |
 | MKT-1 DailyBar | Parquet | 年（timestamp） | instrument_id, timestamp, known_from | 只重写有变化的年份 |
+| MKT-3 IntradayBar | Parquet | UTC 日（timestamp） | instrument_id, bar_minutes, timestamp, known_from | 只重写有变化的日期 |
 | CAT-7 CleanRecord | JSON | 同旁边的 gold 文件 | — | 和 gold 文件一起写 |
 | MKT-2 FeatureValue + CAT-8 FeatureRecord | Parquet + JSON | 特征集 / 定义版本 / 年（timestamp） | instrument_id, timestamp | gold 有变化的年份重算；改定义写新版本 v{n} |
 | STR-1 Strategy、STR-2 UniverseMembership | YAML | 策略 | — | 人工改，git 为准，S3 留副本；universe 每个成员加 valid_from / valid_to |

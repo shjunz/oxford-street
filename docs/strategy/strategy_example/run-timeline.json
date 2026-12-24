@@ -1,0 +1,380 @@
+{
+  "strategy": "strategy_example",
+  "env": "prod",
+  "read_at": "2026-12-24T18:29:33+00:00",
+  "sample": {
+    "days": 10,
+    "first": "2026-12-23",
+    "last": "2026-12-24",
+    "runs": 13,
+    "manual": 6
+  },
+  "schedules": [
+    {
+      "name": "oxs-data-update-ibkr",
+      "state": "ENABLED",
+      "kind": "data_update",
+      "times": [
+        "16:45"
+      ],
+      "days": "MON-FRI",
+      "timezone": "America/Chicago",
+      "task": "oxs-data-update:7",
+      "provider": "ibkr"
+    },
+    {
+      "name": "oxs-gateway-start-0815",
+      "state": "ENABLED",
+      "kind": "gateway_start",
+      "times": [
+        "08:15"
+      ],
+      "days": "MON-FRI",
+      "timezone": "America/Chicago"
+    },
+    {
+      "name": "oxs-gateway-stop-1735",
+      "state": "ENABLED",
+      "kind": "gateway_stop",
+      "times": [
+        "17:35"
+      ],
+      "days": "MON-FRI",
+      "timezone": "America/Chicago"
+    },
+    {
+      "name": "oxs-performance-strategy_example",
+      "state": "ENABLED",
+      "kind": "performance",
+      "times": [
+        "16:15"
+      ],
+      "days": "MON-FRI",
+      "timezone": "America/Chicago",
+      "task": "oxs-live:7",
+      "strategy": "strategy_example"
+    },
+    {
+      "name": "oxs-rebalance-strategy_example-0830",
+      "state": "ENABLED",
+      "kind": "rebalance",
+      "times": [
+        "08:30"
+      ],
+      "days": "MON-FRI",
+      "timezone": "America/Chicago",
+      "task": "oxs-live:7",
+      "strategy": "strategy_example"
+    },
+    {
+      "name": "oxs-rebalance-strategy_example-0900",
+      "state": "ENABLED",
+      "kind": "rebalance",
+      "times": [
+        "09:00"
+      ],
+      "days": "MON-FRI",
+      "timezone": "America/Chicago",
+      "task": "oxs-live:7",
+      "strategy": "strategy_example"
+    },
+    {
+      "name": "oxs-rebalance-strategy_example-0930",
+      "state": "ENABLED",
+      "kind": "rebalance",
+      "times": [
+        "09:30"
+      ],
+      "days": "MON-FRI",
+      "timezone": "America/Chicago",
+      "task": "oxs-live:7",
+      "strategy": "strategy_example"
+    },
+    {
+      "name": "oxs-rebalance-strategy_example-1000",
+      "state": "ENABLED",
+      "kind": "rebalance",
+      "times": [
+        "10:00"
+      ],
+      "days": "MON-FRI",
+      "timezone": "America/Chicago",
+      "task": "oxs-live:7",
+      "strategy": "strategy_example"
+    },
+    {
+      "name": "oxs-rebalance-strategy_example-1030",
+      "state": "ENABLED",
+      "kind": "rebalance",
+      "times": [
+        "10:30"
+      ],
+      "days": "MON-FRI",
+      "timezone": "America/Chicago",
+      "task": "oxs-live:7",
+      "strategy": "strategy_example"
+    },
+    {
+      "name": "oxs-rebalance-strategy_example-1100",
+      "state": "ENABLED",
+      "kind": "rebalance",
+      "times": [
+        "11:00"
+      ],
+      "days": "MON-FRI",
+      "timezone": "America/Chicago",
+      "task": "oxs-live:7",
+      "strategy": "strategy_example"
+    },
+    {
+      "name": "oxs-rebalance-strategy_example-1130",
+      "state": "ENABLED",
+      "kind": "rebalance",
+      "times": [
+        "11:30"
+      ],
+      "days": "MON-FRI",
+      "timezone": "America/Chicago",
+      "task": "oxs-live:7",
+      "strategy": "strategy_example"
+    },
+    {
+      "name": "oxs-rebalance-strategy_example-1200",
+      "state": "ENABLED",
+      "kind": "rebalance",
+      "times": [
+        "12:00"
+      ],
+      "days": "MON-FRI",
+      "timezone": "America/Chicago",
+      "task": "oxs-live:7",
+      "strategy": "strategy_example"
+    },
+    {
+      "name": "oxs-rebalance-strategy_example-1230",
+      "state": "ENABLED",
+      "kind": "rebalance",
+      "times": [
+        "12:30"
+      ],
+      "days": "MON-FRI",
+      "timezone": "America/Chicago",
+      "task": "oxs-live:7",
+      "strategy": "strategy_example"
+    },
+    {
+      "name": "oxs-rebalance-strategy_example-1300",
+      "state": "ENABLED",
+      "kind": "rebalance",
+      "times": [
+        "13:00"
+      ],
+      "days": "MON-FRI",
+      "timezone": "America/Chicago",
+      "task": "oxs-live:7",
+      "strategy": "strategy_example"
+    },
+    {
+      "name": "oxs-rebalance-strategy_example-1330",
+      "state": "ENABLED",
+      "kind": "rebalance",
+      "times": [
+        "13:30"
+      ],
+      "days": "MON-FRI",
+      "timezone": "America/Chicago",
+      "task": "oxs-live:7",
+      "strategy": "strategy_example"
+    },
+    {
+      "name": "oxs-rebalance-strategy_example-1400",
+      "state": "ENABLED",
+      "kind": "rebalance",
+      "times": [
+        "14:00"
+      ],
+      "days": "MON-FRI",
+      "timezone": "America/Chicago",
+      "task": "oxs-live:7",
+      "strategy": "strategy_example"
+    },
+    {
+      "name": "oxs-rebalance-strategy_example-1430",
+      "state": "ENABLED",
+      "kind": "rebalance",
+      "times": [
+        "14:30"
+      ],
+      "days": "MON-FRI",
+      "timezone": "America/Chicago",
+      "task": "oxs-live:7",
+      "strategy": "strategy_example"
+    },
+    {
+      "name": "oxs-rebalance-strategy_example-1500",
+      "state": "ENABLED",
+      "kind": "rebalance",
+      "times": [
+        "15:00"
+      ],
+      "days": "MON-FRI",
+      "timezone": "America/Chicago",
+      "task": "oxs-live:7",
+      "strategy": "strategy_example"
+    }
+  ],
+  "tasks": {
+    "oxs-data-update:7": {
+      "cpu": 1024,
+      "memory": 4096,
+      "arch": "ARM64"
+    },
+    "oxs-live:7": {
+      "cpu": 512,
+      "memory": 2048,
+      "arch": "ARM64"
+    }
+  },
+  "runs": {
+    "rebalance": {
+      "count": 10,
+      "stepped": 0,
+      "failed": 0,
+      "rows": [
+        {
+          "label": "㉘.1–㉘.2 EventBridge 启动 task 到程序开始",
+          "depth": 0,
+          "wait": true,
+          "offset": 0.0,
+          "median": 49.5,
+          "longest": 79.0,
+          "runs": 10
+        },
+        {
+          "label": "程序运行（这个版本还没记录分步耗时）",
+          "depth": 0,
+          "wait": false,
+          "offset": 49.5,
+          "median": 5.5,
+          "longest": 16.0,
+          "runs": 10
+        },
+        {
+          "label": "触发到结束",
+          "depth": 0,
+          "wait": false,
+          "total": true,
+          "offset": 0.0,
+          "median": 57.5,
+          "longest": 84.0,
+          "runs": 10
+        }
+      ]
+    },
+    "rebalance_idle": {
+      "count": 1,
+      "stepped": 0,
+      "failed": 0,
+      "rows": [
+        {
+          "label": "㉘.1–㉘.2 EventBridge 启动 task 到程序开始",
+          "depth": 0,
+          "wait": true,
+          "offset": 0.0,
+          "median": 35.0,
+          "longest": 35.0,
+          "runs": 1
+        },
+        {
+          "label": "程序运行（这个版本还没记录分步耗时）",
+          "depth": 0,
+          "wait": false,
+          "offset": 35.0,
+          "median": 2.0,
+          "longest": 2.0,
+          "runs": 1
+        },
+        {
+          "label": "触发到结束",
+          "depth": 0,
+          "wait": false,
+          "total": true,
+          "offset": 0.0,
+          "median": 37.0,
+          "longest": 37.0,
+          "runs": 1
+        }
+      ]
+    },
+    "performance": {
+      "count": 1,
+      "stepped": 0,
+      "failed": 1,
+      "rows": [
+        {
+          "label": "㉘.1–㉘.2 EventBridge 启动 task 到程序开始",
+          "depth": 0,
+          "wait": true,
+          "offset": 0.0,
+          "median": 59.0,
+          "longest": 59.0,
+          "runs": 1
+        },
+        {
+          "label": "程序运行（这个版本还没记录分步耗时）",
+          "depth": 0,
+          "wait": false,
+          "offset": 59.0,
+          "median": 11.0,
+          "longest": 11.0,
+          "runs": 1
+        },
+        {
+          "label": "触发到结束",
+          "depth": 0,
+          "wait": false,
+          "total": true,
+          "offset": 0.0,
+          "median": 70.0,
+          "longest": 70.0,
+          "runs": 1
+        }
+      ]
+    },
+    "data_update": {
+      "count": 1,
+      "stepped": 0,
+      "failed": 0,
+      "rows": [
+        {
+          "label": "㉘.1–㉘.2 EventBridge 启动 task 到程序开始",
+          "depth": 0,
+          "wait": true,
+          "offset": 0.0,
+          "median": 49.0,
+          "longest": 49.0,
+          "runs": 1
+        },
+        {
+          "label": "程序运行（这个版本还没记录分步耗时）",
+          "depth": 0,
+          "wait": false,
+          "offset": 49.0,
+          "median": 82.0,
+          "longest": 82.0,
+          "runs": 1
+        },
+        {
+          "label": "触发到结束",
+          "depth": 0,
+          "wait": false,
+          "total": true,
+          "offset": 0.0,
+          "median": 131.0,
+          "longest": 131.0,
+          "runs": 1
+        }
+      ]
+    }
+  }
+}

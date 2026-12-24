@@ -68,7 +68,7 @@ package "$job("rebalance")　实盘调仓（按调仓频率定时触发）" as A
   rectangle "⑩　增量下载缺的原始数据" as As6 <<step>>
   rectangle "Oxford Street Data Provider 读：缺的原始数据" as Ao6 <<ext>> <<object>>
   rectangle "⑪.1　原样保存\n⑪.2-⑪.4　清洗，合并进公有 gold" as As7 <<step>>
-  rectangle "(1) $aws("S3") 写：<b>CAT-5、CAT-6</b> providers/{provider}/bronze/ + 下载记录\n(2) $aws("S3") 写：gold/_meta/lock\n(3) $aws("S3") 写：<b>REF-1、REF-2、MKT-1、CAT-7</b> gold/\n(4) $aws("S3") 删：gold/_meta/lock" as Ao7 <<pipe>> <<object>>
+  rectangle "(1) $aws("S3") 写：<b>CAT-5、CAT-6</b> providers/{provider}/bronze/ + 下载记录\n(2) $aws("S3") 写：gold/_meta/lock\n(3) $aws("S3") 写：<b>REF-1、REF-2、MKT-1、MKT-3、CAT-7</b> gold/\n(4) $aws("S3") 删：gold/_meta/lock" as Ao7 <<pipe>> <<object>>
   rectangle "⑫.1　选出当时的品种池\n⑫.2　按时点取数，不落盘\n只取 known_from ≤ data_as_of 的版本" as As8 <<step>>
   rectangle "$aws("S3") 读：<b>MKT-1</b> gold/{表}/year=YYYY/、<b>MKT-2</b> feature/" as Ao8 <<pipe>> <<object>>
   rectangle "⑬　算每日权重" as As9 <<step>>

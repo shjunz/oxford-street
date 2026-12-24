@@ -58,6 +58,17 @@ package "MKT 市场数据（事实）" $C_MKT {
     volume : float（TRADES）
     * provider : string（→ D2.2 Provider）
   }
+  entity "MKT-3 IntradayBar 日内 K 线" as IntradayBar {
+    * instrument_id : string <<PK,FK>>（连续期货）
+    * bar_minutes : int <<PK>>（K 线长度，分钟）
+    * timestamp : datetime <<PK>>（事件时间：K 线结束时刻 UTC）
+    * known_from : datetime <<PK>>
+    --
+    known_to : datetime
+    open / high / low / close : float（TRADES）
+    volume : float（TRADES）
+    * provider : string（→ D2.2 Provider）
+  }
   entity "MKT-2 FeatureValue 共享特征" as FeatureValue {
     * feature_set : string <<PK>>
     * version : int <<PK>>（定义版本）
@@ -232,6 +243,7 @@ SimPnl " <b>19</b> " ||--o| PerformanceAttribution
 Instrument " <b>20</b> " ||--o{ FeatureValue
 Strategy " <b>21</b> " ||--o{ ClosePrice
 Instrument " <b>22</b> " ||--o{ ClosePrice
+Instrument " <b>23</b> " ||--o{ IntradayBar
 
 InstrumentIdentifier -[hidden]-> DailyBar
 DailyBar -[hidden]-> Strategy
@@ -255,13 +267,14 @@ legend top left
   | 6 | Run → TargetWeight | 目标权重 | 13 | SimPnl → SimPosition | 同一天的仿真持仓 | 20 | Instrument → FeatureValue | 共享特征 |
   | 7 | Instrument → TargetWeight | 权重对应的证券 | 14 | Instrument → SimPosition | 持仓的证券 | 21 | Strategy → ClosePrice | 交易过的合约每个交易日一行 |
   |  |  |  |  |  |  | 22 | Instrument → ClosePrice | 收盘价对应的证券 |
+  |  |  |  |  |  |  | 23 | Instrument → IntradayBar | 日内 K 线 |
 
   <b>两个时间</b>　事件时间 = 值描述的时刻；known_from / known_to = 系统知道这个值的区间（UTC）
   供应商改历史时不覆盖：给旧版本写 known_to，再加一个新版本
   按时点 t 取数：known_from ≤ t 且（known_to 为空 或 t < known_to）
   <b>instrument_id</b> = IBKR conId，所有事实都用它，不用合约代码（期货合约代码约十年重复一次）
   <b>读完应知道</b>：每个实体的主键；Instrument 是所有事实的外键；
-  DailyBar 和 EquitySnapshot 带 known_from，回测可以按时点取数，不会用到事后修订的值；
+  DailyBar、IntradayBar 和 EquitySnapshot 带 known_from，回测可以按时点取数，不会用到事后修订的值；
   FeatureValue 由 DailyBar 的最新版本算出，重算时覆盖，不带 known_from；
   SimPnl、SimPosition 写下后不改，所以能看到当天的代码和数据算出来是多少；
   它们和实盘的 StrategyPnl、PositionSnapshot 同一套字段，可以直接相减

@@ -68,7 +68,9 @@ def round_env(tmp_path, data_dir, monkeypatch):
         shutil.copy(source / name, folder / name)
     # No shared features: these rounds run without the nightly data_update that computes them; the rebalance rule is fixed
     content = yaml.safe_load((folder / "config.yaml").read_text())
-    (folder / "config.yaml").write_text(yaml.safe_dump({**content, "features": None, "rebalance": REBALANCE}))
+    data = {k: v for k, v in content["data"].items() if k != "bar_minutes"}  # daily bars: 14:45 is off a 30-minute bar
+    (folder / "config.yaml").write_text(yaml.safe_dump({**content, "features": None, "rebalance": REBALANCE,
+                                                        "data": data}))
     for module in (loader, backtest_loader):
         monkeypatch.setattr(module, "STRATEGY_ROOT", tmp_path / "strategy")
         monkeypatch.setattr(module, "REPO_ROOT", tmp_path)

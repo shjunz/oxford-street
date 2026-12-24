@@ -74,7 +74,7 @@ package "1　数据平台（所有策略共享）" as A $C_PIPE {
   rectangle "<b>silver.{provider}.{dataset}</b>\n→ 不保存" as Ao4 <<pipe>> <<output>>
   rectangle "silver.{provider}.{dataset}" as Ai5 <<none>> <<input>>
   rectangle "⑪.4　按主键合并，值变了加新版本\n<b>任务</b>　$job("data_update_{provider}")\n<b>任务</b>　$job("trading_round_{strategy} · rebalance")" as As5 <<step>>
-  rectangle "<b>gold.daily_bar</b>\n→ <b>MKT-1</b> DailyBar" as Ao5 <<mkt>> <<output>>
+  rectangle "<b>gold.daily_bar</b>\n→ <b>MKT-1</b> DailyBar\n<b>gold.intraday_bar</b>\n→ <b>MKT-3</b> IntradayBar" as Ao5 <<mkt>> <<output>>
   rectangle "<b>MKT-1</b>　gold.daily_bar\nsrc.strategy_config（特征定义）" as Ai6 <<none>> <<input>>
   rectangle "⑪.5　按时点算共享特征\n<b>任务</b>　$job("data_update_{provider}")" as As6 <<step>>
   rectangle "<b>feature.{feature_set}</b>\n→ <b>MKT-2</b> FeatureValue" as Ao6 <<mkt>> <<output>>

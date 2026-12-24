@@ -23,7 +23,7 @@
    | 顺序 | 参数 | 填什么 |
    | --- | --- | --- |
    | 1 | universe | 期货品种的连续合约，写成 `CONTFUT:{代码}:{交易所}`，例如 `CONTFUT:MES:CME` |
-   | 2 | rebalance | `days`：D 每个交易日 / W 每周第一个交易日 / M 每月第一个交易日；`times`：当天几点调仓（可多个，日内调仓），或 `every_minutes` + `start` / `end`；`timezone`、`window_minutes` |
+   | 2 | rebalance | `days`：D 每个交易日 / W 每周第一个交易日 / M 每月第一个交易日；`times`：当天几点调仓（可多个，日内调仓），或 `every_minutes` + `start` / `end`，两个时间点最短相隔 5 分钟；`timezone`、`window_minutes` |
    | 3 | lookback_sessions | 因子需要数据最长窗口 + 余量 |
    | 4 | backtest_start | 手动回测（第 6 步）的起始日 |
    | 5 | split | 样本划分：is_end 是 IS 最后一天，embargo_sessions 是 Embargo 的交易日数（不短于一个调仓周期：D 1 / W 5 / M 21），之后是 OOS |

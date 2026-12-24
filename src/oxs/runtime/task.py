@@ -7,7 +7,8 @@ task.py - Run one command as a task on S3 files: steps ㉘ (start) and ㉙ (end)
 #     ㉘  take strategy/{name}/_meta/lock, download strategy/{name}/records/
 #        (code and config.yaml come from git, never from S3)
 #     ㉙  upload the changed files of strategy/{name}/, write
-#        _meta/audit/{run_id}.json, remove the lock; also after an error
+#        _meta/audit/{run_id}.json with the time of each step
+#        (oxs.runtime.timing), remove the lock; also after an error
 #
 # A data update has no task lock (the public gold has its own). Commands that
 # must always work (status, halt, flatten) use run_read_only: no lock, no
@@ -28,6 +29,7 @@ from pathlib import Path
 
 from oxs.etl import paths
 from oxs.runtime import storage
+from oxs.runtime.timing import start_timing, timed, timing_steps
 
 # %%
 # Constants
@@ -265,20 +267,25 @@ def _finish(store, code, command, strategy, provider):
 
     # Upload every changed file, also after one of them failed
     errors, files = [], {}
-    try:
-        files = _task_files(store, strategy, provider)
-    except storage.StorageError as exc:
-        errors.append(str(exc))
-    for key, path in sorted(files.items()):
+    with timed("㉙ save files"):
         try:
-            body = path.read_bytes()
-            if store.etags.get(key) != storage.content_etag(body):
-                store.put(key, body, "oxs.runtime.task")
-        except (OSError, storage.StorageError) as exc:
+            files = _task_files(store, strategy, provider)
+        except storage.StorageError as exc:
             errors.append(str(exc))
+        for key, path in sorted(files.items()):
+            try:
+                body = path.read_bytes()
+                if store.etags.get(key) != storage.content_etag(body):
+                    store.put(key, body, "oxs.runtime.task")
+            except (OSError, storage.StorageError) as exc:
+                errors.append(str(exc))
     if errors:
         print("NOT SAVED: " + "; ".join(errors), file=sys.stderr)
         code = ERROR_CODE
+
+    # Time of each step, also in the log
+    steps = timing_steps()
+    print("step timings: " + ", ".join(f"{s['step']} {s['seconds']:.1f}s" for s in steps if s["depth"] == 0))
 
     # Audit log of every object uploaded since the task started
     owner = {"strategy": strategy} if strategy is not None else {"provider": provider}
@@ -286,7 +293,7 @@ def _finish(store, code, command, strategy, provider):
              "started_at": store.started_at.isoformat(timespec="seconds"),
              "finished_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
              "exit_code": code, "git_sha": store.git_sha, "run_record": store.run_record,
-             "objects": [store.objects[k] for k in sorted(store.objects)], "deleted": []}
+             "steps": steps, "objects": [store.objects[k] for k in sorted(store.objects)], "deleted": []}
     root = f"strategy/{strategy}" if strategy is not None else f"providers/{provider}"
     try:
         store.put(f"{root}/_meta/audit/{store.run_id}.json", json.dumps(audit, indent=2).encode(), "oxs.runtime.task")
@@ -340,8 +347,9 @@ def run_task(run, command, strategy=None, provider=None):
         return run() or 0
 
     with _stop_signals(TASK_TIMEOUT.total_seconds() if strategy is not None else 0) as ignore_signals:
-        # ㉘ One task per strategy
+        # ㉘ One task per strategy; the step clock starts with the audit log's started_at
         store.start_run(strategy)
+        start_timing()
         lock = None
         if strategy is not None:
             lock_path = _strategy_folder(strategy) / "_meta" / "lock"
@@ -356,7 +364,8 @@ def run_task(run, command, strategy=None, provider=None):
         started = False
         try:
             if strategy is not None:
-                _download_records(store, _strategy_folder(strategy))
+                with timed("㉘.5 download records"):
+                    _download_records(store, _strategy_folder(strategy))
             started = True
             code = run() or 0
         except SystemExit as exc:

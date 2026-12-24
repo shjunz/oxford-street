@@ -10,7 +10,7 @@ unit, integration and functional tests.
 # %%
 # Imports
 from dataclasses import replace
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time, timedelta, timezone
 from types import SimpleNamespace
 from zoneinfo import ZoneInfo
 
@@ -102,6 +102,9 @@ class FakeIB:
     scale : dict of tuple to float
         (symbol, exchange) -> factor on every price of that product, to
         simulate IBKR revising its data.
+    now : datetime
+        Current time for intraday bars (UTC): the last bar returned is the
+        one still forming at `now`. 21:00 UTC on `today`.
     """
 
     def __init__(self, products=None, today=TODAY):
@@ -109,6 +112,7 @@ class FakeIB:
         self.today = today
         self.requests = []
         self.scale = {}
+        self.now = datetime.combine(today, time(21, 0), tzinfo=timezone.utc)
         sessions = pd.DatetimeIndex(xcals.get_calendar("CMES").sessions_in_range(FIRST_BAR, today))
         self.closes = {p: _closes(p[0], spec["level"], sessions) for p, spec in self.products.items()}
 
@@ -145,15 +149,38 @@ class FakeIB:
 
         return [c for c in contracts if (c.symbol, c.exchange) in self.products]
 
+    def _intraday(self, contract, durationStr, barSizeSetting):
+        """
+        Intraday bars of a continuous future: one every bar length from
+        midnight UTC `durationStr` days before `now` up to the bar still
+        forming at `now`, dates as UTC datetimes (formatDate=2), prices near
+        the product's last close that depend only on the bar's start time.
+        """
+
+        number, unit = barSizeSetting.split()
+        minutes = int(number) * (60 if unit.startswith("hour") else 1)
+        days = int(durationStr.split()[0])
+        first = datetime.combine(self.now.date() - timedelta(days=days - 1), time(0), tzinfo=timezone.utc)
+        starts = pd.date_range(first, self.now, freq=f"{minutes}min", inclusive="left")
+        product = (contract.symbol, contract.exchange)
+        self.requests.append(("TRADES", f"CONTFUT:{contract.symbol}", f"{barSizeSetting}/{durationStr}"))
+        level = float(self.closes[product].iloc[-1]) * self.scale.get(product, 1.0)
+        moves = [(s.hour * 60 + s.minute) / 60 for s in starts]
+        return [SimpleNamespace(date=s.to_pydatetime(), open=level + m, high=level + m + 1, low=level + m - 1,
+                                close=level + m + 0.5, volume=10.0)
+                for m, s in zip(moves, starts)]
+
     def reqHistoricalData(self, contract, endDateTime, durationStr, barSizeSetting, whatToShow, useRTH,
                           formatDate=1, timeout=0):
         """
         Daily bars up to endDateTime (today if empty): the product's closes
         for a continuous future; for a dated contract the same closes 0.1%
         higher, only up to its last trade date, and 1% lower for
-        ADJUSTED_LAST.
+        ADJUSTED_LAST. An intraday bar size gives _intraday.
         """
 
+        if barSizeSetting != "1 day":
+            return self._intraday(contract, durationStr, barSizeSetting)
         end = self.today if not endDateTime else datetime.strptime(endDateTime[:8], "%Y%m%d").date()
         if contract.secType == "CONTFUT":
             product = (contract.symbol, contract.exchange)

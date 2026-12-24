@@ -78,6 +78,8 @@ def test_gold_path_follows_gold_dir(data_dir):
     assert paths.GOLD_DIR == data_dir / "gold"
     assert gold_path("daily_bar", 2024) == data_dir / "gold" / "daily_bar" / "year=2024" / "daily_bar.parquet"
     assert gold_path("instrument") == data_dir / "gold" / "instrument" / "instrument.parquet"
+    assert gold_path("intraday_bar", date(2026, 12, 24)) == (data_dir / "gold" / "intraday_bar" / "date=2026-12-24"
+                                                             / "intraday_bar.parquet")
 
 # %%
 # Package

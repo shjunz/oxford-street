@@ -11,6 +11,7 @@ universe: []
 #   times：交易所时区的时间列表，一个时间一次调仓；写多个就是日内调仓，例如 ["09:00", "12:00", "14:45"]
 #     CME 期货 17:00 开盘到次日 16:00 收盘，18:00 这样的晚上时间算下一个交易日的调仓
 #   every_minutes / start / end：和 times 二选一，从 start 到 end 每隔 N 分钟调仓一次，例如 30 / "08:30" / "15:00"
+#   两个调仓时间点最短相隔 5 分钟（every_minutes 至少 5，times 里相邻的时间点也至少隔 5 分钟）：每个时间点启动一个新的 ECS task，触发到结束约 1 分钟
 #   timezone：times 的时区；不写即品种池交易所日历的时区（CME 为 America/Chicago）
 #   window_minutes：定时运行在时间点之后多少分钟内启动才算这一次调仓（不写即 10），晚了就不下单
 # 每次调仓先读到运行时刻为止的数据（包括当天到目前为止的日线），再算权重、下单
@@ -56,6 +57,7 @@ params:
 data:
   download: true              # 是否先补下载；取值范围：true / false（不填即 true），false = 不连 IBKR，只读 gold 里已有的数据；读取文件：data.py
   today_bar:                  # 调仓时是否用当天没走完的日线；取值范围：true / false（不填即 true），false = 只用已收盘的日线，和回测、每日仿真选出同样的品种；日内调仓要用当天行情时填 true；读取文件：data.py
+  bar_minutes:                # 日内 K 线长度（分钟）；取值范围：5、10、15、20、30、60、120、240（不填即只用日线），填了就每次调仓、每晚 data_update 下载 universe 的日内 K 线到 gold.intraday_bar，调仓时间点要落在 K 线边界上；读取文件：loader.py（校验）、data.py、oxs.etl.provider.ibkr.pipeline
 
 # 回撤降仓：实盘回撤达到 threshold 时，下一次调仓的全部目标权重乘以 scale，回撤小于 resume 才恢复；不填就是不启用
 # 回撤按实盘盈亏算（records/strategy-pnl.csv，由 performance 每天收盘后写），只在调仓时生效；

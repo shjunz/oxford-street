@@ -34,6 +34,17 @@ MKT,MKT-2,FeatureValue,2,version,PK,,int ≥ 1,是,特征定义版本，改定�
 MKT,MKT-2,FeatureValue,3,instrument_id,"PK,FK",Instrument,string,是,和 DailyBar 相同,CONTFUT:ES:CME
 MKT,MKT-2,FeatureValue,4,timestamp,PK,,timestamp UTC,是,和 DailyBar 相同,
 MKT,MKT-2,FeatureValue,5,{特征名},,,float,否,每个特征一列，列名和定义来自 config.yaml 的 features.values；历史长度不够时为空,0.0312
+MKT,MKT-3,IntradayBar,1,instrument_id,"PK,FK",Instrument,string,是,连续期货的 instrument_id,CONTFUT:MES:CME
+MKT,MKT-3,IntradayBar,2,bar_minutes,PK,,int,是,K 线长度（分钟），来自 config.yaml 的 data.bar_minutes,30
+MKT,MKT-3,IntradayBar,3,timestamp,PK,,timestamp UTC,是,K 线结束时刻 = IBKR 给的开始时刻 + bar_minutes；按这个时刻的 UTC 日期分区,
+MKT,MKT-3,IntradayBar,4,known_from,PK,,datetime,是,第一次下载到这一行的 downloaded_at；IBKR 改了这根 K 线后，新版本取改动后那次下载的 downloaded_at,
+MKT,MKT-3,IntradayBar,5,known_to,,,datetime,否,空 = 当前版本,
+MKT,MKT-3,IntradayBar,6,provider,,,string,是,ibkr,
+MKT,MKT-3,IntradayBar,7,open,,,float,否,成交价，TRADES 的开盘、最高、最低、收盘价,
+MKT,MKT-3,IntradayBar,8,high,,,float,否,成交价，TRADES 的开盘、最高、最低、收盘价,
+MKT,MKT-3,IntradayBar,9,low,,,float,否,成交价，TRADES 的开盘、最高、最低、收盘价,
+MKT,MKT-3,IntradayBar,10,close,,,float,否,成交价，TRADES 的开盘、最高、最低、收盘价,
+MKT,MKT-3,IntradayBar,11,volume,,,float,否,成交量，TRADES 的成交量,
 STR,STR-1,Strategy,1,strategy,PK,,string,是,文件夹名 {name}；其他实体的 strategy 外键都指向这里,strategy_example
 STR,STR-1,Strategy,2,universe,,,list,是,品种池；每个成员带 valid_from / valid_to（UniverseMembership），YAML 写法：未定义,
 STR,STR-1,Strategy,3,rebalance,,,object,是,调仓时间：days（D | W | M，哪些交易日调仓）、times（当天的时间点 HH:MM 列表）或 every_minutes + start / end、timezone（默认交易所日历的时区）、window_minutes（默认 10）；每个时间点是一次调仓,"{days: M, times: [""14:45""]}"
@@ -48,6 +59,7 @@ STR,STR-1,Strategy,11,drawdown,,,object,否,回撤降仓：threshold（回撤达
 STR,STR-1,Strategy,12,costs,,,object,否,成本假设：commission_per_contract（每手单边手续费，USD）、slippage_ticks（每手滑几个最小价格变动）；不填就不算成本,"{commission_per_contract: 0.62, slippage_ticks: 1}"
 STR,STR-1,Strategy,13,attribution,,,object,否,收益归因：parts（拆哪几项，不填就五项都拆）、rolling_sessions（加总最近几个交易日）、threshold（累计差的阈值）,"{parts: [commission, rounding], rolling_sessions: 20, threshold: 0.01}"
 STR,STR-1,Strategy,14,features,,,object,否,共享特征：set（特征集名）、version（定义版本）、values（每个特征的 function、field、window）；不填就不用共享特征,"{set: price_basic, version: 1, values: {ret_21: {function: return, field: close, window: 21}}}"
+STR,STR-1,Strategy,15,data.bar_minutes,,,int,否,调仓前补下载品种池连续期货的日内 K 线，K 线长度（分钟）：5、10、15、20、30、60、120、240；每个调仓时间点都要落在 K 线边界上；不填就不下载日内 K 线,30
 STR,STR-2,UniverseMembership,1,strategy,"PK,FK",Strategy,string,是,,
 STR,STR-2,UniverseMembership,2,instrument_id,"PK,FK",Instrument,string,是,,
 STR,STR-2,UniverseMembership,3,valid_from,PK,,date,是,加入品种池的日期,
@@ -240,6 +252,7 @@ CAT,CAT-9,AuditLog,10,image_digest,,,string,否,,sha256:…
 CAT,CAT-9,AuditLog,11,run_record,FK,Run,string | null,否,这次写出的调仓请求记录 key,
 CAT,CAT-9,AuditLog,12,objects,,,ObjectEntry[],是,新增或改动的对象,
 CAT,CAT-9,AuditLog,13,deleted,,,string[],是,在 S3 上删掉的 key（例如被替换的旧 gold 文件）,
+CAT,CAT-9,AuditLog,14,steps,,,object[],否,每个环节的耗时：step（以 C4 步骤编号开头）、depth、offset（从 started_at 起的秒数）、seconds,"[{""step"": ""⑨–⑬ data and weights"", ""depth"": 0, ""offset"": 1.2, ""seconds"": 3.4}]"
 CAT,CAT-10,ObjectEntry,1,run_id,"PK,FK",AuditLog,string,是,隐含,
 CAT,CAT-10,ObjectEntry,2,key,"PK,FK",DataFile,string,是,S3 key,
 CAT,CAT-10,ObjectEntry,3,sha256,,,string(64 hex),是,文件内容哈希,

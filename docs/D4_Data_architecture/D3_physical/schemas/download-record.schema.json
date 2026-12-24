@@ -14,7 +14,7 @@
     "table": {
       "type": "string",
       "description": "供应商表名（= dataset）",
-      "examples": ["CONTRACT_DETAILS", "TRADES", "ADJUSTED_LAST", "CONTFUT"]
+      "examples": ["CONTRACT_DETAILS", "TRADES", "ADJUSTED_LAST", "CONTFUT", "CONTFUT_INTRADAY"]
     },
     "filters": {
       "type": "object",

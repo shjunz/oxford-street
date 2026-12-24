@@ -1,0 +1,190 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="946" viewBox="0 0 1280 946" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, Helvetica, Arial, sans-serif">
+<rect width="1280" height="946" fill="#ffffff"/>
+<text x="24.0" y="34.0" font-size="18" fill="#191919" text-anchor="start" font-weight="bold">strategy_example · 每天的触发时间和每次运行的耗时</text>
+<text x="24.0" y="56.0" font-size="12" fill="#666666" text-anchor="start" font-weight="normal">环境 prod · 读取于 2026-12-24 18:29 UTC · 样本：最近 10 天由 EventBridge 触发的 13 次运行（2026-12-23 至 2026-12-24），手动运行 6 次不计入</text>
+<text x="24.0" y="74.0" font-size="12" fill="#666666" text-anchor="start" font-weight="normal">实际部署的 ECS task definition · oxs-data-update:7：1 vCPU / 4 GB ARM64 · oxs-live:7：0.5 vCPU / 2 GB ARM64</text>
+<text x="24.0" y="110.0" font-size="14" fill="#191919" text-anchor="start" font-weight="bold">每天几点触发（America/Chicago，周一至周五；不是交易日或不是调仓日时，程序启动后直接结束）</text>
+<line x1="364.0" y1="124" x2="364.0" y2="250" stroke="#e5e5e5"/>
+<text x="364.0" y="264.0" font-size="11" fill="#666666" text-anchor="middle" font-weight="normal">08:00</text>
+<line x1="423.6" y1="124" x2="423.6" y2="250" stroke="#e5e5e5"/>
+<text x="423.6" y="264.0" font-size="11" fill="#666666" text-anchor="middle" font-weight="normal">09:00</text>
+<line x1="483.2" y1="124" x2="483.2" y2="250" stroke="#e5e5e5"/>
+<text x="483.2" y="264.0" font-size="11" fill="#666666" text-anchor="middle" font-weight="normal">10:00</text>
+<line x1="542.8" y1="124" x2="542.8" y2="250" stroke="#e5e5e5"/>
+<text x="542.8" y="264.0" font-size="11" fill="#666666" text-anchor="middle" font-weight="normal">11:00</text>
+<line x1="602.4" y1="124" x2="602.4" y2="250" stroke="#e5e5e5"/>
+<text x="602.4" y="264.0" font-size="11" fill="#666666" text-anchor="middle" font-weight="normal">12:00</text>
+<line x1="662.0" y1="124" x2="662.0" y2="250" stroke="#e5e5e5"/>
+<text x="662.0" y="264.0" font-size="11" fill="#666666" text-anchor="middle" font-weight="normal">13:00</text>
+<line x1="721.6" y1="124" x2="721.6" y2="250" stroke="#e5e5e5"/>
+<text x="721.6" y="264.0" font-size="11" fill="#666666" text-anchor="middle" font-weight="normal">14:00</text>
+<line x1="781.2" y1="124" x2="781.2" y2="250" stroke="#e5e5e5"/>
+<text x="781.2" y="264.0" font-size="11" fill="#666666" text-anchor="middle" font-weight="normal">15:00</text>
+<line x1="840.8" y1="124" x2="840.8" y2="250" stroke="#e5e5e5"/>
+<text x="840.8" y="264.0" font-size="11" fill="#666666" text-anchor="middle" font-weight="normal">16:00</text>
+<line x1="900.4" y1="124" x2="900.4" y2="250" stroke="#e5e5e5"/>
+<text x="900.4" y="264.0" font-size="11" fill="#666666" text-anchor="middle" font-weight="normal">17:00</text>
+<line x1="960.0" y1="124" x2="960.0" y2="250" stroke="#e5e5e5"/>
+<text x="960.0" y="264.0" font-size="11" fill="#666666" text-anchor="middle" font-weight="normal">18:00</text>
+<text x="24.0" y="146.0" font-size="12" fill="#191919" text-anchor="start" font-weight="normal">ib-gateway 运行窗口</text>
+<rect x="378.9" y="133" width="556.3" height="18" rx="4" fill="#eeeeee" stroke="#c8c8c8"><title>ib-gateway 08:15–17:35</title></rect>
+<text x="972.0" y="146.0" font-size="12" fill="#666666" text-anchor="start" font-weight="normal">08:15–17:35</text>
+<text x="24.0" y="176.0" font-size="12" fill="#191919" text-anchor="start" font-weight="normal">rebalance --submit</text>
+<rect x="393.8" y="163" width="2.0" height="18" rx="1" fill="#257de0"><title>rebalance 08:30</title></rect>
+<rect x="423.6" y="163" width="2.0" height="18" rx="1" fill="#257de0"><title>rebalance 09:00</title></rect>
+<rect x="453.4" y="163" width="2.0" height="18" rx="1" fill="#257de0"><title>rebalance 09:30</title></rect>
+<rect x="483.2" y="163" width="2.0" height="18" rx="1" fill="#257de0"><title>rebalance 10:00</title></rect>
+<rect x="513.0" y="163" width="2.0" height="18" rx="1" fill="#257de0"><title>rebalance 10:30</title></rect>
+<rect x="542.8" y="163" width="2.0" height="18" rx="1" fill="#257de0"><title>rebalance 11:00</title></rect>
+<rect x="572.6" y="163" width="2.0" height="18" rx="1" fill="#257de0"><title>rebalance 11:30</title></rect>
+<rect x="602.4" y="163" width="2.0" height="18" rx="1" fill="#257de0"><title>rebalance 12:00</title></rect>
+<rect x="632.2" y="163" width="2.0" height="18" rx="1" fill="#257de0"><title>rebalance 12:30</title></rect>
+<rect x="662.0" y="163" width="2.0" height="18" rx="1" fill="#257de0"><title>rebalance 13:00</title></rect>
+<rect x="691.8" y="163" width="2.0" height="18" rx="1" fill="#257de0"><title>rebalance 13:30</title></rect>
+<rect x="721.6" y="163" width="2.0" height="18" rx="1" fill="#257de0"><title>rebalance 14:00</title></rect>
+<rect x="751.4" y="163" width="2.0" height="18" rx="1" fill="#257de0"><title>rebalance 14:30</title></rect>
+<rect x="781.2" y="163" width="2.0" height="18" rx="1" fill="#257de0"><title>rebalance 15:00</title></rect>
+<text x="972.0" y="176.0" font-size="12" fill="#666666" text-anchor="start" font-weight="normal">14 次/天 · 08:30–15:00，最短相隔 30 分钟</text>
+<text x="24.0" y="206.0" font-size="12" fill="#191919" text-anchor="start" font-weight="normal">performance</text>
+<rect x="855.7" y="193" width="2.0" height="18" rx="1" fill="#257de0"><title>performance 16:15</title></rect>
+<text x="972.0" y="206.0" font-size="12" fill="#666666" text-anchor="start" font-weight="normal">1 次/天 · 16:15</text>
+<text x="24.0" y="236.0" font-size="12" fill="#191919" text-anchor="start" font-weight="normal">data_update（所有策略共用）</text>
+<rect x="885.5" y="223" width="2.2" height="18" rx="1" fill="#257de0"><title>data_update 16:45</title></rect>
+<text x="972.0" y="236.0" font-size="12" fill="#666666" text-anchor="start" font-weight="normal">1 次/天 · 16:45</text>
+<text x="24.0" y="284.0" font-size="11" fill="#666666" text-anchor="start" font-weight="normal">蓝色块的宽度 = 触发到结束的中位耗时，太窄时画成 2 px。</text>
+<text x="24.0" y="324.0" font-size="14" fill="#191919" text-anchor="start" font-weight="bold">rebalance --submit 调仓：每个环节从 EventBridge 触发起算的时间（10 次运行，0 次有分步耗时）</text>
+<line x1="364.0" y1="348" x2="364.0" y2="418" stroke="#e5e5e5"/>
+<text x="364.0" y="432.0" font-size="11" fill="#666666" text-anchor="middle" font-weight="normal">0</text>
+<line x1="483.2" y1="348" x2="483.2" y2="418" stroke="#e5e5e5"/>
+<text x="483.2" y="432.0" font-size="11" fill="#666666" text-anchor="middle" font-weight="normal">20 s</text>
+<line x1="602.4" y1="348" x2="602.4" y2="418" stroke="#e5e5e5"/>
+<text x="602.4" y="432.0" font-size="11" fill="#666666" text-anchor="middle" font-weight="normal">40 s</text>
+<line x1="721.6" y1="348" x2="721.6" y2="418" stroke="#e5e5e5"/>
+<text x="721.6" y="432.0" font-size="11" fill="#666666" text-anchor="middle" font-weight="normal">60 s</text>
+<line x1="840.8" y1="348" x2="840.8" y2="418" stroke="#e5e5e5"/>
+<text x="840.8" y="432.0" font-size="11" fill="#666666" text-anchor="middle" font-weight="normal">80 s</text>
+<line x1="960.0" y1="348" x2="960.0" y2="418" stroke="#e5e5e5"/>
+<text x="960.0" y="432.0" font-size="11" fill="#666666" text-anchor="middle" font-weight="normal">100 s</text>
+<text x="972.0" y="344.0" font-size="11" fill="#666666" text-anchor="start" font-weight="normal">中位</text>
+<text x="1052.0" y="344.0" font-size="11" fill="#666666" text-anchor="start" font-weight="normal">最长</text>
+<text x="1132.0" y="344.0" font-size="11" fill="#666666" text-anchor="start" font-weight="normal">次数</text>
+<text x="24.0" y="367.0" font-size="12" fill="#191919" text-anchor="start" font-weight="normal">㉘.1–㉘.2 EventBridge 启动 task 到程序开始</text>
+<rect x="364.0" y="357.0" width="470.8" height="12" rx="3" fill="#dcdcdc"><title>㉘.1–㉘.2 EventBridge 启动 task 到程序开始：中位 50 s，最长 79 s，10 次</title></rect>
+<rect x="364.0" y="357.0" width="295.0" height="12" rx="3" fill="#8c8c8c"><title>㉘.1–㉘.2 EventBridge 启动 task 到程序开始：中位 50 s，最长 79 s，10 次</title></rect>
+<text x="972.0" y="367.0" font-size="12" fill="#191919" text-anchor="start" font-weight="normal">50 s</text>
+<text x="1052.0" y="367.0" font-size="12" fill="#666666" text-anchor="start" font-weight="normal">79 s</text>
+<text x="1132.0" y="367.0" font-size="12" fill="#666666" text-anchor="start" font-weight="normal">10</text>
+<text x="24.0" y="389.0" font-size="12" fill="#191919" text-anchor="start" font-weight="normal">程序运行（这个版本还没记录分步耗时）</text>
+<rect x="659.0" y="379.0" width="95.4" height="12" rx="3" fill="#b6d5f8"><title>程序运行（这个版本还没记录分步耗时）：中位 5.5 s，最长 16 s，10 次</title></rect>
+<rect x="659.0" y="379.0" width="32.8" height="12" rx="3" fill="#257de0"><title>程序运行（这个版本还没记录分步耗时）：中位 5.5 s，最长 16 s，10 次</title></rect>
+<text x="972.0" y="389.0" font-size="12" fill="#191919" text-anchor="start" font-weight="normal">5.5 s</text>
+<text x="1052.0" y="389.0" font-size="12" fill="#666666" text-anchor="start" font-weight="normal">16 s</text>
+<text x="1132.0" y="389.0" font-size="12" fill="#666666" text-anchor="start" font-weight="normal">10</text>
+<text x="24.0" y="411.0" font-size="12" fill="#191919" text-anchor="start" font-weight="bold">触发到结束</text>
+<rect x="364.0" y="401.0" width="500.6" height="12" rx="3" fill="#b6d5f8"><title>触发到结束：中位 58 s，最长 84 s，10 次</title></rect>
+<rect x="364.0" y="401.0" width="342.7" height="12" rx="3" fill="#257de0"><title>触发到结束：中位 58 s，最长 84 s，10 次</title></rect>
+<text x="972.0" y="411.0" font-size="12" fill="#191919" text-anchor="start" font-weight="bold">58 s</text>
+<text x="1052.0" y="411.0" font-size="12" fill="#666666" text-anchor="start" font-weight="normal">84 s</text>
+<text x="1132.0" y="411.0" font-size="12" fill="#666666" text-anchor="start" font-weight="normal">10</text>
+<text x="24.0" y="472.0" font-size="14" fill="#191919" text-anchor="start" font-weight="bold">rebalance --submit 空跑（不是调仓时间点或不是调仓日）：每个环节从 EventBridge 触发起算的时间（1 次运行，0 次有分步耗时）</text>
+<line x1="364.0" y1="496" x2="364.0" y2="566" stroke="#e5e5e5"/>
+<text x="364.0" y="580.0" font-size="11" fill="#666666" text-anchor="middle" font-weight="normal">0</text>
+<line x1="513.0" y1="496" x2="513.0" y2="566" stroke="#e5e5e5"/>
+<text x="513.0" y="580.0" font-size="11" fill="#666666" text-anchor="middle" font-weight="normal">10 s</text>
+<line x1="662.0" y1="496" x2="662.0" y2="566" stroke="#e5e5e5"/>
+<text x="662.0" y="580.0" font-size="11" fill="#666666" text-anchor="middle" font-weight="normal">20 s</text>
+<line x1="811.0" y1="496" x2="811.0" y2="566" stroke="#e5e5e5"/>
+<text x="811.0" y="580.0" font-size="11" fill="#666666" text-anchor="middle" font-weight="normal">30 s</text>
+<line x1="960.0" y1="496" x2="960.0" y2="566" stroke="#e5e5e5"/>
+<text x="960.0" y="580.0" font-size="11" fill="#666666" text-anchor="middle" font-weight="normal">40 s</text>
+<text x="972.0" y="492.0" font-size="11" fill="#666666" text-anchor="start" font-weight="normal">中位</text>
+<text x="1052.0" y="492.0" font-size="11" fill="#666666" text-anchor="start" font-weight="normal">最长</text>
+<text x="1132.0" y="492.0" font-size="11" fill="#666666" text-anchor="start" font-weight="normal">次数</text>
+<text x="24.0" y="515.0" font-size="12" fill="#191919" text-anchor="start" font-weight="normal">㉘.1–㉘.2 EventBridge 启动 task 到程序开始</text>
+<rect x="364.0" y="505.0" width="521.5" height="12" rx="3" fill="#dcdcdc"><title>㉘.1–㉘.2 EventBridge 启动 task 到程序开始：中位 35 s，最长 35 s，1 次</title></rect>
+<rect x="364.0" y="505.0" width="521.5" height="12" rx="3" fill="#8c8c8c"><title>㉘.1–㉘.2 EventBridge 启动 task 到程序开始：中位 35 s，最长 35 s，1 次</title></rect>
+<text x="972.0" y="515.0" font-size="12" fill="#191919" text-anchor="start" font-weight="normal">35 s</text>
+<text x="1052.0" y="515.0" font-size="12" fill="#666666" text-anchor="start" font-weight="normal">35 s</text>
+<text x="1132.0" y="515.0" font-size="12" fill="#666666" text-anchor="start" font-weight="normal">1</text>
+<text x="24.0" y="537.0" font-size="12" fill="#191919" text-anchor="start" font-weight="normal">程序运行（这个版本还没记录分步耗时）</text>
+<rect x="885.5" y="527.0" width="29.8" height="12" rx="3" fill="#b6d5f8"><title>程序运行（这个版本还没记录分步耗时）：中位 2.0 s，最长 2.0 s，1 次</title></rect>
+<rect x="885.5" y="527.0" width="29.8" height="12" rx="3" fill="#257de0"><title>程序运行（这个版本还没记录分步耗时）：中位 2.0 s，最长 2.0 s，1 次</title></rect>
+<text x="972.0" y="537.0" font-size="12" fill="#191919" text-anchor="start" font-weight="normal">2.0 s</text>
+<text x="1052.0" y="537.0" font-size="12" fill="#666666" text-anchor="start" font-weight="normal">2.0 s</text>
+<text x="1132.0" y="537.0" font-size="12" fill="#666666" text-anchor="start" font-weight="normal">1</text>
+<text x="24.0" y="559.0" font-size="12" fill="#191919" text-anchor="start" font-weight="bold">触发到结束</text>
+<rect x="364.0" y="549.0" width="551.3" height="12" rx="3" fill="#b6d5f8"><title>触发到结束：中位 37 s，最长 37 s，1 次</title></rect>
+<rect x="364.0" y="549.0" width="551.3" height="12" rx="3" fill="#257de0"><title>触发到结束：中位 37 s，最长 37 s，1 次</title></rect>
+<text x="972.0" y="559.0" font-size="12" fill="#191919" text-anchor="start" font-weight="bold">37 s</text>
+<text x="1052.0" y="559.0" font-size="12" fill="#666666" text-anchor="start" font-weight="normal">37 s</text>
+<text x="1132.0" y="559.0" font-size="12" fill="#666666" text-anchor="start" font-weight="normal">1</text>
+<text x="24.0" y="620.0" font-size="14" fill="#191919" text-anchor="start" font-weight="bold">performance 表现评估：每个环节从 EventBridge 触发起算的时间（1 次运行，0 次有分步耗时，1 次异常退出）</text>
+<line x1="364.0" y1="644" x2="364.0" y2="714" stroke="#e5e5e5"/>
+<text x="364.0" y="728.0" font-size="11" fill="#666666" text-anchor="middle" font-weight="normal">0</text>
+<line x1="513.0" y1="644" x2="513.0" y2="714" stroke="#e5e5e5"/>
+<text x="513.0" y="728.0" font-size="11" fill="#666666" text-anchor="middle" font-weight="normal">20 s</text>
+<line x1="662.0" y1="644" x2="662.0" y2="714" stroke="#e5e5e5"/>
+<text x="662.0" y="728.0" font-size="11" fill="#666666" text-anchor="middle" font-weight="normal">40 s</text>
+<line x1="811.0" y1="644" x2="811.0" y2="714" stroke="#e5e5e5"/>
+<text x="811.0" y="728.0" font-size="11" fill="#666666" text-anchor="middle" font-weight="normal">60 s</text>
+<line x1="960.0" y1="644" x2="960.0" y2="714" stroke="#e5e5e5"/>
+<text x="960.0" y="728.0" font-size="11" fill="#666666" text-anchor="middle" font-weight="normal">80 s</text>
+<text x="972.0" y="640.0" font-size="11" fill="#666666" text-anchor="start" font-weight="normal">中位</text>
+<text x="1052.0" y="640.0" font-size="11" fill="#666666" text-anchor="start" font-weight="normal">最长</text>
+<text x="1132.0" y="640.0" font-size="11" fill="#666666" text-anchor="start" font-weight="normal">次数</text>
+<text x="24.0" y="663.0" font-size="12" fill="#191919" text-anchor="start" font-weight="normal">㉘.1–㉘.2 EventBridge 启动 task 到程序开始</text>
+<rect x="364.0" y="653.0" width="439.5" height="12" rx="3" fill="#dcdcdc"><title>㉘.1–㉘.2 EventBridge 启动 task 到程序开始：中位 59 s，最长 59 s，1 次</title></rect>
+<rect x="364.0" y="653.0" width="439.5" height="12" rx="3" fill="#8c8c8c"><title>㉘.1–㉘.2 EventBridge 启动 task 到程序开始：中位 59 s，最长 59 s，1 次</title></rect>
+<text x="972.0" y="663.0" font-size="12" fill="#191919" text-anchor="start" font-weight="normal">59 s</text>
+<text x="1052.0" y="663.0" font-size="12" fill="#666666" text-anchor="start" font-weight="normal">59 s</text>
+<text x="1132.0" y="663.0" font-size="12" fill="#666666" text-anchor="start" font-weight="normal">1</text>
+<text x="24.0" y="685.0" font-size="12" fill="#191919" text-anchor="start" font-weight="normal">程序运行（这个版本还没记录分步耗时）</text>
+<rect x="803.5" y="675.0" width="81.9" height="12" rx="3" fill="#b6d5f8"><title>程序运行（这个版本还没记录分步耗时）：中位 11 s，最长 11 s，1 次</title></rect>
+<rect x="803.5" y="675.0" width="81.9" height="12" rx="3" fill="#257de0"><title>程序运行（这个版本还没记录分步耗时）：中位 11 s，最长 11 s，1 次</title></rect>
+<text x="972.0" y="685.0" font-size="12" fill="#191919" text-anchor="start" font-weight="normal">11 s</text>
+<text x="1052.0" y="685.0" font-size="12" fill="#666666" text-anchor="start" font-weight="normal">11 s</text>
+<text x="1132.0" y="685.0" font-size="12" fill="#666666" text-anchor="start" font-weight="normal">1</text>
+<text x="24.0" y="707.0" font-size="12" fill="#191919" text-anchor="start" font-weight="bold">触发到结束</text>
+<rect x="364.0" y="697.0" width="521.5" height="12" rx="3" fill="#b6d5f8"><title>触发到结束：中位 70 s，最长 70 s，1 次</title></rect>
+<rect x="364.0" y="697.0" width="521.5" height="12" rx="3" fill="#257de0"><title>触发到结束：中位 70 s，最长 70 s，1 次</title></rect>
+<text x="972.0" y="707.0" font-size="12" fill="#191919" text-anchor="start" font-weight="bold">70 s</text>
+<text x="1052.0" y="707.0" font-size="12" fill="#666666" text-anchor="start" font-weight="normal">70 s</text>
+<text x="1132.0" y="707.0" font-size="12" fill="#666666" text-anchor="start" font-weight="normal">1</text>
+<text x="24.0" y="768.0" font-size="14" fill="#191919" text-anchor="start" font-weight="bold">data_update 数据更新（所有策略共用）：每个环节从 EventBridge 触发起算的时间（1 次运行，0 次有分步耗时）</text>
+<line x1="364.0" y1="792" x2="364.0" y2="862" stroke="#e5e5e5"/>
+<text x="364.0" y="876.0" font-size="11" fill="#666666" text-anchor="middle" font-weight="normal">0</text>
+<line x1="562.7" y1="792" x2="562.7" y2="862" stroke="#e5e5e5"/>
+<text x="562.7" y="876.0" font-size="11" fill="#666666" text-anchor="middle" font-weight="normal">50 s</text>
+<line x1="761.3" y1="792" x2="761.3" y2="862" stroke="#e5e5e5"/>
+<text x="761.3" y="876.0" font-size="11" fill="#666666" text-anchor="middle" font-weight="normal">100 s</text>
+<line x1="960.0" y1="792" x2="960.0" y2="862" stroke="#e5e5e5"/>
+<text x="960.0" y="876.0" font-size="11" fill="#666666" text-anchor="middle" font-weight="normal">2 min 30 s</text>
+<text x="972.0" y="788.0" font-size="11" fill="#666666" text-anchor="start" font-weight="normal">中位</text>
+<text x="1052.0" y="788.0" font-size="11" fill="#666666" text-anchor="start" font-weight="normal">最长</text>
+<text x="1132.0" y="788.0" font-size="11" fill="#666666" text-anchor="start" font-weight="normal">次数</text>
+<text x="24.0" y="811.0" font-size="12" fill="#191919" text-anchor="start" font-weight="normal">㉘.1–㉘.2 EventBridge 启动 task 到程序开始</text>
+<rect x="364.0" y="801.0" width="194.7" height="12" rx="3" fill="#dcdcdc"><title>㉘.1–㉘.2 EventBridge 启动 task 到程序开始：中位 49 s，最长 49 s，1 次</title></rect>
+<rect x="364.0" y="801.0" width="194.7" height="12" rx="3" fill="#8c8c8c"><title>㉘.1–㉘.2 EventBridge 启动 task 到程序开始：中位 49 s，最长 49 s，1 次</title></rect>
+<text x="972.0" y="811.0" font-size="12" fill="#191919" text-anchor="start" font-weight="normal">49 s</text>
+<text x="1052.0" y="811.0" font-size="12" fill="#666666" text-anchor="start" font-weight="normal">49 s</text>
+<text x="1132.0" y="811.0" font-size="12" fill="#666666" text-anchor="start" font-weight="normal">1</text>
+<text x="24.0" y="833.0" font-size="12" fill="#191919" text-anchor="start" font-weight="normal">程序运行（这个版本还没记录分步耗时）</text>
+<rect x="558.7" y="823.0" width="325.8" height="12" rx="3" fill="#b6d5f8"><title>程序运行（这个版本还没记录分步耗时）：中位 82 s，最长 82 s，1 次</title></rect>
+<rect x="558.7" y="823.0" width="325.8" height="12" rx="3" fill="#257de0"><title>程序运行（这个版本还没记录分步耗时）：中位 82 s，最长 82 s，1 次</title></rect>
+<text x="972.0" y="833.0" font-size="12" fill="#191919" text-anchor="start" font-weight="normal">82 s</text>
+<text x="1052.0" y="833.0" font-size="12" fill="#666666" text-anchor="start" font-weight="normal">82 s</text>
+<text x="1132.0" y="833.0" font-size="12" fill="#666666" text-anchor="start" font-weight="normal">1</text>
+<text x="24.0" y="855.0" font-size="12" fill="#191919" text-anchor="start" font-weight="bold">触发到结束</text>
+<rect x="364.0" y="845.0" width="520.5" height="12" rx="3" fill="#b6d5f8"><title>触发到结束：中位 2 min 11 s，最长 2 min 11 s，1 次</title></rect>
+<rect x="364.0" y="845.0" width="520.5" height="12" rx="3" fill="#257de0"><title>触发到结束：中位 2 min 11 s，最长 2 min 11 s，1 次</title></rect>
+<text x="972.0" y="855.0" font-size="12" fill="#191919" text-anchor="start" font-weight="bold">2 min 11 s</text>
+<text x="1052.0" y="855.0" font-size="12" fill="#666666" text-anchor="start" font-weight="normal">2 min 11 s</text>
+<text x="1132.0" y="855.0" font-size="12" fill="#666666" text-anchor="start" font-weight="normal">1</text>
+<rect x="24" y="896" width="14" height="10" rx="2" fill="#257de0"/>
+<text x="44.0" y="906.0" font-size="12" fill="#666666" text-anchor="start" font-weight="normal">程序里的环节：中位耗时</text>
+<rect x="207" y="896" width="14" height="10" rx="2" fill="#b6d5f8"/>
+<text x="227.0" y="906.0" font-size="12" fill="#666666" text-anchor="start" font-weight="normal">最长的一次</text>
+<rect x="312" y="896" width="14" height="10" rx="2" fill="#8c8c8c"/>
+<text x="332.0" y="906.0" font-size="12" fill="#666666" text-anchor="start" font-weight="normal">等待：EventBridge 启动 task、拉 image、启动容器</text>
+<text x="24.0" y="926.0" font-size="11" fill="#666666" text-anchor="start" font-weight="normal">细条 = 在上一个粗条的环节里面运行的环节。数据：EventBridge Scheduler（schedule group oxs）、ECS task definition、S3 上每次运行的 _meta/audit/*.json；make strategy-diagrams 重新生成。</text>
+</svg>

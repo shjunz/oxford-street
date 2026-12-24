@@ -95,6 +95,7 @@ GROUPS = [
      ["factor/operators.py", "combination_factor/combine.py", "sample/returns.py", "eval/cs/metrics.py"], "③"),
     ("unit", "S3 存取、写锁", ["runtime"], ["runtime/test_storage.py"], ["storage.py"], "⑪.1 ⑪.4 ㉘.5 ㉙"),
     ("unit", "任务开始和结束", ["runtime"], ["runtime/test_task.py"], ["task.py"], "㉘.5 ㉙"),
+    ("unit", "每个环节的耗时", ["runtime"], ["runtime/test_timing.py"], ["timing.py"], "㉙"),
     ("unit", "两处相同的文件", ["common"], ["test_copies.py"],
      ["src/oxs/simulation/loader.py", "src/oxs/simulation/report_table.py", "src/oxs/simulation/backtest_returns.py",
       "src/oxs/live/backtest_returns.py", "src/oxs/risk/post_trade/performance_metrics.py",

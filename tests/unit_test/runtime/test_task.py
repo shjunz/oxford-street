@@ -15,6 +15,7 @@ import pytest
 
 from oxs.etl import paths
 from oxs.runtime import storage, task
+from oxs.runtime.timing import timed
 from tests.schema_check import schema_errors
 
 # %%
@@ -100,6 +101,22 @@ def test_task_restores_saves_and_audits(s3, demo):
         "strategy/demo/records/report.pdf"]
     keys = s3.list_etags("strategy/")
     assert LOCK not in keys and not any(k.endswith(".part") for k in keys)
+
+def test_audit_log_has_step_timings(s3, demo):
+    """
+    The audit log keeps the time of the record download, of each step the
+    command timed and of the upload, in that order.
+    """
+
+    def run():
+        with timed("⑦–⑧ clock and calendar"):
+            pass
+
+    assert task.run_task(run, "cmd", strategy="demo") == 0
+    steps = _audit(s3)["steps"]
+    assert [(x["step"], x["depth"]) for x in steps] == [
+        ("㉘.5 download records", 0), ("⑦–⑧ clock and calendar", 0), ("㉙ save files", 0)]
+    assert all(x["seconds"] >= 0 and x["offset"] >= 0 for x in steps)
 
 def test_code_is_never_taken_from_s3(s3, demo):
     """

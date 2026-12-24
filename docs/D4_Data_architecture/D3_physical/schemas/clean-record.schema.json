@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:oxs:schema:clean-record:1",
   "title": "CleanRecord 清洗记录",
-  "description": "gold 清洗文件旁的同名 .json，由 oxs.etl.gold 写入。S3 key: gold/{table}/[year=YYYY/]{table}.json",
+  "description": "gold 清洗文件旁的同名 .json，由 oxs.etl.gold 写入。S3 key: gold/{table}/[year=YYYY/ 或 date=YYYY-MM-DD/]{table}.json",
   "type": "object",
   "required": ["start", "end", "sources"],
   "properties": {

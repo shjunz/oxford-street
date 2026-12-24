@@ -38,6 +38,7 @@
 - **合约信息和到期合约**：合约信息每天只下载一次，当天已经下载过就直接用 bronze 里的那份。到期合约的日线要等到期两天后的一次下载才算下载完，之后不再下载；多等一天，是因为文件名里的下载日期按运行下载的机器的时钟记，可能比交易所早一天。
 - **增量写 gold**：data_update 只把这次下载的 bronze，和 gold 清洗记录的 `sources` 里还没有的 bronze 合并进 gold。第一次运行时 gold 为空，所有 bronze 都合并；上次下载后没写完 gold 的文件，下次补上。合约信息同样只读新的，和已有的证券主表合并，已见过的合约保留第一次出现的时间。数据没变时清洗记录也记下用过的 bronze，下次不再读。`--rebuild` 用全部 bronze 重建 gold，并重算全部特征。
 - **证券代码**：到期月合约的 `instrument_id` 是 IBKR 的 `conId`，连续合约的是 `CONTFUT:{代码}:{交易所}`。
+- **日内 K 线**：策略 config.yaml 设了 `data.bar_minutes` 时，下载品种池连续期货这个长度的日内 K 线（全部交易时段），写进 `gold.intraday_bar`，按 K 线结束时刻的 UTC 日期分区。IBKR 只给最近一段时间的日内 K 线（30 分钟及以上 30 天，更短的 7 天），所以不回补更早的历史；当天已经下载过时只再下当天，否则从上次下载前 OVERLAP_DAYS 天接着下。还在走的那根 K 线不保存。
 - **日线版本**：值变了就加一个新版本，不覆盖旧值，所以可以按 `data_as_of` 读到当时的数据。比当前版本旧的下载不合并。
 - **重建 gold**：删掉 gold 后，从全部 bronze 按下载先后重新合并，得到同样的版本。例外是同一天用同样的过滤条件下载两次，bronze 只留后一次。改了字段映射也要先删掉 gold 再重建，旧的行才会按新映射重算。
 - **不留半个文件**：先写 `.part` 临时文件再改名。
@@ -55,6 +56,8 @@ bronze 文件名里，开头是下载日期，后面是按名字排序的过滤�
 | bronze | `providers/ibkr/bronze/TRADES/20261213_conId=815824241_date=20261210-.csv` | 一个到期月合约从 2026-12-10 起的日线 |
 | gold | `gold/instrument/instrument.parquet` | 证券主表 |
 | gold | `gold/daily_bar/year=2026/daily_bar.parquet` | 2026 年的日线，带版本 |
+| bronze | `providers/ibkr/bronze/CONTFUT_INTRADAY/20261224_bar=30_date=20261125-_exchange=CME_symbol=MES.csv` | MES 连续合约从 2026-11-25 起的 30 分钟 K 线 |
+| gold | `gold/intraday_bar/date=2026-12-24/intraday_bar.parquet` | 2026-12-24（UTC）结束的日内 K 线，带版本 |
 | feature | `feature/price_basic/v1/year=2026/feature.parquet` | 特征集 price_basic 第 1 版 2026 年的值 |
 
 数据实体、文件布局见 [docs/D4_Data_architecture/](../../../docs/D4_Data_architecture/README.md)，接一个新供应商的步骤见[接入新数据供应商](../../../docs/D4_Data_architecture/README.md#7-接入新数据供应商)，IBKR 免费和付费数据的实测报告见 [provider/IBKR/](../../../docs/D4_Data_architecture/provider/IBKR/)。
