@@ -9,7 +9,7 @@ unit, integration and functional tests.
 
 # %%
 # Imports
-from dataclasses import replace
+from dataclasses import is_dataclass, replace
 from datetime import date, datetime, time, timedelta, timezone
 from types import SimpleNamespace
 from zoneinfo import ZoneInfo
@@ -19,6 +19,7 @@ import numpy as np
 import pandas as pd
 
 from oxs.live.brokers.base import ORDER_TYPES, AccountState, AssetInfo, MarginImpact, MarketClock
+from oxs.live.deployments import Deployment
 
 # %%
 # Constants
@@ -379,10 +380,51 @@ class FakeBroker:
         """
 
         self.calls.append("cancel_all")
+        return []
 
-    def close_all_positions(self):
+    def close_all_positions(self, prefix=None):
         """
-        Record the call.
+        Record the call and the order id prefix.
         """
 
         self.calls.append("close_all_positions")
+        self.flatten_prefix = prefix
+
+# %%
+# Deployment
+
+# A strategy bound to a deployment of its own name, as before the registry
+def deployed(strategy, deployment_id=None, account=None, status="active", folder=None):
+    """
+    Bind a test strategy to a deployment, the way bind_deployment does,
+    without a registry: the deployment's id defaults to the strategy name
+    (so the order ids stay {strategy}-...) and its folder to the strategy
+    folder. Works on a Strategy and on a SimpleNamespace stand-in.
+
+    Parameters
+    ----------
+    strategy : Strategy or SimpleNamespace
+        The test strategy.
+    deployment_id : str or None
+        Deployment id; None for the strategy name.
+    account : str or None
+        Account name; None for paper.account.
+    status : str
+        Deployment status.
+    folder : Path or None
+        Deployment folder; None for the strategy folder.
+
+    Returns
+    -------
+    strategy : Strategy or SimpleNamespace
+        The bound strategy.
+    """
+
+    d = Deployment(deployment_id or strategy.name, strategy.name,
+                   (account or strategy.paper.get("account") or "DEMO").upper(), "paper", status, None, None, None, "UNKNOWN",
+                   folder or strategy.folder)
+    if is_dataclass(strategy):
+        return replace(strategy, deployment=d)
+    strategy.deployment, strategy.records, strategy.owner = d, d.folder / "records", d.id
+
+    return strategy

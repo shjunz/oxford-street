@@ -10,9 +10,18 @@ task.py - Run one command as a task on S3 files: steps ㉘ (start) and ㉙ (end)
 #        _meta/audit/{run_id}.json with the time of each step
 #        (oxs.runtime.timing), remove the lock; also after an error
 #
-# A data update has no task lock (the public gold has its own). Commands that
-# must always work (status, halt, flatten) use run_read_only: no lock, no
-# upload.
+# A live command runs for one deployment (oxs.live.deployments): it takes the
+# account lock accounts/{ACCOUNT}/_meta/lock instead, so one account runs one
+# task at a time whatever strategy it trades, and saves only the deployment's
+# folder. A data update has no task lock (the public gold has its own).
+# Commands that must always work (status, halt, flatten) use run_read_only: no
+# lock, no upload.
+#
+# Every S3 task also prints one JSON log line per timed step ({"oxs_step": ...})
+# and one for the run ({"oxs_run": ...}), with the C4 component of each step
+# (oxs.runtime.timing.step_component), for the Logs Insights widgets of the
+# dashboards OXS-Infra and OXS-Strategy; high-cardinality ids (run, account,
+# deployment) stay in these lines and never become metric dimensions.
 
 # %%
 # Imports
@@ -29,7 +38,7 @@ from pathlib import Path
 
 from oxs.etl import paths
 from oxs.runtime import storage
-from oxs.runtime.timing import start_timing, timed, timing_steps
+from oxs.runtime.timing import start_timing, step_component, timed, timing_steps
 
 # %%
 # Constants
@@ -47,8 +56,9 @@ STOPPED_CODE = 143
 # Start of the last log line of an S3 task: "task finished: {command} exit_code={code}"
 TASK_FINISHED = "task finished:"
 
-# Strategy metric log lines {"oxs_metric": name, "strategy": ..., "value": ...}, which CloudWatch
-# metric filters turn into metrics with the dimension Strategy (AD-54): name -> what the value is
+# Strategy metric log lines {"oxs_metric": name, "strategy": ..., "deployment": ..., "account": ...,
+# "value": ...}, which CloudWatch metric filters turn into metrics with the dimension Deployment
+# (AD-54, AD-59): name -> what the value is
 METRIC_KEY = "oxs_metric"
 STRATEGY_METRICS = {
     "RebalanceFailed": "1 if a --submit round was blocked or partly rejected, 0 if it was sent",
@@ -57,8 +67,15 @@ STRATEGY_METRICS = {
     "Drawdown": "fall of 1 + CumulativeReturn from its peak, the starting capital included",
 }
 
-# Files of a strategy folder that stay on the local disk
-SKIPPED_FOLDERS = ("data", "_meta", "__pycache__")
+# Log lines that are only read by Logs Insights, never turned into metrics: an event of a run, each
+# timed step, and the run itself
+EVENT_KEY = "oxs_event"
+STEP_KEY = "oxs_step"
+RUN_KEY = "oxs_run"
+
+# Files of a strategy folder that stay on the local disk; deployments/ holds the other
+# deployments' folders, each saved by its own runs
+SKIPPED_FOLDERS = ("data", "_meta", "__pycache__", "deployments")
 SKIPPED_SUFFIXES = (".part", ".tmp", ".pyc", ".bak")
 
 # %%
@@ -129,6 +146,24 @@ def _strategy_folder(name):
 
     return paths.DATA_DIR.parent / "strategy" / name
 
+# Account folder on the local disk
+def account_folder(account):
+    """
+    Folder of one account's lock and fence (oxs.live.deployments).
+
+    Parameters
+    ----------
+    account : str
+        Account name, e.g. STRATEGY_EXAMPLE.
+
+    Returns
+    -------
+    folder : Path
+        accounts/{ACCOUNT}.
+    """
+
+    return paths.DATA_DIR.parent / "accounts" / account
+
 # ㉘ Saved records onto the local disk
 def _download_records(store, folder):
     """
@@ -171,17 +206,17 @@ def _download_records(store, folder):
         list(pool.map(download, keys))
 
 # ㉙ Files a task saves at its end
-def _task_files(store, strategy, provider):
+def _task_files(store, folder, provider):
     """
-    Files saved at the end of a task: the strategy folder, or the provider's
-    metadata/ copied from the code.
+    Files saved at the end of a task: the strategy or deployment folder, or
+    the provider's metadata/ copied from the code.
 
     Parameters
     ----------
     store : storage.S3Store
         S3 store.
-    strategy : str or None
-        Strategy name.
+    folder : Path or None
+        Strategy or deployment folder.
     provider : str or None
         Data provider.
 
@@ -191,8 +226,7 @@ def _task_files(store, strategy, provider):
         Local file per S3 key.
     """
 
-    if strategy is not None:
-        folder = _strategy_folder(strategy)
+    if folder is not None:
         return {storage.storage_key(p): p for p in folder.rglob("*")
                 if p.is_file() and p.suffix not in SKIPPED_SUFFIXES and not p.name.startswith(".")
                 and not set(p.relative_to(folder).parts[:-1]) & set(SKIPPED_FOLDERS)}
@@ -204,7 +238,7 @@ def _task_files(store, strategy, provider):
     return {prefix + p.name: p for p in folder.iterdir() if p.is_file() and not p.name.startswith(".")}
 
 # Strategy metric as a log line
-def print_metric(strategy, name, value):
+def print_metric(strategy, name, value, deployment=None, account=None):
     """
     Print one strategy metric as a JSON log line. Only with the S3 backend,
     where the task's output goes to CloudWatch Logs; locally nothing is printed.
@@ -212,11 +246,15 @@ def print_metric(strategy, name, value):
     Parameters
     ----------
     strategy : str
-        Strategy name, the metric's Strategy dimension.
+        Strategy name.
     name : str
         A key of STRATEGY_METRICS.
     value : float
         Metric value.
+    deployment : str or None
+        Deployment id, the metric's Deployment dimension; None for the strategy name.
+    account : str or None
+        Account name, kept in the line only.
 
     Returns
     -------
@@ -231,20 +269,119 @@ def print_metric(strategy, name, value):
     --------
     >>> from unittest import mock
     >>> with mock.patch.object(storage, "BUCKET", "demo-bucket"):
-    ...     print_metric("strategy_example", "Drawdown", 0.0312345678)
-    {"oxs_metric": "Drawdown", "strategy": "strategy_example", "value": 0.031235}
+    ...     print_metric("strategy_example", "Drawdown", 0.0312345678, "strategy_example", "STRATEGY_EXAMPLE")
+    {"oxs_metric": "Drawdown", "strategy": "strategy_example", "deployment": "strategy_example", "account": "STRATEGY_EXAMPLE", "value": 0.031235}
     """
 
     STRATEGY_METRICS[name]
     if storage.BUCKET is None:
         return
-    print(json.dumps({METRIC_KEY: name, "strategy": strategy, "value": round(float(value), 6)}))
+    print(json.dumps({METRIC_KEY: name, "strategy": strategy, "deployment": deployment or strategy,
+                      "account": account, "value": round(float(value), 6)}))
+
+# Event of a run as a log line
+def print_event(kind, fields):
+    """
+    Print one event of a run as a JSON log line for the Logs Insights widgets.
+    Only with the S3 backend; locally nothing is printed. Missing values stay
+    null: a widget shows them as N/A, never as zero.
+
+    Parameters
+    ----------
+    kind : str
+        Event kind, e.g. rebalance, performance, deployment.
+    fields : dict
+        Values of the event; JSON-serializable, non-finite numbers become null.
+
+    Returns
+    -------
+    None
+
+    Examples
+    --------
+    >>> from unittest import mock
+    >>> with mock.patch.object(storage, "BUCKET", "demo-bucket"):
+    ...     print_event("performance", {"deployment": "d1", "sharpe": float("nan")})
+    {"oxs_event": "performance", "deployment": "d1", "sharpe": null}
+    """
+
+    if storage.BUCKET is None:
+        return
+
+    def clean(value):
+        if isinstance(value, float) and value != value or value in (float("inf"), float("-inf")):
+            return None
+        return value
+
+    print(json.dumps({EVENT_KEY: kind, **{k: clean(v) for k, v in fields.items()}}, default=str))
+
+# Kind of a command line
+def _command_kind(command):
+    """
+    The command a log line is grouped by: the sub-command of oxs.live and
+    oxs.simulation, data_update for a provider's data update.
+
+    Parameters
+    ----------
+    command : str
+        Command line.
+
+    Returns
+    -------
+    kind : str
+        e.g. rebalance, performance, daily_sim, data_update.
+
+    Examples
+    --------
+    >>> _command_kind("python -m oxs.live rebalance strategy_example --deployment d1 --submit")
+    'rebalance'
+    >>> _command_kind("python -m oxs.etl.provider.ibkr.pipeline --account STRATEGY_EXAMPLE")
+    'data_update'
+    """
+
+    words = command.split()
+    if len(words) > 3 and words[2] in ("oxs.live", "oxs.simulation"):
+        return words[3]
+
+    return "data_update" if len(words) > 2 and words[2].startswith("oxs.etl") else command
+
+# Step and run log lines
+def _print_steps(store, code, command, owner):
+    """
+    Print one JSON log line per timed step and one for the whole run.
+
+    Parameters
+    ----------
+    store : storage.S3Store
+        S3 store, for the run id and start time.
+    code : int
+        Exit code.
+    command : str
+        Command line.
+    owner : dict
+        strategy, deployment, account or provider of the run.
+
+    Returns
+    -------
+    None
+    """
+
+    kind = _command_kind(command)
+    context = {"run_id": store.run_id, "command": kind, **owner}
+    steps = timing_steps()
+    for s in steps:
+        print(json.dumps({STEP_KEY: s["step"], "component": step_component(s["step"]), "depth": s["depth"],
+                          "offset": s["offset"], "seconds": s["seconds"], **context}))
+    seconds = (datetime.now(timezone.utc) - store.started_at).total_seconds()
+    print(json.dumps({RUN_KEY: kind, "exit_code": code, "seconds": round(seconds, 3),
+                      "steps_seconds": round(sum(s["seconds"] for s in steps if s["depth"] == 0), 3),
+                      "started_at": store.started_at.isoformat(timespec="seconds"), **context}))
 
 # ㉙ Saved files and audit log
-def _finish(store, code, command, strategy, provider):
+def _finish(store, code, command, strategy, provider, deployment=None):
     """
-    Upload the task's files that are not in the bucket yet and write its
-    audit log.
+    Upload the task's files that are not in the bucket yet, write its audit
+    log and print the step log lines.
 
     Parameters
     ----------
@@ -258,6 +395,8 @@ def _finish(store, code, command, strategy, provider):
         Strategy name.
     provider : str or None
         Data provider.
+    deployment : Deployment or None
+        Deployment of a live command; its folder is saved and holds the audit log.
 
     Returns
     -------
@@ -269,7 +408,9 @@ def _finish(store, code, command, strategy, provider):
     errors, files = [], {}
     with timed("㉙ save files"):
         try:
-            files = _task_files(store, strategy, provider)
+            folder = deployment.folder if deployment is not None else (
+                _strategy_folder(strategy) if strategy is not None else None)
+            files = _task_files(store, folder, provider)
         except storage.StorageError as exc:
             errors.append(str(exc))
         for key, path in sorted(files.items()):
@@ -289,17 +430,23 @@ def _finish(store, code, command, strategy, provider):
 
     # Audit log of every object uploaded since the task started
     owner = {"strategy": strategy} if strategy is not None else {"provider": provider}
+    if deployment is not None:
+        owner = {"strategy": deployment.strategy, "deployment": deployment.id, "account": deployment.account,
+                 "trading_mode": deployment.mode}
     audit = {"schema": "urn:oxs:schema:audit-log:1", "run_id": store.run_id, **owner, "command": command,
              "started_at": store.started_at.isoformat(timespec="seconds"),
              "finished_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
              "exit_code": code, "git_sha": store.git_sha, "run_record": store.run_record,
              "steps": steps, "objects": [store.objects[k] for k in sorted(store.objects)], "deleted": []}
     root = f"strategy/{strategy}" if strategy is not None else f"providers/{provider}"
+    if deployment is not None:
+        root = storage.storage_key(deployment.folder)
     try:
         store.put(f"{root}/_meta/audit/{store.run_id}.json", json.dumps(audit, indent=2).encode(), "oxs.runtime.task")
     except storage.StorageError as exc:
         print(f"audit log not written: {exc}", file=sys.stderr)
         code = ERROR_CODE
+    _print_steps(store, code, command, owner)
 
     return code
 
@@ -307,9 +454,10 @@ def _finish(store, code, command, strategy, provider):
 # Tasks
 
 # One command as a task
-def run_task(run, command, strategy=None, provider=None):
+def run_task(run, command, strategy=None, provider=None, deployment=None):
     """
-    Run a command between steps ㉘ and ㉙; give either `strategy` or `provider`.
+    Run a command between steps ㉘ and ㉙; give one of `deployment`,
+    `strategy` or `provider`.
 
     Parameters
     ----------
@@ -318,14 +466,18 @@ def run_task(run, command, strategy=None, provider=None):
     command : str
         Command line, for the audit log.
     strategy : str or None
-        Strategy the command trades; its lock is held while it runs.
+        Strategy whose folder the command writes (backtest, daily simulation);
+        its lock is held while it runs.
     provider : str or None
         Data provider the command updates.
+    deployment : Deployment or None
+        Deployment a live command runs for (oxs.live.deployments): its
+        account's lock is held, only its folder is downloaded and saved.
 
     Returns
     -------
     code : int
-        The command's exit code; 1 if another task holds the strategy's lock;
+        The command's exit code; 1 if another task holds the lock;
         ERROR_CODE if the command raised or a file could not be saved.
 
     Raises
@@ -341,31 +493,42 @@ def run_task(run, command, strategy=None, provider=None):
     0
     """
 
+    # Folder the task saves and the lock it holds: a deployment's folder under its account's
+    # lock, a strategy's folder under its own lock, or none for a data update
+    if deployment is not None:
+        strategy = deployment.strategy
+        folder = Path(deployment.folder)
+        lock_path, holder = account_folder(deployment.account) / "_meta" / "lock", deployment.account
+    elif strategy is not None:
+        folder = _strategy_folder(strategy)
+        lock_path, holder = folder / "_meta" / "lock", strategy
+    else:
+        folder = lock_path = holder = None
+
     # Local backend, or a strategy without a folder, which the command reports
     store = storage.s3_store()
     if store is None or (strategy is not None and not _strategy_folder(strategy).is_dir()):
         return run() or 0
 
-    with _stop_signals(TASK_TIMEOUT.total_seconds() if strategy is not None else 0) as ignore_signals:
-        # ㉘ One task per strategy; the step clock starts with the audit log's started_at
-        store.start_run(strategy)
+    with _stop_signals(TASK_TIMEOUT.total_seconds() if folder is not None else 0) as ignore_signals:
+        # ㉘ One task per strategy or account; the step clock starts with the audit log's started_at
+        store.start_run(storage.storage_key(folder) + "/" if folder is not None else None)
         start_timing()
         lock = None
-        if strategy is not None:
-            lock_path = _strategy_folder(strategy) / "_meta" / "lock"
+        if lock_path is not None:
             try:
                 lock = storage.acquire_lock(lock_path, store.run_id, LOCK_TTL)
             except storage.LockHeld as exc:
-                store.strategy = None
-                print(f"{strategy}: another task is running, lock {exc}")
+                store.scope = None
+                print(f"{holder}: another task is running, lock {exc}")
                 return 1
 
         # ㉘ Saved records, then the command; whatever happens, go on to ㉙
         started = False
         try:
-            if strategy is not None:
+            if folder is not None:
                 with timed("㉘.5 download records"):
-                    _download_records(store, _strategy_folder(strategy))
+                    _download_records(store, folder)
             started = True
             code = run() or 0
         except SystemExit as exc:
@@ -380,16 +543,17 @@ def run_task(run, command, strategy=None, provider=None):
         # ㉙ Save what the command wrote, then remove the lock even if saving failed
         try:
             if started:
-                code = _finish(store, code, command, strategy, provider)
+                code = _finish(store, code, command, None if deployment is not None else strategy, provider,
+                               deployment)
         finally:
-            store.strategy = None
+            store.scope = None
             if lock is not None:
                 try:
                     if not storage.release_lock(lock_path, lock):
-                        print(f"{strategy}: the lock was taken over by another task", file=sys.stderr)
+                        print(f"{holder}: the lock was taken over by another task", file=sys.stderr)
                         code = ERROR_CODE
                 except storage.StorageError as exc:
-                    print(f"{strategy}: lock not removed, it expires by itself: {exc}", file=sys.stderr)
+                    print(f"{holder}: lock not removed, it expires by itself: {exc}", file=sys.stderr)
                     code = ERROR_CODE
 
     # Last log line; the CloudWatch metric filters of the oxs-ops alarms count "exit_code=0" (AD-46)
@@ -398,11 +562,11 @@ def run_task(run, command, strategy=None, provider=None):
     return code
 
 # One command that only reads the saved records
-def run_read_only(run, strategy):
+def run_read_only(run, strategy, folders=None):
     """
-    Run a command on the saved records without the strategy's lock and
-    without uploading, so it works while a task is running and when S3 does
-    not answer.
+    Run a command on the saved records without a lock and without
+    uploading, so it works while a task is running and when S3 does not
+    answer.
 
     Parameters
     ----------
@@ -410,6 +574,8 @@ def run_read_only(run, strategy):
         The command, without arguments. Returns its exit code (None for 0).
     strategy : str
         Strategy name.
+    folders : list of Path or None
+        Deployment folders whose records the command reads; None for the strategy folder.
 
     Returns
     -------
@@ -420,7 +586,8 @@ def run_read_only(run, strategy):
     try:
         store = storage.s3_store()
         if store is not None and _strategy_folder(strategy).is_dir():
-            _download_records(store, _strategy_folder(strategy))
+            for folder in folders or [_strategy_folder(strategy)]:
+                _download_records(store, Path(folder))
     except Exception as exc:
         print(f"records not downloaded, using the local ones: {exc}", file=sys.stderr)
 

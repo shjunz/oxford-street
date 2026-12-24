@@ -11,7 +11,8 @@ AWS 资源用 AWS CDK（Python）定义，分成 5 个 stack，每个 stack 部�
 | `oxs-network`：VPC、subnet、security group、`oxs.local` | [network_stack.py](network_stack.py) | I1 |
 | `oxs-identity`：IAM role、secret、SSM 参数 | [identity_stack.py](identity_stack.py) | I3 |
 | `oxs-compute`：ECS cluster、task definition、ib-gateway service、ECR、schedule | [compute_stack.py](compute_stack.py) | I2 |
-| `oxs-ops`：告警、task 停止事件的 log group、dashboard `oxs-infra`、`oxs-strategies` 和每个上线策略的回撤 alarm、budget `oxs-monthly`、$3 自动停用 | [ops_stack.py](ops_stack.py) | I5 |
+| `oxs-ops`：告警、task 停止事件的 log group、dashboard `OXS-Infra`、`OXS-Strategy` 和每个上线 deployment 的回撤 alarm、budget `oxs-monthly`、$3 自动停用 | [ops_stack.py](ops_stack.py) | I5 |
+| 两个 dashboard 的 section 和 widget、估算成本的单价 | [dashboards.py](dashboards.py) | I5 |
 | Lambda `oxs-cost-stop` 的代码 | [cost_stop.py](cost_stop.py) | I5 |
 | 所有告警邮件的文字（AD-48） | [alert_messages.py](alert_messages.py) | I5 |
 
@@ -38,5 +39,5 @@ npx aws-cdk deploy <stack> -c env=prod         # 部署
 - **桶名**：写在 `cdk.json` 的 `bucket_name`，部署后不要改，改了会新建一个空桶。
 - **删除 stack**：`oxs-storage` 开了 termination protection，要先关掉才能删；删了 stack，桶和数据也会保留（`RemovalPolicy.RETAIN`）。
 - **Gateway 的时间窗口**：paper 阶段 `cdk.json` 的 `ib_gateway_count` 是 0，ib-gateway 只在每个工作日的时间窗口内运行（I 文档 AD-55）；窗口内 deploy `oxs-compute` 时，只有 ib-gateway 自己的资源有变化（`cdk diff` 里出现 `GatewayService` 或 `GatewayTask`，例如改了 `ib_gateway_digest`、密钥或 service 设置），CloudFormation 才会按 `ib_gateway_count` 把 desired count 改回 0、停掉 Gateway；只换 oxs image 或改 schedule 时 Gateway 继续运行。所以先看 `cdk diff`：有这两项就在窗口外发布，或发布后手动启动。要临时启动：`aws ecs update-service --cluster oxs --service ib-gateway --desired-count 1 --region eu-west-2`。
-- **策略上线、下线**：改了 `paper.enabled` 或 `cdk.json` 的 `schedules_enabled` 后，deploy `oxs-compute` 和 `oxs-ops`；`oxs-ops` 按 schedule 已启用的策略建回撤 alarm 和 `oxs-strategies` 的图。
+- **策略上线、下线**：改了 `strategy/deployments.yaml`、`paper.enabled` 或 `cdk.json` 的 `schedules_enabled` 后，deploy `oxs-compute` 和 `oxs-ops`；`oxs-compute` 给每个占着账户的 deployment 建 schedule（paused、stopped 的 rebalance 是 DISABLED），`oxs-ops` 按 schedule 已启用的 deployment 建回撤 alarm 和 `OXS-Strategy` 的图。
 - **告警邮件**：在仓库根目录运行 `make alert-preview` 预览；`make alert-preview EVENT=event.json` 用存下来的真实 ECS 事件预览。不需要 CDK 和 Node.js。

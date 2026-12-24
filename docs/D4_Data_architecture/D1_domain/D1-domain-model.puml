@@ -29,6 +29,7 @@ package "STR 策略与调仓\n真相来源：策略配置（QuantConnect ⑤ 移
   rectangle "<b>STR-4 TargetWeight</b> 目标权重\n一次调仓里每个证券的权重\n本系统产生" as TargetWeight
   rectangle "<b>STR-5 SimPnl</b> 仿真盈亏\n当天代码和数据算出的仿真收益\n本系统产生，写下后不改" as SimPnl
   rectangle "<b>STR-6 SimPosition</b> 仿真持仓\n仿真在收盘时的持仓和价格\n本系统产生，写下后不改" as SimPosition
+  rectangle "<b>STR-7 Deployment</b> 部署\n一个策略在一个账户上的一段运行\n以 deployment 登记为准" as Deployment
 }
 
 package "EXE 执行与账户\n真相来源见框内　负责人：未定义" as EXE $C_EXE {
@@ -39,6 +40,8 @@ package "EXE 执行与账户\n真相来源见框内　负责人：未定义" as 
   rectangle "<b>EXE-5 StrategyPnl</b> 策略每日盈亏\n按持仓和成交算的实盘收益\n本系统算出" as StrategyPnl
   rectangle "<b>EXE-6 PerformanceAttribution</b> 收益归因\n实盘和仿真差多少、差在哪\n本系统算出" as PerformanceAttribution
   rectangle "<b>EXE-7 ClosePrice</b> 合约收盘价\n策略交易过的合约每个交易日的收盘价\n以 IBKR 为准" as ClosePrice
+  rectangle "<b>EXE-8 Reconciliation</b> IBKR 对账\nOXS 盈亏和 IBKR 净值变化并排，互不覆盖\n本系统算出" as Reconciliation
+  rectangle "<b>EXE-9 Settlement</b> 切换结算\n平仓、没有挂单、手续费都到了才能关闭\n本系统算出" as Settlement
 }
 
 package "CAT 数据目录与运行元数据（关于数据的数据）\n真相来源：供应商目录以人工维护的版本为准（维护人未定义）；其余由写数据的步骤产生　负责人：未定义" as CAT $C_CAT {
@@ -53,6 +56,7 @@ package "CAT 数据目录与运行元数据（关于数据的数据）\n真相�
   rectangle "<b>CAT-7 CleanRecord</b> 清洗记录\n一个 gold 文件的日期范围和来源" as CleanRecord
   rectangle "<b>CAT-8 FeatureRecord</b> 特征记录\n一个 feature 文件的特征定义和来源" as FeatureRecord
   rectangle "<b>CAT-10 ObjectEntry</b> 写入对象\n一次任务写的一个对象和版本" as ObjectEntry
+  rectangle "<b>CAT-12 AccountFence</b> 账户 fence\n现在占着账户的 deployment" as AccountFence
 }
 
 package "REF 参考数据\n真相来源：Oxford Street Data Provider　写入：⑪.2　负责人：未定义" as REF $C_REF {
@@ -108,6 +112,13 @@ FeatureRecord " <b>36</b> " .[norank].> DataFile
 ClosePrice " <b>37</b> " --> StrategyPnl
 ClosePrice " <b>38</b> " -[norank]-> Instrument
 Instrument " <b>39</b> " --> IntradayBar
+Strategy " <b>40</b> " --> Deployment
+Deployment " <b>41</b> " --> Run
+Deployment " <b>42</b> " --> Settlement
+StrategyPnl " <b>43</b> " --> Reconciliation
+EquitySnapshot " <b>44</b> " --> Reconciliation
+AccountFence " <b>45</b> " .[norank].> Deployment
+Deployment " <b>46</b> " --> Order
 
 
 legend top left
@@ -131,6 +142,9 @@ legend top left
   | 11 | StrategyPnl → PerformanceAttribution | 实盘收益 | 23 | ProviderDataset → ProviderField | 字段 | 35 | DataFile → FeatureRecord | feature 文件的记录 |
   | 12 | SimPnl → PerformanceAttribution | 仿真收益 | 24 | ProviderField → FieldMap | 映射到标准字段 | 36 | FeatureRecord → DataFile | 用到的 gold |
   | 37 | ClosePrice → StrategyPnl | 算出 | 38 | ClosePrice → Instrument | 指向 | 39 | Instrument → IntradayBar | 被描述 |
+  | 40 | Strategy → Deployment | 每次上线一个 | 41 | Deployment → Run | 每次调仓一次 | 42 | Deployment → Settlement | 切换前结算 |
+  | 43 | StrategyPnl → Reconciliation | OXS 盈亏 | 44 | EquitySnapshot → Reconciliation | IBKR 净值 | 45 | AccountFence → Deployment | 占着账户的那个 |
+  | 46 | Deployment → Order | 订单号前缀 |  |  |  |  |  |  |
 
   <b>步骤编号</b>　域标题里的圈数字是 C4 的步骤编号（和 workspace.dsl、registry.md R4 同一套），不是上面的连线编号
   |= 步骤 |= 内容 |

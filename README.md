@@ -25,6 +25,8 @@ Oxford Street 框里分两块："/src/oxs" 是代码 container；"AWS S3 · Oxfo
 
 编号按实际执行顺序排（⑭、⑮ 除外：回测和每日仿真不在 rebalance 里，保留原来的编号）：rebalance（⑦–⑬、⑯–㉔）由 EventBridge 按调仓频率定时触发，performance（㉕–㉗）每个交易日收盘后再跑。两个请求各自核对上一轮订单（⑯、㉕），互不等待；只有 `strategy-pnl.csv` 没更新到信号日时，rebalance 先跑一次 performance（例如收盘后那次失败了）。C1 图上的编号和这里一致。
 
+rebalance 和 performance 都按 deployment 运行：deployment 是一个策略在一个账户上的一段运行，登记在 `strategy/deployments.yaml`，一个账户同一时间只有一个 deployment，schedule 的命令带 `--deployment {id}`。上面的"本策略"指这个 deployment：㉘.5 取回、㉙ 保存的是 deployment 文件夹 `strategy/{name}/deployments/{id}/` 的 `records/`（这个文件出现之前的 deployment 用策略文件夹），任务锁是账户的锁；⑯、㉕ 只看、只撤订单号前缀是这个 deployment id 的订单，撤单和 ㉓ 提交订单前都先核对账户 fence `accounts/{账户}/_meta/deployment.json`，fence 写的是别的 deployment 时不撤单、不下单。切换账户上的策略、每次运行写的日志行和两个 dashboard（`OXS-Infra`、`OXS-Strategy`）见 [oxs.live](src/oxs/live/README.md#deployment) 和[基础设施架构](docs/I_Infra_architecture/README.md) AD-59、AD-60。
+
 每张图的图例先写"箭头怎么看"：这张图有哪几种箭头（例如 代码文件 → 代码文件、container → 存储），每种是什么意思。C1–C3 的箭头是数据流，C4 的虚线箭头是代码依赖（谁用到谁的代码），方向常和 C3 相反。
 
 C1–C3 的箭头起点是数据源，终点是处理这一步的代码所在的 container；写进存储（运行记录、共享数据）或提交给外部系统时，代码在起点。例如 ⑰ 的数据从 IBKR TWS 来，代码在实盘交易（券商接口，唯一连接 IBKR 的地方），⑰ 再把账户快照交给 Pre-trade 风控；⑯ 的核对代码在 Pre-trade 风控，箭头直接指向 Pre-trade 风控（代码里同样经过券商接口）。图右边的表格每步分两列：转移数据、作用；代码位置一列是代码所在的 container。

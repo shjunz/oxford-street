@@ -85,6 +85,10 @@ STR,STR-3,Run,18,previous_round,,,object,否,⑯ 上一轮订单核对的结果�
 STR,STR-3,Run,19,drawdown,,,object,否,到信号日为止的实盘回撤 drawdown 和全部目标权重乘的比例 scale（targets 已经乘过）；config.yaml 没填 drawdown 或回撤算不出来时没有,"{""drawdown"": 0.12, ""scale"": 0.5}"
 STR,STR-3,Run,20,cost_estimate,,,object,否,下单前估算的成本，USD：commission、slippage、cost、cost_bps、orders（每笔订单的成本）；只记录，不拦单；config.yaml 没填 costs 或没有订单时没有,
 STR,STR-3,Run,21,feature_inputs,,,object[],否,读过的共享特征文件，key、version_id；config.yaml 没填 features 时没有,
+STR,STR-3,Run,22,deployment_id,FK,Deployment,string,否,这一轮所属的 deployment；registry 出现之前的记录没有,strategy_example
+STR,STR-3,Run,23,account,,,string,否,deployment 的账户名,STRATEGY_EXAMPLE
+STR,STR-3,Run,24,config_version,,,string,否,config.yaml 的 sha256 前 12 位；无法确认时 UNKNOWN,UNKNOWN
+STR,STR-3,Run,25,trading_mode,,,string,否,账户种类 paper 或 live，来自 deployment 的 mode；和 mode（dry_run / submit）不同；没有这个字段的旧记录都是 paper,paper
 STR,STR-3,OrderIntent,1,client_order_id,PK,,string,是,{strategy}-{exec_session}T{HHMM}-{symbol}-{reason}，同一个调仓时间点重跑不变；已有的跳过，没成交就被拒、撤销或过期的用同一个 id 重新发送,strategy_example-2026-12-14T1445-MESH7-open
 STR,STR-3,OrderIntent,2,instrument_id,FK,Instrument,string,是,下单的到期月合约的 IBKR conId,840227391
 STR,STR-3,OrderIntent,3,symbol,,,string,是,到期月合约代码，IBKR localSymbol,ESZ6
@@ -123,6 +127,16 @@ STR,STR-6,SimPosition,6,qty,,,number,是,不取整，可以是小数 = 权重 ×
 STR,STR-6,SimPosition,7,price,,,number > 0,是,连续合约的收盘价,6012.25
 STR,STR-6,SimPosition,8,multiplier,,,number > 0,是,和 PositionSnapshot 相同,50
 STR,STR-6,SimPosition,9,market_value,,,number,是,和 PositionSnapshot 相同：qty × price × multiplier，USD,550120.9
+STR,STR-7,Deployment,1,id,PK,,string,是,deployment id：小写字母、数字、- 和 _；registry 之前的 deployment = 策略名,strategy_example
+STR,STR-7,Deployment,2,strategy,FK,Strategy,string,是,策略文件夹名,strategy_example
+STR,STR-7,Deployment,3,account,,,string,是,IBKR 账户名（大写）；一个账户同一时间只有一个 active、paused 或 stopped 的 deployment,STRATEGY_EXAMPLE
+STR,STR-7,Deployment,4,mode,,,string,是,paper（IBKR paper 账户，DU 开头）或 live（真钱账户）；没有默认值；同一账户的所有 deployment 相同，并且要等于环境的 trading_mode（infra/cdk.json）,paper
+STR,STR-7,Deployment,5,status,,,string,是,created、active、paused、stopped、closed,active
+STR,STR-7,Deployment,6,start,,,datetime | null,否,开始时间（ISO，带时区）；null = 未知（registry 之前的 deployment）,2026-12-28T14:00:00+00:00
+STR,STR-7,Deployment,7,end,,,datetime | null,否,结束时间；closed 必填，取结算时间,
+STR,STR-7,Deployment,8,capital,,,number | null,否,资金（USD）；null = config.yaml 的 paper.capital,1000000
+STR,STR-7,Deployment,9,config_version,,,string,否,创建时 config.yaml 的 sha256 前 12 位；无法确认时 UNKNOWN,UNKNOWN
+STR,STR-7,Deployment,10,folder,,,string,否,records/、_meta/ 所在的文件夹，相对于策略文件夹；默认 deployments/{id}，. = 策略文件夹,.
 EXE,EXE-1,Order,1,strategy,"PK,FK",Strategy,string,是,不在文件里，从路径 strategy/{name}/records/ 解析,strategy_example
 EXE,EXE-1,Order,2,client_order_id,"PK,FK",OrderIntent,string,是,同时是外层 key；{strategy}-{exec_session}T{HHMM}-{symbol}-{reason}，通过 exec_session 和时间点对应 Run,strategy_example-2026-11-21T1445-ESZ6-adjust
 EXE,EXE-1,Order,3,symbol,,,string,是,到期月合约代码，IBKR localSymbol,ESZ6
@@ -183,6 +197,19 @@ EXE,EXE-7,ClosePrice,1,strategy,"PK,FK",Strategy,string,是,不在文件里，�
 EXE,EXE-7,ClosePrice,2,session,PK,,date,是,交易日，事件时间,2026-12-14
 EXE,EXE-7,ClosePrice,3,instrument_id,"PK,FK",Instrument,string,是,策略交易过的到期月合约的 IBKR conId,515416632
 EXE,EXE-7,ClosePrice,4,close,,,number > 0,是,IBKR 给的这个交易日的收盘价；performance 再次读到同一天的收盘价时覆盖,6012.25
+EXE,EXE-8,Reconciliation,1,session,PK,,date,是,交易日，事件时间,2026-12-14
+EXE,EXE-8,Reconciliation,2,oxs_pnl,,,number,是,OXS 算的策略盈亏（USD），等于 strategy-pnl.csv 的 pnl,600.0
+EXE,EXE-8,Reconciliation,3,ibkr_equity,,,number | N/A,否,IBKR 账户净值（USD）；没有记录时 N/A,1000600.0
+EXE,EXE-8,Reconciliation,4,ibkr_change,,,number | N/A,否,和上一个有记录的交易日相比的净值变化（USD）,600.0
+EXE,EXE-8,Reconciliation,5,difference,,,number | N/A,否,ibkr_change - oxs_pnl：资金进出、利息、费用和 OXS 以外的交易,0.0
+EXE,EXE-9,Settlement,1,deployment,PK,Deployment,string,是,结算的 deployment,strategy_example
+EXE,EXE-9,Settlement,2,settled_at,,,datetime,是,结算检查的时间（UTC）；close 时成为 deployment 的 end,2026-12-28T22:15:00+00:00
+EXE,EXE-9,Settlement,3,ok,,,bool,是,true = 可以关闭：已停止、收盘后、没有持仓、没有挂单、手续费都到了,true
+EXE,EXE-9,Settlement,4,failures,,,string[],是,没通过的检查,[]
+EXE,EXE-9,Settlement,5,positions,,,object,是,检查时账户的持仓,{}
+EXE,EXE-9,Settlement,6,open_orders,,,string[],是,还挂着的本 deployment 订单,[]
+EXE,EXE-9,Settlement,7,commissions_missing,,,string[],是,已成交但手续费还没到的订单,[]
+EXE,EXE-9,Settlement,8,trading_mode,,,string,是,结算的 deployment 的 mode：paper 或 live,paper
 CAT,CAT-1,Provider,1,provider,PK,,string,是,小写，用于目录名和文件名,ibkr
 CAT,CAT-1,Provider,2,vendor,,,string,是,数据从哪个平台来,Interactive Brokers
 CAT,CAT-1,Provider,3,api,,,string,是,接口,TWS API，经 IB Gateway（ib_async）：reqContractDetails、reqHistoricalData
@@ -253,6 +280,9 @@ CAT,CAT-9,AuditLog,11,run_record,FK,Run,string | null,否,这次写出的调仓�
 CAT,CAT-9,AuditLog,12,objects,,,ObjectEntry[],是,新增或改动的对象,
 CAT,CAT-9,AuditLog,13,deleted,,,string[],是,在 S3 上删掉的 key（例如被替换的旧 gold 文件）,
 CAT,CAT-9,AuditLog,14,steps,,,object[],否,每个环节的耗时：step（以 C4 步骤编号开头）、depth、offset（从 started_at 起的秒数）、seconds,"[{""step"": ""⑨–⑬ data and weights"", ""depth"": 0, ""offset"": 1.2, ""seconds"": 3.4}]"
+CAT,CAT-9,AuditLog,15,deployment,FK,Deployment,string,否,实盘任务的 deployment id,strategy_example
+CAT,CAT-9,AuditLog,16,account,,,string,否,实盘任务的账户名,STRATEGY_EXAMPLE
+CAT,CAT-9,AuditLog,17,trading_mode,,,string,否,实盘任务的 deployment mode：paper 或 live,paper
 CAT,CAT-10,ObjectEntry,1,run_id,"PK,FK",AuditLog,string,是,隐含,
 CAT,CAT-10,ObjectEntry,2,key,"PK,FK",DataFile,string,是,S3 key,
 CAT,CAT-10,ObjectEntry,3,sha256,,,string(64 hex),是,文件内容哈希,
@@ -273,3 +303,9 @@ CAT,,S3 对象元数据,4,x-amz-meta-git-sha,,,string,是,,3eaab8d
 CAT,,S3 对象元数据,5,x-amz-meta-schema,,,string,否,JSON 文件对应的 schema $id,urn:oxs:schema:run-record:1
 CAT,,S3 对象元数据,6,x-amz-meta-layer,,,string,否,bronze | gold | feature | state | records | meta | config | metadata（供应商目录：provider.yaml、field_map 等）,bronze
 CAT,,S3 对象元数据,7,x-amz-meta-sidecar,,,string,否,同名 .json 元数据的 key,
+CAT,CAT-12,AccountFence,1,account,PK,,string,是,不在文件里，从路径 accounts/{account}/ 解析,STRATEGY_EXAMPLE
+CAT,CAT-12,AccountFence,2,deployment,FK,Deployment,string,是,现在占着账户的 deployment,strategy_example
+CAT,CAT-12,AccountFence,3,strategy,FK,Strategy,string,是,它的策略,strategy_example
+CAT,CAT-12,AccountFence,4,mode,,,string,否,第一个占用账户的 deployment 的 mode；之后 mode 不同的 deployment 不能接手；没有这个字段的旧文件不核对,paper
+CAT,CAT-12,AccountFence,5,status,,,string,是,active = 占着；closed = 已结算，下一个 deployment 可以接手,active
+CAT,CAT-12,AccountFence,6,updated_at,,,datetime,是,最后写入的时间（UTC）,2026-12-28T14:00:05+00:00

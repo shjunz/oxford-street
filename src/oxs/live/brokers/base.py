@@ -442,10 +442,10 @@ class Broker(Protocol):
     def cancel_orders(self, client_order_ids: list[str]) -> list[str]:
         """Cancel the open orders with these client_order_ids; returns the ones a cancel was sent for."""
 
-    def cancel_all(self) -> None:
+    def cancel_all(self) -> list[str]:
         """Cancel every open order in the account."""
 
-    def close_all_positions(self) -> None:
+    def close_all_positions(self, prefix: str | None = None) -> None:
         """Cancel open orders and close every position in the account."""
 
     def close(self) -> None:

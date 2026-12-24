@@ -14,6 +14,50 @@ import time
 from contextlib import contextmanager
 
 # %%
+# Components
+
+# C4 container of each step number (workspace.dsl): the first number of a step name picks its
+# component, for the step log lines and the sections of the dashboards OXS-Infra and OXS-Strategy
+STEP_NUMBERS = "①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳㉑㉒㉓㉔㉕㉖㉗㉘㉙㉚"
+COMPONENTS = {
+    "Research": "①②③④⑤⑥",
+    "Live": "⑦⑧",
+    "ETL": "⑨⑩⑪",
+    "Strategy": "⑫⑬",
+    "Simulation": "⑭⑮",
+    "Pre-trade Risk": "⑯⑰⑱",
+    "Execution": "⑲⑳㉑㉒㉓㉔",
+    "Post-trade Risk": "㉕㉖㉗",
+    "Runtime": "㉘㉙㉚",
+}
+
+# Component of one step
+def step_component(step):
+    """
+    C4 component of a step, from the first step number in its name.
+
+    Parameters
+    ----------
+    step : str
+        Step name, e.g. "⑲–⑳ orders and checks".
+
+    Returns
+    -------
+    component : str
+        A key of COMPONENTS; "N/A" if the name has no step number.
+
+    Examples
+    --------
+    >>> step_component("⑨–⑫ data"), step_component("㉙ save files"), step_component("warm-up")
+    ('ETL', 'Runtime', 'N/A')
+    """
+
+    number = next((c for c in step if c in STEP_NUMBERS), None)
+    component = next((name for name, numbers in COMPONENTS.items() if number is not None and number in numbers), "N/A")
+
+    return component
+
+# %%
 # Clock
 
 # Clock of the current run: monotonic start, the steps so far, the steps still open

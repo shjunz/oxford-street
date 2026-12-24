@@ -91,6 +91,9 @@ class Strategy:
     timezone : str
         Time zone of config.yaml rebalance times (rebalance.timezone, else
         the calendar's).
+    deployment : Deployment or None
+        Deployment the live commands run for (oxs.live.deployments.bind_deployment);
+        None for research, backtests and the daily simulation.
     """
 
     name: str
@@ -101,6 +104,34 @@ class Strategy:
     weights: ModuleType
     calendar: str = "XNYS"
     timezone: str = "America/New_York"
+    deployment: object = None
+
+    @property
+    def records(self):
+        """
+        Folder of the run records: the deployment's records/ when one is bound,
+        else strategy/{name}/records (backtests, the daily simulation).
+
+        Returns
+        -------
+        folder : Path
+            records/ folder.
+        """
+
+        return (Path(self.deployment.folder) if self.deployment is not None else self.folder) / "records"
+
+    @property
+    def owner(self):
+        """
+        Prefix of the client_order_ids: the deployment id when one is bound, else the strategy name.
+
+        Returns
+        -------
+        owner : str
+            Deployment id or strategy name.
+        """
+
+        return self.deployment.id if self.deployment is not None else self.name
 
 # %%
 # Helpers

@@ -43,7 +43,7 @@ def test_text_names_the_task_its_exit_code_and_its_logs(task):
     first = text.splitlines()[0]
     assert task in first and str(lookup(SAMPLE_EVENT, EXIT_CODE)) in first
     assert f"aws logs tail /ecs/{task} " in text and f"$252Fecs$252F{task}" in text
-    assert "#dashboards/dashboard/oxs-infra" in text
+    assert "#dashboards/dashboard/OXS-Infra" in text
 
 def test_alarm_descriptions_fit_cloudwatch():
     """
@@ -67,5 +67,5 @@ def test_drawdown_alarm_text():
     """
 
     text = drawdown_alarm("strategy_example", 0.08)
-    assert "strategy_example" in text and "8%" in text and "#dashboards/dashboard/oxs-strategies" in text
+    assert "strategy_example" in text and "8%" in text and "#dashboards/dashboard/OXS-Strategy" in text
     assert len(text) <= 1024

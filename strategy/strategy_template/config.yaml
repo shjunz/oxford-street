@@ -102,8 +102,8 @@ paper:
   enabled: false              # 开关；取值范围：true / false，提交订单前的安全开关，只在加了 --submit 的时候才会被检查, 只有为true时才能实盘下单；读取文件：runner.py
   broker: ibkr                # 券商；取值范围：ibkr（不填即 ibkr）；读取文件：loader.py（校验）、oxs/live/brokers（make_broker）
   mode: paper                 # 交易模式；取值范围：只接受 paper，后期增加Live 真钱交易；读取文件：loader.py（校验）、oxs/live/brokers
-  account:                    # paper 账户名，一个策略一个账户；取值范围：字母、数字、下划线；.env 中要有 IBKR_<账户名大写>_ACCOUNT_ID（DU 开头，另可选 _HOST / _PORT / _CLIENT_ID / _MARKET_DATA_TYPE）；读取文件：oxs/live/brokers
-  capital:                    # 策略资金（美元）；权重 = 名义金额 / capital，手数 = 权重 × capital /（价格 × 合约乘数）取整；取值范围：> 0 且不超过 paper 账户净值；读取文件：runner.py、oxs/risk（risk_account）、oxs/execution（算整数手和换手率）
+  account:                    # paper 账户名；上线后以 strategy/deployments.yaml 里 deployment 的 account 为准，一个账户同一时间只跑一个 deployment（AD-59）；取值范围：字母、数字、下划线；.env 中要有 IBKR_<账户名大写>_ACCOUNT_ID（DU 开头，另可选 _HOST / _PORT / _CLIENT_ID / _MARKET_DATA_TYPE）；读取文件：oxs/live/brokers
+  capital:                    # 策略资金（美元），deployment 的 capital 不为空时以它为准；权重 = 名义金额 / capital，手数 = 权重 × capital /（价格 × 合约乘数）取整；取值范围：> 0 且不超过 paper 账户净值；读取文件：runner.py、oxs/risk（risk_account）、oxs/execution（算整数手和换手率）
   order_type:                 # 订单类型；取值范围：market（市价单，提交后立即成交，不填即 market）/ moc（收盘市价单；CME 期货不支持，IBKR what-if 会拦下）/ limit（限价单：weights.py 的 limit_prices 给连续合约的限价，按同一比例换到实际下单的合约，再按 min_tick 取整，买单向下、卖单向上）；读取文件：loader.py（校验）、oxs/execution（execution_submit_gate、execution_limit_prices、execution_submit）、oxs/live/brokers
   roll_days:                  # 换月：距换月日（最后交易日；MGC 等实物交割品种为第一通知日）不足这么多个交易日（含）就换到下一个合约，旧合约平仓（reason roll）、新合约开仓；换月只在调仓日检查，所以不能小于两次调仓之间的交易日数，否则合约可能在下次调仓前到期，加载策略时会报错；取值范围：整数，D ≥ 1 / W ≥ 5 / M ≥ 23（不填即 5，所以 M 必须填）；读取文件：loader.py（校验）、oxs/execution（execution_trade_contracts）
   moc_cutoff_minutes:         # 只在 order_type 是 moc 时使用：距收盘不足这么多分钟就不再提交；取值范围：正数（分钟，不填即 15）；读取文件：oxs/execution（execution_submit_gate）

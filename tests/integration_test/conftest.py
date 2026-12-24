@@ -15,7 +15,7 @@ import pytest
 
 from oxs.live.loader import load_strategy
 from oxs.live import runner
-from tests.fakes import CT, FakeBroker
+from tests.fakes import CT, FakeBroker, deployed
 
 # %%
 # Constants
@@ -72,12 +72,12 @@ def make_strategy(tmp_path, weight):
     folder.mkdir(parents=True, exist_ok=True)
     strategy = load_strategy("strategy_example")
 
-    return replace(strategy, name="demo", folder=folder,
+    return deployed(replace(strategy, name="demo", folder=folder,
                    config={**strategy.config, "universe": MEMBERS,
                            **dict.fromkeys(("drawdown", "costs", "attribution", "features"))},
                    paper={**strategy.paper, "enabled": True, "capital": 100000},
                    data=SimpleNamespace(fetch=fetch),
-                   weights=SimpleNamespace(compute=compute, limit_prices=limit_prices))
+                   weights=SimpleNamespace(compute=compute, limit_prices=limit_prices)), account="DEMO")
 
 # %%
 # Offline Rebalance
@@ -103,7 +103,7 @@ class Runner:
         self.code = self.broker = self.folder = None
 
     def __call__(self, weight=0.05, previous=(), paper=None, rebalance=None, at=None, broker=None, config=None,
-                 **kwargs):
+                 deployment=None, **kwargs):
         """
         Run rebalance("demo", **kwargs).
 
@@ -121,15 +121,20 @@ class Runner:
             Extra FakeBroker arguments.
         config : dict or None
             Overrides of other config.yaml blocks.
+        deployment : dict or None
+            Overrides of the deployment (id, account, status, folder); records
+            and order ids follow its id and folder.
 
         Returns
         -------
         record : dict or None
-            The newest records/*-rebalance.json, None if no record was written.
+            The newest records/*-rebalance.json of the deployment, None if no record was written.
         """
 
         strategy = make_strategy(self.tmp_path, weight)
-        strategy = replace(strategy, paper={**strategy.paper, **(paper or {})},
+        if deployment:
+            strategy = replace(strategy, deployment=replace(strategy.deployment, **deployment))
+        strategy = replace(strategy, paper={**strategy.paper, "account": strategy.deployment.account, **(paper or {})},
                            config={**strategy.config,
                                    "rebalance": {**REBALANCE, "days": "D", **(rebalance or {})},
                                    **(config or {})})
@@ -141,7 +146,7 @@ class Runner:
         self.monkeypatch.setattr(runner, "_instruments", lambda: (INSTRUMENTS, []))
 
         self.code = runner.rebalance("demo", **kwargs)
-        paths = sorted((strategy.folder / "records").glob("*-rebalance.json"))
+        paths = sorted(strategy.records.glob("*-rebalance.json"))
         return json.loads(paths[-1].read_text()) if paths else None
 
 # Offline rebalance runner

@@ -1,5 +1,5 @@
 """
-test_deploy_config.py - Unit tests of infra/deploy_config.py: environments from cdk.json, names and the strategies to schedule.
+test_deploy_config.py - Unit tests of infra/deploy_config.py: environments from cdk.json, names and the strategy deployments to schedule.
 """
 
 # %%
@@ -151,6 +151,37 @@ def test_template_is_never_deployed():
 
     names = [s.name for s in deployed_strategies()]
     assert "strategy_template" not in names and "strategy_example" in names
+
+def test_one_strategy_per_deployment_that_holds_an_account(tmp_path):
+    """
+    Created and closed deployments get no schedule; each other one is the strategy bound to it, with
+    its account and capital, and its id names the schedules.
+    """
+
+    (tmp_path / "strategy_example").mkdir()
+    (tmp_path / "strategy_example" / "config.yaml").write_text("")
+    (tmp_path / "deployments.yaml").write_text("""deployments:
+- {id: strategy_example, strategy: strategy_example, account: STRATEGY_EXAMPLE, mode: paper, status: closed,
+   start: '2026-01-05T00:00:00+00:00', end: '2026-06-01T00:00:00+00:00', folder: .}
+- {id: example-b, strategy: strategy_example, account: SECOND, mode: paper, status: paused, capital: 500000,
+   start: '2026-06-02T00:00:00+00:00'}
+- {id: example-c, strategy: strategy_example, account: THIRD, mode: paper, status: created}
+""")
+    s, = deployed_strategies(tmp_path)
+    assert (s.name, s.owner, s.paper["account"], s.paper["capital"]) == ("strategy_example", "example-b", "SECOND",
+                                                                         500000)
+    assert not deploy_config.trades(s)
+    assert {x["name"] for x in rebalance_schedules(s)} >= {"oxs-rebalance-example-b-0830"}
+
+def test_historical_deployment_keeps_the_schedule_names():
+    """
+    The deployment made before the registry existed has the strategy's name as id, so the schedules keep
+    their names (oxs-rebalance-strategy_example-HHMM) and nothing is re-created.
+    """
+
+    s, = [x for x in deployed_strategies() if x.name == "strategy_example"]
+    assert s.owner == "strategy_example" and deploy_config.trades(s)
+    assert all(x["name"].startswith("oxs-rebalance-strategy_example-") for x in rebalance_schedules(s))
 
 def test_one_schedule_per_rebalance_time(strategies):
     """

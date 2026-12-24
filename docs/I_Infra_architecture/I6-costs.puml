@@ -53,7 +53,7 @@ rectangle "AWS（一个 prod 账号，eu-west-2）" as AWS <<aws>> {
   }
 
   rectangle "<b>免费额度内：$0</b>（超出额度才收费）" as FREE <<grp>> {
-    rectangle "<$CloudWatch{scale=0.4,color=#E7157B}>\n$aws("CloudWatch")\n$awst("metric") 2 + 每个策略 4 个（前 10 个免费，之后 $0.30 / 个）\nalarm 2 + 每个策略 1 个（前 10 个免费，之后 $0.10 / 个）\n$awst("dashboard") 2 个（前 3 个免费，之后 $3 / 个）\n$aws("CloudWatch Logs") 写入、存储和 Logs Insights 查询（共 5 GB 免费）" as CW <<aws>><<cost>>
+    rectangle "<$CloudWatch{scale=0.4,color=#E7157B}>\n$aws("CloudWatch")\n$awst("metric") 2 + 每个上线的 deployment 4 个（前 10 个免费，之后 $0.30 / 个）\nalarm 2 + 每个上线的 deployment 1 个（前 10 个免费，之后 $0.10 / 个）\n$awst("dashboard") 2 个 OXS-Infra、OXS-Strategy（前 3 个免费，之后 $3 / 个；AD-60）\n停止事件多写一条 rule、日志多几行 oxs_step、oxs_run\n$aws("CloudWatch Logs") 写入、存储和 Logs Insights 查询（共 5 GB 免费）" as CW <<aws>><<cost>>
     rectangle "其他\n$aws("Lambda")、$aws("SNS") 邮件、$aws("EventBridge") rule、$aws("EventBridge Scheduler")\n$aws("AWS Budgets")（前 2 个 budget 免费）、$aws("SSM Parameter Store") $awst("standard parameter")、$aws("IAM")\n$aws("VPC")、$awst("Internet Gateway")、$awst("S3 gateway endpoint")、$awst("security group")、CloudFormation\n流出 internet 的流量（每月前 100 GB 免费）" as OTHER <<aws>><<cost>>
   }
 }

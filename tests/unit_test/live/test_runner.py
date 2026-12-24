@@ -14,6 +14,7 @@ import pytest
 
 from oxs.live import runner
 from oxs.live.brokers.base import NY, MarketClock
+from tests.fakes import deployed
 
 # %%
 # Constants
@@ -34,7 +35,8 @@ def strategy(tmp_path):
 
     folder = tmp_path / "strategy" / "demo"
     folder.mkdir(parents=True)
-    return SimpleNamespace(name="demo", folder=folder, config={"params": {}, "rebalance": {"days": "D"}}, paper={})
+    return deployed(SimpleNamespace(name="demo", folder=folder, config={"params": {}, "rebalance": {"days": "D"}},
+                                    paper={"account": "DEMO"}))
 
 # Run record of one round
 def _record(status="dry_run", mode="dry_run", exec_session="2026-12-14", slot="14:45"):
@@ -115,8 +117,11 @@ def test_submit_record_prints_the_rebalance_metric(strategy, capsys, monkeypatch
     monkeypatch.setattr(runner.storage, "save", lambda path, body, producer: None)
     runner._write_record(strategy, _record(status=status, mode=mode))
     lines = [json.loads(line) for line in capsys.readouterr().out.splitlines() if line.startswith("{")]
-    expected = [] if printed is None else [{"oxs_metric": "RebalanceFailed", "strategy": "demo", "value": printed}]
-    assert lines == expected
+    expected = [] if printed is None else [{"oxs_metric": "RebalanceFailed", "strategy": "demo", "deployment": "demo",
+                                            "account": "DEMO", "value": printed}]
+    assert [x for x in lines if "oxs_metric" in x] == expected
+    event, = [x for x in lines if x.get("oxs_event") == "rebalance"]
+    assert (event["deployment"], event["account"], event["status"]) == ("demo", "DEMO", status)
 
 def test_dry_run_overwrites_a_dry_run(strategy):
     """

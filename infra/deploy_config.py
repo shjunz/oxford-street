@@ -1,5 +1,5 @@
 """
-deploy_config.py - Names shared by the stacks, the settings of one environment, and the strategies to schedule.
+deploy_config.py - Names shared by the stacks, the settings of one environment, and the strategy deployments to schedule.
 """
 
 # Every AWS name here follows AD-27 (docs/I_Infra_architecture/README.md); a stack uses these
@@ -392,35 +392,63 @@ def image_tag(node):
 # %%
 # Strategies
 
-# Every strategy that can be deployed
+# Every strategy deployment to schedule
 def deployed_strategies(root=STRATEGY_ROOT):
     """
-    Strategies under strategy/ with a config.yaml, loaded as the runner loads them.
+    One strategy per deployment of root/deployments.yaml that still holds its
+    account (created and closed ones have no schedule), loaded as the runner
+    loads them and bound to that deployment (AD-59).
 
     Parameters
     ----------
     root : Path
-        Folder of the strategy folders.
+        Folder of the strategy folders and of deployments.yaml.
 
     Returns
     -------
     strategies : list of Strategy
-        oxs.live.loader.Strategy per folder, sorted by name; strategy_template
-        and folders without config.yaml are left out.
+        oxs.live.loader.Strategy bound to its deployment (account, capital,
+        records, owner), sorted by deployment id; strategy_template and strategies
+        without such a deployment are left out.
 
     Raises
     ------
     ValueError
         If a config.yaml is not valid (oxs.live.loader.load_strategy).
+        If deployments.yaml is not valid (oxs.live.deployments.check_registry).
     """
 
+    from oxs.live.deployments import REGISTRY, SCHEDULED, bind_deployment, load_registry
     from oxs.live.loader import load_strategy
 
-    names = sorted(p.parent.name for p in root.glob("*/config.yaml") if p.parent.name not in SKIPPED_STRATEGIES)
+    names = {p.parent.name for p in root.glob("*/config.yaml") if p.parent.name not in SKIPPED_STRATEGIES}
+    registry = load_registry(root / REGISTRY)
+    held = sorted((d for d in registry if d.strategy in names and d.status in SCHEDULED), key=lambda d: d.id)
 
-    return [load_strategy(n) for n in names]
+    return [bind_deployment(load_strategy(d.strategy), d.id, registry) for d in held]
 
-# Rebalance schedules of one strategy
+# True if a deployment's rebalance may send orders
+def trades(strategy):
+    """
+    True if the strategy's deployment is active; a paused or stopped one only
+    keeps its performance run (AD-59).
+
+    Parameters
+    ----------
+    strategy : Strategy
+        Strategy bound to its deployment.
+
+    Returns
+    -------
+    trading : bool
+        True if the deployment status is active.
+    """
+
+    from oxs.live.deployments import TRADING
+
+    return strategy.deployment.status in TRADING
+
+# Rebalance schedules of one deployment
 def rebalance_schedules(strategy):
     """
     One schedule per rebalance time, as `python -m oxs.live schedule` prints them.
@@ -428,12 +456,13 @@ def rebalance_schedules(strategy):
     Parameters
     ----------
     strategy : Strategy
-        Loaded strategy.
+        Strategy bound to its deployment.
 
     Returns
     -------
     schedules : list of dict
-        name (oxs-rebalance-{strategy}-{HHMM}), expression and timezone.
+        name (oxs-rebalance-{deployment}-{HHMM}), expression and timezone; the
+        historical deployment's id is the strategy name, so its names stay as before.
     """
 
     from oxs.execution.rebalance_schedule import execution_rebalance_times, execution_schedule
@@ -442,4 +471,4 @@ def rebalance_schedules(strategy):
     times = execution_rebalance_times(rule)
     schedules = execution_schedule(rule, strategy.calendar, strategy.timezone)
 
-    return [{"name": f"oxs-rebalance-{strategy.name}-{t:%H%M}", **x} for t, x in zip(times, schedules)]
+    return [{"name": f"oxs-rebalance-{strategy.owner}-{t:%H%M}", **x} for t, x in zip(times, schedules)]

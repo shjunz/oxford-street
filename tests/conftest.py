@@ -20,14 +20,16 @@ import pytest
 
 # Local files in every test, whatever the environment says
 @pytest.fixture(autouse=True)
-def local_storage(monkeypatch):
+def local_storage(tmp_path, monkeypatch):
     """
-    Turn the S3 backend off, so no test reaches a real bucket.
+    Turn the S3 backend off, so no test reaches a real bucket, and keep the
+    account locks and fences (accounts/) in the test's temporary folder.
     """
 
-    from oxs.runtime import storage
+    from oxs.runtime import storage, task
 
     monkeypatch.setattr(storage, "BUCKET", None)
+    monkeypatch.setattr(task, "account_folder", lambda account: tmp_path / "accounts" / account)
 
 # %%
 # Data Folder

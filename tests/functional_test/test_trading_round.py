@@ -66,6 +66,8 @@ def round_env(tmp_path, data_dir, monkeypatch):
     folder.mkdir(parents=True)
     for name in STRATEGY_FILES:
         shutil.copy(source / name, folder / name)
+    # The registry as shipped: one deployment strategy_example in the strategy folder itself
+    shutil.copy(loader.STRATEGY_ROOT / "deployments.yaml", tmp_path / "strategy" / "deployments.yaml")
     # No shared features: these rounds run without the nightly data_update that computes them; the rebalance rule is fixed
     content = yaml.safe_load((folder / "config.yaml").read_text())
     data = {k: v for k, v in content["data"].items() if k != "bar_minutes"}  # daily bars: 14:45 is off a 30-minute bar
@@ -244,7 +246,7 @@ def test_status_prints_account(round_env, capsys):
 
     assert cli.main(["status", "strategy_example"]) == 0
     out = capsys.readouterr().out
-    assert "strategy_example · ibkr account STRATEGY_EXAMPLE · equity 1,000,000.00" in out
+    assert "strategy_example · deployment strategy_example (active) · ibkr account STRATEGY_EXAMPLE · equity 1,000,000.00" in out
     assert "positions (0)" in out
 
 # %%

@@ -154,6 +154,30 @@ def test_only_enabled_strategies_run(schedules, synth, make_env, resources):
     off = synth(make_env(schedules_enabled=False))["compute"]
     assert {s["Properties"]["State"] for s in resources(off, "AWS::Scheduler::Schedule").values()} == {"DISABLED"}
 
+def test_paused_deployment_keeps_only_its_performance(synth, make_env, strategies, resources):
+    """
+    A paused or stopped deployment sends no orders: its rebalance is DISABLED, its performance still
+    runs (AD-59), and the gateway windows leave out its rebalance times.
+    """
+
+    strategies[0].deployment.status = "paused"
+    compute = synth(make_env(), strategies=strategies)["compute"]
+    states = {s["Properties"]["Name"]: s["Properties"]["State"]
+              for s in resources(compute, "AWS::Scheduler::Schedule").values()}
+    assert states["oxs-rebalance-demo-0900"] == states["oxs-rebalance-demo-1445"] == "DISABLED"
+    assert states["oxs-performance-demo"] == "ENABLED"
+    assert "oxs-gateway-start-0845" not in states and "oxs-gateway-start-1600" in states
+
+def test_deployment_of_the_other_mode_is_refused(synth, make_env, strategies):
+    """
+    The gateway logs in to one kind of account: a live deployment in a paper environment
+    fails the synth instead of being scheduled (AD-56, AD-59).
+    """
+
+    strategies[1].deployment.mode = "live"
+    with pytest.raises(ValueError, match=r"deployments \['other'\] are not paper"):
+        synth(make_env(), strategies=strategies)
+
 def test_run_task_pins_the_revision_and_command(schedules):
     """
     The RunTask input names this deploy's task definition (AD-32), the command and
@@ -165,7 +189,9 @@ def test_run_task_pins_the_revision_and_command(schedules):
     assert target["RetryPolicy"]["MaximumEventAgeInSeconds"] == 600
     text = json.dumps(target["Input"])
     assert '{"Ref": "oxsliveTask' in text
-    assert '\\"Command\\":[\\"python\\",\\"-m\\",\\"oxs.live\\",\\"rebalance\\",\\"demo\\",\\"--submit\\"]' in text
+    assert '\\"Command\\":[\\"python\\",\\"-m\\",\\"oxs.live\\",\\"rebalance\\",\\"demo\\",\\"--deployment\\",\\"demo\\",\\"--submit\\"]' in text
+    performance = json.dumps(schedules["oxs-performance-demo"]["Target"]["Input"])
+    assert '\\"performance\\",\\"demo\\",\\"--deployment\\",\\"demo\\"]' in performance
     assert '\\"AssignPublicIp\\":\\"ENABLED\\"' in text
     data = json.dumps(schedules["oxs-data-update-ibkr"]["Target"]["Input"])
     assert '\\"oxs.etl.provider.ibkr.pipeline\\",\\"--account\\",\\"DEMO\\"' in data
@@ -202,20 +228,24 @@ def test_paper_gateway_runs_in_windows(schedules, compute, resources):
     assert service["Properties"]["DesiredCount"] == 0
 
 @pytest.mark.parametrize("overrides", [{"trading_mode": "live", "ib_gateway_count": 1}, {"schedules_enabled": False}])
-def test_no_gateway_windows(synth, make_env, resources, overrides):
+def test_no_gateway_windows(synth, make_env, strategies, resources, overrides):
     """
     Live trading keeps the gateway running all day (AD-3); with the schedules off there is nothing to cover.
     """
 
+    for s in strategies:
+        s.deployment.mode = overrides.get("trading_mode", "paper")
     compute = synth(make_env(**overrides))["compute"]
     names = [s["Properties"]["Name"] for s in resources(compute, "AWS::Scheduler::Schedule").values()]
     assert not [n for n in names if n.startswith("oxs-gateway-")]
 
-def test_live_gateway_reads_the_live_login(synth, make_env, resources):
+def test_live_gateway_reads_the_live_login(synth, make_env, strategies, resources):
     """
     trading_mode live: the gateway gets live_username and live_password (AD-56).
     """
 
+    for s in strategies:
+        s.deployment.mode = "live"
     compute = synth(make_env(trading_mode="live", ib_gateway_count=1))["compute"]
     gateway, = [c for t in resources(compute, "AWS::ECS::TaskDefinition").values()
                 for c in t["Properties"]["ContainerDefinitions"] if c["Name"] == "ib-gateway"]

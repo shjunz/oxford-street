@@ -31,7 +31,7 @@ from aws_cdk import aws_ssm as ssm
 
 from deploy_config import (CLUSTER, CONNECTION_KEYS, DATA_TASK, GATEWAY, GATEWAY_PORTS, GATEWAY_REPOSITORY,
                            LIVE_TASK, OXS_REPOSITORY, SCHEDULE_GROUP, env_name, gateway_windows, log_group,
-                           rebalance_schedules, ssm_name)
+                           rebalance_schedules, ssm_name, trades)
 from oxs.execution.rebalance_schedule import execution_rebalance_times
 
 # %%
@@ -93,7 +93,7 @@ class ComputeStack(cdk.Stack):
     identity : IdentityStack
         Roles and the IBKR secret.
     strategies : list of Strategy
-        Strategies to schedule (deploy_config.deployed_strategies).
+        Strategy deployments to schedule (deploy_config.deployed_strategies).
     image_tag : str
         Git sha of the oxs image.
     **kwargs
@@ -106,13 +106,21 @@ class ComputeStack(cdk.Stack):
         If a data update's provider has no command.
         If a scheduled strategy's rebalance.timezone is not CLOSE_TIMEZONE in
         the paper phase, where the gateway windows need one time zone.
+        If a deployment's mode is not the environment's trading_mode: the
+        gateway logs in to one kind of account only (AD-56, AD-59).
     """
 
     def __init__(self, scope, construct_id, env_config, network, identity, strategies, image_tag, **kwargs):
         super().__init__(scope, construct_id, **kwargs)
 
+        # Every deployment trades the kind of account the gateway logs in to
+        other_mode = sorted(s.owner for s in strategies if s.deployment.mode != env_config.trading_mode)
+        if other_mode:
+            raise ValueError(f"deployments {other_mode} are not {env_config.trading_mode} "
+                             "(cdk.json trading_mode); one environment trades one kind of account")
+
         # Every account used must have its connection settings in SSM
-        accounts = {s.name: s.paper["account"].upper() for s in strategies}
+        accounts = {s.owner: s.paper["account"].upper() for s in strategies}
         data_accounts = {p: a.upper() for p, a in env_config.data_update.items()}
         known = {a.upper() for a in env_config.client_id_base}
         missing = sorted((set(accounts.values()) | set(data_accounts.values())) - known)
@@ -225,7 +233,7 @@ class ComputeStack(cdk.Stack):
     def _schedules(self, env_config, network, identity, strategies, data_accounts):
         """
         The schedule group oxs, its role, and one schedule per rebalance time,
-        per strategy's performance and per provider's data update.
+        per deployment's performance and per provider's data update.
 
         Parameters
         ----------
@@ -236,7 +244,8 @@ class ComputeStack(cdk.Stack):
         identity : IdentityStack
             Roles the started tasks get.
         strategies : list of Strategy
-            Strategies to schedule; one with paper.enabled false gets DISABLED schedules.
+            Strategy deployments to schedule; one with paper.enabled false gets DISABLED
+            schedules, a paused or stopped one a DISABLED rebalance (AD-59).
         data_accounts : dict
             Account name per provider.
 
@@ -286,15 +295,18 @@ class ComputeStack(cdk.Stack):
                     retry_policy=scheduler.CfnSchedule.RetryPolicyProperty(
                         maximum_event_age_in_seconds=RETRY_MAX_AGE, maximum_retry_attempts=RETRY_ATTEMPTS)))
 
-        # Per strategy: one rebalance per time (AD-24 skips late ones), one performance
+        # Per deployment: one rebalance per time (AD-24 skips late ones) while it is active, one
+        # performance while it holds the account (AD-59); every command names the deployment
         live = ["python", "-m", "oxs.live"]
         for s in strategies:
             enabled = env_config.schedules_enabled and bool(s.paper["enabled"])
+            deployment = ["--deployment", s.owner]
             for x in rebalance_schedules(s):
                 add(x["name"], x["expression"], x["timezone"], self.live_task,
-                    [*live, "rebalance", s.name, "--submit"], enabled, f"{s.name} rebalance --submit")
-            add(f"oxs-performance-{s.name}", PERFORMANCE_CRON, CLOSE_TIMEZONE, self.live_task,
-                [*live, "performance", s.name], enabled, f"{s.name} performance")
+                    [*live, "rebalance", s.name, *deployment, "--submit"], enabled and trades(s),
+                    f"{s.name} {s.owner} rebalance --submit")
+            add(f"oxs-performance-{s.owner}", PERFORMANCE_CRON, CLOSE_TIMEZONE, self.live_task,
+                [*live, "performance", s.name, *deployment], enabled, f"{s.name} {s.owner} performance")
 
         # Per provider: the nightly data update
         for provider, account in sorted(data_accounts.items()):
@@ -310,8 +322,8 @@ class ComputeStack(cdk.Stack):
             if not s.paper["enabled"]:
                 continue
             if s.timezone != CLOSE_TIMEZONE:
-                raise ValueError(f"{s.name}: gateway windows need rebalance times in {CLOSE_TIMEZONE}")
-            starts += [*execution_rebalance_times(s.config["rebalance"]), PERFORMANCE_TIME]
+                raise ValueError(f"{s.owner}: gateway windows need rebalance times in {CLOSE_TIMEZONE}")
+            starts += [*(execution_rebalance_times(s.config["rebalance"]) if trades(s) else []), PERFORMANCE_TIME]
         for start, stop in gateway_windows(starts):
             for name, at, count in [("start", start, 1), ("stop", stop, 0)]:
                 scheduler.CfnSchedule(

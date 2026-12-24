@@ -35,11 +35,14 @@ def make_env():
 @pytest.fixture
 def strategies():
     """
-    demo: enabled, two rebalance times, drawdown rule at 8%; other: not enabled, one time, no drawdown rule.
+    Strategies bound to a deployment (deploy_config.deployed_strategies), whose
+    id is the strategy name. demo: enabled and active, two rebalance times,
+    drawdown rule at 8%; other: not enabled, one time, no drawdown rule.
     """
 
-    def strategy(name, account, enabled, times, drawdown=None):
-        return SimpleNamespace(name=name, paper={"account": account, "enabled": enabled},
+    def strategy(name, account, enabled, times, drawdown=None, status="active"):
+        return SimpleNamespace(name=name, owner=name, deployment=SimpleNamespace(id=name, mode="paper", status=status),
+                               paper={"account": account, "enabled": enabled},
                                config={"rebalance": {"days": "D", "times": times}, "drawdown": drawdown},
                                calendar="CMES", timezone="America/Chicago")
 

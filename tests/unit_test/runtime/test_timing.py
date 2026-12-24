@@ -52,3 +52,15 @@ def test_start_forgets_the_earlier_run():
         pass
     start_timing()
     assert timing_steps() == []
+
+def test_every_step_number_has_one_component():
+    """
+    Each C4 step number ①–㉚ belongs to exactly one component of the dashboards; a name without one is N/A.
+    """
+
+    from oxs.runtime.timing import COMPONENTS, STEP_NUMBERS, step_component
+
+    numbers = [n for numbers in COMPONENTS.values() for n in numbers]
+    assert sorted(numbers) == sorted(STEP_NUMBERS) and len(numbers) == len(set(numbers)) == 30
+    assert step_component("⑨–⑫ data") == "ETL" and step_component("㉘.5 download records") == "Runtime"
+    assert step_component("save") == "N/A"

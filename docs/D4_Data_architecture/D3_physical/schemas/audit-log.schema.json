@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:oxs:schema:audit-log:1",
   "title": "AuditLog 审计日志",
-  "description": "每个 ECS 任务结束时（失败也一样）写一份，列出这次上传到 S3 的每个对象。用 version_id 可以把文件夹还原到任意一次运行结束时的状态。S3 key: strategy/{name}/_meta/audit/{run_id}.json（策略任务），或 providers/{provider}/_meta/audit/{run_id}.json（共享下载任务）",
+  "description": "每个 ECS 任务结束时（失败也一样）写一份，列出这次上传到 S3 的每个对象。用 version_id 可以把文件夹还原到任意一次运行结束时的状态。S3 key: {deployment 文件夹}/_meta/audit/{run_id}.json（实盘任务，deployment 文件夹见 run-record），strategy/{name}/_meta/audit/{run_id}.json（仿真任务），或 providers/{provider}/_meta/audit/{run_id}.json（共享下载任务）",
   "type": "object",
   "required": [
     "schema",
@@ -31,6 +31,20 @@
     "provider": {
       "type": "string",
       "description": "共享下载任务写，例如 ibkr；策略任务不写"
+    },
+    "deployment": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_-]{0,44}$",
+      "description": "实盘任务写：任务所属的 deployment（strategy/deployments.yaml）"
+    },
+    "account": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9_]*$",
+      "description": "实盘任务写：任务持有的账户锁 accounts/{ACCOUNT}/_meta/lock 的账户名"
+    },
+    "trading_mode": {
+      "enum": ["paper", "live"],
+      "description": "实盘任务写：deployment 的 mode，账户是 paper 还是 live"
     },
     "command": {
       "type": "string",

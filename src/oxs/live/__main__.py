@@ -1,5 +1,5 @@
 '''
-__main__.py - Command line: python -m oxs.live {rebalance,schedule,status,performance,halt,flatten} STRATEGY [options].
+__main__.py - Command line: python -m oxs.live {rebalance,schedule,status,performance,halt,flatten,history,deployment} ...
 '''
 
 # %%
@@ -8,16 +8,60 @@ __main__.py - Command line: python -m oxs.live {rebalance,schedule,status,perfor
 import argparse
 import sys
 
-from oxs.live import runner
+from oxs.live import deployments, runner
 from oxs.runtime.task import run_read_only, run_task
 
 # %%
 # Command Line
 
+# Lifecycle sub-commands of `deployment`, besides list and create
+LIFECYCLE = tuple(deployments.TRANSITIONS)
+
+# The deployment lifecycle
+def _deployment_command(args):
+    """
+    Run one `deployment` sub-command: list, create, or a lifecycle change.
+    They only change strategy/deployments.yaml; deploy oxs-compute afterwards.
+
+    Parameters
+    ----------
+    args : argparse.Namespace
+        Parsed command line.
+
+    Returns
+    -------
+    code : int
+        0 on success, 1 if the registry refuses the change.
+    """
+
+    try:
+        if args.action == "list":
+            for d in deployments.load_registry():
+                print(f"{d.id:<32} {d.strategy:<24} {d.account:<20} {d.mode:<6} {d.status:<8} "
+                      f"{d.start.isoformat() if d.start else '-':<26} {d.end.isoformat() if d.end else '-'}")
+            return 0
+        if args.action == "create":
+            d = deployments.create_deployment(args.id, args.strategy, args.account, args.mode, args.capital,
+                                                 args.start)
+        elif args.action == "close":
+            # The settlement record comes from S3 when the deployment settled there
+            d = next((x for x in deployments.load_registry() if x.id == args.id), None)
+            if d is not None:
+                run_read_only(lambda: 0, d.strategy, folders=[d.folder])
+            d = deployments.change_status(args.id, "close")
+        else:
+            d = deployments.change_status(args.id, args.action)
+    except ValueError as exc:
+        print(f"deployment {args.action}: {exc}")
+        return 1
+    print(f"{d.id}: {d.status}; commit strategy/{deployments.REGISTRY} and deploy oxs-compute")
+
+    return 0
+
 # Command line entry point
 def main(argv=None):
     """
-    Parse the command line and run one command on one strategy.
+    Parse the command line and run one command on one strategy's deployment.
 
     Parameters
     ----------
@@ -35,21 +79,27 @@ def main(argv=None):
     flatten without --yes only prints a warning:
 
     >>> main(["flatten", "strategy_example"])
-    flatten closes every position in this strategy's paper account; re-run with --yes
+    flatten closes every position in this deployment's account; re-run with --yes
     1
 
-    A dry-run rebalance, the same as python -m oxs.live rebalance strategy_example:
+    A dry-run rebalance of the strategy's running deployment:
 
     >>> main(["rebalance", "strategy_example"])  # doctest: +SKIP
     0
     """
 
-    # One sub-command per action, each taking the strategy folder name
+    # One sub-command per action, each taking the strategy folder name and, optionally, the deployment
     parser = argparse.ArgumentParser(prog="python -m oxs.live", description="Paper trading runner")
     sub = parser.add_subparsers(dest="command", required=True)
 
-    p = sub.add_parser("rebalance", help="plan orders (dry run by default); --submit sends them")
-    p.add_argument("strategy")
+    def command(name, help_text):
+        p = sub.add_parser(name, help=help_text)
+        p.add_argument("strategy")
+        p.add_argument("--deployment", help="deployment id in strategy/deployments.yaml; "
+                                            "default: the strategy's only running deployment")
+        return p
+
+    p = command("rebalance", "plan orders (dry run by default); --submit sends them")
     p.add_argument("--submit", action="store_true", help="send orders to the paper account")
     p.add_argument("--asof", help="dry run for a past signal session, YYYY-MM-DD")
     p.add_argument("--force", action="store_true",
@@ -58,44 +108,75 @@ def main(argv=None):
     p = sub.add_parser("schedule", help="EventBridge Scheduler expressions of the rebalance times")
     p.add_argument("strategy")
 
-    p = sub.add_parser("status", help="account, positions and recent orders")
-    p.add_argument("strategy")
+    command("status", "account, positions and recent orders")
 
-    p = sub.add_parser("performance", help="live results and fills, as a PDF in records/; paper: also against the saved backtest")
-    p.add_argument("strategy")
+    p = command("performance", "live results and fills, as a PDF in records/; paper: also against the saved backtest")
     p.add_argument("--start", help="execution session of the first live trade, YYYY-MM-DD; default from records/")
+    p.add_argument("--settle", action="store_true",
+                   help="also check the stopped deployment can be closed (flat switch) and release its account")
 
-    p = sub.add_parser("halt", help="cancel all open orders")
-    p.add_argument("strategy")
+    command("halt", "cancel all open orders of the deployment's account")
 
-    p = sub.add_parser("flatten", help="cancel open orders and close all positions")
-    p.add_argument("strategy")
+    p = command("flatten", "cancel open orders and close all positions of the deployment's account")
     p.add_argument("--yes", action="store_true", help="required confirmation")
+
+    p = sub.add_parser("history", help="live P&L of every deployment of a strategy and its lifetime")
+    p.add_argument("strategy")
+
+    p = sub.add_parser("deployment", help="list, create or change the lifecycle of a deployment")
+    actions = p.add_subparsers(dest="action", required=True)
+    actions.add_parser("list", help="every deployment")
+    c = actions.add_parser("create", help="new deployment in state created")
+    c.add_argument("id")
+    c.add_argument("strategy")
+    c.add_argument("account", help="account name, its connection settings are IBKR_{ACCOUNT}_*")
+    c.add_argument("--mode", required=True, choices=deployments.MODES,
+                   help="paper or live: the kind of the IBKR account (no default)")
+    c.add_argument("--capital", type=float, help="capital in USD; default config.yaml paper.capital")
+    c.add_argument("--start", help="planned start, ISO time with time zone; default when activated")
+    for action in LIFECYCLE:
+        actions.add_parser(action, help=f"{action} a deployment").add_argument("id")
 
     argv = sys.argv[1:] if argv is None else argv
     args = parser.parse_args(argv)
-    command = " ".join(["python -m oxs.live", *argv])
+    line = " ".join(["python -m oxs.live", *argv])
 
-    # Run the chosen command: rebalance and performance as a task on the strategy's files
-    # (steps ㉘, ㉙); status, halt and flatten neither wait for a running task nor save files
+    # Commands without a deployment
+    if args.command == "schedule":
+        return runner.schedule(args.strategy)
+    if args.command == "deployment":
+        return _deployment_command(args)
+    if args.command == "history":
+        folders = [d.folder for d in deployments.load_registry() if d.strategy == args.strategy]
+        return run_read_only(lambda: runner.history(args.strategy), args.strategy, folders=folders)
+    if args.command == "flatten" and not args.yes:
+        print("flatten closes every position in this deployment's account; re-run with --yes")
+        return 1
+
+    # Every other command runs for one deployment, named or the strategy's only running one
+    try:
+        d = deployments.find_deployment(args.strategy, args.deployment)
+    except ValueError as exc:
+        print(f"{args.strategy}: {exc}")
+        return 1
+
+    # rebalance and performance as a task under the account lock (steps ㉘, ㉙); status, halt and
+    # flatten neither wait for a running task nor save files
     if args.command == "rebalance":
         asof = runner.parse_date(args.asof)
-        code = run_task(lambda: runner.rebalance(args.strategy, submit=args.submit, asof=asof, force=args.force),
-                        command, strategy=args.strategy)
-    elif args.command == "schedule":
-        code = runner.schedule(args.strategy)
+        code = run_task(lambda: runner.rebalance(args.strategy, submit=args.submit, asof=asof, force=args.force,
+                                                 deployment=d.id), line, deployment=d)
     elif args.command == "status":
-        code = run_read_only(lambda: runner.status(args.strategy), args.strategy)
+        code = run_read_only(lambda: runner.status(args.strategy, deployment=d.id), args.strategy, folders=[d.folder])
     elif args.command == "performance":
         start = runner.parse_date(args.start)
-        code = run_task(lambda: runner.performance(args.strategy, start=start), command, strategy=args.strategy)
+        code = run_task(lambda: runner.performance(args.strategy, start=start, deployment=d.id, settle=args.settle),
+                        line, deployment=d)
     elif args.command == "halt":
-        code = run_read_only(lambda: runner.halt(args.strategy), args.strategy)
-    elif args.yes:
-        code = run_read_only(lambda: runner.halt(args.strategy, flatten=True), args.strategy)
+        code = run_read_only(lambda: runner.halt(args.strategy, deployment=d.id), args.strategy, folders=[d.folder])
     else:
-        print("flatten closes every position in this strategy's paper account; re-run with --yes")
-        code = 1
+        code = run_read_only(lambda: runner.halt(args.strategy, flatten=True, deployment=d.id), args.strategy,
+                             folders=[d.folder])
 
     return code
 

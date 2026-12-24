@@ -6,6 +6,7 @@ runner with the execution and risk packages, on a fake broker.
 # %%
 # Imports
 import json
+from dataclasses import replace
 from datetime import date, datetime
 
 import pandas as pd
@@ -14,6 +15,7 @@ import pytest
 from oxs.live import runner
 from oxs.live.brokers.base import OrderRecord
 from tests.fakes import CT
+from tests.integration_test.conftest import make_strategy
 from tests.schema_check import schema_errors
 
 # %%
@@ -253,7 +255,7 @@ def test_submit_runs_performance_when_pnl_is_behind(run, tmp_path, monkeypatch):
     _history(tmp_path, [-0.05])
     calls = []
 
-    def performance(name, start=None):
+    def performance(name, start=None, deployment=None):
         calls.append(name)
         _history(tmp_path, [-0.05, -0.07])
         return 0
@@ -272,7 +274,7 @@ def test_failed_catch_up_performance_blocks(run, tmp_path, monkeypatch):
 
     _history(tmp_path, [-0.05])
 
-    def performance(name, start=None):
+    def performance(name, start=None, deployment=None):
         raise RuntimeError("IBKR returned no daily close for MESH7 (102) from 2026-12-11 to 2026-12-11")
 
     monkeypatch.setattr(runner, "performance", performance)
@@ -289,7 +291,7 @@ def test_catch_up_performance_still_behind_blocks(run, tmp_path, monkeypatch):
     """
 
     _history(tmp_path, [-0.05])
-    monkeypatch.setattr(runner, "performance", lambda name, start=None: 0)
+    monkeypatch.setattr(runner, "performance", lambda name, start=None, deployment=None: 0)
     record = run(config={"drawdown": RULE}, submit=True)
     assert run.code == 1 and run.broker.submitted == []
     assert record["failures"] == [
@@ -303,7 +305,7 @@ def test_dry_run_does_not_run_performance(run, tmp_path, monkeypatch):
 
     _history(tmp_path, [-0.05])
     calls = []
-    monkeypatch.setattr(runner, "performance", lambda name, start=None: calls.append(name))
+    monkeypatch.setattr(runner, "performance", lambda name, start=None, deployment=None: calls.append(name))
     assert "run performance first" in run(config={"drawdown": RULE})["failures"][0]
     assert calls == []
 
@@ -404,3 +406,46 @@ def test_position_without_price_blocks_the_round(run):
     record = run(submit=True, weight=0.0, broker={"positions": {"101": 500}, "price": {}})
     assert record["status"] == "blocked" and run.broker.submitted == []
     assert any("no price" in f for f in record["failures"])
+
+# %%
+# Deployments
+
+def test_paused_deployment_does_not_connect(run, capsys):
+    """
+    A --submit run of a paused deployment stops before the broker is reached, with exit code 0, and
+    writes no record (AD-59).
+    """
+
+    assert run(submit=True, deployment={"status": "paused"}) is None
+    assert run.code == 0 and run.broker.submitted == [] and "paused" in capsys.readouterr().out
+
+def test_stale_deployment_sends_nothing(run):
+    """
+    When the account fence names another deployment (the account was switched after this task's code
+    was built), the round is blocked and nothing is sent or cancelled.
+    """
+
+    from oxs.live import deployments
+
+    other = replace(make_strategy(run.tmp_path, 0.05).deployment, id="other", strategy="other")
+    deployments._write_fence(other, "active")
+    record = run(submit=True)
+    assert record["status"] == "blocked" and run.code == 1 and run.broker.submitted == []
+    assert any("held by deployment other" in f for f in record["failures"])
+    assert record["deployment_id"] == "demo" and record["account"] == "DEMO"
+
+def test_two_accounts_keep_their_own_orders_and_records(run, tmp_path):
+    """
+    The same strategy on a second account: its orders carry its deployment id, its records and ledger
+    are in its own folder, and the first deployment's records are untouched.
+    """
+
+    first = run(submit=True)
+    folder = tmp_path / "strategy" / "demo" / "deployments" / "demo-b"
+    second = run(submit=True, deployment={"id": "demo-b", "account": "SECOND", "folder": folder})
+    assert {o["client_order_id"].split("-2026")[0] for o in first["orders"]} == {"demo"}
+    assert {o["client_order_id"].split("-2026")[0] for o in second["orders"]} == {"demo-b"}
+    assert second["account"] == "SECOND" and (folder / "records" / "2026-12-14T1445-rebalance.json").exists()
+    assert json.loads((tmp_path / "strategy" / "demo" / "records" / "2026-12-14T1445-rebalance.json").read_text()
+                      )["deployment_id"] == "demo"
+    assert schema_errors("run-record", second) == []

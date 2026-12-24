@@ -37,10 +37,11 @@ rectangle "$aws("VPC") $res("oxs") · $awst("public subnet") a、b" as VPC <<vpc
 rectangle "Quant Developer 本机\n回测只读公有 gold\n同步 strategy/{name}/records/" as LOCAL <<net>>
 
 rectangle "<$SimpleStorageService{scale=0.4,color=#7AA116}>\n<b>$aws("S3") bucket $res("oxs-s3-bucket-1213")</b>\n$awst("versioning")、$awst("SSE-S3")、禁止公开访问、只接受 HTTPS\n删 $awst("stack") 时保留；全部 Standard $awst("storage class")" as S3 <<s3>> {
-  rectangle "<b>strategy/{name}/</b>　每个策略一份\nconfig.yaml、records/、_meta/\n<b>永不删除</b>，records/ 旧版本也保留\nrecords/ 里 4 个账本丢了不能重建" as P_STR <<aws>>
+  rectangle "<b>strategy/{name}/</b>　每个策略一份\nconfig.yaml、records/、_meta/\ndeployments/{id}/records/（AD-59）\n<b>永不删除</b>，records/ 旧版本也保留\nrecords/ 里 4 个账本丢了不能重建" as P_STR <<aws>>
   rectangle "<b>feature/</b>　共享特征，所有策略只读\n{feature_set}/v{n}/year={YYYY}/\n当前版本永不删除；旧版本 30 天后删除" as P_FEAT <<aws>>
   rectangle "<b>gold/</b>　公有 gold，所有策略只读\ninstrument/、daily_bar/ 等、_meta/lock\n当前版本永不删除；旧版本 30 天后删除" as P_GOLD <<aws>>
   rectangle "<b>providers/{provider}/</b>　所有策略共享\nmetadata/、bronze/、_meta/audit/\n永不删除" as P_PROV <<aws>>
+  rectangle "<b>accounts/{account}/_meta/</b>　每个 IBKR 账户一份（AD-59）\ndeployment.json（账户归哪个 deployment）、lock\n永不删除" as P_ACC <<aws>>
 }
 
 LIVE --> S3EP : Ⓗ
@@ -48,10 +49,11 @@ DATA --> S3EP : Ⓗ
 SIM --> S3EP : Ⓗ
 S3EP --> S3 : Ⓗ
 LOCAL --> S3 : Ⓜ
-' 四个 prefix 用隐藏的线串起来，图上从左往右和 D3.1 的卡片顺序相同：providers、gold、feature、strategy
+' 五个 prefix 用隐藏的线串起来，图上从左往右和 D3.1 的卡片顺序相同：providers、gold、feature、strategy、accounts
 P_PROV -[hidden]- P_GOLD
 P_GOLD -[hidden]- P_FEAT
 P_FEAT -[hidden]- P_STR
+P_STR -[hidden]- P_ACC
 
 caption
   <b>bucket 配置</b>
@@ -72,6 +74,8 @@ caption
   | strategy/{name}/records/ibkr-fills.json | 缺成交记录 |
   | strategy/{name}/records/ibkr-equity.csv | 缺每日净值 |
   | strategy/{name}/records/ibkr-positions.csv | 缺持仓快照 |
+  新 deployment 的 4 个账本在 strategy/{name}/deployments/{id}/records/，丢了的后果相同（AD-59）
+  | accounts/{account}/_meta/deployment.json | 账户归属丢失，所有 deployment 都不能交易，要按 registry 重写 |
   bronze、gold、feature 能从供应商、bronze、gold 重建
 
   <b>备份和恢复</b>

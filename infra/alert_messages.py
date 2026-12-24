@@ -24,9 +24,9 @@ from pathlib import Path
 # Region of every resource (AD-41)
 REGION = "eu-west-2"
 
-# CloudWatch dashboards made by ops_stack.py: infra (AD-40) and strategies (AD-54), and their console pages
-DASHBOARD = "oxs-infra"
-STRATEGY_DASHBOARD = "oxs-strategies"
+# The two CloudWatch dashboards made by ops_stack.py (AD-60, infra/dashboards.py), and their console pages
+DASHBOARD = "OXS-Infra"
+STRATEGY_DASHBOARD = "OXS-Strategy"
 DASHBOARD_URL = f"https://{REGION}.console.aws.amazon.com/cloudwatch/home?region={REGION}#dashboards/dashboard/{DASHBOARD}"
 STRATEGY_DASHBOARD_URL = (f"https://{REGION}.console.aws.amazon.com/cloudwatch/home?region={REGION}"
                           f"#dashboards/dashboard/{STRATEGY_DASHBOARD}")
@@ -73,14 +73,14 @@ ALARM_DESCRIPTIONS = {
 }
 
 # Description of a strategy's drawdown alarm (AD-54), which the alarm e-mail shows
-def drawdown_alarm(strategy, threshold):
+def drawdown_alarm(deployment, threshold):
     """
-    Alarm description when a strategy's live drawdown reaches the threshold.
+    Alarm description when a deployment's live drawdown reaches the threshold.
 
     Parameters
     ----------
-    strategy : str
-        Strategy name.
+    deployment : str
+        Deployment id; the historical deployment's id is the strategy name.
     threshold : float
         Drawdown that raises the alarm, as a fraction.
 
@@ -92,13 +92,13 @@ def drawdown_alarm(strategy, threshold):
     Examples
     --------
     >>> drawdown_alarm("strategy_example", 0.1).split("。")[0]
-    'strategy_example 的实盘回撤到了 10%（performance 收盘后算，按 paper.capital）'
+    'deployment strategy_example 的实盘回撤到了 10%（performance 收盘后算，按 deployment 的 capital）'
     """
 
-    return (f"{strategy} 的实盘回撤到了 {threshold:.0%}（performance 收盘后算，按 paper.capital）。"
+    return (f"deployment {deployment} 的实盘回撤到了 {threshold:.0%}（performance 收盘后算，按 deployment 的 capital）。"
             f"config.yaml 有 drawdown 规则时，下一轮 rebalance 会按它降仓。"
-            f"先看最新的 records/*-live-trading.pdf 和 {STRATEGY_DASHBOARD_URL}；"
-            f"要下线这个策略，按 docs/I_Infra_architecture/README.md 第 5.6 节「策略下线」做。")
+            f"先看这个 deployment 最新的 records/*-live-trading.pdf 和 {STRATEGY_DASHBOARD_URL}；"
+            f"要停下这个 deployment，按 docs/I_Infra_architecture/README.md 第 5.6 节「切换 deployment」做。")
 
 # E-mail of Lambda oxs-cost-stop after it stopped everything (AD-47); it fills in {schedules}
 COST_STOPPED = "\n".join([

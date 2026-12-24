@@ -52,7 +52,7 @@ def make_broker(strategy, command="rebalance"):
 
     if name == "ibkr":
         from oxs.live.brokers.ibkr import IBKRBroker
-        return IBKRBroker(paper["account"], mode, state_dir=strategy.folder / "records",
+        return IBKRBroker(paper["account"], mode, state_dir=strategy.records,
                           calendar=getattr(strategy, "calendar", "XNYS"), command=command)
     raise ValueError(f"config.yaml paper.broker must be one of {BROKERS}, got {name!r}")
 

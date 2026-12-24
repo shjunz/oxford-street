@@ -133,7 +133,10 @@ class FakeSocket:
         pass
 
     def reqGlobalCancel(self):
-        pass
+        raise AssertionError("global cancel would cancel every account's orders")
+
+    def reqAllOpenOrders(self):
+        return [t for t in self.trade_list if t.orderStatus.status not in ("Cancelled", "Filled")]
 
     def trades(self):
         return self.trade_list
@@ -143,6 +146,9 @@ class FakeSocket:
 
     def cancelOrder(self, order):
         self.cancelled.append(order.orderRef)
+        for t in self.trade_list:
+            if t.order is order:
+                t.orderStatus.status = "Cancelled"
 
     def fills(self):
         return self.fill_list
@@ -511,7 +517,7 @@ def s3_broker(broker, s3):
     broker._fills_path = records / ibkr.FILLS_FILE
     broker._equity_path = records / ibkr.EQUITY_FILE
     broker._positions_path = records / ibkr.POSITIONS_FILE
-    s3.strategy = "demo"
+    s3.scope = "strategy/demo/"
     return broker
 
 def test_position_snapshot_is_uploaded_at_once(s3_broker, s3):
@@ -666,6 +672,28 @@ def test_sync_fills_adds_a_late_commission(broker):
     assert [f["commission"] for f in broker.fills_with_prefix("demo-")] == [0.62]
     assert broker.fills_with_prefix("other-") == []
 
+def test_delayed_fill_stays_with_its_deployment(broker, tmp_path):
+    """
+    After a switch on the same account, the old deployment's late fill and commission go to its own
+    ledger folder only: the new deployment's broker never records them, and the old one's next run
+    (performance --settle) fills them in.
+    """
+
+    old_ref, new_ref = "alpha-a1-2026-12-14T1445-MESH7-open", "beta-b1-2026-12-15T0900-MESH7-open"
+    new = ibkr.IBKRBroker.__new__(ibkr.IBKRBroker)
+    new.__dict__.update(broker.__dict__)
+    new._fills_path = tmp_path / "b1" / ibkr.FILLS_FILE
+    new._fills_path.parent.mkdir()
+    late = _fill(old_ref, "e1", 1.0, 100.0)
+    late.commissionReport = SimpleNamespace(execId="e1", commission=0.62)
+    broker._ib.fill_list = [late, _fill(new_ref, "e2", 1.0, 101.0, commission=0.5)]
+
+    new._sync_fills({new_ref: _record(new_ref)})
+    broker._sync_fills({old_ref: _record(old_ref)})
+    assert list(ibkr._load_fills(new._fills_path)) == ["e2"]
+    old = ibkr._load_fills(broker._fills_path)
+    assert list(old) == ["e1"] and old["e1"]["commission"] == 0.62
+
 def test_expired_contracts_only_for_prices(broker):
     """
     An expired contract is found for historical prices, never for trading.
@@ -759,6 +787,29 @@ def test_close_all_positions_sends_opposite_market_orders(broker):
     sent = [(o.action, o.totalQuantity, o.orderRef.split("-")[0], o.orderRef.split("-")[-1])
             for _, o in broker._ib.placed]
     assert sent == [("SELL", 2.0, "flatten", "MESH7"), ("BUY", 1.0, "flatten", "MGCG7")]
+
+def test_cancel_all_leaves_other_accounts_alone(broker):
+    """
+    cancel_all cancels this account's open orders, from any client, and
+    never the orders of another account on the same gateway.
+    """
+
+    broker._ib.trade_list = [_trade("demo-2026-12-14T1445-MESH7-open", 1003),
+                             _trade("other-2026-12-14T1445-MESH7-open", 1003, account="DU7654321")]
+    assert broker.cancel_all() == []
+    assert broker._ib.cancelled == ["demo-2026-12-14T1445-MESH7-open"]
+
+def test_flatten_with_prefix_goes_through_the_ledger(broker):
+    """
+    With a deployment prefix, the closing orders are rebalance-style close
+    orders in the ledger, so their fills belong to the deployment.
+    """
+
+    broker._ib.held = [SimpleNamespace(contract=SimpleNamespace(conId=1003, secType="FUT"), position=2.0)]
+    broker.close_all_positions(prefix="demo-")
+    (_, order), = broker._ib.placed
+    assert order.action == "SELL" and order.orderRef.startswith("demo-") and order.orderRef.endswith("-MESH7-close")
+    assert order.orderRef in ibkr._load_orders(broker._orders_path)
 
 # %%
 # Position Snapshots

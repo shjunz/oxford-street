@@ -7,7 +7,8 @@ app.py - AWS CDK app of Oxford Street. Run through the CDK CLI from infra/ with 
 #     oxs-network    VPC, subnets, S3 gateway endpoint, security groups, oxs.local
 #     oxs-identity   roles, the IBKR secret, the SSM connection settings
 #     oxs-compute    ECS cluster, ECR, task definitions, ib-gateway, EventBridge schedules
-#     oxs-ops        alerts, dashboards, budget, Lambda oxs-cost-stop (depends on no stack; reads strategy/*/config.yaml)
+#     oxs-ops        alerts, dashboards OXS-Infra and OXS-Strategy, budget, Lambda oxs-cost-stop (depends on no stack;
+#                    reads strategy/deployments.yaml and strategy/*/config.yaml)
 
 # %%
 # Imports
@@ -25,13 +26,13 @@ from storage_stack import StorageStack
 app = cdk.App()                                                # 整个 CDK 程序的根
 env = environment(app.node)                                    # -c env=prod 选出 cdk.json 里的一组设置
 aws = cdk.Environment(account=env.account, region=env.region)  # 部署到哪个账号、哪个 Region（AD-41）
-strategies = deployed_strategies()                             # strategy/*/config.yaml，跳过空模板
+strategies = deployed_strategies()                             # strategy/deployments.yaml 里占着账户的 deployment
 
 StorageStack(app, env.stack("storage"), bucket_name=env.bucket_name, env=aws,
              termination_protection=True)                      # 防止误删 stack
 network = NetworkStack(app, env.stack("network"), env, env=aws)
 identity = IdentityStack(app, env.stack("identity"), env, env=aws)
 ComputeStack(app, env.stack("compute"), env, network, identity, strategies, image_tag(app.node), env=aws)
-OpsStack(app, env.stack("ops"), env, env=aws,                 # 只给 schedule 已启用的策略做 metric 和回撤 alarm
+OpsStack(app, env.stack("ops"), env, env=aws,                 # 只给 schedule 已启用的 deployment 做 metric 和回撤 alarm
          live_strategies=[s for s in strategies if env.schedules_enabled and s.paper["enabled"]])
 app.synth()                                                    # 生成 CloudFormation 模板

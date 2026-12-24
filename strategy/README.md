@@ -60,13 +60,14 @@
    > - paper trading（加 `--submit`）：要求 `paper.enabled: true`、市场开盘（`paper.order_type: moc` 时还要离收盘超过 `moc_cutoff_minutes`），把订单按 `paper.order_type` 真正提交到 IBKR paper 账户（模拟资金，不涉及真钱），之后可用 `performance` 和最近一次回测保存的每日收益对比
 
 7. 核对回测报告和干跑记录：按报告里的换手率、记录里的计划订单收紧 paper.limits 并留余量，再干跑一次确认全部检查通过；无误后把 paper.enabled 改为 true
-8. 上线：把策略的 records/ 上传到 S3，为策略的每个调仓时间点建一条 EventBridge Scheduler 规则（`python -m oxs.live schedule 策略名` 打印 cron 表达式，见 [AWS 定时运行](../src/oxs/live/README.md#aws-定时运行)），规则运行 `python -m oxs.live rebalance 策略名 --submit`，非调仓日或不在时间点窗口内自动跳过
-9. 上线后每个交易日收盘后定时运行 `python -m oxs.live performance 策略名`（post-trade），读实盘报告：实盘与回测的差距、滑点和成交率，据此修订策略。对比只到最近一次回测的最后一个交易日，要延长就先重跑第 6 步的回测
+8. 上线：用 `python -m oxs.live deployment create ID 策略名 账户 --mode paper` 在 [deployments.yaml](deployments.yaml) 登记一个 deployment，再 `deployment activate ID`（账户被别的 deployment 占着时要先按 [oxs.live](../src/oxs/live/README.md#deployment) 切换），然后 deploy `oxs-compute`：每个调仓时间点建一条 EventBridge Scheduler schedule（`python -m oxs.live schedule 策略名` 打印 cron 表达式，见 [AWS 定时运行](../src/oxs/live/README.md#aws-定时运行)），运行 `python -m oxs.live rebalance 策略名 --deployment ID --submit`，非调仓日或不在时间点窗口内自动跳过
+9. 上线后每个交易日收盘后定时运行 `python -m oxs.live performance 策略名 --deployment ID`（post-trade），读实盘报告：实盘与回测的差距、滑点和成交率，据此修订策略。对比只到最近一次回测的最后一个交易日，要延长就先重跑第 6 步的回测
 
 ## 规则
 
 - **策略卡片**：每个策略文件夹里有一份 `README.md`，写策略假设、参数含义和已知局限。
-- **运行结果**：每次运行的 JSON 和 PDF 写在策略文件夹的 `records/`，报告长什么样见 [docs/report_example](../docs/report_example/README.md)。
+- **运行结果**：回测的 JSON 和 PDF 写在策略文件夹的 `records/`；实盘的写在 deployment 文件夹 `deployments/ID/records/`，这个文件出现之前的 deployment 仍写在策略文件夹的 `records/`。报告长什么样见 [docs/report_example](../docs/report_example/README.md)。
+- **deployment 登记**：[deployments.yaml](deployments.yaml) 是哪个策略在哪个账户、哪段时间运行的唯一记录，用 `python -m oxs.live deployment …` 修改，规则见 [oxs.live](../src/oxs/live/README.md#deployment)。
 
 ## 计划中
 

@@ -1,5 +1,5 @@
 """
-test_ops_stack.py - Unit tests of infra/ops_stack.py: the rules, stop event log, alarms, dashboard, budget and Lambda of I5.
+test_ops_stack.py - Unit tests of infra/ops_stack.py and infra/dashboards.py: the rules, stop event log, alarms, the two dashboards, budget and Lambda of I5.
 """
 
 # %%
@@ -8,7 +8,7 @@ import json
 
 import pytest
 
-from alert_messages import ALARM_DESCRIPTIONS, TASKS
+from alert_messages import ALARM_DESCRIPTIONS, DASHBOARD, STRATEGY_DASHBOARD, TASKS
 from oxs.runtime.task import STRATEGY_METRICS
 
 # %%
@@ -23,13 +23,36 @@ def ops(synth, make_env):
 
     return synth(make_env())["ops"]
 
+# Section titles of each dashboard (AD-60)
+SECTIONS = {
+    "OXS-Infra": ["Overview", "Cost Control", "Runtime & Scheduling", "Research", "Strategy", "ETL", "Simulation",
+                  "Live & IBKR Gateway", "Pre-trade Risk", "Execution", "Post-trade Risk",
+                  "Storage, Network & Security", "Alerts & Incidents"],
+    "OXS-Strategy": ["Overview", "Research", "Strategy", "ETL & Data Quality", "Simulation", "Live Portfolio",
+                     "Pre-trade Risk", "Execution", "Post-trade Risk & Attribution", "IBKR Reconciliation",
+                     "Rebalance & Deployment History"],
+}
+
+# Dashboard bodies by name, parsed; references to other resources become "REF"
+def _bodies(ops, resources):
+    bodies = {}
+    for b in resources(ops, "AWS::CloudWatch::Dashboard").values():
+        body = b["Properties"]["DashboardBody"]
+        parts = body["Fn::Join"][1] if isinstance(body, dict) else [body]
+        bodies[b["Properties"]["DashboardName"]] = json.loads("".join(x if isinstance(x, str) else "REF" for x in parts))
+    return bodies
+
+# Dashboard bodies by name, as JSON text
+def _boards(ops, resources):
+    return {name: json.dumps(body, ensure_ascii=False) for name, body in _bodies(ops, resources).items()}
+
 def test_one_rule_per_task(ops, resources):
     """
     oxs tasks alert on an exit code other than 0 or no start (AD-36); the gateway on any stop (AD-46).
     """
 
     rules = {r["Properties"]["Name"]: r["Properties"] for r in resources(ops, "AWS::Events::Rule").values()}
-    assert set(rules) == {f"oxs-{t}-stopped" for t in TASKS}
+    assert set(rules) == {f"oxs-{t}-stopped" for t in TASKS} | {"oxs-task-stopped"}
     live = rules["oxs-oxs-live-stopped"]["EventPattern"]["detail"]
     assert live["group"] == ["family:oxs-live"] and live["lastStatus"] == ["STOPPED"]
     assert {"containers": {"exitCode": [{"anything-but": 0}]}} in live["$or"]
@@ -42,7 +65,7 @@ def test_rule_mail_is_the_readable_text(ops, resources):
 
     rule = next(r for r in resources(ops, "AWS::Events::Rule").values()
                 if r["Properties"]["Name"] == "oxs-oxs-live-stopped")
-    target, _ = rule["Properties"]["Targets"]
+    target, = rule["Properties"]["Targets"]
     transformer = target["InputTransformer"]
     assert "$.detail.containers[0].exitCode" in transformer["InputPathsMap"].values()
     assert "[oxs] oxs-live" in transformer["InputTemplate"]
@@ -107,48 +130,88 @@ def test_email_subscription_only_when_given(synth, make_env, resources):
 
 def test_stop_events_are_logged(ops, resources):
     """
-    Every rule also sends the whole event to one log group under /aws/events/, kept 30 days (AD-14, AD-40).
+    One rule sends every stop of the cluster, whole, to one log group under /aws/events/, kept 30 days
+    (AD-14, AD-40, AD-60); the alert rules only e-mail, so no stop is logged twice.
     """
 
     group, = [g["Properties"] for g in resources(ops, "AWS::Logs::LogGroup").values()
               if g["Properties"]["LogGroupName"] == "/aws/events/oxs-task-stopped"]
     assert group["RetentionInDays"] == 30
-    for rule in resources(ops, "AWS::Events::Rule").values():
-        sns_target, log_target = rule["Properties"]["Targets"]
-        assert "InputTransformer" in sns_target and "InputTransformer" not in log_target
-        assert "log-group:/aws/events/oxs-task-stopped" in json.dumps(log_target["Arn"])
+    rules = {r["Properties"]["Name"]: r["Properties"] for r in resources(ops, "AWS::Events::Rule").values()}
+    log = rules.pop("oxs-task-stopped")
+    target, = log["Targets"]
+    assert "log-group:/aws/events/oxs-task-stopped" in json.dumps(target["Arn"])
+    assert set(log["EventPattern"]["detail"]) == {"clusterArn", "lastStatus"}
+    for rule in rules.values():
+        sns_target, = rule["Targets"]
+        assert "InputTransformer" in sns_target
     policy, = resources(ops, "AWS::Logs::ResourcePolicy").values()
     assert "events.amazonaws.com" in json.dumps(policy["Properties"]["PolicyDocument"])
     assert not [k for k, r in ops["Resources"].items() if r["Type"].startswith("Custom::")]
 
-def test_dashboard_shows_alarms_gateway_and_logs(ops, resources):
+def test_only_two_dashboards(ops, resources):
     """
-    Dashboard oxs: the alarms, ib-gateway CPU and memory, the stop events and the error lines (AD-40).
+    oxs-ops makes OXS-Infra and OXS-Strategy and no other dashboard (AD-60).
     """
 
-    board, = [b for b in resources(ops, "AWS::CloudWatch::Dashboard").values()
-              if b["Properties"]["DashboardName"] == "oxs-infra"]
-    assert board["Properties"]["DashboardName"] == "oxs-infra"
-    body = json.dumps(board["Properties"]["DashboardBody"])
-    assert '\\"type\\":\\"alarm\\"' in body and "DataUpdateSucceeded" in body and "RebalanceSucceeded" in body
-    assert "MemoryUtilization" in body and "ib-gateway" in body
-    assert "/aws/events/oxs-task-stopped" in body
+    assert set(_boards(ops, resources)) == {DASHBOARD, STRATEGY_DASHBOARD} == {"OXS-Infra", "OXS-Strategy"}
+
+@pytest.mark.parametrize("name, count", [("OXS-Infra", 13), ("OXS-Strategy", 11)])
+def test_dashboard_sections_and_filters(ops, resources, name, count):
+    """
+    Each dashboard has its numbered sections in order, and the account, strategy, deployment and task
+    filters as pattern variables whose tokens are in its queries.
+    """
+
+    body = _bodies(ops, resources)[name]
+    titles = [w["properties"]["markdown"] for w in body["widgets"]
+              if w["type"] == "text" and w["properties"]["markdown"].startswith("## ")]
+    assert titles == [f"## {i:02d}. {s}" for i, s in enumerate(SECTIONS[name], 1)] and len(titles) == count
+    assert [(v["type"], v["pattern"], v["defaultValue"]) for v in body["variables"]] == [
+        ("pattern", f"__oxs_{key}__", ".*") for key in ("account", "strategy", "deployment", "task")]
+    text = json.dumps(body, ensure_ascii=False)
+    assert all(f"__oxs_{key}__" in text for key in ("account", "strategy", "deployment", "task")) and "N/A" in text
+
+def test_infra_dashboard_reads_the_logs_and_metrics(ops, resources):
+    """
+    OXS-Infra: the alarms, ib-gateway CPU and memory, Billing in us-east-1, the stop events, the step
+    and run lines of both oxs tasks and the error lines of every log group.
+    """
+
+    body = _boards(ops, resources)["OXS-Infra"]
+    assert '"type": "alarm"' in body and "DataUpdateSucceeded" in body and "RebalanceSucceeded" in body
+    assert "MemoryUtilization" in body and "ib-gateway" in body and "EstimatedCharges" in body and "us-east-1" in body
+    assert "/aws/events/oxs-task-stopped" in body and "toMillis(detail.startedAt)" in body
     assert all(f"/ecs/{task}" in body for task in TASKS) and "/aws/lambda/oxs-cost-stop" in body
+    assert "ispresent(oxs_step) and depth = 0" in body and "ispresent(oxs_run)" in body
 
 def test_dashboard_without_alarms(synth, make_env, resources):
     """
-    With nothing scheduled the dashboard still shows the gateway and the logs.
+    With nothing scheduled OXS-Infra still shows the gateway and the logs, and says there is no alarm.
     """
 
     ops = synth(make_env(schedules_enabled=False), live_strategies=[])["ops"]
-    board, = [b for b in resources(ops, "AWS::CloudWatch::Dashboard").values()
-              if b["Properties"]["DashboardName"] == "oxs-infra"]
-    body = json.dumps(board["Properties"]["DashboardBody"])
-    assert "Succeeded" not in body and "MemoryUtilization" in body
+    body = _boards(ops, resources)["OXS-Infra"]
+    assert "Succeeded" not in body and "MemoryUtilization" in body and "没有 alarm" in body
+
+def test_component_cost_is_counted_once(ops, resources):
+    """
+    The component cost only sums top-level steps (depth 0) at the task's Fargate price: a nested step
+    is never counted twice, and a run's time outside every step is a column of its own.
+    """
+
+    import dashboards
+
+    body = _boards(ops, resources)["OXS-Infra"]
+    assert body.count("ispresent(oxs_step) and depth = 0") == 2 and "seconds - steps_seconds" in body
+    assert dashboards.LIVE_HOURLY == pytest.approx(0.5 * 0.03725 + 2 * 0.00409 + 0.005)
+    assert dashboards.DATA_HOURLY == pytest.approx(1 * 0.03725 + 4 * 0.00409 + 0.005)
+    assert f"{dashboards.LIVE_HOURLY / 3600:.10f}" in body and f"{dashboards.DATA_HOURLY / 3600:.10f}" in body
 
 def test_strategy_metric_filters(ops, resources):
     """
-    One filter per strategy metric on /ecs/oxs-live: the value and the Strategy dimension come from the line (AD-54).
+    One filter per strategy metric on /ecs/oxs-live: the value and the Deployment dimension come from
+    the line (AD-54, AD-60); run and account ids stay in the logs.
     """
 
     filters = {f["Properties"]["MetricTransformations"][0]["MetricName"]: f["Properties"]
@@ -158,26 +221,27 @@ def test_strategy_metric_filters(ops, resources):
         assert f["LogGroupName"] == "/ecs/oxs-live" and f["FilterPattern"] == f'{{ $.oxs_metric = "{name}" }}'
         transform, = f["MetricTransformations"]
         assert transform["MetricValue"] == "$.value" and transform["Dimensions"] == [
-            {"Key": "Strategy", "Value": "$.strategy"}]
+            {"Key": "Deployment", "Value": "$.deployment"}]
 
-def test_drawdown_alarm_per_live_strategy(ops, resources):
+def test_drawdown_alarm_per_live_deployment(ops, resources):
     """
-    Only enabled strategies get an alarm, at config.yaml drawdown.threshold, and a row on oxs-strategies.
+    Only enabled deployments get an alarm, at config.yaml drawdown.threshold, and lines on OXS-Strategy.
     """
 
     alarms = {a["Properties"]["AlarmName"]: a["Properties"] for a in resources(ops, "AWS::CloudWatch::Alarm").values()}
     demo = alarms["oxs-drawdown-demo"]
     assert "oxs-drawdown-other" not in alarms
     assert demo["Threshold"] == 0.08 and demo["ComparisonOperator"] == "GreaterThanOrEqualToThreshold"
-    assert demo["Dimensions"] == [{"Name": "Strategy", "Value": "demo"}] and demo["Period"] == 86400
+    assert demo["Dimensions"] == [{"Name": "Deployment", "Value": "demo"}] and demo["Period"] == 86400
     assert demo["TreatMissingData"] == "notBreaching" and "demo" in demo["AlarmDescription"]
-    boards = {b["Properties"]["DashboardName"]: json.dumps(b["Properties"]["DashboardBody"], ensure_ascii=False)
-              for b in resources(ops, "AWS::CloudWatch::Dashboard").values()}
-    assert "CumulativeReturn" in boards["oxs-strategies"] and "other" not in boards["oxs-strategies"]
+    boards = _boards(ops, resources)
+    assert "CumulativeReturn" in boards["OXS-Strategy"] and "other" not in boards["OXS-Strategy"]
+    alarm_widget, = [w for w in _bodies(ops, resources)["OXS-Infra"]["widgets"] if w["type"] == "alarm"]
+    assert len(alarm_widget["properties"]["alarms"]) == 3
 
 def test_drawdown_alarm_default_threshold(synth, make_env, strategies, resources):
     """
-    A strategy without a drawdown rule is alarmed at 10%.
+    A deployment whose strategy has no drawdown rule is alarmed at 10%.
     """
 
     ops = synth(make_env(), live_strategies=[strategies[1]])["ops"]
@@ -187,11 +251,17 @@ def test_drawdown_alarm_default_threshold(synth, make_env, strategies, resources
 
 def test_strategy_dashboard_without_live_strategies(synth, make_env, resources):
     """
-    Nothing scheduled: oxs-strategies says so, with no metric filter or drawdown alarm.
+    Nothing scheduled: OXS-Strategy says so (N/A), with no metric filter or drawdown alarm.
     """
 
     ops = synth(make_env(schedules_enabled=False), live_strategies=[])["ops"]
-    boards = {b["Properties"]["DashboardName"]: json.dumps(b["Properties"]["DashboardBody"], ensure_ascii=False)
-              for b in resources(ops, "AWS::CloudWatch::Dashboard").values()}
-    assert "没有上线的策略" in boards["oxs-strategies"]
+    assert "没有上线的 deployment" in _boards(ops, resources)["OXS-Strategy"]
     assert not resources(ops, "AWS::Logs::MetricFilter") and not resources(ops, "AWS::CloudWatch::Alarm")
+
+def test_widgets_fit_the_grid(ops, resources):
+    """
+    Every widget of both dashboards lies inside the 24 columns of the grid.
+    """
+
+    for name, body in _bodies(ops, resources).items():
+        assert body["widgets"] and all(w["x"] + w["width"] <= 24 for w in body["widgets"]), name

@@ -131,6 +131,12 @@ package "5　实盘表现评估" as E $C_PIPE {
   rectangle "<b>EXE-1</b>　run_output.order\n<b>EXE-2</b>　run_output.fill\n<b>EXE-5</b>　run_output.strategy_pnl\n<b>EXE-6</b>　run_output.performance_attribution\n<b>EXE-7</b>　run_output.close_price" as Ei3 <<none>> <<input>>
   rectangle "㉗　写表现评估报告\n(1) 成交核对\n(2) 滑点和手续费\n(3) 策略收益\n(4) 收益归因\n<b>任务</b>　$job("trading_round_{strategy} · performance")\n<b>任务</b>　$job("trading_round_{strategy} · rebalance")（补跑：strategy_pnl 没到信号日时）" as Es3 <<step>>
   rectangle "<b>run_output.report</b>\n→ <b>CAT-11</b> Report（表现评估报告）" as Eo3 <<cat>> <<output>>
+  rectangle "<b>EXE-5</b>　run_output.strategy_pnl\n<b>EXE-3</b>　run_output.equity_snapshot" as Ei4 <<none>> <<input>>
+  rectangle "㉖.2　OXS 盈亏和 IBKR 净值变化并排\n两边互不覆盖，IBKR 没有的写 N/A\n<b>任务</b>　$job("trading_round_{strategy} · performance")" as Es4 <<step>>
+  rectangle "<b>run_output.reconciliation</b>\n→ <b>EXE-8</b> Reconciliation" as Eo4 <<exe>> <<output>>
+  rectangle "<b>EXE-1</b>　run_output.order\n<b>EXE-2</b>　run_output.fill\nsrc.ibkr（持仓、挂单）\nsrc.deployment_registry" as Ei5 <<none>> <<input>>
+  rectangle "㉗　切换前结算（performance --settle）\n已停止、平仓、没有挂单、手续费都到了\n<b>任务</b>　$job("trading_round_{strategy} · performance")" as Es5 <<step>>
+  rectangle "<b>run_output.settlement</b>\n→ <b>EXE-9</b> Settlement" as Eo5 <<exe>> <<output>>
 }
 
 Ai1 -right-> As1
@@ -175,6 +181,10 @@ Ei2 -right-> Es2
 Es2 -right-> Eo2
 Ei3 -right-> Es3
 Es3 -right-> Eo3
+Ei4 -right-> Es4
+Es4 -right-> Eo4
+Ei5 -right-> Es5
+Es5 -right-> Eo5
 
 ' 隐藏的线固定上下顺序：左边 1 → 2 → 3，右边 4 → 5
 Ai1 -[hidden]down-> Ai2
@@ -234,5 +244,11 @@ Eo1 -[hidden]down-> Eo2
 Ei2 -[hidden]down-> Ei3
 Es2 -[hidden]down-> Es3
 Eo2 -[hidden]down-> Eo3
+Ei3 -[hidden]down-> Ei4
+Es3 -[hidden]down-> Es4
+Eo3 -[hidden]down-> Eo4
+Ei4 -[hidden]down-> Ei5
+Es4 -[hidden]down-> Es5
+Eo4 -[hidden]down-> Eo5
 
 @enduml

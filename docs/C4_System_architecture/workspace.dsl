@@ -91,7 +91,7 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
 
             # Stores on S3, drawn outside the code; 策略数据 = strategy/{name}/ (records/, _meta/, config and code copies); market data is only in 共享数据
             group "AWS S3 · Oxford Street 云数据 · s3://oxs-s3-bucket-1213/" {
-            records = container "策略数据" "1：records/ 运行记录\n调仓请求记录 JSON\n回测报告 PDF、每日回测收益\n仿真盈亏、仿真持仓\n表现评估报告 PDF\n策略每日盈亏、收益归因\nIBKR 订单、成交、净值账本\n持仓快照\n2：_meta/ 任务锁、运行审计\n3：策略配置和代码的副本" "Files" "Store"
+            records = container "策略数据" "1：records/ 运行记录\n调仓请求记录 JSON\n回测报告 PDF、每日回测收益\n仿真盈亏、仿真持仓\n表现评估报告 PDF\n策略每日盈亏、收益归因\nIBKR 订单、成交、净值账本\n持仓快照\n2：_meta/ 任务锁、运行审计\n3：策略配置和代码的副本\n4：deployments/{id}/ 每个 deployment 的\nrecords/、_meta/\n5：accounts/{账户}/_meta/ 账户锁、账户 fence" "Files" "Store"
             sharedData = container "共享数据" "1：providers/ 供应商数据\n原始数据 bronze、下载记录\n供应商目录、字段映射\n运行审计\n2：gold/ 公有 gold\n证券主表、代码有效期、日线\n清洗记录、写锁\n3：feature/ 共享特征\n特征值、特征记录" "Files" "Store"
             }
         }
@@ -257,6 +257,7 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
             }
             group "策略加载" {
                 loader = component "loader.py" "读取并校验策略配置，导入取数和算权重的代码" "Python"
+                deploymentsPy = component "deployments.py" "⑥ deployment 登记 strategy/deployments.yaml：\n创建、激活、暂停、恢复、停止、关闭；\n一个账户同一时间一个 deployment；\n每次任务开始核对状态和账户 fence" "Python"
             }
             group "券商接口" {
                 brokerInit = component "brokers/__init__.py" "按 paper.broker 选券商并连接；支持的券商和订单类型" "Python"
@@ -371,6 +372,8 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
         # (the two ledgers in records/ are read and written by the broker adapter)
         qd -> cli "⑥ 上线 / 下线指令 >> 策略实盘交易上线 / 下线｜启用 / 停用定时任务；rebalance 由 EventBridge 按调仓频率定时触发；performance 每个交易日收盘后运行" "" "Step06"
         cli -> runner "⑥ 上线 / 下线指令 >> 策略实盘交易上线 / 下线｜命令交给对应的运行流程" "" "Step06"
+        cli -> deploymentsPy "⑥ 上线 / 下线指令 >> 策略实盘交易上线 / 下线｜deployment create / activate / pause / resume / stop / close" "" "Step06"
+        deploymentsPy -> runner "⑥ 上线 / 下线指令 >> 策略实盘交易上线 / 下线｜任务开始时绑定 deployment 的账户、资金和文件夹；不是 active 不下单，账户 fence 不是自己不撤单、不下单" "" "Step06"
         runner -> loader "⑦ 策略配置、取数和算权重的代码 >> 加载并校验这个策略" "" "Step07"
         broker -> brokerPy "⑧ GET 时钟和交易日历 >> 判断今天是不是调仓日，不是就结束｜经 IB Gateway；连接后同时 GET 上一交易日的收盘净值 / ⑯.1 GET 上一轮本策略订单的最新状态 >> 核对上一轮：哪些已成交、哪些仍未成交 / ⑯.2 撤单请求 >> 撤掉上一轮仍未成交的本策略订单；只撤 client_order_id 前缀是本策略的单，不动人工下的单 / ⑰ GET 账户、持仓、最新价、可借券 >> 取撤单之后的账户快照；交给 Pre-trade 检查账户；交给订单生成算订单 / ㉕.1 GET 上一轮本策略订单的最新状态 >> 核对上一轮：哪些已成交、哪些仍未成交 / ㉕.2 撤单请求 >> 撤掉上一轮仍未成交的本策略订单；只撤 client_order_id 前缀是本策略的单，不动人工下的单 / ㉕.4 GET 账户净值和收盘价 >> 净值追加写进 IBKR 净值账本" "TWS API socket（ib_async）" "Step08"
         brokerPy -> runner "⑧ GET 时钟和交易日历 >> 判断今天是不是调仓日，不是就结束｜时钟和交易日历 → 信号日和执行日" "" "Step08"
@@ -486,7 +489,7 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
         }
         !element runtime {
             group "任务开始和结束" {
-                taskPy = component "task.py" "㉘.5 拿任务锁，取回 records/；运行命令；\n㉙ 保存有变化的文件、写运行审计、删除锁，\n出错或被停止时也执行；\n只读命令不拿锁、不上传" "Python"
+                taskPy = component "task.py" "㉘.5 拿任务锁（deployment 拿账户锁），取回 records/；运行命令；\n㉙ 保存有变化的文件、写运行审计、删除锁，\n出错或被停止时也执行；\n只读命令不拿锁、不上传" "Python"
             }
             group "文件读写和写锁" {
                 storagePy = component "storage.py" "所有文件读写的入口：\n有 OXS_S3_BUCKET 就用 S3，没有就用本机；\n只覆盖自己读过的版本；建锁、接管过期的锁" "Python, boto3"

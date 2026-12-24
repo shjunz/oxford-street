@@ -2,8 +2,8 @@
 ' I5 Alerts - 告警与自动停用：哪些信号会通知 Quant Developer，费用到哪条线自动停用，通知怎么送到人，停用后还剩什么，dashboard 看什么
 ' 信号有三类：ECS task 停止事件（AD-36、AD-46）、日志里的成功记录（AD-46）、当月花费（AD-22）；都发到 SNS topic oxs-alerts。
 ' 费用到 $3 时另发到 oxs-cost-stop，触发 Lambda 停用 schedule 和 Gateway（AD-47）。处理步骤在 README 第 5.5 节。
-' ECS 事件另写进 /aws/events/oxs-task-stopped；dashboard oxs-infra 汇总 alarm、日志和停止事件，只用来看（AD-40）。
-' oxs-live 打印的策略 metric 行经 metric filter 变成每个策略的 metric，给回撤 alarm 和 dashboard oxs-strategies 用（AD-54）。
+' 另一条 rule 把 cluster 里每个 task 的停止事件写进 /aws/events/oxs-task-stopped；dashboard OXS-Infra、OXS-Strategy 汇总 alarm、日志和停止事件，只用来看（AD-60）。
+' oxs-live 打印的策略 metric 行经 metric filter 变成每个 deployment 的 metric，给回撤 alarm 和 dashboard OXS-Strategy 用（AD-54、AD-60）。
 ' 布局：从左往右 = 信号来源 → 判断规则 → 两个 SNS topic → 邮件 / Lambda → 停用后的状态。
 
 !include common/style.iuml
@@ -44,19 +44,20 @@ rectangle "AWS（一个 prod 账号）" as AWS <<aws>> {
     rectangle "<b>实际</b>当月超过 <b>$2</b>\n通知" as T2 <<aws>>
     rectangle "<b>实际</b>当月到 <b>$3</b>\n通知 + 自动停用" as T3 <<aws>>
   }
-  rectangle "<$CloudWatchLogs{scale=0.4,color=#E7157B}>\n$aws("CloudWatch Logs")\n$res("/ecs/oxs-live")、$res("/ecs/oxs-data-update")\n里的成功日志、策略 metric 行（AD-54）" as LOGS <<aws>>
+  rectangle "<$CloudWatchLogs{scale=0.4,color=#E7157B}>\n$aws("CloudWatch Logs")\n$res("/ecs/oxs-live")、$res("/ecs/oxs-data-update")\n里的成功日志、策略 metric 行（AD-54）\n$res("oxs_step")、$res("oxs_run")、$res("oxs_event") 行（AD-60）" as LOGS <<aws>>
   rectangle "<$CloudWatchAlarm{scale=0.3,color=#E7157B}> <b>$aws("CloudWatch") alarm</b>\n日志过滤器数成功日志\n邮件写先查什么（AD-48）" as ALARMS <<grp>> {
     rectangle "<b>data_update 没跑完</b>（AD-46）\n24 小时内没有成功日志" as A1 <<aws>>
     rectangle "<b>调仓没有运行审计</b>（AD-46）\n每天检查一次：有调仓的日子\n没有成功日志" as A2 <<aws>>
-    rectangle "<b>策略回撤</b>（AD-54）\n每个上线的策略一个\n$awst("metric") Drawdown ≥ drawdown.threshold" as A3 <<aws>>
+    rectangle "<b>deployment 回撤</b>（AD-54）\n每个上线的 deployment 一个\n$awst("metric") Drawdown ≥ drawdown.threshold" as A3 <<aws>>
   }
   rectangle "<$ElasticContainerService{scale=0.4,color=#ED7100}>\n$awst("ECS control plane")\ntask 停止时发出事件\n（含退出码、停止原因）" as ECS <<aws>>
-  rectangle "<$EventBridgeRule{scale=0.3,color=#E7157B}> <b>$aws("EventBridge") rule</b>（默认 event bus）\n事件一到马上通知，每个 task 一条\n邮件由 input transformer 改写（AD-48）" as RULES <<grp>> {
+  rectangle "<$EventBridgeRule{scale=0.3,color=#E7157B}> <b>$aws("EventBridge") rule</b>（默认 event bus）\n告警每个 task 一条，事件一到马上通知\n邮件由 input transformer 改写（AD-48）\n另一条只记录停止事件（AD-60）" as RULES <<grp>> {
     rectangle "<b>task 失败</b>（AD-36）\n$job("oxs-live")、$job("oxs-data-update")\n退出码不是 0，或没启动起来\n\n<b>退出码</b>（$res("oxs.runtime.task")）\n|= 码 |= 含义 |\n| 0 | 成功，不通知 |\n| 1 | 没完成或被挡住（例如另一个 task 占着锁） |\n| 2 | 出错或文件没保存 |\n| 143 | 被 ECS 停止或超时 |" as R1 <<aws>>
     rectangle "<b>Gateway 掉线</b>（AD-46）\n$job("ib-gateway") 的 task 停止\n按计划的停止不算（AD-55）" as R2 <<aws>>
+    rectangle "<b>记录停止</b>（AD-60）\n$res("oxs-task-stopped")\ncluster 里每个 task 停止，不发邮件" as R3 <<aws>>
   }
-  rectangle "<$CloudWatchLogs{scale=0.4,color=#E7157B}>\n$aws("CloudWatch Logs") $awst("log group")\n$res("/aws/events/oxs-task-stopped")\n整条 ECS 事件，保留 30 天（AD-40）" as STOPLOG <<aws>>
-  rectangle "<$CloudWatch{scale=0.4,color=#E7157B}>\n<b>$aws("CloudWatch") $awst("dashboard") $res("oxs-infra")</b>（AD-40）\nalarm 状态、每小时的成功次数\n$job("ib-gateway") 的 CPU 和内存\ntask 停止事件、最近的错误日志\n\n<b>$awst("dashboard") $res("oxs-strategies")</b>（AD-54）\n每个策略：累计收益、回撤\n每日 PnL、调仓失败次数\n\nQuant Developer 在 console 里看\n只用来看，通知不依赖它" as DASH <<aws>>
+  rectangle "<$CloudWatchLogs{scale=0.4,color=#E7157B}>\n$aws("CloudWatch Logs") $awst("log group")\n$res("/aws/events/oxs-task-stopped")\ncluster 里每个 task 的整条停止事件\n保留 30 天（AD-40、AD-60）" as STOPLOG <<aws>>
+  rectangle "<$CloudWatch{scale=0.4,color=#E7157B}>\n<b>$aws("CloudWatch") $awst("dashboard") $res("OXS-Infra")</b>（AD-60）\n13 个 section：按 C4 component 看\n运行、启动等待、耗时、成本、异常\n\n<b>$awst("dashboard") $res("OXS-Strategy")</b>（AD-60）\n11 个 section：每个 deployment 的\n收益、风控、执行、IBKR 对账、切换\n\n按账户、策略、deployment、task 筛选\n没有测量的写 N/A\nQuant Developer 在 console 里看\n只用来看，通知不依赖它" as DASH <<aws>>
   rectangle "<$SimpleNotificationService{scale=0.4,color=#E7157B}>\n<b>$aws("SNS") $awst("topic") $res("oxs-cost-stop")</b>\n只有 $3 这一档发到这里\n订阅：$aws("Lambda") $res("oxs-cost-stop")" as STOPT <<aws>>
   rectangle "<$SimpleNotificationService{scale=0.4,color=#E7157B}>\n<b>$aws("SNS") $awst("topic") $res("oxs-alerts")</b>\n所有通知都发到这里\n订阅：Quant Developer 的邮箱" as ALERTS <<aws>>
 
@@ -88,7 +89,7 @@ LOGS --> A3
 BILL --> BUD
 ' 每组只画一条 Ⓝ：组里的每一项都发到 oxs-alerts
 RULES --> ALERTS : Ⓝ
-RULES --> STOPLOG : Ⓟ
+R3 --> STOPLOG : Ⓟ
 ALARMS --> DASH
 STOPLOG --> DASH
 LOGS --> DASH

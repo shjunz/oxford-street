@@ -147,6 +147,18 @@ package "STR 策略与调仓" $C_STR {
     * price / multiplier : number
     * market_value : number（USD）
   }
+  entity "STR-7 Deployment 部署" as Deployment {
+    * deployment_id : string <<PK>>（历史 deployment = 策略名）
+    --
+    * strategy : string <<FK>>
+    * account : string（IBKR 账户名，一个账户同一时间一个）
+    * mode : paper | live（账户种类，同一账户的 deployment 相同）
+    * status : created | active | paused | stopped | closed
+    start / end : datetime（UTC；空 = 未知 / 还在运行）
+    capital : number（USD；空 = paper.capital）
+    * config_version : string（config.yaml 的 sha256 前 12 位，或 UNKNOWN）
+    * folder : string（records/、_meta/ 所在文件夹）
+  }
 }
 
 package "EXE 执行与账户" $C_EXE {
@@ -219,6 +231,23 @@ package "EXE 执行与账户" $C_EXE {
     --
     * close : number（IBKR 的收盘价）
   }
+  entity "EXE-8 Reconciliation IBKR 对账" as Reconciliation {
+    * deployment_id : string <<PK,FK>>
+    * session : date <<PK>>（事件时间）
+    --
+    * oxs_pnl : number（USD，= StrategyPnl.pnl）
+    ibkr_equity / ibkr_change : number（USD；IBKR 没有时 N/A）
+    difference : number（ibkr_change - oxs_pnl）
+  }
+  entity "EXE-9 Settlement 切换结算" as Settlement {
+    * deployment_id : string <<PK,FK>>
+    --
+    * settled_at : datetime
+    * ok : bool
+    * failures : string[]
+    * trading_mode : paper | live
+    positions / open_orders / commissions_missing
+  }
 }
 
 Instrument " <b>1</b> " ||--|{ InstrumentIdentifier
@@ -244,6 +273,11 @@ Instrument " <b>20</b> " ||--o{ FeatureValue
 Strategy " <b>21</b> " ||--o{ ClosePrice
 Instrument " <b>22</b> " ||--o{ ClosePrice
 Instrument " <b>23</b> " ||--o{ IntradayBar
+Strategy " <b>24</b> " ||--o{ Deployment
+Deployment " <b>25</b> " ||--o{ Run
+Deployment " <b>26</b> " ||--o{ Reconciliation
+StrategyPnl " <b>27</b> " ||--o| Reconciliation
+Deployment " <b>28</b> " ||--o| Settlement
 
 InstrumentIdentifier -[hidden]-> DailyBar
 DailyBar -[hidden]-> Strategy
@@ -268,6 +302,8 @@ legend top left
   | 7 | Instrument → TargetWeight | 权重对应的证券 | 14 | Instrument → SimPosition | 持仓的证券 | 21 | Strategy → ClosePrice | 交易过的合约每个交易日一行 |
   |  |  |  |  |  |  | 22 | Instrument → ClosePrice | 收盘价对应的证券 |
   |  |  |  |  |  |  | 23 | Instrument → IntradayBar | 日内 K 线 |
+  | 24 | Strategy → Deployment | 每次上线一个 | 25 | Deployment → Run | 这段运行里的调仓 | 26 | Deployment → Reconciliation | 每个交易日一行 |
+  | 27 | StrategyPnl → Reconciliation | 同一天的 OXS 盈亏 | 28 | Deployment → Settlement | 关闭前结算一次 |  |  |  |
 
   <b>两个时间</b>　事件时间 = 值描述的时刻；known_from / known_to = 系统知道这个值的区间（UTC）
   供应商改历史时不覆盖：给旧版本写 known_to，再加一个新版本

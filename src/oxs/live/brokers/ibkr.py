@@ -45,7 +45,8 @@ from datetime import datetime, time, timedelta, timezone
 
 from dotenv import load_dotenv
 
-from oxs.live.brokers.base import (CALENDAR, FAILED_STATUSES, NY, AccountState, AssetInfo, MarginImpact, OrderRecord,
+from oxs.live.brokers.base import (CALENDAR, FAILED_STATUSES, NY, AccountState, AssetInfo, MarginImpact, OrderIntent,
+                                   OrderRecord,
                                    calendar_clock, calendar_sessions, order_id_parts, session_closed)
 from oxs.runtime import storage
 
@@ -1387,7 +1388,9 @@ class IBKRBroker:
     # Cancel open orders
     def cancel_all(self):
         """
-        Cancel every open order in the account (IBKR global cancel).
+        Cancel every open order of this account, from any API client. IBKR's
+        global cancel is not used: it cancels the orders of every account the
+        gateway manages.
 
         Parameters
         ----------
@@ -1395,26 +1398,43 @@ class IBKRBroker:
 
         Returns
         -------
-        None
+        left : list of str
+            orderRef (or order id) of each open order IBKR still reports
+            afterwards, e.g. one placed in TWS that the API may not cancel.
 
         Examples
         --------
         >>> broker = IBKRBroker("STRATEGY_EXAMPLE")  # doctest: +SKIP
         >>> broker.cancel_all()  # doctest: +SKIP
+        []
         """
 
-        self._ib.reqGlobalCancel()
+        mine = [t for t in self._ib.reqAllOpenOrders() if t.order.account in ("", None, self._account)]
+        for t in mine:
+            self._ib.cancelOrder(t.order)
         self._ib.sleep(1)
+        left = [t.order.orderRef or str(t.order.orderId) for t in self._ib.reqAllOpenOrders()
+                if t.order.account in ("", None, self._account) and t.orderStatus.status not in ("Cancelled", "ApiCancelled")]
+        for ref in left:
+            print(f"  {ref}: still open after the cancel; cancel it in TWS")
+        if mine:
+            self._sync_orders(None)
+
+        return left
 
     # Close all positions
-    def close_all_positions(self):
+    def close_all_positions(self, prefix=None):
         """
-        Cancel open orders and send a market order closing every futures
-        position. Outside trading hours the orders wait for the open.
+        Cancel this account's open orders and send a market order closing
+        every futures position. Outside trading hours the orders wait for the
+        open. With `prefix` the orders are sent like rebalance orders
+        ({prefix}{session}T{HHMM}-{symbol}-close, through the order ledger), so
+        their fills and commissions belong to that deployment.
 
         Parameters
         ----------
-        None
+        prefix : str or None
+            Deployment id plus "-"; None for orderRefs flatten-{session}-{symbol} outside the ledger.
 
         Returns
         -------
@@ -1423,21 +1443,32 @@ class IBKRBroker:
         Examples
         --------
         >>> broker = IBKRBroker("STRATEGY_EXAMPLE")  # doctest: +SKIP
-        >>> broker.close_all_positions()  # doctest: +SKIP
+        >>> broker.close_all_positions(prefix="strategy_example-")  # doctest: +SKIP
         """
 
         from ib_async import MarketOrder
 
         self.cancel_all()
-        today = datetime.now(NY).date().isoformat()
+        now = datetime.now(NY)
+        today = now.date().isoformat()
         positions = self.positions()
         contracts = self._qualified(list(positions))
         for cid, qty in positions.items():
             if cid not in contracts:
                 print(f"  conId {cid}: IBKR cannot resolve the contract; close it in TWS")
                 continue
+            symbol = contracts[cid].localSymbol
+            if prefix is not None:
+                intent = OrderIntent(cid, symbol, "sell" if qty > 0 else "buy", abs(qty),
+                                     f"{prefix}{today}T{now:%H%M}-{symbol}-close", 0.0, "close",
+                                     _number(contracts[cid].multiplier) or 1.0)
+                try:
+                    self.submit(intent, "market")
+                except (RuntimeError, ValueError) as exc:
+                    print(f"  {intent.client_order_id}: not sent: {exc}")
+                continue
             order = MarketOrder("SELL" if qty > 0 else "BUY", abs(qty), tif="DAY", account=self._account,
-                                orderRef=f"flatten-{today}-{contracts[cid].localSymbol}")
+                                orderRef=f"flatten-{today}-{symbol}")
             self._ib.placeOrder(contracts[cid], order)
         self._ib.sleep(1)
 

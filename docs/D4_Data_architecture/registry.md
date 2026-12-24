@@ -25,8 +25,8 @@
 |---|---|---|---|---|---|
 | 参考数据 | `REF` | Instrument、InstrumentIdentifier | 数据供应商 | ⑪.2 | 未定义 |
 | 市场数据 | `MKT` | DailyBar、IntradayBar、FeatureValue | DailyBar、IntradayBar：数据供应商；FeatureValue：本系统（由公有 gold 算出） | ⑪.4、⑪.5 | 未定义 |
-| 策略与调仓 | `STR` | Strategy、UniverseMembership、Run、TargetWeight、SimPnl、SimPosition | Strategy、UniverseMembership：策略配置；Run、TargetWeight、SimPnl、SimPosition：本系统 | 人工、⑫.1、㉔、⑮（daily_sim） | 未定义 |
-| 执行与账户 | `EXE` | Order、Fill、EquitySnapshot、PositionSnapshot、StrategyPnl、PerformanceAttribution、ClosePrice | 订单意图和去重：本系统；订单状态、成交、净值、持仓、收盘价：IBKR；StrategyPnl、PerformanceAttribution：本系统（由其他实体算出） | ⑧、⑯.3、⑰、㉓、㉕.3、㉕.4、㉖.2、㉖.4 | 未定义 |
+| 策略与调仓 | `STR` | Strategy、UniverseMembership、Run、TargetWeight、SimPnl、SimPosition、Deployment | Strategy、UniverseMembership、Deployment：策略配置和 deployment 登记；Run、TargetWeight、SimPnl、SimPosition：本系统 | 人工、⑥、⑫.1、㉔、⑮（daily_sim） | 未定义 |
+| 执行与账户 | `EXE` | Order、Fill、EquitySnapshot、PositionSnapshot、StrategyPnl、PerformanceAttribution、ClosePrice、Reconciliation、Settlement | 订单意图和去重：本系统；订单状态、成交、净值、持仓、收盘价：IBKR；StrategyPnl、PerformanceAttribution、Reconciliation、Settlement：本系统（由其他实体算出） | ⑧、⑯.3、⑰、㉓、㉕.3、㉕.4、㉖.2、㉖.4 | 未定义 |
 | 数据目录与运行元数据 | `CAT` | Provider、ProviderDataset、ProviderField、FieldMap、DataFile、DownloadRecord、CleanRecord、FeatureRecord、AuditLog、ObjectEntry、Report | 供应商目录：人工维护的版本；其余：写数据的步骤 | 人工、⑪.1、⑪.2、⑪.4、⑪.5、⑮、㉗、㉙ | 未定义 |
 
 外部系统的 ID 如下，名字和 C1-context 相同。C1 里不和本系统交换数据的元素和箭头（①-④、只登录 IBKR 的人）不列：
@@ -77,6 +77,10 @@
 | CAT-9 | AuditLog | CAT | 一次任务 | 概念实体 |
 | CAT-10 | ObjectEntry | CAT | 任务 × 写入的对象 | 概念实体 |
 | CAT-11 | Report | CAT | 一份报告 | 概念实体 |
+| STR-7 | Deployment | STR | 策略 × 账户 × 一段运行（账户是 paper 或 live，由 mode 标出） | 概念实体 |
+| EXE-8 | Reconciliation | EXE | deployment × 交易日 | 概念实体 |
+| EXE-9 | Settlement | EXE | 一个 deployment | 概念实体 |
+| CAT-12 | AccountFence | CAT | 一个账户 | 概念实体 |
 
 **共享特征和策略专属信号的分界**：FeatureValue 只放多个策略都会用的特征（收益、波动率、ADV 等），由 ⑪.5 从公有 gold 算出；只有一个策略用的信号（例如 strategy_example 的 12-1 动量）留在策略的 `weights.py`（⑬），不进 feature 层。
 
@@ -91,6 +95,7 @@
 | `src.provider_api` | 来源 | —（外部 `EXT-DP`） | 供应商的一行 | 调仓前增量；每日休市后增量（第一次即全量） |
 | `src.strategy_config` | 来源 | —（外部 `EXT-QC` ⑤、`EXT-QD` ⑥） | 一个策略 | 人工修改时 |
 | `src.ibkr` | 来源 | —（外部 `EXT-IBKR`） | 账户、订单、成交、净值 | 实时 |
+| `src.deployment_registry` | 来源 | STR-7 Deployment（外部 `EXT-QD` ⑥） | 一个 deployment | 上线、暂停、停止、关闭时 |
 | `bronze.{provider}.{dataset}` | bronze | CAT-5 DataFile + CAT-6 DownloadRecord | 供应商的一行（原样） | 每个交易日 |
 | `silver.{provider}.{dataset}` | silver | 不对应实体（不保存） | 供应商的一行（已标准化） | 随 bronze |
 | `gold.instrument` | gold | REF-1 Instrument | 一个证券 | 每个交易日 |
@@ -112,6 +117,8 @@
 | `run_output.performance_attribution` | 运行输出 | EXE-6 PerformanceAttribution | 策略 × 交易日 | 每个交易日（仿真和实盘都有的日子） |
 | `run_output.close_price` | 运行输出 | EXE-7 ClosePrice | 策略 × 合约 × 交易日 | 每个交易日收盘后（有变化时） |
 | `run_output.report` | 运行输出 | CAT-11 Report | 一份报告（含每日回测收益） | 回测：手动运行时；表现评估：每个交易日 |
+| `run_output.reconciliation` | 运行输出 | EXE-8 Reconciliation | deployment × 交易日 | 每个交易日收盘后 |
+| `run_output.settlement` | 运行输出 | EXE-9 Settlement | 一个 deployment | `performance --settle` 时 |
 
 ## R4 步骤
 
@@ -206,11 +213,13 @@
 | IB Gateway | 连接 IBKR；private DNS name `ib-gateway.oxs.local` | C2-deployment-ibkr、I1 |
 | VPC | 两个 AZ 各一个 public subnet，没有 NAT Gateway；S3 走 S3 gateway endpoint；inbound 靠 security group 挡住 | I1 |
 | container 磁盘 `/tmp/` | 任务内的临时文件，任务结束清空 | D4.3 |
-| AWS CDK（Python） | 定义上面的 AWS 资源，部署成 CloudFormation stack；代码在仓库根目录 `infra/`，每个策略的 EventBridge schedule（每个调仓时间点一条 rebalance，加一条 performance）从 `strategy/*/config.yaml` 生成 | 基础设施 README 5.7 |
+| AWS CDK（Python） | 定义上面的 AWS 资源，部署成 CloudFormation stack；代码在仓库根目录 `infra/`，每个占着账户的 deployment 的 EventBridge schedule（每个调仓时间点一条 rebalance，加一条 performance）从 `strategy/deployments.yaml` 和 `strategy/*/config.yaml` 生成 | 基础设施 README 5.7 |
 
 ## R6 追溯矩阵
 
 追溯矩阵指每个实体从 D2 的实体到 D4.2 的数据集、再到 D3.1 存放对象的对应。**存放对象**是 D3.1 的 key（省略桶名）。一个实体只有一个目标存放位置。
+
+实盘的实体（Run、TargetWeight、Order、Fill、EquitySnapshot、PositionSnapshot、StrategyPnl、PerformanceAttribution、ClosePrice、Reconciliation、Settlement 和表现评估报告）按 deployment 存放：下表的 `strategy/{name}/records/` 对它们指 deployment 文件夹 `strategy/{name}/deployments/{id}/records/`，运行审计同样在 `deployments/{id}/_meta/audit/`；`strategy/deployments.yaml` 出现之前的 deployment 的 id 就是策略名，文件夹就是策略文件夹，所以原有文件的 key 不变。SimPnl、SimPosition 和回测报告属于策略，仍在策略文件夹。
 
 | 实体 | 数据集（D4.2） | 存放对象（D3.1） | 写 | 读 |
 |---|---|---|---|---|
@@ -238,6 +247,10 @@
 | CAT-5 DataFile + CAT-8 FeatureRecord | `feature.*` | 每个 feature `.parquet` 旁的同名 `.json`（特征定义版本、代码版本、用到的 gold 文件和它们的 ETag、品种） | ⑪.5 | — |
 | CAT-9 AuditLog + CAT-10 ObjectEntry | — | `providers/{provider}/_meta/audit/{run_id}.json`；`strategy/{name}/_meta/audit/{run_id}.json` | ㉙ | — |
 | CAT-11 Report | `run_output.report` | `strategy/{name}/records/*.pdf`、`records/backtest-returns.csv` | ㉗、⑮（backtest） | 未定义 |
+| STR-7 Deployment | `src.deployment_registry` | `strategy/deployments.yaml`（Git 仓库，不在 S3） | 人工（⑥，`python -m oxs.live deployment …`） | ⑥、㉘.5、⑯、㉓、㉕、㉙ |
+| EXE-8 Reconciliation | `run_output.reconciliation` | `strategy/{name}/records/ibkr-reconciliation.csv` | ㉖.2 | 人工对账 |
+| EXE-9 Settlement | `run_output.settlement` | `strategy/{name}/records/settlement.json` | ㉗（`--settle`） | ⑥（`deployment close`） |
+| CAT-12 AccountFence | — | `accounts/{account}/_meta/deployment.json`；账户锁 `accounts/{account}/_meta/lock` | ⑯、㉕（第一次运行时占用）、㉗（结算后释放） | ⑯、㉓、㉕ |
 
 ## R7 术语统一
 

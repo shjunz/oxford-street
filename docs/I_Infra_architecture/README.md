@@ -45,7 +45,7 @@
 | EventBridge | rule | `oxs-oxs-live-stopped`、`oxs-oxs-data-update-stopped`（task 失败，AD-36）、`oxs-ib-gateway-stopped`（Gateway 掉线，AD-46）；邮件文字见 `infra/alert_messages.py`（AD-48） | I5 |
 | CloudWatch | alarm | `oxs-data-update-missing`、`oxs-rebalance-audit-missing`（AD-46），各带一个 CloudWatch Logs metric filter；`oxs-drawdown-{strategy}`（每个上线的策略一个，AD-54） | I5 |
 | CloudWatch | metric | 命名空间 `oxs`：`DataUpdateSucceeded`、`RebalanceSucceeded`（AD-46）；`RebalanceFailed`、`DailyPnl`、`CumulativeReturn`、`Drawdown`，dimension `Strategy`（AD-54），都由 `/ecs/…` 上的 metric filter 生成 | I5 |
-| CloudWatch | dashboard | `oxs-infra`（AD-40）、`oxs-strategies`（AD-54） | I5、5.5 |
+| CloudWatch | dashboard | `OXS-Infra`、`OXS-Strategy`（AD-60） | I5、5.5 |
 | SNS | topic | `oxs-alerts`（所有通知，AD-37）、`oxs-cost-stop`（只收费用 $3 这一档，AD-47） | I5 |
 | AWS Budgets | budget | `oxs-monthly`（AD-22、AD-37） | I5 |
 | Lambda | function | `oxs-cost-stop`（AD-47） | I5 |
@@ -141,7 +141,7 @@
 | AD-37 | 通知用 SNS 发邮件（topic `oxs-alerts`），手机推送用邮件 App 的通知；预算用 AWS Budgets（budget `oxs-monthly`） | 不需要第三方推送服务 | 第三方推送服务 | NFR-14、NFR-16、AD-21、AD-22；原 PD-17 | I5 |
 | AD-38 | ib-gateway 换新版本时先停旧的再起新的（ECS 的 minimumHealthyPercent = 0）；只在收盘后发布 | 同一 IBKR 用户名只能有一个会话，新旧 container 不能同时登录；收盘后短暂断开可以接受 | 先起新的再停旧的 | AD-3、AD-18；原 PD-18 | 5.8 |
 | AD-39 | 出问题时回滚：用上一个 git sha deploy `oxs-compute`（`-c image_tag=…`），schedule 指回上一个 image | 有了 AD-31、AD-32，每个版本都能指回去；CDK 管着 schedule，在 console 里改版本号会被下一次 deploy 改回去 | 在 console 里把版本号改回上一个 | AD-31、AD-32；原 PD-19 | 5.8 |
-| AD-40 | 一个 CloudWatch dashboard `oxs-infra`：alarm 状态、每小时的成功次数、ib-gateway 的 CPU 和内存、task 停止事件、所有 log group 里最近的错误行，默认显示最近 7 天；EventBridge rule 除了发邮件，还把整条 ECS 事件写进 log group `/aws/events/oxs-task-stopped`，保留 30 天。告警仍以邮件为准，每封 task 停止的邮件带 dashboard 的链接 | 邮件只说这一次哪里出错，dashboard 一页看到 3 个 task 和 alarm 现在的状态和最近的历史；EventBridge rule 发出的事件本来不留记录。CloudWatch Logs 的 resource policy 每个 Region 最多 10 条，所以只建一条，不用 CDK 的 `CloudWatchLogGroup` target（它每条 rule 建一条） | 不做监控面板，只靠 alarm（2026-12-23 改掉）；开 Container Insights（每月要钱） | NFR-9、NFR-14、NFR-15；原 PD-23 | I5 |
+| AD-40 | 一个 CloudWatch dashboard `oxs-infra`：alarm 状态、每小时的成功次数、ib-gateway 的 CPU 和内存、task 停止事件、所有 log group 里最近的错误行，默认显示最近 7 天；EventBridge rule 除了发邮件，还把整条 ECS 事件写进 log group `/aws/events/oxs-task-stopped`，保留 30 天。告警仍以邮件为准，每封 task 停止的邮件带 dashboard 的链接。dashboard 和停止事件的 rule 已由 AD-60 改成 `OXS-Infra` 和一条单独记录所有停止事件的 rule | 邮件只说这一次哪里出错，dashboard 一页看到 3 个 task 和 alarm 现在的状态和最近的历史；EventBridge rule 发出的事件本来不留记录。CloudWatch Logs 的 resource policy 每个 Region 最多 10 条，所以只建一条，不用 CDK 的 `CloudWatchLogGroup` target（它每条 rule 建一条） | 不做监控面板，只靠 alarm（2026-12-23 改掉）；开 Container Insights（每月要钱） | NFR-9、NFR-14、NFR-15；原 PD-23 | I5 |
 | AD-41 | Region 用 eu-west-2（London） | 团队和交易都在英国运行 | — | 原 PD-3 | I1、5.7 |
 | AD-42 | prod 一个账号；账号 ID 和告警邮箱不进 git，写在本机 `.env` 的 `OXS_{ENV}_AWS_ACCOUNT`、`OXS_{ENV}_ALERT_EMAIL`，`infra/deploy_config.py` 读取，缺了 `cdk synth` 报错；Makefile 用当前 AWS 登录的账号；现在不用 AWS Organizations，dev 账号开出来时再建，届时登录方式换成 IAM Identity Center | 三人团队、只有一个账号；仓库是公开的，账号 ID 和个人邮箱不放进去；以后加入 Organizations 不影响账号里已有的资源 | 账号 ID 和邮箱写在 `cdk.json`；现在就建 Organizations | NFR-11、NFR-20、AD-17；原 PD-2 | 5.7 |
 | AD-43 | ib-gateway image 用社区做好的 image（IB Gateway + IBC + Xvfb），按 digest 固定版本，复制到我们的 ECR `ib-gateway` 再运行；升级 = 复制新版本到 ECR，按 AD-38 收盘后发布 | 让 IB Gateway 在没有人、没有屏幕的 container 里自动登录、处理弹窗和重启，社区项目已经做好；复制到 ECR 后版本固定，不依赖外部仓库 | 自己写 Dockerfile；ECS 直接从社区仓库拉 | AD-2、AD-31、AD-38；原 PD-9 | 5.8 |
@@ -154,12 +154,14 @@
 | AD-50 | schedule 是否启用由 `cdk.json` 决定：环境的 `schedules_enabled` 为 true，且策略 `config.yaml` 的 `paper.enabled` 为 true，这个策略的 rebalance、performance schedule 才是 ENABLED；data_update 只看 `schedules_enabled`。改了以后 deploy `oxs-compute` | 在 console 里手动启用的 schedule 下一次 deploy 会被改回去；开关写在 git 里才和部署一致 | 在 console 里手动启用、停用 | AD-32 | I2、5.6 |
 | AD-51 | EventBridge Scheduler 经 universal target `aws-sdk:ecs:runTask` 启动 task，输入是完整的 RunTask 请求（cluster、task definition 版本、subnet、security group、command） | 请求和 RunTask API 一一对应，没有歧义；command 按 schedule 写死 | templated target `EcsParameters` | AD-26、AD-32 | I2 |
 | AD-52 | IBKR 用户名、密码和每个账户的 `IBKR_*_ACCOUNT_ID` 不进 git，由 Quant Developer 第一次部署后手动放进 Secrets Manager、SSM；CDK 只建 secret（值先是生成的占位）和其余三个 SSM 参数 | 账户号和密码不进仓库；CloudFormation 不会覆盖手动放进去的值 | 写在 `cdk.json` | NFR-10、AD-9 | I3 |
-| AD-54 | 每个上线的策略在 CloudWatch 上有 4 个 metric（dimension `Strategy`）：`RebalanceFailed`（`--submit` 的一轮被挡住或部分被拒为 1，发出为 0）、`DailyPnl`（最后一个交易日的策略盈亏，USD，扣手续费）、`CumulativeReturn`、`Drawdown`（权益 = 1 + 上线以来日收益之和，和 drawdown 规则同一算法）；`oxs-live` 在 S3 上运行时每个 metric 打印一行 JSON 日志 `{"oxs_metric": 名字, "strategy": …, "value": …}`（`oxs.runtime.task.print_metric`），`oxs-ops` 用 metric filter 生成 metric。每个策略一个回撤 alarm `oxs-drawdown-{strategy}`：当天回撤 ≥ `config.yaml` 的 `drawdown.threshold`（没有规则时 10%）就发邮件；dashboard `oxs-strategies` 每个策略一行图，默认显示最近 90 天。只为 schedule 已启用的策略建（AD-50），策略上线、下线后要 deploy `oxs-ops`。分析（实盘与仿真对比、归因、持仓）仍看表现评估报告 PDF | 回答"策略在不在正常跑"；metric filter 不需要给 task 加 IAM 权限，和 AD-46 同一种做法；每个策略 4 个 metric，前 10 个免费，2 个策略以内不收费 | EMF（CloudWatch embedded metric format；要先确认 Fargate 的 awslogs 日志驱动下会不会自动解析，metric filter 不用确认）；task 调 `PutMetricData`（要加 IAM 权限）；Redshift 或 Athena 做策略报表（数据量很小，用不上） | NFR-14、NFR-15 | I5、5.5 |
+| AD-54 | 每个上线的策略在 CloudWatch 上有 4 个 metric（dimension `Strategy`）：`RebalanceFailed`（`--submit` 的一轮被挡住或部分被拒为 1，发出为 0）、`DailyPnl`（最后一个交易日的策略盈亏，USD，扣手续费）、`CumulativeReturn`、`Drawdown`（权益 = 1 + 上线以来日收益之和，和 drawdown 规则同一算法）；`oxs-live` 在 S3 上运行时每个 metric 打印一行 JSON 日志 `{"oxs_metric": 名字, "strategy": …, "value": …}`（`oxs.runtime.task.print_metric`），`oxs-ops` 用 metric filter 生成 metric。每个策略一个回撤 alarm `oxs-drawdown-{strategy}`：当天回撤 ≥ `config.yaml` 的 `drawdown.threshold`（没有规则时 10%）就发邮件；dashboard `oxs-strategies` 每个策略一行图，默认显示最近 90 天。只为 schedule 已启用的策略建（AD-50），策略上线、下线后要 deploy `oxs-ops`。分析（实盘与仿真对比、归因、持仓）仍看表现评估报告 PDF。dimension 和 dashboard 已由 AD-60 改成 `Deployment` 和 `OXS-Strategy`，alarm 改成每个 deployment 一个 `oxs-drawdown-{deployment}` | 回答"策略在不在正常跑"；metric filter 不需要给 task 加 IAM 权限，和 AD-46 同一种做法；每个策略 4 个 metric，前 10 个免费，2 个策略以内不收费 | EMF（CloudWatch embedded metric format；要先确认 Fargate 的 awslogs 日志驱动下会不会自动解析，metric filter 不用确认）；task 调 `PutMetricData`（要加 IAM 权限）；Redshift 或 Athena 做策略报表（数据量很小，用不上） | NFR-14、NFR-15 | I5、5.5 |
 | AD-55 | paper 阶段（`cdk.json` 的 `trading_mode` 是 paper）ib-gateway 只在时间窗口内运行：每个工作日按启用的 rebalance 时间点、performance（16:15）、data_update（16:45），从第一次运行前 15 分钟到最后一次运行后 50 分钟（task 的时间上限，AD-15），相隔不到 60 分钟的窗口合成一个；每个窗口两条 EventBridge Scheduler schedule `oxs-gateway-start-{HHMM}`、`oxs-gateway-stop-{HHMM}`（芝加哥时间），经 universal target `aws-sdk:ecs:updateService` 把 desired count 改成 1、0，放在 schedule group `oxs`；deploy 只在 ib-gateway 的 service 或 task definition 有变化时，才把 desired count 设成 `cdk.json` 的 `ib_gateway_count`（paper 阶段 0），窗口内会停掉 Gateway；只换 `oxs` image 或改 schedule 时 Gateway 不受影响。strategy_example 现在的窗口是 08:15–17:35（08:30–15:00 每 30 分钟调仓）。`trading_mode` 改成 live 时不建窗口，`ib_gateway_count` 改成 1，回到全天运行 | Gateway 全天运行每月约 $28，只在窗口内运行约 $7.9（strategy_example 现在的窗口）；rebalance 每个工作日都先连 IBKR 读时钟再判断是不是调仓日，所以窗口每个工作日都要有；paper 账户登录一般不需要 2FA，每次启动重新登录可以接受 | 全天运行（真钱账户仍用，NFR-5：每次登录都要批准 2FA）；Fargate Spot 全天运行（约 $11，随时被回收后要重新登录） | NFR-5、NFR-14、AD-3、AD-45、AD-47 | I2、I6 |
 | AD-56 | paper 账户和真钱账户用不同的 IBKR 用户名、密码：secret `oxs/ibkr/credentials` 里存两套键 `paper_username`、`paper_password`、`live_username`、`live_password`，ib-gateway 按 `cdk.json` 的 `trading_mode` 只注入那一套到 `TWS_USERID`、`TWS_PASSWORD`；换成 live 时改 `trading_mode` 再 deploy `oxs-compute`。没有 live 账户时 secret 里可以只有 paper 两个键 | IBKR 的 paper 账户有自己单独的用户名和密码；一个 secret 每月 $0.40，两个 secret 要 $0.80，权限也要给两份；切换只改一个设置 | 两个 secret（`oxs/ibkr/paper`、`oxs/ibkr/live`）；一个 container 同时跑 paper 和 live（gnzsnz 的 `TRADING_MODE=both`，现在不需要） | NFR-10、NFR-14、AD-9、AD-52 | I3 |
 | AD-53 | 第一次部署 `oxs-compute` 时 ib-gateway 的 desired count 先设成 0（`-c ib_gateway_count=0`；paper 阶段 `cdk.json` 本来就是 0），推完两个 image 再设成 1 | ECR repository 在 `oxs-compute` 里，第一次部署前还没有 image；desired count 为 1 时 service 一直起不来，部署会卡住 | ECR repository 单独一个 stack | AD-25 | 5.7 |
 | AD-57 | 两个调仓时间点最短相隔 5 分钟：`every_minutes` 至少 5，`times` 里相邻两个时间点（含最后一个到第二天第一个）至少隔 5 分钟，`loader` 校验时拒绝更短的 | 每个时间点启动一个新的 `oxs-live` task（AD-1），2026-12-23–24 实测触发到结束中位 58 秒、最长 84 秒，其中约 50 秒是 Fargate 启动 task；同一策略同时只能有一个 task（AD-15 的锁），间隔再短上一轮可能还没结束；用到的 IBKR 日内 K 线最短 5 分钟（`INTRADAY_BAR_SIZES`） | 每分钟调仓：改成常驻进程每分钟循环一次，要改 AD-1、AD-15、AD-24、AD-55 | AD-1、AD-15、AD-24、NFR-1 | 5.6 |
 | AD-58 | `oxs` image 只装 task 用到的依赖：研究用的 scipy、statsmodels、numba 和还没用到的 fastapi、uvicorn 放进 `research` extra，不装进 image；uv 的下载缓存用构建缓存，不留在 image 里；构建时不加 provenance、SBOM 记录（`--provenance=false --sbom=false`），每次 push 在 ECR 只有一条带 tag 的记录；ECR `oxs` 只保留最近 3 个带 tag 的 image（正在运行的和两个可以回滚的），不带 tag 的记录没有规则 | 2026-12-24 实测 image 解压后从 2.52 GB 降到 0.9 GB，压缩后从 0.59 GB 降到约 0.22 GB；每次 task 启动拉 image 原来约 20 秒，是触发到程序开始的最大一段；回滚只需要退回前一两个提交（AD-39）；不带 tag 的记录可能属于保留着的 image index，删了会让它拉不下来 | 保留 30 个 image；多阶段构建去掉 uv（再省约 50 MB） | AD-31、AD-39、AD-57 | I6 |
+| AD-59 | 策略按 deployment 上线：deployment 是一个策略在一个账户上的一段运行（id、账户、mode、资金、开始和结束时间、配置版本、状态 created / active / paused / stopped / closed），登记在 git 里的 `strategy/deployments.yaml`，用 `python -m oxs.live deployment …` 修改，deploy `oxs-compute` 后 schedule 跟着变：占着账户（active、paused、stopped）的 deployment 每个调仓时间点一条 `oxs-rebalance-{deployment}-{HHMM}`（只有 active 是 ENABLED）、一条 `oxs-performance-{deployment}`，命令带 `--deployment`；created、closed 的没有 schedule。mode 是 paper 或 live，必填：一个账户只有一种 mode（registry 和账户 fence 都核对），deployment 的 mode 要等于环境的 `trading_mode`，不等时 `cdk synth` 直接报错，因为 ib-gateway 只用一种账户登录（AD-56）；live 的 deployment 在开放真钱交易前仍被 broker 拒绝。一个账户同一时间只有一个 deployment，切换用 flat switch（第 5.6 节）。并发保护有三层：任务开始时核对 registry 里的状态和时间段；账户锁 `accounts/{账户}/_meta/lock` 让同一账户同时只有一个任务；账户 fence `accounts/{账户}/_meta/deployment.json` 记着占着账户的 deployment，撤单前、下单前各核对一次，所以旧 image 里的任务也下不了单。记录在 `strategy/{策略}/deployments/{id}/`，订单号前缀是 deployment id；这个文件出现之前的 deployment 的 id 是策略名、文件夹是策略文件夹，原有记录、订单号和 schedule 名都不变 | 同一账户换策略、一个策略跑多个账户时，订单、成交、盈亏不混在一起；不加数据库和常驻服务，registry 在 git 里能 review 和回滚，fence 用已有的 S3 条件写；IBKR 撤单原来用 `reqGlobalCancel`，会撤掉 Gateway 登录的所有账户的单，改成只撤本账户的 | DynamoDB 表做 registry 和锁（多一个服务）；registry 放在 S3（不能 review）；同一账户同时跑多个策略（持仓分不开，见 D4 registry R8） | NFR-14、AD-15、AD-24、AD-50 | I2、5.6 |
+| AD-60 | 只保留两个 CloudWatch dashboard：`OXS-Infra`（13 个 section，默认最近 7 天）和 `OXS-Strategy`（11 个 section，默认最近 90 天），取代 AD-40 的 `oxs-infra` 和 AD-54 的 `oxs-strategies`，定义在 `infra/dashboards.py`。两个 dashboard 共用按 C4 步骤编号分的 component（`oxs.runtime.timing.COMPONENTS`）。数据来自 `oxs-live`、`oxs-data-update` 在 S3 上运行时打印的三种 JSON 日志行：每个环节一行 `oxs_step`、每次运行一行 `oxs_run`、业务事件 `oxs_event`，由 Logs Insights 查询；只有 AD-54 的 4 个策略 metric 是 CloudWatch metric，dimension 改成 `Deployment`（历史 deployment 的值仍是策略名）；run id、账户、deployment 只在日志里，不做 dimension。账户、策略、deployment、task 的筛选用 dashboard 的 pattern variable。成本分四种：Actual（AWS/Billing `EstimatedCharges`，在 us-east-1，要先打开 billing alerts）、Estimated（运行秒数 × Fargate 单价）、Allocated（`oxs-live` 的估算按 deployment、账户和 component 归属，component 只算最外层环节）、Shared（ib-gateway、data update、S3、CloudWatch，不分摊）。基础设施启动等待从 ECS 停止事件的 `createdAt`、`startedAt` 算，所以另建一条 rule `oxs-task-stopped` 把 cluster 里每个 task 的停止事件写进 `/aws/events/oxs-task-stopped`，告警的 rule 只发邮件。没有测量的写 N/A，不当成 0 | 一处看全部组件；不加 metric 就不加钱：dashboard 前 3 个免费，Logs Insights 按扫描量收费（每 GB 不到 $0.01），现在的日志每天不到 1 MB；嵌套环节只算最外层，成本不重复计算 | 每个 component、每个 deployment 一个 metric（每个每月 $0.30）；每个策略一个 dashboard；开 Container Insights；Athena 做成本报表 | NFR-14、NFR-15、AD-40、AD-46、AD-54 | I5、I6、5.5 |
 
 ### 3.2 建议和待定
 
@@ -179,7 +181,7 @@
 | 故障 | 影响 | 系统怎么做 | 怎么发现 | 怎么恢复 | 依据 |
 |---|---|---|---|---|---|
 | Gateway 掉线或没登录（含 2FA 没批准；paper 阶段窗口开始后还没登录好） | 这一轮不能调仓 | task 连不上，报错退出（返回 2），不下单 | 退出码 alarm（AD-36） | 批准 2FA 或等 Gateway 重启；10 分钟窗口内可以手动重跑，过了就跳过这一轮 | NFR-1、NFR-5、AD-24、AD-55 |
-| Gateway 的启停 schedule 没触发（paper 阶段） | 窗口内没有 Gateway，或窗口外一直开着 | — | 没启动：退出码 alarm；没停止：dashboard `oxs-infra` 的 CPU 图窗口外还有数据 | 手动改 desired count：`aws ecs update-service --cluster oxs --service ib-gateway --desired-count 1`（或 0） | AD-55 |
+| Gateway 的启停 schedule 没触发（paper 阶段） | 窗口内没有 Gateway，或窗口外一直开着 | — | 没启动：退出码 alarm；没停止：dashboard `OXS-Infra` 第 08 节的 CPU 图窗口外还有数据 | 手动改 desired count：`aws ecs update-service --cluster oxs --service ib-gateway --desired-count 1`（或 0） | AD-55 |
 | 一个 AZ 故障 | Gateway 断开几分钟 | ECS 在另一个 AZ 的 subnet 重启 Gateway，域名自动指向新 IP；新 task 启动在另一个 subnet | Gateway 掉线 alarm（AD-46） | 自动 | NFR-4、AD-6 |
 | rebalance、performance 运行中出错 | 这一轮没完成 | 照样上传文件、写审计、删锁，返回 2 | 退出码 alarm | 同一个调仓时间点重新运行，不会重复下单 | NFR-1 |
 | task 被正常停止（ECS 发 SIGTERM） | 这一轮没完成 | 照样上传文件、删锁，返回 143 | 退出码 alarm | 同上 | AD-15 |
@@ -298,7 +300,7 @@ ib-gateway 的 task 由 ECS 启动时（发布、AZ 故障，和 rebalance 无�
 
 ### 5.5 告警与自动停用
 
-告警与自动停用指哪些情况会通知 Quant Developer、费用到哪条线时自动停用，以及收到通知后人怎么处理。这部分在 `oxs-ops` stack（`infra/ops_stack.py`）。所有通知都发到 SNS topic `oxs-alerts`，再发邮件给 Quant Developer，手机推送用邮件 App 的通知（AD-21、AD-37）；现在的状态和最近的历史看 dashboard `oxs-infra`（AD-40），见下面的「dashboard」。邮件写成几行能直接看懂的文字（AD-48），见下面的「通知邮件」。出错时系统怎么做见第 4 节。
+告警与自动停用指哪些情况会通知 Quant Developer、费用到哪条线时自动停用，以及收到通知后人怎么处理。这部分在 `oxs-ops` stack（`infra/ops_stack.py`）。所有通知都发到 SNS topic `oxs-alerts`，再发邮件给 Quant Developer，手机推送用邮件 App 的通知（AD-21、AD-37）；现在的状态和最近的历史看 dashboard `OXS-Infra`、`OXS-Strategy`（AD-60），见下面的「dashboard」。邮件写成几行能直接看懂的文字（AD-48），见下面的「通知邮件」。出错时系统怎么做见第 4 节。
 
 | 告警 | 状态 | 怎么判断 | 什么时候通知 |
 |---|---|---|---|
@@ -321,39 +323,55 @@ ib-gateway 的 task 由 ECS 启动时（发布、AZ 故障，和 rebalance 无�
 |---|---|---|
 | EventBridge rule（task 失败、Gateway 掉线） | 第一行是 task 名和退出码，接着是停止原因、时间、退出码的含义、先查什么、看日志的命令和 log group 的链接、task ARN | `infra/alert_messages.py` 的 `task_stopped`、`TASKS` |
 | CloudWatch alarm（data_update 没跑完、调仓没有运行审计） | alarm 名字和 description：先查什么、看日志的命令、第 4 节对应的故障 | `ALARM_DESCRIPTIONS` |
-| CloudWatch alarm（策略回撤） | 策略、阈值、先看哪份报告和 dashboard `oxs-strategies`、怎么下线 | `drawdown_alarm` |
+| CloudWatch alarm（deployment 回撤） | deployment、阈值、先看哪份报告和 dashboard `OXS-Strategy`、怎么切换 | `drawdown_alarm` |
 | AWS Budgets（$1、$2） | AWS 的固定格式：到了哪条线、当月花费 | 改不了 |
 | Lambda `oxs-cost-stop`（$3） | 停用了哪些 schedule、Gateway 已停、怎么恢复 | `COST_STOPPED` |
 
-SNS 邮件的标题固定是 "AWS Notification Message"，所以第一行写摘要。task 停止的邮件最后一行是 dashboard `oxs-infra` 的链接。测试阶段改文字的步骤：
+SNS 邮件的标题固定是 "AWS Notification Message"，所以第一行写摘要。task 停止的邮件最后一行是 dashboard `OXS-Infra` 的链接。测试阶段改文字的步骤：
 
 1. 改 `infra/alert_messages.py`，运行 `make alert-preview` 看效果；有真实事件时存成 JSON，用 `make alert-preview EVENT=event.json` 看。
 2. 在 `infra/` 下运行 `npx aws-cdk deploy oxs-ops -c env=prod`，只更新告警，不动其他 stack。
 3. 用一次真的失败测试整条链路：`aws ecs run-task` 启动 `oxs-data-update`，用 command override 让它直接 `exit 2`，几分钟内应该收到邮件。换行和事件里缺的字段（例如 task 没启动起来时没有退出码）在邮件里长什么样，以这一步为准。
 
-dashboard（AD-40）：
+dashboard（AD-60）：
 
-CloudWatch dashboard `oxs-infra` 在 console 的 CloudWatch → Dashboards 里，默认显示最近 7 天，从上到下是：
+两个 dashboard 在 console 的 CloudWatch → Dashboards 里，每个 section 是一行标题加它的 widget。最上面的四个输入框是账户、策略、deployment、task 的筛选，填正则表达式，默认 `.*` 是全部；它们替换 Logs Insights 查询里的 `__oxs_account__` 这类占位符，metric 图不受影响（筛选在 console 里的效果部署后要确认）。日志里没有的值显示为空，表格的列名或 N/A 文字说明原因，不当成 0。
 
-| 部分 | 内容 | 没有数据时 |
+`OXS-Infra` 默认显示最近 7 天：
+
+| section | 内容 | 数据 |
 |---|---|---|
-| alarm | `oxs-data-update-missing`、`oxs-rebalance-audit-missing` 现在的状态 | schedule 都关着时没有 alarm，这一部分不显示 |
-| 每小时的成功次数 | 两个 alarm 用的成功日志计数 | 同上 |
-| ib-gateway CPU、内存 | ECS service 自带的 metric，每 5 分钟一个点 | 没有点 = Gateway 没在运行 |
-| task 停止事件 | `/aws/events/oxs-task-stopped` 里的事件：时间、task、退出码、停止原因 | 没有行 = 这段时间没有 task 失败、Gateway 没停 |
-| 最近的错误日志 | 3 个 task 和 Lambda `oxs-cost-stop` 的 log group 里含 error、exception、traceback 的行 | 没有行 = 没有错误；`oxs-compute` 部署前 log group 不存在，这一部分报错 |
+| 01. Overview | alarm 状态、在运行的 deployment、每种 task 的运行结果 | alarm；`oxs_event`、`oxs_run` |
+| 02. Cost Control | Actual、Estimated、Allocated、Shared 四种成本：每个 AWS service 的账单、每个 task 和 deployment 的估算、每个 component 的估算、ib-gateway 运行分钟数的估算 | AWS/Billing；`oxs_run`、`oxs_step`；ECS service metric |
+| 03. Runtime & Scheduling | 基础设施等待（拉 image、注入密钥）和 task 运行时间、程序耗时、锁被占用的次数、EventBridge Scheduler 的调用和出错 | ECS 停止事件；`oxs_run`；AWS/Scheduler |
+| 04. Research | N/A：研究在本机运行 | — |
+| 05. Strategy | ⑫⑬ 每一步的耗时 | `oxs_step` |
+| 06. ETL | ⑨⑩⑪ 每一步的耗时、每次 data update 的结果、ETL 错误日志 | `oxs_step`、`oxs_run` |
+| 07. Simulation | ⑭⑮ 每一步的耗时 | `oxs_step` |
+| 08. Live & IBKR Gateway | ib-gateway CPU、内存，⑦⑧ 的耗时，每个 deployment 用的账户，Gateway 登录、断线日志；API 延迟 N/A | ECS service metric；`oxs_step`、`oxs_event` |
+| 09. Pre-trade Risk | ⑯⑰⑱ 的耗时、被挡住的调仓和原因 | `oxs_step`、`oxs_event` |
+| 10. Execution | ⑲–㉔ 的耗时、发出和被拒的订单 | `oxs_step`、`oxs_event` |
+| 11. Post-trade Risk | ㉕㉖㉗ 的耗时、切换结算 | `oxs_step`、`oxs_event` |
+| 12. Storage, Network & Security | S3 数据量和文件数、权限和认证错误；网络流量 N/A | AWS/S3；日志 |
+| 13. Alerts & Incidents | 每小时的成功次数、失败的 task 停止事件、所有 log group 的错误日志 | metric filter；`/aws/events/oxs-task-stopped`；日志 |
 
-dashboard 只用来看；alarm、通知都不依赖它。
+`OXS-Strategy` 默认显示最近 90 天：
 
-策略 dashboard `oxs-strategies`（AD-54）默认显示最近 90 天，最上面是所有回撤 alarm 的状态，下面每个上线的策略一行：
-
-| 图 | 内容 | 什么时候有新的点 |
+| section | 内容 | 数据 |
 |---|---|---|
-| 累计收益、回撤 | `CumulativeReturn`、`Drawdown`，占 `paper.capital`；红线是回撤 alarm 的阈值 | performance 收盘后 |
-| 每日 PnL | `DailyPnl`，USD，扣手续费 | performance 收盘后 |
-| 调仓失败次数 | `RebalanceFailed` 每天的和：被挡住或部分被拒的轮数 | 每次 `rebalance --submit` 到了调仓时间点 |
+| 01. Overview | 回撤 alarm、每个 deployment 的累计收益、回撤、每日 PnL（红线是回撤阈值）、最近一次 performance 的净值、收益、Sharpe、deployment 时间线 | 策略 metric；`oxs_event` |
+| 02. Research | N/A：IC、因子表现在本机的研究报告里 | — |
+| 03. Strategy | 每轮的目标权重个数、总敞口、配置版本 | `oxs_event`（rebalance） |
+| 04. ETL & Data Quality | 最近一次成功的 data update；完整性、覆盖率 N/A | `oxs_run` |
+| 05. Simulation | tracking error、实盘减仿真的差额和剩余项；回测 N/A | `oxs_event`（performance） |
+| 06. Live Portfolio | 总敞口、保证金变化、净值；持仓明细 N/A（在 records/） | `oxs_event` |
+| 07. Pre-trade Risk | 回撤、降仓比例、保证金、上一轮未成交比例、被挡住的原因 | `oxs_event`（rebalance） |
+| 08. Execution | 订单数、发出、被拒、换手率、估算成本、滑点、没成交 | `oxs_event` |
+| 09. Post-trade Risk & Attribution | 收益、回撤、波动、Sharpe、归因 | `oxs_event`（performance） |
+| 10. IBKR Reconciliation | OXS 盈亏、IBKR 净值变化和差额，没有 IBKR 净值的交易日数 | `oxs_event`（reconciliation） |
+| 11. Rebalance & Deployment History | 调仓历史、切换结算、每个 deployment 的运行结果 | `oxs_event`、`oxs_run` |
 
-上线前、实盘不足 1 个交易日时没有点。策略上线、下线后要 deploy `oxs-ops`，alarm 和这一行才会加上或去掉。
+上线前、实盘不足 1 个交易日时策略 metric 没有点。deployment 上线、切换后要 deploy `oxs-ops`，回撤 alarm 和 `OXS-Strategy` 的图才会加上或去掉。dashboard 只用来看；alarm、通知都不依赖它。
 
 收到通知后，Quant Developer 按下面的步骤处理：
 
@@ -373,17 +391,24 @@ dashboard 只用来看；alarm、通知都不依赖它。
 | 项目 | 状态 | 内容 |
 |---|---|---|
 | 日志 | 已决定 | 标准输出、错误输出写到 CloudWatch Logs，每个 ECS service、task 一个 log group（`/ecs/…`），保留 30 天；task 停止事件在 `/aws/events/oxs-task-stopped`，也保留 30 天（AD-40）；要长期留的运行记录、运行审计在 S3 |
-| 状态 | 已决定 | dashboard `oxs-infra` 一页看 alarm、Gateway、task 停止事件和错误日志（AD-40）；`oxs-strategies` 看每个策略的收益、回撤和调仓失败（AD-54）；见第 5.5 节 |
+| 状态 | 已决定 | dashboard `OXS-Infra` 按 component 看运行、耗时、成本和异常，`OXS-Strategy` 看每个 deployment 的收益、风控、执行和对账（AD-60）；见第 5.5 节 |
 | 策略 metric | 已决定 | S3 上运行的 `oxs-live` 每个 metric 打印一行 `{"oxs_metric": …}` 的 JSON 日志，metric filter 按它生成 metric（AD-54） |
 | 退出码 | 已决定 | `oxs-live`、`oxs-data-update` 返回 0 / 1 / 2（含义见第 4 节）；performance 在上线前、实盘收益不足 2 天时只打印原因，返回 0 |
 | 成功日志 | 已决定 | S3 上运行的 task 最后一行是 `task finished: {命令} exit_code={退出码}`，alarm 按它计数（AD-46） |
-| 每个环节的耗时 | 已决定 | S3 上运行的 task 把每个环节的耗时写进运行审计的 `steps`，并在日志里打印一行 `step timings: …`（`oxs.runtime.timing`） |
+| 每个环节的耗时 | 已决定 | S3 上运行的 task 把每个环节的耗时写进运行审计的 `steps`，并在日志里打印一行 `step timings: …`（`oxs.runtime.timing`）；每个环节另打印一行 `oxs_step`、整个任务一行 `oxs_run` 的 JSON，给 `OXS-Infra` 算耗时和估算成本（AD-60） |
 | 运行时间图 | 已决定 | `make strategy-diagrams` 从 EventBridge Scheduler、ECS task definition 和 S3 上的运行审计画出每个已部署策略每天几点触发、每个环节多长时间，放在 [docs/strategy/](../strategy/README.md)；调仓间隔最短 5 分钟（AD-57） |
 
 人工操作（已决定）：
 
-- **策略上线**：Quant Developer 把这个策略 `config.yaml` 的 `paper.enabled` 改成 true，确认 `cdk.json` 里这个环境的 `schedules_enabled` 是 true、`client_id_base` 有这个策略的账户，提交后 deploy `oxs-compute`（AD-50），再 deploy `oxs-ops` 建回撤 alarm 和 dashboard 的这一行（AD-54）。
+- **策略上线**：Quant Developer 把这个策略 `config.yaml` 的 `paper.enabled` 改成 true，用 `python -m oxs.live deployment create ID 策略 账户 --mode paper`（mode 等于这个环境的 `trading_mode`）和 `deployment activate ID` 登记一个 deployment（AD-59），确认 `cdk.json` 里这个环境的 `schedules_enabled` 是 true、`client_id_base` 有这个账户，提交后 deploy `oxs-compute`（AD-50），再 deploy `oxs-ops` 建回撤 alarm 和 dashboard 的图（AD-60）。
 - **策略下线**：Quant Developer 把 `paper.enabled` 改成 false 后 deploy `oxs-compute` 和 `oxs-ops`，再停掉正在运行的 `oxs-live` task；Trader 在 TWS 撤单、平仓。急的时候先在 console 里停用 schedule，下一次 deploy 前把 `config.yaml` 改好。
+- **切换 deployment**（flat switch，AD-59）：同一账户换策略、或要停下一个 deployment 时，按顺序做：
+  1. `python -m oxs.live deployment stop ID`，提交后 deploy `oxs-compute`：rebalance 的 schedule 变成 DISABLED，performance 继续跑。急的时候 `deployment pause ID` 也能马上让 rebalance 不下单（任务开始时核对状态）。
+  2. `python -m oxs.live flatten 策略 --deployment ID --yes`：撤掉这个账户的挂单，平仓单走订单账本，成交和手续费算旧 deployment 的。
+  3. 收盘后 `python -m oxs.live performance 策略 --deployment ID --settle`：没有持仓、没有挂单、手续费都到了，就写 `records/settlement.json` 并释放账户 fence；不行时退出码 1，按打印的原因处理后第二天再跑。
+  4. `python -m oxs.live deployment close ID`，结算时间成为它的结束时间。
+  5. `deployment create --mode` 新的（或再部署原来的策略，用新 id；mode 和这个账户原来的相同）、`deployment activate`，提交后 deploy `oxs-compute` 和 `oxs-ops`。
+  回滚：pause 的 deployment 可以 `deployment resume`；stop 以后不能恢复，要按本流程关闭，再给同一个策略建一个新 id 的 deployment。registry 在 git 里，没跑第 2 步之前退回提交再 deploy 就回到原来的 schedule；fence 文件在 S3 开了 versioning，可以恢复上一版。
 - **IBKR 登录**：真钱账户大约每周在 IBKR Mobile 批准一次登录（2FA）；paper 账户一般不需要。
 - **查看、紧急停止**：`python -m oxs.live status / halt / flatten`；不拿锁、不上传，S3 不通时也能用。
 
@@ -403,7 +428,7 @@ Quant Developer 在本机 `infra/` 下运行 `npx aws-cdk deploy <stack> -c env=
 | `oxs-network` | 已部署（`infra/network_stack.py`） | VPC、2 个 public subnet、Internet Gateway、S3 gateway endpoint、route table、security group、private DNS namespace `oxs.local` | — |
 | `oxs-identity` | 已部署（`infra/identity_stack.py`） | IAM task execution role、task role、Secrets Manager secret、SSM 参数（`ACCOUNT_ID` 除外，AD-52） | — |
 | `oxs-compute` | 已部署（`infra/compute_stack.py`） | ECS cluster、task definition `oxs-live`、`oxs-data-update`、`ib-gateway`、ECS service `ib-gateway`、ECR repository、log group、schedule group `oxs` 和 schedule（从 `strategy/*/config.yaml` 生成）、role `oxs-scheduler` | `oxs-network`、`oxs-identity` |
-| `oxs-ops` | 已部署（`infra/ops_stack.py`） | EventBridge rule、task 停止事件的 log group、alarm 和 metric filter（含每个上线策略的回撤 alarm）、dashboard `oxs-infra`、`oxs-strategies`、SNS topic `oxs-alerts`、`oxs-cost-stop`、budget `oxs-monthly`、Lambda `oxs-cost-stop` 和它的 role | 不依赖其他 stack；读 `strategy/*/config.yaml` |
+| `oxs-ops` | 已部署（`infra/ops_stack.py`） | EventBridge rule、task 停止事件的 log group、alarm 和 metric filter（含每个上线策略的回撤 alarm）、dashboard `OXS-Infra`、`OXS-Strategy`、SNS topic `oxs-alerts`、`oxs-cost-stop`、budget `oxs-monthly`、Lambda `oxs-cost-stop` 和它的 role | 不依赖其他 stack；读 `strategy/deployments.yaml` 和 `strategy/*/config.yaml` |
 
 第一次部署按下面的顺序做（AD-53）：
 
@@ -449,7 +474,7 @@ Quant Developer 在本机 `infra/` 下运行 `npx aws-cdk deploy <stack> -c env=
 | Secrets Manager（1 个 secret） | 固定月费 | $0.40 |
 | S3（$0.024 / GB·月；现在是空的，假设 5 GB） | 按存储量 | 约 $0.12 |
 | ECR（$0.10 / GB·月；`oxs` 最多 3 个 image，每个约 0.22 GB，`ib-gateway` 约 0.57 GB，共约 1.3 GB，AD-58） | 按存储量 | 约 $0.13 |
-| CloudWatch：metric 2 + 每个策略 4 个、alarm 2 + 每个策略 1 个、dashboard 2 个、Logs 5 GB 以内 | 免费额度内 | $0；第 3 个策略起 metric 每个策略 +$1.20 |
+| CloudWatch：metric 2 + 每个上线的 deployment 4 个、alarm 2 + 每个 deployment 1 个、dashboard 2 个（AD-60）、Logs 5 GB 以内、Logs Insights 查询（打开 dashboard 时按扫描量，每月不到 $0.01） | 免费额度内 | $0；第 3 个 deployment 起 metric 每个 deployment +$1.20 |
 | Lambda、SNS 邮件、EventBridge rule 和 Scheduler、Budgets、SSM standard parameter、IAM、VPC、Internet Gateway、S3 gateway endpoint、security group、CloudFormation、每月 100 GB 以内的流出流量 | 免费额度内 | $0 |
 | **合计**（schedule 已启用，strategy_example、1 个数据供应商，paper 阶段） | — | **约 $10.1**（全天运行约 $30.3） |
 

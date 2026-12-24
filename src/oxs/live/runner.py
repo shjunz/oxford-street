@@ -17,6 +17,14 @@ Commands:
                  recent sessions
     halt         cancel all open orders; with flatten=True also close every
                  position (the CLI's `flatten` command)
+    history      strategy lifetime: the live P&L of every deployment of a
+                 strategy, only over the periods each one ran
+
+Every command runs for one deployment (oxs.live.deployments): the account and
+capital come from strategy/deployments.yaml, the records are the deployment's
+records/, the client_order_ids start with the deployment id. A --submit run
+sends nothing unless the deployment is active, inside its period, and the
+account fence names it (stale deployment protection).
 
 Timing of rebalance (config.yaml rebalance: days + times; EventBridge starts
 one --submit run per time):
@@ -117,6 +125,7 @@ still be working after this run ends. Schedule `performance` after the close.
 import json
 from dataclasses import asdict
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import pandas as pd
@@ -127,14 +136,17 @@ from oxs.execution import (execution_contract_info, execution_estimate_costs, ex
                            execution_remove_invalid_assets, execution_schedule, execution_session_slots,
                            execution_submit, execution_submit_gate, execution_trade_contracts,
                            execution_turnover)
+from oxs.live import loader
 from oxs.live.backtest_returns import read_backtest_returns
 from oxs.live.brokers import make_broker
 from oxs.live.brokers.base import is_strategy_order, order_id_parts, session_closed, session_hours
+from oxs.live.deployments import (HOLDING, SCHEDULED, SETTLEMENT, bind_deployment, claim_account, config_version,
+                                  fence_failures, load_registry, release_account, trading_failures)
 from oxs.live.loader import load_strategy
 from oxs.live.simulation_results import read_simulation
 from oxs.risk.post_trade.performance_metrics import BARS_PER_YEAR
 from oxs.runtime import storage
-from oxs.runtime.task import print_metric
+from oxs.runtime.task import print_event, print_metric
 from oxs.runtime.timing import timed
 
 # %%
@@ -155,6 +167,12 @@ ATTRIBUTION = "performance-attribution.csv"
 
 # Closing prices performance keeps in records/, extended on every run
 CLOSES = "ibkr-closes.csv"
+
+# OXS P&L against the IBKR account equity, rewritten by every performance run
+RECONCILIATION = "ibkr-reconciliation.csv"
+
+# Lifetime P&L of a strategy over all its deployments, written by history to the strategy's records/
+LIFETIME_PNL = "lifetime-pnl.csv"
 
 # Days before a contract's last kept close that are asked again, in case
 # IBKR revised a bar after it was kept
@@ -189,6 +207,49 @@ def parse_date(text):
     day = datetime.strptime(text, "%Y-%m-%d").date() if text else None
 
     return day
+
+# Strategy of a command, bound to its deployment
+def _load(name, deployment=None):
+    """
+    Load a strategy and bind it to its deployment (oxs.live.deployments.bind_deployment).
+
+    Parameters
+    ----------
+    name : str
+        Folder name under strategy/.
+    deployment : str or None
+        Deployment id; None for the strategy's only running deployment.
+
+    Returns
+    -------
+    strategy : Strategy
+        The bound strategy.
+    """
+
+    return bind_deployment(load_strategy(name), deployment)
+
+# Ids every log line and record of a run carries
+def _ids(strategy):
+    """
+    Strategy, deployment and account of a bound strategy.
+
+    Parameters
+    ----------
+    strategy : Strategy
+        The bound strategy.
+
+    Returns
+    -------
+    ids : dict
+        strategy, deployment, account.
+
+    Examples
+    --------
+    >>> _ids(_load("strategy_example"))
+    {'strategy': 'strategy_example', 'deployment': 'strategy_example', 'account': 'STRATEGY_EXAMPLE'}
+    """
+
+    return {"strategy": strategy.name, "deployment": strategy.owner, "account": strategy.paper.get("account")}
 
 # Rebalance round of a record
 def _round_key(record):
@@ -266,7 +327,7 @@ def _write_record(strategy, record):
     True
     """
 
-    folder = strategy.folder / "records"
+    folder = strategy.records
     path = folder / f"{_round_key(record)}-rebalance.json"
     shown = path.relative_to(strategy.folder.parents[1])
     if record["status"] not in SENT_STATUSES and path.exists():
@@ -276,8 +337,23 @@ def _write_record(strategy, record):
     with timed("㉔ run record"):
         storage.save(path, json.dumps(record, indent=2, default=str), "oxs.live.runner")
     print(f"record: {shown}")
+    ids = _ids(strategy)
     if record["mode"] == "submit":
-        print_metric(strategy.name, "RebalanceFailed", record["status"] in ("blocked", "partial"))
+        print_metric(strategy.name, "RebalanceFailed", record["status"] in ("blocked", "partial"),
+                     ids["deployment"], ids["account"])
+    previous = record.get("previous_round") or {}
+    targets, submitted = record.get("targets") or {}, record.get("submitted") or []
+    print_event("rebalance", {
+        **ids, "mode": record["mode"], "status": record["status"], "exec_session": record["exec_session"],
+        "slot": record["slot"], "targets": len(targets), "gross": sum(abs(v) for v in targets.values()),
+        "orders": len(record.get("orders") or []), "submitted": len(submitted),
+        "rejected": sum(str(x.get("status", "")).startswith("rejected") for x in submitted),
+        "turnover": record.get("turnover"), "failures": record.get("failures") or [],
+        "drawdown": (record.get("drawdown") or {}).get("drawdown"),
+        "drawdown_scale": (record.get("drawdown") or {}).get("scale"),
+        "margin_change": (record.get("margin") or {}).get("init_change"),
+        "cost_estimate": record.get("cost_estimate"),
+        "previous_unfilled": previous.get("unfilled_ratio"), "config_version": record.get("config_version")})
 
     return path
 
@@ -431,11 +507,13 @@ def _strategy_weights(strategy, sessions, signal, end):
     # Data for the last lookback_sessions sessions up to the signal session, and the execution session so far
     lookback = int(strategy.config["lookback_sessions"])
     start = sessions[max(0, sessions.index(signal) - lookback + 1)]
-    data = strategy.data.fetch(strategy.config, start, end)
+    with timed("⑨–⑫ data"):
+        data = strategy.data.fetch(strategy.config, start, end)
     if data is None or len(data) == 0:
         return data, None
 
-    frame = strategy.weights.compute(data, strategy.config["params"])
+    with timed("⑬ weights"):
+        frame = strategy.weights.compute(data, strategy.config["params"])
 
     return data, frame
 
@@ -573,10 +651,10 @@ def _drawdown_scale(strategy, broker, signal, catch_up=False):
     rounds = _submitted_sessions(strategy)
     if not rounds or min(rounds) > signal:
         return flat, []
-    path = strategy.folder / "records" / STRATEGY_PNL
+    path = strategy.records / STRATEGY_PNL
     if not path.exists():
-        orders = broker.orders_with_prefix(f"{strategy.name}-", datetime(2000, 1, 1, tzinfo=NY))
-        if not any(o.filled_qty for o in orders if is_strategy_order(o.client_order_id, strategy.name)):
+        orders = broker.orders_with_prefix(f"{strategy.owner}-", datetime(2000, 1, 1, tzinfo=NY))
+        if not any(o.filled_qty for o in orders if is_strategy_order(o.client_order_id, strategy.owner)):
             return flat, []
 
     # Every session up to the signal session has to be in the file; if not, run performance once
@@ -586,7 +664,7 @@ def _drawdown_scale(strategy, broker, signal, catch_up=False):
     if gap is not None:
         print(f"{strategy.name}: {gap}; running performance first")
         try:
-            performance(strategy.name)
+            performance(strategy.name, deployment=strategy.owner if strategy.deployment is not None else None)
         except Exception as exc:
             return None, [f"drawdown: {gap}; performance failed: {type(exc).__name__}: {exc}"]
         returns, gap = _live_returns(path, signal)
@@ -891,7 +969,7 @@ def _plan(strategy, snapshot, weights, round_key):
     # Whole-contract orders at the latest prices
     orders, plan_notes = execution_plan_orders(targets, snapshot["contracts"], snapshot["positions"],
                                                snapshot["held"], snapshot["prices"], capital,
-                                               float(limits["min_order_notional"]), strategy.name, round_key)
+                                               float(limits["min_order_notional"]), strategy.owner, round_key)
     notes += plan_notes
 
     return orders, notes
@@ -926,7 +1004,7 @@ def _live_closes(strategy, broker, orders, begin, last):
         instrument_id.
     """
 
-    path = strategy.folder / "records" / CLOSES
+    path = strategy.records / CLOSES
     kept = pd.DataFrame()
     if path.exists():
         rows = pd.read_csv(path, dtype={"instrument_id": str}, parse_dates=["session"])
@@ -993,11 +1071,11 @@ def _attribution(strategy, orders, closes, pnl):
         threshold of config.yaml attribution.
     """
 
-    folder = strategy.folder / "records"
-    sim_pnl, sim_positions = read_simulation(folder)
+    sim_pnl, sim_positions = read_simulation(strategy.folder / "records")
     if sim_pnl is None or pnl.index.intersection(sim_pnl.index).empty:
         return None, []
 
+    folder = strategy.records
     path = folder / "ibkr-positions.csv"
     snapshots = (pd.read_csv(path, dtype={"instrument_id": str, "session": str, "slot": str}) if path.exists()
                  else pd.DataFrame(columns=["session", "slot", "instrument_id", "price"]))
@@ -1019,9 +1097,9 @@ def _attribution(strategy, orders, closes, pnl):
 # Commands
 
 # Rebalance
-def rebalance(name, submit=False, asof=None, force=False):
+def rebalance(name, submit=False, asof=None, force=False, deployment=None):
     """
-    Plan, and optionally submit, one rebalance slot of a strategy.
+    Plan, and optionally submit, one rebalance slot of a strategy's deployment.
 
     Parameters
     ----------
@@ -1034,12 +1112,15 @@ def rebalance(name, submit=False, asof=None, force=False):
     force : bool
         Run even if no slot is due now or the signal session is not a
         rebalance session.
+    deployment : str or None
+        Deployment id; None for the strategy's only running deployment.
 
     Returns
     -------
     code : int
-        Process exit code: 0 for a dry run, a submitted run or nothing to do,
-        1 for a blocked or partly rejected run.
+        Process exit code: 0 for a dry run, a submitted run, nothing to do or
+        a paused deployment, 1 for a blocked or partly rejected run or a
+        deployment that may not trade.
 
     Examples
     --------
@@ -1056,7 +1137,17 @@ def rebalance(name, submit=False, asof=None, force=False):
     """
 
     with timed("⑦–⑧ clock and calendar"):
-        s = load_strategy(name)
+        s = _load(name, deployment)
+        d = s.deployment
+        print_event("deployment", {**_ids(s), "status": d.status, "start": d.start, "end": d.end,
+                                   "config_version": d.config_version})
+
+        # A --submit run of a deployment that may not trade stops before it connects; paused is planned
+        if submit:
+            refused = trading_failures(d, datetime.now(timezone.utc))
+            if refused:
+                print(f"{name}: " + "; ".join(refused) + ": nothing sent")
+                return 0 if d.status == "paused" else 1
         broker = make_broker(s)
         clock = broker.clock()
         now = clock.timestamp.astimezone(NY)
@@ -1080,9 +1171,11 @@ def rebalance(name, submit=False, asof=None, force=False):
             return 0
         print(f"execution session {exec_session} has no rebalance time ({execution_rebalance_label(rule, s.timezone)})")
         return 1
-    print(f"{name}: signal session {signal}, execution session {exec_session}, slot {slot} {s.timezone}")
+    print(f"{name} ({s.owner} on {s.paper['account']}): signal session {signal}, execution session {exec_session}, "
+          f"slot {slot} {s.timezone}")
     record = {
-        "strategy": name, "mode": "submit" if submit else "dry_run",
+        "strategy": name, "deployment_id": s.owner, "account": s.paper["account"],
+        "trading_mode": s.paper.get("mode", "paper"), "config_version": config_version(s.folder), "mode": "submit" if submit else "dry_run",
         "signal_session": signal.isoformat(), "exec_session": exec_session.isoformat(), "slot": slot,
         "run_at": now.isoformat(), "status": None,
         "failures": [], "notes": [], "targets": {}, "orders": [], "submitted": [],
@@ -1095,8 +1188,7 @@ def rebalance(name, submit=False, asof=None, force=False):
         return 0
 
     # 3. Data -> weights of every session (bars up to now; --asof: up to the signal session)
-    with timed("⑨–⑬ data and weights"):
-        data, frame = _strategy_weights(s, sessions, signal, signal if asof is not None else exec_session)
+    data, frame = _strategy_weights(s, sessions, signal, signal if asof is not None else exec_session)
     attrs = getattr(data, "attrs", {})
     record.update({k: attrs[k] for k in ("data_as_of", "gold_inputs", "feature_inputs") if k in attrs})
     record["notes"] += attrs.get("notes", [])
@@ -1117,9 +1209,12 @@ def rebalance(name, submit=False, asof=None, force=False):
     failures += drawdown_failures
     record["targets"] = {k: round(float(v), 6) for k, v in weights.items()}
     since = clock.timestamp - timedelta(days=PREVIOUS_ROUND_DAYS)
+    # ⑯ The account fence before anything is cancelled or sent; a dry run only reads
+    if submit:
+        failures += claim_account(d)
     with timed("⑯ previous round"):
-        previous = risk.risk_previous_round(broker, name, round_key, since,
-                                            cancel=submit and bool(s.paper["enabled"]),
+        previous = risk.risk_previous_round(broker, s.owner, round_key, since,
+                                            cancel=submit and bool(s.paper["enabled"]) and not failures,
                                             calendar=s.calendar, timezone=s.timezone)
     record["previous_round"] = previous
     if previous["cancelled"]:
@@ -1176,8 +1271,8 @@ def rebalance(name, submit=False, asof=None, force=False):
         _write_record(s, record)
         return 1 if failures else 0
 
-    # 7. Execution: submit if enabled, inside the window, and never twice
-    gate = execution_submit_gate(s.paper, clock)
+    # 7. Execution: submit if enabled, inside the window, still this deployment's account, and never twice
+    gate = execution_submit_gate(s.paper, clock) + fence_failures(d)
     if gate:
         record["status"] = "blocked"
         record["failures"] = gate
@@ -1185,7 +1280,7 @@ def rebalance(name, submit=False, asof=None, force=False):
         _write_record(s, record)
         return 1
     with timed("㉑–㉓ submit orders"):
-        record["submitted"] = execution_submit(broker, orders, f"{name}-{round_key}-",
+        record["submitted"] = execution_submit(broker, orders, f"{s.owner}-{round_key}-",
                                                clock.timestamp - timedelta(days=3), order_type,
                                                int(s.paper.get("submit_retries") or 0),
                                                float(s.paper.get("submit_retry_seconds") or 0))
@@ -1198,8 +1293,8 @@ def rebalance(name, submit=False, asof=None, force=False):
 # EventBridge schedule
 def schedule(name):
     """
-    Print the EventBridge Scheduler expressions that start the strategy's
-    --submit runs, one per rebalance time.
+    Print the EventBridge Scheduler expressions that start the --submit runs
+    of the strategy's running deployments, one per rebalance time and deployment.
 
     Parameters
     ----------
@@ -1214,28 +1309,34 @@ def schedule(name):
     Examples
     --------
     >>> schedule("strategy_example")
-    strategy_example: rebalance M 14:45 America/Chicago on calendar CMES
-      cron(45 14 ? * MON-FRI *)  timezone America/Chicago  ->  python -m oxs.live rebalance strategy_example --submit
+    strategy_example: rebalance every 30 min 08:30-15:00 America/Chicago on calendar CMES
+      cron(30 8 ? * MON-FRI *)  timezone America/Chicago  ->  python -m oxs.live rebalance strategy_example --deployment strategy_example --submit
+    ...
     0
     """
 
     s = load_strategy(name)
     rule = s.config["rebalance"]
     print(f"{name}: rebalance {execution_rebalance_label(rule, s.timezone)} on calendar {s.calendar}")
+    running = [d.id for d in load_registry() if d.strategy == name and d.status in SCHEDULED] or ["ID"]
     for x in execution_schedule(rule, s.calendar, s.timezone):
-        print(f"  {x['expression']}  timezone {x['timezone']}  ->  python -m oxs.live rebalance {name} --submit")
+        for d_id in running:
+            print(f"  {x['expression']}  timezone {x['timezone']}  ->  python -m oxs.live rebalance {name} "
+                  f"--deployment {d_id} --submit")
 
     return 0
 
 # Status
-def status(name):
+def status(name, deployment=None):
     """
-    Print the account, positions and the last week's orders of a strategy.
+    Print the account, positions and the last week's orders of a strategy's deployment.
 
     Parameters
     ----------
     name : str
         Folder name under strategy/.
+    deployment : str or None
+        Deployment id; None for the strategy's only running deployment.
 
     Returns
     -------
@@ -1253,12 +1354,13 @@ def status(name):
     0
     """
 
-    s = load_strategy(name)
+    s = _load(name, deployment)
     broker = make_broker(s, command="status")
 
     # Account
     acct = broker.account()
-    print(f"{name} · {s.paper.get('broker', 'ibkr')} account {s.paper['account']} · equity {acct.equity:,.2f} · buying power {acct.buying_power:,.2f}"
+    print(f"{name} · deployment {s.owner} ({s.deployment.status}) · {s.paper.get('broker', 'ibkr')} account "
+          f"{s.paper['account']} · equity {acct.equity:,.2f} · buying power {acct.buying_power:,.2f}"
           f" · status {acct.status}")
 
     # Positions
@@ -1267,7 +1369,7 @@ def status(name):
 
     # This strategy's orders of the last 7 days
     since = broker.clock().timestamp - timedelta(days=7)
-    for o in [o for o in broker.orders_with_prefix(f"{name}-", since) if is_strategy_order(o.client_order_id, name)]:
+    for o in [o for o in broker.orders_with_prefix(f"{s.owner}-", since) if is_strategy_order(o.client_order_id, s.owner)]:
         print(f"  {o.client_order_id}: {o.status} filled {o.filled_qty} @ {o.filled_avg_price}")
 
     return 0
@@ -1288,7 +1390,7 @@ def _submitted_sessions(strategy):
         One per record, not sorted.
     """
 
-    records = [json.loads(p.read_text()) for p in (strategy.folder / "records").glob("*-rebalance.json")]
+    records = [json.loads(p.read_text()) for p in strategy.records.glob("*-rebalance.json")]
 
     return [parse_date(r["exec_session"]) for r in records if r.get("status") in SENT_STATUSES]
 
@@ -1368,14 +1470,120 @@ def _record_close_positions(strategy, broker, now):
     for line in [*missing, *(f"conId {i}: no close or multiplier for {today}" for i in left_out)]:
         print(f"{strategy.name}: WARNING not in the position snapshot: {line}")
 
-# Performance
-def performance(name, start=None):
+# ㉖ OXS P&L beside the IBKR account equity
+def _reconcile(strategy, broker, pnl, first):
     """
-    Live results since the first submitted rebalance, from the strategy's
-    own fills and positions (not the account equity): print a summary and
+    Write records/ibkr-reconciliation.csv: per session the OXS P&L of the
+    deployment and the change of the IBKR account equity. Both are kept as
+    they are; the difference holds whatever OXS does not compute (cash flows,
+    interest, fees outside the orders) and is N/A where IBKR has no equity.
+
+    Parameters
+    ----------
+    strategy : Strategy
+        The bound strategy.
+    broker : Broker
+        The deployment's broker.
+    pnl : pd.DataFrame
+        Output of risk_strategy_pnl from the first trade. Index = session, Columns = position_pnl,
+        trade_pnl, commission, pnl.
+    first : date or None
+        First live session.
+
+    Returns
+    -------
+    table : pd.DataFrame
+        The written table. Index = session, Columns = oxs_pnl, ibkr_equity, ibkr_change, difference.
+    """
+
+    if first is None or not len(pnl):
+        return pd.DataFrame(columns=["oxs_pnl", "ibkr_equity", "ibkr_change", "difference"])
+    equity = broker.equity_history(first - timedelta(days=10))
+    equity.index = pd.to_datetime(equity.index)
+    table = pd.DataFrame({"oxs_pnl": pnl["pnl"]})
+    table["ibkr_equity"] = equity.reindex(table.index.union(equity.index)).sort_index().reindex(table.index)
+    previous = equity.reindex(equity.index.union(table.index)).sort_index().shift(1).reindex(table.index)
+    table["ibkr_change"] = table["ibkr_equity"] - previous
+    table["difference"] = table["ibkr_change"] - table["oxs_pnl"]
+    storage.save(strategy.records / RECONCILIATION,
+                 table.to_csv(index_label="session", date_format="%Y-%m-%d", na_rep="N/A"), "oxs.live.runner")
+    last = table.iloc[-1]
+    print_event("reconciliation", {**_ids(strategy), "session": table.index[-1].date(),
+                                   "oxs_pnl": float(last["oxs_pnl"]),
+                                   "ibkr_change": None if pd.isna(last["ibkr_change"]) else float(last["ibkr_change"]),
+                                   "difference": None if pd.isna(last["difference"]) else float(last["difference"]),
+                                   "sessions_without_equity": int(table["ibkr_equity"].isna().sum())})
+
+    return table
+
+# Flat-switch check of a deployment
+def _settle(strategy, broker, now, previous, orders, fills, fenced):
+    """
+    Check that a stopped deployment can be closed and write records/settlement.json;
+    release the account fence if it can.
+
+    Parameters
+    ----------
+    strategy : Strategy
+        The bound strategy.
+    broker : Broker
+        The deployment's broker.
+    now : datetime
+        Broker clock, New York time.
+    previous : dict
+        Output of risk_previous_round, after its cancels.
+    orders : list of OrderRecord
+        The deployment's orders.
+    fills : list of dict
+        The deployment's fill ledger rows.
+    fenced : list of str
+        Account fence failures of this run.
+
+    Returns
+    -------
+    code : int
+        0 if the deployment can be closed, 1 if not.
+    """
+
+    d = strategy.deployment
+    positions = broker.positions()
+    filled = {o.client_order_id for o in orders if o.filled_qty}
+    missing = sorted({f["client_order_id"] for f in fills if f["client_order_id"] in filled and f.get("commission") is None})
+    failures = list(fenced)
+    if d.status != "stopped":
+        failures.append(f"deployment {d.id} is {d.status}; stop it first")
+    if not session_closed(now, strategy.calendar):
+        failures.append("the session is not closed; settle after the close")
+    if positions:
+        failures.append(f"account {d.account} still holds {positions}; flatten first")
+    if previous.get("open"):
+        failures.append(f"orders still open: {previous['open']}")
+    if missing:
+        failures.append(f"commission not in yet for {missing}; settle again later")
+    settlement = {"deployment": d.id, "strategy": d.strategy, "account": d.account, "trading_mode": d.mode,
+                  "settled_at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "ok": not failures,
+                  "failures": failures, "positions": positions, "open_orders": previous.get("open", []),
+                  "commissions_missing": missing, "orders": len(orders), "fills": len(fills)}
+    storage.save(strategy.records / SETTLEMENT, json.dumps(settlement, indent=2, default=str), "oxs.live.runner")
+    print_event("settlement", {**_ids(strategy), "ok": settlement["ok"], "failures": failures})
+    if failures:
+        print(f"{strategy.name}: NOT SETTLED: " + "; ".join(failures))
+        return 1
+    release_account(d)
+    print(f"{strategy.name}: deployment {d.id} settled; run python -m oxs.live deployment close {d.id}")
+
+    return 0
+
+# Performance
+def performance(name, start=None, deployment=None, settle=False):
+    """
+    Live results of one deployment since its first submitted rebalance, from
+    its own fills and positions (not the account equity): print a summary and
     write records/{last_session}-live-trading.pdf. A paper account is also
     compared with the returns the last `python -m oxs.simulation backtest` run saved,
-    on the sessions both have; no backtest is run here.
+    on the sessions both have; no backtest is run here. The OXS P&L is also
+    set beside the IBKR account equity in records/ibkr-reconciliation.csv;
+    neither overwrites the other.
 
     Parameters
     ----------
@@ -1384,13 +1592,20 @@ def performance(name, start=None):
     start : date or None
         Execution session of the first live trade. None to take it from the
         records.
+    deployment : str or None
+        Deployment id; None for the strategy's only running deployment.
+    settle : bool
+        True to check, after the P&L, that the deployment can be closed (flat,
+        no open orders, every commission in, the session closed) and write
+        records/settlement.json; if it can, the account fence is released.
 
     Returns
     -------
     code : int
         0, also before the first live trade and with fewer than 2 sessions of
         live returns, when only the reason is printed and no PDF is written:
-        the daily run is not a failure then.
+        the daily run is not a failure then. 1 for a deployment that is not
+        running, or a settlement that found something still open.
 
     Examples
     --------
@@ -1409,18 +1624,29 @@ def performance(name, start=None):
 
     from oxs.risk.post_trade.live_report import write_live_report
 
-    s = load_strategy(name)
+    s = _load(name, deployment)
+    d = s.deployment
+    if d.status not in SCHEDULED:
+        print(f"{name}: deployment {d.id} is {d.status}; performance runs for {SCHEDULED}")
+        return 1
     broker = make_broker(s, command="performance")
     clock = broker.clock()
     now = clock.timestamp.astimezone(NY)
     capital = float(s.paper["capital"])
+    code = 0
+
+    # Only the deployment named by the account fence may cancel orders there
+    fenced = claim_account(d)
+    for line in fenced:
+        print(f"{name}: WARNING {line}; nothing is cancelled")
 
     # Previous round (㉕.1-㉕.3): latest status of this strategy's orders, cancel the ones still
     # open; while the market is open, today's orders are left alone
     with timed("㉕.1–㉕.3 previous round"):
         after = now.date() if clock.is_open else now.date() + timedelta(days=1)
-        previous = risk.risk_previous_round(broker, name, after, clock.timestamp - timedelta(days=PREVIOUS_ROUND_DAYS),
-                                            cancel=bool(s.paper["enabled"]), calendar=s.calendar, timezone=s.timezone)
+        previous = risk.risk_previous_round(broker, s.owner, after, clock.timestamp - timedelta(days=PREVIOUS_ROUND_DAYS),
+                                            cancel=bool(s.paper["enabled"]) and not fenced, calendar=s.calendar,
+                                            timezone=s.timezone)
     if previous["cancelled"]:
         print(f"{name}: cancelled previous-round orders: " + ", ".join(previous["cancelled"]))
 
@@ -1434,37 +1660,56 @@ def performance(name, start=None):
         first = start or _first_exec(s)
         if first is None:
             print(f"{name}: no submitted rebalance in records/; pass --start YYYY-MM-DD")
-            return 0
-        orders = broker.orders_with_prefix(f"{name}-", datetime(2000, 1, 1, tzinfo=NY))
-        orders = [o for o in orders if is_strategy_order(o.client_order_id, name)]
+            return _settle(s, broker, now, previous, [], [], fenced) if settle else 0
+        orders = broker.orders_with_prefix(f"{s.owner}-", datetime(2000, 1, 1, tzinfo=NY))
+        orders = [o for o in orders if is_strategy_order(o.client_order_id, s.owner)]
         begin = min([parse_date(order_id_parts(o.client_order_id)[0]) for o in orders] + [first])
         sessions = broker.sessions(begin - timedelta(days=10), now.date())
         last = now.date() if session_closed(now, s.calendar) else max(d for d in sessions if d < now.date())
 
         # Live daily returns = the strategy's own P&L in USD, after commissions / paper.capital
         closes = _live_closes(s, broker, orders, begin, last)
-        fills = [f for f in broker.fills_with_prefix(f"{name}-") if is_strategy_order(f["client_order_id"], name)]
+        fills = [f for f in broker.fills_with_prefix(f"{s.owner}-") if is_strategy_order(f["client_order_id"], s.owner)]
         pnl = risk.risk_strategy_pnl(orders, fills, closes, [d for d in sessions if begin <= d <= last])
         attribution, attribution_gaps = None, []
         if any(o.filled_qty for o in orders):
             # ㉖.2 Every session since the first trade, also with a later --start
             saved_pnl = pnl.assign(**{"return": pnl["pnl"] / capital})
-            storage.save(s.folder / "records" / STRATEGY_PNL,
+            storage.save(s.records / STRATEGY_PNL,
                          saved_pnl.to_csv(index_label="session", date_format="%Y-%m-%d"), "oxs.live.runner")
             attribution, attribution_gaps = _attribution(s, orders, closes, pnl)
         pnl = pnl[pnl.index >= pd.Timestamp(first)]
         live = pnl["pnl"] / capital if any(o.filled_qty for o in orders) else pnl["pnl"].iloc[0:0]
 
-    # Strategy metrics of the dashboard oxs-strategies; equity = 1 + the sum of the returns, as for the drawdown rule
+    # Account level: OXS P&L beside the IBKR equity (cash flows, interest and fees outside OXS stay in the difference)
+    with timed("㉖ reconciliation"):
+        _reconcile(s, broker, pnl if len(live) else pnl.iloc[0:0], first)
+
+    # Flat switch: can this deployment be closed now?
+    if settle:
+        code = _settle(s, broker, now, previous, orders, fills, fenced)
+
+    # Strategy metrics of the dashboard OXS-Strategy; equity = 1 + the sum of the returns, as for the drawdown rule
+    ids = _ids(s)
+    event = {**ids, "capital": capital, "sessions": len(live), "first": first, "last": last, "pnl": None,
+             "cumulative_return": None, "nav": None, "drawdown": None, "sharpe": None, "volatility": None,
+             "tracking_error": None, "slippage_bps": None, "not_filled": None, "orders": None,
+             "attribution_diff": None, "attribution_residual": None}
     if len(live):
         equity = pd.concat([pd.Series([1.0]), 1 + live.cumsum()], ignore_index=True)
-        print_metric(name, "DailyPnl", pnl["pnl"].iloc[-1])
-        print_metric(name, "CumulativeReturn", equity.iloc[-1] - 1)
-        print_metric(name, "Drawdown", 1 - equity.iloc[-1] / equity.max())
+        print_metric(name, "DailyPnl", pnl["pnl"].iloc[-1], ids["deployment"], ids["account"])
+        print_metric(name, "CumulativeReturn", equity.iloc[-1] - 1, ids["deployment"], ids["account"])
+        print_metric(name, "Drawdown", 1 - equity.iloc[-1] / equity.max(), ids["deployment"], ids["account"])
+        event.update(pnl=float(pnl["pnl"].iloc[-1]), cumulative_return=float(equity.iloc[-1] - 1),
+                     nav=float(capital * equity.iloc[-1]), drawdown=float(1 - equity.iloc[-1] / equity.max()))
+        if len(live) >= 2 and live.std() > 0:
+            event.update(sharpe=float(live.mean() / live.std() * BARS_PER_YEAR ** 0.5),
+                         volatility=float(live.std() * BARS_PER_YEAR ** 0.5))
 
     if len(live) < 2:
         print(f"{name}: fewer than 2 sessions of live returns since {first}; nothing to report")
-        return 0
+        print_event("performance", event)
+        return code
 
     # Paper account: backtest and benchmark returns saved by the last backtest run, NaN after its last session
     with timed("㉗ report"):
@@ -1476,15 +1721,16 @@ def performance(name, start=None):
 
         # Post-trade: fills against the close
         ex = risk.risk_fills([o for o in orders if parse_date(order_id_parts(o.client_order_id)[0]) >= first],
-                             closes, name)
+                             closes, s.owner)
         summary = risk.risk_fill_summary(ex)
+        event.update(slippage_bps=summary["slippage_bps"], not_filled=summary["not_filled"], orders=summary["orders"])
 
         # Terminal summary
         acct = broker.account()
         total = pnl.sum()
         info = [
             f"Live since: {first}    Through: {cmp.index[-1].date()}    Sessions: {len(cmp)}",
-            f"Account {s.paper['account']}    Equity {acct.equity:,.0f} USD    Capital {capital:,.0f} USD"
+            f"Deployment {s.owner}    Account {s.paper['account']}    Equity {acct.equity:,.0f} USD    Capital {capital:,.0f} USD"
             f"    Rebalance {execution_rebalance_label(s.config['rebalance'], s.timezone)}",
             f"Run at: {now.isoformat()[:19]}",
             f"P&L {total['pnl']:,.0f} USD = positions {total['position_pnl']:,.0f} + trades {total['trade_pnl']:,.0f}"
@@ -1495,6 +1741,7 @@ def performance(name, start=None):
         if len(both) >= 2:
             cum = (1 + both).prod() - 1
             gap = both["live"] - both["backtest"]
+            event["tracking_error"] = float(gap.std() * BARS_PER_YEAR ** 0.5)
             info.append(f"Backtest comparison: {len(both)} sessions through {both.index[-1].date()}")
             print(f"against the backtest over {len(both)} sessions: live {cum['live']:.2%}, backtest {cum['backtest']:.2%},"
                   f" equal-weight {cum['benchmark']:.2%}; tracking error {gap.std() * BARS_PER_YEAR ** 0.5:.2%}")
@@ -1511,22 +1758,28 @@ def performance(name, start=None):
             attribution = attribution[attribution.index >= pd.Timestamp(first)]
             print(f"against the daily simulation over {len(attribution)} sessions: live minus simulated "
                   f"{attribution['diff'].sum():.2%}, unexplained {attribution['residual'].sum():.2%}")
+            event.update(attribution_diff=float(attribution["diff"].sum()),
+                         attribution_residual=float(attribution["residual"].sum()))
         for gap in [*risk.risk_pnl_gaps(orders, fills, closes, broker.positions()), *attribution_gaps]:
             print(f"{name}: WARNING {gap}")
             info.append("WARNING " + (gap if len(gap) <= 90 else gap[:87] + "..."))
 
         # PDF
-        folder = s.folder / "records"
-        folder.mkdir(exist_ok=True)
+        folder = s.records
+        folder.mkdir(parents=True, exist_ok=True)
         path = write_live_report(folder / f"{cmp.index[-1].date()}-live-trading.pdf", s, info, cmp, ex, attribution)
         print(f"report: {path.relative_to(s.folder.parents[1])}")
+    print_event("performance", event)
 
-    return 0
+    return code
 
 # Halt
-def halt(name, flatten=False):
+def halt(name, flatten=False, deployment=None):
     """
-    Cancel all open orders, and with `flatten` also close all positions.
+    Cancel the open orders of the deployment's account, and with `flatten`
+    also close all its positions. The closing orders go through the order
+    ledger with the deployment's id, so their fills and commissions, also
+    late ones, belong to the deployment's P&L.
 
     Parameters
     ----------
@@ -1534,6 +1787,8 @@ def halt(name, flatten=False):
         Folder name under strategy/.
     flatten : bool
         Also close every position.
+    deployment : str or None
+        Deployment id; None for the strategy's only running deployment.
 
     Returns
     -------
@@ -1545,20 +1800,80 @@ def halt(name, flatten=False):
     Needs the account's broker connection:
 
     >>> halt("strategy_example")  # doctest: +SKIP
-    strategy_example: cancelled all open orders; set paper.enabled: false in config.yaml to stop future runs
+    strategy_example: cancelled the open orders of account STRATEGY_EXAMPLE; ...
     0
     >>> halt("strategy_example", flatten=True)  # doctest: +SKIP
-    strategy_example: cancelled open orders and sent orders to close all positions
+    strategy_example: cancelled open orders and sent orders to close all positions of account STRATEGY_EXAMPLE
     0
     """
 
-    s = load_strategy(name)
+    s = _load(name, deployment)
     broker = make_broker(s, command="flatten" if flatten else "halt")
+    account = s.paper["account"]
     if flatten:
-        broker.close_all_positions()
-        print(f"{name}: cancelled open orders and sent orders to close all positions")
+        broker.close_all_positions(prefix=f"{s.owner}-")
+        print(f"{name}: cancelled open orders and sent orders to close all positions of account {account}")
     else:
         broker.cancel_all()
-        print(f"{name}: cancelled all open orders; set paper.enabled: false in config.yaml to stop future runs")
+        print(f"{name}: cancelled the open orders of account {account}; "
+              f"python -m oxs.live deployment pause {s.owner} (then deploy oxs-compute) stops future runs")
+
+    return 0
+
+# Strategy lifetime
+def history(name):
+    """
+    Live P&L of a strategy over every deployment it had, each only over its
+    own period: print one line per deployment and the lifetime, and write
+    strategy/{name}/records/lifetime-pnl.csv. Deployments running at the same
+    time on different accounts are added up per session (P&L over the sum of
+    their capital); sessions without a deployment are not filled in.
+
+    Parameters
+    ----------
+    name : str
+        Folder name under strategy/.
+
+    Returns
+    -------
+    code : int
+        0; 1 if no deployment of the strategy has live P&L yet.
+
+    Examples
+    --------
+    >>> history("no_deployments_here")
+    no_deployments_here: no deployment with records/strategy-pnl.csv
+    1
+    """
+
+    s = load_strategy(name) if (loader.STRATEGY_ROOT / name).is_dir() else None
+    rows = []
+    for d in load_registry():
+        path = Path(d.folder) / "records" / STRATEGY_PNL
+        if d.strategy != name or d.status not in (*HOLDING, "closed") or not path.exists():
+            continue
+        capital = d.capital or float(s.paper["capital"])
+        pnl = pd.read_csv(path, parse_dates=["session"]).set_index("session")
+        if d.start is not None:
+            pnl = pnl[pnl.index >= pd.Timestamp(d.start.date())]
+        if d.end is not None:
+            pnl = pnl[pnl.index <= pd.Timestamp(d.end.date())]
+        rows.append(pd.DataFrame({"deployment_id": d.id, "account": d.account, "pnl": pnl["pnl"],
+                                  "capital": capital, "return": pnl["pnl"] / capital}, index=pnl.index))
+    if not rows:
+        print(f"{name}: no deployment with records/{STRATEGY_PNL}")
+        return 1
+
+    table = pd.concat(rows).sort_index()
+    for d_id, part in table.groupby("deployment_id", sort=False):
+        print(f"{name} · {d_id} on {part['account'].iloc[0]}: {part.index.min().date()} to {part.index.max().date()}, "
+              f"{len(part)} sessions, {part['return'].sum():.2%}")
+    daily = table.groupby(level=0)[["pnl", "capital"]].sum()
+    lifetime = daily["pnl"] / daily["capital"]
+    sharpe = lifetime.mean() / lifetime.std() * BARS_PER_YEAR ** 0.5 if len(lifetime) >= 2 and lifetime.std() > 0 else None
+    print(f"{name} lifetime: {len(lifetime)} sessions in {table['deployment_id'].nunique()} deployments, "
+          f"{lifetime.sum():.2%}, Sharpe " + (f"{sharpe:.2f}" if sharpe is not None else "N/A"))
+    storage.save(loader.STRATEGY_ROOT / name / "records" / LIFETIME_PNL,
+                 table.to_csv(index_label="session", date_format="%Y-%m-%d"), "oxs.live.runner")
 
     return 0

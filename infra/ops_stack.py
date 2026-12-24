@@ -1,5 +1,5 @@
 """
-ops_stack.py - Alerts, the dashboard and the automatic stop: EventBridge rules, the stop event log, CloudWatch alarms and dashboard, the budget, two SNS topics and Lambda oxs-cost-stop.
+ops_stack.py - Alerts, the dashboards and the automatic stop: EventBridge rules, the stop event log, CloudWatch alarms and the dashboards OXS-Infra and OXS-Strategy, the budget, two SNS topics and Lambda oxs-cost-stop.
 """
 
 # The design is I5 (docs/I_Infra_architecture/I5-alerts.svg). Every text comes from
@@ -23,6 +23,7 @@ from aws_cdk import aws_logs as logs
 from aws_cdk import aws_sns as sns
 from aws_cdk import aws_sns_subscriptions as subscriptions
 
+import dashboards
 from alert_messages import (ALARM_DESCRIPTIONS, COST_STOPPED, DASHBOARD, STRATEGY_DASHBOARD, TASKS, drawdown_alarm,
                             task_stopped)
 from deploy_config import CLUSTER, DATA_TASK, GATEWAY, LIVE_TASK, SCHEDULE_GROUP, log_group
@@ -53,21 +54,22 @@ COST_STOP = "oxs-cost-stop"
 COST_STOP_LOG = f"/aws/lambda/{COST_STOP}"
 COST_STOP_CODE = Path(__file__).with_name("cost_stop.py")
 
-# Log group of every task stop event the rules match (AD-40); EventBridge only writes to names under /aws/events/
+# Log group of every task stop event of the cluster (AD-40, AD-60): failures for the alerts, all stops for the
+# start-up wait of OXS-Infra; EventBridge only writes to names under /aws/events/
 STOP_EVENTS_LOG = "/aws/events/oxs-task-stopped"
-
-# Time range the dashboard of AD-40 opens with
-DASHBOARD_RANGE = "-P7D"
 
 # Strategy metrics (AD-54): one value per session, kept as the daily maximum; the drawdown alarm
 # uses config.yaml drawdown.threshold, or DRAWDOWN_ALARM for a strategy without the rule
 DAY = cdk.Duration.days(1)
 DRAWDOWN_ALARM = 0.10
-STRATEGY_RANGE = "-P90D"
 
-# Logs Insights queries of the dashboard: the stop events, and the error lines of every log group
+# Logs Insights queries of OXS-Infra: the failed or unplanned stops (what the rules alert on), and the
+# error lines of every log group
 STOP_EVENTS_QUERY = [
     "fields @timestamp, detail.group, detail.containers.0.exitCode, detail.stopCode, detail.stoppedReason",
+    'filter (detail.group != "service:ib-gateway" and (detail.containers.0.exitCode != 0'
+    ' or detail.stopCode = "TaskFailedToStart")) or (detail.group = "service:ib-gateway"'
+    ' and detail.stopCode != "ServiceSchedulerInitiated")',
     "sort @timestamp desc",
     "limit 50",
 ]
@@ -93,9 +95,9 @@ class OpsStack(cdk.Stack):
     env_config : Environment
         Settings of the environment: alert_email, schedules_enabled.
     live_strategies : list of Strategy
-        Strategies whose schedules are enabled (schedules_enabled and
-        paper.enabled); the rebalance alarm, the strategy metrics and the
-        drawdown alarms are only made for them.
+        Strategy deployments whose schedules are enabled (schedules_enabled and
+        paper.enabled, deploy_config.deployed_strategies); the rebalance alarm,
+        the strategy metrics and the drawdown alarms are only made for them.
     **kwargs
         cdk.Stack options.
     """
@@ -120,8 +122,7 @@ class OpsStack(cdk.Stack):
         alarms = self._alarms(env_config, bool(live_strategies))
         self._budget(cost_stop_topic)
         self._cost_stop(cost_stop_topic)
-        self._dashboard(alarms)
-        self._strategy_dashboard(live_strategies)
+        self._dashboards(env_config, alarms, live_strategies)
 
     def _stop_events(self):
         """
@@ -146,8 +147,9 @@ class OpsStack(cdk.Stack):
     def _task_rules(self):
         """
         One EventBridge rule per task in TASKS: a failed oxs task (AD-36) or an
-        unplanned stop of ib-gateway (AD-46, AD-55) becomes a readable e-mail (AD-48), and the
-        whole event goes to the log group STOP_EVENTS_LOG (AD-40).
+        unplanned stop of ib-gateway (AD-46, AD-55) becomes a readable e-mail (AD-48); one
+        more rule sends every stop of the cluster, whole, to the log group STOP_EVENTS_LOG
+        (AD-40, AD-60), where OXS-Infra reads failures and start-up waits.
 
         Returns
         -------
@@ -170,9 +172,13 @@ class OpsStack(cdk.Stack):
                 event_pattern=events.EventPattern(source=["aws.ecs"], detail_type=["ECS Task State Change"],
                                                   detail=detail),
                 targets=[targets.SnsTopic(self.alerts, message=events.RuleTargetInput.from_multiline_text(
-                    task_stopped(task, events.EventField.from_path))),
-                    LogGroupTarget(self.format_arn(service="logs", resource="log-group", resource_name=STOP_EVENTS_LOG,
-                                                   arn_format=cdk.ArnFormat.COLON_RESOURCE_NAME))])
+                    task_stopped(task, events.EventField.from_path)))])
+        events.Rule(
+            self, "TaskStoppedLog", rule_name="oxs-task-stopped", description="every task stop of the cluster",
+            event_pattern=events.EventPattern(source=["aws.ecs"], detail_type=["ECS Task State Change"],
+                                              detail={"clusterArn": [cluster_arn], "lastStatus": ["STOPPED"]}),
+            targets=[LogGroupTarget(self.format_arn(service="logs", resource="log-group", resource_name=STOP_EVENTS_LOG,
+                                                    arn_format=cdk.ArnFormat.COLON_RESOURCE_NAME))])
 
     def _alarms(self, env_config, rebalance_scheduled):
         """
@@ -315,99 +321,55 @@ class OpsStack(cdk.Stack):
                                     removal_policy=cdk.RemovalPolicy.DESTROY))
         cost_stop_topic.add_subscription(subscriptions.LambdaSubscription(function))
 
-    def _dashboard(self, alarms):
+    def _dashboards(self, env_config, alarms, live_strategies):
         """
-        CloudWatch dashboard oxs-infra (AD-40): alarm states, the hourly success counts,
-        CPU and memory of ib-gateway, the task stop events and recent error lines.
+        The strategy metrics, a drawdown alarm per scheduled deployment, and the
+        two dashboards OXS-Infra and OXS-Strategy (AD-60, infra/dashboards.py).
 
         Parameters
         ----------
+        env_config : Environment
+            bucket_name, for the S3 widgets.
         alarms : list of (cloudwatch.Alarm, cloudwatch.Metric)
             Alarms of _alarms and their success counts; empty while nothing is scheduled.
-
-        Returns
-        -------
-        None
-        """
-
-        board = cloudwatch.Dashboard(self, "Dashboard", dashboard_name=DASHBOARD, start=DASHBOARD_RANGE)
-        # Alarm states and the success counts behind them
-        if alarms:
-            board.add_widgets(
-                cloudwatch.AlarmStatusWidget(title="alarm", alarms=[alarm for alarm, _ in alarms], width=8, height=6),
-                cloudwatch.GraphWidget(title="每小时的成功次数", left=[count for _, count in alarms],
-                                       width=16, height=6))
-        # ib-gateway: the ECS service metrics come without Container Insights; no data = not running
-        service = {"ClusterName": CLUSTER, "ServiceName": GATEWAY}
-        board.add_widgets(cloudwatch.GraphWidget(
-            title=f"{GATEWAY} CPU、内存（%，没有数据 = 没在运行；paper 阶段只在时间窗口内运行）", width=24, height=6,
-            left=[cloudwatch.Metric(namespace="AWS/ECS", metric_name=name, dimensions_map=service,
-                                    statistic="Average", period=cdk.Duration.minutes(5))
-                  for name in ("CPUUtilization", "MemoryUtilization")]))
-        # Task stops the rules matched, then error lines of every log group
-        task_logs = [log_group(task) for task in TASKS]
-        board.add_widgets(cloudwatch.LogQueryWidget(
-            title="task 停止事件（task 失败、Gateway 掉线）", log_group_names=[STOP_EVENTS_LOG],
-            query_lines=STOP_EVENTS_QUERY, width=24, height=6))
-        board.add_widgets(cloudwatch.LogQueryWidget(
-            title="最近的错误日志", log_group_names=[*task_logs, COST_STOP_LOG],
-            query_lines=ERRORS_QUERY, width=24, height=8))
-    def _strategy_dashboard(self, live_strategies):
-        """
-        Dashboard oxs-strategies (AD-54): the metric lines of oxs-live become one
-        metric per strategy, each strategy gets a drawdown alarm and a row of graphs.
-
-        Parameters
-        ----------
         live_strategies : list of Strategy
-            Strategies whose schedules are enabled.
+            Strategy deployments whose schedules are enabled.
 
         Returns
         -------
         None
         """
 
-        board = cloudwatch.Dashboard(self, "StrategyDashboard", dashboard_name=STRATEGY_DASHBOARD,
-                                     start=STRATEGY_RANGE)
-        if not live_strategies:
-            board.add_widgets(cloudwatch.TextWidget(
-                markdown="没有上线的策略：schedules_enabled 或 paper.enabled 是 false", width=24, height=2))
-            return
+        # One metric filter per metric name; the Deployment dimension comes from the line (AD-54)
+        if live_strategies:
+            for name in STRATEGY_METRICS:
+                logs.MetricFilter(
+                    self, f"{name}Filter", log_group=self._task_log(LIVE_TASK), metric_namespace=NAMESPACE,
+                    metric_name=name, metric_value="$.value", dimensions={"Deployment": "$.deployment"},
+                    filter_pattern=logs.FilterPattern.string_value(f"$.{METRIC_KEY}", "=", name))
 
-        # One metric filter per metric name; the Strategy dimension comes from the line
-        for name in STRATEGY_METRICS:
-            logs.MetricFilter(
-                self, f"{name}Filter", log_group=self._task_log(LIVE_TASK), metric_namespace=NAMESPACE,
-                metric_name=name, metric_value="$.value", dimensions={"Strategy": "$.strategy"},
-                filter_pattern=logs.FilterPattern.string_value(f"$.{METRIC_KEY}", "=", name))
-
-        def metric(name, strategy, statistic="Maximum"):
-            return cloudwatch.Metric(namespace=NAMESPACE, metric_name=name, dimensions_map={"Strategy": strategy},
+        def metric(name, deployment, statistic="Maximum"):
+            return cloudwatch.Metric(namespace=NAMESPACE, metric_name=name, dimensions_map={"Deployment": deployment},
                                      statistic=statistic, period=DAY)
 
-        alarms, rows = [], []
+        # A drawdown alarm per deployment, at config.yaml drawdown.threshold
+        drawdowns = []
         for s in live_strategies:
             threshold = float((s.config.get("drawdown") or {}).get("threshold", DRAWDOWN_ALARM))
             alarm = cloudwatch.Alarm(
-                self, f"{s.name}Drawdown", alarm_name=f"oxs-drawdown-{s.name}",
-                alarm_description=drawdown_alarm(s.name, threshold), metric=metric("Drawdown", s.name),
+                self, f"{s.owner}Drawdown", alarm_name=f"oxs-drawdown-{s.owner}",
+                alarm_description=drawdown_alarm(s.owner, threshold), metric=metric("Drawdown", s.owner),
                 threshold=threshold, comparison_operator=cloudwatch.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
                 evaluation_periods=1, treat_missing_data=cloudwatch.TreatMissingData.NOT_BREACHING)
             alarm.add_alarm_action(cw_actions.SnsAction(self.alerts))
-            alarms.append(alarm)
-            rows.append([
-                cloudwatch.GraphWidget(title=f"{s.name}：累计收益、回撤（占 paper.capital）", width=10, height=6,
-                                       left=[metric("CumulativeReturn", s.name), metric("Drawdown", s.name)],
-                                       left_annotations=[cloudwatch.HorizontalAnnotation(
-                                           value=threshold, label="回撤 alarm", color=cloudwatch.Color.RED)]),
-                cloudwatch.GraphWidget(title=f"{s.name}：每日 PnL（USD）", width=8, height=6,
-                                       left=[metric("DailyPnl", s.name)]),
-                cloudwatch.GraphWidget(title=f"{s.name}：调仓失败次数（每天）", width=6, height=6,
-                                       left=[metric("RebalanceFailed", s.name, "Sum")]),
-            ])
-        board.add_widgets(cloudwatch.AlarmStatusWidget(title="回撤 alarm", alarms=alarms, width=24, height=3))
-        for row in rows:
-            board.add_widgets(*row)
+            drawdowns.append((alarm, s.owner, threshold))
+
+        every_alarm = [alarm for alarm, _ in alarms] + [alarm for alarm, _, _ in drawdowns]
+        dashboards.build(self, "Dashboard", DASHBOARD, dashboards.INFRA_RANGE, dashboards.infra_sections(
+            every_alarm, [count for _, count in alarms], STOP_EVENTS_LOG, COST_STOP_LOG, STOP_EVENTS_QUERY,
+            ERRORS_QUERY, env_config.bucket_name))
+        dashboards.build(self, "StrategyDashboard", STRATEGY_DASHBOARD, dashboards.STRATEGY_RANGE,
+                         dashboards.strategy_sections(drawdowns, metric))
 
 # %%
 # Rule target that writes the whole event to a log group

@@ -257,20 +257,21 @@ class S3Store:
         self.start_run()
 
     # New run
-    def start_run(self, strategy=None):
+    def start_run(self, scope=None):
         """
         Start recording a run's uploads.
 
         Parameters
         ----------
-        strategy : str or None
-            Strategy whose lock this run takes; only its folder is uploaded.
+        scope : str or None
+            Key prefix of the folder whose lock this run holds, e.g. strategy/demo/ or
+            strategy/demo/deployments/d1/; only strategy/ files under it are uploaded.
         """
 
         self.started_at = datetime.now(timezone.utc)
         self.run_id = f"{self.started_at:%Y%m%dT%H%M%SZ}"
         self.git_sha = code_version()
-        self.strategy = strategy
+        self.scope = scope
         self.objects = {}
         self.run_record = None
 
@@ -502,7 +503,8 @@ def write_local(path, body):
 def save(path, body, producer):
     """
     Write a file and, with the S3 backend, upload it at once. A file under
-    strategy/ is uploaded only by the run that holds the strategy's lock.
+    strategy/ is uploaded only by the run that holds the lock of its folder
+    (the strategy's, or the account's for a deployment folder).
 
     Parameters
     ----------
@@ -529,7 +531,7 @@ def save(path, body, producer):
     key = storage_key(path)
     if not key.startswith("gold/"):
         write_local(path, body)
-    if key.startswith("strategy/") and key.split("/")[1] != store.strategy:
+    if key.startswith("strategy/") and not (store.scope and key.startswith(store.scope)):
         return
     store.put(key, body, producer)
     folder = key.rsplit("/", 1)[0]
