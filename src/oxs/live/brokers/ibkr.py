@@ -75,6 +75,9 @@ ORDER_WAIT = 5.0
 # Seconds to wait for market data snapshots (latest_prices)
 TICKER_WAIT = 15.0
 
+# Fewest days a daily_closes request covers: IBKR answers a one-day request with no data (error 162)
+CLOSE_MIN_DAYS = 5
+
 # config.yaml paper.order_type -> IBKR orderType
 IB_ORDER_TYPES = {"market": "MKT", "moc": "MOC", "limit": "LMT"}
 
@@ -1214,6 +1217,11 @@ class IBKRBroker:
         closes : pd.DataFrame
             Index = session dates (Timestamp), Columns = instrument_ids.
 
+        Raises
+        ------
+        RuntimeError
+            If IBKR has no daily close from `start` to `end` for a contract.
+
         Examples
         --------
         >>> from datetime import date
@@ -1229,20 +1237,25 @@ class IBKRBroker:
         import pandas as pd
 
         contracts = self._qualified(instrument_ids, expired=True)
-        if not contracts:
-            return pd.DataFrame()
 
-        # One request per contract, ending on `end`
-        days = (end - start).days + 1
+        # One request per contract, ending on `end`, at least CLOSE_MIN_DAYS long
+        days = max((end - start).days + 1, CLOSE_MIN_DAYS)
         duration = f"{days} D" if days <= 365 else f"{math.ceil(days / 365)} Y"
         columns = {}
         for i, c in contracts.items():
             bars = self._ib.reqHistoricalData(c, endDateTime=f"{end:%Y%m%d} 23:59:59", durationStr=duration,
                                               barSizeSetting="1 day", whatToShow="TRADES", useRTH=False)
             columns[i] = pd.Series({pd.Timestamp(b.date): float(b.close) for b in bars}, dtype=float)
-
-        closes = pd.DataFrame(columns)
+        closes = pd.DataFrame(columns, index=pd.DatetimeIndex([]) if not columns else None, dtype=float)
+        closes.index = pd.DatetimeIndex(closes.index)
         closes = closes[(closes.index >= pd.Timestamp(start)) & (closes.index <= pd.Timestamp(end))]
+
+        # Stop if a contract has no close in the period: the P&L would be incomplete
+        missing = [i for i in instrument_ids if i not in closes or closes[i].dropna().empty]
+        if missing:
+            names = ", ".join(f"{contracts[i].localSymbol} ({i})" if i in contracts else f"conId {i} (unknown)"
+                              for i in missing)
+            raise RuntimeError(f"IBKR returned no daily close for {names} from {start} to {end}")
         closes.index.name, closes.columns.name = "day", "instrument_id"
 
         return closes

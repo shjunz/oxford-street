@@ -681,6 +681,54 @@ def test_expired_contracts_only_for_prices(broker):
     assert list(broker._qualified(["1001"], expired=True)) == ["1001"]
     assert broker._qualified(["1001"]) == {}
 
+def test_daily_closes_without_bars_raises(broker):
+    """
+    IBKR answers error 162 (no bars) for every contract: a RuntimeError
+    naming the contracts, not a TypeError from comparing a RangeIndex with a
+    date.
+    """
+
+    with pytest.raises(RuntimeError, match=r"no daily close for MESH7 \(1003\), MGCG7 \(1402\) from 2026-12-23"):
+        broker.daily_closes(["1003", "1402"], date(2026, 12, 23), date(2026, 12, 23))
+
+def test_daily_closes_with_one_contract_missing_raises(broker):
+    """
+    One contract has closes, the other none in the period: the run stops
+    and names only the missing one.
+    """
+
+    def history(contract, **kwargs):
+        return [SimpleNamespace(date=date(2026, 12, 23), close=6023.0)] if contract.conId == 1003 else []
+
+    broker._ib.reqHistoricalData = history
+    with pytest.raises(RuntimeError, match=r"no daily close for MGCG7 \(1402\) from"):
+        broker.daily_closes(["1003", "1402"], date(2026, 12, 23), date(2026, 12, 23))
+
+def test_daily_closes_unknown_contract_raises(broker):
+    """
+    A conId IBKR does not know has no close either.
+    """
+
+    with pytest.raises(RuntimeError, match=r"conId 999 \(unknown\)"):
+        broker.daily_closes(["999"], date(2026, 12, 23), date(2026, 12, 23))
+
+def test_daily_closes_asks_at_least_five_days(broker):
+    """
+    A one-session request asks IBKR for CLOSE_MIN_DAYS days and keeps only
+    the session asked for.
+    """
+
+    asked = []
+
+    def history(contract, **kwargs):
+        asked.append(kwargs["durationStr"])
+        return [SimpleNamespace(date=date(2026, 12, d), close=6000.0 + d) for d in (21, 22, 23)]
+
+    broker._ib.reqHistoricalData = history
+    closes = broker.daily_closes(["1003"], date(2026, 12, 23), date(2026, 12, 23))
+    assert asked == [f"{ibkr.CLOSE_MIN_DAYS} D"]
+    assert closes["1003"].to_dict() == {pd.Timestamp(2026, 12, 23): 6023.0}
+
 def test_orders_with_prefix_picks_up_new_ids_and_filters_time(broker):
     """
     Live orders with the prefix join the ledger; orders sent before `since`
