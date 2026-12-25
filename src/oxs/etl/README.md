@@ -1,23 +1,174 @@
-# oxs.etl：数据ETL
+# 数据ETL（oxs.etl）
 
 从数据供应商下载原始数据（bronze），统一格式后合并进公有 gold，再算多个策略共用的特征（feature）。现在只有 IBKR 一家，范围是账户免费能拿到的期货数据。
 
-## C3 Component
+本文按从业务到技术的顺序分为 5 部分，技术索引附在文末：01. Business Overview、02. Business Workflow、03. Available Resources、04. Daily Operations、05. Current Status & Roadmap。
+
+## 01. Business Overview
+
+Business Overview 指这个模块替谁做什么、在整个系统的哪一步。
+
+| 项目 | 内容 |
+| --- | --- |
+| 业务目标 | 给所有策略、回测、仿真提供同一份可追溯的历史行情：同一个日期、同一个 `data_as_of` 读到的永远是同一个值 |
+| 适用岗位 | ETL / Quant Researcher（主）、Strategy / Portfolio Manager、Simulation / Performance |
+| 职责 | ⑨–⑪.1 从 IBKR 下载原始数据进 bronze；⑪.2–⑪.4 清洗、统一格式、按版本合并进公有 gold；⑪.5 算共享特征 |
+| 不做的事 | 不下单、不读账户；不按策略保存数据（策略文件夹里不放数据）；不修补供应商的数据 |
+| 什么时候运行 | 每个工作日芝加哥时间 16:45（CME 休市后）自动运行一次 data_update；每次调仓前策略的 `data.py` 只补本策略缺的部分 |
+
+### 谁验收哪个 component
+
+下表列出本模块 C3 图上每个 component 的验收岗位（审查它的业务规则、确认结果对不对）和协作岗位（用到它的结果），C3 图上每个框也标着验收岗位。各岗位的职责范围见 [根目录 README](../../../README.md) 第 3 部分。
+
+<!-- component-owners:start（make diagrams 从 workspace.dsl 生成，不要手改） -->
+| C3 分组 | 状态 | 验收岗位 | 协作岗位 | component |
+| --- | --- | --- | --- | --- |
+| ⑨-⑪.1 原始数据下载 | 已实现 | ETL / Researcher | Operations / Quant Developer | `provider/ibkr/extract.py` |
+| ⑪.2-⑪.4 数据清洗 | 部分实现 | ETL / Researcher | Operations / Quant Developer | `provider/ibkr/pipeline.py` |
+| ⑪.2-⑪.4 数据清洗 | 已实现 | ETL / Researcher | Execution / Trader | `provider/ibkr/instruments.py` |
+| ⑪.2-⑪.4 数据清洗 | 已实现 | ETL / Researcher | — | `unify.py` |
+| ⑪.2-⑪.4 数据清洗 | 已实现 | ETL / Researcher | Simulation / Performance | `gold.py` |
+| ⑪.2-⑪.4 数据清洗 | 计划 | ETL / Researcher | Execution / Trader | 交易日历、换月日历 |
+| ⑪.5 共享特征 | 部分实现 | ETL / Researcher | Strategy / Portfolio Manager | `feature.py` |
+| 文件布局 | 已实现 | ETL / Researcher | Operations / Quant Developer | `paths.py` |
+<!-- component-owners:end -->
+
+## 02. Business Workflow
+
+Business Workflow 指数据从供应商到策略经过的几层、每层保存什么、谁什么时候写。
 
 ![C3 数据ETL](../../../docs/C4_System_architecture/etl/C3-etl.svg)
 
-## C4 Code
+### 数据分层
 
-![C4 数据ETL](../../../docs/C4_System_architecture/etl/C4-etl.svg)
+```mermaid
+flowchart LR
+    IB[IBKR<br>TWS / IB Gateway] -->|⑨-⑪.1 下载| B[bronze<br>原样保存的 CSV<br>每个文件一份下载记录]
+    B -->|⑪.2-⑪.4 清洗、统一格式| G[公有 gold<br>证券主表、日线、日内 K 线<br>值变了加新版本]
+    G -->|⑪.5 共享特征| F[feature<br>return、volatility、mean]
+    G --> S[策略 data.py<br>回测、每日仿真]
+    F --> S
+```
 
-## 运行
+| 层 | 保存什么 | 能不能改 |
+| --- | --- | --- |
+| bronze | 供应商返回的原样数据，文件名带下载日期和过滤条件 | 不改，只新增 |
+| silver | 统一列名、类型后的中间结果 | 不保存 |
+| gold | 多个策略共用的证券主表、日线、日内 K 线 | 只加版本，不覆盖旧值 |
+| feature | 多个策略共用的特征 | 按最新 gold 重算并覆盖 |
 
-有两个调用方，写同一份公有 gold，用写锁 `gold/_meta/lock` 排队：
+### 两个调用方
+
+两个调用方写同一份公有 gold，用写锁 `gold/_meta/lock` 排队：
 
 | 调用方 | 什么时候 | 下载什么 |
 | --- | --- | --- |
 | 策略的 `data.py` | 每次调仓前 | 本策略品种池的合约信息和连续合约日线，只补缺的部分 |
 | `data_update_ibkr` | 每天休市后 | 所有策略品种池的全部数据集，增量写公有 gold，再算共享特征 |
+
+### 日线版本：为什么能复现"当时看到的数据"
+
+gold 的日线 `daily_bar` 每一行带 `known_from`（第一次下载到这一行的时刻）。IBKR 事后改了某天的价格（例如 `ADJUSTED_LAST` 重新复权），gold 不覆盖旧值，而是加一个新版本。
+
+**数值示例**（示例数字）：某品种 2026-12-10 的收盘价第一次下载是 6050.25，两天后 IBKR 改成 6051.00：
+
+| date | close | known_from |
+| --- | --- | --- |
+| 2026-12-10 | 6050.25 | 2026-12-10T22:45:00Z |
+| 2026-12-10 | 6051.00 | 2026-12-12T22:45:00Z |
+
+按 `data_as_of = 2026-12-11T20:00:00Z` 读，只取 `known_from` 不晚于它的版本，得到 6050.25（当时调仓看到的值）；按最新读，得到 6051.00。回测、收益归因用这一点区分"数据修订"和"策略问题"。
+
+### 共享特征
+
+共享特征的定义写在各策略 `config.yaml` 的 `features`，例如 strategy_example 的特征集 `price_basic` 第 1 版：
+
+| 特征 | 函数 | 含义 |
+| --- | --- | --- |
+| `ret_21` | `return` | 21 天涨跌幅 |
+| `vol_21` | `volatility` | 21 天波动 |
+
+相同的特征集和版本只算一次，品种取各策略品种池的并集。要改定义，把 `version` 加 1，旧版本保留。
+
+## 03. Available Resources
+
+Available Resources 指你能用的数据、字段、文件和工具。
+
+### 能拿到的数据
+
+下表是 `provider/ibkr/metadata/datasets.csv` 里登记、现在在采集的数据集：
+
+| 数据集 | 内容 | 频率 | gold 表 |
+| --- | --- | --- | --- |
+| `CONTRACT_DETAILS` | 合约信息，含已到期合约 | 每天一次 | `instrument`、`instrument_identifier` |
+| `TRADES` | 到期月合约的成交价日线：open、high、low、close、volume | 日线 | `daily_bar` |
+| `ADJUSTED_LAST` | 复权价日线：close | 日线 | `daily_bar` |
+| `CONTFUT` | 连续合约日线（回测用）：open、high、low、close、volume | 日线 | `daily_bar` |
+| `CONTFUT_INTRADAY` | 连续合约日内 K 线，长度按策略的 `data.bar_minutes` | 日内 | `intraday_bar` |
+
+- **合约信息的字段**：`conId`、`symbol`、`localSymbol`、`tradingClass`、`longName`、`exchange`、`currency`、`multiplier`（合约乘数）、`minTick`（最小变动价位）、`contractMonth`、`lastTradeDateOrContractMonth`（最后交易日）。完整列表见 `provider/ibkr/metadata/fields.csv`。
+- **历史长度**：IBKR 免费数据的历史很短，各品种不同；日内 K 线只给最近一段（30 分钟及以上 30 天，更短的 7 天），不回补更早的历史。逐个品种的实测结果见 [provider/IBKR/](../../../docs/D4_Data_architecture/provider/IBKR/)。现在的数据只适合演示，不能用于真实研究。
+- **品种范围**：所有已登记策略的品种池（`universe`）的并集。strategy_example 是 6 个微型期货：MES、MNQ、M2K、MYM、MGC、MCL。
+
+### 文件和工具
+
+| 资源 | 内容 | 位置 |
+| --- | --- | --- |
+| 公有 gold | 证券主表、日线、日内 K 线 | S3 `gold/`；本机 `data/gold/` |
+| 共享特征 | 按特征集、版本、年份分文件 | S3 `feature/` |
+| 记录文件 | 每个 bronze、gold、feature 文件旁边的同名 `.json`：下载、清洗、特征记录 | 和数据文件放在一起 |
+| 数据字典 | 每张表、每个字段的含义 | [data-dictionary.csv](../../../docs/D4_Data_architecture/D2_logical/data-dictionary.csv) |
+| 数据登记表 | 实体、数据集、存储路径、任务 | [registry.md](../../../docs/D4_Data_architecture/registry.md) |
+| dashboard `OXS-Infra` 第 06 节 ETL | 每次运行的秒数、退出码、错误日志 | AWS console → CloudWatch → Dashboards |
+| dashboard `OXS-Strategy` 第 04 节 ETL & Data Quality | 最近一次成功的 data update（数据新鲜度） | AWS console → CloudWatch → Dashboards |
+| 提醒邮件 | data_update 失败；24 小时内没有成功运行（alarm `oxs-data-update-missing`） | 订阅的邮箱 |
+
+## 04. Daily Operations
+
+Daily Operations 指每天要看什么、异常怎么查。
+
+**每天（data_update 16:45 之后）：**
+
+1. 看 dashboard `OXS-Strategy` 第 04 节：最近一次成功的 data update 是今天。
+2. 没收到提醒邮件就不用处理；收到了按下表查。
+
+**研究要用数据时：**
+
+1. 先确认要用的品种在某个策略的 `universe` 里；不在的品种 data_update 不下载。
+2. 读 gold 时写明 `data_as_of`，结果才能复现。
+
+**异常怎么查：**
+
+| 现象 | 先查什么 |
+| --- | --- |
+| 收到 data_update 失败邮件 | 邮件里的处理办法；第二天会整体重跑，每一步幂等，只少了一天的共享数据 |
+| `oxs-data-update-missing` alarm | task 没启动：查 EventBridge Scheduler 的 schedule group `oxs` |
+| 退出码 2 | ETL 出错后停下了：看 `/ecs/oxs-data-update` 的错误日志 |
+| 策略运行记录的 `notes` 写了缺特征 | 已收盘的交易日没有共享特征：data_update 当天没跑完 |
+| 某个品种没有数据 | 不在任何策略的 `universe` 里，或 IBKR 免费数据不给这个品种（见实测报告） |
+
+**权限边界：** gold 只能由 ETL 写；研究、策略、仿真都只读。`provider/ibkr/metadata/` 里的字段映射由人工维护、进 git，改了以后要删掉 gold 再重建。
+
+## 05. Current Status & Roadmap
+
+Current Status & Roadmap 指已经能用的功能、现在的限制和计划。
+
+| 类别 | 内容 |
+| --- | --- |
+| 已实现 | IBKR 合约信息、到期月合约日线、复权日线、连续合约日线、连续合约日内 K 线；增量下载、增量写 gold、按版本保存；共享特征；data_update 已部署，每个工作日自动运行 |
+| 现有限制 | 只有 IBKR 免费数据，历史很短；没有逐项的数据完整性、覆盖率指标（出错就停下）；没有交易日历和换月日历 |
+| 计划 | 合约信息补充字段、交易日历、换月日历（[期货扩展计划](../../../docs/src_next_update/2026_12_25_futures_onboarding_plan.md) PR 4）；持仓量、结算价（PR 7，先在 paper 账户验证）；以后接 Tushare、BaoStock 等供应商，沿用同样的 bronze / gold / feature 分层 |
+| 待确认 | 能力目录里其余的 IBKR 数据是否采集（PR 3） |
+
+提出改进的方法见 [新员工阅读导航](../../../README.md) 第 4 部分。
+
+## 技术索引
+
+### C4 代码图
+
+![C4 数据ETL](../../../docs/C4_System_architecture/etl/C4-etl.svg)
+
+### 命令
 
 手动运行每日更新前，先登录 TWS 或 IB Gateway 并配置账户，见[第一次使用 IBKR](../live/README.md#第一次使用-ibkr)：
 
@@ -32,7 +183,9 @@
 .venv/bin/python -m oxs.etl.provider.ibkr.pipeline --account STRATEGY_EXAMPLE --products ES:CME,GC:COMEX --start 2020-01-01
 ```
 
-## 规则
+AWS 上由 EventBridge Scheduler 的 `oxs-data-update-ibkr` 在每个工作日芝加哥时间 16:45 启动 ECS task `oxs-data-update`（`infra/compute_stack.py`）。
+
+### 规则
 
 - **增量下载**：按下载记录只下载上次之后的部分。要的起点早于已下载的最早起点时，从新起点重新下载；晚于上次下载时，从上次下载接着下，中间不留缺口。
 - **合约信息和到期合约**：合约信息每天只下载一次，当天已经下载过就直接用 bronze 里的那份。到期合约的日线要等到期两天后的一次下载才算下载完，之后不再下载；多等一天，是因为文件名里的下载日期按运行下载的机器的时钟记，可能比交易所早一天。
@@ -48,6 +201,8 @@
 - **供应商元数据**：`provider/ibkr/metadata/` 里的字段映射、数据集和代码表由人工维护，进 git。
 - **存储位置**：路径都相对于仓库的 `data/`，和 S3 的 key 一样。设了环境变量 `OXS_S3_BUCKET` 就读写 S3（[storage.py](../runtime/storage.py)）。
 
+### 文件名
+
 bronze 文件名里，开头是下载日期，后面是按名字排序的过滤条件，日期范围写成 `起-止`，一边可以空：
 
 | 层 | 例子 | 含义 |
@@ -60,8 +215,6 @@ bronze 文件名里，开头是下载日期，后面是按名字排序的过滤�
 | gold | `gold/intraday_bar/date=2026-12-24/intraday_bar.parquet` | 2026-12-24（UTC）结束的日内 K 线，带版本 |
 | feature | `feature/price_basic/v1/year=2026/feature.parquet` | 特征集 price_basic 第 1 版 2026 年的值 |
 
+### 相关文档
+
 数据实体、文件布局见 [docs/D4_Data_architecture/](../../../docs/D4_Data_architecture/README.md)，接一个新供应商的步骤见[接入新数据供应商](../../../docs/D4_Data_architecture/README.md#7-接入新数据供应商)，IBKR 免费和付费数据的实测报告见 [provider/IBKR/](../../../docs/D4_Data_architecture/provider/IBKR/)。
-
-## 计划中
-
-- **定时运行**：每日更新随 AWS 部署一起上线，现在只能手动运行。

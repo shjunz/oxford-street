@@ -1,23 +1,106 @@
-# strategy：策略包
+# 策略包（strategy）
 
-每个策略一个文件夹 `strategy/{name}/`，策略名就是文件夹名。实盘和回测用同一份策略代码。
+每个策略一个文件夹 `strategy/{name}/`，策略名就是文件夹名。实盘、回测和每日仿真用同一份策略代码。
 
-## C3 Component
+本文按从业务到技术的顺序分为 5 部分，技术索引附在文末：01. Business Overview、02. Business Workflow、03. Available Resources、04. Daily Operations、05. Current Status & Roadmap。
+
+## 01. Business Overview
+
+Business Overview 指策略包替谁做什么、在整个系统的哪一步。
+
+| 项目 | 内容 |
+| --- | --- |
+| 业务目标 | 把一个研究想法写成"每个调仓时间点、每个品种该持有多少权重"，并让回测、仿真、实盘用完全相同的规则 |
+| 适用岗位 | Strategy / Portfolio Manager（主）、Quant Researcher、Quant Developer |
+| 职责 | ⑦ 策略配置（`config.yaml`）；⑫.1–⑫.2 从公有 gold 读数据（`data.py`）；⑬ 算目标权重（`weights.py`） |
+| 不做的事 | 不保存数据、不下单、不做风控、不取整成整数手：这些由 [数据ETL](../src/oxs/etl/README.md)、[实盘交易](../src/oxs/live/README.md)、[Pre-trade 风控](../src/oxs/risk/pre_trade/README.md)、[订单执行](../src/oxs/execution/README.md) 负责 |
+| 什么时候运行 | 策略包自己不运行，由实盘的每次调仓、回测和每日仿真加载 |
+
+### 谁验收哪个 component
+
+下表列出本模块 C3 图上每个 component 的验收岗位（审查它的业务规则、确认结果对不对）和协作岗位（用到它的结果），C3 图上每个框也标着验收岗位。各岗位的职责范围见 [根目录 README](../README.md) 第 3 部分。
+
+<!-- component-owners:start（make diagrams 从 workspace.dsl 生成，不要手改） -->
+| C3 分组 | 状态 | 验收岗位 | 协作岗位 | component |
+| --- | --- | --- | --- | --- |
+| ⑦ 策略配置 | 部分实现 | Strategy / Portfolio Manager | Risk Analyst | `config.yaml` |
+| ⑫.1-⑫.2 数据获取 | 部分实现 | ETL / Researcher | Strategy / Portfolio Manager | `data.py` |
+| ⑬ 权重计算 | 已实现 | Strategy / Portfolio Manager | ETL / Researcher | `weights.py` |
+<!-- component-owners:end -->
+
+## 02. Business Workflow
+
+Business Workflow 指一个策略从想法到上线经过哪几步，以及策略每次算权重的四步。
 
 ![C3 策略包](../docs/C4_System_architecture/strategy/C3-strategy.svg)
 
-## C4 Code
+### 策略的上线流程
 
-![C4 策略包](../docs/C4_System_architecture/strategy/C4-strategy.svg)
+```mermaid
+flowchart LR
+    A[策略卡片<br>研究问题、假设、样本划分] --> B[config.yaml + weights.py]
+    B --> C[回测<br>读回测报告]
+    C --> D[干跑<br>读运行记录 JSON]
+    D -->|收紧 paper.limits<br>paper.enabled: true| E[deployment 登记<br>mode: paper]
+    E --> F[paper trading<br>每天读表现评估报告]
+    F -->|修订策略| B
+```
 
-## 运行
+| 阶段 | 用什么账户 | 下不下单 | 看什么结果 |
+| --- | --- | --- | --- |
+| 回测 | 不需要账户 | 不下单 | 回测报告 PDF、每日回测收益 |
+| 干跑（不加 `--submit`） | 读 paper 账户 | 不下单 | 运行记录 JSON：目标权重、检查结果、计划订单 |
+| paper trading（加 `--submit`） | IBKR paper 账户（模拟资金） | 下单 | 表现评估报告、dashboard |
 
-策略包自己不运行，由 [oxs.live](../src/oxs/live/README.md) 和 [oxs.simulation](../src/oxs/simulation/README.md) 加载。
+干跑和 paper trading 都走完 [rebalance：一次调仓](../src/oxs/live/README.md#rebalance一次调仓) 里提交订单之前的全部步骤（读真实的 paper 账户、算出真实订单、做全部检查），区别只在最后提不提交。
+
+### 算权重的四步
+
+`weights.py` 按四步写，每步写一行注释、一两行代码：
+
+| 步骤 | 做什么 | strategy_example 的写法 |
+| --- | --- | --- |
+| 1. 信号 | 每个品种每天一个分数 | t-21 日收盘价相对 t-126 日收盘价的涨幅 |
+| 2. 有效条件 | 去掉当天无价格或历史不够长的品种 | 收盘价为空的品种不参与 |
+| 3. 选品种 | 按分数排名选出要持有的品种 | 动量前 3 名（`top_n: 3`） |
+| 4. 权重 | 给选中的品种分配权重 | 等权，合计 `gross: 0.90`，即每个 30% |
+
+**数值示例**（示例数字）：某天 6 个品种的动量分数如下，选前 3 名等权：
+
+| 品种 | 动量分数 | 排名 | 目标权重 |
+| --- | --- | --- | --- |
+| MNQ | 15% | 1 | 0.30 |
+| MES | 12% | 2 | 0.30 |
+| MGC | 8% | 3 | 0.30 |
+| MYM | 5% | 4 | 0 |
+| M2K | 2% | 5 | 0 |
+| MCL | −3% | 6 | 0 |
+
+权重 = 名义金额 ÷ 策略资金。资金 300,000 美元时，每个选中品种的目标名义金额是 90,000 美元；换成整数手、换到哪个到期月合约由订单执行负责。
+
+## 03. Available Resources
+
+Available Resources 指你能用的文件、报告和工具。报告长什么样见 [报告样例](../docs/report_example/README.md)。
+
+| 资源 | 内容 | 文件或位置 |
+| --- | --- | --- |
+| 策略卡片 | 研究问题、假设、资产集、信号、调仓、样本划分、已知局限；不写干跑或 paper trading 结果 | `strategy/{策略}/README.md` |
+| 策略配置 | 品种池、调仓时间、参数、风控上限、可选功能；每项的含义见文件内注释 | `strategy/{策略}/config.yaml` |
+| 空白模板 | 新策略从这里复制 | [strategy_template/](strategy_template/) |
+| 填好的示例 | 6-1 期货动量，演示格式，不是研究结论 | [strategy_example/](strategy_example/) |
+| 回测报告 | 回测曲线、IS / Embargo / OOS 各段指标 | 见 [仿真交易](../src/oxs/simulation/README.md) |
+| 表现评估报告 | 实盘与回测的差距、滑点、成交率、收益归因 | 见 [Post-trade 风控](../src/oxs/risk/post_trade/README.md) |
+| deployment 登记 | 哪个策略在哪个账户、哪段时间运行 | [deployments.yaml](deployments.yaml) |
+| dashboard `OXS-Strategy` 第 03 节 Strategy | 每次调仓的目标权重个数、总敞口、配置版本 | AWS console → CloudWatch → Dashboards |
+
+## 04. Daily Operations
+
+Daily Operations 指新建策略、上线、上线后每天各要做什么。命令由 Quant Developer 运行，你负责填配置、读结果、做决定。
 
 ### 新建一个策略
 
-1. 复制 strategy_template 文件夹，改名为策略名（小写字母加下划线）；策略名就是文件夹名，命令行里也用它
-2. data.py：已写好，一般不用改。数据都在仓库共享的公有 gold（`data/gold/`，AWS 上在 S3），策略文件夹里不保存数据：每次运行先通过 IB Gateway 补下载品种池缺的合约信息和连续合约日线，再读 gold；`data.download: false` 时不连 IBKR，只读 gold 里已有的数据。详见 [oxs.etl](../src/oxs/etl/README.md)
+1. 复制 strategy_template 文件夹，改名为策略名（小写字母加下划线）；策略名就是文件夹名，命令行里也用它。
+2. data.py 已写好，一般不用改。数据都在仓库共享的公有 gold（`data/gold/`，AWS 上在 S3），策略文件夹里不保存数据：每次运行先通过 IB Gateway 补下载品种池缺的合约信息和连续合约日线，再读 gold；`data.download: false` 时不连 IBKR，只读 gold 里已有的数据。详见 [数据ETL](../src/oxs/etl/README.md)。
 3. 按顺序修改 config.yaml 的研究部分（每项的含义见文件内注释；策略只有这一个配置文件）：
 
    | 顺序 | 参数 | 填什么 |
@@ -30,15 +113,11 @@
    | 6 | params | weights.py 用到的全部参数，只按 IS 的结果选，不按 OOS 改 |
    | 7 | drawdown、costs、attribution、features | 可选，不填就不启用：回撤降仓、成本假设、收益归因拆哪几项、共享特征；取值见文件内注释 |
 
-4. 写 weights.py：
-
-   按四步写，每步写一行注释、一两行代码（完整示例见 strategy_example/weights.py）：
-
-   1. 信号：每个品种每天一个分数，例如 `close = data["close"]`，`signal = close.shift(skip) / close.shift(lookback) - 1`
-   2. 有效条件：去掉当天无价格或历史不够长的品种，例如 `eligible_signal = signal.where(close.notna())`
-   3. 选品种：按分数排名选出要持有的品种，例如 `selected_asset = eligible_signal.rank(axis=1, ascending=False) <= top_n`
-   4. 权重：给选中的品种分配权重，例如等权 `selected_asset_rebalance_weights = selected_asset.div(selected_asset.sum(axis=1), axis=0) * gross`，最后 `fillna(0.0)`
-
+4. 按 02 部分的四步写 weights.py，完整示例见 strategy_example/weights.py：
+   1. 信号：例如 `close = data["close"]`，`signal = close.shift(skip) / close.shift(lookback) - 1`
+   2. 有效条件：例如 `eligible_signal = signal.where(close.notna())`
+   3. 选品种：例如 `selected_asset = eligible_signal.rank(axis=1, ascending=False) <= top_n`
+   4. 权重：例如等权 `selected_asset_rebalance_weights = selected_asset.div(selected_asset.sum(axis=1), axis=0) * gross`，最后 `fillna(0.0)`
 5. 干跑前按顺序修改 config.yaml 的 paper 块：
 
    | 顺序 | 参数 | 填什么 |
@@ -49,26 +128,50 @@
    | 4 | paper.enabled | 保持 false，第 7 步再改 |
 
 6. 回测和干跑（两个独立的命令，互不调用）：
+   - **回测**：`python -m oxs.simulation backtest 策略名`，由 Quant Developer 手动运行，随时可跑，不需要账户；只读公有 gold、不连 IBKR，gold 不够新或不够长会打印 WARNING，先更新数据再重跑。结果是 records/ 里的回测报告 PDF 和 `backtest-returns.csv`（每日回测收益）。
+   - **干跑**：`python -m oxs.live rebalance 策略名 --asof YYYY-MM-DD`，不下单，只写 records/ 里的运行记录 JSON（目标权重、检查结果、计划订单），可用 `--asof` 指定任意信号日，随时可跑。
+7. 核对回测报告和干跑记录：按报告里的换手率、记录里的计划订单收紧 paper.limits 并留余量，再干跑一次确认全部检查通过；无误后把 paper.enabled 改为 true。
+8. 上线：用 `python -m oxs.live deployment create ID 策略名 账户 --mode paper` 在 [deployments.yaml](deployments.yaml) 登记一个 deployment，再 `deployment activate ID`（账户被别的 deployment 占着时要先按 [deployment：策略在哪个账户上运行](../src/oxs/live/README.md#deployment策略在哪个账户上运行) 切换），然后 deploy `oxs-compute`：每个调仓时间点建一条 EventBridge Scheduler schedule（`python -m oxs.live schedule 策略名` 打印 cron 表达式，见 [AWS 定时运行](../src/oxs/live/README.md#aws-定时运行)），运行 `python -m oxs.live rebalance 策略名 --deployment ID --submit`，非调仓日或不在时间点窗口内自动跳过。paper trading 要求 `paper.enabled: true`、市场开盘（`paper.order_type: moc` 时还要离收盘超过 `moc_cutoff_minutes`），订单提交到 IBKR paper 账户（模拟资金，不涉及真钱）。
 
-   - 回测：`python -m oxs.simulation backtest 策略名`，由 Quant Developer 手动运行，随时可跑，不需要账户；只读公有 gold、不连 IBKR，gold 不够新或不够长会打印 WARNING，先更新数据再重跑。结果是 records/ 里的回测报告 PDF 和 `backtest-returns.csv`（每日回测收益）
-   - 干跑：`python -m oxs.live rebalance 策略名 --asof YYYY-MM-DD`，结果看 records/ 里的运行记录 JSON（目标权重、检查结果、计划订单）
+### 上线后每天
 
-   策略卡片 README.md 只写策略设定（研究问题到样本划分），不写任何干跑或 paper trading 结果
+1. 收盘后 performance 自动运行（`python -m oxs.live performance 策略名 --deployment ID`），读表现评估报告：实盘与回测的差距、滑点和成交率。
+2. 对比只到最近一次回测的最后一个交易日，要延长就先重跑回测。
+3. 据此决定是否修订策略；改了参数要重新走回测、干跑。
 
-   > 干跑和 paper trading 的区别：两者都走完 [一次 rebalance](../src/oxs/live/README.md#一次-rebalance) 里提交订单之前的步骤（读真实的 paper 账户、算出真实订单、做全部检查），区别在最后提不提交。
-   > - 干跑（不加 `--submit`）：不下单，只写 records/ 里的运行记录 JSON，可用 `--asof` 指定任意信号日，随时可跑，用来在上线前检查策略和配置
-   > - paper trading（加 `--submit`）：要求 `paper.enabled: true`、市场开盘（`paper.order_type: moc` 时还要离收盘超过 `moc_cutoff_minutes`），把订单按 `paper.order_type` 真正提交到 IBKR paper 账户（模拟资金，不涉及真钱），之后可用 `performance` 和最近一次回测保存的每日收益对比
+**权限边界：** 策略文件夹里不保存数据；改 `paper.limits`、`paper.enabled` 属于生产交易配置，要经过评审。
 
-7. 核对回测报告和干跑记录：按报告里的换手率、记录里的计划订单收紧 paper.limits 并留余量，再干跑一次确认全部检查通过；无误后把 paper.enabled 改为 true
-8. 上线：用 `python -m oxs.live deployment create ID 策略名 账户 --mode paper` 在 [deployments.yaml](deployments.yaml) 登记一个 deployment，再 `deployment activate ID`（账户被别的 deployment 占着时要先按 [oxs.live](../src/oxs/live/README.md#deployment) 切换），然后 deploy `oxs-compute`：每个调仓时间点建一条 EventBridge Scheduler schedule（`python -m oxs.live schedule 策略名` 打印 cron 表达式，见 [AWS 定时运行](../src/oxs/live/README.md#aws-定时运行)），运行 `python -m oxs.live rebalance 策略名 --deployment ID --submit`，非调仓日或不在时间点窗口内自动跳过
-9. 上线后每个交易日收盘后定时运行 `python -m oxs.live performance 策略名 --deployment ID`（post-trade），读实盘报告：实盘与回测的差距、滑点和成交率，据此修订策略。对比只到最近一次回测的最后一个交易日，要延长就先重跑第 6 步的回测
+## 05. Current Status & Roadmap
 
-## 规则
+Current Status & Roadmap 指已经有的策略、现在的限制和计划。
 
+| 类别 | 内容 |
+| --- | --- |
+| 已实现 | 策略模板、strategy_example（已上线 paper 账户 STRATEGY_EXAMPLE，每个交易日 08:30–15:00 每 30 分钟调仓）；回测、干跑、paper trading 用同一份代码 |
+| 现有限制 | weights.py 只用日线（`data.bar_minutes` 下载的日内 K 线还没有用到）；strategy_example 没有用到共享特征，只演示写法；IBKR 免费数据历史很短，strategy_example 只是格式演示；`qullamaggie_breakout` 只有策略卡片，还没有配置和代码 |
+| 计划 | 按调仓时间点用日内 K 线算权重（[日内设计草案](../docs/src_next_update/2026_12_24_intraday.md)） |
+| 待确认 | 没有 |
+
+提出改进的方法见 [新员工阅读导航](../README.md) 第 4 部分。
+
+## 技术索引
+
+### C4 代码图
+
+![C4 策略包](../docs/C4_System_architecture/strategy/C4-strategy.svg)
+
+### 规则
+
+- **加载方式**：策略包自己不运行，由 [oxs.live](../src/oxs/live/README.md) 和 [oxs.simulation](../src/oxs/simulation/README.md) 加载。
 - **策略卡片**：每个策略文件夹里有一份 `README.md`，写策略假设、参数含义和已知局限。
 - **运行结果**：回测的 JSON 和 PDF 写在策略文件夹的 `records/`；实盘的写在 deployment 文件夹 `deployments/ID/records/`，这个文件出现之前的 deployment 仍写在策略文件夹的 `records/`。报告长什么样见 [docs/report_example](../docs/report_example/README.md)。
-- **deployment 登记**：[deployments.yaml](deployments.yaml) 是哪个策略在哪个账户、哪段时间运行的唯一记录，用 `python -m oxs.live deployment …` 修改，规则见 [oxs.live](../src/oxs/live/README.md#deployment)。
+- **deployment 登记**：[deployments.yaml](deployments.yaml) 是哪个策略在哪个账户、哪段时间运行的唯一记录，用 `python -m oxs.live deployment …` 修改，规则见 [deployment：策略在哪个账户上运行](../src/oxs/live/README.md#deployment策略在哪个账户上运行)。
 
-## 计划中
+### 文件
 
-没有。
+| 文件 | 步骤 | 内容 |
+| --- | --- | --- |
+| `config.yaml` | ⑦ | 策略的唯一配置文件 |
+| `data.py` | ⑫.1–⑫.2 | 补下载缺的数据，从公有 gold 读日线 |
+| `weights.py` | ⑬ | 算目标权重 |
+| `README.md` | — | 策略卡片 |

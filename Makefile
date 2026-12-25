@@ -65,6 +65,8 @@ diagram-tools:  ## Download Structurizr CLI and PlantUML (pinned versions) into 
 diagrams:  ## Render docs/C4_System_architecture/workspace.dsl to the SVGs in docs/C4_System_architecture/
 	# The D diagrams and documents must use the C4 step numbers with the same meaning
 	$(PY) $(ARCH)/render/steps.py .
+	# Every C3 component has one business owner; writes the owner table of each module README
+	$(PY) $(ARCH)/render/owners.py .
 	mkdir -p $(PUML)
 	rm -f $(PUML)/structurizr-*.puml $(PUML)/structurizr-*.svg
 	PATH="$(dir $(JAVA)):$$PATH" bash $(TOOLS)/structurizr-cli/structurizr.sh export \

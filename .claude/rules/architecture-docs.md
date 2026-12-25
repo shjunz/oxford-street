@@ -19,10 +19,10 @@
 
 | 代码的变化 | 要更新的文档 | 重新生成 |
 | --- | --- | --- |
-| 新增、改名、删除代码文件 | `docs/T2_Test_architecture/render/test-diagrams.py` 的 `GROUPS`；`workspace.dsl` 的 C3 组件只在两种情况下改：这个文件实现了 C4 步骤（有圈数字编号）或是 container 的入口，或者改名、删除的文件已经列在 C3 里。其他文件不用进 C3，C4 代码图自动把它们放进"其他文件（C3 未列出）"组 | `make diagrams`、`make test-diagrams` |
+| 新增、改名、删除代码文件 | `docs/T2_Test_architecture/render/test-diagrams.py` 的 `GROUPS`；`workspace.dsl` 的 C3 组件只在两种情况下改：这个文件实现了 C4 步骤（有圈数字编号）或是 container 的入口，或者改名、删除的文件已经列在 C3 里。其他文件不用进 C3，C4 代码图自动把它们放进"其他文件（C3 未列出）"组；C3 新增 component 时在 `workspace.dsl` 末尾的 C3 business owners 块给它加一个 `Owner-<岗位>` 和需要的 `Collab-<岗位>` tag（岗位见 `render/owners.py` 的 `ROLES`，没定下来写 `Owner-TBD`），模块 README 的"谁验收哪个 component"表由 `make diagrams` 生成 | `make diagrams`、`make test-diagrams` |
 | 公开函数、类的参数、返回值或文件间的导入变了 | 不用手改，C4 图从代码生成 | `make diagrams` |
-| 新增 container、外部系统，或 container 之间的数据流变了 | `workspace.dsl`；根目录 `README.md` 的架构部分 | `make diagrams` |
-| 步骤的含义、顺序、编号变了 | `workspace.dsl`；`registry.md` R4；根目录 `README.md`；用到这个编号的 D4 图和代码注释 | 三个命令都运行 |
+| 新增 container、外部系统，或 container 之间的数据流变了 | `workspace.dsl`；`docs/C4_System_architecture/README.md` | `make diagrams` |
+| 步骤的含义、顺序、编号变了 | `workspace.dsl`；`registry.md` R4；`docs/C4_System_architecture/README.md`；用到这个编号的 D4 图和代码注释 | 三个命令都运行 |
 | 实体、数据集、存储路径、任务变了 | 先改 `registry.md`，再按 `docs/D4_Data_architecture/README.md` 第 8 节同步 D1–D4 图 | `make data-diagrams` |
 | 记录或数据表的字段变了 | `docs/D4_Data_architecture/D3_physical/schemas/`；`D2_logical/data-dictionary.csv` | 图有变化时 `make data-diagrams` |
 | 新增、删除测试 | `test-diagrams.py` 的 `GROUPS` | `make test-diagrams` |
@@ -30,7 +30,7 @@
 | 命令、配置项、规则变了 | 所在模块的 `README.md`；策略配置还要改 `strategy_template` | — |
 | `docs/src_next_update/` 里的待办做完了 | 删掉对应条目 | — |
 
-- 不手改生成的文件：所有 `.svg`，以及 `docs/T2_Test_architecture/` 里的 `.puml`。
+- 不手改生成的文件：所有 `.svg`，`docs/T2_Test_architecture/` 里的 `.puml`，以及模块 README 里 `component-owners` 标记之间的表。
 - 生成命令报错时，修正文档或代码，不绕过检查。缺少画图工具时先运行 `make diagram-tools`；仍然无法生成，就在回复里写明哪些图还没更新。
 
 ## 3. 代码和架构不一致时

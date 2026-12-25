@@ -827,6 +827,191 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
         fills -> flexRecon "本系统的成交、手续费 >> 和 IBKR 结单核对"
         orderPlan -> protectiveOrders "整数手订单 >> 决定哪些挂单跨调仓轮保留"
         futures -> comboRoll "要换月的合约 >> 组成日历价差"
+
+        # ------------------------------------------------- C3 business owners (added 2026-12-25)
+        # "Owner-<role>" = the one role that signs off the component's business rules (drawn on the C3 box);
+        # "Collab-<role>" = roles that use its results. Roles are listed in render/owners.py ROLES, which also
+        # writes the table of each module README; "Owner-TBD" = owner not confirmed yet.
+        !element config {
+            tags "Owner-Strategy" "Collab-Risk"
+        }
+        !element dataPy {
+            tags "Owner-ETL" "Collab-Strategy"
+        }
+        !element weightsPy {
+            tags "Owner-Strategy" "Collab-ETL"
+        }
+        !element pipeline {
+            tags "Owner-ETL" "Collab-Ops"
+        }
+        !element download {
+            tags "Owner-ETL" "Collab-Ops"
+        }
+        !element instruments {
+            tags "Owner-ETL" "Collab-Trader"
+        }
+        !element unify {
+            tags "Owner-ETL"
+        }
+        !element gold {
+            tags "Owner-ETL" "Collab-Sim"
+        }
+        !element features {
+            tags "Owner-ETL" "Collab-Strategy"
+        }
+        !element layout {
+            tags "Owner-ETL" "Collab-Ops"
+        }
+        !element tradingCalendar {
+            tags "Owner-ETL" "Collab-Trader"
+        }
+        !element simCli {
+            tags "Owner-Sim" "Collab-Ops"
+        }
+        !element backtestRun {
+            tags "Owner-Sim" "Collab-Strategy"
+        }
+        !element simLoader {
+            tags "Owner-Sim" "Collab-Ops"
+        }
+        !element simReturns {
+            tags "Owner-Sim" "Collab-Strategy"
+        }
+        !element dailySimRun {
+            tags "Owner-Sim" "Collab-Risk"
+        }
+        !element engine {
+            tags "Owner-Sim" "Collab-Strategy"
+        }
+        !element backtestReport {
+            tags "Owner-Sim" "Collab-Strategy"
+        }
+        !element sampleSplit {
+            tags "Owner-Sim" "Collab-ETL"
+        }
+        !element simMetrics {
+            tags "Owner-Sim" "Collab-Risk"
+        }
+        !element simTable {
+            tags "Owner-Sim"
+        }
+        !element cli {
+            tags "Owner-Ops" "Collab-Trader"
+        }
+        !element runner {
+            tags "Owner-Ops" "Collab-Trader"
+        }
+        !element loader {
+            tags "Owner-Ops" "Collab-Strategy"
+        }
+        !element deploymentsPy {
+            tags "Owner-Ops" "Collab-Strategy"
+        }
+        !element liveReturns {
+            tags "Owner-Sim" "Collab-Strategy"
+        }
+        !element simResults {
+            tags "Owner-Sim" "Collab-Risk"
+        }
+        !element brokerInit {
+            tags "Owner-Ops" "Collab-Trader"
+        }
+        !element brokerBase {
+            tags "Owner-Trader" "Collab-Ops"
+        }
+        !element brokerPy {
+            tags "Owner-Trader" "Collab-Ops"
+        }
+        !element orderTypes {
+            tags "Owner-Trader" "Collab-Risk"
+        }
+        !element prevOrders {
+            tags "Owner-Trader" "Collab-Risk"
+        }
+        !element dataFresh {
+            tags "Owner-Risk" "Collab-ETL"
+        }
+        !element weightCheck {
+            tags "Owner-Risk" "Collab-Strategy"
+        }
+        !element accountCheck {
+            tags "Owner-Risk" "Collab-Trader"
+        }
+        !element orderCheck {
+            tags "Owner-Risk" "Collab-Trader"
+        }
+        !element marginCheck {
+            tags "Owner-Risk" "Collab-Trader"
+        }
+        !element fills {
+            tags "Owner-Trader" "Collab-Risk"
+        }
+        !element strategyPnl {
+            tags "Owner-Sim" "Collab-Risk"
+        }
+        !element attribution {
+            tags "Owner-Sim" "Collab-Strategy"
+        }
+        !element liveReport {
+            tags "Owner-Strategy" "Collab-Risk"
+        }
+        !element postMetrics {
+            tags "Owner-Sim" "Collab-Risk"
+        }
+        !element postTable {
+            tags "Owner-Sim"
+        }
+        !element drawdown {
+            tags "Owner-Risk" "Collab-Strategy"
+        }
+        !element flexRecon {
+            tags "Owner-Risk" "Collab-Ops"
+        }
+        !element rebalanceSessions {
+            tags "Owner-Strategy" "Collab-Trader"
+        }
+        !element rebalanceTimes {
+            tags "Owner-Ops" "Collab-Trader"
+        }
+        !element futures {
+            tags "Owner-Trader" "Collab-ETL"
+        }
+        !element tradable {
+            tags "Owner-Trader" "Collab-Risk"
+        }
+        !element orderPlan {
+            tags "Owner-Trader" "Collab-Risk"
+        }
+        !element protectiveOrders {
+            tags "Owner-Trader" "Collab-Risk"
+        }
+        !element comboRoll {
+            tags "Owner-Trader" "Collab-Risk"
+        }
+        !element costEstimate {
+            tags "Owner-Trader" "Collab-Sim"
+        }
+        !element orderSubmit {
+            tags "Owner-Trader" "Collab-Ops"
+        }
+        !element factorOps {
+            tags "Owner-ETL"
+        }
+        !element sampleReturns {
+            tags "Owner-ETL"
+        }
+        !element factorEval {
+            tags "Owner-ETL" "Collab-Strategy"
+        }
+        !element factorCombo {
+            tags "Owner-ETL" "Collab-Strategy"
+        }
+        !element taskPy {
+            tags "Owner-Ops" "Collab-Trader"
+        }
+        !element storagePy {
+            tags "Owner-Ops" "Collab-ETL"
+        }
     }
 
     views {
@@ -1105,6 +1290,28 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
                 opacity 100
             }
             element "LocalOnly" {
+                opacity 100
+            }
+            # business owner: no look of its own; the exporter keeps only styled tags, compact-labels.py draws the role
+            element "Owner-ETL" {
+                opacity 100
+            }
+            element "Owner-Strategy" {
+                opacity 100
+            }
+            element "Owner-Risk" {
+                opacity 100
+            }
+            element "Owner-Trader" {
+                opacity 100
+            }
+            element "Owner-Sim" {
+                opacity 100
+            }
+            element "Owner-Ops" {
+                opacity 100
+            }
+            element "Owner-TBD" {
                 opacity 100
             }
             # decided but not written yet

@@ -31,7 +31,7 @@ PR 安排指每个 PR 的内容，按顺序合并。
 | PR | 内容 | 改代码 |
 | --- | --- | --- |
 | 1 | C3 图：状态底色和部署角标、按业务顺序编号的分组、图例；修正第 1 部分的三处不一致 | 只改 `docs/C4_System_architecture/render/` |
-| 2 | 每个 container 和独立业务模块的 Onboarding README（01–05 五节），按岗位的阅读导航 `docs/onboarding/README.md`；C3 之外的业务流程图（performance 收盘后的流程、⑱–㉑ 风控判断）用 Mermaid 画在 README 的 02 节，不另加渲染步骤 | 否 |
+| 2 | 每个 container 和独立业务模块的 Onboarding README（01–05 五节），按岗位的阅读导航放在根目录 `README.md`（原来的架构说明移到 `docs/C4_System_architecture/README.md`）；C3 之外的业务流程图（performance 收盘后的流程、⑱–㉑ 风控判断）用 Mermaid 画在 README 的 02 节，不另加渲染步骤 | 否 |
 | 3 | 期货数据能力目录（四级）；registry、D2、数据字典、schema 只加第 1 部分批准采集的实体 | 否 |
 | 4 | Reference Data：ContractDetails 补充字段、交易日历、换月日历；新列向后兼容，用已有 bronze 重放迁移 | 是 |
 | 5 | Execution & Account：账户保证金和流动性字段、realizedPNL、订单状态变化事件 | 是 |
@@ -44,15 +44,17 @@ PR 安排指每个 PR 的内容，按顺序合并。
 
 | PR | 状态 |
 | --- | --- |
-| 1 | 已完成，等评审（未提交） |
-| 2 | 下一个 |
-| 3–9 | 未开始 |
+| 1 | 已提交（8d633f5） |
+| 2 | 已完成，等评审（未提交） |
+| 3 | 下一个 |
+| 4–9 | 未开始 |
 
 ## 4. 需要确认的事
 
 需要确认的事指做 PR 时遇到、还没有决定的问题，确认后移到第 1 部分。
 
-现在没有新的问题。
+- **strategy_example 策略卡片的 enabled**：`strategy/strategy_example/README.md` 的 Paper trading 一行写 `enabled: false`，`config.yaml` 是 `paper.enabled: true`（已上线）。改卡片还是保留"卡片只写策略设定"的写法，等你决定。
+- **根目录 README 的基础设施一段**：写着"运维、环境与 stack、发布流程还没部署"，5 个 stack 已经部署。要不要改成"没有单独的图，写在 I 文档第 5.6–5.8 节"，等你决定。
 
 ## 5. 每个 PR 都要做的事
 

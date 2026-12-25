@@ -20,6 +20,7 @@ import sys
 from pathlib import Path
 
 from arrows import arrow_guide
+from owners import OWNER, ROLES
 from steps import STEPS, TASKS, dsl_steps, join_steps, split_steps, step_refs, tasks_of
 
 REL = re.compile(r'^(\S+) --> (\S+) <<(Relationship-([A-Za-z0-9+/=]+))>>(?: : "(.*)")?$')
@@ -192,6 +193,7 @@ def add_aws_icons(puml: str) -> str:
 
 
 # C3 boxes: deployment status tag of workspace.dsl -> badge under the technology line (legend text in arrows.py)
+OWNER_COLOUR = "#1F4E79"
 DEPLOY_BADGES = {
     "Deployed": ("[prod·paper]", "#2E7D32"),
     "NotDeployed": ("[未部署]", "#C62828"),
@@ -201,13 +203,17 @@ COMPONENT_BOX = re.compile(r'^(\s*rectangle "==[^"]*?\[Component: [^\]]*\]</size
 
 
 def deploy_badges(puml: str) -> str:
-    """Component views: each box tagged with a deployment status shows it as a coloured badge under its technology."""
+    """Component views: under its technology, each box shows its deployment status as a coloured badge and the
+    role that signs off its business rules (owners.py)."""
     out = []
     for line in puml.split("\n"):
         m = COMPONENT_BOX.match(line)
-        badge = m and next((DEPLOY_BADGES[t] for t in tags_of(m.group(3)) if t in DEPLOY_BADGES), None)
-        if badge:
-            line = f"{m.group(1)}\\n<size:20><b><color:{badge[1]}>{badge[0]}</color></b></size>{m.group(2)}"
+        tags = tags_of(m.group(3)) if m else set()
+        parts = [f"<color:{c}>{t}</color>" for tag, (t, c) in DEPLOY_BADGES.items() if tag in tags]
+        parts += [f"<color:{OWNER_COLOUR}>验收：{ROLES[t[len(OWNER):]][1]}</color>"
+                  for t in sorted(tags) if t.startswith(OWNER) and t[len(OWNER):] in ROLES]
+        if parts:
+            line = f"{m.group(1)}\\n<size:20><b>{'　'.join(parts)}</b></size>{m.group(2)}"
         out.append(line)
     return "\n".join(out)
 
