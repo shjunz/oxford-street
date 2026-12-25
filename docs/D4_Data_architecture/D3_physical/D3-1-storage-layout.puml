@@ -70,12 +70,16 @@ package "s3://$res("oxs-s3-bucket-1213")/　$awst("versioning") 开启，$awst("
     rectangle "<b>EXE-6</b>　records/performance-attribution.csv\n<color:#555555>保留：永不删除，旧版本也保留</color>" as Sf10 <<exe>> <<file>>
     rectangle "<b>EXE-5</b> StrategyPnl" as Se9 <<exe>> <<entity>>
     rectangle "<b>EXE-5</b>　records/strategy-pnl.csv\n<color:#555555>保留：永不删除，旧版本也保留</color>" as Sf9 <<exe>> <<file>>
+    rectangle "<b>EXE-10</b> MarginSnapshot" as Se17 <<exe>> <<entity>>
+    rectangle "<b>EXE-10</b>　records/ibkr-margin.csv\n<color:#555555>保留：永不删除，旧版本也保留</color>" as Sf17 <<exe>> <<file>>
     rectangle "<b>EXE-4</b> PositionSnapshot" as Se8 <<exe>> <<entity>>
     rectangle "<b>EXE-4</b>　records/ibkr-positions.csv\n<color:#555555>保留：永不删除，旧版本也保留</color>" as Sf8 <<exe>> <<file>>
     rectangle "<b>EXE-3</b> EquitySnapshot" as Se7 <<exe>> <<entity>>
     rectangle "<b>EXE-3</b>　records/ibkr-equity.csv\n<color:#555555>保留：永不删除，旧版本也保留</color>" as Sf7 <<exe>> <<file>>
     rectangle "<b>EXE-2</b> Fill" as Se6 <<exe>> <<entity>>
     rectangle "<b>EXE-2</b>　records/ibkr-fills.json\n<color:#555555>保留：永不删除，旧版本也保留</color>" as Sf6 <<exe>> <<file>>
+    rectangle "<b>EXE-11</b> OrderEvent" as Se18 <<exe>> <<entity>>
+    rectangle "<b>EXE-11</b>　records/ibkr-order-events.csv\n<color:#555555>保留：永不删除，旧版本也保留</color>" as Sf18 <<exe>> <<file>>
     rectangle "<b>EXE-1</b> Order" as Se5 <<exe>> <<entity>>
     rectangle "<b>EXE-1</b>　records/ibkr-orders.json\n<color:#555555>保留：永不删除，旧版本也保留</color>" as Sf5 <<exe>> <<file>>
     rectangle "<b>STR-6</b> SimPosition" as Se4 <<str>> <<entity>>
@@ -108,6 +112,10 @@ package "s3://$res("oxs-s3-bucket-1213")/　$awst("versioning") 开启，$awst("
     rectangle "<b>MKT-3</b>　intraday_bar/date={YYYY-MM-DD}/intraday_bar.parquet\n<color:#555555>保留：当前版本永不删除，旧版本 30 天后删除</color>" as Gf6 <<mkt>> <<file>>
     rectangle "<b>MKT-1</b> DailyBar" as Ge3 <<mkt>> <<entity>>
     rectangle "<b>MKT-1</b>　daily_bar/year={YYYY}/daily_bar.parquet\n<color:#555555>保留：当前版本永不删除，旧版本 30 天后删除</color>" as Gf3 <<mkt>> <<file>>
+    rectangle "<b>REF-4</b> RollSchedule" as Ge8 <<ref>> <<entity>>
+    rectangle "<b>REF-4</b>　roll_schedule/roll_schedule.parquet\n<color:#555555>保留：当前版本永不删除，旧版本 30 天后删除</color>" as Gf8 <<ref>> <<file>>
+    rectangle "<b>REF-3</b> TradingSession" as Ge7 <<ref>> <<entity>>
+    rectangle "<b>REF-3</b>　trading_session/year={YYYY}/trading_session.parquet\n<color:#555555>保留：当前版本永不删除，旧版本 30 天后删除</color>" as Gf7 <<ref>> <<file>>
     rectangle "<b>REF-2</b> InstrumentIdentifier" as Ge2 <<ref>> <<entity>>
     rectangle "<b>REF-2</b>　instrument_identifier/instrument_identifier.parquet\n<color:#555555>保留：当前版本永不删除，旧版本 30 天后删除</color>" as Gf2 <<ref>> <<file>>
     rectangle "<b>REF-1</b> Instrument" as Ge1 <<ref>> <<entity>>
@@ -132,6 +140,8 @@ package "s3://$res("oxs-s3-bucket-1213")/　$awst("versioning") 开启，$awst("
 }
 
 Se16 --> Sf16
+Se17 --> Sf17
+Se18 --> Sf18
 Se15 --> Sf15
 Se13 --> Sf13
 Se12 --> Sf12
@@ -155,6 +165,8 @@ Ge5 --> Gf5
 Ge4 --> Gf4
 Ge3 --> Gf3
 Ge6 --> Gf6
+Ge8 --> Gf8
+Ge7 --> Gf7
 Ge2 --> Gf2
 Ge1 --> Gf1
 Pe7 --> Pf7

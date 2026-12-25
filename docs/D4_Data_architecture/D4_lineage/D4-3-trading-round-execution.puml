@@ -68,19 +68,19 @@ package "$job("rebalance")　实盘调仓（按调仓频率定时触发）" as A
   rectangle "⑩　增量下载缺的原始数据" as As6 <<step>>
   rectangle "Oxford Street Data Provider 读：缺的原始数据" as Ao6 <<ext>> <<object>>
   rectangle "⑪.1　原样保存\n⑪.2-⑪.4　清洗，合并进公有 gold" as As7 <<step>>
-  rectangle "(1) $aws("S3") 写：<b>CAT-5、CAT-6</b> providers/{provider}/bronze/ + 下载记录\n(2) $aws("S3") 写：gold/_meta/lock\n(3) $aws("S3") 写：<b>REF-1、REF-2、MKT-1、MKT-3、CAT-7</b> gold/\n(4) $aws("S3") 删：gold/_meta/lock" as Ao7 <<pipe>> <<object>>
+  rectangle "(1) $aws("S3") 写：<b>CAT-5、CAT-6</b> providers/{provider}/bronze/ + 下载记录\n(2) $aws("S3") 写：gold/_meta/lock\n(3) $aws("S3") 写：<b>REF-1、REF-2、REF-3、REF-4、MKT-1、MKT-3、CAT-7</b> gold/\n(4) $aws("S3") 删：gold/_meta/lock" as Ao7 <<pipe>> <<object>>
   rectangle "⑫.1　选出当时的品种池\n⑫.2　按时点取数，不落盘\n只取 known_from ≤ data_as_of 的版本" as As8 <<step>>
   rectangle "$aws("S3") 读：<b>MKT-1</b> gold/{表}/year=YYYY/、<b>MKT-2</b> feature/" as Ao8 <<pipe>> <<object>>
   rectangle "⑬　算每日权重" as As9 <<step>>
   rectangle "container 内计算" as Ao9 <<none>> <<object>>
   rectangle "⑯.1-⑯.3　核对上一轮\n撤掉仍未成交的本策略订单" as As10 <<step>>
-  rectangle "(1) IBKR 读：订单状态、成交\n(2) IBKR 写：撤单\n(3) 写完立刻上传 $aws("S3")：<b>EXE-1</b> records/ibkr-orders.json、<b>EXE-2</b> ibkr-fills.json" as Ao10 <<ext>> <<object>>
+  rectangle "(1) IBKR 读：订单状态、成交\n(2) IBKR 写：撤单\n(3) 写完立刻上传 $aws("S3")：<b>EXE-1</b> records/ibkr-orders.json、<b>EXE-2</b> ibkr-fills.json、\n<b>EXE-11</b> ibkr-order-events.csv" as Ao10 <<ext>> <<object>>
   rectangle "⑰　读撤单之后的账户" as As11 <<step>>
-  rectangle "(1) $aws("S3") 读：<b>REF-1</b> gold/instrument/（选到期月合约，⑲ 算手数也用）\n(2) IBKR 读：账户、持仓、最新价、可借券\n(3) 写完立刻上传 $aws("S3")：<b>EXE-4</b> records/ibkr-positions.csv" as Ao11 <<ext>> <<object>>
+  rectangle "(1) $aws("S3") 读：<b>REF-1</b> gold/instrument/（选到期月合约，⑲ 算手数也用）\n(2) IBKR 读：账户（含保证金）、持仓、最新价、可借券\n(3) 写完立刻上传 $aws("S3")：<b>EXE-4</b> records/ibkr-positions.csv、<b>EXE-10</b> ibkr-margin.csv" as Ao11 <<ext>> <<object>>
   rectangle "⑱-㉑　先按实盘回撤降仓（可选）\n再风控，算整数手订单并检查" as As12 <<step>>
   rectangle "(1) 本地读：<b>EXE-5</b> records/strategy-pnl.csv（填了 drawdown 时）\n(2) 没更新到信号日时，--submit 先跑一次 performance（㉕-㉗）再读；\n失败或仍没更新到就不下单\n(3) container 内计算" as Ao12 <<none>> <<object>>
   rectangle "㉒-㉓　去重后发单\n只在 --submit 且通过所有检查时" as As13 <<step>>
-  rectangle "(1) 本地读：<b>EXE-1</b> records/ibkr-orders.json\n(2) IBKR 读：同前缀的订单\n(3) 先写并上传 $aws("S3")：<b>EXE-1</b> ibkr-orders.json（pending_new）\n(4) 提交 IBKR\n(5) 写回状态" as Ao13 <<ext>> <<object>>
+  rectangle "(1) 本地读：<b>EXE-1</b> records/ibkr-orders.json\n(2) IBKR 读：同前缀的订单\n(3) 先写并上传 $aws("S3")：<b>EXE-1</b> ibkr-orders.json（pending_new）、\n<b>EXE-11</b> ibkr-order-events.csv\n(4) 提交 IBKR\n(5) 写回状态" as Ao13 <<ext>> <<object>>
   rectangle "㉔　记录这次调仓" as As14 <<step>>
   rectangle "本地写：<b>STR-3、STR-4</b> records/{exec_session}T{HHMM}-rebalance.json\n（dry run 和被拦下的运行不覆盖已提交的记录）" as Ao14 <<none>> <<object>>
   rectangle "㉙　任务结束（成功和失败都做）" as As15 <<step>>
@@ -92,9 +92,9 @@ package "$job("performance")　实盘表现评估（每个交易日收盘后）"
   rectangle "㉘.5　任务开始" as Bs2 <<step>>
   rectangle "(1) $aws("S3") 写：strategy/{name}/_meta/lock（已存在就退出）\n(2) $aws("S3") 读：strategy/{name}/records/（config 用 image 里的）" as Bo2 <<pipe>> <<object>>
   rectangle "㉕.1-㉕.3　核对上一轮\n撤掉仍未成交的本策略订单" as Bs3 <<step>>
-  rectangle "(1) IBKR 读：订单状态、成交\n(2) IBKR 写：撤单\n(3) 写完立刻上传 $aws("S3")：<b>EXE-1</b> records/ibkr-orders.json、<b>EXE-2</b> ibkr-fills.json" as Bo3 <<ext>> <<object>>
+  rectangle "(1) IBKR 读：订单状态、成交\n(2) IBKR 写：撤单\n(3) 写完立刻上传 $aws("S3")：<b>EXE-1</b> records/ibkr-orders.json、<b>EXE-2</b> ibkr-fills.json、\n<b>EXE-11</b> ibkr-order-events.csv" as Bo3 <<ext>> <<object>>
   rectangle "㉕.4　记收盘后的净值和持仓" as Bs4 <<step>>
-  rectangle "(1) $aws("S3") 读：<b>REF-1</b> gold/instrument/（合约乘数）\n(2) IBKR 读：账户净值、持仓、收盘价\n(3) 写完立刻上传 $aws("S3")：<b>EXE-3</b> records/ibkr-equity.csv、<b>EXE-4</b> ibkr-positions.csv" as Bo4 <<ext>> <<object>>
+  rectangle "(1) $aws("S3") 读：<b>REF-1</b> gold/instrument/（合约乘数）\n(2) IBKR 读：账户净值、持仓、保证金、收盘价\n(3) 写完立刻上传 $aws("S3")：<b>EXE-3</b> records/ibkr-equity.csv、<b>EXE-4</b> ibkr-positions.csv、\n<b>EXE-10</b> ibkr-margin.csv" as Bo4 <<ext>> <<object>>
   rectangle "㉖.1　找上线日\n最早一次 submitted / partial" as Bs5 <<step>>
   rectangle "本地读：<b>STR-3、STR-4</b> records/*-rebalance.json" as Bo5 <<none>> <<object>>
   rectangle "㉖.2　算策略每日盈亏\n不用账户净值" as Bs6 <<step>>

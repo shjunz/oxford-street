@@ -69,6 +69,9 @@ package "1　数据平台（所有策略共享）" as A $C_PIPE {
   rectangle "<b>CAT-5、CAT-6</b>　bronze.{provider}.{dataset}" as Ai3 <<none>> <<input>>
   rectangle "⑪.2　期货合约信息 → 代码有效期\n<b>任务</b>　$job("data_update_{provider}")\n<b>任务</b>　$job("trading_round_{strategy} · rebalance")" as As3 <<step>>
   rectangle "<b>gold.instrument_identifier</b>\n→ <b>REF-2</b> InstrumentIdentifier" as Ao3 <<ref>> <<output>>
+  rectangle "<b>CAT-5、CAT-6</b>　bronze.{provider}.{dataset}\n<b>REF-1</b>　gold.instrument" as Ai7 <<none>> <<input>>
+  rectangle "⑪.2　期货合约信息 → 交易日历\n再由证券和交易日历算换月日历\n<b>任务</b>　$job("data_update_{provider}")\n<b>任务</b>　$job("trading_round_{strategy} · rebalance")" as As7 <<step>>
+  rectangle "<b>gold.trading_session</b>\n→ <b>REF-3</b> TradingSession\n<b>gold.roll_schedule</b>\n→ <b>REF-4</b> RollSchedule" as Ao7 <<ref>> <<output>>
   rectangle "<b>CAT-5、CAT-6</b>　bronze.{provider}.{dataset}\n<b>REF-2</b>　gold.instrument_identifier" as Ai4 <<none>> <<input>>
   rectangle "⑪.3　标准化\n(1) 按字段映射改列名\n(2) 时间换成 UTC\n(3) 代码换成 instrument_id\n<b>任务</b>　$job("data_update_{provider}")\n<b>任务</b>　$job("trading_round_{strategy} · rebalance")" as As4 <<step>>
   rectangle "<b>silver.{provider}.{dataset}</b>\n→ 不保存" as Ao4 <<pipe>> <<output>>
@@ -107,13 +110,13 @@ package "4　调仓与同步券商" as D $C_PIPE {
   rectangle "<b>run_output.run</b>\n→ <b>STR-3</b> Run" as Do2 <<str>> <<output>>
   rectangle "<b>STR-3</b>　run_output.run\nsrc.ibkr" as Di3 <<none>> <<input>>
   rectangle "㉒-㉓　去重后发单（先记订单再发）\n⑯.1-⑯.3、㉕.1-㉕.3　同步状态\n<b>任务</b>　$job("trading_round_{strategy} · rebalance")（㉒-㉓、⑯，补跑时 ㉕）\n<b>任务</b>　$job("trading_round_{strategy} · performance")（㉕）" as Ds3 <<step>>
-  rectangle "<b>run_output.order</b>\n→ <b>EXE-1</b> Order" as Do3 <<exe>> <<output>>
+  rectangle "<b>run_output.order</b>\n→ <b>EXE-1</b> Order\n<b>run_output.order_event</b>\n→ <b>EXE-11</b> OrderEvent" as Do3 <<exe>> <<output>>
   rectangle "<b>EXE-1</b>　run_output.order\nsrc.ibkr" as Di4 <<none>> <<input>>
   rectangle "⑯.3、㉕.3　同步成交，一笔订单多笔成交\n<b>任务</b>　$job("trading_round_{strategy} · rebalance")（⑯.3，补跑时 ㉕）\n<b>任务</b>　$job("trading_round_{strategy} · performance")（㉕.3）" as Ds4 <<step>>
   rectangle "<b>run_output.fill</b>\n→ <b>EXE-2</b> Fill" as Do4 <<exe>> <<output>>
   rectangle "src.ibkr\n<b>REF-1</b>　gold.instrument" as Di5 <<none>> <<input>>
-  rectangle "⑰　下单前的持仓和价格\n㉕.4　收盘后的持仓和价格\n<b>任务</b>　$job("trading_round_{strategy} · rebalance")（⑰）\n<b>任务</b>　$job("trading_round_{strategy} · performance")（㉕.4）" as Ds5 <<step>>
-  rectangle "<b>run_output.position_snapshot</b>\n→ <b>EXE-4</b> PositionSnapshot" as Do5 <<exe>> <<output>>
+  rectangle "⑰　下单前的持仓、价格和保证金\n㉕.4　收盘后的持仓、价格和保证金\n<b>任务</b>　$job("trading_round_{strategy} · rebalance")（⑰）\n<b>任务</b>　$job("trading_round_{strategy} · performance")（㉕.4）" as Ds5 <<step>>
+  rectangle "<b>run_output.position_snapshot</b>\n→ <b>EXE-4</b> PositionSnapshot\n<b>run_output.margin_snapshot</b>\n→ <b>EXE-10</b> MarginSnapshot" as Do5 <<exe>> <<output>>
   rectangle "src.ibkr" as Di6 <<ext>> <<input>>
   rectangle "⑧　上一交易日收盘净值\n㉕.4　当天收盘净值\n只用于对账\n<b>任务</b>　$job("trading_round_{strategy} · rebalance")（⑧）\n<b>任务</b>　$job("trading_round_{strategy} · performance")（㉕.4）" as Ds6 <<step>>
   rectangle "<b>run_output.equity_snapshot</b>\n→ <b>EXE-3</b> EquitySnapshot" as Do6 <<exe>> <<output>>
@@ -145,6 +148,8 @@ Ai2 -right-> As2
 As2 -right-> Ao2
 Ai3 -right-> As3
 As3 -right-> Ao3
+Ai7 -right-> As7
+As7 -right-> Ao7
 Ai4 -right-> As4
 As4 -right-> Ao4
 Ai5 -right-> As5
@@ -193,9 +198,12 @@ Ao1 -[hidden]down-> Ao2
 Ai2 -[hidden]down-> Ai3
 As2 -[hidden]down-> As3
 Ao2 -[hidden]down-> Ao3
-Ai3 -[hidden]down-> Ai4
-As3 -[hidden]down-> As4
-Ao3 -[hidden]down-> Ao4
+Ai3 -[hidden]down-> Ai7
+As3 -[hidden]down-> As7
+Ao3 -[hidden]down-> Ao7
+Ai7 -[hidden]down-> Ai4
+As7 -[hidden]down-> As4
+Ao7 -[hidden]down-> Ao4
 Ai4 -[hidden]down-> Ai5
 As4 -[hidden]down-> As5
 Ao4 -[hidden]down-> Ao5

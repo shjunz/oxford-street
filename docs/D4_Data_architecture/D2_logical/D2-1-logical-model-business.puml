@@ -33,6 +33,9 @@ package "REF 参考数据" $C_REF {
     * multiplier / min_tick : float
     * contract_month : string（YYYYMM）
     * last_trade_date : date
+    time_zone / last_trade_time / market_name : string（补充字段）
+    real_expiration_date : date（补充字段）
+    under_con_id : string / price_magnifier : int（补充字段）
   }
   entity "REF-2 InstrumentIdentifier 代码有效期" as InstrumentIdentifier {
     * id_type : string <<PK>>（local_symbol）
@@ -42,6 +45,28 @@ package "REF 参考数据" $C_REF {
     * instrument_id : string <<FK>>
     valid_to : date（最后交易日）
     * known_from : datetime
+  }
+  entity "REF-3 TradingSession 交易日历" as TradingSession {
+    * instrument_id : string <<PK,FK>>（连续合约 = 品种）
+    * session : date <<PK>>（事件时间：交易日）
+    * kind : trading | liquid <<PK>>
+    * segment : int <<PK>>（第几段）
+    * known_from : datetime <<PK>>
+    --
+    known_to : datetime
+    * closed : bool
+    open_at / close_at : datetime（UTC）
+    * time_zone : string
+  }
+  entity "REF-4 RollSchedule 换月日历" as RollSchedule {
+    * instrument_id : string <<PK,FK>>（到期月合约）
+    --
+    * product : string <<FK>>（连续合约 = 品种）
+    * contract_month : string / last_trade_date : date
+    * rule : first_notice | last_trade | none
+    roll_by : date（最晚换月日）
+    next_instrument_id : string <<FK>>
+    * computed_at : datetime
   }
 }
 
@@ -184,6 +209,7 @@ package "EXE 执行与账户" $C_EXE {
     * price : number
     * filled_at : datetime（事件时间）
     commission : number
+    realized_pnl : number（平仓成交，已扣手续费）
   }
   entity "EXE-3 EquitySnapshot 账户净值" as EquitySnapshot {
     * strategy : string <<PK,FK>>
@@ -248,6 +274,27 @@ package "EXE 执行与账户" $C_EXE {
     * trading_mode : paper | live
     positions / open_orders / commissions_missing
   }
+  entity "EXE-10 MarginSnapshot 账户保证金" as MarginSnapshot {
+    * strategy : string <<PK,FK>>
+    * taken_at : datetime <<PK>>（事件时间）
+    --
+    * session : date
+    slot : HH:MM（空 = 收盘后）
+    * net_liquidation : number（USD）
+    * init_margin / maint_margin : number（USD）
+    * available_funds / excess_liquidity / buying_power : number（USD）
+  }
+  entity "EXE-11 OrderEvent 订单状态变化" as OrderEvent {
+    * strategy : string <<PK,FK>>
+    * client_order_id : string <<PK,FK>>
+    * event_at : datetime <<PK>>（事件时间）
+    * seq : int <<PK>>
+    --
+    * status : string
+    * filled_qty / remaining_qty : number
+    error_code : int / message : string
+    * observed_at : datetime（本系统收到的时刻）
+  }
 }
 
 Instrument " <b>1</b> " ||--|{ InstrumentIdentifier
@@ -278,6 +325,10 @@ Deployment " <b>25</b> " ||--o{ Run
 Deployment " <b>26</b> " ||--o{ Reconciliation
 StrategyPnl " <b>27</b> " ||--o| Reconciliation
 Deployment " <b>28</b> " ||--o| Settlement
+Instrument " <b>29</b> " ||--o{ TradingSession
+Instrument " <b>30</b> " ||--o| RollSchedule
+Order " <b>31</b> " ||--o{ OrderEvent
+Strategy " <b>32</b> " ||--o{ MarginSnapshot
 
 InstrumentIdentifier -[hidden]-> DailyBar
 DailyBar -[hidden]-> Strategy
@@ -303,14 +354,15 @@ legend top left
   |  |  |  |  |  |  | 22 | Instrument → ClosePrice | 收盘价对应的证券 |
   |  |  |  |  |  |  | 23 | Instrument → IntradayBar | 日内 K 线 |
   | 24 | Strategy → Deployment | 每次上线一个 | 25 | Deployment → Run | 这段运行里的调仓 | 26 | Deployment → Reconciliation | 每个交易日一行 |
-  | 27 | StrategyPnl → Reconciliation | 同一天的 OXS 盈亏 | 28 | Deployment → Settlement | 关闭前结算一次 |  |  |  |
+  | 27 | StrategyPnl → Reconciliation | 同一天的 OXS 盈亏 | 28 | Deployment → Settlement | 关闭前结算一次 | 29 | Instrument → TradingSession | 品种每个交易日的时段 |
+  | 30 | Instrument → RollSchedule | 到期月合约的换月日 | 31 | Order → OrderEvent | 一笔订单多次状态变化 | 32 | Strategy → MarginSnapshot | 下单前、收盘后 |
 
   <b>两个时间</b>　事件时间 = 值描述的时刻；known_from / known_to = 系统知道这个值的区间（UTC）
   供应商改历史时不覆盖：给旧版本写 known_to，再加一个新版本
   按时点 t 取数：known_from ≤ t 且（known_to 为空 或 t < known_to）
   <b>instrument_id</b> = IBKR conId，所有事实都用它，不用合约代码（期货合约代码约十年重复一次）
   <b>读完应知道</b>：每个实体的主键；Instrument 是所有事实的外键；
-  DailyBar、IntradayBar 和 EquitySnapshot 带 known_from，回测可以按时点取数，不会用到事后修订的值；
+  DailyBar、IntradayBar、TradingSession 和 EquitySnapshot 带 known_from，回测可以按时点取数，不会用到事后修订的值；
   FeatureValue 由 DailyBar 的最新版本算出，重算时覆盖，不带 known_from；
   SimPnl、SimPosition 写下后不改，所以能看到当天的代码和数据算出来是多少；
   它们和实盘的 StrategyPnl、PositionSnapshot 同一套字段，可以直接相减
