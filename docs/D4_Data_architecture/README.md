@@ -43,7 +43,7 @@ C4 图（`docs/C4_System_architecture/`）讲**程序**怎么分；这里的图�
 | 数据图 | 复用的 C4 内容 | 怎么复用 |
 |---|---|---|
 | D3.1 目标存储布局 | [C2-containers](../C4_System_architecture/C2-containers.svg) 的 Store "共享数据"；箭头 ⑪（⑪.1、⑪.2、⑪.4、⑪.5）、㉙（data_update）（写），⑨、⑫.2、⑭、㉚（读） | "共享数据" = D3.1 的 `providers/`、`gold/` 和 `feature/` |
-| D4.1、D4.2 | [C3-etl](../C4_System_architecture/etl/C3-etl.svg) 的四个分组：原始数据下载、数据清洗、共享特征、文件布局（框里是代码文件）；箭头 ⑨、⑩、⑪.1-⑪.5 | 原始数据下载 = ⑨、⑩、⑪.1；数据清洗 = ⑪.2、⑪.3、⑪.4；共享特征 = ⑪.5；文件布局 = D3.1 的路径规则 |
+| D4.1、D4.2 | [C3-etl](../C4_System_architecture/etl/C3-etl.svg) 的四个分组：⑨-⑪.1 原始数据下载、⑪.2-⑪.4 数据清洗、⑪.5 共享特征、文件布局（框里是代码文件）；箭头 ⑨、⑩、⑪.1-⑪.5 | 原始数据下载 = ⑨、⑩、⑪.1；数据清洗 = ⑪.2、⑪.3、⑪.4；共享特征 = ⑪.5；文件布局 = D3.1 的路径规则 |
 | D4.2 | [C3-strategy](../C4_System_architecture/strategy/C3-strategy.svg) 的 `config.yaml` → `data.py`；箭头 ⑫.1 | ⑫.1 由策略包的数据获取在 rebalance 里执行 |
 | D4.1、D4.3 | [C2-deployment-ibkr](../C4_System_architecture/C2-deployment-ibkr.svg) 的 EventBridge、ECS Fargate（oxs-live、oxs-data-update）、S3、Secrets Manager、SSM Parameter Store、IB Gateway；步骤 ⑦-㉙ | 部署不另画；D4.1 的 data_update = ECS task oxs-data-update；D4.3 的每一步编号和 C2-deployment-ibkr 相同 |
 | 全部 | C4 的 ①-㉚ 编号 | 同一个编号在 C4 和数据图里是同一步、同一个含义；每一步的 C4 文字、出现在哪张 C4 图见 registry.md R4 |

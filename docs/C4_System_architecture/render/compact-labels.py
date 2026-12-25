@@ -191,6 +191,27 @@ def add_aws_icons(puml: str) -> str:
     return puml.replace("@startuml", "@startuml\n" + "\n".join(AWS_INCLUDES), 1)
 
 
+# C3 boxes: deployment status tag of workspace.dsl -> badge under the technology line (legend text in arrows.py)
+DEPLOY_BADGES = {
+    "Deployed": ("[prod·paper]", "#2E7D32"),
+    "NotDeployed": ("[未部署]", "#C62828"),
+    "LocalOnly": ("[只在本机]", "#555555"),
+}
+COMPONENT_BOX = re.compile(r'^(\s*rectangle "==[^"]*?\[Component: [^\]]*\]</size>)(.*<<Element-([\w+/=]+)>>.*)$')
+
+
+def deploy_badges(puml: str) -> str:
+    """Component views: each box tagged with a deployment status shows it as a coloured badge under its technology."""
+    out = []
+    for line in puml.split("\n"):
+        m = COMPONENT_BOX.match(line)
+        badge = m and next((DEPLOY_BADGES[t] for t in tags_of(m.group(3)) if t in DEPLOY_BADGES), None)
+        if badge:
+            line = f"{m.group(1)}\\n<size:20><b><color:{badge[1]}>{badge[0]}</color></b></size>{m.group(2)}"
+        out.append(line)
+    return "\n".join(out)
+
+
 def no_auto_wrap(puml: str) -> str:
     """All views: no box wraps its text by width (lines break only at \\n in workspace.dsl), as in the D4 and I diagrams."""
     puml = re.sub(r"^\s*MaximumWidth: \d+;\n", "", puml, flags=re.M)
@@ -308,6 +329,7 @@ def compact(puml: str) -> str:
     puml = add_username_group(puml)
     puml = title_boundaries(puml)
     puml = escape_names(puml)
+    puml = deploy_badges(puml)
     if "Container View:" in puml or "Deployment View:" in puml:
         puml = path_containers(puml)
     colours = {}

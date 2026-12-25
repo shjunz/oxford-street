@@ -206,7 +206,7 @@
 | Amazon S3 bucket `oxs-s3-bucket-1213` | 全部数据（versioning、SSE-S3） | D3.1、C2-deployment-ibkr、I4 |
 | ECS Fargate | 运行 data_update、trading_round 的两个请求（backtest 在 Quant Developer 本机运行；daily_sim 的 task definition：未定义）；image oxs 用 ARM64（Graviton），ib-gateway 用 x86_64（IBKR 只有 x64 安装包） | C2-deployment-ibkr、I2 |
 | CloudWatch Logs | ECS task 和 ib-gateway 的标准输出、错误输出，只用来排查问题（运行记录和审计在 S3）；每个 log group 保留 30 天 | I2、基础设施 README 5.6 |
-| ECS task（data_update） | 运行 data_update；先用 1 vCPU / 4 GB，部署后按实际用量调整；task definition：未定义 | D4.1、C2-deployment-ibkr、I2 |
+| ECS task（data_update） | 运行 data_update；task definition `oxs-data-update` 在 `infra/compute_stack.py`，1 vCPU / 4 GB，部署后按实际用量调整 | D4.1、C2-deployment-ibkr、I2 |
 | EventBridge | 定时触发 data_update、trading_round（backtest 没有规则；daily_sim 怎么触发：未定义） | D4.1、C2-deployment-ibkr、I2 |
 | AWS Secrets Manager | 一个 secret：IBKR 用户名和密码（给 IB Gateway）；IBKR 没有 API key | C2-deployment-ibkr、I3 |
 | SSM Parameter Store | standard parameter（免费）：IBKR 账户 ID、Gateway 地址和端口、client ID，作为环境变量注入 ECS task | C2-deployment-ibkr、I3 |
@@ -292,7 +292,6 @@ C4 图上的"调仓请求记录 JSON""IBKR 订单账本""IBKR 成交账本""IBKR
 | 每个域的负责人 | D1、R1 | 每个域对哪个人负责 |
 | 报告的读者 | R6 | 谁读回测报告和表现评估报告 |
 | 供应商目录的维护人 | D1 | 谁维护数据字典、字段映射、provider.yaml |
-| data_update 的部署 | R5 | ECS task definition |
 | 第一个特征集的内容 | R2 FeatureValue、D4.2 | 先放哪些共享特征。定义写在策略 config.yaml 的 `features`（特征集、版本、每个特征的函数、价格字段、窗口） |
 | 多个供应商时 ⑪.5 放在哪 | D4.1、R5 | 特征用到多个供应商的 gold 时，⑪.5 在哪个任务里跑、等哪些 data_update |
 | daily_sim 的部署 | D4.1、R5 | data_update 成功后用什么方式触发、ECS task definition；代码是 `python -m oxs.simulation daily-sim {name}` |

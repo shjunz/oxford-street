@@ -14,7 +14,8 @@
  *   Note: a C4 "container" (box inside a deployment node) is a Python package, not a Docker container;
  *   the Docker containers are the "ECS ..." deployment nodes, one container each.
  *   C3-<container>        one per container: one box = one code file (what it does, in what order), grouped by
- *                         responsibility; grey dashed box = decided, not written yet
+ *                         responsibility, each group named after the steps it runs, in business order; fill = code
+ *                         status, badge = deployment status (tags at the end of the model, legend in render/arrows.py)
  *   C3-live-rebalance     one `oxs.live rebalance` run, as a sequence diagram
  *   C4-<container>        not in this workspace: render/code-diagrams.py draws one per C3 from the .py files
  *                         (the same files, with their public functions and classes and the imports between them)
@@ -25,7 +26,9 @@
  *   Tag "Library" = shared code, never run on its own (dashed border).
  *   Tag "Aside" = unnumbered link between containers, left out of C1 / C2 and the busier C3 views.
  *   Every box and arrow is the decided design; what the code does not do yet is listed in docs/src_next_update/.
- *   Only C3 marks what has no code file yet (tag "Planned").
+ *   Only C3 marks the code status: no tag = implemented, "Partial" = in use, part of the design not done yet (yellow),
+ *   "Planned" = decided, no code file yet (grey dashed), "TBD" = how to do it is not confirmed (orange dotted); and the
+ *   deployment status: "Deployed" [prod·paper], "NotDeployed" [未部署], "LocalOnly" [只在本机].
  *   Steps: C1, C2 and C3 share one numbering (①-㉗) and one text per step, numbered in execution order
  *   (①-⑥ by hand before going live; rebalance ⑦-⑬, ⑯-㉔ before the close on rebalance days, performance ㉕-㉗
  *   after the close every trading day; backtest ⑭-⑮ is a command of its own, run by hand by the Quant Developer
@@ -199,27 +202,27 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
         # Written after the C1 / C2 relationships: Structurizr numbers everything in file order and C1 / C2 are laid
         # out in that order, so adding or removing a file here leaves them unchanged.
         !element strategy {
-            group "策略配置" {
+            group "⑦ 策略配置" {
                 config = component "config.yaml" "资产集、调仓频率、回看长度、样本划分、参数、风控上限；\n可选：回撤降仓、成本假设、收益归因、共享特征\n（不填就不启用）" "YAML"
             }
-            group "数据获取" {
+            group "⑫.1-⑫.2 数据获取" {
                 dataPy = component "data.py" "调用数据ETL 补齐缺失数据，\n再从公有 gold 读本策略品种池的价格表\n（按 data_as_of 过滤，不落盘）" "Python"
             }
-            group "权重计算" {
+            group "⑬ 权重计算" {
                 weightsPy = component "weights.py" "用价格表和策略参数算每个交易日的目标权重；\n限价单还给出限价" "Python"
             }
         }
         !element etl {
-            group "原始数据下载" {
+            group "⑨-⑪.1 原始数据下载" {
                 download = component "provider/ibkr/extract.py" "⑩ 从 IBKR 下载合约信息和日线；\n⑪.1 原样存成 bronze，附下载记录；\n也负责读回已下载的文件" "Python, ib_async"
             }
-            group "数据清洗" {
+            group "⑪.2-⑪.4 数据清洗" {
                 pipeline = component "provider/ibkr/pipeline.py" "串起 ⑨-⑪.5：\n看下载记录找出缺的数据、下载、清洗、写 gold，\ndata_update 里再算共享特征；\noxs-data-update 的入口" "Python"
                 instruments = component "provider/ibkr/instruments.py" "⑪.2 用合约信息建证券主表和代码有效期；\n连续合约的 instrument_id、品种池的交易所日历" "Python"
                 unify = component "unify.py" "⑪.3 字段改成标准名，日期换成收盘时间戳（UTC）" "Python, CSV"
                 gold = component "gold.py" "⑪.4 先加写锁；按主键合并，\n值变了加新版本（known_from），写 Parquet 和同名 .json；\n也负责按 data_as_of 读" "Python"
             }
-            group "共享特征" {
+            group "⑪.5 共享特征" {
                 features = component "feature.py" "⑪.5 只在 data_update 里，写完公有 gold 之后：\n按各策略 config.yaml 的定义算共享特征，\n相同的定义只算一次，写进 feature/；\n也负责给 data.py 读" "Python"
             }
             group "文件布局" {
@@ -227,19 +230,19 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
             }
         }
         !element simulation {
-            group "Backtest 运行流程" {
+            group "⑭-⑮ Backtest 运行流程" {
                 simCli = component "__main__.py" "命令行入口：python -m oxs.simulation backtest / daily-sim {name}" "Python"
                 backtestRun = component "backtest_run.py" "一次回测的步骤：\n读到最近一个已收盘交易日的公有 gold（不下载、不连 IBKR），\n算每日权重，交给仿真引擎，写报告和每日回测收益" "Python"
                 simLoader = component "loader.py" "读取并校验策略配置，导入取数和算权重的代码" "Python"
                 simReturns = component "backtest_returns.py" "把每日回测收益写成 backtest-returns.csv" "Python"
             }
-            group "Daily Sim 运行流程" {
+            group "⑭-⑮ Daily Sim 运行流程" {
                 dailySimRun = component "daily_sim.py" "每个交易日自动运行，从策略上线日起：\n和 Backtest 同样的步骤、同一个引擎；\n只保存当天的仿真盈亏、仿真持仓，已有就不改" "Python"
             }
-            group "仿真引擎" {
+            group "⑭ 仿真引擎" {
                 engine = component "simulation_engine.py" "Backtest 和 Daily Sim 共用：t 日信号，t+1 按策略的订单类型成交\n（市价 = 开盘价，moc = 收盘价，限价 = 碰到限价才成交）；\n算每日收益，按 config.yaml 的 costs 扣手续费和滑点；\n和实盘用同一个调仓日历" "Python"
             }
-            group "仿真报告" {
+            group "⑮ 仿真报告" {
                 backtestReport = component "simulation_report.py" "把回测收益画成 PDF：\n回测曲线、回撤、IS / Embargo / OOS 指标；\n上线前由人看" "Python, matplotlib"
                 sampleSplit = component "sample_split.py" "把回测区间分成 IS / Embargo / OOS" "Python"
                 simMetrics = component "performance_metrics.py" "年化收益、波动、Sharpe、最大回撤" "Python"
@@ -247,7 +250,7 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
             }
         }
         !element live {
-            group "命令行入口" {
+            group "⑥ 命令行入口" {
                 cli = component "__main__.py" "解析命令和参数，交给对应的运行流程" "Python"
             }
             group "运行流程" {
@@ -255,44 +258,44 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
                 liveReturns = component "backtest_returns.py" "读回测保存的每日收益（backtest-returns.csv），\n给 performance 对比；每日仿真做好后删掉" "Python"
                 simResults = component "simulation_results.py" "读每日仿真保存的仿真盈亏、仿真持仓\n（sim-pnl.csv、sim-positions.csv），给收益归因" "Python"
             }
-            group "策略加载" {
+            group "⑥-⑦ 策略加载" {
                 loader = component "loader.py" "读取并校验策略配置，导入取数和算权重的代码" "Python"
                 deploymentsPy = component "deployments.py" "⑥ deployment 登记 strategy/deployments.yaml：\n创建、激活、暂停、恢复、停止、关闭；\n一个账户同一时间一个 deployment；\n每次任务开始核对状态和账户 fence" "Python"
             }
-            group "券商接口" {
+            group "⑧、⑯.1-⑯.3、⑰、㉓、㉕.1-㉕.4 券商接口" {
                 brokerInit = component "brokers/__init__.py" "按 paper.broker 选券商并连接；支持的券商和订单类型" "Python"
                 brokerBase = component "brokers/base.py" "券商接口的定义和数据结构（账户、订单、成交）；\n订单号规则、交易日历和时钟" "Python"
                 brokerPy = component "brokers/ibkr.py" "唯一连接 IBKR 的地方（经 IB Gateway）：\n账户、持仓、价格、下单、撤单；\n同时读写 IBKR 订单账本、成交账本、净值账本、持仓快照" "Python, ib_async"
             }
         }
         !element preTradeRisk {
-            group "上一轮订单核对" {
+            group "⑯.1-⑯.3 上一轮订单核对" {
                 prevOrders = component "previous_round.py" "rebalance 算出每日权重之后、performance 开头都运行：\n查上一轮本策略订单，撤掉仍未成交的\n（只撤 client_order_id 前缀是本策略的单）；\n撤单后仍有挂单就不让调仓，未成交比例只写进记录" "Python"
             }
-            group "调仓权重检查" {
+            group "⑱ 调仓权重检查" {
                 dataFresh = component "data_freshness.py" "数据不为空，且包含信号日" "Python"
                 weightCheck = component "weight_limits.py" "权重不超过 gross / net / 单个品种 / 做空上限" "Python"
                 accountCheck = component "account_status.py" "账户正常，策略资金不超过账户净值" "Python"
             }
-            group "整数手订单检查" {
+            group "⑳ 整数手订单检查" {
                 orderCheck = component "order_limits.py" "订单数、单笔金额、换手率不超上限" "Python"
                 marginCheck = component "margin_limits.py" "下单后的初始保证金不超上限\n（IBKR what-if 估算，不会真的下单）" "Python"
             }
         }
         !element postTradeRisk {
-            group "成交核对" {
+            group "㉖.2、㉖.4 成交核对" {
                 fills = component "fills.py" "每笔订单的成交数量、成交价 vs 收盘价、滑点" "Python"
                 strategyPnl = component "strategy_pnl.py" "按持仓和成交算策略每日盈亏（不用账户净值）" "Python"
             }
-            group "表现评估报告" {
+            group "㉖.4 收益归因" {
+                attribution = component "attribution.py" "同一天的实盘收益减仿真收益，差额拆成：\n成交价差、手续费、未成交、整数手取整、换月、剩余项；\n拆哪几项、滚动天数和阈值由 config.yaml 的 attribution 定" "Python"
+            }
+            group "㉗ 表现评估报告" {
                 liveReport = component "live_report.py" "写 PDF：实盘收益、成交质量、收益归因" "Python, matplotlib"
                 postMetrics = component "performance_metrics.py" "年化收益、波动、Sharpe、最大回撤" "Python"
                 postTable = component "report_table.py" "在 PDF 里画表格" "Python, matplotlib"
             }
-            group "收益归因" {
-                attribution = component "attribution.py" "同一天的实盘收益减仿真收益，差额拆成：\n成交价差、手续费、未成交、整数手取整、换月、剩余项；\n拆哪几项、滚动天数和阈值由 config.yaml 的 attribution 定" "Python"
-            }
-            group "回撤降仓" {
+            group "回撤降仓（rebalance 调用）" {
                 drawdown = component "drawdown.py" "rebalance 调用：按实盘每日盈亏算回撤，\n达到阈值后全部目标权重按比例缩小；\n阈值、比例、恢复线由 config.yaml 的 drawdown 定，\n不填就不启用" "Python"
             }
         }
@@ -301,26 +304,26 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
                 rebalanceSessions = component "rebalance_sessions.py" "按 rebalance.days（D / W / M）判断哪天调仓，\n实盘和回测共用" "Python"
                 rebalanceTimes = component "rebalance_schedule.py" "一天里的调仓时间点：这次运行属于哪个时间点；\n生成 EventBridge 定时表达式" "Python"
             }
-            group "订单生成" {
+            group "⑲ 订单生成" {
                 futures = component "futures_contracts.py" "每个品种当前该交易哪个到期月合约；快到期就换月" "Python"
                 tradable = component "tradable_assets.py" "去掉不能交易或不能做空的品种" "Python"
                 orderPlan = component "order_plan.py" "目标权重 → 整数手订单（含换月的平仓和开仓），算换手；\n限价单按最小价格变动取整" "Python"
             }
-            group "订单提交" {
-                orderSubmit = component "order_submit.py" "能否提交（enabled、开盘、下单截止前）；\n按 client_order_id 去重后逐笔提交，临时错误重试" "Python"
-            }
             group "成本估算" {
                 costEstimate = component "cost_estimate.py" "下单前估算每笔订单的手续费和滑点，\n写进调仓请求记录，不拦单；\n假设由 config.yaml 的 costs 定，不填就不估算" "Python"
             }
+            group "㉒-㉓ 订单提交" {
+                orderSubmit = component "order_submit.py" "能否提交（enabled、开盘、下单截止前）；\n按 client_order_id 去重后逐笔提交，临时错误重试" "Python"
+            }
         }
         !element research {
-            group "因子算子" {
+            group "③ 因子算子" {
                 factorOps = component "factor/operators.py" "构造因子用的时间序列和截面算子：\n滞后、滚动最小 / 最大 / 均值、滚动相关、条件选择等，\n输入输出都是 日期 × 品种 的宽表" "Python, numba"
             }
-            group "样本收益" {
+            group "③ 样本收益" {
                 sampleReturns = component "sample/returns.py" "从收盘价算前向收益和按目标波动率调整后的收益，\n作为评价因子的标签" "Python"
             }
-            group "因子评价" {
+            group "③ 因子评价" {
                 factorEval = component "eval/cs/metrics.py" "Rank IC、分组收益、Fama-MacBeth、IC 衰减、换手、尾部风险" "Python"
             }
             group "因子组合" {
@@ -488,7 +491,7 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
             }
         }
         !element runtime {
-            group "任务开始和结束" {
+            group "㉘.5、㉙ 任务开始和结束" {
                 taskPy = component "task.py" "㉘.5 拿任务锁（deployment 拿账户锁），取回 records/；运行命令；\n㉙ 保存有变化的文件、写运行审计、删除锁，\n出错或被停止时也执行；\n只读命令不拿锁、不上传" "Python"
             }
             group "文件读写和写锁" {
@@ -623,6 +626,207 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
         devMasterUser -> broker "" "" "NoKey"
         qd -> devUser "" "" "NoKey"
         devUser -> broker "" "" "NoKey"
+
+        # ------------------------------------------------- C3 status (added 2026-12-25)
+        # Declared last, so every element and arrow above keeps its ID and C1 / C2 keep their layout.
+        # Code status (fill): no tag = implemented, "Partial" = in use but part of the design not done yet
+        # (docs/src_next_update/), "Planned" = decided, not written, "TBD" = how to do it is not confirmed yet.
+        # Deployment status (badge drawn by render/compact-labels.py): "Deployed" = AWS prod, paper account, on a
+        # schedule; "NotDeployed" = runs by hand only; "LocalOnly" = on a person's machine, never deployed.
+        !element config {
+            tags "Deployed" "Partial"
+        }
+        !element dataPy {
+            tags "Deployed" "Partial"
+        }
+        !element weightsPy {
+            tags "Deployed"
+        }
+        !element download {
+            tags "Deployed"
+        }
+        !element pipeline {
+            tags "Deployed" "Partial"
+        }
+        !element instruments {
+            tags "Deployed"
+        }
+        !element unify {
+            tags "Deployed"
+        }
+        !element gold {
+            tags "Deployed"
+        }
+        !element features {
+            tags "Deployed" "Partial"
+        }
+        !element layout {
+            tags "Deployed"
+        }
+        !element cli {
+            tags "Deployed"
+        }
+        !element runner {
+            tags "Deployed" "Partial"
+        }
+        !element liveReturns {
+            tags "Deployed"
+        }
+        !element simResults {
+            tags "Deployed"
+        }
+        !element loader {
+            tags "Deployed"
+        }
+        !element deploymentsPy {
+            tags "Deployed"
+        }
+        !element brokerInit {
+            tags "Deployed"
+        }
+        !element brokerBase {
+            tags "Deployed"
+        }
+        !element brokerPy {
+            tags "Deployed"
+        }
+        !element prevOrders {
+            tags "Deployed"
+        }
+        !element dataFresh {
+            tags "Deployed"
+        }
+        !element weightCheck {
+            tags "Deployed"
+        }
+        !element accountCheck {
+            tags "Deployed"
+        }
+        !element orderCheck {
+            tags "Deployed"
+        }
+        !element marginCheck {
+            tags "Deployed"
+        }
+        !element fills {
+            tags "Deployed"
+        }
+        !element strategyPnl {
+            tags "Deployed"
+        }
+        !element attribution {
+            tags "Deployed" "TBD"
+        }
+        !element liveReport {
+            tags "Deployed"
+        }
+        !element postMetrics {
+            tags "Deployed"
+        }
+        !element postTable {
+            tags "Deployed"
+        }
+        !element drawdown {
+            tags "Deployed"
+        }
+        !element rebalanceSessions {
+            tags "Deployed"
+        }
+        !element rebalanceTimes {
+            tags "Deployed"
+        }
+        !element futures {
+            tags "Deployed"
+        }
+        !element tradable {
+            tags "Deployed"
+        }
+        !element orderPlan {
+            tags "Deployed"
+        }
+        !element costEstimate {
+            tags "Deployed"
+        }
+        !element orderSubmit {
+            tags "Deployed"
+        }
+        !element taskPy {
+            tags "Deployed"
+        }
+        !element storagePy {
+            tags "Deployed"
+        }
+        !element simCli {
+            tags "LocalOnly"
+        }
+        !element backtestRun {
+            tags "LocalOnly"
+        }
+        !element simLoader {
+            tags "LocalOnly"
+        }
+        !element simReturns {
+            tags "LocalOnly"
+        }
+        !element engine {
+            tags "LocalOnly" "Partial"
+        }
+        !element backtestReport {
+            tags "LocalOnly"
+        }
+        !element sampleSplit {
+            tags "LocalOnly"
+        }
+        !element simMetrics {
+            tags "LocalOnly" "Partial"
+        }
+        !element simTable {
+            tags "LocalOnly"
+        }
+        !element factorOps {
+            tags "LocalOnly"
+        }
+        !element sampleReturns {
+            tags "LocalOnly"
+        }
+        !element factorEval {
+            tags "LocalOnly"
+        }
+        !element factorCombo {
+            tags "LocalOnly"
+        }
+        !element dailySimRun {
+            tags "NotDeployed"
+        }
+
+        # Decided in docs/src_next_update/2026_12_25_futures_onboarding_plan.md; arrows stay inside their container,
+        # so C2 gets no new implied arrow
+        !element etl {
+            group "⑪.2-⑪.4 数据清洗" {
+                tradingCalendar = component "交易日历、换月日历" "⑪.2 由合约信息的交易时段和到期日算出：\n每个品种的交易日、开收盘时间、换月日；\n给调仓日历和换月判断用" "Python" "Planned"
+            }
+        }
+        !element live {
+            group "⑧、⑯.1-⑯.3、⑰、㉓、㉕.1-㉕.4 券商接口" {
+                orderTypes = component "订单类型扩展" "Stop、Stop Limit、Trailing、MIT、LIT、TIF、改单；\nBracket、OCA、Combo 只到接口和测试；\n现有策略的订单类型不变" "Python" "Planned"
+            }
+        }
+        !element postTradeRisk {
+            group "㉖.2、㉖.4 成交核对" {
+                flexRecon = component "IBKR Flex 结单对账" "下载 IBKR Flex 结单（成交、手续费、持仓、净值），\n和订单账本、成交账本、净值账本逐项核对，\n差异写进对账记录" "Python" "Planned"
+            }
+        }
+        !element execution {
+            group "⑲ 订单生成" {
+                protectiveOrders = component "跨轮保护性订单管理" "Stop、Bracket、OCA 等挂单跨调仓轮保留；\n和 ⑯.2 撤掉上一轮挂单的规则怎么并存，\n等设计草案确认" "Python" "TBD"
+                comboRoll = component "Combo 换月" "用交易所的日历价差一单完成换月；\n现在是旧合约平仓、新合约开仓两笔，\n是否启用等设计草案确认" "Python" "TBD"
+            }
+        }
+        instruments -> tradingCalendar "合约信息（交易时段、到期日） >> 算交易日历、换月日历"
+        brokerBase -> orderTypes "订单接口定义、数据结构 >> 扩展订单类型"
+        fills -> flexRecon "本系统的成交、手续费 >> 和 IBKR 结单核对"
+        orderPlan -> protectiveOrders "整数手订单 >> 决定哪些挂单跨调仓轮保留"
+        futures -> comboRoll "要换月的合约 >> 组成日历价差"
     }
 
     views {
@@ -879,6 +1083,29 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
                 background #85bbf0
                 color #000000
                 width 400
+            }
+            # in use, part of the design not done yet
+            element "Partial" {
+                background #fff2b3
+                color #000000
+                stroke #b38f00
+            }
+            # how to do it is not confirmed yet (orange dotted, as "未定义" in the D diagrams)
+            element "TBD" {
+                background #fff3e0
+                color #000000
+                stroke #e65100
+                border dotted
+            }
+            # deployment status: no look of their own; compact-labels.py draws the badge from the tag
+            element "Deployed" {
+                opacity 100
+            }
+            element "NotDeployed" {
+                opacity 100
+            }
+            element "LocalOnly" {
+                opacity 100
             }
             # decided but not written yet
             element "Planned" {
