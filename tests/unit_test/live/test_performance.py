@@ -5,6 +5,7 @@ with and without the returns saved by the last backtest.
 
 # %%
 # Imports
+import json
 from datetime import date, datetime
 from types import SimpleNamespace
 
@@ -16,7 +17,7 @@ pytest.importorskip("matplotlib")
 from oxs.live import runner  # noqa: E402
 from oxs.live.brokers.base import OrderRecord  # noqa: E402
 from oxs.simulation.backtest_returns import write_backtest_returns  # noqa: E402
-from tests.fakes import CT, FakeBroker  # noqa: E402
+from tests.fakes import CT, FakeBroker, deployed  # noqa: E402
 
 # %%
 # Constants
@@ -56,15 +57,19 @@ def perform(tmp_path, monkeypatch):
     folder = tmp_path / "strategy" / "demo"
     (folder / "records").mkdir(parents=True)
 
-    def run(saved=None, mode="paper", orders=(ORDER,), start=FIRST, positions=None, now=NOW, closes=CLOSES):
+    def run(saved=None, mode="paper", orders=(ORDER,), start=FIRST, positions=None, now=NOW, closes=CLOSES,
+            status="active", settle=False, equity=None):
         # data and weights are missing on purpose: performance must not compute anything
-        strategy = SimpleNamespace(
+        strategy = deployed(SimpleNamespace(
             name="demo", folder=folder, calendar="CMES", timezone="America/Chicago",
             config={"rebalance": {"days": "D", "times": ["14:45"]}, "params": {}, "universe": ["CONTFUT:MES:CME"]},
-            paper={"roll_days": 5, "mode": mode, "enabled": False, "capital": 100000, "account": "demo"})
+            paper={"roll_days": 5, "mode": mode, "enabled": False, "capital": 100000, "account": "demo"}),
+            status=status)
         broker = FakeBroker(now, previous=orders,
                             positions={"1003": 2} if positions is None else positions)
         broker.daily_closes = lambda ids, start, end: closes
+        if equity is not None:
+            broker.equity_history = lambda since: equity
         run.broker = broker
         if saved is not None:
             index = pd.to_datetime(saved)
@@ -78,10 +83,10 @@ def perform(tmp_path, monkeypatch):
             return path
 
         monkeypatch.setattr(runner, "load_strategy", lambda name: strategy)
-        monkeypatch.setattr(runner, "make_broker", lambda s: broker)
+        monkeypatch.setattr(runner, "make_broker", lambda s, command="rebalance": broker)
         monkeypatch.setattr(runner, "_instruments", lambda: (INSTRUMENTS, []))
         monkeypatch.setattr("oxs.risk.post_trade.live_report.write_live_report", write_live_report)
-        code = runner.performance("demo", start=start)
+        code = runner.performance("demo", start=start, settle=settle)
         return code, seen.get("cmp"), seen.get("info")
 
     return run
@@ -125,7 +130,7 @@ def test_too_few_live_sessions(perform, capsys):
     """
 
     code, cmp, _ = perform(orders=())
-    assert code == 1 and cmp is None
+    assert code == 0 and cmp is None
     assert "nothing to report" in capsys.readouterr().out
 
 def test_returns_come_from_fills_and_positions(perform):
@@ -168,7 +173,7 @@ def test_positions_recorded_before_the_early_returns(perform, orders, start):
 
     code, _, _ = perform(orders=orders, start=start, positions={}, now=AFTER_CLOSE, closes=MONDAY)
     snapshot, = perform.broker.snapshots
-    assert code == 1
+    assert code == 0
     assert (snapshot["session"], snapshot["slot"]) == (date(2026, 12, 14), None)
     assert snapshot["positions"] == {} and snapshot["multipliers"] == {"1003": 5.0}
     assert snapshot["prices"] == {"1003": 7060.0}
@@ -238,6 +243,31 @@ def test_saves_the_strategy_pnl(perform, tmp_path):
     assert saved["return"].round(6).tolist() == [0.00099, 0.001, -0.003, 0.006]
     assert not (records / "performance-attribution.csv").exists()
 
+@pytest.mark.parametrize("start, expected", [
+    (date(2026, 12, 10), {"DailyPnl": 600.0, "CumulativeReturn": 0.003, "Drawdown": 0.0}),
+    (date(2026, 12, 9), {"DailyPnl": 600.0, "CumulativeReturn": 0.004, "Drawdown": 0.0}),
+])
+def test_gives_the_strategy_metrics(perform, monkeypatch, start, expected):
+    """
+    DailyPnl, CumulativeReturn and Drawdown of the live period, with
+    equity = 1 + the sum of the returns (AD-54).
+    """
+
+    seen = {}
+    monkeypatch.setattr(runner, "print_metric", lambda strategy, name, value, *ids: seen.update({(strategy, name): value}))
+    perform(start=start)
+    assert {name: round(value, 6) for (strategy, name), value in seen.items() if strategy == "demo"} == expected
+
+def test_drawdown_from_the_peak(perform, monkeypatch):
+    """
+    Live period ending in a loss: the drawdown is the fall from the peak.
+    """
+
+    seen = {}
+    monkeypatch.setattr(runner, "print_metric", lambda strategy, name, value, *ids: seen.update({name: value}))
+    perform(start=date(2026, 12, 9), now=datetime(2026, 12, 11, 12, 0, tzinfo=CT))
+    assert round(seen["Drawdown"], 6) == round(1 - (1 + 0.001 - 0.003) / 1.001, 6)
+
 def test_attribution_covers_the_simulated_sessions(perform, tmp_path, capsys):
     """
     Saved with every column of the data dictionary; the missing price before
@@ -294,7 +324,7 @@ def test_closes_are_kept_and_only_recent_sessions_asked(tmp_path):
               ORDER]
     broker = _ClosesBroker(pd.DataFrame({"1003": [7055.0, 7060.0]},
                                         index=pd.to_datetime(["2026-12-11", "2026-12-14"])))
-    strategy = SimpleNamespace(folder=tmp_path)
+    strategy = SimpleNamespace(folder=tmp_path, records=tmp_path / "records")
     closes = runner._live_closes(strategy, broker, orders, date(2026, 12, 1), date(2026, 12, 14))
     assert broker.asked == [(["1003"], date(2026, 12, 6), date(2026, 12, 14))]
     assert closes.loc["2026-12-11", "1003"] == 7055.0 and closes.loc["2026-12-14", "1003"] == 7060.0
@@ -309,8 +339,62 @@ def test_closes_without_kept_file_start_at_the_first_order(tmp_path):
 
     (tmp_path / "records").mkdir()
     broker = _ClosesBroker(CLOSES)
-    strategy = SimpleNamespace(folder=tmp_path)
+    strategy = SimpleNamespace(folder=tmp_path, records=tmp_path / "records")
     closes = runner._live_closes(strategy, broker, [ORDER], date(2026, 12, 1), date(2026, 12, 11))
     assert broker.asked == [(["1003"], FIRST, date(2026, 12, 11))]
     assert closes["1003"].tolist() == CLOSES["1003"].tolist()
     assert (tmp_path / "records" / runner.CLOSES).exists()
+
+# %%
+# Deployments
+
+def test_reconciliation_keeps_oxs_and_ibkr_apart(perform, tmp_path):
+    """
+    The OXS P&L and the IBKR equity are set side by side; a session without IBKR equity is N/A, and the
+    OXS P&L is the same with or without IBKR data (IBKR never overwrites it).
+    """
+
+    records = tmp_path / "strategy" / "demo" / "records"
+    perform()
+    alone = pd.read_csv(records / "strategy-pnl.csv")
+    equity = pd.Series([1_000_000.0, 1_000_500.0], index=pd.to_datetime(["2026-12-08", "2026-12-09"]))
+    perform(equity=equity)
+    table = pd.read_csv(records / runner.RECONCILIATION, keep_default_na=False)
+    assert list(table) == ["session", "oxs_pnl", "ibkr_equity", "ibkr_change", "difference"]
+    assert table["oxs_pnl"].tolist() == alone["pnl"].tolist() == pd.read_csv(records / "strategy-pnl.csv")["pnl"].tolist()
+    assert table["ibkr_equity"].tolist()[2:] == ["N/A", "N/A"] and table["ibkr_change"].tolist()[0] == "N/A"
+    assert float(table["ibkr_change"][1]) == 500.0
+
+def test_settlement_needs_a_flat_account(perform, tmp_path, capsys):
+    """
+    performance --settle of a stopped deployment that still holds a position is refused: settlement.json
+    says why and the account stays with the deployment.
+    """
+
+    from oxs.live.deployments import read_fence
+
+    code, _, _ = perform(status="stopped", settle=True, now=AFTER_CLOSE, closes=MONDAY)
+    settlement = json.loads((tmp_path / "strategy" / "demo" / "records" / "settlement.json").read_text())
+    assert code == 1 and not settlement["ok"] and any("flatten first" in f for f in settlement["failures"])
+    assert read_fence("DEMO")["status"] == "active" and "NOT SETTLED" in capsys.readouterr().out
+
+def test_flat_stopped_deployment_is_settled(perform, tmp_path):
+    """
+    Flat, closed session, nothing open and every commission in: settled, and the account fence is released
+    so the next deployment can take the account.
+    """
+
+    from oxs.live.deployments import read_fence
+
+    code, _, _ = perform(status="stopped", settle=True, now=AFTER_CLOSE, closes=MONDAY, positions={})
+    settlement = json.loads((tmp_path / "strategy" / "demo" / "records" / "settlement.json").read_text())
+    assert code == 0 and settlement["ok"] and settlement["failures"] == []
+    assert read_fence("DEMO")["status"] == "closed"
+
+def test_active_deployment_is_not_settled(perform):
+    """
+    An active deployment is never settled: it must be stopped first.
+    """
+
+    code, _, _ = perform(settle=True, now=AFTER_CLOSE, closes=MONDAY, positions={})
+    assert code == 1

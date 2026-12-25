@@ -29,6 +29,7 @@ package "STR 策略与调仓\n真相来源：策略配置（QuantConnect ⑤ 移
   rectangle "<b>STR-4 TargetWeight</b> 目标权重\n一次调仓里每个证券的权重\n本系统产生" as TargetWeight
   rectangle "<b>STR-5 SimPnl</b> 仿真盈亏\n当天代码和数据算出的仿真收益\n本系统产生，写下后不改" as SimPnl
   rectangle "<b>STR-6 SimPosition</b> 仿真持仓\n仿真在收盘时的持仓和价格\n本系统产生，写下后不改" as SimPosition
+  rectangle "<b>STR-7 Deployment</b> 部署\n一个策略在一个账户上的一段运行\n以 deployment 登记为准" as Deployment
 }
 
 package "EXE 执行与账户\n真相来源见框内　负责人：未定义" as EXE $C_EXE {
@@ -39,6 +40,10 @@ package "EXE 执行与账户\n真相来源见框内　负责人：未定义" as 
   rectangle "<b>EXE-5 StrategyPnl</b> 策略每日盈亏\n按持仓和成交算的实盘收益\n本系统算出" as StrategyPnl
   rectangle "<b>EXE-6 PerformanceAttribution</b> 收益归因\n实盘和仿真差多少、差在哪\n本系统算出" as PerformanceAttribution
   rectangle "<b>EXE-7 ClosePrice</b> 合约收盘价\n策略交易过的合约每个交易日的收盘价\n以 IBKR 为准" as ClosePrice
+  rectangle "<b>EXE-8 Reconciliation</b> IBKR 对账\nOXS 盈亏和 IBKR 净值变化并排，互不覆盖\n本系统算出" as Reconciliation
+  rectangle "<b>EXE-9 Settlement</b> 切换结算\n平仓、没有挂单、手续费都到了才能关闭\n本系统算出" as Settlement
+  rectangle "<b>EXE-10 MarginSnapshot</b> 账户保证金\n下单前、收盘后的保证金和流动性\n以 IBKR 为准" as MarginSnapshot
+  rectangle "<b>EXE-11 OrderEvent</b> 订单状态变化\n连着 IBKR 时收到的每次状态变化\n以 IBKR 为准" as OrderEvent
 }
 
 package "CAT 数据目录与运行元数据（关于数据的数据）\n真相来源：供应商目录以人工维护的版本为准（维护人未定义）；其余由写数据的步骤产生　负责人：未定义" as CAT $C_CAT {
@@ -53,15 +58,19 @@ package "CAT 数据目录与运行元数据（关于数据的数据）\n真相�
   rectangle "<b>CAT-7 CleanRecord</b> 清洗记录\n一个 gold 文件的日期范围和来源" as CleanRecord
   rectangle "<b>CAT-8 FeatureRecord</b> 特征记录\n一个 feature 文件的特征定义和来源" as FeatureRecord
   rectangle "<b>CAT-10 ObjectEntry</b> 写入对象\n一次任务写的一个对象和版本" as ObjectEntry
+  rectangle "<b>CAT-12 AccountFence</b> 账户 fence\n现在占着账户的 deployment" as AccountFence
 }
 
-package "REF 参考数据\n真相来源：Oxford Street Data Provider　写入：⑪.2　负责人：未定义" as REF $C_REF {
+package "REF 参考数据\n真相来源：Oxford Street Data Provider（RollSchedule 由本系统算出）　写入：⑪.2　负责人：未定义" as REF $C_REF {
   rectangle "<b>REF-1 Instrument</b> 证券\n一个可交易的合约，ID 不随代码变" as Instrument
   rectangle "<b>REF-2 InstrumentIdentifier</b> 代码有效期\n某个代码在某段时间指向哪个证券" as InstrumentIdentifier
+  rectangle "<b>REF-3 TradingSession</b> 交易日历\n品种每个交易日的交易时段" as TradingSession
+  rectangle "<b>REF-4 RollSchedule</b> 换月日历\n到期月合约最晚哪天换月、换到哪个合约\n本系统算出" as RollSchedule
 }
 
-package "MKT 市场数据\n真相来源：DailyBar 是 Oxford Street Data Provider，FeatureValue 是本系统　写入：⑪.4、⑪.5　负责人：未定义" as MKT $C_MKT {
+package "MKT 市场数据\n真相来源：DailyBar、IntradayBar 是 Oxford Street Data Provider，FeatureValue 是本系统　写入：⑪.4、⑪.5　负责人：未定义" as MKT $C_MKT {
   rectangle "<b>MKT-1 DailyBar</b> 日线\n证券每个交易日的价格和成交量" as DailyBar
+  rectangle "<b>MKT-3 IntradayBar</b> 日内 K 线\n连续期货每根日内 K 线的价格和成交量" as IntradayBar
   rectangle "<b>MKT-2 FeatureValue</b> 共享特征\n多个策略共用的特征值，由日线算出\n本系统算出" as FeatureValue
 }
 
@@ -106,6 +115,19 @@ DataFile " <b>35</b> " --> FeatureRecord
 FeatureRecord " <b>36</b> " .[norank].> DataFile
 ClosePrice " <b>37</b> " --> StrategyPnl
 ClosePrice " <b>38</b> " -[norank]-> Instrument
+Instrument " <b>39</b> " --> IntradayBar
+Strategy " <b>40</b> " --> Deployment
+Deployment " <b>41</b> " --> Run
+Deployment " <b>42</b> " --> Settlement
+StrategyPnl " <b>43</b> " --> Reconciliation
+EquitySnapshot " <b>44</b> " --> Reconciliation
+AccountFence " <b>45</b> " .[norank].> Deployment
+Deployment " <b>46</b> " --> Order
+Instrument " <b>47</b> " --> TradingSession
+Instrument " <b>48</b> " --> RollSchedule
+TradingSession " <b>49</b> " --> RollSchedule
+Order " <b>50</b> " --> OrderEvent
+Strategy " <b>51</b> " --> MarginSnapshot
 
 
 legend top left
@@ -122,26 +144,30 @@ legend top left
   | 4 | Run → Order | 发出 | 16 | TargetWeight → Instrument | 指向 | 28 | CleanRecord → DataFile | 用到的 bronze |
   | 5 | Order → Fill | 成交为 | 17 | Order → Instrument | 买卖 | 29 | AuditLog → ObjectEntry | 本次写入 |
   | 6 | Strategy → EquitySnapshot | 每个交易日一个 | 18 | Instrument → InstrumentIdentifier | 有多个代码（随时间变化） | 30 | ObjectEntry → DataFile | 哪个文件 |
-  | 7 | Strategy → SimPnl | 每个交易日一个 | 19 | Instrument → DailyBar | 被描述 | 31 | FieldMap → MKT | 定义 DailyBar 和 REF 的标准字段 |
+  | 7 | Strategy → SimPnl | 每个交易日一个 | 19 | Instrument → DailyBar | 被描述 | 31 | FieldMap → MKT | 定义 DailyBar、IntradayBar 和 REF 的标准字段 |
   | 8 | Strategy → SimPosition | 每个交易日收盘 | 20 | Strategy → Report | 回测报告（独立命令，手动） | 32 | Instrument → FeatureValue | 被描述 |
   | 9 | Strategy → PositionSnapshot | 下单前、收盘后 | 21 | Fill → Report | 表现评估报告 | 33 | DailyBar → FeatureValue | 算出 |
   | 10 | Fill → StrategyPnl | 算出 | 22 | Provider → ProviderDataset | 提供 | 34 | Strategy → FeatureValue | 定义算哪些特征 |
   | 11 | StrategyPnl → PerformanceAttribution | 实盘收益 | 23 | ProviderDataset → ProviderField | 字段 | 35 | DataFile → FeatureRecord | feature 文件的记录 |
   | 12 | SimPnl → PerformanceAttribution | 仿真收益 | 24 | ProviderField → FieldMap | 映射到标准字段 | 36 | FeatureRecord → DataFile | 用到的 gold |
-  | 37 | ClosePrice → StrategyPnl | 算出 | 38 | ClosePrice → Instrument | 指向 |  |  |  |
+  | 37 | ClosePrice → StrategyPnl | 算出 | 38 | ClosePrice → Instrument | 指向 | 39 | Instrument → IntradayBar | 被描述 |
+  | 40 | Strategy → Deployment | 每次上线一个 | 41 | Deployment → Run | 每次调仓一次 | 42 | Deployment → Settlement | 切换前结算 |
+  | 43 | StrategyPnl → Reconciliation | OXS 盈亏 | 44 | EquitySnapshot → Reconciliation | IBKR 净值 | 45 | AccountFence → Deployment | 占着账户的那个 |
+  | 46 | Deployment → Order | 订单号前缀 | 47 | Instrument → TradingSession | 品种的交易时段 | 48 | Instrument → RollSchedule | 到期月合约的换月日 |
+  | 49 | TradingSession → RollSchedule | 算出换月日 | 50 | Order → OrderEvent | 状态变化 | 51 | Strategy → MarginSnapshot | 下单前、收盘后 |
 
   <b>步骤编号</b>　域标题里的圈数字是 C4 的步骤编号（和 workspace.dsl、registry.md R4 同一套），不是上面的连线编号
   |= 步骤 |= 内容 |
   | ⑤ | 表现好的策略移植到 strategy/ |
   | ⑥ | 策略实盘交易上线 / 下线 |
-  | ⑪.2 | 期货合约信息写成证券、代码有效期 |
+  | ⑪.2 | 期货合约信息写成证券、代码有效期、交易日历，再算出换月日历 |
   | ⑪.4 | silver 合并进公有 gold |
   | ⑪.5 | 由 gold 算共享特征 |
 
   <b>真相来源</b>　两个来源冲突时以它为准；来源名字和 C1 的外部系统一致
   <b>负责人</b>　每个域对哪个人负责：未定义（C1 只有角色，没有分配到域）
   <b>读完应知道</b>：业务对象分五个域；证券（Instrument）是 REF、MKT、STR、EXE 共同指向的中心；
-  日线以供应商为准，共享特征由本系统算出，策略以配置为准，订单状态、成交、净值、持仓、收盘价以 IBKR 为准，
+  日线和日内 K 线以供应商为准，共享特征由本系统算出，策略以配置为准，订单状态、成交、净值、持仓、收盘价以 IBKR 为准，
   订单意图和去重以本系统为准；实盘收益（StrategyPnl）和仿真收益（SimPnl）每天各记一份、格式相同，差额的归因记在 PerformanceAttribution
 endlegend
 

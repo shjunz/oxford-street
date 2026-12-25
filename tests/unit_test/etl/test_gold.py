@@ -13,8 +13,8 @@ import pandas as pd
 import pytest
 
 from oxs.etl import gold
-from oxs.etl.gold import (as_of_rows, gold_lock, merge_overwrite, merge_versions, read_daily_bars, read_instruments,
-                          read_table, update_table)
+from oxs.etl.gold import (as_of_rows, gold_lock, merge_overwrite, merge_versions, read_daily_bars,
+                          read_instruments, read_intraday_bars, read_table, update_table)
 
 # %%
 # Constants
@@ -243,6 +243,63 @@ def test_update_table_partitions_daily_bars_by_year(data_dir):
     record = json.loads((data_dir / "gold/daily_bar/year=2026/daily_bar.json").read_text())
     assert record == {"start": "2026-01-02", "end": "2026-01-05",
                       "sources": ["providers/ibkr/bronze/TRADES/20260105_conId=1.csv"]}
+
+# IntradayBar rows of one download
+def _intraday(rows, known_from, minutes=30):
+    """
+    IntradayBar rows with only the columns the tests need.
+
+    Parameters
+    ----------
+    rows : list of tuple
+        (instrument_id, bar end "YYYY-MM-DD HH:MM" UTC, close) per row.
+    known_from : pd.Timestamp
+        Download time of every row.
+    minutes : int
+        Bar length of every row.
+    """
+
+    return pd.DataFrame({"instrument_id": [r[0] for r in rows], "bar_minutes": minutes,
+                         "timestamp": pd.to_datetime([r[1] for r in rows], utc=True),
+                         "close": [r[2] for r in rows], "known_from": known_from})
+
+def test_update_table_partitions_intraday_bars_by_utc_day(data_dir):
+    """
+    intraday_bar rows go to one file per UTC date of the bar end, so a later
+    update of one day rewrites only that day's file.
+    """
+
+    source = data_dir / "providers" / "ibkr" / "bronze" / "CONTFUT_INTRADAY" / "a.csv"
+    fresh = _intraday([("C", "2026-12-23 21:00", 1.0), ("C", "2026-12-24 00:00", 2.0),
+                       ("C", "2026-12-24 15:00", 3.0)], T0)
+    assert update_table("intraday_bar", fresh, [source]) == 3
+    files = sorted(p.relative_to(data_dir).as_posix() for p in (data_dir / "gold").rglob("*.parquet"))
+    assert files == ["gold/intraday_bar/date=2026-12-23/intraday_bar.parquet",
+                     "gold/intraday_bar/date=2026-12-24/intraday_bar.parquet"]
+    first_day = data_dir / "gold/intraday_bar/date=2026-12-23/intraday_bar.parquet"
+    before = first_day.stat().st_mtime_ns
+    later = _intraday([("C", "2026-12-24 15:30", 4.0)], T1)
+    assert update_table("intraday_bar", later, [source]) == 1
+    assert first_day.stat().st_mtime_ns == before
+    assert len(read_table("intraday_bar", [date(2026, 12, 24)])[0]) == 3
+
+def test_read_intraday_bars_filters_bar_length_time_and_version(data_dir):
+    """
+    Only the asked bar length and bar ends from start to end come back, as
+    known at as_of; the day partitions outside the range are not read.
+    """
+
+    source = data_dir / "providers" / "a.csv"
+    update_table("intraday_bar", _intraday([("C", "2026-12-22 15:00", 1.0), ("C", "2026-12-24 15:00", 2.0),
+                                            ("C", "2026-12-24 15:30", 3.0), ("D", "2026-12-24 15:00", 9.0)], T0),
+                 [source])
+    update_table("intraday_bar", _intraday([("C", "2026-12-24 15:00", 5.0)], T0, minutes=60), [source])
+    update_table("intraday_bar", _intraday([("C", "2026-12-24 15:30", 3.5)], T1), [source])
+    start, end = pd.Timestamp("2026-12-24 14:00", tz="UTC"), pd.Timestamp("2026-12-24 15:30", tz="UTC")
+    bars, inputs = read_intraday_bars(["C"], 30, start, end, as_of=T0)
+    assert bars["close"].tolist() == [2.0, 3.0] and set(bars["bar_minutes"]) == {30}
+    assert [i["key"] for i in inputs] == ["gold/intraday_bar/date=2026-12-24/intraday_bar.parquet"]
+    assert read_intraday_bars(["C"], 30, start, end)[0]["close"].tolist() == [2.0, 3.5]
 
 def test_update_table_unchanged_rows_leave_files_alone(data_dir):
     """

@@ -1,0 +1,45 @@
+# Dockerfile - Image oxs: the code of the ECS tasks oxs-live and oxs-data-update.
+#
+# Build it with `make image` (linux/arm64, for Graviton Fargate, AD-2): the tag and OXS_GIT_SHA are
+# the current commit (AD-31). The task definition gives the command, e.g.
+#     python -m oxs.live rebalance strategy_example --submit
+#     python -m oxs.etl.provider.ibkr.pipeline --account STRATEGY_EXAMPLE
+#
+# The code runs from /app/src with the repo layout (strategy/ and data/ next to src/), as on the
+# Quant Developer's machine: oxs.etl.paths finds data/ and strategy/ from the source files.
+
+# Python and uv, pinned
+FROM ghcr.io/astral-sh/uv:0.11.17-python3.12-trixie-slim
+
+# uv: use the image's Python (pyproject.toml asks for a uv-managed one on our machines)
+ENV UV_PYTHON_PREFERENCE=only-system \
+    UV_PYTHON_DOWNLOADS=never \
+    UV_COMPILE_BYTECODE=1 \
+    UV_LINK_MODE=copy
+
+WORKDIR /app
+
+# Dependencies first, from uv.lock only, so a code change does not reinstall them. Only what the tasks
+# import: no research extra (scipy, statsmodels, numba). uv's download cache is a build cache mount,
+# so it is not left in the image
+COPY pyproject.toml uv.lock ./
+RUN --mount=type=cache,target=/root/.cache/uv \
+    uv sync --locked --no-dev --extra live --extra aws --no-install-project
+
+# Code and strategy configs; records/ in the image are replaced by the S3 version at task start (㉘.5)
+COPY src ./src
+COPY strategy ./strategy
+
+# Non-root user; data/ and strategy/ are written during a run and emptied when the task ends.
+# COPY keeps the file modes of the build machine, so src/ is made readable for every user
+RUN useradd --create-home --uid 1000 oxs && mkdir -p data && chown -R oxs:oxs data strategy && chmod -R a+rX src
+USER oxs
+
+# Commit of this image, written into every audit log (oxs.runtime.storage)
+ARG OXS_GIT_SHA
+RUN test -n "$OXS_GIT_SHA" || (echo "build with --build-arg OXS_GIT_SHA=<commit>" && exit 1)
+ENV OXS_GIT_SHA=$OXS_GIT_SHA \
+    PATH=/app/.venv/bin:$PATH \
+    PYTHONPATH=/app/src \
+    PYTHONUNBUFFERED=1 \
+    MPLBACKEND=Agg

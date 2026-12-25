@@ -27,3 +27,10 @@ ibkr,CONTFUT,high,high
 ibkr,CONTFUT,low,low
 ibkr,CONTFUT,close,close
 ibkr,CONTFUT,volume,volume
+ibkr,CONTFUT_INTRADAY,bar,bar_minutes
+ibkr,CONTFUT_INTRADAY,date,bar_start
+ibkr,CONTFUT_INTRADAY,open,open
+ibkr,CONTFUT_INTRADAY,high,high
+ibkr,CONTFUT_INTRADAY,low,low
+ibkr,CONTFUT_INTRADAY,close,close
+ibkr,CONTFUT_INTRADAY,volume,volume

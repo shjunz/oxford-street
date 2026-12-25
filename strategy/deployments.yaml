@@ -1,0 +1,19 @@
+# Deployment registry: the single source of truth of which strategy trades which account, and when.
+# Change it with python -m oxs.live deployment {create,activate,pause,resume,stop,close}, which checks each
+# transition; then deploy oxs-compute so the schedules follow (docs/I_Infra_architecture/README.md AD-59).
+# mode: paper or live, the kind of IBKR account; every deployment on one account has the same mode, and it
+# must match the trading_mode of the environment in infra/cdk.json (AD-59).
+# start / end: ISO times; start null = since the account's first record, end null = still running.
+# folder: where the deployment's records/ and _meta/ live, relative to the strategy folder ("." = the
+# strategy folder itself, kept by the deployment made before this file existed).
+deployments:
+- id: strategy_example
+  strategy: strategy_example
+  account: STRATEGY_EXAMPLE
+  mode: paper
+  status: active
+  start: null
+  end: null
+  capital: null
+  config_version: UNKNOWN
+  folder: .

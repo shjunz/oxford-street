@@ -29,3 +29,12 @@ ibkr,CONTFUT,high,High,,currency,N,N
 ibkr,CONTFUT,low,Low,,currency,N,N
 ibkr,CONTFUT,close,Close,,currency,N,N
 ibkr,CONTFUT,volume,Volume,,number,N,N
+ibkr,CONTFUT_INTRADAY,symbol,Symbol,,text,Y,Y
+ibkr,CONTFUT_INTRADAY,exchange,Exchange,,text,Y,Y
+ibkr,CONTFUT_INTRADAY,bar,Bar minutes,K 线长度（分钟）,number,Y,Y
+ibkr,CONTFUT_INTRADAY,date,Bar start,K 线开始时间，UTC（formatDate=2）,datetime (UTC),Y,Y
+ibkr,CONTFUT_INTRADAY,open,Open,,currency,N,N
+ibkr,CONTFUT_INTRADAY,high,High,,currency,N,N
+ibkr,CONTFUT_INTRADAY,low,Low,,currency,N,N
+ibkr,CONTFUT_INTRADAY,close,Close,,currency,N,N
+ibkr,CONTFUT_INTRADAY,volume,Volume,,number,N,N

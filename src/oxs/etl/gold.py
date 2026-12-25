@@ -2,11 +2,15 @@
 gold.py - Public gold: write lock, versioned merge and point-in-time reads.
 
 Step ⑪.4 writes the public gold under gold_lock(); strategies read it with
-read_daily_bars() as of data_as_of (step ⑫.2). Tables and their keys follow the
-data dictionary (docs/D4_Data_architecture/D2_logical/data-dictionary.csv):
+read_daily_bars() and read_intraday_bars() as of data_as_of (step ⑫.2). Tables
+and their keys follow the data dictionary
+(docs/D4_Data_architecture/D2_logical/data-dictionary.csv):
     instrument             one row per instrument, overwritten
     instrument_identifier  one row per code validity, overwritten
     daily_bar              versioned with known_from / known_to, one file per year
+    intraday_bar           versioned with known_from / known_to, one file per UTC
+                           date of the bar's end, so an update rewrites only the
+                           days it touched
 '''
 
 # %%
@@ -17,7 +21,7 @@ import os
 import socket
 import time as clock_time
 from contextlib import contextmanager
-from datetime import timedelta
+from datetime import date, timedelta
 
 import pandas as pd
 
@@ -27,15 +31,21 @@ from oxs.runtime import storage
 # %%
 # Constants
 
-# Gold tables: primary key, versioned with known_from / known_to, partitioned by year.
-# complete_per: the new rows hold every row of each value of this column, so stored
-# rows of that value with another key are deleted
+# Gold tables: primary key, versioned with known_from / known_to, partition of the
+# timestamp (year, day: the UTC date, or None for one file). complete_per: the new rows
+# hold every row of each value of this column, so stored rows of that value with
+# another key are deleted
 TABLES = {
-    "instrument": {"key": ["instrument_id"], "versioned": False, "by_year": False},
+    "instrument": {"key": ["instrument_id"], "versioned": False, "partition": None},
     "instrument_identifier": {"key": ["id_type", "id_value", "valid_from"], "versioned": False,
-                              "by_year": False, "complete_per": "instrument_id"},
-    "daily_bar": {"key": ["instrument_id", "timestamp"], "versioned": True, "by_year": True},
+                              "partition": None, "complete_per": "instrument_id"},
+    "daily_bar": {"key": ["instrument_id", "timestamp"], "versioned": True, "partition": "year"},
+    "intraday_bar": {"key": ["instrument_id", "bar_minutes", "timestamp"], "versioned": True,
+                     "partition": "day"},
 }
+
+# Folder prefix of each partition kind
+PARTITION_FOLDERS = {"year": "year=", "day": "date="}
 
 # Write lock: a held lock expires after LOCK_TTL; a writer waits up to
 # LOCK_WAIT_SECONDS for it, checking every LOCK_POLL_SECONDS
@@ -307,10 +317,69 @@ def merge_overwrite(stored, fresh, key, complete_per=None):
 # %%
 # Files
 
+# Partition of each row of a partitioned table
+def _partitions(table, timestamps):
+    """
+    Partition of each timestamp: its year, or its UTC date for a table by day.
+
+    Parameters
+    ----------
+    table : str
+        Gold table name with a partition.
+    timestamps : pd.Series
+        UTC timestamp per row.
+
+    Returns
+    -------
+    partitions : pd.Series
+        Year (int) or date per row.
+
+    Examples
+    --------
+    >>> ts = pd.Series(pd.to_datetime(["2026-12-24 14:30", "2026-12-24 23:59"], utc=True))
+    >>> _partitions("daily_bar", ts).tolist(), _partitions("intraday_bar", ts).nunique()
+    ([2026, 2026], 1)
+    """
+
+    if TABLES[table]["partition"] == "day":
+        return timestamps.dt.tz_convert("UTC").dt.date
+
+    return timestamps.dt.year
+
+# Partition of one gold file, from its folder name
+def _file_partition(path):
+    """
+    Partition of a gold file of a partitioned table, from its folder name.
+
+    Parameters
+    ----------
+    path : Path
+        Parquet file under year={YYYY}/ or date={YYYY-MM-DD}/.
+
+    Returns
+    -------
+    partition : int or datetime.date
+        Year or day.
+
+    Examples
+    --------
+    >>> from pathlib import Path
+    >>> _file_partition(Path("gold/daily_bar/year=2026/daily_bar.parquet"))
+    2026
+    >>> _file_partition(Path("gold/intraday_bar/date=2026-12-24/intraday_bar.parquet"))
+    datetime.date(2026, 12, 24)
+    """
+
+    name = path.parent.name
+    if name.startswith(PARTITION_FOLDERS["day"]):
+        return date.fromisoformat(name.removeprefix(PARTITION_FOLDERS["day"]))
+
+    return int(name.removeprefix(PARTITION_FOLDERS["year"]))
+
 # Gold Parquet files of one table
 def _table_files(table):
     """
-    Existing Parquet files of a gold table, oldest year first.
+    Existing Parquet files of a gold table, oldest partition first.
 
     Parameters
     ----------
@@ -324,12 +393,13 @@ def _table_files(table):
     """
 
     folder = GOLD_DIR / table
-    pattern = "year=*/*.parquet" if TABLES[table]["by_year"] else "*.parquet"
+    partition = TABLES[table]["partition"]
+    pattern = f"{PARTITION_FOLDERS[partition]}*/*.parquet" if partition else "*.parquet"
 
     return storage.list_files(folder, pattern)
 
 # Gold rows with the version of each file
-def _read_versions(table, years=None):
+def _read_versions(table, partitions=None):
     """
     Rows of a gold table, the files read and their S3 versions.
 
@@ -337,8 +407,8 @@ def _read_versions(table, years=None):
     ----------
     table : str
         Gold table name.
-    years : iterable of int
-        Year partitions to read. All if None.
+    partitions : iterable of int or datetime.date
+        Year or day partitions to read. All if None.
 
     Returns
     -------
@@ -351,9 +421,9 @@ def _read_versions(table, years=None):
     """
 
     files = _table_files(table)
-    if years is not None:
-        wanted = set(years)
-        files = [f for f in files if int(f.parent.name.removeprefix("year=")) in wanted]
+    if partitions is not None:
+        wanted = set(partitions)
+        files = [f for f in files if _file_partition(f) in wanted]
     if not files:
         return pd.DataFrame(), [], []
     contents = storage.read_many(files)
@@ -362,16 +432,16 @@ def _read_versions(table, years=None):
     return rows, files, [version for _, version in contents]
 
 # Whole gold table read
-def read_table(table, years=None):
+def read_table(table, partitions=None):
     """
-    All rows of a gold table, or of some year partitions of it.
+    All rows of a gold table, or of some year or day partitions of it.
 
     Parameters
     ----------
     table : str
         Gold table name.
-    years : iterable of int
-        Year partitions to read. All if None.
+    partitions : iterable of int or datetime.date
+        Year or day partitions to read. All if None.
 
     Returns
     -------
@@ -381,7 +451,7 @@ def read_table(table, years=None):
         Files read.
     """
 
-    rows, files, _ = _read_versions(table, years)
+    rows, files, _ = _read_versions(table, partitions)
 
     return rows, files
 
@@ -523,8 +593,8 @@ def update_table(table, fresh, sources, stored=None):
         Bronze files `fresh` was built from; recorded even if no row
         changed, so loaded_sources lists them.
     stored : pd.DataFrame or None
-        Rows already read with read_table: the whole table, or for a table
-        by year every year of `fresh`. Read here if None.
+        Rows already read with read_table: the whole table, or for a
+        partitioned table every partition of `fresh`. Read here if None.
 
     Returns
     -------
@@ -544,7 +614,7 @@ def update_table(table, fresh, sources, stored=None):
         return 0
 
     # Unpartitioned: one file
-    if not spec["by_year"]:
+    if not spec["partition"]:
         stored = read_table(table)[0] if stored is None else stored
         merged, added = merge_overwrite(stored, fresh, key, spec.get("complete_per"))
         if added:
@@ -553,19 +623,19 @@ def update_table(table, fresh, sources, stored=None):
             _write_record(gold_path(table), sources)
         return added
 
-    # By year of timestamp: only the years of the new rows are read (one listing) and rewritten
-    years = fresh["timestamp"].dt.year
+    # By year or day of timestamp: only the partitions of the new rows are read (one listing) and rewritten
+    parts = _partitions(table, fresh["timestamp"])
     if stored is None:
-        stored, _ = read_table(table, years.unique())
-    stored_years = stored["timestamp"].dt.year if len(stored) else pd.Series(dtype=int)
+        stored, _ = read_table(table, parts.unique())
+    stored_parts = _partitions(table, stored["timestamp"]) if len(stored) else pd.Series(dtype=object)
     total = 0
-    for year in sorted(years.unique()):
-        rows = stored.loc[stored_years == year].reset_index(drop=True) if len(stored) else pd.DataFrame()
-        merged, added = merge_versions(rows, fresh.loc[years == year], key)
+    for part in sorted(parts.unique()):
+        rows = stored.loc[stored_parts == part].reset_index(drop=True) if len(stored) else pd.DataFrame()
+        merged, added = merge_versions(rows, fresh.loc[parts == part], key)
         if added:
-            _write_file(merged, gold_path(table, year), sources, sort_by)
+            _write_file(merged, gold_path(table, part), sources, sort_by)
         elif len(rows):
-            _write_record(gold_path(table, year), sources)
+            _write_record(gold_path(table, part), sources)
         total += added
 
     return total
@@ -640,6 +710,47 @@ def read_daily_bars(instrument_ids, start, end, as_of=None):
     # Rows of the instruments and dates asked for, then the version known at as_of
     dates = rows["timestamp"].dt.date
     rows = rows.loc[rows["instrument_id"].isin(instrument_ids) & (dates >= start) & (dates <= end)]
+    bars = as_of_rows(rows, as_of)
+
+    return bars.sort_values(["instrument_id", "timestamp"], ignore_index=True), inputs
+
+# Intraday bars of some instruments as of a time
+def read_intraday_bars(instrument_ids, bar_minutes, start, end, as_of=None):
+    """
+    IntradayBar rows of some instruments and one bar length whose bar ends
+    between two times, as known at `as_of`. Only the day partitions from
+    start to end are read.
+
+    Parameters
+    ----------
+    instrument_ids : list of str
+        Instruments to read.
+    bar_minutes : int
+        Bar length in minutes.
+    start, end : pd.Timestamp
+        First and last bar end time (UTC), inclusive.
+    as_of : pd.Timestamp
+        UTC time of the read (data_as_of). Current versions if None.
+
+    Returns
+    -------
+    bars : pd.DataFrame
+        IntradayBar rows. Index = row number, Columns = instrument_id,
+        bar_minutes, timestamp, provider, open, high, low, close, volume.
+    gold_inputs : list of dict
+        Files read, as in read_daily_bars.
+    """
+
+    start, end = pd.Timestamp(start).tz_convert("UTC"), pd.Timestamp(end).tz_convert("UTC")
+    days = [d.date() for d in pd.date_range(start.normalize(), end.normalize(), freq="D")]
+    rows, files, versions = _read_versions("intraday_bar", days)
+    inputs = _gold_inputs(files, versions)
+    if rows.empty:
+        return rows, inputs
+
+    # Rows of the instruments, bar length and times asked for, then the version known at as_of
+    rows = rows.loc[rows["instrument_id"].isin(instrument_ids) & (rows["bar_minutes"] == bar_minutes)
+                    & (rows["timestamp"] >= start) & (rows["timestamp"] <= end)]
     bars = as_of_rows(rows, as_of)
 
     return bars.sort_values(["instrument_id", "timestamp"], ignore_index=True), inputs

@@ -1,18 +1,22 @@
 '''
 pipeline.py - IBKR data update (data_update_ibkr): steps ⑩, ⑪.1-⑪.5 for futures.
 
-    ⑩, ⑪.1 download  contract details, dated contracts' daily bars and continuous
-                   futures' daily bars into providers/ibkr/bronze/ (extract.py)
+    ⑩, ⑪.1 download  contract details, dated contracts' daily bars, continuous
+                   futures' daily bars and, for strategies with data.bar_minutes,
+                   continuous futures' intraday bars into providers/ibkr/bronze/
+                   (extract.py)
     ⑪.2 instruments   Instrument and InstrumentIdentifier from contract details
                    (instruments.py)
-    ⑪.3 standardize   bronze bars to DailyBar rows (clean_bars)
+    ⑪.3 standardize   bronze bars to DailyBar rows (clean_bars) and IntradayBar
+                   rows (clean_intraday_bars)
     ⑪.4 public gold   merge into gold/ under the write lock (oxs.etl.gold)
     ⑪.5 features      shared features of every strategy's config.yaml into
                    feature/ (oxs.etl.feature), only in data_update_ibkr
 
 The nightly data update downloads every dataset for the products in all
 strategies' universes; a rebalance (steps ⑩-⑪) downloads only contract details
-and continuous futures of its own universe.
+and continuous futures of its own universe, intraday bars at its own
+data.bar_minutes.
 
 Run (IB Gateway or TWS logged into the paper account of IBKR_{ACCOUNT}_*):
     python -m oxs.etl.provider.ibkr.pipeline --account STRATEGY_EXAMPLE
@@ -32,13 +36,14 @@ import yaml
 from oxs.etl.feature import update_features
 from oxs.etl.gold import as_of_rows, gold_lock, loaded_sources, read_table, update_table
 from oxs.etl.paths import PROVIDERS_DIR, bronze_path
-from oxs.etl.provider.ibkr.extract import (PROVIDER, download_contfut_bars, download_contract_bars,
-                                           download_contracts, first_download, last_download,
-                                           read_bronze)
+from oxs.etl.provider.ibkr.extract import (PROVIDER, download_contfut_bars, download_contfut_intraday_bars,
+                                           download_contract_bars, download_contracts, first_download,
+                                           last_download, read_bronze)
 from oxs.etl.provider.ibkr.instruments import EXCHANGE_CALENDARS, build_instruments, contfut_id, contfut_product
 from oxs.etl.unify import STANDARD_FIELDS, map_date_timestamps, rename_fields
 from oxs.runtime import storage
 from oxs.runtime.task import run_task
+from oxs.runtime.timing import timed
 
 # %%
 # Constants
@@ -52,6 +57,9 @@ REBALANCE_DATASETS = ("CONTRACT_DETAILS", "CONTFUT")
 
 # Datasets with daily bars
 BAR_DATASETS = ("TRADES", "ADJUSTED_LAST", "CONTFUT")
+
+# Dataset with intraday bars, downloaded for the strategies with data.bar_minutes
+INTRADAY_DATASET = "CONTFUT_INTRADAY"
 
 # First date downloaded for a product never downloaded before
 DEFAULT_START = date(2018, 1, 1)
@@ -91,6 +99,31 @@ def strategy_products():
                 products.add(contfut_product(member_id))
 
     return sorted(products)
+
+# Intraday bar lengths the strategies' universes need
+def strategy_intraday():
+    """
+    Bar lengths (config.yaml data.bar_minutes) wanted for each continuous
+    future, from every strategy that sets one.
+
+    Returns
+    -------
+    intraday : dict
+        (symbol, exchange) -> sorted list of bar minutes.
+    """
+
+    wanted = {}
+    for path in sorted(STRATEGY_ROOT.glob("*/config.yaml")):
+        config = yaml.safe_load(path.read_text()) or {}
+        minutes = (config.get("data") or {}).get("bar_minutes")
+        if not minutes:
+            continue
+        for member in config.get("universe") or []:
+            member_id = member["instrument_id"] if isinstance(member, dict) else str(member)
+            if member_id.startswith("CONTFUT:"):
+                wanted.setdefault(contfut_product(member_id), set()).add(int(minutes))
+
+    return {product: sorted(minutes) for product, minutes in sorted(wanted.items())}
 
 # %%
 # ⑩, ⑪.1 Download
@@ -135,16 +168,55 @@ def _download_start(start, last, covered_from):
 
     return overlap if start > last else max(start, overlap)
 
+# First date to download of one intraday series
+def _intraday_start(start, last, today):
+    """
+    First date of an intraday download: `start` if never downloaded, today
+    if already downloaded today (a rebalance runs every slot), otherwise
+    OVERLAP_DAYS before the last download. IBKR keeps only recent intraday
+    bars, so there is no backfill.
+
+    Parameters
+    ----------
+    start : datetime.date
+        Earliest date wanted.
+    last : datetime.date or None
+        Date of the last download.
+    today : datetime.date
+        Today.
+
+    Returns
+    -------
+    first : datetime.date
+        First date to download.
+
+    Examples
+    --------
+    >>> d = date(2026, 12, 24)
+    >>> _intraday_start(date(2018, 1, 1), None, d), _intraday_start(date(2018, 1, 1), d, d)
+    (datetime.date(2018, 1, 1), datetime.date(2026, 12, 24))
+    >>> _intraday_start(date(2018, 1, 1), date(2026, 12, 22), d)
+    datetime.date(2026, 12, 19)
+    """
+
+    if last is None:
+        return start
+    if last >= today:
+        return max(start, today)
+
+    return max(start, last - timedelta(days=OVERLAP_DAYS))
+
 # Download of the products' missing data
-def download(ib, products, start, datasets=ALL_DATASETS, today=None):
+def download(ib, products, start, datasets=ALL_DATASETS, today=None, intraday=None):
     """
     Steps ⑩, ⑪.1: download what bronze lacks for each product: its contract
     details (once per day), daily bars of its dated contracts (live ones and
     those expired within EXPIRED_DAYS and after `start`, an expired one only
-    until a download two days after its last trade date), and its continuous
-    future's daily bars. Each series
-    continues from its last download, or from `start` again when `start` is
-    before everything downloaded so far.
+    until a download two days after its last trade date), its continuous
+    future's daily bars, and its continuous future's intraday bars at each
+    bar length in `intraday`. Each daily series continues from its last
+    download, or from `start` again when `start` is before everything
+    downloaded so far; intraday series as _intraday_start.
 
     Parameters
     ----------
@@ -159,6 +231,9 @@ def download(ib, products, start, datasets=ALL_DATASETS, today=None):
         downloaded `today`.
     today : datetime.date
         Today. date.today() if None.
+    intraday : dict or None
+        (symbol, exchange) -> bar minutes to download. None for no intraday
+        bars.
 
     Returns
     -------
@@ -167,6 +242,7 @@ def download(ib, products, start, datasets=ALL_DATASETS, today=None):
     """
 
     today = today or date.today()
+    intraday = intraday or {}
     paths = []
     for symbol, exchange in products:
 
@@ -203,6 +279,13 @@ def download(ib, products, start, datasets=ALL_DATASETS, today=None):
             last = last_download("CONTFUT", symbol=symbol, exchange=exchange)
             covered = first_download("CONTFUT", symbol=symbol, exchange=exchange)
             path = download_contfut_bars(ib, symbol, exchange, _download_start(start, last, covered), today)
+            if path is not None:
+                paths.append(path)
+
+        # Continuous future's intraday bars, one series per bar length
+        for minutes in intraday.get((symbol, exchange), []):
+            last = last_download(INTRADAY_DATASET, symbol=symbol, exchange=exchange, bar=minutes)
+            path = download_contfut_intraday_bars(ib, symbol, exchange, minutes, _intraday_start(start, last, today))
             if path is not None:
                 paths.append(path)
         print(f"⑩, ⑪.1 {symbol} {exchange}: {len(contracts)} contracts")
@@ -385,6 +468,50 @@ def _daily_bar_rows(trades, adjusted):
 
     return bars[[*STANDARD_FIELDS["daily_bar"], "known_from"]], stored
 
+# Standard rows of the bronze intraday bar files
+def clean_intraday_bars(paths):
+    """
+    Step ⑪.3: bronze CONTFUT_INTRADAY files to IntradayBar rows. The
+    timestamp is the bar's end (start + bar_minutes), UTC. A row downloaded
+    again is kept once per download, so that a rebuild from bronze gives the
+    same versions.
+
+    Parameters
+    ----------
+    paths : list of Path
+        Bronze CSV files of CONTFUT_INTRADAY.
+
+    Returns
+    -------
+    bars : pd.DataFrame
+        Index = row number, Columns = STANDARD_FIELDS["intraday_bar"],
+        known_from.
+    """
+
+    columns = [*STANDARD_FIELDS["intraday_bar"], "known_from"]
+    frames = []
+    for path in paths:
+        rows, downloaded_at = read_bronze(path)
+        if rows.empty:
+            continue
+        bars = rename_fields(rows, PROVIDER, INTRADAY_DATASET)
+        bars["instrument_id"] = [contfut_id(s, e) for s, e in zip(bars["symbol"], bars["exchange"])]
+        bars["bar_minutes"] = bars["bar_minutes"].astype("int64")
+        bars["timestamp"] = (pd.to_datetime(bars["bar_start"], utc=True)
+                             + pd.to_timedelta(bars["bar_minutes"], unit="min"))
+        bars["provider"] = PROVIDER
+        bars["known_from"] = downloaded_at
+        frames.append(bars[columns])
+    if not frames:
+        return pd.DataFrame(columns=columns)
+
+    # Oldest download first, one row per (instrument, bar length, bar end, download)
+    rows = pd.concat(frames, ignore_index=True).sort_values("known_from", kind="stable")
+    rows[["open", "high", "low", "close", "volume"]] = rows[["open", "high", "low", "close", "volume"]].astype("float64")
+
+    return rows.drop_duplicates(["instrument_id", "bar_minutes", "timestamp", "known_from"],
+                                keep="last").reset_index(drop=True)
+
 # %%
 # ⑪.2-⑪.4 Gold
 
@@ -501,8 +628,8 @@ def _instrument_rows(detail_paths, incremental):
 def build_gold(paths=None, catch_up=False):
     """
     Steps ⑪.2-⑪.4: instruments from the CONTRACT_DETAILS downloads, DailyBar
-    rows from the bar files in `paths`, merged into the public gold under its
-    write lock. The bronze files are listed and read under the lock too, so a
+    rows from the daily bar files and IntradayBar rows from the intraday bar
+    files in `paths`, merged into the public gold under its write lock. The bronze files are listed and read under the lock too, so a
     writer that waited for it does not merge an old view of bronze.
 
     Parameters
@@ -511,8 +638,8 @@ def build_gold(paths=None, catch_up=False):
         Bronze CSV files to load; the contract details not loaded yet are
         added (_new_details). Every bronze file if None (a full rebuild).
     catch_up : bool
-        True to also load the bronze bar files the gold has not loaded yet:
-        every file on the first update.
+        True to also load the bronze bar files (daily and intraday) the gold
+        has not loaded yet: every file on the first update.
 
     Returns
     -------
@@ -524,19 +651,22 @@ def build_gold(paths=None, catch_up=False):
     def files():
         if paths is None:
             details, bars = _bronze_files(["CONTRACT_DETAILS"]), _bronze_files(BAR_DATASETS)
+            intraday = _bronze_files([INTRADAY_DATASET])
         else:
             details = _new_details(paths)
-            bars = [p for p in paths if p.parent.name != "CONTRACT_DETAILS"]
+            bars = [p for p in paths if p.parent.name in BAR_DATASETS]
+            intraday = [p for p in paths if p.parent.name == INTRADAY_DATASET]
             if catch_up:
-                given = set(bars)
+                given = set(bars) | set(intraday)
                 bars += [p for p in _unloaded(BAR_DATASETS, "daily_bar") if p not in given]
-        storage.fetch(f for p in [*details, *bars] for f in (p, p.with_suffix(".json")))
-        return details, bars
+                intraday += [p for p in _unloaded([INTRADAY_DATASET], "intraday_bar") if p not in given]
+        storage.fetch(f for p in [*details, *bars, *intraday] for f in (p, p.with_suffix(".json")))
+        return details, bars, intraday
 
     # Most of the copying happens before the lock, to hold it for less time
     files()
     with gold_lock(f"data_update_{PROVIDER}"):
-        detail_paths, bar_paths = files()
+        detail_paths, bar_paths, intraday_paths = files()
 
         # ⑪.2 Instruments from the contract details downloads
         instruments, identifiers, exchanges = _instrument_rows(detail_paths, paths is not None)
@@ -549,6 +679,9 @@ def build_gold(paths=None, catch_up=False):
                   "instrument_identifier": update_table("instrument_identifier", identifiers, detail_paths)}
         bars, stored = _daily_bar_rows(trades, adjusted)
         counts["daily_bar"] = update_table("daily_bar", bars, bar_paths, stored)
+        if intraday_paths:
+            counts["intraday_bar"] = update_table("intraday_bar", clean_intraday_bars(intraday_paths),
+                                                  intraday_paths)
 
     return counts
 
@@ -556,7 +689,8 @@ def build_gold(paths=None, catch_up=False):
 # Data Update
 
 # Download and load the products' data
-def update(ib, products, start=DEFAULT_START, datasets=ALL_DATASETS, rebuild=False, catch_up=False):
+def update(ib, products, start=DEFAULT_START, datasets=ALL_DATASETS, rebuild=False, catch_up=False,
+           intraday=None):
     """
     Steps ⑩, ⑪.1-⑪.4 for some products.
 
@@ -575,6 +709,9 @@ def update(ib, products, start=DEFAULT_START, datasets=ALL_DATASETS, rebuild=Fal
         (a full reconcile).
     catch_up : bool
         True to also load the bronze bar files the gold has not loaded yet.
+    intraday : dict or None
+        (symbol, exchange) -> bar minutes of intraday bars to download, as
+        download takes it.
 
     Returns
     -------
@@ -582,8 +719,10 @@ def update(ib, products, start=DEFAULT_START, datasets=ALL_DATASETS, rebuild=Fal
         Rows added or changed per gold table.
     """
 
-    paths = download(ib, products, start, datasets)
-    counts = build_gold(None if rebuild else paths, catch_up)
+    with timed("⑨–⑪.1 download"):
+        paths = download(ib, products, start, datasets, intraday=intraday)
+    with timed("⑪.2–⑪.4 gold"):
+        counts = build_gold(None if rebuild else paths, catch_up)
     print(f"⑪.2-⑪.4 gold rows added or changed: {counts}")
 
     return counts
@@ -592,7 +731,8 @@ def update(ib, products, start=DEFAULT_START, datasets=ALL_DATASETS, rebuild=Fal
 def data_update_ibkr(account, products=None, start=DEFAULT_START, rebuild=False):
     """
     The nightly IBKR data update: every dataset for every product in the
-    strategies' universes, loaded into gold incrementally (this download and
+    strategies' universes, and intraday bars at every strategy's
+    data.bar_minutes, loaded into gold incrementally (this download and
     any bronze file the gold has not loaded yet, so every file on the first
     update), then the shared features (step ⑪.5). An error in the features
     leaves the gold written.
@@ -626,10 +766,12 @@ def data_update_ibkr(account, products=None, start=DEFAULT_START, rebuild=False)
     products = products if products is not None else strategy_products()
     if not products:
         raise ValueError("no CONTFUT:{symbol}:{exchange} product in any strategy universe; pass --products")
-    ib = connect(settings(account))
+    with timed("㉘.4 connect IBKR"):
+        ib = connect(settings(account, "data_update"))
 
-    counts = update(ib, products, start, ALL_DATASETS, rebuild, catch_up=True)
-    years = update_features(STRATEGY_ROOT, rebuild)
+    counts = update(ib, products, start, ALL_DATASETS, rebuild, catch_up=True, intraday=strategy_intraday())
+    with timed("⑪.5 features"):
+        years = update_features(STRATEGY_ROOT, rebuild)
     print(f"⑪.5 feature years written: {years}" if years else "⑪.5 no strategy has features")
 
     return counts

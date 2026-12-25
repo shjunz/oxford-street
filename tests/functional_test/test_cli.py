@@ -40,8 +40,10 @@ def test_schedule_prints_cron_expressions():
     result = _run("-m", "oxs.live", "schedule", "strategy_example")
     assert result.returncode == 0, result.stderr
     assert "strategy_example: rebalance" in result.stdout and "calendar CMES" in result.stdout
-    assert "cron(45 14 ? * MON-FRI *)  timezone America/Chicago" in result.stdout
-    assert "python -m oxs.live rebalance strategy_example --submit" in result.stdout
+    assert "every 30 min 08:30-15:00" in result.stdout
+    assert "cron(30 8 ? * MON-FRI *)  timezone America/Chicago" in result.stdout
+    assert "cron(0 15 ? * MON-FRI *)  timezone America/Chicago" in result.stdout
+    assert "python -m oxs.live rebalance strategy_example --deployment strategy_example --submit" in result.stdout
 
 def test_unknown_strategy_fails():
     """

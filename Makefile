@@ -21,13 +21,25 @@ LAYOUT := $(if $(DOT),-graphvizdot $(DOT),-Playout=smetana)
 PY    := uv run --no-project python
 STRUCTURIZR_VERSION := 2025.11.09
 PLANTUML_VERSION    := 1.2025.10
-.PHONY: help install lock upgrade env clean clean-bronze diagram-tools diagrams diagrams-preview data-diagrams test-diagrams infra-diagrams alert-preview
+
+# Images (AD-30, AD-31, AD-43): built and pushed from the Quant Developer's machine to the prod ECR
+# The account is the one of the current AWS login, not written in the public repo (AD-42); it is
+# looked up once, only by the targets that use ECR
+AWS_REGION  ?= eu-west-2
+AWS_ACCOUNT ?= $(shell aws sts get-caller-identity --region $(AWS_REGION) --query Account --output text)
+ECR          = $(eval ECR := $(AWS_ACCOUNT).dkr.ecr.$(AWS_REGION).amazonaws.com)$(ECR)
+ECR_LOGIN    = aws ecr get-login-password --region $(AWS_REGION) | docker login --username AWS --password-stdin $(ECR)
+GIT_SHA     := $(shell git rev-parse HEAD)
+OXS_IMAGE   := oxs
+IB_GATEWAY_SOURCE  := ghcr.io/gnzsnz/ib-gateway
+IB_GATEWAY_VERSION ?= $(shell $(PY) -c "import json; print(json.load(open('infra/cdk.json'))['context']['environments']['prod']['ib_gateway_version'])")
+.PHONY: help install lock upgrade env clean clean-bronze diagram-tools diagrams diagrams-preview data-diagrams test-diagrams infra-diagrams strategy-diagrams docs-copy docs-copy-watch gitnexus alert-preview image push-image ib-gateway-image
 
 help:  ## List available commands
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-13s %s\n", $$1, $$2}'
 
-install:  ## Build .venv with the exact versions in uv.lock (incl. live extras)
-	uv sync --locked --extra live
+install:  ## Build .venv with the exact versions in uv.lock (incl. live and research extras)
+	uv sync --locked --extra live --extra research
 
 lock:  ## Re-resolve uv.lock after editing pyproject.toml by hand
 	uv lock
@@ -53,6 +65,8 @@ diagram-tools:  ## Download Structurizr CLI and PlantUML (pinned versions) into 
 diagrams:  ## Render docs/C4_System_architecture/workspace.dsl to the SVGs in docs/C4_System_architecture/
 	# The D diagrams and documents must use the C4 step numbers with the same meaning
 	$(PY) $(ARCH)/render/steps.py .
+	# Every C3 component has one business owner; writes the owner table of each module README
+	$(PY) $(ARCH)/render/owners.py .
 	mkdir -p $(PUML)
 	rm -f $(PUML)/structurizr-*.puml $(PUML)/structurizr-*.svg
 	PATH="$(dir $(JAVA)):$$PATH" bash $(TOOLS)/structurizr-cli/structurizr.sh export \
@@ -93,10 +107,42 @@ test-diagrams:  ## Count the tests and render the test diagrams in docs/T2_Test_
 	$(JAVA) -Djava.awt.headless=true -jar $(TOOLS)/plantuml.jar -tsvg -charset UTF-8 $(LAYOUT) \
 		$(TEST)/T1_coverage/*.puml $(TEST)/T2_traceability/*.puml
 
+strategy-diagrams:  ## Draw docs/strategy/{name}/run-timeline.svg for every deployed strategy from AWS (ENV=prod, DAYS=10; needs an AWS login)
+	$(PY) docs/strategy/render/run-timeline.py . --env $(or $(ENV),prod) --days $(or $(DAYS),10)
+
+docs-copy:  ## Copy every hand-written file in docs/ (no SVG, script, README or other generated file) flat into docs/copy/ (git-ignored)
+	$(PY) docs/render/copy-sources.py .
+
+docs-copy-watch:  ## Keep docs/copy/ in sync with docs/, checking every second until Ctrl-C
+	$(PY) docs/render/copy-sources.py . --watch
+
+gitnexus:  ## Rebuild the GitNexus code graph in .gitnexus/ (git-ignored) and its block in CLAUDE.md / AGENTS.md
+	gitnexus analyze
+
+image:  ## Build the oxs image (linux/arm64), tagged with the current commit; needs a clean working tree
+	@git diff --quiet HEAD -- || (echo "commit first: the image tag and OXS_GIT_SHA are the git sha (AD-31)"; exit 1)
+	# No provenance / SBOM attestations: one manifest per push, so the ECR lifecycle rule counts versions (AD-31)
+	docker buildx build --platform linux/arm64 --provenance=false --sbom=false --build-arg OXS_GIT_SHA=$(GIT_SHA) \
+		-t $(OXS_IMAGE):$(GIT_SHA) --load .
+
+push-image: image  ## Push the oxs image to ECR (prod account, eu-west-2)
+	$(ECR_LOGIN)
+	docker tag $(OXS_IMAGE):$(GIT_SHA) $(ECR)/$(OXS_IMAGE):$(GIT_SHA)
+	docker push $(ECR)/$(OXS_IMAGE):$(GIT_SHA)
+
+ib-gateway-image:  ## Copy gnzsnz/ib-gateway:$(IB_GATEWAY_VERSION) (linux/amd64) to ECR and print its digest for cdk.json
+	$(ECR_LOGIN)
+	docker pull --platform linux/amd64 $(IB_GATEWAY_SOURCE):$(IB_GATEWAY_VERSION)
+	docker tag $(IB_GATEWAY_SOURCE):$(IB_GATEWAY_VERSION) $(ECR)/ib-gateway:$(IB_GATEWAY_VERSION)
+	docker push $(ECR)/ib-gateway:$(IB_GATEWAY_VERSION)
+	@echo "put this in infra/cdk.json ib_gateway_digest:"
+	@aws ecr describe-images --region $(AWS_REGION) --repository-name ib-gateway \
+		--image-ids imageTag=$(IB_GATEWAY_VERSION) --query 'imageDetails[0].imageDigest' --output text
+
 alert-preview:  ## Print every alert e-mail with a sample ECS event; EVENT=file.json for a saved one
 	$(PY) infra/alert_messages.py $(EVENT)
 
-infra-diagrams:  ## Render the PlantUML infra diagrams in docs/I_Infra_architecture/ (I1-I5) to SVG
+infra-diagrams:  ## Render the PlantUML infra diagrams in docs/I_Infra_architecture/ (I1-I6) to SVG
 	$(PY) $(ARCH)/render/steps.py .
 	$(JAVA) -Djava.awt.headless=true -jar $(TOOLS)/plantuml.jar -tsvg -charset UTF-8 $(LAYOUT) \
 		$(wildcard $(INFRA)/I*.puml)

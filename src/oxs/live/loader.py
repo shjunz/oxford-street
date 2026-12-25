@@ -22,6 +22,7 @@ import exchange_calendars as xcals
 import yaml
 
 from oxs.etl.feature import feature_settings
+from oxs.etl.provider.ibkr.extract import INTRADAY_BAR_SIZES
 from oxs.etl.provider.ibkr.instruments import universe_calendar
 from oxs.execution import ROLL_DAYS, WINDOW_MINUTES, execution_rebalance_times
 from oxs.live.brokers import BROKERS, ORDER_TYPES
@@ -90,6 +91,9 @@ class Strategy:
     timezone : str
         Time zone of config.yaml rebalance times (rebalance.timezone, else
         the calendar's).
+    deployment : Deployment or None
+        Deployment the live commands run for (oxs.live.deployments.bind_deployment);
+        None for research, backtests and the daily simulation.
     """
 
     name: str
@@ -100,6 +104,34 @@ class Strategy:
     weights: ModuleType
     calendar: str = "XNYS"
     timezone: str = "America/New_York"
+    deployment: object = None
+
+    @property
+    def records(self):
+        """
+        Folder of the run records: the deployment's records/ when one is bound,
+        else strategy/{name}/records (backtests, the daily simulation).
+
+        Returns
+        -------
+        folder : Path
+            records/ folder.
+        """
+
+        return (Path(self.deployment.folder) if self.deployment is not None else self.folder) / "records"
+
+    @property
+    def owner(self):
+        """
+        Prefix of the client_order_ids: the deployment id when one is bound, else the strategy name.
+
+        Returns
+        -------
+        owner : str
+            Deployment id or strategy name.
+        """
+
+        return self.deployment.id if self.deployment is not None else self.name
 
 # %%
 # Helpers
@@ -316,6 +348,49 @@ def _check_split(config):
     if isinstance(embargo, bool) or not isinstance(embargo, int) or embargo < floor:
         raise ValueError(f"config.yaml split.embargo_sessions must be an integer >= {floor} "
                          f"for rebalance {days}")
+
+# Intraday bar length check
+def _check_bar_minutes(config):
+    """
+    Check config.yaml data.bar_minutes: empty for daily bars only, otherwise
+    an intraday bar length IBKR serves, with every rebalance time on a bar
+    boundary, so the bar before a slot ends exactly at it.
+
+    Parameters
+    ----------
+    config : dict
+        config.yaml, rebalance already checked.
+
+    Returns
+    -------
+    None
+
+    Raises
+    ------
+    ValueError
+        If bar_minutes is not one of INTRADAY_BAR_SIZES.
+        If a rebalance time is not a multiple of bar_minutes after midnight.
+
+    Examples
+    --------
+    >>> _check_bar_minutes({"data": {}, "rebalance": {"times": ["14:45"]}})
+    >>> _check_bar_minutes({"data": {"bar_minutes": 30}, "rebalance": {"every_minutes": 30, "start": "08:30",
+    ...                                                                 "end": "15:00"}})
+    >>> _check_bar_minutes({"data": {"bar_minutes": 30}, "rebalance": {"times": ["14:45"]}})
+    Traceback (most recent call last):
+    ...
+    ValueError: config.yaml rebalance time 14:45 is not on a 30-minute bar boundary (data.bar_minutes)
+    """
+
+    minutes = (config.get("data") or {}).get("bar_minutes")
+    if minutes is None:
+        return
+    if isinstance(minutes, bool) or minutes not in INTRADAY_BAR_SIZES:
+        raise ValueError(f"config.yaml data.bar_minutes must be one of {sorted(INTRADAY_BAR_SIZES)}, not {minutes!r}")
+    for t in execution_rebalance_times(config["rebalance"]):
+        if (t.hour * 60 + t.minute) % minutes:
+            raise ValueError(f"config.yaml rebalance time {t:%H:%M} is not on a {minutes}-minute bar boundary "
+                             "(data.bar_minutes)")
 
 # Optional block of config.yaml
 def _optional_block(config, name, keys):
@@ -561,6 +636,7 @@ def load_strategy(name):
     calendar = universe_calendar(config["universe"])
     config = {**config, "rebalance": _check_rebalance(config["rebalance"], str(xcals.get_calendar(calendar).tz))}
     _check_split(config)
+    _check_bar_minutes(config)
 
     # Optional blocks: None = switched off
     config.update(drawdown=_check_drawdown(config), costs=_check_costs(config),

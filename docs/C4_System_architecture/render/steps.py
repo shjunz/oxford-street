@@ -6,7 +6,7 @@ tables from it. Run as a script (by `make diagrams` and `make data-diagrams`) it
     1. workspace.dsl gives one step two different texts
     2. a D or network diagram or document uses a number workspace.dsl does not define, or a Roman numeral
     3. registry.md R4 does not list every step exactly once with the C4 text (its "C4 转移数据" column)
-    4. the repository README.md leaves a step out
+    4. docs/C4_System_architecture/README.md leaves a step out
 
     uv run --no-project python docs/C4_System_architecture/render/steps.py <repo root>
 """
@@ -22,6 +22,9 @@ from pathlib import Path
 
 STEPS = "①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳㉑㉒㉓㉔㉕㉖㉗㉘㉙㉚"
 ROMAN = re.compile("[\u2160-\u217f]")
+
+# Document that walks through every step in words, relative to the repository root
+ARCH_README = "docs/C4_System_architecture/README.md"
 
 # Blocks of the key tables, in order: research, then the 5 tasks of D4.1. name -> (heading, when it runs)
 TASKS = {
@@ -199,10 +202,10 @@ def check(root: Path) -> list[str]:
                 errors.append(f"registry.md R4: {name} 的「C4 转移数据」应为：{text}")
     errors += [f"registry.md R4: {step}{task and f'（{task}）'} 在 workspace.dsl 里没有" for step, task in rows]
 
-    # Repository README
-    readme = step_refs((root / "README.md").read_text(encoding="utf-8"))
+    # Architecture README
+    readme = step_refs((root / ARCH_README).read_text(encoding="utf-8"))
     for step in sorted(known - readme - set(PARENTS)):
-        errors.append(f"README.md: 没有写到 {step}")
+        errors.append(f"{ARCH_README}: 没有写到 {step}")
     return errors
 
 

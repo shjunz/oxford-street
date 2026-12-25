@@ -1,22 +1,151 @@
-# infra：AWS 资源定义
+# AWS 资源定义（infra）
 
-AWS 资源用 AWS CDK（Python）定义。现在只有一个 stack `oxs-storage`：存放全部数据和运行记录的 S3 bucket。
+AWS 资源用 AWS CDK（Python）定义，分成 5 个 stack，每个 stack 部署成一个 CloudFormation stack。设计见 [I 基础设施架构](../docs/I_Infra_architecture/README.md)，部署到哪一步见[部署待办清单](../docs/src_next_update/2026_12_23.md)。
 
-| 文件 | 内容 |
-|---|---|
-| [app.py](app.py) | CDK 入口 |
-| [storage_stack.py](storage_stack.py) | S3 bucket：versioning、SSE-S3 encryption、禁止公开访问、只接受 HTTPS、[D3.1](../docs/D4_Data_architecture/D3_physical/D3-1-storage-layout.svg) 的保留规则 |
-| [alert_messages.py](alert_messages.py) | 所有告警邮件的文字（AD-48）；`oxs-ops` stack（PR 5）用它，`make alert-preview` 在本机预览 |
-| [cdk.json](cdk.json) | CDK CLI 的配置和桶名 |
+本文按从业务到技术的顺序分为 5 部分，技术索引附在文末：01. Business Overview、02. Business Workflow、03. Available Resources、04. Daily Operations、05. Current Status & Roadmap。
 
-在 `infra/` 下运行，需要 Node.js：
+## 01. Business Overview
 
-```bash
-npx aws-cdk synth                              # 只生成 CloudFormation 模板，不连 AWS
-npx aws-cdk diff                               # 和已部署的比较
-npx aws-cdk deploy                             # 部署
+Business Overview 指 AWS 上运行着什么、替谁做什么。
+
+| 项目 | 内容 |
+| --- | --- |
+| 业务目标 | 让策略按时自动调仓、收盘后自动评估、休市后自动更新数据，出了问题发邮件，每月费用不失控 |
+| 适用岗位 | Operations / Quant Developer（主）；其他岗位只需要知道每天的时间表和去哪里看 dashboard |
+| 职责 | 定时启动任务（EventBridge Scheduler）、运行任务（ECS Fargate）、连接 IBKR（ib-gateway）、保存文件（S3）、告警和 dashboard（CloudWatch）、费用控制（AWS Budgets） |
+| 不做的事 | 不含任何交易逻辑：算权重、风控、下单都在 `oxs` image 里的 Python 代码 |
+| 什么时候运行 | 每个工作日按下面的时间表；region 是 eu-west-2（London），时间按芝加哥时间 |
+
+## 02. Business Workflow
+
+Business Workflow 指 AWS 上每个工作日的时间表，以及出问题时系统怎么做。
+
+### 每个工作日的时间表（芝加哥时间，paper 阶段）
+
+| 时间 | 发生什么 | 运行的 task |
+| --- | --- | --- |
+| 08:15 | ib-gateway 启动（窗口开始） | `ib-gateway` |
+| 08:30–15:00 | strategy_example 每 30 分钟调仓一次，一天 14 次 | `oxs-live`（rebalance） |
+| 16:05 | IB Gateway 每日重启（IBC，不用重新批准 2FA） | `ib-gateway` |
+| 16:15 | 收盘后表现评估 | `oxs-live`（performance） |
+| 16:45 | 休市后更新数据 | `oxs-data-update` |
+| 17:35 | ib-gateway 停止（窗口结束） | `ib-gateway` |
+
+窗口由启用的调仓时间点决定：从第一次运行前 15 分钟到最后一次运行后 50 分钟。上真钱（`trading_mode` 改成 live）后 Gateway 改回全天运行。
+
+```mermaid
+flowchart LR
+    SCH[EventBridge Scheduler<br>schedule group oxs] -->|按时间点| LIVE[oxs-live task]
+    SCH --> DATA[oxs-data-update task]
+    LIVE --> GW[ib-gateway<br>ib-gateway.oxs.local]
+    DATA --> GW
+    GW --> IB[IBKR]
+    LIVE --> S3[(S3)]
+    DATA --> S3
+    LIVE --> CW[CloudWatch<br>日志、dashboard、alarm]
+    DATA --> CW
+    CW -->|出错、没运行| MAIL[告警邮件]
 ```
 
-- **桶名**：写在 `cdk.json` 的 `bucket_name`，部署后不要改，改了会新建一个空桶。部署后输出 `BucketName`，就是环境变量 `OXS_S3_BUCKET` 的值。
-- **删除 stack**：桶和数据会保留。
-- **告警邮件**：文字都在 `alert_messages.py`。在仓库根目录运行 `make alert-preview` 预览；`make alert-preview EVENT=event.json` 用存下来的真实 ECS 事件预览。不需要 CDK 和 Node.js。
+### 出问题时系统怎么做
+
+| 故障 | 系统怎么做 | 你会收到什么 |
+| --- | --- | --- |
+| Gateway 掉线或没登录 | 这一轮不下单，退出码 2 | task 失败邮件 |
+| rebalance 运行中出错 | 照样保存文件、删锁；同一个调仓时间点可以重跑，不会重复下单 | task 失败邮件 |
+| EventBridge 没有触发 | 这一轮没跑 | 调仓没有运行审计的 alarm |
+| data_update 失败 | 第二天整体重跑；调仓前 oxs-live 自己合并当天下载的数据 | task 失败邮件或 `oxs-data-update-missing` alarm |
+| 回撤超过阈值 | 下一次调仓按策略的 `drawdown` 配置降仓 | `oxs-drawdown-{strategy}` alarm |
+| 每月费用到 $3 | Lambda `oxs-cost-stop` 停用 schedule、停止 Gateway，策略不再调仓 | 预测超过 $1、实际超过 $2 的 budget 通知，到 $3 的停用通知 |
+
+完整的故障模式见 [I 文档第 4 节](../docs/I_Infra_architecture/README.md#4-故障模式)。
+
+## 03. Available Resources
+
+Available Resources 指你能看的 dashboard、邮件和费用。
+
+| 资源 | 内容 | 位置 |
+| --- | --- | --- |
+| dashboard `OXS-Infra` | 13 个 section：运行、耗时、成本、异常，按 C4 步骤编号分 component，默认最近 7 天 | AWS console → CloudWatch → Dashboards |
+| dashboard `OXS-Strategy` | 11 个 section：每个 deployment 的收益、风控、执行和对账，默认最近 90 天 | AWS console → CloudWatch → Dashboards |
+| 告警邮件 | task 失败、Gateway 掉线、没有成功运行、回撤、费用；邮件里写了先查什么 | SNS topic `oxs-alerts` 订阅的邮箱 |
+| 任务日志 | `/ecs/oxs-live`、`/ecs/oxs-data-update`、`/ecs/ib-gateway`、`/aws/events/oxs-task-stopped`，保留 30 天 | CloudWatch Logs |
+| 费用 | paper 阶段每月约 $10.1，最大的一项是 ib-gateway（约 $7.9）；明细见 [I 文档第 6 节](../docs/I_Infra_architecture/README.md#6-费用) | budget `oxs-monthly` |
+
+## 04. Daily Operations
+
+Daily Operations 指 Operations 平时要做的事。完整步骤见 [I 文档第 5.6 节](../docs/I_Infra_architecture/README.md#56-运维)。
+
+**每天：**
+
+1. 没收到告警邮件就不用处理；收到了按邮件里写的先查什么处理。
+2. 需要时打开 dashboard `OXS-Infra` 看当天每个 task 是否成功、耗时、估算成本。
+
+**每周：** 真钱账户大约每周在 IBKR Mobile 批准一次登录（2FA）；paper 账户一般不需要。
+
+**每月：** 测试阶段的停用线是 $3，paper 阶段每月约 $10.1，所以每月 9–10 号前后会被自动停用；停用后查出花钱的 service，处理后手动恢复 schedule 和 Gateway。
+
+**策略上线、下线、切换：** 由 Quant Developer 按 [deployment：策略在哪个账户上运行](../src/oxs/live/README.md#deployment策略在哪个账户上运行) 改 `strategy/deployments.yaml`，再 deploy `oxs-compute` 和 `oxs-ops`（见技术索引）。
+
+**权限边界：** 部署用 IAM 用户 `oxs-deployer`；`cdk.json` 的 `trading_mode`、`schedules_enabled`、`ib_gateway_count` 属于生产配置，要经过评审；在 console 里手动改的 schedule 下一次 deploy 会被改回去。
+
+## 05. Current Status & Roadmap
+
+Current Status & Roadmap 指已经部署的资源、现在的限制和计划。
+
+| 类别 | 内容 |
+| --- | --- |
+| 已实现 | 5 个 stack 都已部署到 prod；strategy_example 的 rebalance、performance 和 data_update 每个工作日自动运行；两个 dashboard、告警、$3 自动停用 |
+| 现有限制 | 测试阶段的费用线 $3 低于 paper 阶段的月费，每月会被自动停用；没有账号外的备份 |
+| 计划 | 每日仿真的 task definition（registry R8、I 文档 PD-22）；Flex 对账用的新 secret（[期货扩展计划](../docs/src_next_update/2026_12_25_futures_onboarding_plan.md) PR 6，每月约多 $0.40） |
+| 待确认 | 正式上线前的费用线（NFR-14）；事故处理步骤（PD-21） |
+
+提出改进的方法见 [新员工阅读导航](../README.md) 第 4 部分。
+
+## 技术索引
+
+### 文件
+
+| 内容 | 文件 | 图 |
+|---|---|---|
+| CDK 入口：创建 5 个 stack，把 network、identity 传给 compute | [app.py](app.py) | — |
+| 每个环境的桶名、开关、Gateway 版本 | [cdk.json](cdk.json) | — |
+| 共用的名字（cluster、端口、SSM 路径），读 `cdk.json` 和 `.env` | [deploy_config.py](deploy_config.py) | — |
+| `oxs-storage`：S3 bucket | [storage_stack.py](storage_stack.py) | I4 |
+| `oxs-network`：VPC、subnet、security group、`oxs.local` | [network_stack.py](network_stack.py) | I1 |
+| `oxs-identity`：IAM role、secret、SSM 参数 | [identity_stack.py](identity_stack.py) | I3 |
+| `oxs-compute`：ECS cluster、task definition、ib-gateway service、ECR、schedule | [compute_stack.py](compute_stack.py) | I2 |
+| `oxs-ops`：告警、task 停止事件的 log group、dashboard `OXS-Infra`、`OXS-Strategy` 和每个上线 deployment 的回撤 alarm、budget `oxs-monthly`、$3 自动停用 | [ops_stack.py](ops_stack.py) | I5 |
+| 两个 dashboard 的 section 和 widget、估算成本的单价 | [dashboards.py](dashboards.py) | I5 |
+| Lambda `oxs-cost-stop` 的代码 | [cost_stop.py](cost_stop.py) | I5 |
+| 所有告警邮件的文字（AD-48） | [alert_messages.py](alert_messages.py) | I5 |
+
+按表格从上到下读；每个 stack 的测试在 [tests/unit_test/infra/](../tests/unit_test/infra/)，测试的 docstring 写了这个 stack 必须保证什么。
+
+### 命令
+
+在 `infra/` 下运行，需要 Node.js，每个命令都要带 `-c env=prod`。CDK 读不到 `aws login` 的登录，`diff`、`deploy` 前先在同一个终端把登录导出成环境变量（`synth` 不用）：
+
+```bash
+aws login --region eu-west-2                                                   # 用 IAM 用户 oxs-deployer 登录
+eval "$(aws configure export-credentials --region eu-west-2 --format env)"     # 导出给 CDK，只对这个终端有效
+export AWS_REGION=eu-west-2                                                    # ~/.aws/config 里没写 region
+```
+
+导出的凭证会过期；过期后 CDK 报 "no credentials have been configured" 或 "ExpiredToken"，重新运行上面三行。
+
+```bash
+npx aws-cdk synth -c env=prod                  # 只生成 CloudFormation 模板到 cdk.out/，不连 AWS
+npx aws-cdk diff <stack> -c env=prod           # 和已部署的比较
+npx aws-cdk deploy <stack> -c env=prod         # 部署
+```
+
+### 规则
+
+- **第一次部署的顺序**：见 I 文档第 5.7 节；日常发布见第 5.8 节。
+- **账号和告警邮箱**：仓库是公开的，这两项不写在 `cdk.json`，写在仓库根目录 `.env` 的 `OXS_PROD_AWS_ACCOUNT`、`OXS_PROD_ALERT_EMAIL`（格式见 `.env.example`，I 文档 AD-42）；缺了 `cdk synth` 报错，邮箱留空表示不发邮件。`make push-image`、`make ib-gateway-image` 推到当前 AWS 登录的账号。
+- **桶名**：写在 `cdk.json` 的 `bucket_name`，部署后不要改，改了会新建一个空桶。
+- **删除 stack**：`oxs-storage` 开了 termination protection，要先关掉才能删；删了 stack，桶和数据也会保留（`RemovalPolicy.RETAIN`）。
+- **Gateway 的时间窗口**：paper 阶段 `cdk.json` 的 `ib_gateway_count` 是 0，ib-gateway 只在每个工作日的时间窗口内运行（I 文档 AD-55）；窗口内 deploy `oxs-compute` 时，只有 ib-gateway 自己的资源有变化（`cdk diff` 里出现 `GatewayService` 或 `GatewayTask`，例如改了 `ib_gateway_digest`、密钥或 service 设置），CloudFormation 才会按 `ib_gateway_count` 把 desired count 改回 0、停掉 Gateway；只换 oxs image 或改 schedule 时 Gateway 继续运行。所以先看 `cdk diff`：有这两项就在窗口外发布，或发布后手动启动。要临时启动：`aws ecs update-service --cluster oxs --service ib-gateway --desired-count 1 --region eu-west-2`。
+- **策略上线、下线**：改了 `strategy/deployments.yaml`、`paper.enabled` 或 `cdk.json` 的 `schedules_enabled` 后，deploy `oxs-compute` 和 `oxs-ops`；`oxs-compute` 给每个占着账户的 deployment 建 schedule（paused、stopped 的 rebalance 是 DISABLED），`oxs-ops` 按 schedule 已启用的 deployment 建回撤 alarm 和 `OXS-Strategy` 的图。
+- **告警邮件**：在仓库根目录运行 `make alert-preview` 预览；`make alert-preview EVENT=event.json` 用存下来的真实 ECS 事件预览。不需要 CDK 和 Node.js。

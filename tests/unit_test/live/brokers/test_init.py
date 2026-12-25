@@ -18,15 +18,19 @@ from oxs.live.brokers import make_broker
 def test_ibkr_gets_account_mode_records_and_calendar(monkeypatch):
     """
     paper.broker "ibkr" (also the default) builds IBKRBroker with the
-    account, the mode, the strategy's records folder and its calendar.
+    account, the mode, the deployment's records folder and its calendar.
     """
 
     ibkr = pytest.importorskip("oxs.live.brokers.ibkr")
     seen = []
     monkeypatch.setattr(ibkr, "IBKRBroker", lambda *args, **kwargs: seen.append((args, kwargs)) or "broker")
-    strategy = SimpleNamespace(paper={"account": "DEMO"}, folder=Path("/x/demo"), calendar="CMES")
+    strategy = SimpleNamespace(paper={"account": "DEMO"}, folder=Path("/x/demo"), records=Path("/x/demo/deployments/d1/records"),
+                               calendar="CMES")
     assert make_broker(strategy) == "broker"
-    assert seen == [(("DEMO", "paper"), {"state_dir": Path("/x/demo/records"), "calendar": "CMES"})]
+    assert make_broker(strategy, command="status") == "broker"
+    kwargs = {"state_dir": Path("/x/demo/deployments/d1/records"), "calendar": "CMES"}
+    assert seen == [(("DEMO", "paper"), {**kwargs, "command": "rebalance"}),
+                    (("DEMO", "paper"), {**kwargs, "command": "status"})]
 
 def test_calendar_defaults_to_nyse(monkeypatch):
     """
@@ -36,7 +40,8 @@ def test_calendar_defaults_to_nyse(monkeypatch):
     ibkr = pytest.importorskip("oxs.live.brokers.ibkr")
     seen = []
     monkeypatch.setattr(ibkr, "IBKRBroker", lambda *args, **kwargs: seen.append(kwargs))
-    make_broker(SimpleNamespace(paper={"broker": "ibkr", "account": "DEMO", "mode": "paper"}, folder=Path("/x")))
+    make_broker(SimpleNamespace(paper={"broker": "ibkr", "account": "DEMO", "mode": "paper"}, folder=Path("/x"),
+                                records=Path("/x/records")))
     assert seen[0]["calendar"] == "XNYS"
 
 def test_unknown_broker_is_rejected():

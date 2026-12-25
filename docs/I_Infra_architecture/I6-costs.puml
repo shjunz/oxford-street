@@ -1,0 +1,69 @@
+@startuml I6-costs
+' I6 Costs - 费用：哪些 AWS 资源在收费、每月大约多少钱，和测试阶段的费用线（AD-22）比较
+' 单价来自 AWS Pricing API（eu-west-2，2026-12-23 查询）；用量是按现在的规格和 schedule 估的，写在每个方框里。
+' 布局：从上往下 = 常驻 → 按次运行 → 固定月费 → 按存储量 → 免费额度内；右边是合计和费用线。
+
+!include common/style.iuml
+left to right direction
+skinparam nodesep 40
+skinparam ranksep 60
+skinparam rectangle<<grp>> {
+  BackgroundColor #FFFFFF
+  BorderColor #888888
+}
+<style>
+.cost {
+  MinimumWidth 300
+}
+</style>
+
+title
+<size:22><b>I6 费用</b></size>
+<size:14><plain>目的：哪些 AWS 资源在收费，每月大约多少钱（eu-west-2，按 2026-12-23 的单价）</plain></size>
+end title
+
+legend top left
+  <b>箭头怎么看</b>　本图没有箭头：只按收费方式分组，不画数据流
+  <b>方框怎么看</b>　每个方框：资源、规格或用量、算式、每月费用；一个月按 730 小时、22 个交易日算
+  按次运行的时长是估计值，部署 $res("oxs-compute") 后按 CloudWatch Logs 里的实际时长修正
+  单价来自 AWS Pricing API（eu-west-2）；免费额度是 AWS 每个账号一直有的额度（always free），不是新账号 12 个月的额度
+  $COLOR_KEY
+endlegend
+
+rectangle "AWS（一个 prod 账号，eu-west-2）" as AWS <<aws>> {
+
+  rectangle "<b>Gateway：paper 阶段只在时间窗口内运行</b>（约 $7.91 / 月，占 79%；AD-55）" as ALWAYS <<grp>> {
+    rectangle "<$Fargate{scale=0.4,color=#ED7100}>\n$awst("ECS service") $job("ib-gateway")\n$aws("Fargate") x86_64，0.5 vCPU / 2 GB（AD-33）\n每个工作日 08:15–17:35：22 × 9.33 小时 ≈ 205.3 小时\n(0.5 × $0.04656 + 2 × $0.00511) × 205.3 小时\n<b>$6.88</b>（全天运行 730 小时：$24.46）" as GW <<app>><<cost>>
+    rectangle "$awst("public IP")（ib-gateway 一个）\n$0.005 / 小时 × 205.3 小时（AD-8）\n<b>$1.03</b>（全天运行：$3.65）" as IP <<aws>><<cost>>
+  }
+
+  rectangle "<b>按次运行：每次几分钟</b>（约 $0.87 / 月）" as RUNS <<grp>> {
+    rectangle "<$Fargate{scale=0.4,color=#ED7100}>\n$awst("ECS task") $job("oxs-live")\nARM64，0.5 vCPU / 2 GB（AD-49），每次加一个 $awst("public IP")\n每个策略：$job("rebalance") 每个工作日 × 每个时间点（假设 3 分钟）\n+ $job("performance") 每个交易日（假设 5 分钟）\nstrategy_example 每天 14 次调仓：22 × 47 分钟 ≈ 17.2 小时 × ($0.0268 + $0.005)\n<b>约 $0.55</b>" as LIVE <<app>><<cost>>
+    rectangle "<$Fargate{scale=0.4,color=#ED7100}>\n$awst("ECS task") $job("oxs-data-update")\nARM64，1 vCPU / 4 GB，每次加一个 $awst("public IP")\n每个数据供应商每个交易日一次（假设 15 分钟）\n22 × 15 分钟 = 5.5 小时 × ($0.0536 + $0.005)\n<b>约 $0.32 / 数据供应商</b>" as DATA <<app>><<cost>>
+  }
+
+  rectangle "<b>固定月费：部署了就收</b>（$1.00 / 月）" as FIXED <<grp>> {
+    rectangle "<$CloudMap{scale=0.4,color=#8C4FFF}>\n$awst("private DNS namespace") $res("oxs.local")（AD-6）\n含一个 $aws("Route 53") $awst("private hosted zone") $0.50\n+ $aws("Cloud Map") 注册的 Gateway 一个 $0.10\n<b>$0.60</b>" as MAP <<aws>><<cost>>
+    rectangle "<$SecretsManager{scale=0.4,color=#DD344C}>\n$aws("Secrets Manager")\n$res("oxs/ibkr/credentials") 一个 secret（AD-9）\n<b>$0.40</b>" as SECRET <<aws>><<cost>>
+  }
+
+  rectangle "<b>按存储量</b>（估计约 $0.27 / 月）" as STORE <<grp>> {
+    rectangle "<$SimpleStorageService{scale=0.4,color=#7AA116}>\n$aws("S3") $res("oxs-s3-bucket-1213")\n$0.024 / GB·月；现在是空的\n假设 5 GB（共享数据、records、旧版本）\n<b>约 $0.12</b>" as S3 <<aws>><<cost>>
+    rectangle "<$ElasticContainerRegistry{scale=0.4,color=#ED7100}>\n$aws("ECR") $res("oxs")、$res("ib-gateway")\n$0.10 / GB·月；$res("oxs") 最多留 3 个 image（AD-58）\n共约 1.3 GB\n<b>约 $0.13</b>" as ECR <<aws>><<cost>>
+  }
+
+  rectangle "<b>免费额度内：$0</b>（超出额度才收费）" as FREE <<grp>> {
+    rectangle "<$CloudWatch{scale=0.4,color=#E7157B}>\n$aws("CloudWatch")\n$awst("metric") 2 + 每个上线的 deployment 4 个（前 10 个免费，之后 $0.30 / 个）\nalarm 2 + 每个上线的 deployment 1 个（前 10 个免费，之后 $0.10 / 个）\n$awst("dashboard") 2 个 OXS-Infra、OXS-Strategy（前 3 个免费，之后 $3 / 个；AD-60）\n停止事件多写一条 rule、日志多几行 oxs_step、oxs_run\n$aws("CloudWatch Logs") 写入、存储和 Logs Insights 查询（共 5 GB 免费）" as CW <<aws>><<cost>>
+    rectangle "其他\n$aws("Lambda")、$aws("SNS") 邮件、$aws("EventBridge") rule、$aws("EventBridge Scheduler")\n$aws("AWS Budgets")（前 2 个 budget 免费）、$aws("SSM Parameter Store") $awst("standard parameter")、$aws("IAM")\n$aws("VPC")、$awst("Internet Gateway")、$awst("S3 gateway endpoint")、$awst("security group")、CloudFormation\n流出 internet 的流量（每月前 100 GB 免费）" as OTHER <<aws>><<cost>>
+  }
+}
+
+rectangle "<$Budgets{scale=0.3,color=#7AA116}> <b>合计和费用线</b>（AD-22）\n\n<b>schedule 没启用</b>：约 <b>$1.0 / 月</b>，只有固定月费\n正好在「预测当月超过 $1」这条通知线上\n\n<b>现在：schedule 已启用，strategy_example、1 个数据供应商，paper 阶段</b>：约 <b>$10.1 / 月</b>\n每月 9–10 号前后到 $3，自动停用（AD-47）\n\n<b>上真钱、Gateway 全天运行</b>：约 <b>$30.3 / 月</b>，每月 3–4 号就到 $3\n\n<b>每多一个策略</b>：按调仓次数，每次约 $0.0016；第 3 个策略起 metric 超出免费额度，每个再 +$1.20\n\n<b>自动停用后</b>：约 $1.3 / 月（固定月费和存储还在收）\n\n要一直运行，正式上线前要重新定费用线" as TOTAL <<net>>
+
+ALWAYS -[hidden]-> RUNS
+RUNS -[hidden]-> FIXED
+FIXED -[hidden]-> STORE
+STORE -[hidden]-> FREE
+AWS -[hidden]-> TOTAL
+
+@enduml

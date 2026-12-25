@@ -35,6 +35,7 @@ C4 图（`docs/C4_System_architecture/`）讲**程序**怎么分；这里的图�
 
 - [registry.md](registry.md)：规范登记表。所有图用的域、实体、数据集、步骤、任务、基础设施的名字和 ID，以及实体 → 数据集 → 物理对象 → 步骤的追溯矩阵（R6）、术语统一（R7）、未定义的信息（R8）。
 - [common/](common/)：所有图共用的样式（`style.iuml`）和数据平台步骤说明（`steps.iuml`）。
+- [provider/IBKR/futures-data-catalog.md](provider/IBKR/futures-data-catalog.md)：IBKR 期货数据能力目录。IBKR 能给的每项期货数据按"Schema 支持 / IBKR 可提供 / 实际采集 / 生产启用"四级标出；只有决定采集的才进 registry 和 D2。
 
 ## 3. 和 C4 的对应
 
@@ -43,7 +44,7 @@ C4 图（`docs/C4_System_architecture/`）讲**程序**怎么分；这里的图�
 | 数据图 | 复用的 C4 内容 | 怎么复用 |
 |---|---|---|
 | D3.1 目标存储布局 | [C2-containers](../C4_System_architecture/C2-containers.svg) 的 Store "共享数据"；箭头 ⑪（⑪.1、⑪.2、⑪.4、⑪.5）、㉙（data_update）（写），⑨、⑫.2、⑭、㉚（读） | "共享数据" = D3.1 的 `providers/`、`gold/` 和 `feature/` |
-| D4.1、D4.2 | [C3-etl](../C4_System_architecture/etl/C3-etl.svg) 的四个分组：原始数据下载、数据清洗、共享特征、文件布局（框里是代码文件）；箭头 ⑨、⑩、⑪.1-⑪.5 | 原始数据下载 = ⑨、⑩、⑪.1；数据清洗 = ⑪.2、⑪.3、⑪.4；共享特征 = ⑪.5；文件布局 = D3.1 的路径规则 |
+| D4.1、D4.2 | [C3-etl](../C4_System_architecture/etl/C3-etl.svg) 的四个分组：⑨-⑪.1 原始数据下载、⑪.2-⑪.4 数据清洗、⑪.5 共享特征、文件布局（框里是代码文件）；箭头 ⑨、⑩、⑪.1-⑪.5 | 原始数据下载 = ⑨、⑩、⑪.1；数据清洗 = ⑪.2、⑪.3、⑪.4；共享特征 = ⑪.5；文件布局 = D3.1 的路径规则 |
 | D4.2 | [C3-strategy](../C4_System_architecture/strategy/C3-strategy.svg) 的 `config.yaml` → `data.py`；箭头 ⑫.1 | ⑫.1 由策略包的数据获取在 rebalance 里执行 |
 | D4.1、D4.3 | [C2-deployment-ibkr](../C4_System_architecture/C2-deployment-ibkr.svg) 的 EventBridge、ECS Fargate（oxs-live、oxs-data-update）、S3、Secrets Manager、SSM Parameter Store、IB Gateway；步骤 ⑦-㉙ | 部署不另画；D4.1 的 data_update = ECS task oxs-data-update；D4.3 的每一步编号和 C2-deployment-ibkr 相同 |
 | 全部 | C4 的 ①-㉚ 编号 | 同一个编号在 C4 和数据图里是同一步、同一个含义；每一步的 C4 文字、出现在哪张 C4 图见 registry.md R4 |
@@ -75,7 +76,10 @@ C4 图（`docs/C4_System_architecture/`）讲**程序**怎么分；这里的图�
 | CAT-5 DataFile + CAT-6 DownloadRecord（bronze） | CSV + JSON | 供应商 / 表 / 下载日期 | — | 只增不改；json 和 csv 同名 |
 | REF-1 Instrument | Parquet | 不分区 | 主键 | 只补新出现、有变化的证券；`--rebuild` 全量重写 |
 | REF-2 InstrumentIdentifier | Parquet | 不分区 | id_type, id_value, valid_from | 只补有变化的行；`--rebuild` 全量重写；IBKR 改了合约的日期时，这个合约的旧行删掉 |
+| REF-3 TradingSession | Parquet | 年（session） | instrument_id, session, kind, segment, known_from | 只重写有变化的年份 |
+| REF-4 RollSchedule | Parquet | 不分区 | product, last_trade_date | 每次 ⑪.2 全量重算，有变化时整文件重写 |
 | MKT-1 DailyBar | Parquet | 年（timestamp） | instrument_id, timestamp, known_from | 只重写有变化的年份 |
+| MKT-3 IntradayBar | Parquet | UTC 日（timestamp） | instrument_id, bar_minutes, timestamp, known_from | 只重写有变化的日期 |
 | CAT-7 CleanRecord | JSON | 同旁边的 gold 文件 | — | 和 gold 文件一起写 |
 | MKT-2 FeatureValue + CAT-8 FeatureRecord | Parquet + JSON | 特征集 / 定义版本 / 年（timestamp） | instrument_id, timestamp | gold 有变化的年份重算；改定义写新版本 v{n} |
 | STR-1 Strategy、STR-2 UniverseMembership | YAML | 策略 | — | 人工改，git 为准，S3 留副本；universe 每个成员加 valid_from / valid_to |
@@ -86,13 +90,15 @@ C4 图（`docs/C4_System_architecture/`）讲**程序**怎么分；这里的图�
 | EXE-3 EquitySnapshot | CSV | 策略 | — | 写完立刻上传；加 known_from 列留版本 |
 | EXE-4 PositionSnapshot | CSV | 策略 | taken_at, instrument_id | 只增不改；写完立刻上传 |
 | EXE-5 StrategyPnl、EXE-6 PerformanceAttribution | CSV | 策略 | session | 每次 performance 重算并覆盖 |
+| EXE-10 MarginSnapshot | CSV | 策略 | taken_at | 只增不改；写完立刻上传 |
+| EXE-11 OrderEvent | CSV | 策略 | client_order_id, event_at, seq | 只增不改，同一个事件已有就不写；写完立刻上传 |
 | EXE-7 ClosePrice | CSV | 策略 | session, instrument_id | performance 只向 IBKR 要还持有或新交易过的合约最近几天的收盘价，同一天的新值覆盖旧值；有变化时整文件重写 |
 | CAT-11 Report | PDF；每日回测收益是 CSV | 策略 | — | PDF 一次运行一个文件；backtest-returns.csv 每次回测覆盖 |
 | CAT-9 AuditLog + CAT-10 ObjectEntry | JSON | 供应商 / 策略 | — | 每个任务一个文件 |
 
 **账本怎么写**：账本只存在 S3（和 C2-deployment-ibkr 一致）。
 
-- 写完立刻上传：⑧ 写上一交易日的净值、⑯.3 写状态、㉓ 写 pending_new、⑰ 写下单前的持仓、㉕.3 写状态、㉕.4 写净值和收盘后的持仓之后，马上把这一个文件 PUT 到 S3，不等任务结束（㉙）。㉓ 发单直接失败 = IBKR 没收到，从账本删掉这条。发单后 container 死掉也不会丢记录；当天重跑还有 ㉒ 查 IBKR orderRef 兜底。
+- 写完立刻上传：⑧ 写上一交易日的净值、⑯.3 写状态、㉓ 写 pending_new、⑰ 写下单前的持仓和保证金、㉕.3 写状态、㉕.4 写净值、收盘后的持仓和保证金之后（⑯.3、㉓、㉕.3 写状态时同时追加订单状态变化事件），马上把这一个文件 PUT 到 S3，不等任务结束（㉙）。㉓ 发单直接失败 = IBKR 没收到，从账本删掉这条。发单后 container 死掉也不会丢记录；当天重跑还有 ㉒ 查 IBKR orderRef 兜底。
 - 加锁：任务开始时用条件写（`If-None-Match: *`）建 `_meta/lock`，已存在就退出；任务结束删除。锁里写 `started_at` 和 `expires`，过期的锁视为崩溃留下的，用 `If-Match` 覆盖；任务在锁过期之前自己停下。同一策略同一时间只有一个任务在跑，整文件上传不会互相覆盖。
 - 账本被误删或误改：靠 S3 versioning 恢复，`records/` 永不过期（D3.1）。
 
@@ -185,7 +191,7 @@ C4 图（`docs/C4_System_architecture/`）讲**程序**怎么分；这里的图�
 4. 写 `metadata/provider.yaml`：provider、vendor、api、**connection_env（只写环境变量的名字或前缀，不写值；IBKR 是 `IBKR_{ACCOUNT}_`）**、extractor。
 5. 放连接设置的值，不进 git（IBKR 没有 API key，只有账户 ID、Gateway 地址和端口、client ID，用户名和密码只给 IB Gateway；别的供应商有 API key 时也放在这里）：本地在仓库根目录 `.env` 里按 `connection_env` 的名字加；生产在 SSM Parameter Store 建同名的 standard parameter（免费），API key 这类机密在 AWS Secrets Manager 建 secret，都加到 ECS task definition的 `secrets` 里，作为同名环境变量注入。
 
-gold 的格式和引擎都不用改。
+gold 的格式和引擎都不用改。新供应商能给哪些数据，照 [IBKR 期货数据能力目录](provider/IBKR/futures-data-catalog.md) 的四级写一份同样的目录。
 
 ## 8. 修改和重新生成
 

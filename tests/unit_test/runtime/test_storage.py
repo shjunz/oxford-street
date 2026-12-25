@@ -119,7 +119,7 @@ def test_strategy_files_need_the_lock(s3):
     path = paths.DATA_DIR.parent / "strategy" / "demo" / "records" / "ibkr-orders.json"
     storage.save(path, "{}", "oxs.test")
     assert path.read_text() == "{}" and s3.list_etags("strategy/") == {}
-    s3.strategy = "demo"
+    s3.scope = "strategy/demo/"
     storage.save(path, "{}", "oxs.test")
     assert list(s3.list_etags("strategy/")) == ["strategy/demo/records/ibkr-orders.json"]
 

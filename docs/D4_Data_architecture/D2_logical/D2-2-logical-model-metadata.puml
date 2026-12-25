@@ -95,10 +95,12 @@ package "CAT 数据目录与运行元数据" $C_CAT {
       * run_id : string <<PK>>
       --
       strategy | provider : string <<FK>>（二选一）
+      deployment / account / trading_mode : string（实盘任务）
       * command : string
       * started_at / finished_at : datetime
       * exit_code : int
       * git_sha : string
+      steps : object[]（每个环节的耗时）
     }
     entity "CAT-10 ObjectEntry 写入对象" as ObjectEntry {
       * run_id : string <<PK,FK>>
@@ -113,6 +115,15 @@ package "CAT 数据目录与运行元数据" $C_CAT {
       --
       * kind : backtest | backtest_returns | live_trading
       * strategy : <<FK>>（D2.1 Strategy）
+    }
+    entity "CAT-12 AccountFence 账户 fence" as AccountFence {
+      * account : string <<PK>>
+      --
+      * deployment : string <<FK>>（D2.1 Deployment）
+      * strategy : string
+      mode : paper | live（账户种类，之后不能变）
+      * status : active | closed
+      * updated_at : datetime
     }
   }
 }
@@ -150,7 +161,7 @@ legend top left
   | 6 | DataFile → CleanRecord | gold 文件的记录 |  |  |  |
 
   <b>契约</b>　蓝色粗框的实体改了，D2.1 事实的列就变
-  <b>和 D2.1 的连接</b>　DailyBar 的 provider → Provider；Report 的 strategy → Strategy
+  <b>和 D2.1 的连接</b>　DailyBar 的 provider → Provider；Report 的 strategy → Strategy；AccountFence 的 deployment → Deployment
   <b>读完应知道</b>：任何一份 gold 都能沿 CleanRecord.sources → DownloadRecord 追到供应商的哪张表、哪次下载；
   任何一份共享特征都能沿 FeatureRecord.sources 追到用了哪些 gold；
   任何一次任务写了哪些文件、哪个版本，查 AuditLog / ObjectEntry

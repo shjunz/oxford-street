@@ -1,6 +1,7 @@
 """
 test_etl_pipeline.py - Integration tests of the IBKR data update: FakeIB
-downloads into bronze, then instruments and daily bars into a temporary gold.
+downloads into bronze, then instruments, daily bars and intraday bars into a
+temporary gold.
 """
 
 # %%
@@ -15,7 +16,7 @@ import pytest
 
 pytest.importorskip("ib_async")
 
-from oxs.etl.gold import read_daily_bars, read_table
+from oxs.etl.gold import read_daily_bars, read_intraday_bars, read_table
 from oxs.etl.provider.ibkr import pipeline
 from oxs.runtime import storage
 from tests.fakes import SMALL, TODAY, FakeIB
@@ -30,6 +31,9 @@ START = date(2026, 11, 2)
 # Download times of the first and second update
 FIRST = datetime(2026, 12, 11, 22, 30, tzinfo=timezone.utc)
 SECOND = datetime(2026, 12, 14, 22, 30, tzinfo=timezone.utc)
+
+# Intraday bars of MES every 30 minutes
+INTRADAY = {("MES", "CME"): [30]}
 
 # %%
 # Helpers
@@ -320,3 +324,72 @@ def test_full_rebuild_after_contfut_only_update(data_dir, download_clock):
     pd.testing.assert_series_equal(_closes("CONTFUT:MES:CME"), before)
     bars, _ = read_daily_bars(["1002"], START, TODAY)
     assert (bars["close_adj"] / bars["close_raw"]).to_numpy() == pytest.approx(0.99)
+
+# %%
+# Intraday Bars
+
+# Every 30-minute MES bar in gold
+def _intraday_bars():
+    """
+    IntradayBar rows of MES at 30 minutes over the last 30 days to TODAY.
+    """
+
+    bars, _ = read_intraday_bars(["CONTFUT:MES:CME"], 30, pd.Timestamp(TODAY - timedelta(days=30), tz="UTC"),
+                                 pd.Timestamp(TODAY + timedelta(days=1), tz="UTC"))
+    return bars
+
+def test_intraday_bars_reach_gold(data_dir, download_clock):
+    """
+    An intraday download asks IBKR for the last 30 days of 30-minute bars,
+    leaves out the bar still forming, and gold stores each bar at its end
+    time in the UTC day partition of that time.
+    """
+
+    ib = FakeIB(SMALL)
+    download_clock(datetime(2026, 12, 11, 20, 50, tzinfo=timezone.utc))
+    paths = pipeline.download(ib, SMALL, START, today=TODAY, intraday=INTRADAY)
+    intraday = [p for p in paths if p.parent.name == "CONTFUT_INTRADAY"]
+    assert len(intraday) == 1 and ("TRADES", "CONTFUT:MES", "30 mins/30 D") in ib.requests
+    counts = pipeline.build_gold(paths)
+
+    bars = _intraday_bars()
+    assert counts["intraday_bar"] == len(bars) > 0
+    assert bars["timestamp"].min() == pd.Timestamp("2026-11-12 00:30", tz="UTC")
+    assert bars["timestamp"].max() == pd.Timestamp("2026-12-11 20:30", tz="UTC")
+    assert (bars["timestamp"].diff().dropna() == pd.Timedelta(minutes=30)).all()
+    assert (data_dir / "gold" / "intraday_bar" / "date=2026-12-11" / "intraday_bar.parquet").exists()
+
+def test_same_day_intraday_download_asks_one_day(data_dir, download_clock):
+    """
+    A second download on the same day (the next rebalance slot) asks for one
+    day only, adds the bar completed since, and stores no bar twice.
+    """
+
+    ib = FakeIB(SMALL)
+    download_clock(datetime(2026, 12, 11, 20, 50, tzinfo=timezone.utc))
+    pipeline.build_gold(pipeline.download(ib, SMALL, START, today=TODAY, intraday=INTRADAY))
+    before = _intraday_bars()
+
+    download_clock(datetime(2026, 12, 11, 21, 20, tzinfo=timezone.utc))
+    ib.requests.clear()
+    counts = pipeline.build_gold(pipeline.download(ib, SMALL, START, today=TODAY, intraday=INTRADAY))
+    after = _intraday_bars()
+    assert ("TRADES", "CONTFUT:MES", "30 mins/1 D") in ib.requests
+    assert counts["intraday_bar"] == 1 and len(after) == len(before) + 1
+    assert after["timestamp"].max() == pd.Timestamp("2026-12-11 21:00", tz="UTC")
+
+def test_rebuild_loads_intraday_bars_again(data_dir, download_clock):
+    """
+    A full rebuild from every bronze file gives the same intraday gold, and
+    catch_up loads an intraday file the gold has not loaded yet.
+    """
+
+    download_clock(datetime(2026, 12, 11, 20, 50, tzinfo=timezone.utc))
+    paths = pipeline.download(FakeIB(SMALL), SMALL, START, today=TODAY, intraday=INTRADAY)
+    pipeline.build_gold([p for p in paths if p.parent.name != "CONTFUT_INTRADAY"], catch_up=True)
+    assert len(_intraday_bars()) > 0
+    before = _intraday_bars()
+
+    shutil.rmtree(data_dir / "gold")
+    pipeline.build_gold()
+    pd.testing.assert_frame_equal(_intraday_bars(), before)

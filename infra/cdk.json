@@ -1,4 +1,33 @@
 {
-  "app": "uv run --extra infra python app.py",
-  "context": { "bucket_name": "oxs-s3-bucket-1213" }
+  "app": "uv run --extra infra --extra live python app.py",
+  "context": {
+    "environments": {
+      "prod": {
+        "region": "eu-west-2",
+        "bucket_name": "oxs-s3-bucket-1213",
+        "stack_prefix": "oxs",
+        "secret_name": "oxs/ibkr/credentials",
+        "schedules_enabled": true,
+        "trading_mode": "paper",
+        "client_id_base": {"STRATEGY_EXAMPLE": 10},
+        "data_update": {"ibkr": "STRATEGY_EXAMPLE"},
+        "ib_gateway_version": "10.50.1l",
+        "ib_gateway_digest": "sha256:2ff128815a1f655ff65910683cb7c1b7b2f5a27c621e7601972492f3cae55c7f",
+        "ib_gateway_count": 0
+      },
+      "dev": {
+        "region": "eu-west-2",
+        "bucket_name": "oxs-dev-s3-bucket-1213",
+        "stack_prefix": "oxs-dev",
+        "secret_name": "oxs/ibkr/credentials",
+        "schedules_enabled": false,
+        "trading_mode": "paper",
+        "client_id_base": {"STRATEGY_EXAMPLE": 10},
+        "data_update": {"ibkr": "STRATEGY_EXAMPLE"},
+        "ib_gateway_version": "10.50.1l",
+        "ib_gateway_digest": "",
+        "ib_gateway_count": 0
+      }
+    }
+  }
 }

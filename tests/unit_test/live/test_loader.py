@@ -20,8 +20,12 @@ from oxs.live.loader import load_strategy
 # Strategy folders checked into the repository
 REPO_STRATEGIES = loader.STRATEGY_ROOT
 
-# config.yaml of strategy_example, the base of every test config
-BASE = yaml.safe_load((REPO_STRATEGIES / "strategy_example" / "config.yaml").read_text())
+# config.yaml of strategy_example, the base of every test config, with a fixed monthly rebalance rule whatever
+# strategy_example ships with: the roll_days and embargo checks depend on it. Daily bars only: 14:45 is not on
+# strategy_example's intraday bar boundary
+_EXAMPLE = yaml.safe_load((REPO_STRATEGIES / "strategy_example" / "config.yaml").read_text())
+BASE = {**_EXAMPLE, "data": {k: v for k, v in _EXAMPLE["data"].items() if k != "bar_minutes"},
+        "rebalance": {"days": "M", "times": ["14:45"], "timezone": "America/Chicago", "window_minutes": 10}}
 
 # data.py and weights.py of the test strategy
 DATA_PY = "def fetch(config, start, end):\n    return None\n"
@@ -279,3 +283,29 @@ def test_optional_block_errors(write_strategy, changes, message):
     write_strategy(**changes)
     with pytest.raises(ValueError, match=message):
         load_strategy("demo")
+
+@pytest.mark.parametrize("minutes,message", [
+    (7, "data.bar_minutes must be one of"),
+    (True, "data.bar_minutes must be one of"),
+    (30, "rebalance time 14:45 is not on a 30-minute bar boundary"),
+])
+def test_bar_minutes_errors(write_strategy, minutes, message):
+    """
+    A bar length IBKR does not serve, or a slot off the bar grid, is refused.
+    """
+
+    write_strategy(config={**copy.deepcopy(BASE), "data": {**BASE["data"], "bar_minutes": minutes}})
+    with pytest.raises(ValueError, match=message):
+        load_strategy("demo")
+
+def test_bar_minutes_on_the_slot_grid_loads(write_strategy):
+    """
+    30-minute bars with slots every 30 minutes from 08:30: every slot is on a
+    bar boundary.
+    """
+
+    write_strategy(config={**copy.deepcopy(BASE), "data": {**BASE["data"], "bar_minutes": 30},
+                           "rebalance": {"days": "D", "every_minutes": 30, "start": "08:30", "end": "15:00"},
+                           "split": {**BASE["split"], "embargo_sessions": 21}})
+    assert load_strategy("demo").config["data"]["bar_minutes"] == 30
+

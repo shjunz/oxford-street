@@ -9,16 +9,11 @@ description = "Factor-based strategies research"
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.11"
-dependencies = [
+dependencies = [   # what the ECS tasks need: the oxs image installs only these and the live, aws extras
     "numpy",
     "pandas",
     "pyarrow",
-    "scipy",
-    "statsmodels",
-    "numba",
     "exchange-calendars",
-    "fastapi",
-    "uvicorn",
     "python-dotenv",
     "pyyaml",       # src/oxs/etl/provider/{provider}/metadata/provider.yaml, strategy config.yaml
 ]
@@ -32,6 +27,13 @@ dev = [
 live = [            # paper trading runner (src/oxs/live): uv sync --extra live
     "ib_async",     # IBKR via TWS / IB Gateway (src/oxs/live/brokers/ibkr.py)
     "matplotlib",   # backtest / live trading report PDFs (src/oxs/simulation/simulation_report.py, src/oxs/risk/post_trade/live_report.py)
+]
+research = [        # src/oxs/research only, not in the oxs image (about 430 MB): uv sync --extra research
+    "scipy",        # src/oxs/research/eval/cs/metrics.py
+    "statsmodels",  # src/oxs/research/eval/cs/metrics.py
+    "numba",        # src/oxs/research/factor/operators.py
+    "fastapi",      # not imported by src/ yet
+    "uvicorn",      # not imported by src/ yet
 ]
 aws = [             # S3 storage backend (src/oxs/runtime/storage.py), used when OXS_S3_BUCKET is set
     "boto3>=1.41",  # conditional DeleteObject (IfMatch) on general purpose buckets

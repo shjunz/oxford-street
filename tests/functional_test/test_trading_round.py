@@ -36,6 +36,9 @@ STRATEGY_FILES = ("config.yaml", "data.py", "weights.py")
 # Clock of the run: Monday 2026-12-14, five minutes after the 14:45 slot
 NOW = datetime(2026, 12, 14, 14, 50, tzinfo=CT)
 
+# Rebalance rule of these rounds, whatever strategy_example ships with: the first session of the month at 14:45
+REBALANCE = {"days": "M", "times": ["14:45"], "timezone": "America/Chicago", "window_minutes": 10}
+
 # %%
 # Helpers
 
@@ -63,17 +66,21 @@ def round_env(tmp_path, data_dir, monkeypatch):
     folder.mkdir(parents=True)
     for name in STRATEGY_FILES:
         shutil.copy(source / name, folder / name)
-    # No shared features: these rounds run without the nightly data_update that computes them
+    # The registry as shipped: one deployment strategy_example in the strategy folder itself
+    shutil.copy(loader.STRATEGY_ROOT / "deployments.yaml", tmp_path / "strategy" / "deployments.yaml")
+    # No shared features: these rounds run without the nightly data_update that computes them; the rebalance rule is fixed
     content = yaml.safe_load((folder / "config.yaml").read_text())
-    (folder / "config.yaml").write_text(yaml.safe_dump({**content, "features": None}))
+    data = {k: v for k, v in content["data"].items() if k != "bar_minutes"}  # daily bars: 14:45 is off a 30-minute bar
+    (folder / "config.yaml").write_text(yaml.safe_dump({**content, "features": None, "rebalance": REBALANCE,
+                                                        "data": data}))
     for module in (loader, backtest_loader):
         monkeypatch.setattr(module, "STRATEGY_ROOT", tmp_path / "strategy")
         monkeypatch.setattr(module, "REPO_ROOT", tmp_path)
-    monkeypatch.setattr(ibkr, "settings", lambda account: {"account": account})
+    monkeypatch.setattr(ibkr, "settings", lambda account, command="rebalance": {"account": account, "command": command})
     monkeypatch.setattr(ibkr, "connect", lambda s: FakeIB())
     brokers = []
     monkeypatch.setattr(runner, "make_broker",
-                        lambda s: brokers.append(FakeBroker(NOW, margin_per_contract=10.0)) or brokers[-1])
+                        lambda s, command="rebalance": brokers.append(FakeBroker(NOW, margin_per_contract=10.0)) or brokers[-1])
 
     def config():
         return yaml.safe_load((folder / "config.yaml").read_text())
@@ -199,9 +206,10 @@ def test_submitted_round(round_env, nightly):
 
 def test_disabled_strategy_is_not_submitted(round_env):
     """
-    strategy_example ships with paper.enabled false: --submit is blocked.
+    With paper.enabled false, --submit is blocked.
     """
 
+    round_env["set_config"](paper={"enabled": False})
     assert cli.main(["rebalance", "strategy_example", "--submit", "--force"]) == 1
     record = _record(round_env["folder"])
     assert record["status"] == "blocked" and round_env["brokers"][-1].submitted == []
@@ -238,7 +246,7 @@ def test_status_prints_account(round_env, capsys):
 
     assert cli.main(["status", "strategy_example"]) == 0
     out = capsys.readouterr().out
-    assert "strategy_example · ibkr account STRATEGY_EXAMPLE · equity 1,000,000.00" in out
+    assert "strategy_example · deployment strategy_example (active) · ibkr account STRATEGY_EXAMPLE · equity 1,000,000.00" in out
     assert "positions (0)" in out
 
 # %%
@@ -251,7 +259,7 @@ def test_data_update_command(data_dir, monkeypatch):
     """
 
     from oxs.live.brokers import ibkr
-    monkeypatch.setattr(ibkr, "settings", lambda account: {"account": account})
+    monkeypatch.setattr(ibkr, "settings", lambda account, command="rebalance": {"account": account, "command": command})
     monkeypatch.setattr(ibkr, "connect", lambda s: FakeIB())
     pipeline.main(["--account", "demo", "--products", "MES:CME,MGC:COMEX", "--start", "2026-11-02"])
     ids = set(read_table("instrument")[0]["instrument_id"].astype(str))

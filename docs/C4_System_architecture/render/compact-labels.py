@@ -20,6 +20,7 @@ import sys
 from pathlib import Path
 
 from arrows import arrow_guide
+from owners import OWNER, ROLES
 from steps import STEPS, TASKS, dsl_steps, join_steps, split_steps, step_refs, tasks_of
 
 REL = re.compile(r'^(\S+) --> (\S+) <<(Relationship-([A-Za-z0-9+/=]+))>>(?: : "(.*)")?$')
@@ -191,6 +192,32 @@ def add_aws_icons(puml: str) -> str:
     return puml.replace("@startuml", "@startuml\n" + "\n".join(AWS_INCLUDES), 1)
 
 
+# C3 boxes: deployment status tag of workspace.dsl -> badge under the technology line (legend text in arrows.py)
+OWNER_COLOUR = "#1F4E79"
+DEPLOY_BADGES = {
+    "Deployed": ("[prod·paper]", "#2E7D32"),
+    "NotDeployed": ("[未部署]", "#C62828"),
+    "LocalOnly": ("[只在本机]", "#555555"),
+}
+COMPONENT_BOX = re.compile(r'^(\s*rectangle "==[^"]*?\[Component: [^\]]*\]</size>)(.*<<Element-([\w+/=]+)>>.*)$')
+
+
+def deploy_badges(puml: str) -> str:
+    """Component views: under its technology, each box shows its deployment status as a coloured badge and the
+    role that signs off its business rules (owners.py)."""
+    out = []
+    for line in puml.split("\n"):
+        m = COMPONENT_BOX.match(line)
+        tags = tags_of(m.group(3)) if m else set()
+        parts = [f"<color:{c}>{t}</color>" for tag, (t, c) in DEPLOY_BADGES.items() if tag in tags]
+        parts += [f"<color:{OWNER_COLOUR}>验收：{ROLES[t[len(OWNER):]][1]}</color>"
+                  for t in sorted(tags) if t.startswith(OWNER) and t[len(OWNER):] in ROLES]
+        if parts:
+            line = f"{m.group(1)}\\n<size:20><b>{'　'.join(parts)}</b></size>{m.group(2)}"
+        out.append(line)
+    return "\n".join(out)
+
+
 def no_auto_wrap(puml: str) -> str:
     """All views: no box wraps its text by width (lines break only at \\n in workspace.dsl), as in the D4 and I diagrams."""
     puml = re.sub(r"^\s*MaximumWidth: \d+;\n", "", puml, flags=re.M)
@@ -308,6 +335,7 @@ def compact(puml: str) -> str:
     puml = add_username_group(puml)
     puml = title_boundaries(puml)
     puml = escape_names(puml)
+    puml = deploy_badges(puml)
     if "Container View:" in puml or "Deployment View:" in puml:
         puml = path_containers(puml)
     colours = {}

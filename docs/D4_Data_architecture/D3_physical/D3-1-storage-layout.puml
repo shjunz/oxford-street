@@ -53,7 +53,11 @@ hide stereotype
 ' AuditLog、ObjectEntry 在 providers/ 和 strategy/ 各存一份，所以画两次。
 
 package "s3://$res("oxs-s3-bucket-1213")/　$awst("versioning") 开启，$awst("SSE-S3") encryption，禁止公开访问；全部 Standard $awst("storage class")，未完成的 $awst("multipart upload") 7 天后清理" as S3 $C_PIPE {
-  package "strategy/{name}/　每个策略一份" as S #FFFFFF {
+  package "strategy/{name}/　每个策略一份；实盘的 records/、_meta/ 在 deployments/{id}/ 下，每个 deployment 一份\n（strategy/deployments.yaml 出现之前的 deployment 用策略文件夹本身；STR-5、STR-6、回测报告只在策略文件夹）" as S #FFFFFF {
+    rectangle "<b>EXE-9</b> Settlement" as Se16 <<exe>> <<entity>>
+    rectangle "<b>EXE-9</b>　records/settlement.json\n<color:#555555>保留：永不删除，旧版本也保留</color>" as Sf16 <<exe>> <<file>>
+    rectangle "<b>EXE-8</b> Reconciliation" as Se15 <<exe>> <<entity>>
+    rectangle "<b>EXE-8</b>　records/ibkr-reconciliation.csv\n<color:#555555>保留：永不删除，旧版本也保留</color>" as Sf15 <<exe>> <<file>>
     rectangle "任务锁（不存实体）" as Se13 <<none>> <<entity>>
     rectangle "_meta/lock\n<color:#555555>保留：任务结束删除；崩溃留下的过期后下一个任务接管</color>" as Sf13 <<none>> <<file>>
     rectangle "<b>CAT-9</b> AuditLog + <b>CAT-10</b> ObjectEntry" as Se12 <<cat>> <<entity>>
@@ -66,12 +70,16 @@ package "s3://$res("oxs-s3-bucket-1213")/　$awst("versioning") 开启，$awst("
     rectangle "<b>EXE-6</b>　records/performance-attribution.csv\n<color:#555555>保留：永不删除，旧版本也保留</color>" as Sf10 <<exe>> <<file>>
     rectangle "<b>EXE-5</b> StrategyPnl" as Se9 <<exe>> <<entity>>
     rectangle "<b>EXE-5</b>　records/strategy-pnl.csv\n<color:#555555>保留：永不删除，旧版本也保留</color>" as Sf9 <<exe>> <<file>>
+    rectangle "<b>EXE-10</b> MarginSnapshot" as Se17 <<exe>> <<entity>>
+    rectangle "<b>EXE-10</b>　records/ibkr-margin.csv\n<color:#555555>保留：永不删除，旧版本也保留</color>" as Sf17 <<exe>> <<file>>
     rectangle "<b>EXE-4</b> PositionSnapshot" as Se8 <<exe>> <<entity>>
     rectangle "<b>EXE-4</b>　records/ibkr-positions.csv\n<color:#555555>保留：永不删除，旧版本也保留</color>" as Sf8 <<exe>> <<file>>
     rectangle "<b>EXE-3</b> EquitySnapshot" as Se7 <<exe>> <<entity>>
     rectangle "<b>EXE-3</b>　records/ibkr-equity.csv\n<color:#555555>保留：永不删除，旧版本也保留</color>" as Sf7 <<exe>> <<file>>
     rectangle "<b>EXE-2</b> Fill" as Se6 <<exe>> <<entity>>
     rectangle "<b>EXE-2</b>　records/ibkr-fills.json\n<color:#555555>保留：永不删除，旧版本也保留</color>" as Sf6 <<exe>> <<file>>
+    rectangle "<b>EXE-11</b> OrderEvent" as Se18 <<exe>> <<entity>>
+    rectangle "<b>EXE-11</b>　records/ibkr-order-events.csv\n<color:#555555>保留：永不删除，旧版本也保留</color>" as Sf18 <<exe>> <<file>>
     rectangle "<b>EXE-1</b> Order" as Se5 <<exe>> <<entity>>
     rectangle "<b>EXE-1</b>　records/ibkr-orders.json\n<color:#555555>保留：永不删除，旧版本也保留</color>" as Sf5 <<exe>> <<file>>
     rectangle "<b>STR-6</b> SimPosition" as Se4 <<str>> <<entity>>
@@ -82,6 +90,12 @@ package "s3://$res("oxs-s3-bucket-1213")/　$awst("versioning") 开启，$awst("
     rectangle "<b>STR-3、STR-4</b>　records/{exec_session}T{HHMM}-rebalance.json\n<color:#555555>保留：永不删除，旧版本也保留</color>" as Sf2 <<str>> <<file>>
     rectangle "<b>STR-1</b> Strategy + <b>STR-2</b> UniverseMembership" as Se1 <<str>> <<entity>>
     rectangle "<b>STR-1、STR-2</b>　config.yaml\n<color:#555555>保留：永不删除</color>" as Sf1 <<str>> <<file>>
+  }
+  package "accounts/{account}/　每个 IBKR 账户一份" as A #FFFFFF {
+    rectangle "账户锁（不存实体）" as Ae2 <<none>> <<entity>>
+    rectangle "_meta/lock\n<color:#555555>保留：任务结束删除；崩溃留下的过期后下一个任务接管</color>" as Af2 <<none>> <<file>>
+    rectangle "<b>CAT-12</b> AccountFence" as Ae1 <<cat>> <<entity>>
+    rectangle "<b>CAT-12</b>　_meta/deployment.json\n<color:#555555>保留：永不删除，旧版本也保留</color>" as Af1 <<cat>> <<file>>
   }
   package "feature/　共享特征，全系统一份，所有策略只读" as F #FFFFFF {
     rectangle "<b>CAT-8</b> FeatureRecord" as Fe2 <<cat>> <<entity>>
@@ -94,8 +108,14 @@ package "s3://$res("oxs-s3-bucket-1213")/　$awst("versioning") 开启，$awst("
     rectangle "_meta/lock\n<color:#555555>保留：写完删除；崩溃留下的过期后下一个任务接管</color>" as Gf5 <<none>> <<file>>
     rectangle "<b>CAT-7</b> CleanRecord" as Ge4 <<cat>> <<entity>>
     rectangle "<b>CAT-7</b>　每个 .parquet 旁边的同名 .json\n<color:#555555>保留：当前版本永不删除，旧版本 30 天后删除</color>" as Gf4 <<cat>> <<file>>
+    rectangle "<b>MKT-3</b> IntradayBar" as Ge6 <<mkt>> <<entity>>
+    rectangle "<b>MKT-3</b>　intraday_bar/date={YYYY-MM-DD}/intraday_bar.parquet\n<color:#555555>保留：当前版本永不删除，旧版本 30 天后删除</color>" as Gf6 <<mkt>> <<file>>
     rectangle "<b>MKT-1</b> DailyBar" as Ge3 <<mkt>> <<entity>>
     rectangle "<b>MKT-1</b>　daily_bar/year={YYYY}/daily_bar.parquet\n<color:#555555>保留：当前版本永不删除，旧版本 30 天后删除</color>" as Gf3 <<mkt>> <<file>>
+    rectangle "<b>REF-4</b> RollSchedule" as Ge8 <<ref>> <<entity>>
+    rectangle "<b>REF-4</b>　roll_schedule/roll_schedule.parquet\n<color:#555555>保留：当前版本永不删除，旧版本 30 天后删除</color>" as Gf8 <<ref>> <<file>>
+    rectangle "<b>REF-3</b> TradingSession" as Ge7 <<ref>> <<entity>>
+    rectangle "<b>REF-3</b>　trading_session/year={YYYY}/trading_session.parquet\n<color:#555555>保留：当前版本永不删除，旧版本 30 天后删除</color>" as Gf7 <<ref>> <<file>>
     rectangle "<b>REF-2</b> InstrumentIdentifier" as Ge2 <<ref>> <<entity>>
     rectangle "<b>REF-2</b>　instrument_identifier/instrument_identifier.parquet\n<color:#555555>保留：当前版本永不删除，旧版本 30 天后删除</color>" as Gf2 <<ref>> <<file>>
     rectangle "<b>REF-1</b> Instrument" as Ge1 <<ref>> <<entity>>
@@ -119,6 +139,10 @@ package "s3://$res("oxs-s3-bucket-1213")/　$awst("versioning") 开启，$awst("
   }
 }
 
+Se16 --> Sf16
+Se17 --> Sf17
+Se18 --> Sf18
+Se15 --> Sf15
 Se13 --> Sf13
 Se12 --> Sf12
 Se11 --> Sf11
@@ -133,11 +157,16 @@ Se4 --> Sf4
 Se3 --> Sf3
 Se2 --> Sf2
 Se1 --> Sf1
+Ae2 --> Af2
+Ae1 --> Af1
 Fe2 --> Ff2
 Fe1 --> Ff1
 Ge5 --> Gf5
 Ge4 --> Gf4
 Ge3 --> Gf3
+Ge6 --> Gf6
+Ge8 --> Gf8
+Ge7 --> Gf7
 Ge2 --> Gf2
 Ge1 --> Gf1
 Pe7 --> Pf7

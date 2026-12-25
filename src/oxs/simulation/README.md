@@ -1,46 +1,56 @@
-# oxs.simulation：仿真交易
+# 仿真交易（oxs.simulation）
 
-用历史数据模拟策略的表现，不需要账户。它和 [oxs.live](../live/README.md) 用同一份策略代码，但互不调用。
+用历史数据模拟策略的表现，不需要账户：上线前的回测（Backtest），和上线后每天给实盘做对照的每日仿真（Daily Sim）。它和 [实盘交易](../live/README.md) 用同一份策略代码，但互不调用。
 
-## C3 Component
+本文按从业务到技术的顺序分为 5 部分，技术索引附在文末：01. Business Overview、02. Business Workflow、03. Available Resources、04. Daily Operations、05. Current Status & Roadmap。
+
+## 01. Business Overview
+
+Business Overview 指这个模块替谁做什么、在整个系统的哪一步。
+
+| 项目 | 内容 |
+| --- | --- |
+| 业务目标 | 上线前：证明策略在历史上值得上线（回测报告）；上线后：给出"如果按仿真假设执行，策略今天应该赚多少"，作为实盘的对照 |
+| 适用岗位 | Simulation / Performance（主）、Strategy / Portfolio Manager、Quant Researcher |
+| 职责 | ⑭ 读公有 gold、用策略代码算每日权重、按假设成交、算每日收益；⑮ 写回测报告和每日回测收益，或写当天的仿真盈亏、仿真持仓 |
+| 不做的事 | 不连 IBKR、不下载数据、不下单；不经过风控和整数手取整（输入是策略算出的原始每日权重） |
+| 什么时候运行 | 回测：Quant Developer 随时手动运行，上线前必须看过报告；每日仿真：从策略上线日起每个交易日一次（计划在 data_update 之后自动运行） |
+
+| 对比 | 回测（Backtest） | 每日仿真（Daily Sim） |
+| --- | --- | --- |
+| 区间 | `backtest_start` 到最近一个已收盘交易日 | 只算当天 |
+| 输出 | 回测报告 PDF、每日回测收益 | 当天的仿真盈亏、仿真持仓 |
+| 写法 | 每次覆盖 | 只追加，已有的日子不改 |
+| 用途 | 上线前决策 | 收益归因（实盘减仿真） |
+
+### 谁验收哪个 component
+
+下表列出本模块 C3 图上每个 component 的验收岗位（审查它的业务规则、确认结果对不对）和协作岗位（用到它的结果），C3 图上每个框也标着验收岗位。各岗位的职责范围见 [根目录 README](../../../README.md) 第 3 部分。
+
+<!-- component-owners:start（make diagrams 从 workspace.dsl 生成，不要手改） -->
+| C3 分组 | 状态 | 验收岗位 | 协作岗位 | component |
+| --- | --- | --- | --- | --- |
+| ⑭-⑮ Backtest 运行流程 | 已实现 | Simulation / Performance | Operations / Quant Developer | `__main__.py` |
+| ⑭-⑮ Backtest 运行流程 | 已实现 | Simulation / Performance | Strategy / Portfolio Manager | `backtest_run.py` |
+| ⑭-⑮ Backtest 运行流程 | 已实现 | Simulation / Performance | Operations / Quant Developer | `loader.py` |
+| ⑭-⑮ Backtest 运行流程 | 已实现 | Simulation / Performance | Strategy / Portfolio Manager | `backtest_returns.py` |
+| ⑭-⑮ Daily Sim 运行流程 | 已实现 | Simulation / Performance | Risk Analyst | `daily_sim.py` |
+| ⑭ 仿真引擎 | 部分实现 | Simulation / Performance | Strategy / Portfolio Manager | `simulation_engine.py` |
+| ⑮ 仿真报告 | 已实现 | Simulation / Performance | Strategy / Portfolio Manager | `simulation_report.py` |
+| ⑮ 仿真报告 | 已实现 | Simulation / Performance | ETL / Researcher | `sample_split.py` |
+| ⑮ 仿真报告 | 部分实现 | Simulation / Performance | Risk Analyst | `performance_metrics.py` |
+| ⑮ 仿真报告 | 已实现 | Simulation / Performance | — | `report_table.py` |
+<!-- component-owners:end -->
+
+## 02. Business Workflow
+
+Business Workflow 指仿真的成交假设、收益计算、样本划分和与实盘的差别。
 
 ![C3 仿真交易](../../../docs/C4_System_architecture/simulation/C3-simulation.svg)
 
-## C4 Code
+### 成交假设
 
-![C4 仿真交易](../../../docs/C4_System_architecture/simulation/C4-simulation.svg)
-
-## 运行
-
-回测由 Quant Developer 手动运行，策略上线前必须看过回测报告：
-
-```bash
-python -m oxs.simulation backtest strategy_example
-```
-
-从 config.yaml 的 `backtest_start`（没有就取最近 `lookback_sessions` 个交易日）回测到最近一个已收盘的交易日。只读公有 gold，不连 IBKR、不下载；gold 没覆盖这段时间会打印 `WARNING`，先更新数据再重跑。
-
-结果写到策略的 `records/`：
-
-| 文件 | 内容 |
-| --- | --- |
-| `最后交易日-backtest_IS-起止_OOS-起止.pdf`（没有 split 时是 `_FULL-起止`） | 回测报告。换一种样本划分重跑会另存一份 |
-| `backtest-returns.csv` | 策略、基准的日收益和换手，每次覆盖。paper 账户的 `performance` 用它和实盘对比 |
-
-每日仿真给已经上线的策略用，每个交易日数据更新之后运行一次，和回测一样只读公有 gold：
-
-```bash
-python -m oxs.simulation daily-sim strategy_example
-python -m oxs.simulation daily-sim strategy_example --session 2026-12-14   # 补跑漏掉的一天
-```
-
-每次只往 `records/` 的 `sim-pnl.csv`、`sim-positions.csv` 追加一个交易日。这天已有就不改，所以以后改代码、修正 gold 都不影响历史。还没上线时什么都不写，返回 0；gold 没有这一天时返回 1，先更新数据再跑。
-
-## 规则
-
-### 成交时间
-
-用连续合约的日线。信号日 t 的权重在 t+1（= 实盘的执行日）按 config.yaml 的 `paper.order_type` 成交：
+用连续合约的日线。信号日 t 的权重在 t+1（= 实盘的执行日）按 `config.yaml` 的 `paper.order_type` 成交：
 
 ```
 收盘 t                    t+1                                         收盘 t+2
@@ -50,40 +60,112 @@ python -m oxs.simulation daily-sim strategy_example --session 2026-12-14   # 补
   │                         │        才成交，按限价；没成交保持原仓位          │
 ```
 
-- **成交当天的收益**：旧权重 × (成交价 / t 收盘价 − 1) + 新权重 × (t+1 收盘价 / 成交价 − 1)。没交易或没成交的品种按持有权重 × 收盘到收盘的收益。
 - **限价**：取策略 `limit_prices` 在信号日 t 那一行。
 - **调仓日**：和实盘用同一个调仓日历，其余日子沿用上次的权重。
 - **统计起点**：第一次成交的那天。
 
-### 和实盘的差别
+### 收益计算
 
-- **数据**：实盘在 t+1 的某个调仓时间点下单，能看到 t+1 到当时为止的日线；回测不模拟日内时间点，也不用 t+1 当天的数据算权重。
-- **成本**：config.yaml 的 `costs` 填了才扣，每次成交扣手续费和滑点（限价单没有滑点）；不填就是不计成本。连续合约内部的换月不扣，实盘换月要付。
-- **回撤降仓**：实盘按 `drawdown` 降仓时，回测和每日仿真不跟着降。
-- **权重漂移**：回测在调仓日之间不考虑权重随价格漂移。
+```
+成交当天的收益 = 旧权重 × (成交价 ÷ t 收盘价 − 1) + 新权重 × (t+1 收盘价 ÷ 成交价 − 1)
+没交易或没成交的品种 = 持有权重 × (今天收盘价 ÷ 昨天收盘价 − 1)
+成本（填了 costs 才扣）= 每次成交扣手续费和滑点（限价单没有滑点）
+```
 
-### 每日仿真
+**数值示例**（示例数字，市价单）：旧权重 0.20、新权重 0.30，t 收盘 100，t+1 开盘 101 成交，t+1 收盘 103：
 
-- **起点**：第一次真正下单（`submitted` / `partial`）的执行日。之前没有持仓，当天按前一个交易日的权重建仓，不管那天是不是调仓日，和实盘第一次建仓一样；之后按调仓日历调仓。
-- **盈亏**：`position_pnl` 是隔夜持仓的收盘到收盘盈亏，`trade_pnl` 是当天成交从成交价到收盘价的盈亏，已扣滑点；两项之和减手续费等于引擎的当日收益 × `paper.capital`。
-- **持仓**：连续合约的手数，不取整；没有持仓的品种写 `qty` = 0。
-- **成本**：按 config.yaml 的 `costs`，当时用的假设和滑点金额（`slippage`）也写进 `sim-pnl.csv`；没填都写 0。
-- **代码版本**：补跑用的是补跑时的代码和 gold，不是当天的；`git_sha`、`data_as_of`、`run_at` 记着是哪一次。
+```
+0.20 × (101 ÷ 100 − 1) + 0.30 × (103 ÷ 101 − 1) = 0.0020 + 0.0059 = 0.79%（扣成本前）
+```
 
 ### 样本划分
 
 | 段 | 范围 | 用途 |
 | --- | --- | --- |
-| IS | `backtest_start` 到 `split.is_end` | 选 params |
+| IS | `backtest_start` 到 `split.is_end` | 选参数 |
 | Embargo | `is_end` 之后的 `embargo_sessions` 个交易日 | 不参与评价，隔开 IS 和 OOS |
-| OOS | Embargo 之后到信号日 | 只做报告，不能拿来改 params |
+| OOS | Embargo 之后到信号日 | 只做报告，不能拿来改参数 |
 
-### 相同的文件
+strategy_example：IS 到 2025-06-30，Embargo 21 个交易日，之后是 OOS。
 
-`loader.py` 和 [oxs.live](../live/README.md) 里的同名文件内容相同；`performance_metrics.py`、`report_table.py` 和 [oxs.risk.post_trade](../risk/post_trade/README.md) 里的同名文件内容相同。改一份就要改另一份，`tests/unit_test/test_copies.py` 会检查。
+### 每日仿真
 
-## 计划中
+- **起点**：第一次真正下单（`submitted` / `partial`）的执行日。之前没有持仓，当天按前一个交易日的权重建仓，不管那天是不是调仓日，和实盘第一次建仓一样；之后按调仓日历调仓。
+- **盈亏**：`position_pnl` 是隔夜持仓的收盘到收盘盈亏，`trade_pnl` 是当天成交从成交价到收盘价的盈亏，已扣滑点；两项之和减手续费等于当日收益 × `paper.capital`。列和实盘的策略每日盈亏相同，可以直接相减。
+- **持仓**：连续合约的手数，不取整；没有持仓的品种写 `qty` = 0。
+- **成本**：按 `config.yaml` 的 `costs`，当时用的假设和滑点金额也写进 `sim-pnl.csv`；没填都写 0。
+- **只追加**：这天已有就不改，所以以后改代码、修正 gold 都不影响历史。补跑用的是补跑时的代码和 gold，`git_sha`、`data_as_of`、`run_at` 记着是哪一次。
 
-- **每日仿真自动运行**：触发方式和 ECS task definition还没定，现在手动运行。
-- **和实盘一致的风控**：按上限调整权重、按回撤降低仓位做好后，回测改成按日循环，调用 [oxs.risk](../risk/README.md) 的同一套函数。
-- **共用指标**：改用 [oxs.research.eval](../research/eval/README.md) 的指标。
+### 和实盘的差别
+
+这些差别是实盘和仿真收益不同的原因，收益归因按 [Post-trade 风控](../risk/post_trade/README.md) 的 6 项拆开：
+
+| 差别 | 仿真 | 实盘 | 归因里的列 |
+| --- | --- | --- | --- |
+| 下单时刻 | t+1 开盘或收盘，不模拟日内时间点 | t+1 的某个调仓时间点，能看到当时为止的日线 | `residual` |
+| 手数 | 连续合约手数，不取整 | 到期月合约整数手 | `rounding` |
+| 换月 | 连续合约内部换月不扣成本 | 实际换月要付成本，有基差 | `roll_basis`、`commission` |
+| 回撤降仓 | 不跟着降 | 按 `drawdown` 降 | `rounding` |
+| 权重漂移 | 调仓日之间不考虑权重随价格漂移 | 持仓手数不变 | — |
+| 风控 | 不经过 | 超限整次不下单 | — |
+
+## 03. Available Resources
+
+Available Resources 指你能用的报告、数据和工具。样例见 [报告样例](../../../docs/report_example/README.md)。
+
+| 资源 | 内容 | 文件或位置 |
+| --- | --- | --- |
+| 回测报告 PDF | 回测曲线、回撤，以及 IS / Embargo / OOS 各段的年化收益、波动、Sharpe、最大回撤 | 本机 `strategy/{策略}/records/{最后交易日}-backtest_IS-起止_OOS-起止.pdf`（没有样本划分时是 `_FULL-起止`），换一种划分重跑会另存一份 |
+| 每日回测收益 | 每个交易日一行：`strategy`、`benchmark`（等权基准）、`turnover` | 本机 `records/backtest-returns.csv`，每次覆盖 |
+| 仿真盈亏 | 每个交易日一行：`position_pnl`、`trade_pnl`、`commission`、`pnl`、`return`、成本假设、`git_sha`、`data_as_of`、`run_at` | S3 `strategy/{策略}/records/sim-pnl.csv` |
+| 仿真持仓 | 每个交易日每个品种一行：收盘时的仿真持仓 | S3 `strategy/{策略}/records/sim-positions.csv` |
+| 实盘对照 | 表现评估报告第 3 页、收益归因 | 见 [Post-trade 风控](../risk/post_trade/README.md) |
+| dashboard `OXS-Strategy` 第 05 节 Simulation | tracking error、实盘减仿真的差额和剩余项；回测 N/A | AWS console → CloudWatch → Dashboards |
+| 历史行情 | 公有 gold 的连续合约日线 | 见 [数据ETL](../etl/README.md) |
+
+## 04. Daily Operations
+
+Daily Operations 指上线前、上线后各要做什么，结果怎么看，异常怎么查。
+
+**上线前（每个新策略或改参数后）：**
+
+1. Quant Developer 运行回测，你读回测报告。
+2. 只按 IS 段的结果选参数；OOS 段只看，不拿来改参数。
+3. 看换手、最大回撤是否和风控上限（`paper.limits`）匹配，不匹配就先收紧上限或改策略。
+
+**上线后每天：**
+
+1. 确认当天的仿真结果已经写进 `sim-pnl.csv`（每日仿真还没部署，现在要手动运行，漏掉的日子用 `--session` 补跑）。
+2. 和实盘对照：看表现评估报告第 3 页的归因。
+
+**异常怎么查：**
+
+| 现象 | 先查什么 |
+| --- | --- |
+| 回测打印 `WARNING` | gold 没覆盖回测区间：先更新数据（data_update）再重跑 |
+| 每日仿真返回 1 | gold 没有这一天：先更新数据再跑 |
+| 每日仿真什么都没写，返回 0 | 策略还没上线（没有已提交的调仓） |
+| 回测和每日仿真对不上 | 补跑用的是补跑时的代码和 gold；看 `git_sha`、`data_as_of` |
+
+**权限边界：** 回测只在本机运行，结果不上传 S3；`sim-pnl.csv` 只追加，不能手改历史行。
+
+## 05. Current Status & Roadmap
+
+Current Status & Roadmap 指已经能用的功能、现在的限制和计划。
+
+| 类别 | 内容 |
+| --- | --- |
+| 已实现 | 回测和回测报告、每日仿真、成本假设、IS / Embargo / OOS；回测只在本机运行 |
+| 现有限制 | 每日仿真没有部署，只能手动运行；只用日线，不模拟日内调仓时间点；IBKR 连续合约的日线历史很短（strategy_example 的品种从 2022-12 到 2023-12 不等），只适合演示，不能用于真实研究；回测结果不在 S3，paper 账户的报告要对比时手动上传 `backtest-returns.csv` |
+| 计划 | 每日仿真在 data_update 成功后自动运行；回测和 Pre-trade 共用同一套权重调整规则（按上限调整、回撤降仓）；回测报告改用 [策略研究](../research/README.md) 的评价指标；回测和每日仿真按调仓时间点运行（[日内设计草案](../../../docs/src_next_update/2026_12_24_intraday.md)） |
+| 待确认 | 每日仿真的触发方式和 ECS task definition（registry R8）；日内回测能用多长的 IBKR 日内历史 |
+
+提出改进的方法见 [新员工阅读导航](../../../README.md) 第 4 部分。
+
+## 技术索引
+
+- **C4 代码图**：![C4 仿真交易](../../../docs/C4_System_architecture/simulation/C4-simulation.svg)
+- **回测命令**：`python -m oxs.simulation backtest strategy_example`。从 `backtest_start`（没有就取最近 `lookback_sessions` 个交易日）回测到最近一个已收盘的交易日；只读公有 gold，不连 IBKR、不下载。
+- **每日仿真命令**：`python -m oxs.simulation daily-sim strategy_example`；补跑漏掉的一天加 `--session 2026-12-14`。每次只往 `records/` 的 `sim-pnl.csv`、`sim-positions.csv` 追加一个交易日；还没上线时什么都不写，返回 0；gold 没有这一天时返回 1。
+- **文件**：`__main__.py`（命令行）、`backtest_run.py`、`loader.py`、`backtest_returns.py`（⑭–⑮ Backtest）、`daily_sim.py`（⑭–⑮ Daily Sim）、`simulation_engine.py`（⑭）、`simulation_report.py`、`sample_split.py`、`performance_metrics.py`、`report_table.py`（⑮）。
+- **相同的文件**：`loader.py` 和 [oxs.live](../live/README.md) 里的同名文件内容相同；`performance_metrics.py`、`report_table.py` 和 [oxs.risk.post_trade](../risk/post_trade/README.md) 里的同名文件内容相同。改一份就要改另一份，`tests/unit_test/test_copies.py` 会检查。

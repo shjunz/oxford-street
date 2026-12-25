@@ -15,6 +15,7 @@ import pytest
 
 from oxs.etl import paths
 from oxs.runtime import storage, task
+from oxs.runtime.timing import timed
 from tests.schema_check import schema_errors
 
 # %%
@@ -101,6 +102,22 @@ def test_task_restores_saves_and_audits(s3, demo):
     keys = s3.list_etags("strategy/")
     assert LOCK not in keys and not any(k.endswith(".part") for k in keys)
 
+def test_audit_log_has_step_timings(s3, demo):
+    """
+    The audit log keeps the time of the record download, of each step the
+    command timed and of the upload, in that order.
+    """
+
+    def run():
+        with timed("⑦–⑧ clock and calendar"):
+            pass
+
+    assert task.run_task(run, "cmd", strategy="demo") == 0
+    steps = _audit(s3)["steps"]
+    assert [(x["step"], x["depth"]) for x in steps] == [
+        ("㉘.5 download records", 0), ("⑦–⑧ clock and calendar", 0), ("㉙ save files", 0)]
+    assert all(x["seconds"] >= 0 and x["offset"] >= 0 for x in steps)
+
 def test_code_is_never_taken_from_s3(s3, demo):
     """
     An older config.yaml in S3 does not replace the one from git; the task
@@ -174,6 +191,16 @@ def test_failed_command_is_saved_and_audited(s3, demo):
 
     assert task.run_task(run, "cmd", strategy="demo") == task.ERROR_CODE
     assert _audit(s3)["exit_code"] == 2 and "strategy/demo/records/note.txt" in s3.list_etags("strategy/")
+
+def test_last_line_gives_the_exit_code(s3, demo, capsys):
+    """
+    The last log line names the command and its exit code, which the
+    CloudWatch metric filters count.
+    """
+
+    assert task.run_task(lambda: 0, "python -m oxs.live rebalance demo --submit", strategy="demo") == 0
+    last = capsys.readouterr().out.splitlines()[-1]
+    assert last == "task finished: python -m oxs.live rebalance demo --submit exit_code=0"
 
 @pytest.mark.parametrize("stop", ["sigterm", "time limit"])
 def test_stopped_task_still_finishes(s3, demo, monkeypatch, stop):
@@ -265,3 +292,105 @@ def test_read_only_works_without_s3(s3, demo, monkeypatch, capsys):
     monkeypatch.setattr(s3, "list_etags", broken)
     assert task.run_read_only(lambda: 0, "demo") == 0
     assert "using the local ones" in capsys.readouterr().err
+
+def test_metric_lines_only_on_s3(monkeypatch, capsys):
+    """
+    A strategy metric is a JSON log line on S3, nothing locally; an unknown name fails.
+    """
+
+    monkeypatch.setattr(storage, "BUCKET", None)
+    task.print_metric("demo", "Drawdown", 0.05)
+    assert capsys.readouterr().out == ""
+    monkeypatch.setattr(storage, "BUCKET", "demo-bucket")
+    task.print_metric("demo", "Drawdown", 0.05, "demo_d1", "DEMO")
+    assert json.loads(capsys.readouterr().out) == {"oxs_metric": "Drawdown", "strategy": "demo", "deployment": "demo_d1",
+                                                   "account": "DEMO", "value": 0.05}
+    with pytest.raises(KeyError):
+        task.print_metric("demo", "drawdown", 0.05)
+
+# %%
+# Deployments
+
+# Deployment d1 of demo on account DEMO, with its own folder
+@pytest.fixture
+def d1(demo):
+    """
+    A deployment of strategy demo whose records/ and _meta/ are under demo/deployments/d1.
+    """
+
+    from oxs.live.deployments import Deployment
+
+    folder = demo / "deployments" / "d1"
+    (folder / "records").mkdir(parents=True)
+
+    return Deployment(id="d1", strategy="demo", account="DEMO", mode="paper", status="active", start=None, end=None,
+                      capital=None, config_version="UNKNOWN", folder=folder)
+
+def test_deployment_task_holds_the_account_lock(s3, d1, capsys):
+    """
+    A deployment's task locks its account, not its strategy: while another task of the account runs,
+    it does not run; the strategy lock of another deployment does not stop it.
+    """
+
+    account_lock = task.account_folder("DEMO") / "_meta" / "lock"
+    body = storage.acquire_lock(account_lock, "other", timedelta(hours=1))
+    assert task.run_task(lambda: pytest.fail("ran"), "cmd", strategy="demo", deployment=d1) == 1
+    assert "held by other" in capsys.readouterr().out
+    storage.release_lock(account_lock, body)
+
+    storage.acquire_lock(paths.DATA_DIR.parent / "strategy" / "demo" / "_meta" / "lock", "other", timedelta(hours=1))
+    assert task.run_task(lambda: 0, "cmd", strategy="demo", deployment=d1) == 0
+    assert "accounts/DEMO/_meta/lock" not in s3.list_etags("accounts/")
+
+def test_deployment_task_saves_its_folder_and_audit(s3, d1):
+    """
+    The deployment's records are saved under its folder and the audit log names the strategy,
+    the deployment and the account.
+    """
+
+    def run():
+        storage.save(d1.folder / "records" / "note.txt", "x", "test")
+
+    assert task.run_task(run, "cmd", strategy="demo", deployment=d1) == 0
+    audit = _audit(s3, "strategy/demo/deployments/d1")
+    assert (audit["strategy"], audit["deployment"], audit["account"]) == ("demo", "d1", "DEMO")
+    assert "strategy/demo/deployments/d1/records/note.txt" in s3.list_etags("strategy/")
+
+def test_step_and_run_lines(s3, d1, capsys):
+    """
+    On S3 each timed step becomes one JSON line with its C4 component, and the run one line whose
+    steps_seconds only adds up the top-level steps, so nested steps are not counted twice.
+    """
+
+    def run():
+        with timed("⑯ pre-trade checks"):
+            with timed("⑰ margin"):
+                pass
+        with timed("unnumbered"):
+            pass
+
+    assert task.run_task(run, "python -m oxs.live rebalance demo --submit", strategy="demo", deployment=d1) == 0
+    lines = [json.loads(x) for x in capsys.readouterr().out.splitlines() if x.startswith("{")]
+    steps = {x[task.STEP_KEY]: x for x in lines if task.STEP_KEY in x}
+    assert steps["⑯ pre-trade checks"]["component"] == steps["⑰ margin"]["component"] == "Pre-trade Risk"
+    assert steps["⑰ margin"]["depth"] == 1 and steps["unnumbered"]["component"] == "N/A"
+    assert {x["deployment"] for x in steps.values()} == {"d1"} and {x["command"] for x in steps.values()} == {
+        "rebalance"}
+    run_line, = [x for x in lines if task.RUN_KEY in x]
+    top = sum(x["seconds"] for x in steps.values() if x["depth"] == 0)
+    assert run_line["steps_seconds"] == pytest.approx(top, abs=0.002) and run_line["exit_code"] == 0
+    assert run_line["seconds"] >= run_line["steps_seconds"] and run_line["account"] == "DEMO"
+
+def test_event_lines_keep_missing_values_as_null(monkeypatch, capsys):
+    """
+    A missing or non-finite value of an event stays null (N/A on the dashboard), never zero; locally
+    nothing is printed.
+    """
+
+    monkeypatch.setattr(storage, "BUCKET", None)
+    task.print_event("performance", {"sharpe": 1.0})
+    assert capsys.readouterr().out == ""
+    monkeypatch.setattr(storage, "BUCKET", "demo-bucket")
+    task.print_event("performance", {"sharpe": float("nan"), "nav": float("inf"), "pnl": None, "orders": 0})
+    assert json.loads(capsys.readouterr().out) == {"oxs_event": "performance", "sharpe": None, "nav": None,
+                                                   "pnl": None, "orders": 0}

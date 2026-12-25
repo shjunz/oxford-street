@@ -5,10 +5,11 @@ alert_messages.py - The text of every alert e-mail, and a preview of it with a s
 # All alert texts live here, so they can be read and changed in one place (AD-48):
 #     make alert-preview                       # the e-mails with the sample event below
 #     make alert-preview EVENT=event.json      # the e-mails with a saved ECS event
-#     npx aws-cdk deploy oxs-ops               # put the changed texts live (from infra/)
-# The oxs-ops stack (PR 5) makes one EventBridge rule per task in TASKS, whose SNS target gets
+#     npx aws-cdk deploy oxs-ops -c env=prod   # put the changed texts live (from infra/)
+# ops_stack.py makes one EventBridge rule per task in TASKS, whose SNS target gets
 # events.RuleTargetInput.from_multiline_text(task_stopped(task, events.EventField.from_path)),
-# and gives each CloudWatch alarm its text from ALARM_DESCRIPTIONS.
+# gives each CloudWatch alarm its text from ALARM_DESCRIPTIONS, and hands COST_STOPPED to the
+# Lambda oxs-cost-stop.
 
 # %%
 # Imports
@@ -22,6 +23,13 @@ from pathlib import Path
 
 # Region of every resource (AD-41)
 REGION = "eu-west-2"
+
+# The two CloudWatch dashboards made by ops_stack.py (AD-60, infra/dashboards.py), and their console pages
+DASHBOARD = "OXS-Infra"
+STRATEGY_DASHBOARD = "OXS-Strategy"
+DASHBOARD_URL = f"https://{REGION}.console.aws.amazon.com/cloudwatch/home?region={REGION}#dashboards/dashboard/{DASHBOARD}"
+STRATEGY_DASHBOARD_URL = (f"https://{REGION}.console.aws.amazon.com/cloudwatch/home?region={REGION}"
+                          f"#dashboards/dashboard/{STRATEGY_DASHBOARD}")
 
 # JSON paths of the ECS task state change event
 TASK_ARN = "$.detail.taskArn"
@@ -45,21 +53,63 @@ TASKS = {
     ]),
     "ib-gateway": ("IB Gateway（连接 IBKR）", [
         "ECS service 会自动启动新的 task；几分钟后还没恢复，看日志，常见原因是 2FA 没批准",
+        "paper 阶段 Gateway 只在时间窗口内运行，按计划的启停不发这封邮件（AD-55）",
         "刚收到 $3 自动停用的邮件时，这次停止是预期的",
     ]),
 }
 
-# CloudWatch alarms: alarm name -> description, which the alarm e-mail shows
+# CloudWatch alarms: alarm name -> description, which the alarm e-mail shows. Saturdays and
+# Sundays (UTC) count as successful hours, so a weekend without runs raises no alarm
 ALARM_DESCRIPTIONS = {
     "oxs-data-update-missing": (
-        "data_update 24 小时内没有成功日志。"
+        "data_update 24 小时内没有成功日志（周六、周日按 UTC 不算）。"
         "先看 aws logs tail /ecs/oxs-data-update --since 24h；没有日志说明 task 没启动，查 schedule group oxs。"
         "处理见 docs/I_Infra_architecture/README.md 第 4 节「data_update 失败」。"),
     "oxs-rebalance-audit-missing": (
-        "今天有调仓，但没有 oxs-live 的成功日志。"
+        "工作日 24 小时内没有 oxs-live rebalance 的成功日志（周六、周日按 UTC 不算）；"
+        "rebalance 每个工作日都启动，不是调仓日也会成功退出。"
         "先看 aws logs tail /ecs/oxs-live --since 24h；没有日志说明 schedule 没触发或已停用，查 schedule group oxs。"
         "处理见 docs/I_Infra_architecture/README.md 第 4 节「EventBridge 没有触发」。"),
 }
+
+# Description of a strategy's drawdown alarm (AD-54), which the alarm e-mail shows
+def drawdown_alarm(deployment, threshold):
+    """
+    Alarm description when a deployment's live drawdown reaches the threshold.
+
+    Parameters
+    ----------
+    deployment : str
+        Deployment id; the historical deployment's id is the strategy name.
+    threshold : float
+        Drawdown that raises the alarm, as a fraction.
+
+    Returns
+    -------
+    text : str
+        The description; CloudWatch takes at most 1024 characters.
+
+    Examples
+    --------
+    >>> drawdown_alarm("strategy_example", 0.1).split("。")[0]
+    'deployment strategy_example 的实盘回撤到了 10%（performance 收盘后算，按 deployment 的 capital）'
+    """
+
+    return (f"deployment {deployment} 的实盘回撤到了 {threshold:.0%}（performance 收盘后算，按 deployment 的 capital）。"
+            f"config.yaml 有 drawdown 规则时，下一轮 rebalance 会按它降仓。"
+            f"先看这个 deployment 最新的 records/*-live-trading.pdf 和 {STRATEGY_DASHBOARD_URL}；"
+            f"要停下这个 deployment，按 docs/I_Infra_architecture/README.md 第 5.6 节「切换 deployment」做。")
+
+# E-mail of Lambda oxs-cost-stop after it stopped everything (AD-47); it fills in {schedules}
+COST_STOPPED = "\n".join([
+    "[oxs] 费用到 $3，已自动停用（AD-47）",
+    "停用的 schedule：{schedules}",
+    "ib-gateway 的 desired count 已改成 0；IBKR 上的挂单和持仓不变，要撤单、平仓时 Trader 在 TWS 里做",
+    "先在 Cost Explorer 找出花钱的 service 并处理",
+    f"恢复：aws ecs update-service --cluster oxs --service ib-gateway --desired-count 1 --region {REGION}，"
+    "再在 infra/ 下运行 npx aws-cdk deploy oxs-compute -c env=prod，schedule 按 cdk.json 重新启用",
+    "处理见 docs/I_Infra_architecture/README.md 第 5.5 节",
+])
 
 # Console page of a task's log group, newest log stream first
 def log_group_url(task):
@@ -112,6 +162,7 @@ def task_stopped(task, field):
         *hints,
         f"看日志：aws logs tail /ecs/{task} --since 1h",
         f"控制台：{log_group_url(task)}",
+        f"面板：{DASHBOARD_URL}",
         f"task：{field(TASK_ARN)}",
     ]
 
@@ -193,6 +244,8 @@ def preview(event):
 
     blocks = [f"===== EventBridge rule: {task} 停止 =====\n{task_stopped(task, field)}" for task in TASKS]
     blocks += [f"===== CloudWatch alarm: {name} =====\n{text}" for name, text in ALARM_DESCRIPTIONS.items()]
+    blocks += [f"===== CloudWatch alarm: oxs-drawdown-strategy_example =====\n{drawdown_alarm('strategy_example', 0.1)}"]
+    blocks += ["===== Lambda oxs-cost-stop =====\n" + COST_STOPPED.replace("{schedules}", "oxs-rebalance-...")]
 
     return "\n\n".join(blocks)
 

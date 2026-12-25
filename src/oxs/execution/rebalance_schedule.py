@@ -8,7 +8,8 @@ config.yaml rebalance:
                     applied to the session before the execution session)
     times           ["HH:MM", ...] in `timezone`, one rebalance (slot) each
     every_minutes   instead of times: one slot every N minutes from `start` to
-    start, end      `end` (inclusive), e.g. 30 from "08:30" to "15:00"
+    start, end      `end` (inclusive), e.g. 30 from "08:30" to "15:00"; slots
+                    are at least MIN_INTERVAL_MINUTES apart, listed times too
     timezone        time zone of the times; default the exchange calendar's
     window_minutes  a scheduled run belongs to a slot if it starts within
                     this many minutes after it (default 10)
@@ -30,6 +31,10 @@ from zoneinfo import ZoneInfo
 
 # Default minutes after a slot in which a scheduled run still belongs to it
 WINDOW_MINUTES = 10
+
+# Fewest minutes between two slots: each slot starts its own ECS task, about 1 minute from
+# the schedule to the end of the run, and the shortest IBKR intraday bar used is 5 minutes
+MIN_INTERVAL_MINUTES = 5
 
 # EventBridge Scheduler days of week: sessions in the day, or the evening before
 WEEKDAYS = "MON-FRI"
@@ -93,6 +98,7 @@ def execution_rebalance_times(rebalance):
     ValueError
         If neither or both of times and every_minutes are given, or a value
         is not allowed.
+        If two times are less than MIN_INTERVAL_MINUTES apart, also across midnight.
 
     Examples
     --------
@@ -107,15 +113,25 @@ def execution_rebalance_times(rebalance):
     if (times is None) == (every is None):
         raise ValueError("config.yaml rebalance needs either times or every_minutes (with start and end)")
 
-    # Listed times
+    # Listed times, at least MIN_INTERVAL_MINUTES apart, also from the last to the next day's first
     if times is not None:
         if not isinstance(times, list) or not times:
             raise ValueError("config.yaml rebalance.times must be a non-empty list of HH:MM")
-        return sorted({_time(t) for t in times})
+        out = sorted({_time(t) for t in times})
+        minutes = [t.hour * 60 + t.minute for t in out]
+        pairs = list(zip(out, out[1:], [b - a for a, b in zip(minutes, minutes[1:])]))
+        if len(out) > 1:
+            pairs.append((out[-1], out[0], minutes[0] + 24 * 60 - minutes[-1]))
+        for a, b, gap in pairs:
+            if gap < MIN_INTERVAL_MINUTES:
+                raise ValueError(f"config.yaml rebalance times {a:%H:%M} and {b:%H:%M} are less than "
+                                 f"{MIN_INTERVAL_MINUTES} minutes apart")
+        return out
 
     # Every N minutes from start to end
-    if isinstance(every, bool) or not isinstance(every, int) or not 0 < every < 24 * 60:
-        raise ValueError("config.yaml rebalance.every_minutes must be an integer from 1 to 1439")
+    if isinstance(every, bool) or not isinstance(every, int) or not MIN_INTERVAL_MINUTES <= every < 24 * 60:
+        raise ValueError(f"config.yaml rebalance.every_minutes must be an integer from {MIN_INTERVAL_MINUTES} "
+                         f"to 1439")
     start, end = _time(rebalance.get("start", "00:00")), _time(rebalance.get("end", "23:59"))
     minute, last = start.hour * 60 + start.minute, end.hour * 60 + end.minute
     if last < minute:

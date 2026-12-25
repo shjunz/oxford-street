@@ -12,7 +12,8 @@ import pytest
 
 from oxs.etl.provider.ibkr import pipeline
 from oxs.etl.provider.ibkr.pipeline import (ALL_DATASETS, REBALANCE_DATASETS, _download_start, _downloads,
-                                            _timestamps, clean_bars, download, strategy_products)
+                                            _timestamps, clean_bars, download, strategy_intraday,
+                                            strategy_products)
 from tests.fakes import SMALL, TODAY, FakeIB
 
 # The downloads build ib_async contracts
@@ -34,6 +35,20 @@ def test_strategy_products(data_dir, tmp_path):
         (root / name).mkdir(parents=True)
         (root / name / "config.yaml").write_text(text)
     assert strategy_products() == [("MES", "CME"), ("MGC", "COMEX")]
+
+def test_strategy_intraday(data_dir, tmp_path):
+    """
+    Intraday bar lengths come from every strategy that sets data.bar_minutes,
+    for its CONTFUT members only; a strategy without it is skipped.
+    """
+
+    root = tmp_path / "strategy"
+    for name, text in {"a": "universe: [CONTFUT:MES:CME, '1002']\ndata: {bar_minutes: 30}\n",
+                       "b": "universe: [CONTFUT:MES:CME, CONTFUT:MGC:COMEX]\ndata: {bar_minutes: 15}\n",
+                       "c": "universe: [CONTFUT:MGC:COMEX]\ndata: {}\n"}.items():
+        (root / name).mkdir(parents=True)
+        (root / name / "config.yaml").write_text(text)
+    assert strategy_intraday() == {("MES", "CME"): [15, 30], ("MGC", "COMEX"): [15]}
 
 def test_data_update_without_products(data_dir):
     """

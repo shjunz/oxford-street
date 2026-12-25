@@ -10,6 +10,7 @@ import base64
 import re
 import sys
 
+from owners import OWNER, ROLES
 from steps import STEPS, expand_steps, join_steps
 
 _BOX = re.compile(r'^\s*(?:rectangle|database|person|component|participant|actor|node) "(.*)" (.*)$')
@@ -73,6 +74,20 @@ MEANINGS = {
     (USERNAME, USERNAME): "master 用户名创建其他用户名",
     (USERNAME, EXTERNAL): "用这个用户名登录 IBKR",
 }
+# C3 boxes: code status (fill, workspace.dsl tags) and deployment status (badge, added by compact-labels.py), in the
+# order shown in the legend; a view lists only the ones it draws
+CODE_STATUS = {
+    "Component": "蓝底 = 已实现：代码已经写好，按图上的设计运行",
+    "Partial": "黄底 = 部分实现：代码在用，但图上的设计还有一部分没做到，缺什么见 docs/src_next_update/",
+    "Planned": "灰色虚线框 = 计划：已经决定、还没写的代码，箭头含义和代码文件相同",
+    "TBD": "橙色点线框 = 待确认：做法还没有最终确认；没有代码的确认后才写，已有代码的是第一版，确认后可能要改",
+}
+DEPLOY_STATUS = {
+    "Deployed": "[prod·paper] = 已部署到 AWS prod，用 paper 账户定时运行",
+    "NotDeployed": "[未部署] = 代码能手动运行，还没有部署成定时任务",
+    "LocalOnly": "[只在本机] = 只在 Quant Developer、Quant Researcher 的电脑上手动运行，不部署",
+}
+
 # Lines without arrowhead
 LINES = {
     (TASK, GATEWAY): TWO_WAY,
@@ -103,9 +118,22 @@ def _order(number: str) -> tuple:
     return (1, int(number) if number.isdigit() else 0, 0, number)
 
 
+def status_guide(tags: set[str]) -> list[str]:
+    """Legend lines for the code and deployment status of the C3 boxes in a view; none when the view has no C3 box."""
+    if not tags:
+        return []
+    out = ["**框怎么看**　底色 = 代码状态，框里的方括号 = 部署状态，「验收」= 审查这个框业务规则的岗位"]
+    for table in (CODE_STATUS, DEPLOY_STATUS):
+        out += [f"* {text}" for tag, text in table.items() if tag in tags]
+    owners = [ROLES[k] for k in ROLES if OWNER + k in tags]
+    if owners:
+        out.append("* 验收：" + "，".join(f"{short} = {name}" for name, short in owners))
+    return out
+
+
 def arrow_guide(view: str, lines: list[str], sequence: bool = False) -> list[str]:
     """Legend lines that explain the arrows of a view: one row per kind of arrow, with the numbers of its arrows."""
-    boxes, planned = {}, set()
+    boxes, statuses = {}, set()
     for line in lines:
         m = _BOX.match(line)
         tags = m and _TAGS.search(m.group(2))
@@ -113,8 +141,10 @@ def arrow_guide(view: str, lines: list[str], sequence: bool = False) -> list[str
         if tags and alias:
             names = set(base64.b64decode(tags.group(1)).decode("utf-8").split(","))
             boxes[alias.group(1)] = kind_of(m.group(1), names)
-            if "Planned" in names:
-                planned.add(alias.group(1))
+            if "Component" in names:
+                # a box with no other code status is implemented ("Component" stands for it)
+                code = names & (set(CODE_STATUS) - {"Component"}) or {"Component"}
+                statuses |= code | (names & set(DEPLOY_STATUS)) | {n for n in names if n.startswith(OWNER)}
 
     short = {}  # number of several sub-steps as drawn on an arrow -> the sub-steps it stands for
     found = {}  # (start, end, has arrowhead) -> numbers
@@ -148,8 +178,7 @@ def arrow_guide(view: str, lines: list[str], sequence: bool = False) -> list[str
                 numbers = "、".join(join_steps(sorted(found[(*pair, head)], key=_order))) or "无编号"
                 note = "" if head else "（无箭头）"
                 out.append(f"| {pair[0]} {sign} {pair[1]}{note} | {meaning} | {numbers} |")
-    if planned:
-        out.append("灰色虚线框 = 还没写的代码，箭头含义和代码文件相同")
+    out += status_guide(statuses)
     if short:
         out.append("**编号缩写**　几个小步骤共用一根箭头时合写：" + "；".join(
             f"{text} = {short[text]}" for text in sorted(short, key=lambda t: _order(expand_steps(t)[0]))))

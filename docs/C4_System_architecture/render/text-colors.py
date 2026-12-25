@@ -33,7 +33,7 @@ TERMS = {
         "service discovery", "A record", "public IP", "private IP", "standard parameter", "log group",
         "schedule group", "control plane", "desired count", "termination protection", "versioning",
         "storage class", "lifecycle rules", "lifecycle rule", "multipart upload", "SSE-S3", "KMS key",
-        "AWS Region", "Region", "AZ", "VPC DNS", "VPC CIDR", "prefix list", "RunTask",
+        "AWS Region", "Region", "AZ", "VPC DNS", "VPC CIDR", "prefix list", "RunTask", "dashboard", "resource policy",
     ],
     "job": [
         "oxs-live", "oxs-data-update", "ib-gateway", "daily_sim", "rebalance", "performance", "data_update",
@@ -43,7 +43,7 @@ TERMS = {
         "oxs-s3-bucket-1213", "ib-gateway.oxs.local", "oxs.local", "sg-ib-gateway", "sg-oxs-task", "rt-public",
         "subnet-public-a", "subnet-public-b", "igw-oxs", "vpce-s3", "oxs-task-execution", "oxs-scheduler",
         "oxs/ibkr/credentials", "oxs-storage", "oxs-network", "oxs-identity", "oxs-compute", "oxs-schedule",
-        "oxs-ops", "oxs-alerts", "oxs-monthly", "oxs-cost-stop",
+        "oxs-ops", "oxs-alerts", "oxs-monthly", "oxs-cost-stop", "oxs-strategies",
     ],
 }
 

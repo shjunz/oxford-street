@@ -231,6 +231,10 @@ strategy/*/data/
 
 # Local records replaced by the S3 version when a task starts (oxs.task)
 strategy/*/records/*.bak
+strategy/*/deployments/*/records/*.bak
+
+# Local copy of the hand-written docs/ files, kept in sync by `make docs-copy` / `make docs-copy-watch`
+/docs/copy/
 
 # AWS CDK output
 /infra/cdk.out/

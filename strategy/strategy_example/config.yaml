@@ -8,12 +8,15 @@ universe: [CONTFUT:MES:CME, CONTFUT:MNQ:CME, CONTFUT:M2K:CME,
            CONTFUT:MYM:CBOT, CONTFUT:MGC:COMEX, CONTFUT:MCL:NYMEX]
 
 # 调仓频率：哪些交易日调仓（days）+ 当天几点调仓（times），每个时间点是一次调仓（slot）
-# 本策略：每月第一个交易日（上个月最后一个交易日之后的那个交易日）芝加哥时间 14:45 调仓一次
-# 时间点由 EventBridge Scheduler 按 times 触发 --submit 运行（python -m oxs.live schedule strategy_example 打印表达式）
+# 本策略：每个交易日芝加哥时间 08:30–15:00（CME 日盘）每 30 分钟调仓一次，一天 14 次
+# 也可以用 times 列出时间点，例如 times: ["09:00", "12:00", "14:45"]；times 和 every_minutes 只能写一个
+# 时间点由 EventBridge Scheduler 按时间点触发 --submit 运行（python -m oxs.live schedule strategy_example 打印表达式）
 rebalance:
-  days: M                     # D = 每个交易日 / W = 每周第一个交易日 / M = 每月第一个交易日
-  times: ["14:45"]            # 交易所时区的时间，可写多个做日内调仓，例如 ["09:00", "12:00", "14:45"]
-  timezone: America/Chicago   # times 的时区；不写即品种池交易所日历的时区（CME 为芝加哥）
+  days: D                     # D = 每个交易日 / W = 每周第一个交易日 / M = 每月第一个交易日
+  every_minutes: 30           # 从 start 到 end 每 30 分钟一个时间点
+  start: "08:30"              # 第一个时间点（CME 日盘开盘）
+  end: "15:00"                # 最后一个时间点；在 16:00 的每日休市、16:05 的 Gateway 重启和 16:15 的 performance 之前
+  timezone: America/Chicago   # 时间点的时区；不写即品种池交易所日历的时区（CME 为芝加哥）
   window_minutes: 10          # 定时运行在时间点后 10 分钟内启动才算这一次调仓，晚了就不下单
 
 # 回看长度：每次读取 150 个交易日 = 动量要用的 126 个交易日 + 余量
@@ -43,10 +46,12 @@ params:
 data:
   download: true     # false = 不连 IBKR，只读 gold 里已有的数据（离线研究用）
   today_bar: false   # 只用已收盘的日线：14:45 调仓时不用当天没走完的日线，和回测、每日仿真选出同样的品种
+  bar_minutes: 30    # 日内 K 线长度（分钟）：每次调仓、每晚 data_update 都下载 universe 的 30 分钟 K 线到 gold.intraday_bar；
+                     # 调仓时间点要落在 K 线边界上。weights.py 现在还只用日线，按调仓时间点用日内 K 线见 docs/src_next_update/2026_12_24_intraday.md
 
 # 回撤降仓：实盘回撤达到 threshold 时，下一次调仓的全部目标权重乘以 scale，回撤小于 resume 才恢复
 # 回撤按实盘盈亏算（records/strategy-pnl.csv，由 performance 每天收盘后写），只在调仓时生效；
-# 启用后，这个文件没更新到信号日就不下单。回测和每日仿真不跟着降仓，差额算进收益归因的 rounding
+# 启用后，这个文件没更新到信号日时，--submit 的 rebalance 先跑一次 performance，仍没更新到就不下单。回测和每日仿真不跟着降仓，差额算进收益归因的 rounding
 # 三个值要么都填，要么都不填
 # 读取文件：loader.py（校验）、runner.py（rebalance）、oxs/risk（risk_live_drawdown）
 drawdown:
@@ -85,7 +90,7 @@ features:
 
 # Paper trading：dry run 也会用到（读账户持仓、做风控检查）。
 paper:
-  enabled: false              # 开关：dry run 核对无误后才改为 true
+  enabled: true               # 开关：dry run 核对无误后才改为 true
   broker: ibkr                # 券商：ibkr
   mode: paper                 # 只接受 paper，不支持真金白银交易
   account: STRATEGY_EXAMPLE   # 账户号从 IBKR_STRATEGY_EXAMPLE_ACCOUNT_ID 读取

@@ -35,6 +35,15 @@ def test_times_sorted_without_duplicates():
 
     assert execution_rebalance_times({"times": ["14:45", "09:00", 885]}) == [time(9, 0), time(14, 45)]
 
+def test_shortest_interval_allowed():
+    """
+    Slots 5 minutes apart are the shortest allowed, listed or every_minutes.
+    """
+
+    assert execution_rebalance_times({"times": ["09:00", "09:05"]}) == [time(9, 0), time(9, 5)]
+    assert execution_rebalance_times({"every_minutes": 5, "start": "08:30", "end": "08:40"}) == [
+        time(8, 30), time(8, 35), time(8, 40)]
+
 def test_every_minutes_default_window():
     """
     every_minutes without start and end covers the whole day.
@@ -47,9 +56,12 @@ def test_every_minutes_default_window():
     ({"times": ["09:00"], "every_minutes": 30}, "either times or every_minutes"),
     ({"times": []}, "non-empty list"),
     ({"times": "09:00"}, "non-empty list"),
-    ({"every_minutes": 0}, "integer from 1 to 1439"),
-    ({"every_minutes": True}, "integer from 1 to 1439"),
-    ({"every_minutes": 30.0}, "integer from 1 to 1439"),
+    ({"every_minutes": 0}, "integer from 5 to 1439"),
+    ({"every_minutes": 4}, "integer from 5 to 1439"),
+    ({"every_minutes": True}, "integer from 5 to 1439"),
+    ({"every_minutes": 30.0}, "integer from 5 to 1439"),
+    ({"times": ["09:00", "09:04"]}, "09:00 and 09:04 are less than 5 minutes apart"),
+    ({"times": ["00:02", "23:58"]}, "23:58 and 00:02 are less than 5 minutes apart"),
     ({"every_minutes": 30, "start": "15:00", "end": "08:30"}, "end must not be before start"),
 ])
 def test_times_errors(rebalance, message):

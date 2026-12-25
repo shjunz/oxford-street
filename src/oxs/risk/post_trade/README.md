@@ -1,43 +1,192 @@
-# oxs.risk.post_trade：成交后风控
+# Post-trade 风控（oxs.risk.post_trade）
 
-收盘后核对成交，计算策略的实盘盈亏，写表现评估报告 PDF。
+每个交易日收盘后核对成交质量，计算策略的实盘盈亏，把实盘和仿真的收益差拆成原因，写表现评估报告。
 
-## C3 Component
+本文按从业务到技术的顺序分为 5 部分，技术索引附在文末：01. Business Overview、02. Business Workflow、03. Available Resources、04. Daily Operations、05. Current Status & Roadmap。
+
+## 01. Business Overview
+
+Business Overview 指这个模块替谁做什么、在整个系统的哪一步。
+
+| 项目 | 内容 |
+| --- | --- |
+| 业务目标 | 回答三个问题：成交得怎么样（滑点、成交率）、策略赚了多少（每日盈亏、回撤）、实盘为什么和仿真不一样（收益归因） |
+| 适用岗位 | Risk Analyst、Simulation / Performance、Strategy / Portfolio Manager、Execution / Trader（成交质量） |
+| 职责 | ㉖.2 按订单和成交算策略每日盈亏；㉖.4 成交质量和收益归因；㉗ 写表现评估报告 PDF；回撤降仓给 rebalance 用 |
+| 不做的事 | 不下单、不撤单（撤单是 Pre-trade 的 ㉕.2）；不跑回测和仿真，只读已保存的仿真结果 |
+| 什么时候运行 | performance 每个交易日 16:15（芝加哥时间）收盘后；回撤降仓在每次 rebalance 的风控检查之前 |
+
+performance 收盘后的流程：
+
+```mermaid
+flowchart TD
+    A["㉕.1–㉕.3 核对上一轮订单<br/>撤掉没成交的、写订单账本和成交账本"] --> B["㉕.4 取账户净值和收盘价<br/>写净值账本、持仓快照"]
+    B --> C["㉖.1 读调仓请求记录<br/>找上线第一天"]
+    C --> D["㉖.2 订单 + 成交 + 收盘价<br/>→ 策略每日盈亏 strategy-pnl.csv"]
+    D --> E{"㉖.3 当天有<br/>每日仿真结果？"}
+    E -- 有 --> F["㉖.4 收益归因<br/>实盘 − 仿真 拆成 6 项"]
+    E -- 没有 --> G["当天不归因<br/>下一个交易日补上"]
+    F --> H["㉗ 表现评估报告 PDF"]
+    G --> H
+    D --> R["IBKR 对账表<br/>OXS 盈亏 vs IBKR 净值变化"]
+```
+
+### 谁验收哪个 component
+
+下表列出本模块 C3 图上每个 component 的验收岗位（审查它的业务规则、确认结果对不对）和协作岗位（用到它的结果），C3 图上每个框也标着验收岗位。各岗位的职责范围见 [根目录 README](../../../../README.md) 第 3 部分。
+
+<!-- component-owners:start（make diagrams 从 workspace.dsl 生成，不要手改） -->
+| C3 分组 | 状态 | 验收岗位 | 协作岗位 | component |
+| --- | --- | --- | --- | --- |
+| ㉖.2、㉖.4 成交核对 | 已实现 | Execution / Trader | Risk Analyst | `fills.py` |
+| ㉖.2、㉖.4 成交核对 | 已实现 | Simulation / Performance | Risk Analyst | `strategy_pnl.py` |
+| ㉖.2、㉖.4 成交核对 | 计划 | Risk Analyst | Operations / Quant Developer | IBKR Flex 结单对账 |
+| ㉖.4 收益归因 | 待确认 | Simulation / Performance | Strategy / Portfolio Manager | `attribution.py` |
+| ㉗ 表现评估报告 | 已实现 | Strategy / Portfolio Manager | Risk Analyst | `live_report.py` |
+| ㉗ 表现评估报告 | 已实现 | Simulation / Performance | Risk Analyst | `performance_metrics.py` |
+| ㉗ 表现评估报告 | 已实现 | Simulation / Performance | — | `report_table.py` |
+| 回撤降仓（rebalance 调用） | 已实现 | Risk Analyst | Strategy / Portfolio Manager | `drawdown.py` |
+<!-- component-owners:end -->
+
+## 02. Business Workflow
+
+Business Workflow 指盈亏、滑点、收益归因和回撤降仓的计算规则。
 
 ![C3 Post-trade 风控](../../../../docs/C4_System_architecture/risk-post-trade/C3-risk-post-trade.svg)
 
-## C4 Code
+### 策略每日盈亏
 
-![C4 Post-trade 风控](../../../../docs/C4_System_architecture/risk-post-trade/C4-risk-post-trade.svg)
+只用本策略的成交算，不用账户净值，因为账户净值还会随汇率、出入金和同账户的其他策略变化。单位是美元，从第一次成交的当天算起。
 
-## 运行
+```
+每日盈亏 = 昨日持仓手数 × (今日收盘价 − 昨日收盘价) × 合约乘数      （position_pnl）
+         + 当日成交手数 × (今日收盘价 − 成交价) × 合约乘数          （trade_pnl）
+         − 手续费                                               （commission）
+每日收益 = 每日盈亏 ÷ paper.capital
+```
 
-共享库，自己不运行。由 [oxs.live](../../live/README.md) 的 `performance` 在收盘后调用；只有 `drawdown.py` 由 `rebalance` 在风控检查之前调用。
+**数值示例**（示例数字）：昨天持有 MES 3 手，收盘 6,000；今天又买 1 手，成交价 6,010，今天收盘 6,020，手续费 0.62 美元：
 
-## 规则
+| 项目 | 计算 | 美元 |
+| --- | --- | --- |
+| position_pnl | 3 × (6,020 − 6,000) × 5 | 300.00 |
+| trade_pnl | 1 × (6,020 − 6,010) × 5 | 50.00 |
+| commission | — | 0.62 |
+| 每日盈亏 | 300 + 50 − 0.62 | 349.38 |
+| 每日收益 | 349.38 ÷ 300,000 | 0.116% |
 
-- **策略盈亏**：只用本策略的成交算，不用账户净值，因为账户净值还会随汇率、出入金和同账户的其他策略变化。单位是美元，从第一次成交的当天算起。
+**盈亏可能不准**：缺手续费、缺收盘价，或由成交推出的持仓和账户不一致（例如运行过 `flatten`、在 TWS 手动交易过）时，终端和 PDF 里写 `WARNING`。
 
-  ```
-  每日盈亏 = 昨日持仓手数 × (今日收盘价 − 昨日收盘价) × 合约乘数
-           + 当日成交手数 × (今日收盘价 − 成交价) × 合约乘数
-           − 手续费
-  每日收益 = 每日盈亏 ÷ paper.capital
-  ```
+### 成交质量
 
-- **盈亏可能不准**：缺手续费、缺收盘价，或由成交推出的持仓和账户不一致（例如运行过 `flatten`、在 TWS 手动交易过）时，终端和 PDF 里写 `WARNING`。
-- **滑点**：成交价和当天收盘价比，正数 = 比收盘价差。汇总时按金额加权，成交率按手数算。
-- **收益归因**：同一天的实盘收益减仿真收益，拆成下面几项，单位是占 `paper.capital` 的比例，正数 = 让实盘更好。只有仿真过的交易日才有。
+- **滑点**：成交价和当天收盘价比，正数 = 比收盘价差。
+- **汇总**：滑点按金额加权，成交率按手数算。
 
-  | 列 | 算法 |
-  | --- | --- |
-  | `fill_price` | −成交手数 × (成交价 − 下单前价格) × 乘数 + 仿真假设的滑点；下单前价格取 `ibkr-positions.csv` |
-  | `commission` | −(实盘手续费 − 仿真手续费) |
-  | `unfilled` | −没成交的手数 × 价格变动 × 乘数，算到下一个调仓时间点为止；晚间时间点（如 18:00）排在同一执行日的白天时间点前面 |
-  | `rounding` | (实盘想要的手数 − 仿真手数) × 连续合约的隔夜涨跌 × 乘数；想要的手数 = 持仓 + 没成交的。回撤降仓的差额也在这里，因为仿真不跟着降仓 |
-  | `roll_basis` | 隔夜持仓手数 × (到期月合约涨跌 − 连续合约涨跌) × 乘数 |
-  | `residual` | 剩下的，主要是成交当天实盘和仿真的成交时刻不同 |
+### 收益归因
 
-  缺价格、缺前一天的仿真时不猜，留在 `residual` 里并写 `WARNING`。config.yaml 的 `attribution` 决定拆哪几项（`parts`，没选的归入 `residual`，那一列留空）、`rolling_diff` 加总几个交易日（`rolling_sessions`）和 `within_threshold` 的阈值（`threshold`，超出时打印 `WARNING`）；不填就是五项都拆，后两列留空。
-- **回撤降仓**（`risk_live_drawdown`）：config.yaml 的 `drawdown` 填了才启用。`rebalance` 读 `strategy-pnl.csv`，净值 = 1 + 到信号日为止的每日收益之和（每次调仓都用同样的 `capital`，所以相加不连乘），回撤从最高点算，上线时的本金也算最高点。回撤达到 `threshold` 时全部目标权重乘以 `scale`，小于 `resume` 才恢复，只在真正下过单的调仓时改变。之后才做风控检查和下单。`strategy-pnl.csv` 没更新到信号日就不下单，先运行 `performance`。
+收益归因指同一天的实盘收益减仿真收益，拆成下面几项，单位是占 `paper.capital` 的比例，正数 = 让实盘更好。只有每日仿真跑过的交易日才有。
+
+| 列 | 含义 | 算法 |
+| --- | --- | --- |
+| `fill_price` | 成交价差 | −成交手数 × (成交价 − 下单前价格) × 乘数 + 仿真假设的滑点；下单前价格取持仓快照 |
+| `commission` | 手续费差 | −(实盘手续费 − 仿真手续费) |
+| `unfilled` | 没成交的代价 | −没成交的手数 × 价格变动 × 乘数，算到下一个调仓时间点为止；晚间时间点（如 18:00）排在同一执行日的白天时间点前面 |
+| `rounding` | 整数手取整和降仓 | (实盘想要的手数 − 仿真手数) × 连续合约的隔夜涨跌 × 乘数；想要的手数 = 持仓 + 没成交的；回撤降仓的差额也在这里，因为仿真不跟着降仓 |
+| `roll_basis` | 换月基差 | 隔夜持仓手数 × (到期月合约涨跌 − 连续合约涨跌) × 乘数 |
+| `residual` | 剩余项 | 剩下的，主要是成交当天实盘和仿真的成交时刻不同 |
+
+```mermaid
+flowchart LR
+    D["diff = 实盘收益 − 仿真收益"] --> A["fill_price"]
+    D --> B["commission"]
+    D --> C["unfilled"]
+    D --> E["rounding"]
+    D --> F["roll_basis"]
+    D --> G["residual = diff − 前五项"]
+```
+
+- **缺数据**：缺价格、缺前一天的仿真时不猜，留在 `residual` 里并写 `WARNING`。
+- **配置**：`config.yaml` 的 `attribution` 决定拆哪几项（`parts`，没选的归入 `residual`，那一列留空）、`rolling_diff` 加总几个交易日（`rolling_sessions`）和 `within_threshold` 的阈值（`threshold`，超出时打印 `WARNING`）；不填就是五项都拆，后两列留空。strategy_example 五项都拆，加总 20 个交易日，阈值 1%。
+
+### 回撤降仓
+
+回撤降仓指实盘回撤达到阈值后，下一次调仓的全部目标权重按比例缩小。`config.yaml` 的 `drawdown` 填了才启用。
+
+```
+净值 = 1 + 到信号日为止的每日收益之和      （每次调仓都用同样的 capital，所以相加，不连乘）
+回撤 = 1 − 净值 ÷ 净值的最高点             （上线时的本金也算最高点）
+回撤 ≥ threshold → 全部目标权重 × scale；回撤 < resume 才恢复
+```
+
+- **strategy_example**：`threshold` 10%、`scale` 0.5、`resume` 5%：跌 10% 后权重减半，回撤回到 5% 以内才恢复。
+- **只在真正下单时改变**：降仓状态只在真正下过单的调仓时改变；之后才做风控检查和下单。
+- **数据没更新**：`strategy-pnl.csv` 没更新到信号日时，`--submit` 的 rebalance 先跑一次 performance；仍没更新到就不下单。
+
+### IBKR 对账
+
+每个交易日的 OXS 盈亏和 IBKR 账户净值的变化并排写进 IBKR 对账表，差额包括账户里 OXS 以外的资金进出、利息和费用；IBKR 没有净值的交易日写 N/A，两边都不覆盖对方。
+
+## 03. Available Resources
+
+Available Resources 指你分析表现、调查差异时能用的数据、报告和工具。文件都在 S3 `strategy/{策略}/deployments/{id}/records/`，找 Quant Developer 取；样例见 [报告样例](../../../../docs/report_example/README.md)。
+
+| 资源 | 内容 | 文件或位置 |
+| --- | --- | --- |
+| 表现评估报告 PDF | 第 1 页实盘收益和回撤，第 2 页成交和滑点，第 3 页实盘减仿真的归因 | `{最后交易日}-live-trading.pdf` |
+| 策略每日盈亏 | 每个交易日一行：`position_pnl`、`trade_pnl`、`commission`、`pnl`、`return` | `strategy-pnl.csv` |
+| 收益归因 | 每个交易日一行：实盘收益、仿真收益、差额、6 项、滚动差额 | `performance-attribution.csv` |
+| IBKR 对账表 | OXS 盈亏和 IBKR 净值变化并排 | `ibkr-reconciliation.csv` |
+| 订单账本、成交账本 | 每笔订单的状态、成交价、手续费 | `ibkr-orders.json`、`ibkr-fills.json` |
+| 持仓快照、收盘价 | 下单前和收盘后的持仓；交易过的合约每天的收盘价 | `ibkr-positions.csv`、`ibkr-closes.csv` |
+| 策略全部历史 | 每个 deployment 在自己时间段内的盈亏连起来 | `records/lifetime-pnl.csv`（`history` 命令） |
+| dashboard `OXS-Strategy` | 第 01 节累计收益、回撤；第 05 节 tracking error；第 09 节收益、波动、Sharpe、归因；第 10 节 IBKR 对账 | AWS console → CloudWatch → Dashboards |
+| 回撤告警邮件 | `Drawdown` ≥ 阈值时 performance 运行后发出 | 邮件 |
+| 字段含义 | 每一列的定义 | [数据字典](../../../../docs/D4_Data_architecture/D2_logical/data-dictionary.csv) |
+
+## 04. Daily Operations
+
+Daily Operations 指收盘后每天要看什么、发现差异怎么查、能改什么。
+
+**每天收盘后（performance 16:15 运行之后）：**
+
+1. 看 `OXS-Strategy` 第 01 节：当天盈亏、累计收益、回撤离阈值还有多远。
+2. 打开当天的表现评估报告：滑点、成交率是否正常。
+3. 看归因：`rolling_diff` 有没有超过阈值；哪一项贡献最大。
+4. 看 IBKR 对账表：差额是不是能解释的出入金、利息和费用。
+
+**差异怎么查：**
+
+| 现象 | 先查什么 |
+| --- | --- |
+| 报告里有 `WARNING` 盈亏可能不准 | 有没有人运行过 `flatten` 或在 TWS 手动交易；手续费是否还没回报（同一天再跑会补上） |
+| `fill_price` 持续为负 | 订单类型和下单时间点；同一时间点的成交价和下单前价格 |
+| `unfilled` 大 | 限价单是否限价太紧；上一轮的未成交比例（调仓请求记录） |
+| `rounding` 大 | capital 是否太小导致整数手误差大；回撤降仓是否在生效 |
+| `residual` 大 | 当天是否缺仿真或缺价格（看 `WARNING`）；仿真的成交时刻和实盘不同 |
+| 当天没有归因 | 每日仿真还没跑这一天，下一个交易日补上 |
+| 对账差额不明 | 账户里其他策略或人工交易；IBKR 的利息、费用 |
+
+**权限边界：**
+
+- 只读这些报告；归因拆哪几项、回撤阈值写在 `config.yaml`，改它要提交到 git 并由 Quant Developer 部署。
+- 回撤告警后的处理：先看报告和 `OXS-Strategy`，需要停策略时由 Quant Developer 按 [实盘交易](../../live/README.md) 的 deployment 切换流程操作。
+
+## 05. Current Status & Roadmap
+
+Current Status & Roadmap 指已经能用的功能、现在的限制和计划。
+
+| 类别 | 内容 |
+| --- | --- |
+| 已实现 | 策略每日盈亏、成交质量、收益归因（第一版）、回撤降仓、IBKR 对账表、表现评估报告；已部署在 AWS prod，paper 账户 |
+| 现有限制 | 每日仿真还没部署，所以归因只有手动补跑过仿真的日子才有；paper 账户的报告还和回测收益对比，每日仿真部署好以后删掉这项对比；盈亏只按每日收盘价算，不按调仓时间点算 |
+| 计划 | IBKR Flex 结单对账：下载 IBKR 官方结单，和订单账本、成交账本、净值账本逐项核对（[PR 安排](../../../../docs/src_next_update/2026_12_25_futures_onboarding_plan.md) PR 6）；表现评估按调仓时间点算收益（[日内设计草案](../../../../docs/src_next_update/2026_12_24_intraday.md)） |
+| 待确认 | 收益归因各部分的算式（registry R8）；报告的读者是谁 |
+
+提出改进的方法见 [新员工阅读导航](../../../../README.md) 第 4 部分。
+
+## 技术索引
+
+- **C4 代码图**：![C4 Post-trade 风控](../../../../docs/C4_System_architecture/risk-post-trade/C4-risk-post-trade.svg)
+- **运行**：共享库，自己不运行。由 [oxs.live](../../live/README.md) 的 `performance` 在收盘后调用；只有 `drawdown.py` 由 `rebalance` 在风控检查之前调用（`risk_live_drawdown`）。
+- **文件**：`fills.py`、`strategy_pnl.py`（㉖.2）、`attribution.py`（㉖.4）、`live_report.py`、`performance_metrics.py`、`report_table.py`（㉗）、`drawdown.py`。
 - **相同的文件**：`performance_metrics.py`、`report_table.py` 和 [oxs.simulation](../../simulation/README.md) 里的同名文件内容相同，要一起改，`tests/unit_test/test_copies.py` 会检查。

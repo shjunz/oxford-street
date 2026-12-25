@@ -45,7 +45,8 @@ from datetime import datetime, time, timedelta, timezone
 
 from dotenv import load_dotenv
 
-from oxs.live.brokers.base import (CALENDAR, FAILED_STATUSES, NY, AccountState, AssetInfo, MarginImpact, OrderRecord,
+from oxs.live.brokers.base import (CALENDAR, FAILED_STATUSES, NY, AccountState, AssetInfo, MarginImpact, OrderIntent,
+                                   OrderRecord,
                                    calendar_clock, calendar_sessions, order_id_parts, session_closed)
 from oxs.runtime import storage
 
@@ -61,6 +62,11 @@ DEFAULT_PORT = 4002
 DEFAULT_CLIENT_ID = 1
 CONNECT_TIMEOUT = 15
 
+# Added to IBKR_{ACCOUNT}_CLIENT_ID per command, so commands that run at the same time on one
+# IB Gateway never share a client id (AD-34). On AWS each strategy's base is a multiple of 10
+# (10, 20, ...), so strategies never share one either
+CLIENT_ID_OFFSETS = {"rebalance": 0, "performance": 1, "status": 2, "halt": 3, "flatten": 4, "data_update": 5}
+
 # reqMarketDataType: 1 live only, 3 live if subscribed else 15-minute delayed
 DEFAULT_MARKET_DATA_TYPE = 3
 
@@ -69,6 +75,9 @@ ORDER_WAIT = 5.0
 
 # Seconds to wait for market data snapshots (latest_prices)
 TICKER_WAIT = 15.0
+
+# Fewest days a daily_closes request covers: IBKR answers a one-day request with no data (error 162)
+CLOSE_MIN_DAYS = 5
 
 # config.yaml paper.order_type -> IBKR orderType
 IB_ORDER_TYPES = {"market": "MKT", "moc": "MOC", "limit": "LMT"}
@@ -113,7 +122,7 @@ _CONNECTIONS = {}
 # Settings
 
 # Connection settings of one paper account
-def settings(account):
+def settings(account, command="rebalance"):
     """
     Connection settings of one IBKR paper account, from the environment or
     .env:
@@ -121,13 +130,17 @@ def settings(account):
         IBKR_{ACCOUNT}_ACCOUNT_ID        required, the paper account id DU...
         IBKR_{ACCOUNT}_HOST              default 127.0.0.1
         IBKR_{ACCOUNT}_PORT              default 4002 (IB Gateway paper)
-        IBKR_{ACCOUNT}_CLIENT_ID         default 1
+        IBKR_{ACCOUNT}_CLIENT_ID         base client id, default 1
         IBKR_{ACCOUNT}_MARKET_DATA_TYPE  default 3
+
+    The client id is the base plus the command's CLIENT_ID_OFFSETS value.
 
     Parameters
     ----------
     account : str
         Account name from config.yaml paper.account.
+    command : str
+        Command that connects, a key of CLIENT_ID_OFFSETS.
 
     Returns
     -------
@@ -138,12 +151,16 @@ def settings(account):
     ------
     RuntimeError
         If IBKR_{ACCOUNT}_ACCOUNT_ID is missing or is not a paper account id.
+    KeyError
+        If `command` is not a key of CLIENT_ID_OFFSETS.
 
     Examples
     --------
     >>> os.environ["IBKR_DEMO_ACCOUNT_ID"] = "DU1234567"
     >>> settings("demo")
     {'account_id': 'DU1234567', 'host': '127.0.0.1', 'port': 4002, 'client_id': 1, 'market_data_type': 3}
+    >>> settings("demo", "status")["client_id"]
+    3
     >>> os.environ["IBKR_DEMO_ACCOUNT_ID"] = "U1234567"
     >>> settings("demo")
     Traceback (most recent call last):
@@ -152,6 +169,7 @@ def settings(account):
     >>> del os.environ["IBKR_DEMO_ACCOUNT_ID"]
     """
 
+    offset = CLIENT_ID_OFFSETS[command]
     load_dotenv()
     prefix = f"IBKR_{account.upper()}"
     account_id = os.getenv(f"{prefix}_ACCOUNT_ID", "").strip()
@@ -164,7 +182,7 @@ def settings(account):
         "account_id": account_id,
         "host": os.getenv(f"{prefix}_HOST", DEFAULT_HOST),
         "port": int(os.getenv(f"{prefix}_PORT", DEFAULT_PORT)),
-        "client_id": int(os.getenv(f"{prefix}_CLIENT_ID", DEFAULT_CLIENT_ID)),
+        "client_id": int(os.getenv(f"{prefix}_CLIENT_ID", DEFAULT_CLIENT_ID)) + offset,
         "market_data_type": int(os.getenv(f"{prefix}_MARKET_DATA_TYPE", DEFAULT_MARKET_DATA_TYPE)),
     }
 
@@ -452,9 +470,11 @@ def _load_equity(path):
                              "known_from": pd.Series(dtype="datetime64[ns, UTC]"),
                              "known_to": pd.Series(dtype="datetime64[ns, UTC]"),
                              "equity": pd.Series(dtype=float), "source": pd.Series(dtype=str)})
-    df = pd.read_csv(path, parse_dates=["session"])
+    df = pd.read_csv(path)
     if "known_from" not in df.columns:
         df = df.assign(known_from=None, known_to=None, source="legacy")
+    # Dates also for a file with only the header, which read_csv gives as text columns
+    df["session"] = pd.to_datetime(df["session"])
     for col in ("known_from", "known_to"):
         df[col] = pd.to_datetime(df[col], utc=True)
     df["equity"] = df["equity"].astype(float)
@@ -694,7 +714,7 @@ class IBKRBroker:
         exchange_calendars name of the strategy's universe, e.g. "CMES".
     """
 
-    def __init__(self, account, mode="paper", state_dir=None, calendar=CALENDAR):
+    def __init__(self, account, mode="paper", state_dir=None, calendar=CALENDAR, command="rebalance"):
         """
         Connect to the gateway, sync the local order ledger and record equity.
 
@@ -708,6 +728,8 @@ class IBKRBroker:
             Folder for the local order ledger and equity history.
         calendar : str
             exchange_calendars name for the clock and the sessions.
+        command : str
+            Command that connects, a key of CLIENT_ID_OFFSETS; picks the client id.
 
         Returns
         -------
@@ -736,7 +758,7 @@ class IBKRBroker:
         if mode != "paper":
             raise ValueError("IBKRBroker only supports mode='paper'")
 
-        s = settings(account)
+        s = settings(account, command)
         self._account = s["account_id"]
         self._calendar = calendar
         self._ib = connect(s)
@@ -1196,6 +1218,11 @@ class IBKRBroker:
         closes : pd.DataFrame
             Index = session dates (Timestamp), Columns = instrument_ids.
 
+        Raises
+        ------
+        RuntimeError
+            If IBKR has no daily close from `start` to `end` for a contract.
+
         Examples
         --------
         >>> from datetime import date
@@ -1211,20 +1238,25 @@ class IBKRBroker:
         import pandas as pd
 
         contracts = self._qualified(instrument_ids, expired=True)
-        if not contracts:
-            return pd.DataFrame()
 
-        # One request per contract, ending on `end`
-        days = (end - start).days + 1
+        # One request per contract, ending on `end`, at least CLOSE_MIN_DAYS long
+        days = max((end - start).days + 1, CLOSE_MIN_DAYS)
         duration = f"{days} D" if days <= 365 else f"{math.ceil(days / 365)} Y"
         columns = {}
         for i, c in contracts.items():
             bars = self._ib.reqHistoricalData(c, endDateTime=f"{end:%Y%m%d} 23:59:59", durationStr=duration,
                                               barSizeSetting="1 day", whatToShow="TRADES", useRTH=False)
             columns[i] = pd.Series({pd.Timestamp(b.date): float(b.close) for b in bars}, dtype=float)
-
-        closes = pd.DataFrame(columns)
+        closes = pd.DataFrame(columns, index=pd.DatetimeIndex([]) if not columns else None, dtype=float)
+        closes.index = pd.DatetimeIndex(closes.index)
         closes = closes[(closes.index >= pd.Timestamp(start)) & (closes.index <= pd.Timestamp(end))]
+
+        # Stop if a contract has no close in the period: the P&L would be incomplete
+        missing = [i for i in instrument_ids if i not in closes or closes[i].dropna().empty]
+        if missing:
+            names = ", ".join(f"{contracts[i].localSymbol} ({i})" if i in contracts else f"conId {i} (unknown)"
+                              for i in missing)
+            raise RuntimeError(f"IBKR returned no daily close for {names} from {start} to {end}")
         closes.index.name, closes.columns.name = "day", "instrument_id"
 
         return closes
@@ -1356,7 +1388,9 @@ class IBKRBroker:
     # Cancel open orders
     def cancel_all(self):
         """
-        Cancel every open order in the account (IBKR global cancel).
+        Cancel every open order of this account, from any API client. IBKR's
+        global cancel is not used: it cancels the orders of every account the
+        gateway manages.
 
         Parameters
         ----------
@@ -1364,26 +1398,43 @@ class IBKRBroker:
 
         Returns
         -------
-        None
+        left : list of str
+            orderRef (or order id) of each open order IBKR still reports
+            afterwards, e.g. one placed in TWS that the API may not cancel.
 
         Examples
         --------
         >>> broker = IBKRBroker("STRATEGY_EXAMPLE")  # doctest: +SKIP
         >>> broker.cancel_all()  # doctest: +SKIP
+        []
         """
 
-        self._ib.reqGlobalCancel()
+        mine = [t for t in self._ib.reqAllOpenOrders() if t.order.account in ("", None, self._account)]
+        for t in mine:
+            self._ib.cancelOrder(t.order)
         self._ib.sleep(1)
+        left = [t.order.orderRef or str(t.order.orderId) for t in self._ib.reqAllOpenOrders()
+                if t.order.account in ("", None, self._account) and t.orderStatus.status not in ("Cancelled", "ApiCancelled")]
+        for ref in left:
+            print(f"  {ref}: still open after the cancel; cancel it in TWS")
+        if mine:
+            self._sync_orders(None)
+
+        return left
 
     # Close all positions
-    def close_all_positions(self):
+    def close_all_positions(self, prefix=None):
         """
-        Cancel open orders and send a market order closing every futures
-        position. Outside trading hours the orders wait for the open.
+        Cancel this account's open orders and send a market order closing
+        every futures position. Outside trading hours the orders wait for the
+        open. With `prefix` the orders are sent like rebalance orders
+        ({prefix}{session}T{HHMM}-{symbol}-close, through the order ledger), so
+        their fills and commissions belong to that deployment.
 
         Parameters
         ----------
-        None
+        prefix : str or None
+            Deployment id plus "-"; None for orderRefs flatten-{session}-{symbol} outside the ledger.
 
         Returns
         -------
@@ -1392,21 +1443,32 @@ class IBKRBroker:
         Examples
         --------
         >>> broker = IBKRBroker("STRATEGY_EXAMPLE")  # doctest: +SKIP
-        >>> broker.close_all_positions()  # doctest: +SKIP
+        >>> broker.close_all_positions(prefix="strategy_example-")  # doctest: +SKIP
         """
 
         from ib_async import MarketOrder
 
         self.cancel_all()
-        today = datetime.now(NY).date().isoformat()
+        now = datetime.now(NY)
+        today = now.date().isoformat()
         positions = self.positions()
         contracts = self._qualified(list(positions))
         for cid, qty in positions.items():
             if cid not in contracts:
                 print(f"  conId {cid}: IBKR cannot resolve the contract; close it in TWS")
                 continue
+            symbol = contracts[cid].localSymbol
+            if prefix is not None:
+                intent = OrderIntent(cid, symbol, "sell" if qty > 0 else "buy", abs(qty),
+                                     f"{prefix}{today}T{now:%H%M}-{symbol}-close", 0.0, "close",
+                                     _number(contracts[cid].multiplier) or 1.0)
+                try:
+                    self.submit(intent, "market")
+                except (RuntimeError, ValueError) as exc:
+                    print(f"  {intent.client_order_id}: not sent: {exc}")
+                continue
             order = MarketOrder("SELL" if qty > 0 else "BUY", abs(qty), tif="DAY", account=self._account,
-                                orderRef=f"flatten-{today}-{contracts[cid].localSymbol}")
+                                orderRef=f"flatten-{today}-{symbol}")
             self._ib.placeOrder(contracts[cid], order)
         self._ib.sleep(1)
 

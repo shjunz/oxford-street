@@ -11,6 +11,8 @@ metadata/datasets.csv:
     TRADES            daily trade bars of one dated contract
     ADJUSTED_LAST     daily adjusted closes of one live dated contract
     CONTFUT           daily bars of one product's continuous future
+    CONTFUT_INTRADAY  intraday bars of one product's continuous future, one
+                      bar length (a strategy's data.bar_minutes) per file
 '''
 
 # %%
@@ -18,7 +20,7 @@ metadata/datasets.csv:
 import json
 import math
 import re
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 
 import pandas as pd
 
@@ -46,6 +48,15 @@ FILTER_TOKEN = re.compile(r"([A-Za-z]+)=(.*?)(?=_[A-Za-z]+=|$)")
 
 # Seconds to wait for one historical data request
 REQUEST_TIMEOUT = 60
+
+# Intraday bar lengths IBKR serves: minutes -> (barSizeSetting, most days one request
+# may cover). IBKR limits the duration per bar size, and a continuous future takes no
+# endDateTime, so a request reaches back at most that many days from now
+INTRADAY_BAR_SIZES = {5: ("5 mins", 7), 10: ("10 mins", 7), 15: ("15 mins", 7), 20: ("20 mins", 7),
+                      30: ("30 mins", 30), 60: ("1 hour", 30), 120: ("2 hours", 30), 240: ("4 hours", 30)}
+
+# Intraday bar attributes kept from each BarData; date is the bar's start in UTC
+INTRADAY_FIELDS = ["date", "open", "high", "low", "close", "volume"]
 
 # %%
 # Bronze Files
@@ -420,3 +431,71 @@ def download_contfut_bars(ib, symbol, exchange, start, download_date=None):
     filters = {"date": {"gte": start.isoformat()}, "exchange": exchange, "symbol": symbol}
 
     return _write(rows, "CONTFUT", filters, download_date or date.today())
+
+# Intraday bars of one continuous future
+def download_contfut_intraday_bars(ib, symbol, exchange, bar_minutes, start, now=None):
+    """
+    Download intraday bars of one product's continuous future from `start`
+    to now, over all trading hours. IBKR serves at most the last
+    INTRADAY_BAR_SIZES days for the bar length, so an earlier start is
+    moved up to that; the bar still forming is left out.
+
+    Parameters
+    ----------
+    ib : ib_async.IB
+        Connected client.
+    symbol : str
+        Product symbol.
+    exchange : str
+        IBKR exchange code.
+    bar_minutes : int
+        Bar length in minutes, a key of INTRADAY_BAR_SIZES.
+    start : datetime.date
+        First date wanted.
+    now : datetime or None
+        Time of the download, UTC. datetime.now(timezone.utc) if None.
+
+    Returns
+    -------
+    path : Path or None
+        Bronze CSV of CONTFUT_INTRADAY. Columns = symbol, exchange, bar,
+        INTRADAY_FIELDS; date as ISO UTC. None if IBKR returned no complete
+        bar (nothing is written).
+
+    Raises
+    ------
+    ValueError
+        If IBKR does not serve the bar length.
+        If IBKR has no continuous future of the product.
+    """
+
+    from ib_async import ContFuture
+
+    if bar_minutes not in INTRADAY_BAR_SIZES:
+        raise ValueError(f"IBKR intraday bars are {sorted(INTRADAY_BAR_SIZES)} minutes, not {bar_minutes}")
+    bar_size, max_days = INTRADAY_BAR_SIZES[bar_minutes]
+    now = now or datetime.now(timezone.utc)
+    today = now.date()
+    first = max(start, today - timedelta(days=max_days - 1))
+
+    qualified = ib.qualifyContracts(ContFuture(symbol=symbol, exchange=exchange))
+    if not qualified:
+        raise ValueError(f"IBKR has no continuous future {symbol} on {exchange}")
+    bars = ib.reqHistoricalData(qualified[0], endDateTime="", durationStr=f"{(today - first).days + 1} D",
+                                barSizeSetting=bar_size, whatToShow="TRADES", useRTH=False, formatDate=2,
+                                timeout=REQUEST_TIMEOUT)
+    rows = pd.DataFrame([{f: getattr(b, f) for f in INTRADAY_FIELDS} for b in bars], columns=INTRADAY_FIELDS)
+
+    # Complete bars from `first` only: a bar ending after now is still forming
+    begins = pd.to_datetime(rows["date"], utc=True)
+    keep = (begins + pd.Timedelta(minutes=bar_minutes) <= pd.Timestamp(now)) & (begins.dt.date >= first)
+    rows = rows.loc[keep].assign(date=begins[keep].dt.strftime("%Y-%m-%dT%H:%M:%SZ")).reset_index(drop=True)
+    if rows.empty:
+        return None
+    rows.insert(0, "bar", bar_minutes)
+    rows.insert(0, "exchange", exchange)
+    rows.insert(0, "symbol", symbol)
+    filters = {"bar": bar_minutes, "date": {"gte": first.isoformat()}, "exchange": exchange, "symbol": symbol}
+
+    return _write(rows, "CONTFUT_INTRADAY", filters, today)
+

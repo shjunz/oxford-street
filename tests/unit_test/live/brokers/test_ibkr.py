@@ -133,7 +133,10 @@ class FakeSocket:
         pass
 
     def reqGlobalCancel(self):
-        pass
+        raise AssertionError("global cancel would cancel every account's orders")
+
+    def reqAllOpenOrders(self):
+        return [t for t in self.trade_list if t.orderStatus.status not in ("Cancelled", "Filled")]
 
     def trades(self):
         return self.trade_list
@@ -143,6 +146,9 @@ class FakeSocket:
 
     def cancelOrder(self, order):
         self.cancelled.append(order.orderRef)
+        for t in self.trade_list:
+            if t.order is order:
+                t.orderStatus.status = "Cancelled"
 
     def fills(self):
         return self.fill_list
@@ -219,6 +225,22 @@ def test_settings_overrides(monkeypatch):
     monkeypatch.setenv("IBKR_T1_MARKET_DATA_TYPE", "1")
     assert ibkr.settings("t1") == {"account_id": "DF7654321", "host": "10.0.0.5", "port": 7497, "client_id": 9,
                                    "market_data_type": 1}
+
+def test_client_id_is_base_plus_command_offset(monkeypatch):
+    """
+    Each command adds its own offset to the base, so commands running at the
+    same time on one gateway never share a client id (AD-34).
+    """
+
+    monkeypatch.setattr(ibkr, "load_dotenv", lambda: None)
+    monkeypatch.setenv("IBKR_T3_ACCOUNT_ID", "DU1")
+    monkeypatch.setenv("IBKR_T3_CLIENT_ID", "10")
+    ids = {c: ibkr.settings("t3", c)["client_id"] for c in ibkr.CLIENT_ID_OFFSETS}
+    assert ids == {"rebalance": 10, "performance": 11, "status": 12, "halt": 13, "flatten": 14, "data_update": 15}
+    monkeypatch.delenv("IBKR_T3_CLIENT_ID")
+    assert ibkr.settings("t3")["client_id"] == 1
+    with pytest.raises(KeyError):
+        ibkr.settings("t3", "backtest")
 
 def test_settings_need_a_paper_account_id(monkeypatch):
     """
@@ -302,6 +324,19 @@ def test_merge_keeps_ledger_only_orders_and_live_times():
 
 # %%
 # Equity History
+
+def test_equity_file_without_rows_saves_again(tmp_path):
+    """
+    A new paper account has no previous-day equity, so the first run writes only the header; the next run
+    reads that file and saves it again without adding a row.
+    """
+
+    path = tmp_path / ibkr.EQUITY_FILE
+    ibkr._save_equity(path, ibkr._load_equity(None))
+    versions = ibkr._load_equity(path)
+    assert versions.empty and pd.api.types.is_datetime64_any_dtype(versions["session"])
+    ibkr._save_equity(path, versions)
+    assert path.read_text().strip() == ",".join(ibkr.EQUITY_COLUMNS)
 
 def test_equity_change_below_half_cent_adds_no_version():
     """
@@ -482,7 +517,7 @@ def s3_broker(broker, s3):
     broker._fills_path = records / ibkr.FILLS_FILE
     broker._equity_path = records / ibkr.EQUITY_FILE
     broker._positions_path = records / ibkr.POSITIONS_FILE
-    s3.strategy = "demo"
+    s3.scope = "strategy/demo/"
     return broker
 
 def test_position_snapshot_is_uploaded_at_once(s3_broker, s3):
@@ -637,6 +672,28 @@ def test_sync_fills_adds_a_late_commission(broker):
     assert [f["commission"] for f in broker.fills_with_prefix("demo-")] == [0.62]
     assert broker.fills_with_prefix("other-") == []
 
+def test_delayed_fill_stays_with_its_deployment(broker, tmp_path):
+    """
+    After a switch on the same account, the old deployment's late fill and commission go to its own
+    ledger folder only: the new deployment's broker never records them, and the old one's next run
+    (performance --settle) fills them in.
+    """
+
+    old_ref, new_ref = "alpha-a1-2026-12-14T1445-MESH7-open", "beta-b1-2026-12-15T0900-MESH7-open"
+    new = ibkr.IBKRBroker.__new__(ibkr.IBKRBroker)
+    new.__dict__.update(broker.__dict__)
+    new._fills_path = tmp_path / "b1" / ibkr.FILLS_FILE
+    new._fills_path.parent.mkdir()
+    late = _fill(old_ref, "e1", 1.0, 100.0)
+    late.commissionReport = SimpleNamespace(execId="e1", commission=0.62)
+    broker._ib.fill_list = [late, _fill(new_ref, "e2", 1.0, 101.0, commission=0.5)]
+
+    new._sync_fills({new_ref: _record(new_ref)})
+    broker._sync_fills({old_ref: _record(old_ref)})
+    assert list(ibkr._load_fills(new._fills_path)) == ["e2"]
+    old = ibkr._load_fills(broker._fills_path)
+    assert list(old) == ["e1"] and old["e1"]["commission"] == 0.62
+
 def test_expired_contracts_only_for_prices(broker):
     """
     An expired contract is found for historical prices, never for trading.
@@ -651,6 +708,54 @@ def test_expired_contracts_only_for_prices(broker):
     broker._ib.qualifyContracts = qualify
     assert list(broker._qualified(["1001"], expired=True)) == ["1001"]
     assert broker._qualified(["1001"]) == {}
+
+def test_daily_closes_without_bars_raises(broker):
+    """
+    IBKR answers error 162 (no bars) for every contract: a RuntimeError
+    naming the contracts, not a TypeError from comparing a RangeIndex with a
+    date.
+    """
+
+    with pytest.raises(RuntimeError, match=r"no daily close for MESH7 \(1003\), MGCG7 \(1402\) from 2026-12-23"):
+        broker.daily_closes(["1003", "1402"], date(2026, 12, 23), date(2026, 12, 23))
+
+def test_daily_closes_with_one_contract_missing_raises(broker):
+    """
+    One contract has closes, the other none in the period: the run stops
+    and names only the missing one.
+    """
+
+    def history(contract, **kwargs):
+        return [SimpleNamespace(date=date(2026, 12, 23), close=6023.0)] if contract.conId == 1003 else []
+
+    broker._ib.reqHistoricalData = history
+    with pytest.raises(RuntimeError, match=r"no daily close for MGCG7 \(1402\) from"):
+        broker.daily_closes(["1003", "1402"], date(2026, 12, 23), date(2026, 12, 23))
+
+def test_daily_closes_unknown_contract_raises(broker):
+    """
+    A conId IBKR does not know has no close either.
+    """
+
+    with pytest.raises(RuntimeError, match=r"conId 999 \(unknown\)"):
+        broker.daily_closes(["999"], date(2026, 12, 23), date(2026, 12, 23))
+
+def test_daily_closes_asks_at_least_five_days(broker):
+    """
+    A one-session request asks IBKR for CLOSE_MIN_DAYS days and keeps only
+    the session asked for.
+    """
+
+    asked = []
+
+    def history(contract, **kwargs):
+        asked.append(kwargs["durationStr"])
+        return [SimpleNamespace(date=date(2026, 12, d), close=6000.0 + d) for d in (21, 22, 23)]
+
+    broker._ib.reqHistoricalData = history
+    closes = broker.daily_closes(["1003"], date(2026, 12, 23), date(2026, 12, 23))
+    assert asked == [f"{ibkr.CLOSE_MIN_DAYS} D"]
+    assert closes["1003"].to_dict() == {pd.Timestamp(2026, 12, 23): 6023.0}
 
 def test_orders_with_prefix_picks_up_new_ids_and_filters_time(broker):
     """
@@ -682,6 +787,29 @@ def test_close_all_positions_sends_opposite_market_orders(broker):
     sent = [(o.action, o.totalQuantity, o.orderRef.split("-")[0], o.orderRef.split("-")[-1])
             for _, o in broker._ib.placed]
     assert sent == [("SELL", 2.0, "flatten", "MESH7"), ("BUY", 1.0, "flatten", "MGCG7")]
+
+def test_cancel_all_leaves_other_accounts_alone(broker):
+    """
+    cancel_all cancels this account's open orders, from any client, and
+    never the orders of another account on the same gateway.
+    """
+
+    broker._ib.trade_list = [_trade("demo-2026-12-14T1445-MESH7-open", 1003),
+                             _trade("other-2026-12-14T1445-MESH7-open", 1003, account="DU7654321")]
+    assert broker.cancel_all() == []
+    assert broker._ib.cancelled == ["demo-2026-12-14T1445-MESH7-open"]
+
+def test_flatten_with_prefix_goes_through_the_ledger(broker):
+    """
+    With a deployment prefix, the closing orders are rebalance-style close
+    orders in the ledger, so their fills belong to the deployment.
+    """
+
+    broker._ib.held = [SimpleNamespace(contract=SimpleNamespace(conId=1003, secType="FUT"), position=2.0)]
+    broker.close_all_positions(prefix="demo-")
+    (_, order), = broker._ib.placed
+    assert order.action == "SELL" and order.orderRef.startswith("demo-") and order.orderRef.endswith("-MESH7-close")
+    assert order.orderRef in ibkr._load_orders(broker._orders_path)
 
 # %%
 # Position Snapshots
