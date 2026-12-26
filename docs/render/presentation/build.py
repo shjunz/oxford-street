@@ -1,0 +1,550 @@
+"""
+build.py - Write docs/presentation/oxs-architecture.pdf, the founders' walk-through of the current OXS architecture.
+
+The deck is generated: change the slides here and rerun, do not edit the PDF. Each page is one 16:9 slide drawn
+with matplotlib; positions are in inches from the top-left corner of the slide. Run from the repository root with
+`make presentation`, which keeps the matplotlib cache inside the repository:
+
+    MPLCONFIGDIR=docs/render/presentation/.mplconfig .venv/bin/python docs/render/presentation/build.py <repo root>
+"""
+
+# %%
+# Imports
+import argparse
+import re
+from pathlib import Path
+
+import matplotlib
+
+matplotlib.use("Agg")
+
+import matplotlib.pyplot as plt
+from matplotlib.backends.backend_pdf import PdfPages
+from matplotlib.font_manager import FontProperties
+from matplotlib.patches import Circle, FancyArrowPatch, FancyBboxPatch
+from matplotlib.textpath import TextToPath
+
+# %%
+# Constants
+
+# Output file, relative to the repository root
+OUT_PATH = Path("docs/presentation/oxs-architecture.pdf")
+
+# Slide size in inches (16:9) and the side margin
+W, H, M = 13.333, 7.5, 0.6
+
+# Colours by role
+TEXT = "#1B2430"
+DARK = "#0B3C49"
+WHITE = "#FFFFFF"
+TINT = "#EAF2F3"
+TEAL = "#0F766E"
+AMBER = "#D98E2B"
+RED = "#A23B3B"
+BLUE = "#3A6EA5"
+GRAY = "#6B7B8C"
+LIGHT_TEAL = "#9CC9CD"
+
+# Fonts: one family that covers Chinese and Latin text; Hiragino Sans GB has the weights 300 (W3) and 600 (W6)
+FONT_FAMILY = ["Hiragino Sans GB", "Hiragino Sans"]  # Hiragino Sans has the circled numbers ⑪–㉚
+FOOTER = "Oxford Street · 系统架构 · 2026-12"
+
+# Line height as a multiple of the font size
+LINE_SPACING = 1.4
+
+# Punctuation that must not start a line
+NO_LINE_START = set("，。、；：！？）》」』”’,.;:!?)%")
+
+# A Latin word, number or path is kept on one line
+WORD = re.compile(r"[A-Za-z0-9_./$:·+\-–]+|\s|.")
+
+_TEXT_TO_PATH = TextToPath()
+
+
+# %%
+# Text Layout
+
+# Font properties for one size and weight
+def _font(size, bold=False, italic=False):
+    return FontProperties(family=FONT_FAMILY, size=size, weight=600 if bold else 300,
+                          style="italic" if italic else "normal")
+
+
+# Width of a text in inches
+def _width(text, font):
+    width, _, _ = _TEXT_TO_PATH.get_text_width_height_descent(text, font, ismath=False)
+    return width / 72
+
+
+# Split a text into lines no wider than `width` inches
+def wrap(text, width, font):
+    lines = []
+    for paragraph in text.split("\n"):
+        line = ""
+        for token in WORD.findall(paragraph):
+            if not line and token == " ":
+                continue
+            candidate = line + token
+            if _width(candidate, font) <= width or not line or token[0] in NO_LINE_START:
+                line = candidate
+            else:
+                lines.append(line.rstrip())
+                line = token.lstrip()
+        lines.append(line.rstrip())
+    return lines
+
+
+# %%
+# Drawing
+
+
+class Slide:
+    """
+    One slide: an axes covering the page, measured in inches from the top-left corner.
+    """
+
+    # Folder for PNG previews of every slide; None writes only the PDF
+    preview_dir = None
+
+    def __init__(self, pdf, title=None, dark=False):
+        self.pdf = pdf
+        self.fig = plt.figure(figsize=(W, H))
+        self.ax = self.fig.add_axes([0, 0, 1, 1])
+        self.ax.set_xlim(0, W)
+        self.ax.set_ylim(H, 0)
+        self.ax.axis("off")
+        self.dark = dark
+        self.fig.patch.set_facecolor(DARK if dark else WHITE)
+        if title and not dark:
+            self.text(title, M, 0.35, W - 2 * M, 0.9, size=32, bold=True, color=DARK, valign="middle")
+
+    def text(self, text, x, y, w, h=None, size=14, color=TEXT, bold=False, italic=False, align="left",
+             valign="top"):
+        """
+        Draw wrapped text in a box and return the height it used in inches.
+        """
+        font = _font(size, bold, italic)
+        lines = wrap(text, w, font)
+        step = size * LINE_SPACING / 72
+        used = step * len(lines)
+        top = y
+        if h is not None and valign == "middle":
+            top = y + (h - used) / 2
+        elif h is not None and valign == "bottom":
+            top = y + h - used
+        tx = {"left": x, "center": x + w / 2, "right": x + w}[align]
+        for i, line in enumerate(lines):
+            self.ax.text(tx, top + step * (i + 0.5), line, fontproperties=font, color=color, ha=align,
+                         va="center", parse_math=False)
+        return used
+
+    def bullets(self, items, x, y, w, size=14, color=TEXT, space=0.12):
+        """
+        Draw a bulleted list and return the height it used in inches.
+        """
+        indent = 0.3
+        top = y
+        for item in items:
+            self.text("•", x, top, indent, size=size, color=color)
+            top += self.text(item, x + indent, top, w - indent, size=size, color=color) + space
+        return top - y
+
+    def box(self, x, y, w, h, fill=TINT, radius=0.08):
+        """
+        Draw a rounded rectangle.
+        """
+        self.ax.add_patch(FancyBboxPatch((x + radius, y + radius), w - 2 * radius, h - 2 * radius,
+                                         boxstyle=f"round,pad={radius}", facecolor=fill, edgecolor="none"))
+
+    def card(self, x, y, w, h, head, body=None, fill=TINT, head_color=DARK, body_color=TEXT, head_size=16,
+             body_size=14):
+        """
+        Draw a card with a bold heading and an optional body under it.
+        """
+        self.box(x, y, w, h, fill)
+        used = self.text(head, x + 0.2, y + 0.15, w - 0.4, size=head_size, bold=True, color=head_color)
+        if body:
+            self.text(body, x + 0.2, y + 0.15 + used + 0.05, w - 0.4, size=body_size, color=body_color)
+
+    def badge(self, x, y, label, d=0.55, fill=TEAL, size=14):
+        """
+        Draw a filled circle with a centred label; (x, y) is its top-left corner.
+        """
+        self.ax.add_patch(Circle((x + d / 2, y + d / 2), d / 2, facecolor=fill, edgecolor="none"))
+        self.ax.text(x + d / 2, y + d / 2, label, fontproperties=_font(size, bold=True), color=WHITE,
+                     ha="center", va="center", parse_math=False)
+
+    def tag(self, x, y, w, label, fill):
+        """
+        Draw a small rounded label.
+        """
+        self.box(x, y, w, 0.32, fill, radius=0.06)
+        self.text(label, x, y, w, 0.32, size=11, bold=True, color=WHITE, align="center", valign="middle")
+
+    def arrow(self, x1, y1, x2, y2):
+        """
+        Draw an arrow from (x1, y1) to (x2, y2).
+        """
+        self.ax.add_patch(FancyArrowPatch((x1, y1), (x2, y2), arrowstyle="-|>", mutation_scale=14,
+                                          color=GRAY, linewidth=1.75))
+
+    def stat(self, x, y, w, big, label, color=TEAL):
+        """
+        Draw a large number with a caption under it.
+        """
+        self.text(big, x, y, w, size=48, bold=True, color=color)
+        self.text(label, x, y + 1.05, w, size=14, color=GRAY)
+
+    def save(self, number=None):
+        """
+        Add the footer and page number, then write the slide as one PDF page.
+        """
+        if not self.dark:
+            self.text(FOOTER, M, 7.0, 6, size=10, color=GRAY)
+            if number:
+                self.text(str(number), W - M - 0.6, 7.0, 0.6, size=10, color=GRAY, align="right")
+        self.pdf.savefig(self.fig, facecolor=self.fig.get_facecolor())
+        if Slide.preview_dir:
+            page = self.pdf.get_pagecount()
+            self.fig.savefig(Slide.preview_dir / f"slide-{page:02d}.png", dpi=80, facecolor=self.fig.get_facecolor())
+        plt.close(self.fig)
+
+
+# %%
+# Slides
+
+def slide_title(pdf):
+    s = Slide(pdf, dark=True)
+    s.text("Oxford Street 系统架构", M, 2.1, W - 2 * M, 1.4, size=44, bold=True, color=WHITE, valign="bottom")
+    s.text("现在系统每天替我们做什么、怎么做、接下来做什么\n给创始人团队 · 2026-12", M, 3.8, W - 2 * M, size=20,
+           color=LIGHT_TEAL)
+    s.save()
+
+
+def slide_one_page(pdf, n):
+    s = Slide(pdf, "OXS 是一套自动交易 CME 微型期货的系统")
+    cols = [("6", "个 CME 集团微型期货\n股指 4 个、黄金、原油"), ("1", "家券商兼数据源\nIBKR"),
+            ("$0", "真实资金\n只在 paper 账户上运行"), ("817", "个自动化测试\n全部通过")]
+    cw = (W - 2 * M - 3 * 0.4) / 4
+    for i, (big, label) in enumerate(cols):
+        s.stat(M + i * (cw + 0.4), 1.9, cw, big, label, AMBER if i == 2 else TEAL)
+    s.card(M, 4.5, W - 2 * M, 1.4, "现在的状态",
+           "策略 strategy_example 已经部署到 AWS（London 区域），每个交易日定时调仓、收盘后出报告、休市后更新数据。"
+           "研究和回测在本机做；表现好的策略先回测、再上 paper 账户试运行，之后才考虑真实资金。")
+    s.save(n)
+
+
+def slide_day(pdf, n):
+    s = Slide(pdf, "每个交易日，系统自动跑三类任务")
+    s.text("芝加哥时间；调仓频率是 strategy_example 的设置", M, 1.4, 8, size=14, color=GRAY)
+    y, x0, x1 = 2.9, M + 0.2, W - M - 0.2
+    s.ax.plot([x0, x1], [y, y], color=GRAY, linewidth=2, zorder=0)
+
+    def tx(hour):
+        return x0 + (hour - 8) / (17.5 - 8) * (x1 - x0)
+
+    s.box(tx(8.5), y - 0.25, tx(15) - tx(8.5), 0.5, TEAL)
+    s.text("rebalance 调仓 × 14", tx(8.5), y - 0.25, tx(15) - tx(8.5), 0.5, size=16, bold=True, color=WHITE,
+           align="center", valign="middle")
+    for hour, label in [(8.5, "08:30"), (15, "15:00"), (16.25, "16:15"), (16.75, "16:45")]:
+        s.text(label, tx(hour) - 0.5, y + 0.4, 1.0, size=12, color=GRAY, align="center")
+    s.badge(tx(16.25) - 0.25, y - 0.25, "P", d=0.5, fill=AMBER)
+    s.badge(tx(16.75) - 0.25, y - 0.25, "D", d=0.5, fill=BLUE)
+    cw, cy, ch = (W - 2 * M - 3 * 0.3) / 4, 4.1, 1.7
+    cards = [("rebalance 调仓", "每个调仓时间点：取数 → 算目标权重 → 风控 → 下单", DARK),
+             ("P · performance", "16:15 收盘后：核对成交 → 算盈亏 → 收益归因 → 报告", DARK),
+             ("D · data_update", "16:45 休市后：下载当天行情，写进所有策略共用的数据", DARK),
+             ("daily_sim 每日仿真", "用同一个策略算理论表现，和实盘对比。代码已有，还没部署，现在手动运行", GRAY)]
+    for i, (head, body, color) in enumerate(cards):
+        s.card(M + i * (cw + 0.3), cy, cw, ch, head, body, head_color=color)
+    s.save(n)
+
+
+def slide_research(pdf, n):
+    s = Slide(pdf, "一个策略从想法到上线要走 6 步")
+    steps = [("①②", "研究", "Quant Researcher 在 QuantConnect 上研究、回测"),
+             ("③", "移植函数", "通用的因子函数移进 research"),
+             ("④", "买数据", "确定策略需要的数据（现在只有 IBKR）"),
+             ("⑤", "移植策略", "策略写进 strategy/，一个策略一个文件夹"),
+             ("⑭⑮", "回测报告", "上线前必须看过"),
+             ("⑥", "上线", "登记 deployment，先 paper 再真钱")]
+    cw, y = (W - 2 * M - 5 * 0.25) / 6, 2.0
+    for i, (num, head, body) in enumerate(steps):
+        x = M + i * (cw + 0.25)
+        s.badge(x + cw / 2 - 0.35, y, num, d=0.7, fill=AMBER if i == 4 else TEAL)
+        if i < len(steps) - 1:
+            s.arrow(x + cw / 2 + 0.45, y + 0.35, x + cw + 0.25 + cw / 2 - 0.45, y + 0.35)
+        s.card(x, y + 1.0, cw, 2.0, head, body)
+    s.text("圈数字是全系统统一的步骤编号 ①–㉚，所有图和文档里的含义相同。", M, 5.3, W - 2 * M, size=14,
+           italic=True, color=GRAY)
+    s.save(n)
+
+
+def slide_rebalance(pdf, n):
+    s = Slide(pdf, "一次调仓：取数、算权重、两道风控、再下单")
+    steps = [("⑨–⑪", "取数", "只补本策略缺的数据"),
+             ("⑫⑬", "算权重", "策略按品种池读共享数据"),
+             ("⑯", "核对上一轮", "撤掉没成交的订单，记账"),
+             ("⑱", "风控 1", "检查数据、权重和账户；回撤大时先降仓"),
+             ("⑲⑳", "生成订单", "整数手订单；风控 2 再查金额和换手"),
+             ("㉒㉓", "提交", "已发过的订单号跳过"),
+             ("㉔㉙", "记录", "运行记录和审计存回 S3")]
+    gap, ch = 0.3, 1.75
+    cw = (W - 2 * M - 3 * gap) / 4
+    for i, (num, head, body) in enumerate(steps):
+        row, col = (0, i) if i < 4 else (1, i - 4)
+        x, y = M + col * (cw + gap), 1.7 + row * (ch + gap)
+        s.box(x, y, cw, ch)
+        s.badge(x + 0.2, y + 0.2, num, d=0.7, size=13, fill=RED if i in (3, 4) else TEAL)
+        s.text(head, x + 1.05, y + 0.2, cw - 1.2, 0.7, size=16, bold=True, color=DARK, valign="middle")
+        s.text(body, x + 0.2, y + 0.95, cw - 0.4, size=14)
+    s.card(M + 3 * (cw + gap), 1.7 + ch + gap, cw, ch, "过时的信号不下单",
+           "调仓时间点后 10 分钟内没跑成，就跳过这一轮并发 alarm", fill=DARK, head_color=WHITE, body_color=WHITE)
+    s.text("dry run 只算不下单，用来检查一次调仓会下哪些单。", M, 5.8, W - 2 * M, size=14, italic=True, color=GRAY)
+    s.save(n)
+
+
+def slide_after_close(pdf, n):
+    s = Slide(pdf, "收盘后：核对每一笔成交，算出真实盈亏")
+    flow = [("㉕", "核对", "订单状态、成交、净值、持仓写进账本"),
+            ("㉖", "算盈亏", "按持仓和成交算，不用账户净值；再算实盘减仿真的收益归因"),
+            ("㉗", "出报告", "成交质量、表现评估报告 PDF")]
+    cw, gap, y = 2.75, 0.45, 1.6
+    for i, (num, head, body) in enumerate(flow):
+        x = M + i * (cw + gap)
+        s.badge(x, y, num, d=0.6)
+        if i < len(flow) - 1:
+            s.arrow(x + cw + 0.05, y + 1.75, x + cw + gap - 0.05, y + 1.75)
+        s.card(x, y + 0.8, cw, 1.9, head, body)
+    rx = M + 3 * (cw + gap)
+    rw = W - M - rx
+    s.card(rx, y + 0.8, rw, 1.9, "三种报告", fill=DARK, head_color=WHITE)
+    s.bullets(["回测：上线前必看", "每日仿真：理论表现", "实盘：每天收盘后"], rx + 0.2, y + 1.4, rw - 0.4,
+              color=WHITE, space=0.05)
+    s.card(M, 4.75, W - 2 * M, 1.1, "回测和仿真不碰账户",
+           "回测在本机运行，只读历史数据；实盘交易和仿真交易互不调用，算理论表现不会意外下单。")
+    s.save(n)
+
+
+def slide_modules(pdf, n):
+    s = Slide(pdf, "系统分成 8 个模块，各管一段")
+    mods = [("策略包", "配置、取数、算权重", "被调用", GRAY),
+            ("数据ETL", "下载、清洗、写共享数据", "prod·paper", TEAL),
+            ("实盘交易", "调仓和收盘后两个命令", "prod·paper", TEAL),
+            ("风控", "下单前检查、收盘后核对", "被调用", GRAY),
+            ("订单生成与提交", "整数手订单，连接券商", "被调用", GRAY),
+            ("仿真交易", "回测、每日仿真", "未部署", AMBER),
+            ("任务运行与存储", "任务锁、读写 S3", "被调用", GRAY),
+            ("策略研究", "因子函数和评价指标", "只在本机", AMBER)]
+    cols, gap, ch = 4, 0.3, 2.05
+    cw = (W - 2 * M - (cols - 1) * gap) / cols
+    for i, (head, body, status, color) in enumerate(mods):
+        x, y = M + (i % cols) * (cw + gap), 1.5 + (i // cols) * (ch + gap)
+        s.card(x, y, cw, ch, head, body)
+        s.tag(x + 0.2, y + ch - 0.5, 1.4, status, color)
+    s.text("只有订单生成与提交连接 IBKR · 实盘交易和仿真交易互不调用", M, 6.35, W - 2 * M, size=14, italic=True,
+           color=GRAY)
+    s.save(n)
+
+
+def slide_data(pdf, n):
+    s = Slide(pdf, "数据只存一份，所有策略共用，账本不能丢")
+    flow = [("IBKR", "行情、合约", GRAY), ("bronze", "原样保存", BLUE), ("silver", "标准化，不落盘", BLUE),
+            ("公有 gold", "所有策略共用", TEAL), ("策略包", "按品种池读取", AMBER)]
+    bw, y = 2.05, 1.6
+    gap = (W - 2 * M - 5 * bw) / 4
+    for i, (head, body, color) in enumerate(flow):
+        x = M + i * (bw + gap)
+        s.card(x, y, bw, 1.3, head, body, fill=color, head_color=WHITE, body_color=WHITE)
+        if i < len(flow) - 1:
+            s.arrow(x + bw + 0.05, y + 0.65, x + bw + gap - 0.05, y + 0.65)
+    lw = 5.9
+    s.card(M, 3.5, lw, 2.2, "四本账：一条都不能丢", head_color=RED)
+    s.bullets(["订单、成交、净值、持仓快照", "S3 开了版本控制，误删、误写按版本恢复",
+               "账本永久保留；gold 和特征的旧版本 30 天后删"], M + 0.2, 4.1, lw - 0.4)
+    rx = M + lw + 0.4
+    rw = W - M - rx
+    s.card(rx, 3.5, rw, 2.2, "每份数据都能追溯")
+    s.bullets(["5 个数据域：参考、行情、策略、交易执行、数据目录", "每个实体有固定编号，搜编号就找到定义、文件和读写它的步骤",
+               "每次运行写运行审计：谁在什么时候写了什么"], rx + 0.2, 4.1, rw - 0.4)
+    s.save(n)
+
+
+def slide_aws(pdf, n):
+    s = Slide(pdf, "AWS 上：定时启动临时任务，跑完就停")
+
+    def block(x, y, w, h, head, body, color):
+        s.card(x, y, w, h, head, body, fill=color, head_color=WHITE, body_color=WHITE)
+
+    r1, h1, r2, h2 = 1.7, 1.5, 4.0, 1.4
+    block(M, r1, 2.6, h1, "EventBridge", "按时间表启动任务", BLUE)
+    block(M + 3.3, r1, 3.0, h1, "ECS Fargate task", "oxs-live、oxs-data-update；跑几分钟就停", TEAL)
+    block(M + 7.0, r1, 2.6, h1, "ib-gateway", "唯一常驻，登录 IBKR", TEAL)
+    block(W - M - 2.0, r1, 2.0, h1, "IBKR", "paper 账户", GRAY)
+    mid = r1 + h1 / 2
+    s.arrow(M + 2.65, mid, M + 3.25, mid)
+    s.arrow(M + 6.35, mid, M + 6.95, mid)
+    s.arrow(M + 9.65, mid, W - M - 2.05, mid)
+    block(M, r2, 2.6, h2, "CloudWatch", "alarm、2 个 dashboard、邮件", BLUE)
+    block(M + 3.3, r2, 3.0, h2, "S3 bucket", "数据、账本、运行记录", AMBER)
+    s.arrow(M + 4.8, r1 + h1 + 0.05, M + 4.8, r2 - 0.05)
+    block(M + 7.0, r2, 2.6, h2, "Secrets Manager", "IBKR 密码只给 Gateway", RED)
+    s.arrow(M + 8.3, r2 - 0.05, M + 8.3, r1 + h1 + 0.05)
+    s.text("区域 eu-west-2（London） · 5 个 CDK stack：storage、network、identity、compute、ops · "
+           "只有 Quant Developer 进 AWS，所有人开 MFA", M, 5.9, W - 2 * M, size=14, color=GRAY)
+    s.save(n)
+
+
+def slide_guardrails(pdf, n):
+    s = Slide(pdf, "六道护栏，防止系统出错时乱下单")
+    items = [("过时不下单", "调仓时间点后 10 分钟内没跑成，就跳过这一轮"),
+             ("不重复下单", "每笔订单有唯一编号，发过的不再发"),
+             ("一个账户一个策略", "账户登记的不是这个策略时，不撤单也不下单"),
+             ("下单前两道风控", "权重、换手、保证金都有上限，超了整次不下单"),
+             ("回撤降仓和紧急命令", "回撤大时自动降仓；halt 停止下单，flatten 全部平仓"),
+             ("费用自动停用", "AWS 当月花费到 $3 停掉所有定时任务")]
+    cols, gap, ch = 3, 0.3, 1.8
+    cw = (W - 2 * M - (cols - 1) * gap) / cols
+    for i, (head, body) in enumerate(items):
+        x, y = M + (i % cols) * (cw + gap), 1.7 + (i // cols) * (ch + gap)
+        s.box(x, y, cw, ch)
+        s.badge(x + 0.2, y + 0.2, str(i + 1), d=0.5, fill=AMBER if i == 5 else RED)
+        s.text(head, x + 0.85, y + 0.2, cw - 1.05, 0.5, size=16, bold=True, color=DARK, valign="middle")
+        s.text(body, x + 0.2, y + 0.9, cw - 0.4, size=14)
+    s.save(n)
+
+
+def slide_cost(pdf, n):
+    s = Slide(pdf, "每月约 $10，八成花在 IB Gateway 上")
+    labels = ["Gateway 计算", "Gateway IPv4", "Cloud Map", "调仓任务", "Secrets", "数据更新", "ECR", "S3"]
+    values = [6.88, 1.03, 0.60, 0.55, 0.40, 0.32, 0.13, 0.12]
+    s.text("每月费用（paper 阶段，美元）", M, 1.45, 7.6, size=14, bold=True, color=DARK)
+    ax = s.fig.add_axes([(M + 1.7) / W, (H - 6.7) / H, 5.6 / W, 4.7 / H])
+    rows = range(len(values))
+    ax.barh(rows, values, color=TEAL, height=0.6)
+    ax.set_yticks(rows, labels)
+    for label in ax.get_yticklabels():
+        label.set_fontproperties(_font(13))
+        label.set_color(TEXT)
+    ax.invert_yaxis()
+    ax.set_xlim(0, max(values) * 1.18)
+    ax.xaxis.set_visible(False)
+    for side in ("top", "right", "bottom"):
+        ax.spines[side].set_visible(False)
+    ax.spines["left"].set_color(GRAY)
+    ax.tick_params(axis="y", length=0)
+    for row, value in zip(rows, values):
+        ax.text(value + 0.08, row, f"${value:.2f}", fontproperties=_font(12), color=TEXT, va="center", parse_math=False)
+    rx = M + 8.0
+    rw = W - M - rx
+    s.stat(rx, 1.5, rw, "$10.1", "每月合计；上真钱、Gateway 全天运行约 $30", TEAL)
+    s.stat(rx, 3.5, rw, "$3", "测试阶段的自动停用线，低于实际花费，每月 9–10 号前后会停", RED)
+    s.text("计划中的新闻和假设 agent 每月再加约 $2–2.5", rx, 5.7, rw, size=14, color=GRAY)
+    s.save(n)
+
+
+def slide_tests(pdf, n):
+    s = Slide(pdf, "测试和文档跟着代码一起变")
+    sw = (W - 2 * M - 2 * 0.4) / 3
+    s.stat(M, 1.5, sw, "817", "个测试，全部通过")
+    s.stat(M + sw + 0.4, 1.5, sw, "43", "个测试组，对应到步骤 ①–㉚")
+    s.stat(M + 2 * (sw + 0.4), 1.5, sw, "4 组", "架构图：系统、数据、基础设施、测试")
+    hw = (W - 2 * M - 0.4) / 2
+    s.card(M, 4.0, hw, 1.6, "改代码时的规矩",
+           "先读对应的架构文档，再用代码图谱查谁会受影响；改完同步文档、重新生成图，提交前再核对改到的地方是否都在预期内。")
+    s.card(M + hw + 0.4, 4.0, hw, 1.6, "新同事怎么上手",
+           "根目录 README 按岗位给出阅读顺序；每个模块 README 分 5 节：业务概述、业务流程、可用资源、日常操作、现状和路线图。")
+    s.save(n)
+
+
+def slide_status(pdf, n):
+    s = Slide(pdf, "现在做到哪一步")
+    half = (W - 2 * M - 0.4) / 2
+    s.card(M, 1.6, half, 3.9, "已经在跑", head_color=TEAL)
+    s.bullets(["strategy_example 在 paper 账户上定时调仓、收盘后出报告", "每个交易日休市后自动更新行情",
+               "两个 dashboard：OXS-Infra 看系统、OXS-Strategy 看策略", "任务失败、Gateway 掉线、回撤超限发邮件和手机推送",
+               "费用超线自动停用"], M + 0.2, 2.25, half - 0.4, size=15)
+    rx = M + half + 0.4
+    s.card(rx, 1.6, half, 3.9, "还没做完", head_color=AMBER)
+    s.bullets(["每日仿真：代码已有，还没部署", "期货数据补全：合约信息、交易日历、换月日历、保证金",
+               "和 IBKR 官方结单（Flex）对账", "更多订单类型：止损、追踪止损等", "上真钱之前：备份、费用线、2FA 流程重新定"],
+              rx + 0.2, 2.25, half - 0.4, size=15)
+    s.save(n)
+
+
+def slide_roadmap(pdf, n):
+    s = Slide(pdf, "接下来四件事")
+    items = [("1", "统一策略指标", "累计收益统一用复利；两个 dashboard 的样例 PDF", TEAL),
+             ("2", "拆开费用停用", "AI 费用超限只停 AI，不停交易", RED),
+             ("3", "oxs_hypothesis", "每天读新闻 → 写摘要 → 提出经济假设，交给 Quant Researcher 检验；"
+                                     "用 Amazon Bedrock 上最便宜的 Claude 模型", BLUE),
+             ("4", "基金 Scorecard", "投资人报告：基金页、每个策略一页、说明页；管理费 1%、业绩报酬 5%", AMBER)]
+    row_h = 1.05
+    for i, (num, head, body, color) in enumerate(items):
+        y = 1.5 + i * (row_h + 0.2)
+        s.box(M, y, W - 2 * M, row_h)
+        s.badge(M + 0.2, y + (row_h - 0.6) / 2, num, d=0.6, size=18, fill=color)
+        s.text(head, M + 1.0, y, 3.2, row_h, size=18, bold=True, color=DARK, valign="middle")
+        s.text(body, M + 4.3, y, W - 2 * M - 4.5, row_h, size=15, valign="middle")
+    s.text("期货扩展计划穿插进行；架构文档已经集中到 docs/architecture/。", M, 6.55, W - 2 * M, size=13,
+           italic=True, color=GRAY)
+    s.save(n)
+
+
+def slide_decisions(pdf):
+    s = Slide(pdf, dark=True)
+    s.text("需要我们一起决定的三件事", M, 2.1, W - 2 * M, 1.4, size=44, bold=True, color=WHITE, valign="bottom")
+    s.bullets(["费用线：$3 停用线低于实际花费（约 $10），要不要提高",
+               "合规：向外部投资人展示业绩之前，先找专业人士确认 FCA 的要求",
+               "真实资金：什么条件下从 paper 账户转到真钱"], M, 3.8, W - 2 * M, size=20, color=LIGHT_TEAL, space=0.2)
+    s.save()
+
+
+# Content slides in order; each takes (pdf, page number)
+CONTENT_SLIDES = [slide_one_page, slide_day, slide_research, slide_rebalance, slide_after_close, slide_modules,
+                  slide_data, slide_aws, slide_guardrails, slide_cost, slide_tests, slide_status, slide_roadmap]
+
+
+# %%
+# Main
+
+def build(root, preview_dir=None):
+    """
+    Write the deck to docs/presentation/oxs-architecture.pdf under `root` and return its path.
+
+    Parameters
+    ----------
+    root : str
+        Repository root.
+    preview_dir : Path or None
+        Folder to also write one PNG per slide into, for checking the layout; None to skip.
+
+    Returns
+    -------
+    out : Path
+        The PDF written.
+    """
+    if preview_dir:
+        preview_dir.mkdir(parents=True, exist_ok=True)
+        Slide.preview_dir = preview_dir
+    out = Path(root) / OUT_PATH
+    out.parent.mkdir(parents=True, exist_ok=True)
+    with PdfPages(out, metadata={"Title": "Oxford Street 系统架构", "Author": "Oxford Street"}) as pdf:
+        slide_title(pdf)
+        for number, draw in enumerate(CONTENT_SLIDES, start=2):
+            draw(pdf, number)
+        slide_decisions(pdf)
+    return out
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.strip().splitlines()[0])
+    parser.add_argument("root", nargs="?", default=".", help="repository root")
+    parser.add_argument("--preview", type=Path, help="also write one PNG per slide into this folder")
+    args = parser.parse_args()
+    out = build(args.root, args.preview)
+    print(f"wrote {out} ({len(CONTENT_SLIDES) + 2} slides)")
+
+
+if __name__ == "__main__":
+    main()

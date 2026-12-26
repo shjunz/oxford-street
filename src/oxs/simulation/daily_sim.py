@@ -128,11 +128,46 @@ def _append_session(path, rows, session):
 
     return True
 
+# Simulated P&L before a session
+def _earlier_pnl(path, session):
+    """
+    Simulated P&L of the sessions before `session`, summed.
+
+    Parameters
+    ----------
+    path : Path
+        records/sim-pnl.csv.
+    session : date
+        Session being simulated.
+
+    Returns
+    -------
+    total : float
+        Sum of the pnl column before `session` in USD; 0.0 without the file.
+
+    Examples
+    --------
+    >>> import tempfile
+    >>> from pathlib import Path
+    >>> path = Path(tempfile.mkdtemp()) / SIM_PNL
+    >>> pd.DataFrame({"session": ["2026-12-11", "2026-12-14"], "pnl": [300.0, 50.0]}).to_csv(path, index=False)
+    >>> _earlier_pnl(path, date(2026, 12, 14))
+    300.0
+    """
+
+    if not path.exists():
+        return 0.0
+    rows = pd.read_csv(path, usecols=["session", "pnl"])
+    total = float(rows.loc[rows["session"] < session.isoformat(), "pnl"].sum())
+
+    return total
+
+
 # %%
 # Rows
 
 # sim-pnl.csv row
-def _pnl_row(split, session, capital, data_as_of, git_sha, run_at, costs=None):
+def _pnl_row(split, session, capital, data_as_of, git_sha, run_at, costs=None, equity=None):
     """
     The session's simulated P&L.
 
@@ -144,7 +179,8 @@ def _pnl_row(split, session, capital, data_as_of, git_sha, run_at, costs=None):
     session : date
         Session.
     capital : float
-        config.yaml paper.capital in USD.
+        Capital the session is sized on in USD: paper.capital, or the
+        simulated strategy equity when paper.reinvest is true.
     data_as_of : str
         Time the gold was read.
     git_sha : str
@@ -153,6 +189,10 @@ def _pnl_row(split, session, capital, data_as_of, git_sha, run_at, costs=None):
         Time of the run, New York time.
     costs : dict or None
         Output of simulation_costs. None for no costs, written as 0.
+    equity : float or None
+        Simulated strategy equity before the session in USD: paper.capital
+        plus the earlier simulated P&L. The return is P&L / equity. None
+        for `capital`.
 
     Returns
     -------
@@ -167,6 +207,10 @@ def _pnl_row(split, session, capital, data_as_of, git_sha, run_at, costs=None):
     ...                "2026-12-14T23:30:00+00:00", "c7cdd1a", run_at)
     >>> row[["position_pnl", "trade_pnl", "commission", "pnl", "return"]].iloc[0].tolist()
     [400.0, -50.0, 0.0, 350.0, 0.0035]
+    >>> row = _pnl_row(split, date(2026, 12, 14), 100_000,
+    ...                "2026-12-14T23:30:00+00:00", "c7cdd1a", run_at, equity=125_000)
+    >>> float(row["return"].iloc[0])
+    0.0028
     """
 
     position, trade, commission, slippage = (float(split[c]) * capital
@@ -174,7 +218,7 @@ def _pnl_row(split, session, capital, data_as_of, git_sha, run_at, costs=None):
     pnl = position + trade - commission
     assumed = costs or {"commission_per_contract": 0.0, "slippage_ticks": 0.0}
     row = [session.isoformat(), round(position, 6), round(trade, 6), round(commission, 6), round(pnl, 6),
-           round(pnl / capital, 12), float(assumed["commission_per_contract"]), float(assumed["slippage_ticks"]),
+           round(pnl / (equity or capital), 12), float(assumed["commission_per_contract"]), float(assumed["slippage_ticks"]),
            round(slippage, 6), data_as_of, git_sha, run_at.isoformat(timespec="seconds")]
 
     return pd.DataFrame([row], columns=SIM_PNL_COLUMNS)
@@ -307,13 +351,21 @@ def run_daily_sim(name, session=None, now=None):
     split = split.loc[day] if day in split.index else pd.Series(0.0, index=split.columns)
     held = held.loc[day] if day in held.index else pd.Series(0.0, index=data["close"].columns)
 
-    # Positions first: a P&L row without its positions could not be attributed
+    # Equity before the session: capital plus the earlier simulated P&L; sized on it when reinvesting
     capital = float(s.paper["capital"])
+    equity = capital + _earlier_pnl(folder / SIM_PNL, session)
+    if not equity > 0:
+        print(f"{name}: simulated equity before {session} is not positive; nothing to simulate")
+        return 1
+    if s.paper.get("reinvest", False):
+        capital = equity
+
+    # Positions first: a P&L row without its positions could not be attributed
     multipliers = dict(zip(instruments["instrument_id"].astype(str), instruments["multiplier"].astype(float)))
     close = xcals.get_calendar(s.calendar).session_close(day)
     positions = _position_rows(held, data["close"].loc[day], multipliers, session, capital, close)
     data_as_of = data.attrs.get("data_as_of") or now.astimezone(timezone.utc).isoformat(timespec="seconds")
-    pnl = _pnl_row(split, session, capital, data_as_of, storage.code_version(), now.astimezone(NY), costs)
+    pnl = _pnl_row(split, session, capital, data_as_of, storage.code_version(), now.astimezone(NY), costs, equity)
     written = [_append_session(folder / SIM_POSITIONS, positions, session),
                _append_session(folder / SIM_PNL, pnl, session)]
     if not any(written):

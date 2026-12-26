@@ -20,7 +20,8 @@
 | 执行顺序 | 先迁移架构文档目录，再统一累计收益算法、拆开费用停用，然后接入 oxs_hypothesis agent，最后新增基金 Scorecard 实体；具体顺序见第 3 部分 |
 | 架构文档目录 | 新建 `docs/architecture/`，四个架构文件夹移进去并改名，对照见下表 |
 | 策略运行时间图 | `docs/strategy/` 画的是已部署策略在 AWS 上的触发时间和各环节耗时，属于基础设施的运行视图，移进 Infra_architecture 并改名为 `Strategy_runtime` |
-| 架构 PPT | 新建 `docs/presentation/`，暂时只放一个给创始人团队讲当前架构的 PPT |
+| 架构演示 | 新建 `docs/presentation/`，暂时只放一份给创始人团队讲当前架构的演示 PDF，文件名 `oxs-architecture.pdf`，约 12–15 页、20–30 分钟；不用 PPT |
+| 演示的生成 | PDF 由 `docs/render/presentation/build.py`（matplotlib）生成，`make presentation` 重新生成，不手改 PDF |
 | 报告样例的位置 | `docs/report_example/` 留在 `docs/` 根目录，不移进 `docs/architecture/` |
 | 报告样例的分类 | 分三个文件夹：`1_Fund_scorecard/` 放基金 Scorecard 的投资人报告样例；`2_cloudwatch_dashboard/` 放 `OXS-Infra`、`OXS-Strategy` 两个 dashboard 的样例；`3_Task_report/` 放回测报告、每日仿真、实盘报告的样例（现在的 `backtest/`、`daily_sim/`、`live/` 移进去） |
 | dashboard 样例的格式 | 按 dashboard 的 section 顺序生成一份样例 PDF，不必和 CloudWatch 上一模一样，但每个 metric 都要出现 |
@@ -35,7 +36,8 @@
 | 资金进出 | 入金、出金手动录入，每条记日期和金额 |
 | 管理费和业绩报酬 | 管理费每年 1%，业绩报酬 5%；只能人工修改；每个费率记有效期（从哪天到哪天） |
 | 基准 | 用一个可配置的基准模板，以后随时调整；模板见下面 |
-| 累计收益的算法 | dashboard `OXS-Strategy` 和实盘报告 PDF 统一用复利 |
+| 累计收益的算法 | dashboard `OXS-Strategy`、实盘报告 PDF 和回撤降仓统一用时间加权日收益（当天盈亏 ÷ 当天之前的策略权益）的连乘；按固定资金交易时连乘的结果等于 1 + 累计盈亏 ÷ 资金，回撤降仓触发的时点不变 |
+| 盈利再投资 | `config.yaml` 的 `paper.reinvest`：false（默认）每轮按 `paper.capital` 下单；true 每轮按到信号日为止的策略权益下单；daily_sim 按同一个资金仿真 |
 | 跨账户汇总 | 一个账户同一时间只跑一个 deployment（AD-59），基金表现跨所有账户汇总 |
 | 报告样例的数据 | 全部用 strategy_example 的数据生成 |
 | 报告样例的存放 | 只放在 git 仓库里，不上传 S3 |
@@ -117,7 +119,7 @@ risk_free:                       # 算 Sharpe、Sortino 和超额收益
 | **合计** | — | **约 $2–2.5** |
 
 - **最大的一项是 Bedrock**：存储和计算加起来不到 $0.2，CloudWatch 暂时在免费额度内；上线第二个 deployment 后 metric 会超出免费额度，每个 deployment 每月多约 $1.20。
-- **会碰到现有的费用线**：现在的固定费用每月约 $1–1.5，加上新增的约 $2–2.5，合计约 $3–4，到达或超过 NFR-14 的 $3。按 AD-47，到 $3 会停用整个 schedule group `oxs`，包括 rebalance 和 performance。所以 PR 5 先定下 LLM 的月预算，拆开停用范围，LLM 超限时只停 oxs_hypothesis、不停交易，之后才有 Bedrock 费用。
+- **现有费用已经超过费用线**：按 Infra_architecture README 第 6 节，schedule 启用后 paper 阶段每月约 $10.1（其中 ib-gateway 约 $7.9），已经高于 NFR-14 的 $3，每月 9–10 号前后会被 AD-47 自动停用；schedule 没启用时只有固定月费约 $1.0。加上新增的约 $2–2.5，合计约 $12–12.6。按 AD-47，到 $3 会停用整个 schedule group `oxs`，包括 rebalance 和 performance。所以 PR 5 先定下 LLM 的月预算，拆开停用范围，LLM 超限时只停 oxs_hypothesis、不停交易，之后才有 Bedrock 费用；$3 这条线本身要不要提高，需要先由你决定（NFR-14），见第 5 部分。
 - **估算要用实际数据校准**：PR 8 和 PR 10 每次运行把 token 用量和费用写进运行审计，第一个月结束后用 AWS 账单核对，再更新本节。
 
 ## 3. PR 安排
@@ -127,8 +129,8 @@ PR 安排指每个 PR 的内容，按顺序合并。顺序按四条原则排：�
 | PR | 阶段 | 内容 | 改代码 |
 | --- | --- | --- | --- |
 | 1 | 准备 | 用 `git mv` 迁移四个架构文件夹和 `docs/strategy/`；同步所有引用旧路径的地方（四个架构文件夹目前 56 个文件，另加 `docs/strategy/` 的引用，含 `Makefile` 的 `strategy-diagrams`、各 `render/` 脚本、`tests/schema_check.py`、`infra/`、`pyproject.toml`、`.claude/rules/architecture-docs.md`、PR 模板、所有 README）；`docs/report_example/` 分成 `2_cloudwatch_dashboard/` 和 `3_Task_report/`，同步引用它的 README（根目录、`strategy/`、`src/oxs/simulation/`、`src/oxs/risk/post_trade/`）；`docs/render/copy-sources.py` 的 `SKIP_SUFFIXES` 加 `.pptx`；重新生成所有图和 `docs/copy/`；路径是字符串，GitNexus 图谱查不到，改完再用文本搜索确认旧路径一处不剩 | 只改路径和跳过列表 |
-| 2 | 准备 | 给创始人团队讲当前架构的 PPT：新建 `docs/presentation/`，暂时只放这一个 .pptx；内容按 PR 1 之后的目录和现有架构文档写，讲系统做什么、每天的任务、模块、数据、AWS、测试、现状和接下来的计划；可以和后面任何 PR 并行 | 否 |
-| 3 | 策略指标 | 累计收益统一用复利：`src/oxs/live/runner.py` 推给 dashboard 的 `CumulativeReturn`、`Drawdown` 改成复利，和实盘报告 PDF、`performance_metrics.py` 一致；先用回测对比回撤降仓（`src/oxs/risk/post_trade/drawdown.py`）改不改的影响，再决定；同步 AD-54 和 `OXS-Strategy` 的说明；重新生成 `3_Task_report/` 的样例 | 是 |
+| 2 | 准备 | 给创始人团队讲当前架构的演示 PDF：新建 `docs/presentation/`，暂时只放这一个 .pdf，生成脚本放在 `docs/render/presentation/`；内容按 PR 1 之后的目录和现有架构文档写，讲系统做什么、每天的任务、模块、数据、AWS、测试、现状和接下来的计划；可以和后面任何 PR 并行 | 否 |
+| 3 | 策略指标 | 累计收益统一用时间加权日收益的连乘：`oxs.risk` 新增 `risk_strategy_returns`；`src/oxs/live/runner.py` 推给 dashboard 的 `CumulativeReturn`、`Drawdown`、`strategy-pnl.csv` 的 `return`、`lifetime-pnl.csv` 和回撤降仓都用它；新增 `paper.reinvest`，rebalance 和 daily_sim 按它决定下单资金，运行记录新增 `capital`；同步 AD-54、D2 数据字典、D3 运行记录 schema、模块 README、`strategy_template` | 是 |
 | 4 | 策略指标 | dashboard 样例：用 strategy_example 的数据，按 `OXS-Infra`、`OXS-Strategy` 的 section 顺序生成两份样例 PDF，放进 `docs/report_example/2_cloudwatch_dashboard/`；版式不必和 CloudWatch 一样，但两个 dashboard 的每个 metric、每个表格的每一列都要出现；生成脚本和 `infra/dashboards.py` 的 section 定义对照，dashboard 加减 metric 时脚本报错 | 是，只加生成样例的脚本 |
 | 5 | 安全前提 | 拆分费用停用：给 LLM 单独设一个按服务过滤的 budget，超限只停 oxs_hypothesis 的 schedule，不停 rebalance、performance；更新 NFR-14、AD-22、AD-47 和 I5、I6 图 | 是，含 `infra/` |
 | 6 | 假设 agent | oxs_hypothesis 设计：先验证 eu-west-2 能否经 Bedrock 调用最便宜的 Claude 模型和它的价格，确认新闻源的许可，结论写进设计；C1 加新闻供应商和 Amazon Bedrock，C2 加 oxs_hypothesis container 和新步骤；registry 加新闻、新闻摘要、经济假设的实体、数据集、步骤、任务；经济假设的 schema 一次定全，含 Quant Researcher 写回的状态和否决原因；I 文档加 NFR、AD 和 I2、I3 图 | 否 |
@@ -150,9 +152,11 @@ PR 安排指每个 PR 的内容，按顺序合并。顺序按四条原则排：�
 
 | PR | 状态 |
 | --- | --- |
-| 1 | 已完成，等评审（未提交） |
-| 2 | 下一个 |
-| 3–13 | 未开始 |
+| 1 | 已提交（323ba66） |
+| 2 | 已完成，等评审（未提交）：`docs/presentation/oxs-architecture.pdf`，15 页 |
+| 3 | 已完成，等评审（未提交） |
+| 4 | 下一个 |
+| 5–13 | 未开始 |
 
 ## 5. 需要确认的事
 
@@ -161,8 +165,8 @@ PR 安排指每个 PR 的内容，按顺序合并。顺序按四条原则排：�
 ### 5.1 架构文档目录
 
 - **`OXS-Infra` 样例的数据**：`OXS-Infra` 的内容是 task 次数、Gateway 的 CPU 和内存、费用、错误日志，strategy_example 的 records 里没有这些。建议用 prod 上 strategy_example 运行时的真实数字，没有的项目用示例数字并在页面上标出。
-- **PPT 要不要随架构更新**：建议架构有大的变化（新 container、新任务、新 AWS 资源）时同步更新 PPT，写进第 6 部分；或者只在需要讲的时候再更新。
-- **PPT 的文件名和长度**：建议 `docs/presentation/oxs-architecture.pptx`，约 12–15 页、20–30 分钟。
+- **NFR-14 的 $3 费用线**：paper 阶段 schedule 启用后每月约 $10.1，高于 $3，每月 9–10 号前后会自动停用整个 schedule group。建议在 PR 5 之前定下新的费用线。
+- **演示要不要随架构更新**：建议架构有大的变化（新 container、新任务、新 AWS 资源）时同步更新 `build.py` 并重新生成 PDF，写进第 6 部分；或者只在需要讲的时候再更新。
 - **其余 docs 文件夹放哪**：`docs/render/`、`docs/copy/`、`docs/src_next_update/` 是否留在 `docs/` 根目录。建议不动。
 - **文件夹内的名字**：`D1_domain`、`T1_coverage`、`C1-context.svg` 这类子文件夹和图的文件名是否保留。建议保留，C1–C4、D1–D4、I1–I6、T1–T2 仍是图的编号。
 - **`docs/copy/` 的文件名前缀**：迁移后平铺副本的文件名会多一段 `architecture__`。建议接受。
@@ -196,8 +200,8 @@ PR 安排指每个 PR 的内容，按顺序合并。顺序按四条原则排：�
 - **管理费怎么计提**：建议每天按前一天净值 × 1% ÷ 365 计提，从基金收益里扣。
 - **业绩报酬怎么算**：建议用高水位（只对超过历史最高净值的部分收 5%），每年结算一次，平时每天计提；有没有门槛收益（hurdle）待定。
 - **基准的数据从哪里来**：SG CTA Index 和美国国债收益率 IBKR 不提供，模板里写成每月手动录入；美股用公有 gold 里的 MES 连续合约近似，不含分红。是否换成别的数据源待定。
-- **回撤降仓要不要一起改成复利**：dashboard 的 `Drawdown` 和回撤降仓（`src/oxs/risk/post_trade/drawdown.py`）现在用同一个相加的算法。只改 dashboard 时，dashboard 上的回撤和真正触发降仓的回撤会不一样；一起改时，降仓会在不同的时点触发，属于风控规则的改动，要先用回测看影响。建议一起改，PR 3 里先做回测对比再决定。
-- **复利和固定资金**：策略每一轮按固定的 `paper.capital` 交易，改成复利后，策略的累计收益不再等于累计盈亏 ÷ 资金。报告里要写明这个口径。
+- **回撤降仓要不要一起改成复利**：已定（PR 3），一起改成时间加权日收益的连乘；按固定资金交易时和原来相加的算法结果相同，不用回测对比。
+- **复利和固定资金**：已定（PR 3），用 `paper.reinvest` 选择每轮按固定资金还是按策略权益下单，两种都按时间加权日收益算收益率，报告写明这个口径。
 - **合规**：NFR-10 写的是"个人或家庭账户，没有合规要求"。向外部投资人展示业绩、融资会带来新的监管要求，需要先找专业人士确认，再定 NFR 和报告的写法。现在查到的 FCA 规则要点（COBS 4.6，非 MiFID；MiFID 业务对应 COBS 4.5A）：过往业绩不能是宣传材料里最显眼的内容；要覆盖最近 5 年（不满 5 年就覆盖全部期间），按完整的 12 个月区间展示，不满 12 个月不能展示；写明区间和数据来源；模拟业绩（例如回测）只能基于相同或底层投资、指数的真实历史，假设要有客观数据支持，并且要醒目地写明是模拟的、过往业绩不代表将来；向非零售投资人推广基金还受 FSMA 第 238 条和 COBS 4.12B 的限制，一般只能面向经认证的高净值或成熟投资人。行业里自愿遵守的业绩展示标准是 CFA Institute 的 GIPS。以上要以 FCA Handbook 当时的原文和专业意见为准。
 
 ## 6. 每个 PR 都要做的事

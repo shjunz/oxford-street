@@ -239,5 +239,9 @@ strategy/*/deployments/*/records/*.bak
 # AWS CDK output
 /infra/cdk.out/
 
+# matplotlib cache and slide previews of the presentation generator (make presentation)
+/docs/render/presentation/.mplconfig/
+/docs/render/presentation/.preview/
+
 # macOS Finder metadata, anywhere in the repo
 .DS_Store

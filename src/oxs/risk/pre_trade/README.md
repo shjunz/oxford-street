@@ -85,6 +85,7 @@ Business Workflow 指每一项检查的规则、判断条件和计算方法。
 ### 计算方法
 
 ```
+capital       = paper.capital；paper.reinvest 为 true 时 = 到信号日为止的策略权益 capital × Π(1 + 日收益)
 权重          = 名义金额 ÷ capital
 总敞口         = Σ |权重|                    （max_gross）
 净敞口         = |Σ 权重|                    （max_net）

@@ -73,8 +73,10 @@ def _rounds(orders, snapshots, calendar, timezone):
 def risk_attribution(orders, closes, pnl, sim_pnl, sim_positions, snapshots, products, capital,
                      parts=None, rolling_sessions=None, threshold=None, calendar=CALENDAR, timezone=NY.key):
     """
-    Split live_return - sim_return of each session both have. Every part is
-    a fraction of capital and positive if it made live better:
+    Split live_return - sim_return of each session both have. live_return
+    is the session's P&L over the live strategy equity before it (capital
+    plus the earlier live P&L), as risk_strategy_returns; every part is a
+    fraction of that equity and positive if it made live better:
 
         fill_price  - contracts filled x (fill - price before the orders)
                       + slippage the simulation assumed
@@ -86,7 +88,8 @@ def risk_attribution(orders, closes, pnl, sim_pnl, sim_positions, snapshots, pro
         roll_basis  contracts held overnight x (move of the dated contract -
                       move of the continuous future)
         residual    everything else, mostly live and simulation trading at
-                      different times of the day
+                      different times of the day, and the simulated return
+                      being over the simulated equity, not the live one
 
     Moves are multiplied by the contract multiplier. Contracts wanted =
     held + unfilled. An order the broker refused is not in the ledger, so
@@ -110,7 +113,7 @@ def risk_attribution(orders, closes, pnl, sim_pnl, sim_positions, snapshots, pro
     products : dict of str to str
         Universe member (CONTFUT:{symbol}:{exchange}) per instrument_id.
     capital : float
-        config.yaml paper.capital in USD.
+        config.yaml paper.capital in USD, the equity before the first trade.
     parts : list of str or None
         Parts of PARTS to split off; the others stay in the residual. All if
         None.
@@ -136,7 +139,8 @@ def risk_attribution(orders, closes, pnl, sim_pnl, sim_positions, snapshots, pro
     --------
     Buy 2 MES at 7001, 1 point above the price before the order; the
     simulation holds 1.5. The next session the contract gains 10 points and
-    the continuous future 8:
+    the continuous future 8. The second session is measured on the 99,989
+    USD left after the first:
 
     >>> from types import SimpleNamespace as Order
     >>> days = pd.to_datetime(["2026-12-14", "2026-12-15"])
@@ -144,7 +148,7 @@ def risk_attribution(orders, closes, pnl, sim_pnl, sim_positions, snapshots, pro
     ...                 instrument_id="2", multiplier=5.0, qty=2, filled_qty=2, filled_avg_price=7001.0)]
     >>> pnl = pd.DataFrame({"position_pnl": [0.0, 100.0], "trade_pnl": [-10.0, 0.0], "commission": [1.0, 0.0],
     ...                     "pnl": [-11.0, 100.0]}, index=days)
-    >>> sim_pnl = pd.DataFrame({"position_pnl": [0.0, 60.0], "commission": 0.0, "return": [0.0, 0.0006]}, index=days)
+    >>> sim_pnl = pd.DataFrame({"position_pnl": [0.0, 60.0], "commission": 0.0, "return": [0.0, 60 / 99_989]}, index=days)
     >>> sim_positions = pd.DataFrame({"session": ["2026-12-14", "2026-12-15"], "instrument_id": "CONTFUT:MES:CME",
     ...                               "qty": 1.5, "price": [6000.0, 6008.0], "multiplier": 5.0})
     >>> snapshots = pd.DataFrame({"session": ["2026-12-14"], "slot": ["14:45"], "instrument_id": ["2"],
@@ -152,7 +156,8 @@ def risk_attribution(orders, closes, pnl, sim_pnl, sim_positions, snapshots, pro
     >>> closes = pd.DataFrame({"2": [7000.0, 7010.0]}, index=days)
     >>> table, gaps = risk_attribution(orders, closes, pnl, sim_pnl, sim_positions, snapshots,
     ...                                {"2": "CONTFUT:MES:CME"}, 100_000)
-    >>> (table[["diff", "fill_price", "commission", "rounding", "roll_basis"]] * 100_000).round(2)
+    >>> equity = pd.Series([100_000, 99_989], index=days)
+    >>> table[["diff", "fill_price", "commission", "rounding", "roll_basis"]].mul(equity, axis=0).round(2)
                 diff  fill_price  commission  rounding  roll_basis
     2026-12-14 -11.0       -10.0        -1.0       0.0         0.0
     2026-12-15  40.0         0.0         0.0      20.0        20.0
@@ -167,6 +172,8 @@ def risk_attribution(orders, closes, pnl, sim_pnl, sim_positions, snapshots, pro
     sim_size = (sim_rows["qty"].astype(float) * sim_rows["multiplier"].astype(float)).groupby(
         [sim_rows["session"], sim_rows["instrument_id"]]).sum().unstack()
 
+    # Live strategy equity before each session
+    before = capital + pnl["pnl"].cumsum().shift(1, fill_value=0.0)
     held, missed, rows, gaps = {}, {}, {}, []
     previous = None
     for session in pnl.index:
@@ -226,8 +233,9 @@ def risk_attribution(orders, closes, pnl, sim_pnl, sim_positions, snapshots, pro
             sim = sim_pnl.loc[session]
             amounts["commission"] = float(sim["commission"]) - live["commission"]
             amounts["fill_price"] += float(sim.get("slippage", 0.0))
-            live_return, sim_return = live["pnl"] / capital, float(sim["return"])
-            explained = {k: v / capital if k in chosen else np.nan for k, v in amounts.items()}
+            equity = float(before[session])
+            live_return, sim_return = live["pnl"] / equity, float(sim["return"])
+            explained = {k: v / equity if k in chosen else np.nan for k, v in amounts.items()}
             diff = live_return - sim_return
             rows[session] = {"live_return": live_return, "sim_return": sim_return, "diff": diff, **explained,
                              "residual": diff - sum(explained[k] for k in chosen), "rolling_diff": np.nan,

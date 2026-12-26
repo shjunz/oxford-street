@@ -47,7 +47,7 @@ C1–C3 的箭头起点是数据源，终点是处理这一步的代码所在的
 
 ## 源文件副本
 
-`docs/copy/` 是 `docs/` 里所有手写文件的平铺副本，没有子文件夹，可以一次拖进 ChatGPT 这类对话里，不进 git。文件名是原来在 `docs/` 里的路径，文件夹之间用 `__` 连接，例如 `architecture/Data_architecture/D2_logical/data-dictionary.csv` 复制成 `architecture__Data_architecture__D2_logical__data-dictionary.csv`，每个文件保持原来的格式。生成的文件、脚本不复制：所有 `.svg`、`docs/architecture/Test_architecture/` 里的 `.puml`、`run-timeline.json`、报告 `.pdf`、`.pptx`、`.py` 脚本、各文件夹的 `README.md`、`data-dictionary.csv` 以外的 `.csv` 和缓存文件。`make docs-copy` 同步一次；`make docs-copy-watch` 一直运行，每秒检查一次，`docs/` 里新增、修改、删除的文件同步到 `docs/copy/`，按 Ctrl-C 停止。
+`docs/copy/` 是 `docs/` 里所有手写文件的平铺副本，没有子文件夹，可以一次拖进 ChatGPT 这类对话里，不进 git。文件名是原来在 `docs/` 里的路径，文件夹之间用 `__` 连接，例如 `architecture/Data_architecture/D2_logical/data-dictionary.csv` 复制成 `architecture__Data_architecture__D2_logical__data-dictionary.csv`，每个文件保持原来的格式。生成的文件、脚本不复制：所有 `.svg`、`docs/architecture/Test_architecture/` 里的 `.puml`、`run-timeline.json`、报告和演示 `.pdf`、`.pptx`、`.py` 脚本、演示生成脚本的预览图和缓存（`.preview/`、`.mplconfig/`）、各文件夹的 `README.md`、`data-dictionary.csv` 以外的 `.csv` 和缓存文件。`make docs-copy` 同步一次；`make docs-copy-watch` 一直运行，每秒检查一次，`docs/` 里新增、修改、删除的文件同步到 `docs/copy/`，按 Ctrl-C 停止。
 
 ## 各 container 的 README
 

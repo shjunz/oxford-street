@@ -135,12 +135,13 @@ def test_too_few_live_sessions(perform, capsys):
 
 def test_returns_come_from_fills_and_positions(perform):
     """
-    Live returns are the strategy's P&L after the 1 USD commission over
-    paper.capital, from the first trade's own session on.
+    Live returns are the strategy's P&L after the 1 USD commission over the
+    equity before the session (99, 100, -300, 600 USD on 100,000), from the
+    first trade's own session on.
     """
 
     _, cmp, info = perform()
-    assert cmp["live"].round(6).tolist() == [0.00099, 0.001, -0.003, 0.006]
+    assert cmp["live"].round(6).tolist() == [0.00099, 0.000999, -0.002994, 0.006006]
     assert "P&L 499 USD = positions 400 + trades 100 - commissions 1.00" in info
     assert not [line for line in info if line.startswith("WARNING")]
 
@@ -150,7 +151,7 @@ def test_later_start_keeps_earlier_positions(perform):
     """
 
     _, cmp, _ = perform(start=date(2026, 12, 10))
-    assert cmp["live"].round(6).tolist() == [-0.003, 0.006]
+    assert cmp["live"].round(6).tolist() == [-0.002994, 0.006006]
 
 def test_warns_when_the_account_holds_something_else(perform, capsys):
     """
@@ -240,17 +241,18 @@ def test_saves_the_strategy_pnl(perform, tmp_path):
     saved = pd.read_csv(records / "strategy-pnl.csv")
     assert list(saved) == ["session", "position_pnl", "trade_pnl", "commission", "pnl", "return"]
     assert saved["session"].tolist() == ["2026-12-08", "2026-12-09", "2026-12-10", "2026-12-11"]
-    assert saved["return"].round(6).tolist() == [0.00099, 0.001, -0.003, 0.006]
+    assert saved["return"].round(6).tolist() == [0.00099, 0.000999, -0.002994, 0.006006]
     assert not (records / "performance-attribution.csv").exists()
 
 @pytest.mark.parametrize("start, expected", [
-    (date(2026, 12, 10), {"DailyPnl": 600.0, "CumulativeReturn": 0.003, "Drawdown": 0.0}),
-    (date(2026, 12, 9), {"DailyPnl": 600.0, "CumulativeReturn": 0.004, "Drawdown": 0.0}),
+    # 300 USD over the 100,199 USD equity before the 10th, 400 over the 100,099 before the 9th
+    (date(2026, 12, 10), {"DailyPnl": 600.0, "CumulativeReturn": round(300 / 100_199, 6), "Drawdown": 0.0}),
+    (date(2026, 12, 9), {"DailyPnl": 600.0, "CumulativeReturn": round(400 / 100_099, 6), "Drawdown": 0.0}),
 ])
 def test_gives_the_strategy_metrics(perform, monkeypatch, start, expected):
     """
     DailyPnl, CumulativeReturn and Drawdown of the live period, with
-    equity = 1 + the sum of the returns (AD-54).
+    equity = the compounded returns (AD-54).
     """
 
     seen = {}
@@ -266,7 +268,7 @@ def test_drawdown_from_the_peak(perform, monkeypatch):
     seen = {}
     monkeypatch.setattr(runner, "print_metric", lambda strategy, name, value, *ids: seen.update({name: value}))
     perform(start=date(2026, 12, 9), now=datetime(2026, 12, 11, 12, 0, tzinfo=CT))
-    assert round(seen["Drawdown"], 6) == round(1 - (1 + 0.001 - 0.003) / 1.001, 6)
+    assert round(seen["Drawdown"], 6) == round(300 / 100_199, 6)
 
 def test_attribution_covers_the_simulated_sessions(perform, tmp_path, capsys):
     """
@@ -282,7 +284,8 @@ def test_attribution_covers_the_simulated_sessions(perform, tmp_path, capsys):
     assert list(table) == ["live_return", "sim_return", "diff", "fill_price", "commission", "unfilled", "rounding",
                            "roll_basis", "residual", "rolling_diff", "within_threshold"]
     assert table["commission"].tolist() == pytest.approx([-0.00001, 0])
-    assert table["residual"].iloc[1] == pytest.approx(0)
+    # Only the two equities differ: the simulated 100 USD is over 100,000, the live one over 100,099
+    assert table["residual"].iloc[1] == pytest.approx(100 / 100_099 - 100 / 100_000)
     out = capsys.readouterr().out
     assert "against the daily simulation over 2 sessions" in out
     assert "WARNING attribution 2026-12-08: MESH7: no price from before the order" in out

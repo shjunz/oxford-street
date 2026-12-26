@@ -73,7 +73,10 @@ rebalance runs these steps in order; a failure in step 4 or 5 blocks the run
         signal session (e.g. the scheduled performance failed), a --submit
         run first runs `performance` once (㉕-㉗); the run is blocked if
         performance fails or the file still does not reach it, and a dry run
-        is blocked without running it.
+        is blocked without running it. With config.yaml paper.reinvest, the
+        orders, turnover and margin of the round are sized on the strategy
+        equity after the signal session (paper.capital plus all live P&L, from
+        the same file and with the same catch-up) instead of paper.capital.
 
     Step 4: Pre-trade (oxs.risk.pre_trade): previous round, account, checks.
         Reconcile the previous round: the latest status of this strategy's
@@ -445,14 +448,14 @@ def _pick_slot(strategy, clock, exec_session, scheduled):
     >>> from types import SimpleNamespace as Clock
     >>> s = load_strategy("strategy_example")
     >>> ct = ZoneInfo("America/Chicago")
-    >>> clock = Clock(timestamp=datetime(2026, 12, 14, 14, 50, tzinfo=ct))
+    >>> clock = Clock(timestamp=datetime(2026, 12, 14, 14, 35, tzinfo=ct))
     >>> _pick_slot(s, clock, date(2026, 12, 14), scheduled=True)
-    '14:45'
+    '14:30'
     >>> clock = Clock(timestamp=datetime(2026, 12, 14, 15, 30, tzinfo=ct))
     >>> _pick_slot(s, clock, date(2026, 12, 14), scheduled=True) is None
     True
     >>> _pick_slot(s, clock, date(2026, 12, 14), scheduled=False)
-    '14:45'
+    '15:00'
     """
 
     rebalance = strategy.config["rebalance"]
@@ -576,9 +579,10 @@ def _signal_weights(strategy, data, frame, signal, exec_session=None, scale=1.0)
     return weights, failures
 
 # Step 4: live returns up to the signal session
-def _live_returns(path, signal):
+def _live_returns(path, signal, capital):
     """
-    Live daily returns of records/strategy-pnl.csv up to the signal session.
+    Live daily returns of records/strategy-pnl.csv up to the signal session:
+    each session's P&L over the equity before it (risk_strategy_returns).
 
     Parameters
     ----------
@@ -586,6 +590,8 @@ def _live_returns(path, signal):
         records/strategy-pnl.csv.
     signal : date
         Signal session.
+    capital : float
+        Capital in USD before the first session (paper.capital).
 
     Returns
     -------
@@ -597,7 +603,8 @@ def _live_returns(path, signal):
 
     if not path.exists():
         return None, f"no records/{STRATEGY_PNL}"
-    returns = pd.read_csv(path, index_col="session", parse_dates=["session"])["return"].astype(float).sort_index()
+    pnl = pd.read_csv(path, index_col="session", parse_dates=["session"])["pnl"].astype(float).sort_index()
+    returns = risk.risk_strategy_returns(pnl, capital)
     returns = returns[returns.index <= pd.Timestamp(signal)]
     if pd.Timestamp(signal) not in returns.index:
         last = returns.index[-1].date() if len(returns) else "before it"
@@ -605,13 +612,73 @@ def _live_returns(path, signal):
 
     return returns, None
 
+# Step 4: live returns, running performance once if the file is behind
+def _live_returns_caught_up(strategy, broker, signal, catch_up, use):
+    """
+    Live daily returns up to the signal session for the drawdown rule or the
+    reinvested capital. If records/strategy-pnl.csv does not reach the
+    signal session and `catch_up` is set, `performance` runs once first
+    (㉕-㉗), e.g. after the scheduled one failed.
+
+    Parameters
+    ----------
+    strategy : Strategy
+        The loaded strategy: paper.capital and records/strategy-pnl.csv.
+    broker : Broker
+        The strategy's broker, asked for fills only if the file is missing.
+    signal : date
+        Signal session.
+    catch_up : bool
+        True to run `performance` when the file is behind (--submit runs;
+        a dry run changes nothing, and performance cancels open orders).
+    use : str
+        What the returns are for, e.g. "drawdown"; starts each failure.
+
+    Returns
+    -------
+    returns : pd.Series or None
+        Return per session up to `signal`; empty if nothing traded up to it.
+        None if the returns are not known.
+    rounds : list of date
+        Execution sessions of the rounds sent so far.
+    failures : list of str
+        Why the returns are not known.
+    """
+
+    # Nothing traded up to the signal session: no returns
+    flat = pd.Series(dtype=float)
+    rounds = _submitted_sessions(strategy)
+    if not rounds or min(rounds) > signal:
+        return flat, rounds, []
+    path = strategy.records / STRATEGY_PNL
+    if not path.exists():
+        orders = broker.orders_with_prefix(f"{strategy.owner}-", datetime(2000, 1, 1, tzinfo=NY))
+        if not any(o.filled_qty for o in orders if is_strategy_order(o.client_order_id, strategy.owner)):
+            return flat, rounds, []
+
+    # Every session up to the signal session has to be in the file; if not, run performance once
+    capital = float(strategy.paper["capital"])
+    returns, gap = _live_returns(path, signal, capital)
+    if gap is not None and not catch_up:
+        return None, rounds, [f"{use}: {gap}; run performance first"]
+    if gap is not None:
+        print(f"{strategy.name}: {gap}; running performance first")
+        try:
+            performance(strategy.name, deployment=strategy.owner if strategy.deployment is not None else None)
+        except Exception as exc:
+            return None, rounds, [f"{use}: {gap}; performance failed: {type(exc).__name__}: {exc}"]
+        returns, gap = _live_returns(path, signal, capital)
+        if gap is not None:
+            return None, rounds, [f"{use}: {gap} after running performance"]
+
+    return returns, rounds, []
+
 # Step 4: live drawdown
 def _drawdown_scale(strategy, broker, signal, catch_up=False):
     """
     Live drawdown up to the signal session and the factor it puts on the
-    target weights, by config.yaml drawdown. If records/strategy-pnl.csv
-    does not reach the signal session and `catch_up` is set, `performance`
-    runs once first (㉕-㉗), e.g. after the scheduled one failed.
+    target weights, by config.yaml drawdown; the returns as in
+    _live_returns_caught_up.
 
     Parameters
     ----------
@@ -622,8 +689,7 @@ def _drawdown_scale(strategy, broker, signal, catch_up=False):
     signal : date
         Signal session.
     catch_up : bool
-        True to run `performance` when the file is behind (--submit runs;
-        a dry run changes nothing, and performance cancels open orders).
+        True to run `performance` when the file is behind.
 
     Returns
     -------
@@ -645,37 +711,59 @@ def _drawdown_scale(strategy, broker, signal, catch_up=False):
     rule = strategy.config.get("drawdown")
     if rule is None:
         return None, []
-
-    # Nothing traded up to the signal session: no drawdown
-    flat = {"drawdown": 0.0, "scale": 1.0}
-    rounds = _submitted_sessions(strategy)
-    if not rounds or min(rounds) > signal:
-        return flat, []
-    path = strategy.records / STRATEGY_PNL
-    if not path.exists():
-        orders = broker.orders_with_prefix(f"{strategy.owner}-", datetime(2000, 1, 1, tzinfo=NY))
-        if not any(o.filled_qty for o in orders if is_strategy_order(o.client_order_id, strategy.owner)):
-            return flat, []
-
-    # Every session up to the signal session has to be in the file; if not, run performance once
-    returns, gap = _live_returns(path, signal)
-    if gap is not None and not catch_up:
-        return None, [f"drawdown: {gap}; run performance first"]
-    if gap is not None:
-        print(f"{strategy.name}: {gap}; running performance first")
-        try:
-            performance(strategy.name, deployment=strategy.owner if strategy.deployment is not None else None)
-        except Exception as exc:
-            return None, [f"drawdown: {gap}; performance failed: {type(exc).__name__}: {exc}"]
-        returns, gap = _live_returns(path, signal)
-        if gap is not None:
-            return None, [f"drawdown: {gap} after running performance"]
+    returns, rounds, failures = _live_returns_caught_up(strategy, broker, signal, catch_up, "drawdown")
+    if returns is None:
+        return None, failures
+    if returns.empty:
+        return {"drawdown": 0.0, "scale": 1.0}, []
     try:
         drawdown, scale = risk.risk_live_drawdown(returns, rounds, **rule)
     except ValueError as exc:
         return None, [f"drawdown: {exc}"]
 
     return {"drawdown": round(drawdown, 6), "scale": scale}, []
+
+# Step 4: capital the orders are sized on
+def _sizing_capital(strategy, broker, signal, catch_up=False):
+    """
+    Capital the round's orders, turnover and margin are measured on:
+    paper.capital, or with config.yaml paper.reinvest the strategy equity
+    after the signal session, paper.capital plus all live P&L up to it
+    (the returns as in _live_returns_caught_up).
+
+    Parameters
+    ----------
+    strategy : Strategy
+        The loaded strategy: paper.capital, paper.reinvest and records/strategy-pnl.csv.
+    broker : Broker
+        The strategy's broker, asked for fills only if the file is missing.
+    signal : date
+        Signal session.
+    catch_up : bool
+        True to run `performance` when the file is behind.
+
+    Returns
+    -------
+    capital : float or None
+        Capital in USD. None if the equity is not known.
+    failures : list of str
+        Why the equity is not known.
+
+    Examples
+    --------
+    >>> from datetime import date
+    >>> _sizing_capital(load_strategy("strategy_example"), None, date(2026, 12, 11))
+    (300000.0, [])
+    """
+
+    capital = float(strategy.paper["capital"])
+    if not strategy.paper.get("reinvest"):
+        return capital, []
+    returns, _, failures = _live_returns_caught_up(strategy, broker, signal, catch_up, "reinvest")
+    if returns is None:
+        return None, failures
+
+    return round(capital * float((1 + returns).prod()), 2), []
 
 # Step 4: the gold instrument table
 def _instruments():
@@ -920,7 +1008,7 @@ def _cost_estimate(strategy, orders, prices, ticks, order_type):
     return estimate, []
 
 # Step 5: account snapshot -> orders
-def _plan(strategy, snapshot, weights, round_key):
+def _plan(strategy, snapshot, weights, round_key, capital=None):
     """
     Plan the whole-contract orders that move the account to the target
     weights.
@@ -935,6 +1023,8 @@ def _plan(strategy, snapshot, weights, round_key):
         Target weight per universe member.
     round_key : str
         {exec_session}T{HHMM}.
+    capital : float or None
+        Capital the weights are of (_sizing_capital); None for paper.capital.
 
     Returns
     -------
@@ -961,7 +1051,7 @@ def _plan(strategy, snapshot, weights, round_key):
     """
 
     limits = strategy.paper["limits"]
-    capital = float(strategy.paper["capital"])
+    capital = float(strategy.paper["capital"]) if capital is None else capital
 
     # Targets whose contract can be traded at the broker
     targets, notes = execution_remove_invalid_assets(weights, snapshot["assets"], limits["allow_shorts"])
@@ -1208,6 +1298,10 @@ def rebalance(name, submit=False, asof=None, force=False, deployment=None):
         record["signal_session"] = pd.Timestamp(data.index.max()).date().isoformat()
     failures += drawdown_failures
     record["targets"] = {k: round(float(v), 6) for k, v in weights.items()}
+    # ⑱ Capital the orders are sized on: paper.capital, or the equity with paper.reinvest
+    capital, capital_failures = _sizing_capital(s, broker, signal, catch_up=submit)
+    record["capital"] = capital
+    failures += capital_failures
     since = clock.timestamp - timedelta(days=PREVIOUS_ROUND_DAYS)
     # ⑯ The account fence before anything is cancelled or sent; a dry run only reads
     if submit:
@@ -1233,13 +1327,13 @@ def rebalance(name, submit=False, asof=None, force=False, deployment=None):
                 record["notes"] += [f"conId {i}: not in the position snapshot, no price or multiplier" for i in left_out]
         record["notes"] += snapshot["notes"]
         failures += snapshot["failures"]
-        failures += risk.risk_account(snapshot["account"], float(s.paper["capital"]))
+        failures += risk.risk_account(snapshot["account"], capital)
     failures += risk.risk_previous_round_check(previous)
 
     # 5. Execution: account snapshot -> orders; then pre-trade: the orders and their margin
     if not failures:
         with timed("⑲–⑳ orders and checks"):
-            orders, notes = _plan(s, snapshot, weights, round_key)
+            orders, notes = _plan(s, snapshot, weights, round_key, capital)
             order_type = s.paper.get("order_type") or "market"
             ticks = {c["instrument_id"]: c["min_tick"]
                      for c in [*snapshot["contracts"].values(), *snapshot["held"].values()]}
@@ -1247,7 +1341,7 @@ def rebalance(name, submit=False, asof=None, force=False, deployment=None):
                 orders, limit_failures = execution_limit_prices(orders, _limit_prices(s, data, snapshot), ticks)
                 failures += limit_failures
             prices = snapshot["prices"]
-            to = execution_turnover(orders, prices, float(s.paper["capital"]))
+            to = execution_turnover(orders, prices, capital)
             record["turnover"] = round(to, 4)
             record["orders"] = [asdict(o) for o in orders]
             estimate, cost_notes = _cost_estimate(s, orders, prices, ticks, order_type)
@@ -1260,7 +1354,7 @@ def rebalance(name, submit=False, asof=None, force=False, deployment=None):
                 record["margin"] = {"init_before": round(impact.init_before, 2),
                                     "init_change": round(impact.init_change, 2),
                                     "equity_with_loan": round(impact.equity_with_loan, 2)}
-                failures += risk.risk_margin(impact, float(s.paper["capital"]), s.paper["limits"])
+                failures += risk.risk_margin(impact, capital, s.paper["limits"])
     record["failures"] = failures
 
     # 6. Dry run or blocked: write the record, stop
@@ -1308,8 +1402,8 @@ def schedule(name):
 
     Examples
     --------
-    >>> schedule("strategy_example")
-    strategy_example: rebalance every 30 min 08:30-15:00 America/Chicago on calendar CMES
+    >>> schedule("strategy_example")  # doctest: +ELLIPSIS
+    strategy_example: rebalance D every 30 min 08:30-15:00 America/Chicago on calendar CMES
       cron(30 8 ? * MON-FRI *)  timezone America/Chicago  ->  python -m oxs.live rebalance strategy_example --deployment strategy_example --submit
     ...
     0
@@ -1667,19 +1761,21 @@ def performance(name, start=None, deployment=None, settle=False):
         sessions = broker.sessions(begin - timedelta(days=10), now.date())
         last = now.date() if session_closed(now, s.calendar) else max(d for d in sessions if d < now.date())
 
-        # Live daily returns = the strategy's own P&L in USD, after commissions / paper.capital
+        # Live daily returns = the strategy's own P&L in USD, after commissions, over the equity before it
+        # (paper.capital plus the earlier P&L), from the first trade
         closes = _live_closes(s, broker, orders, begin, last)
         fills = [f for f in broker.fills_with_prefix(f"{s.owner}-") if is_strategy_order(f["client_order_id"], s.owner)]
         pnl = risk.risk_strategy_pnl(orders, fills, closes, [d for d in sessions if begin <= d <= last])
         attribution, attribution_gaps = None, []
+        live = pnl["pnl"].iloc[0:0]
         if any(o.filled_qty for o in orders):
             # ㉖.2 Every session since the first trade, also with a later --start
-            saved_pnl = pnl.assign(**{"return": pnl["pnl"] / capital})
-            storage.save(s.records / STRATEGY_PNL,
-                         saved_pnl.to_csv(index_label="session", date_format="%Y-%m-%d"), "oxs.live.runner")
+            returns = risk.risk_strategy_returns(pnl["pnl"], capital)
+            storage.save(s.records / STRATEGY_PNL, pnl.assign(**{"return": returns}).to_csv(
+                index_label="session", date_format="%Y-%m-%d"), "oxs.live.runner")
             attribution, attribution_gaps = _attribution(s, orders, closes, pnl)
+            live = returns[returns.index >= pd.Timestamp(first)]
         pnl = pnl[pnl.index >= pd.Timestamp(first)]
-        live = pnl["pnl"] / capital if any(o.filled_qty for o in orders) else pnl["pnl"].iloc[0:0]
 
     # Account level: OXS P&L beside the IBKR equity (cash flows, interest and fees outside OXS stay in the difference)
     with timed("㉖ reconciliation"):
@@ -1689,14 +1785,14 @@ def performance(name, start=None, deployment=None, settle=False):
     if settle:
         code = _settle(s, broker, now, previous, orders, fills, fenced)
 
-    # Strategy metrics of the dashboard OXS-Strategy; equity = 1 + the sum of the returns, as for the drawdown rule
+    # Strategy metrics of the dashboard OXS-Strategy; equity = the compounded returns, as for the drawdown rule
     ids = _ids(s)
     event = {**ids, "capital": capital, "sessions": len(live), "first": first, "last": last, "pnl": None,
              "cumulative_return": None, "nav": None, "drawdown": None, "sharpe": None, "volatility": None,
              "tracking_error": None, "slippage_bps": None, "not_filled": None, "orders": None,
              "attribution_diff": None, "attribution_residual": None}
     if len(live):
-        equity = pd.concat([pd.Series([1.0]), 1 + live.cumsum()], ignore_index=True)
+        equity = pd.concat([pd.Series([1.0]), (1 + live).cumprod()], ignore_index=True)
         print_metric(name, "DailyPnl", pnl["pnl"].iloc[-1], ids["deployment"], ids["account"])
         print_metric(name, "CumulativeReturn", equity.iloc[-1] - 1, ids["deployment"], ids["account"])
         print_metric(name, "Drawdown", 1 - equity.iloc[-1] / equity.max(), ids["deployment"], ids["account"])
@@ -1825,9 +1921,11 @@ def history(name):
     """
     Live P&L of a strategy over every deployment it had, each only over its
     own period: print one line per deployment and the lifetime, and write
-    strategy/{name}/records/lifetime-pnl.csv. Deployments running at the same
-    time on different accounts are added up per session (P&L over the sum of
-    their capital); sessions without a deployment are not filled in.
+    strategy/{name}/records/lifetime-pnl.csv. Every return is the P&L over
+    the equity before the session (risk_strategy_returns), compounded.
+    Deployments running at the same time on different accounts are added up
+    per session (P&L over the sum of their equity before it); sessions
+    without a deployment are not filled in.
 
     Parameters
     ----------
@@ -1853,13 +1951,16 @@ def history(name):
         if d.strategy != name or d.status not in (*HOLDING, "closed") or not path.exists():
             continue
         capital = d.capital or float(s.paper["capital"])
-        pnl = pd.read_csv(path, parse_dates=["session"]).set_index("session")
+        pnl = pd.read_csv(path, parse_dates=["session"]).set_index("session").sort_index()
+        pnl["return"] = risk.risk_strategy_returns(pnl["pnl"].astype(float), capital)
+        pnl["equity_before"] = capital * (1 + pnl["return"]).cumprod().shift(1, fill_value=1.0)
         if d.start is not None:
             pnl = pnl[pnl.index >= pd.Timestamp(d.start.date())]
         if d.end is not None:
             pnl = pnl[pnl.index <= pd.Timestamp(d.end.date())]
         rows.append(pd.DataFrame({"deployment_id": d.id, "account": d.account, "pnl": pnl["pnl"],
-                                  "capital": capital, "return": pnl["pnl"] / capital}, index=pnl.index))
+                                  "capital": capital, "equity_before": pnl["equity_before"],
+                                  "return": pnl["return"]}, index=pnl.index))
     if not rows:
         print(f"{name}: no deployment with records/{STRATEGY_PNL}")
         return 1
@@ -1867,12 +1968,12 @@ def history(name):
     table = pd.concat(rows).sort_index()
     for d_id, part in table.groupby("deployment_id", sort=False):
         print(f"{name} · {d_id} on {part['account'].iloc[0]}: {part.index.min().date()} to {part.index.max().date()}, "
-              f"{len(part)} sessions, {part['return'].sum():.2%}")
-    daily = table.groupby(level=0)[["pnl", "capital"]].sum()
-    lifetime = daily["pnl"] / daily["capital"]
+              f"{len(part)} sessions, {(1 + part['return']).prod() - 1:.2%}")
+    daily = table.groupby(level=0)[["pnl", "equity_before"]].sum()
+    lifetime = daily["pnl"] / daily["equity_before"]
     sharpe = lifetime.mean() / lifetime.std() * BARS_PER_YEAR ** 0.5 if len(lifetime) >= 2 and lifetime.std() > 0 else None
     print(f"{name} lifetime: {len(lifetime)} sessions in {table['deployment_id'].nunique()} deployments, "
-          f"{lifetime.sum():.2%}, Sharpe " + (f"{sharpe:.2f}" if sharpe is not None else "N/A"))
+          f"{(1 + lifetime).prod() - 1:.2%}, Sharpe " + (f"{sharpe:.2f}" if sharpe is not None else "N/A"))
     storage.save(loader.STRATEGY_ROOT / name / "records" / LIFETIME_PNL,
                  table.to_csv(index_label="session", date_format="%Y-%m-%d"), "oxs.live.runner")
 

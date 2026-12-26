@@ -138,6 +138,7 @@ def test_missing_config(write_strategy):
     ({"paper": _paper(order_type="stop")}, "paper.order_type must be one of"),
     ({"paper": _paper(roll_days=-1)}, "roll_days must be an integer >= 23"),
     ({"paper": _paper(roll_days=True)}, "roll_days must be an integer >= 23"),
+    ({"paper": _paper(reinvest="yes")}, "paper.reinvest must be true or false"),
     ({"split": [1]}, "split must be a mapping"),
     ({"split": {"is_end": date(2025, 6, 30)}}, "split is missing keys: embargo_sessions"),
     ({"split": {"is_end": "2025-06-30", "embargo_sessions": 21}}, "is_end must be a date"),

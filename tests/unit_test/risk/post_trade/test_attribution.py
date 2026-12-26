@@ -43,13 +43,16 @@ def snapshot(session, price, slot="14:45"):
 # risk_attribution on a simulation holding `sim_qty` contracts from the first close on
 def attribute(orders, snapshots, sim_qty=2.0, cont=(6000.0, 6010.0, 5990.0), sim_days=DAYS, slippage=0.0, **settings):
     """
-    Table in USD and the gaps.
+    Table in USD (each row times the live equity before the session) and
+    the gaps. The simulated return is on the same equity, so only trading
+    differences are left.
     """
 
     pnl = risk_strategy_pnl(orders, [], CLOSES, [d.date() for d in DAYS])
+    equity = CAPITAL + pnl["pnl"].cumsum().shift(1, fill_value=0.0)
     prices = pd.Series(cont, index=DAYS)
     position = (prices.diff().fillna(0.0) * sim_qty * 5)
-    sim_pnl = pd.DataFrame({"position_pnl": position, "commission": 0.0, "return": position / CAPITAL}).loc[sim_days]
+    sim_pnl = pd.DataFrame({"position_pnl": position, "commission": 0.0, "return": position / equity}).loc[sim_days]
     sim_pnl["slippage"] = [slippage] + [0.0] * (len(sim_days) - 1)
     sim_positions = pd.DataFrame({"session": [str(d.date()) for d in sim_days], "instrument_id": MEMBER,
                                   "qty": sim_qty, "price": prices.loc[sim_days].to_numpy(), "multiplier": 5.0})
@@ -57,7 +60,7 @@ def attribute(orders, snapshots, sim_qty=2.0, cont=(6000.0, 6010.0, 5990.0), sim
                                    pd.DataFrame(snapshots, columns=["session", "slot", "instrument_id", "price"]),
                                    {"2": MEMBER}, CAPITAL, **settings)
 
-    return table.drop(columns="within_threshold").astype(float) * CAPITAL, gaps
+    return table.drop(columns="within_threshold").astype(float).mul(equity, axis=0).dropna(how="all"), gaps
 
 # %%
 # Attribution
@@ -169,8 +172,25 @@ def test_rolling_difference_and_threshold():
     table, _ = risk_attribution([], CLOSES, pnl, sim_pnl, sim_positions, snapshots, {}, CAPITAL,
                                 rolling_sessions=2, threshold=0.005)
     assert pd.isna(table["rolling_diff"].iloc[0])
-    assert table["rolling_diff"].iloc[1:].tolist() == pytest.approx([0.003, -0.007])
+    # Returns 100 / 100,000, 200 / 100,100 and -900 / 100,300
+    returns = [100 / 100_000, 200 / 100_100, -900 / 100_300]
+    assert table["rolling_diff"].iloc[1:].tolist() == pytest.approx([returns[0] + returns[1], returns[1] + returns[2]])
     assert table["within_threshold"].tolist() == [None, True, False]
+
+def test_live_return_is_over_the_live_equity():
+    """
+    After a 1,000 USD loss the next session's P&L is over 99,000 USD; the
+    simulation measured on its own 100,000 USD leaves the difference of the
+    two equities in the residual.
+    """
+
+    pnl = pd.DataFrame({"position_pnl": 0.0, "commission": 0.0, "pnl": [-1_000.0, 990.0, 0.0]}, index=DAYS)
+    sim_pnl = pd.DataFrame({"position_pnl": 0.0, "commission": 0.0, "return": [-0.01, 0.0099, 0.0]}, index=DAYS)
+    sim_positions = pd.DataFrame(columns=["session", "instrument_id", "qty", "price", "multiplier"])
+    snapshots = pd.DataFrame(columns=["session", "slot", "instrument_id", "price"])
+    table, _ = risk_attribution([], CLOSES, pnl, sim_pnl, sim_positions, snapshots, {}, CAPITAL)
+    assert table["live_return"].tolist() == pytest.approx([-0.01, 0.01, 0.0])
+    assert table["residual"].iloc[1] == pytest.approx(0.01 - 0.0099)
 
 def test_simulated_slippage_is_not_a_difference():
     """

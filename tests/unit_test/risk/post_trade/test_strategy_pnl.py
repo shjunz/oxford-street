@@ -10,7 +10,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from oxs.risk import risk_pnl_gaps, risk_strategy_pnl
+from oxs.risk import risk_pnl_gaps, risk_strategy_pnl, risk_strategy_returns
 
 # %%
 # Helpers
@@ -85,3 +85,29 @@ def test_gaps_empty_when_everything_matches():
     fill = {"client_order_id": order.client_order_id, "qty": 1.0, "commission": 0.62}
     assert risk_pnl_gaps([order], [fill, fill], closes, {"1": 2}) == []
     assert risk_pnl_gaps([order], [fill], closes, {"1": 2}) == ["commission missing for 1 of 1 filled orders"]
+
+# %%
+# Returns
+
+def test_returns_compound_to_the_dollar_equity():
+    """
+    Each session's P&L over the equity before it: compounded, the returns
+    give capital plus the summed P&L, whatever the sizing was.
+    """
+
+    pnl = pd.Series([10_000.0, -5_000.0, 2_000.0], index=DAYS)
+    returns = risk_strategy_returns(pnl, 100_000)
+    assert returns.round(6).tolist() == [0.1, round(-5_000 / 110_000, 6), round(2_000 / 105_000, 6)]
+    assert float((1 + returns).prod()) * 100_000 == pytest.approx(107_000)
+
+@pytest.mark.parametrize("pnl, capital, message", [
+    ([1.0], 0, "capital"),
+    ([-100.0, 1.0], 100, "not positive"),
+])
+def test_returns_bad_input_raises(pnl, capital, message):
+    """
+    No capital, or equity gone before a session.
+    """
+
+    with pytest.raises(ValueError, match=message):
+        risk_strategy_returns(pd.Series(pnl, index=DAYS[:len(pnl)]), capital)

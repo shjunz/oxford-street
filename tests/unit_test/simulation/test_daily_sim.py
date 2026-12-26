@@ -39,7 +39,7 @@ def run(tmp_path, monkeypatch):
     records = tmp_path / "strategy" / "demo" / "records"
     records.mkdir(parents=True)
 
-    def call(status="submitted", last="2026-12-15", now=NOW, weight=0.5, session=None, costs=None):
+    def call(status="submitted", last="2026-12-15", now=NOW, weight=0.5, session=None, costs=None, reinvest=False):
         (records / f"{GO_LIVE}T1445-rebalance.json").write_text(
             json.dumps({"status": status, "exec_session": GO_LIVE}))
 
@@ -53,7 +53,8 @@ def run(tmp_path, monkeypatch):
             return frame
 
         strategy = SimpleNamespace(
-            name="demo", folder=records.parent, calendar="CMES", paper={"order_type": "market", "capital": CAPITAL},
+            name="demo", folder=records.parent, calendar="CMES", paper={"order_type": "market", "capital": CAPITAL,
+                                                                    "reinvest": reinvest},
             config={"params": {}, "rebalance": {"days": "M"}, "lookback_sessions": 20, "data": {"download": True},
                     "universe": [MEMBER], "costs": costs},
             data=SimpleNamespace(fetch=fetch),
@@ -98,6 +99,21 @@ def test_next_session_is_appended_and_earns_overnight(run):
     assert code == 0 and [str(d.date()) for d in pnl.index] == [GO_LIVE, "2026-12-15"]
     assert pnl["position_pnl"].iloc[1] == pytest.approx(positions["qty"].iloc[0] * 1.0 * 5, abs=1e-5)
     assert pnl["trade_pnl"].iloc[1] == pytest.approx(0, abs=1e-5)
+
+@pytest.mark.parametrize("reinvest", [False, True])
+def test_second_session_return_is_over_the_equity(run, reinvest):
+    """
+    The second session's return is its P&L over capital plus the first
+    session's P&L; with paper.reinvest its contracts are sized on that equity.
+    """
+
+    run(now=datetime(2026, 12, 14, 17, 30, tzinfo=CT), reinvest=reinvest)
+    _, records = run(reinvest=reinvest)
+    pnl, positions = simulation_results.read_simulation(records)
+    equity = CAPITAL + pnl["pnl"].iloc[0]
+    assert pnl["return"].iloc[1] == pytest.approx(pnl["pnl"].iloc[1] / equity)
+    sized = equity if reinvest else CAPITAL
+    assert positions["qty"].iloc[1] == pytest.approx(0.5 * sized / (6001 * 5))
 
 def test_rerun_never_changes_a_session(run, capsys):
     """

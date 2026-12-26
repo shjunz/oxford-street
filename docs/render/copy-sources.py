@@ -7,9 +7,9 @@ architecture/Data_architecture/D2_logical/data-dictionary.csv -> architecture__D
 
 Every file keeps its own format. A file is left out if a make command writes it (every .svg, the .puml in
 docs/architecture/Test_architecture/ written by test-diagrams.py, the run-timeline.json written by run-timeline.py), if
-it is a report output (.pdf), a slide deck (.pptx), a Python script (.py: render scripts and provider checks), a README.md, a .csv
-other than data-dictionary.csv (report examples, provider checks) or Python or Finder cache (__pycache__/,
-.pyc, .DS_Store). Anything else in docs/copy/ is removed.
+it is a report output or presentation (.pdf), a slide deck (.pptx), a Python script (.py: render scripts, provider checks
+and the presentation generator), a README.md, a .csv other than data-dictionary.csv (report examples, provider checks),
+the presentation previews (.preview/) or a cache (__pycache__/, .mplconfig/, .pyc, .DS_Store). Anything else in docs/copy/ is removed.
 
 Run once by `make docs-copy`, or keep running by `make docs-copy-watch` (checks every second):
 
@@ -33,7 +33,7 @@ DOCS_DIR = Path("docs")
 COPY_DIR = DOCS_DIR / "copy"
 
 # Folders skipped anywhere under docs/
-SKIP_DIRS = {"__pycache__"}
+SKIP_DIRS = {"__pycache__", ".mplconfig", ".preview"}
 
 # Files skipped anywhere under docs/: by suffix and by name
 SKIP_SUFFIXES = {".svg", ".pdf", ".py", ".pyc", ".pptx"}

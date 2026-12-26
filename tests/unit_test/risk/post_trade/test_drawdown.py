@@ -55,12 +55,13 @@ LIVE = pd.to_datetime(["2026-12-07", "2026-12-08", "2026-12-09", "2026-12-10"])
 @pytest.mark.parametrize("returns, rounds, expected", [
     # A loss from the first day counts from the starting capital
     ([-0.12], [LIVE[0]], (0.12, 0.5)),
-    ([0.05, -0.02], [LIVE[0]], (0.02 / 1.05, 1.0)),
+    # Returns are over the equity before the session: +5% then -2% of the capital
+    ([0.05, -0.02 / 1.05], [LIVE[0]], (0.02 / 1.05, 1.0)),
     # Scaled down by the round of the 9th (close of the 8th), 7% is not below resume yet
-    ([0.0, -0.12, 0.05], [LIVE[0], LIVE[2]], (0.07, 0.5)),
+    ([0.0, -0.12, 0.05 / 0.88], [LIVE[0], LIVE[2]], (0.07, 0.5)),
     # No round used the 12%: the strategy was never scaled down
-    ([0.0, -0.12, 0.05], [LIVE[0]], (0.07, 1.0)),
-    ([0.0, -0.12, 0.05, 0.04], [LIVE[0], LIVE[2]], (0.03, 1.0))])
+    ([0.0, -0.12, 0.05 / 0.88], [LIVE[0]], (0.07, 1.0)),
+    ([0.0, -0.12, 0.05 / 0.88, 0.04 / 0.93], [LIVE[0], LIVE[2]], (0.03, 1.0))])
 def test_live_drawdown(returns, rounds, expected):
     """
     Drawdown after the last session, and the factor of the next round.

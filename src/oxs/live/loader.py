@@ -198,7 +198,7 @@ def _read_yaml(path):
     --------
     >>> config = _read_yaml(STRATEGY_ROOT / "strategy_example" / "config.yaml")
     >>> config["rebalance"]["days"]
-    'M'
+    'D'
     """
 
     if not path.exists():
@@ -618,7 +618,7 @@ def load_strategy(name):
     --------
     >>> strategy = load_strategy("strategy_example")
     >>> strategy.name, strategy.config["rebalance"]["days"], strategy.calendar, strategy.timezone
-    ('strategy_example', 'M', 'CMES', 'America/Chicago')
+    ('strategy_example', 'D', 'CMES', 'America/Chicago')
     >>> load_strategy("no_such_strategy")
     Traceback (most recent call last):
     ...
@@ -656,6 +656,8 @@ def load_strategy(name):
         raise ValueError(f"config.yaml paper.broker must be one of {BROKERS}")
     if paper.get("order_type", ORDER_TYPES[0]) not in ORDER_TYPES:
         raise ValueError(f"config.yaml paper.order_type must be one of {ORDER_TYPES}")
+    if not isinstance(paper.get("reinvest", False), bool):
+        raise ValueError("config.yaml paper.reinvest must be true or false")
 
     # paper.roll_days: at least the sessions between two rebalances
     roll_days = ROLL_DAYS if paper.get("roll_days") is None else paper["roll_days"]

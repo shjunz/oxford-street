@@ -1,5 +1,5 @@
 """
-strategy_pnl.py - Daily P&L of one strategy from its own fills and positions.
+strategy_pnl.py - Daily P&L and returns of one strategy from its own fills and positions.
 """
 
 # The account equity is not used: it also moves with the exchange rate of the
@@ -201,3 +201,52 @@ def risk_pnl_gaps(orders, fills, closes, positions):
         gaps.append("position from fills differs from the account: " + ", ".join(differ))
 
     return gaps
+
+# %%
+# Strategy Returns
+
+# Time-weighted daily returns of the strategy P&L
+def risk_strategy_returns(pnl, capital):
+    """
+    Daily return of the strategy: the session's P&L over the equity before
+    it, capital plus all earlier P&L. Compounding these returns gives the
+    equity in USD over capital, whether the orders are sized on the fixed
+    capital or on that equity (config.yaml paper.reinvest), and cash left
+    out of the weights stays in the equity.
+
+    Parameters
+    ----------
+    pnl : pd.Series
+        Strategy P&L in USD per session, from the first trade, ascending.
+    capital : float
+        Capital in USD before the first session.
+
+    Returns
+    -------
+    returns : pd.Series
+        Return per session. Index as `pnl`.
+
+    Raises
+    ------
+    ValueError
+        If capital is not positive.
+        If the equity before a session is not positive.
+
+    Examples
+    --------
+    +10 then -10 on 100 is back to 100: 10%, then -9.09%, compounding to 0.
+
+    >>> days = pd.to_datetime(["2026-12-14", "2026-12-15"])
+    >>> r = risk_strategy_returns(pd.Series([10.0, -10.0], index=days), 100.0)
+    >>> [round(v, 4) for v in r], round(float((1 + r).prod() - 1), 12)
+    ([0.1, -0.0909], 0.0)
+    """
+
+    if not capital > 0:
+        raise ValueError(f"capital must be positive, got {capital}")
+    before = capital + pnl.cumsum().shift(1, fill_value=0.0)
+    if not (before > 0).all():
+        raise ValueError("the strategy equity before a session is not positive")
+    returns = pnl / before
+
+    return returns

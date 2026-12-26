@@ -26,7 +26,8 @@
 ## 运行
 
 ```bash
-uv run pytest                          # 全部
+uv run pytest                          # 全部：tests/ 里的测试和 src/ 里的 doctest
+uv run pytest src/oxs/live/runner.py   # 一个文件的 doctest
 uv run pytest tests/unit_test/etl      # 一个文件夹
 make test-diagrams                     # 加、删测试后更新上面两张图
 ```

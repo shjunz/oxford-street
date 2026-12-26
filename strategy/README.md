@@ -124,8 +124,9 @@ Daily Operations 指新建策略、上线、上线后每天各要做什么。命
    | --- | --- | --- |
    | 1 | paper.account | IBKR paper 账户名，.env 中填 IBKR_账户名_ACCOUNT_ID（DU 开头） |
    | 2 | paper.capital | 策略资金，不超过账户净值 |
-   | 3 | paper.limits | 风控上限；先按策略设计填一个初值，第 7 步再按回测报告收紧 |
-   | 4 | paper.enabled | 保持 false，第 7 步再改 |
+   | 3 | paper.reinvest | 盈利是否再投资：false 每轮按 capital 下单，true 每轮按策略权益下单 |
+   | 4 | paper.limits | 风控上限；先按策略设计填一个初值，第 7 步再按回测报告收紧 |
+   | 5 | paper.enabled | 保持 false，第 7 步再改 |
 
 6. 回测和干跑（两个独立的命令，互不调用）：
    - **回测**：`python -m oxs.simulation backtest 策略名`，由 Quant Developer 手动运行，随时可跑，不需要账户；只读公有 gold、不连 IBKR，gold 不够新或不够长会打印 WARNING，先更新数据再重跑。结果是 records/ 里的回测报告 PDF 和 `backtest-returns.csv`（每日回测收益）。

@@ -24,6 +24,8 @@ C4 图讲程序怎么分，D4 图讲数据怎么流，这里的两张图讲 `tes
 
 图说明的是哪些功能有测试，不是代码行覆盖率。
 
+- **doctest**：`src/` 里函数 docstring 的 `Examples`（`>>>` 开头的行和它下面的结果）也是测试。`pyproject.toml` 的 pytest 配置加了 `--doctest-modules`，在仓库根目录运行 `pytest` 时和 `tests/` 里的测试一起运行。doctest 不算进 test 1–N，两张图也不画。
+
 ## 重新生成
 
 加、删测试后，在仓库根目录运行 `make test-diagrams`。它自动数用例、重排编号、生成两张图。

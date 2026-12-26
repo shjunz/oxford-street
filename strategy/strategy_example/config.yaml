@@ -95,6 +95,7 @@ paper:
   mode: paper                 # 只接受 paper，不支持真金白银交易
   account: STRATEGY_EXAMPLE   # 账户号从 IBKR_STRATEGY_EXAMPLE_ACCOUNT_ID 读取
   capital: 300000             # 策略资金（美元），不超过 paper 账户净值
+  reinvest: false             # 盈利不再投资：每轮都按 300000 美元下单
   order_type: market          # 市价单；CME 期货不接受收盘市价单（moc），IBKR what-if 会直接拦下
   roll_days: 23               # 距换月日不足 23 个交易日（含）就用下一个合约：换月只在调仓日检查，两次月度调仓最多隔 23 个交易日，这样合约不会在下次调仓前到期；换月日 = 最后交易日，MGC 等实物交割品种用第一通知日
   submit_retries: 2           # 提交订单遇到临时错误（连接断开、超时）时最多重试 2 次

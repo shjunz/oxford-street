@@ -136,7 +136,8 @@ NO_TEST = {**dict.fromkeys("①②④⑤⑥㉚", "人工步骤"), **dict.fromkey
 # pytest cases per test file
 def case_counts():
     """
-    pytest cases per test file, from `pytest --collect-only`.
+    pytest cases per test file, from `pytest --collect-only tests`; the
+    doctests in src/ are not counted.
 
     Returns
     -------
@@ -144,7 +145,7 @@ def case_counts():
         Path relative to the repository root -> number of cases.
     """
 
-    run = subprocess.run([sys.executable, "-m", "pytest", "--collect-only", "-q", "-p", "no:cacheprovider"],
+    run = subprocess.run([sys.executable, "-m", "pytest", "--collect-only", "-q", "-p", "no:cacheprovider", "tests"],
                          cwd=ROOT, capture_output=True, text=True)
     if run.returncode:
         sys.exit(run.stdout[-2000:] + run.stderr[-2000:])

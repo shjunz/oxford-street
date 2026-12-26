@@ -23,9 +23,9 @@ def risk_live_drawdown(returns, rounds, threshold, scale, resume):
     Parameters
     ----------
     returns : pd.Series
-        Live P&L over paper.capital per session, from the first trade to the
-        session before the next round. Every round trades the same capital,
-        so equity = 1 + the sum of the returns.
+        Live return per session (risk_strategy_returns: the P&L over the
+        equity before it), from the first trade to the session before the
+        next round; equity = the compounded returns.
     rounds : iterable of date
         Execution sessions of the rounds sent so far. Each one used the
         equity of the session before it.
@@ -46,11 +46,12 @@ def risk_live_drawdown(returns, rounds, threshold, scale, resume):
 
     Examples
     --------
-    Down 12% from the start: the next round is cut to half.
+    Down 12% from the start (-5%, then -7 of the 95 left): the next round
+    is cut to half.
 
     >>> from datetime import date
     >>> days = pd.to_datetime(["2026-12-14", "2026-12-15"])
-    >>> down, factor = risk_live_drawdown(pd.Series([-0.05, -0.07], index=days), [date(2026, 12, 14)],
+    >>> down, factor = risk_live_drawdown(pd.Series([-0.05, -0.07 / 0.95], index=days), [date(2026, 12, 14)],
     ...                                   0.10, 0.5, 0.05)
     >>> round(down, 4), factor
     (0.12, 0.5)
@@ -58,7 +59,7 @@ def risk_live_drawdown(returns, rounds, threshold, scale, resume):
 
     # The starting capital, one day before the first session, can be the peak
     start = pd.Series([1.0], index=[returns.index[0] - pd.Timedelta(days=1)])
-    equity = pd.concat([start, 1 + returns.cumsum()])
+    equity = pd.concat([start, (1 + returns).cumprod()])
 
     # Session whose close each round used; the next round uses the last one
     closes = [equity.index[equity.index < pd.Timestamp(d)] for d in rounds]

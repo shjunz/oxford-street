@@ -177,8 +177,9 @@ RULE = {"threshold": 0.10, "scale": 0.5, "resume": 0.05}
 # Live history of the fake strategy
 def _history(tmp_path, returns, first="2026-12-10"):
     """
-    A round sent on `first` and strategy-pnl.csv with one return per session
-    from then on; None for no file.
+    A round sent on `first` and strategy-pnl.csv with one P&L per session
+    from then on, given as a share of the 100,000 USD capital (-0.05, -0.07
+    is 12% down); None for no file.
     """
 
     records = tmp_path / "strategy" / "demo" / "records"
@@ -187,7 +188,8 @@ def _history(tmp_path, returns, first="2026-12-10"):
         json.dumps({"status": "submitted", "exec_session": first}))
     if returns is not None:
         days = [d.date() for d in pd.bdate_range(first, periods=len(returns))]
-        pd.DataFrame({"session": days, "return": returns}).to_csv(records / "strategy-pnl.csv", index=False)
+        pnl = [r * 100_000 for r in returns]
+        pd.DataFrame({"session": days, "pnl": pnl}).to_csv(records / "strategy-pnl.csv", index=False)
 
 def test_drawdown_scales_the_targets_and_the_orders(run, tmp_path):
     """
@@ -200,6 +202,32 @@ def test_drawdown_scales_the_targets_and_the_orders(run, tmp_path):
     assert record["drawdown"] == {"drawdown": 0.12, "scale": 0.5}
     assert set(record["targets"].values()) == {0.15} and {o["target_weight"] for o in record["orders"]} == {0.15}
     assert schema_errors("run-record", record) == []
+
+@pytest.mark.parametrize("reinvest, returns, capital", [
+    (False, [0.0, 0.1], 100_000.0),
+    (True, [0.0, 0.1], 110_000.0),
+    (True, [0.1, -0.05], 105_000.0),
+])
+def test_reinvest_sizes_on_the_equity(run, tmp_path, reinvest, returns, capital):
+    """
+    With paper.reinvest the round is sized on capital plus the live P&L;
+    without, on paper.capital.
+    """
+
+    _history(tmp_path, returns)
+    record = run(paper={"reinvest": reinvest})
+    assert record["capital"] == capital
+    assert schema_errors("run-record", record) == []
+
+def test_reinvest_doubles_the_contracts(run, tmp_path):
+    """
+    Equity twice the capital: twice the contracts.
+    """
+
+    _history(tmp_path, [0.0, 1.0])
+    fixed = {o["instrument_id"]: o["qty"] for o in run(weight=0.3, paper={"reinvest": False})["orders"]}
+    grown = {o["instrument_id"]: o["qty"] for o in run(weight=0.3, paper={"reinvest": True})["orders"]}
+    assert grown == {k: 2 * q for k, q in fixed.items()}
 
 def test_weights_are_checked_after_the_scale_down(run, tmp_path):
     """
