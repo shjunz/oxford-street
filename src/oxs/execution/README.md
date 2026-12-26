@@ -38,7 +38,7 @@ Business Overview 指这个模块替谁做什么、在整个系统的哪一步�
 
 Business Workflow 指调仓时间、选合约和换月、从权重到订单、订单类型和提交的规则。
 
-![C3 订单生成与提交](../../../docs/C4_System_architecture/execution/C3-execution.svg)
+![C3 订单生成与提交](../../../docs/architecture/System_architecture/execution/C3-execution.svg)
 
 ### 调仓时间
 
@@ -165,7 +165,7 @@ Current Status & Roadmap 指已经能用的功能、现在的限制和计划。
 
 ## 技术索引
 
-- **C4 代码图**：![C4 订单生成与提交](../../../docs/C4_System_architecture/execution/C4-execution.svg)
+- **C4 代码图**：![C4 订单生成与提交](../../../docs/architecture/System_architecture/execution/C4-execution.svg)
 - **运行**：共享库，自己不运行。由 [oxs.live](../live/README.md) 调用；[oxs.simulation](../simulation/README.md) 也用其中的调仓日历。
 - **文件**：`rebalance_sessions.py`、`rebalance_schedule.py`（调仓日历）、`futures_contracts.py`、`tradable_assets.py`、`order_plan.py`（⑲）、`cost_estimate.py`、`order_submit.py`（㉒、㉓）。
 - **常量**：实物交割、用第一通知日换月的品种在 `FIRST_NOTICE_PRODUCTS`；规则还没写的品种在 `NO_ROLL_RULE_PRODUCTS`。

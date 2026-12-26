@@ -2,7 +2,7 @@
 compute_stack.py - The ECS cluster, ECR repositories, task definitions, the ib-gateway service and the EventBridge schedules.
 """
 
-# The design is I2 (docs/I_Infra_architecture/I2-compute-scheduling.svg). The schedules are in
+# The design is I2 (docs/architecture/Infra_architecture/I2-compute-scheduling.svg). The schedules are in
 # this stack so that every deploy points them at the new task definition revisions (AD-32):
 # a schedule in another stack would hold the revision ARN as a CloudFormation export, which
 # cannot change while it is imported (AD-25).

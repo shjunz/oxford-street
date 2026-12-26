@@ -52,7 +52,7 @@ flowchart TD
 
 Business Workflow 指盈亏、滑点、收益归因和回撤降仓的计算规则。
 
-![C3 Post-trade 风控](../../../../docs/C4_System_architecture/risk-post-trade/C3-risk-post-trade.svg)
+![C3 Post-trade 风控](../../../../docs/architecture/System_architecture/risk-post-trade/C3-risk-post-trade.svg)
 
 ### 策略每日盈亏
 
@@ -141,7 +141,7 @@ Available Resources 指你分析表现、调查差异时能用的数据、报告
 | 策略全部历史 | 每个 deployment 在自己时间段内的盈亏连起来 | `records/lifetime-pnl.csv`（`history` 命令） |
 | dashboard `OXS-Strategy` | 第 01 节累计收益、回撤；第 05 节 tracking error；第 09 节收益、波动、Sharpe、归因；第 10 节 IBKR 对账 | AWS console → CloudWatch → Dashboards |
 | 回撤告警邮件 | `Drawdown` ≥ 阈值时 performance 运行后发出 | 邮件 |
-| 字段含义 | 每一列的定义 | [数据字典](../../../../docs/D4_Data_architecture/D2_logical/data-dictionary.csv) |
+| 字段含义 | 每一列的定义 | [数据字典](../../../../docs/architecture/Data_architecture/D2_logical/data-dictionary.csv) |
 
 ## 04. Daily Operations
 
@@ -186,7 +186,7 @@ Current Status & Roadmap 指已经能用的功能、现在的限制和计划。
 
 ## 技术索引
 
-- **C4 代码图**：![C4 Post-trade 风控](../../../../docs/C4_System_architecture/risk-post-trade/C4-risk-post-trade.svg)
+- **C4 代码图**：![C4 Post-trade 风控](../../../../docs/architecture/System_architecture/risk-post-trade/C4-risk-post-trade.svg)
 - **运行**：共享库，自己不运行。由 [oxs.live](../../live/README.md) 的 `performance` 在收盘后调用；只有 `drawdown.py` 由 `rebalance` 在风控检查之前调用（`risk_live_drawdown`）。
 - **文件**：`fills.py`、`strategy_pnl.py`（㉖.2）、`attribution.py`（㉖.4）、`live_report.py`、`performance_metrics.py`、`report_table.py`（㉗）、`drawdown.py`。
 - **相同的文件**：`performance_metrics.py`、`report_table.py` 和 [oxs.simulation](../../simulation/README.md) 里的同名文件内容相同，要一起改，`tests/unit_test/test_copies.py` 会检查。

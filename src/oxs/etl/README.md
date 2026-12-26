@@ -37,7 +37,7 @@ Business Overview 指这个模块替谁做什么、在整个系统的哪一步�
 
 Business Workflow 指数据从供应商到策略经过的几层、每层保存什么、谁什么时候写。
 
-![C3 数据ETL](../../../docs/C4_System_architecture/etl/C3-etl.svg)
+![C3 数据ETL](../../../docs/architecture/System_architecture/etl/C3-etl.svg)
 
 ### 数据分层
 
@@ -107,7 +107,7 @@ Available Resources 指你能用的数据、字段、文件和工具。
 | `CONTFUT_INTRADAY` | 连续合约日内 K 线，长度按策略的 `data.bar_minutes` | 日内 | `intraday_bar` |
 
 - **合约信息的字段**：`conId`、`symbol`、`localSymbol`、`tradingClass`、`longName`、`exchange`、`currency`、`multiplier`（合约乘数）、`minTick`（最小变动价位）、`contractMonth`、`lastTradeDateOrContractMonth`（最后交易日）。完整列表见 `provider/ibkr/metadata/fields.csv`。
-- **历史长度**：IBKR 免费数据的历史很短，各品种不同；日内 K 线只给最近一段（30 分钟及以上 30 天，更短的 7 天），不回补更早的历史。逐个品种的实测结果见 [provider/IBKR/](../../../docs/D4_Data_architecture/provider/IBKR/)。现在的数据只适合演示，不能用于真实研究。
+- **历史长度**：IBKR 免费数据的历史很短，各品种不同；日内 K 线只给最近一段（30 分钟及以上 30 天，更短的 7 天），不回补更早的历史。逐个品种的实测结果见 [provider/IBKR/](../../../docs/architecture/Data_architecture/provider/IBKR/)。现在的数据只适合演示，不能用于真实研究。
 - **品种范围**：所有已登记策略的品种池（`universe`）的并集。strategy_example 是 6 个微型期货：MES、MNQ、M2K、MYM、MGC、MCL。
 
 ### 文件和工具
@@ -117,8 +117,8 @@ Available Resources 指你能用的数据、字段、文件和工具。
 | 公有 gold | 证券主表、日线、日内 K 线 | S3 `gold/`；本机 `data/gold/` |
 | 共享特征 | 按特征集、版本、年份分文件 | S3 `feature/` |
 | 记录文件 | 每个 bronze、gold、feature 文件旁边的同名 `.json`：下载、清洗、特征记录 | 和数据文件放在一起 |
-| 数据字典 | 每张表、每个字段的含义 | [data-dictionary.csv](../../../docs/D4_Data_architecture/D2_logical/data-dictionary.csv) |
-| 数据登记表 | 实体、数据集、存储路径、任务 | [registry.md](../../../docs/D4_Data_architecture/registry.md) |
+| 数据字典 | 每张表、每个字段的含义 | [data-dictionary.csv](../../../docs/architecture/Data_architecture/D2_logical/data-dictionary.csv) |
+| 数据登记表 | 实体、数据集、存储路径、任务 | [registry.md](../../../docs/architecture/Data_architecture/registry.md) |
 | dashboard `OXS-Infra` 第 06 节 ETL | 每次运行的秒数、退出码、错误日志 | AWS console → CloudWatch → Dashboards |
 | dashboard `OXS-Strategy` 第 04 节 ETL & Data Quality | 最近一次成功的 data update（数据新鲜度） | AWS console → CloudWatch → Dashboards |
 | 提醒邮件 | data_update 失败；24 小时内没有成功运行（alarm `oxs-data-update-missing`） | 订阅的邮箱 |
@@ -158,7 +158,7 @@ Current Status & Roadmap 指已经能用的功能、现在的限制和计划。
 | 已实现 | IBKR 合约信息、到期月合约日线、复权日线、连续合约日线、连续合约日内 K 线；增量下载、增量写 gold、按版本保存；共享特征；data_update 已部署，每个工作日自动运行 |
 | 现有限制 | 只有 IBKR 免费数据，历史很短；没有逐项的数据完整性、覆盖率指标（出错就停下）；没有交易日历和换月日历 |
 | 计划 | 合约信息补充字段、交易日历、换月日历（[期货扩展计划](../../../docs/src_next_update/2026_12_25_futures_onboarding_plan.md) PR 4）；持仓量、结算价（PR 7，先在 paper 账户验证）；以后接 Tushare、BaoStock 等供应商，沿用同样的 bronze / gold / feature 分层 |
-| 待确认 | 持仓量、结算价能不能免费取到（PR 7）；IBKR 其余数据按四级记在 [IBKR 期货数据能力目录](../../../docs/D4_Data_architecture/provider/IBKR/futures-data-catalog.md)，不采集 |
+| 待确认 | 持仓量、结算价能不能免费取到（PR 7）；IBKR 其余数据按四级记在 [IBKR 期货数据能力目录](../../../docs/architecture/Data_architecture/provider/IBKR/futures-data-catalog.md)，不采集 |
 
 提出改进的方法见 [新员工阅读导航](../../../README.md) 第 4 部分。
 
@@ -166,7 +166,7 @@ Current Status & Roadmap 指已经能用的功能、现在的限制和计划。
 
 ### C4 代码图
 
-![C4 数据ETL](../../../docs/C4_System_architecture/etl/C4-etl.svg)
+![C4 数据ETL](../../../docs/architecture/System_architecture/etl/C4-etl.svg)
 
 ### 命令
 
@@ -217,4 +217,4 @@ bronze 文件名里，开头是下载日期，后面是按名字排序的过滤�
 
 ### 相关文档
 
-数据实体、文件布局见 [docs/D4_Data_architecture/](../../../docs/D4_Data_architecture/README.md)，接一个新供应商的步骤见[接入新数据供应商](../../../docs/D4_Data_architecture/README.md#7-接入新数据供应商)，IBKR 免费和付费数据的实测报告见 [provider/IBKR/](../../../docs/D4_Data_architecture/provider/IBKR/)。
+数据实体、文件布局见 [docs/architecture/Data_architecture/](../../../docs/architecture/Data_architecture/README.md)，接一个新供应商的步骤见[接入新数据供应商](../../../docs/architecture/Data_architecture/README.md#7-接入新数据供应商)，IBKR 免费和付费数据的实测报告见 [provider/IBKR/](../../../docs/architecture/Data_architecture/provider/IBKR/)。

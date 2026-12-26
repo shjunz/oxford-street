@@ -2,7 +2,7 @@
 ops_stack.py - Alerts, the dashboards and the automatic stop: EventBridge rules, the stop event log, CloudWatch alarms and the dashboards OXS-Infra and OXS-Strategy, the budget, two SNS topics and Lambda oxs-cost-stop.
 """
 
-# The design is I5 (docs/I_Infra_architecture/I5-alerts.svg). Every text comes from
+# The design is I5 (docs/architecture/Infra_architecture/I5-alerts.svg). Every text comes from
 # alert_messages.py (AD-48). Resources of other stacks are found by their fixed names
 # (deploy_config), so this stack depends on no other and deploys on its own.
 

@@ -3,11 +3,11 @@ copy-sources.py - Keep docs/copy/ a flat copy of every hand-written file in docs
 
 docs/copy/ has no subfolders, so the whole folder can be dropped into a chat at once, and is git-ignored.
 Each file is named after its path in docs/ with "__" between the folders, e.g.
-D4_Data_architecture/D2_logical/data-dictionary.csv -> D4_Data_architecture__D2_logical__data-dictionary.csv.
+architecture/Data_architecture/D2_logical/data-dictionary.csv -> architecture__Data_architecture__D2_logical__data-dictionary.csv.
 
 Every file keeps its own format. A file is left out if a make command writes it (every .svg, the .puml in
-docs/T2_Test_architecture/ written by test-diagrams.py, the run-timeline.json written by run-timeline.py), if
-it is a report output (.pdf), a Python script (.py: render scripts and provider checks), a README.md, a .csv
+docs/architecture/Test_architecture/ written by test-diagrams.py, the run-timeline.json written by run-timeline.py), if
+it is a report output (.pdf), a slide deck (.pptx), a Python script (.py: render scripts and provider checks), a README.md, a .csv
 other than data-dictionary.csv (report examples, provider checks) or Python or Finder cache (__pycache__/,
 .pyc, .DS_Store). Anything else in docs/copy/ is removed.
 
@@ -36,14 +36,14 @@ COPY_DIR = DOCS_DIR / "copy"
 SKIP_DIRS = {"__pycache__"}
 
 # Files skipped anywhere under docs/: by suffix and by name
-SKIP_SUFFIXES = {".svg", ".pdf", ".py", ".pyc"}
+SKIP_SUFFIXES = {".svg", ".pdf", ".py", ".pyc", ".pptx"}
 SKIP_NAMES = {".DS_Store", "run-timeline.json", "README.md"}
 
 # The only .csv files copied
 KEEP_CSV_NAMES = {"data-dictionary.csv"}
 
 # Folders, relative to docs/, whose .puml files are generated (test-diagrams.py)
-GENERATED_PUML_DIRS = [Path("T2_Test_architecture")]
+GENERATED_PUML_DIRS = [Path("architecture/Test_architecture")]
 
 # Text between folder names in a copy's file name
 SEPARATOR = "__"
@@ -143,7 +143,7 @@ def sync(root):
     Returns
     -------
     changes : list of str
-        One line per file copied or removed, e.g. "copied D4_Data_architecture__registry.md".
+        One line per file copied or removed, e.g. "copied architecture__Data_architecture__registry.md".
     """
     docs = root / DOCS_DIR
     copy = root / COPY_DIR

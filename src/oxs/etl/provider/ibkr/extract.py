@@ -5,7 +5,7 @@ bronze layer (steps ⑩, ⑪.1), and read them back.
 Each download is one CSV under providers/ibkr/bronze/{dataset}/ with a
 DownloadRecord .json of the same name. Only data an account gets without
 market data subscriptions is downloaded (measured in
-docs/D4_Data_architecture/provider/IBKR/). The datasets are the rows of
+docs/architecture/Data_architecture/provider/IBKR/). The datasets are the rows of
 metadata/datasets.csv:
     CONTRACT_DETAILS  every contract of one product, expired ones included
     TRADES            daily trade bars of one dated contract

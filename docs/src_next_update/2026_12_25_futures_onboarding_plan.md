@@ -31,8 +31,8 @@ PR 安排指每个 PR 的内容，按顺序合并。
 
 | PR | 内容 | 改代码 |
 | --- | --- | --- |
-| 1 | C3 图：状态底色和部署角标、按业务顺序编号的分组、图例；修正第 1 部分的三处不一致 | 只改 `docs/C4_System_architecture/render/` |
-| 2 | 每个 container 和独立业务模块的 Onboarding README（01–05 五节），按岗位的阅读导航放在根目录 `README.md`（原来的架构说明移到 `docs/C4_System_architecture/README.md`）；C3 之外的业务流程图（performance 收盘后的流程、⑱–㉑ 风控判断）用 Mermaid 画在 README 的 02 节，不另加渲染步骤 | 否 |
+| 1 | C3 图：状态底色和部署角标、按业务顺序编号的分组、图例；修正第 1 部分的三处不一致 | 只改 `docs/architecture/System_architecture/render/` |
+| 2 | 每个 container 和独立业务模块的 Onboarding README（01–05 五节），按岗位的阅读导航放在根目录 `README.md`（原来的架构说明移到 `docs/architecture/System_architecture/README.md`）；C3 之外的业务流程图（performance 收盘后的流程、⑱–㉑ 风控判断）用 Mermaid 画在 README 的 02 节，不另加渲染步骤 | 否 |
 | 3 | 期货数据能力目录（四级）；registry、D2、数据字典、schema 只加第 1 部分批准采集的实体 | 否 |
 | 4 | Reference Data：ContractDetails 补充字段、交易日历、换月日历；新列向后兼容，用已有 bronze 重放迁移 | 是 |
 | 5 | Execution & Account：账户保证金和流动性字段、realizedPNL、订单状态变化事件 | 是 |

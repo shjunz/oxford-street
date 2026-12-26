@@ -46,7 +46,7 @@ Business Overview 指这个模块替谁做什么、在整个系统的哪一步�
 
 Business Workflow 指仿真的成交假设、收益计算、样本划分和与实盘的差别。
 
-![C3 仿真交易](../../../docs/C4_System_architecture/simulation/C3-simulation.svg)
+![C3 仿真交易](../../../docs/architecture/System_architecture/simulation/C3-simulation.svg)
 
 ### 成交假设
 
@@ -164,7 +164,7 @@ Current Status & Roadmap 指已经能用的功能、现在的限制和计划。
 
 ## 技术索引
 
-- **C4 代码图**：![C4 仿真交易](../../../docs/C4_System_architecture/simulation/C4-simulation.svg)
+- **C4 代码图**：![C4 仿真交易](../../../docs/architecture/System_architecture/simulation/C4-simulation.svg)
 - **回测命令**：`python -m oxs.simulation backtest strategy_example`。从 `backtest_start`（没有就取最近 `lookback_sessions` 个交易日）回测到最近一个已收盘的交易日；只读公有 gold，不连 IBKR、不下载。
 - **每日仿真命令**：`python -m oxs.simulation daily-sim strategy_example`；补跑漏掉的一天加 `--session 2026-12-14`。每次只往 `records/` 的 `sim-pnl.csv`、`sim-positions.csv` 追加一个交易日；还没上线时什么都不写，返回 0；gold 没有这一天时返回 1。
 - **文件**：`__main__.py`（命令行）、`backtest_run.py`、`loader.py`、`backtest_returns.py`（⑭–⑮ Backtest）、`daily_sim.py`（⑭–⑮ Daily Sim）、`simulation_engine.py`（⑭）、`simulation_report.py`、`sample_split.py`、`performance_metrics.py`、`report_table.py`（⑮）。

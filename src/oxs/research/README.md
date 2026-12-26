@@ -33,7 +33,7 @@ Business Overview 指这个模块替谁做什么、在整个系统的哪一步�
 
 Business Workflow 指一个因子从公式到结论经过的四步。
 
-![C3 策略研究](../../../docs/C4_System_architecture/research/C3-research.svg)
+![C3 策略研究](../../../docs/architecture/System_architecture/research/C3-research.svg)
 
 ```mermaid
 flowchart LR
@@ -111,7 +111,7 @@ Current Status & Roadmap 指已经能用的功能、现在的限制和计划。
 
 ## 技术索引
 
-- **C4 代码图**：![C4 策略研究](../../../docs/C4_System_architecture/research/C4-research.svg)
+- **C4 代码图**：![C4 策略研究](../../../docs/architecture/System_architecture/research/C4-research.svg)
 - **依赖**：scipy、statsmodels、numba 在 `research` extra 里（`make install` 会装），不装进 `oxs` image（AD-58），所以策略包和 task 的代码不能导入本模块。
 - **因子评价**：全部函数在 `eval/cs/metrics.py`（cs = 横截面），见 [eval/README.md](eval/README.md)。
 - **文件**：`factor/operators.py`、`sample/returns.py`、`eval/cs/metrics.py`、`combination_factor/combine.py`，都对应步骤 ③。

@@ -1,6 +1,6 @@
 # AWS 资源定义（infra）
 
-AWS 资源用 AWS CDK（Python）定义，分成 5 个 stack，每个 stack 部署成一个 CloudFormation stack。设计见 [I 基础设施架构](../docs/I_Infra_architecture/README.md)，部署到哪一步见[部署待办清单](../docs/src_next_update/2026_12_23.md)。
+AWS 资源用 AWS CDK（Python）定义，分成 5 个 stack，每个 stack 部署成一个 CloudFormation stack。设计见 [I 基础设施架构](../docs/architecture/Infra_architecture/README.md)，部署到哪一步见[部署待办清单](../docs/src_next_update/2026_12_23.md)。
 
 本文按从业务到技术的顺序分为 5 部分，技术索引附在文末：01. Business Overview、02. Business Workflow、03. Available Resources、04. Daily Operations、05. Current Status & Roadmap。
 
@@ -58,7 +58,7 @@ flowchart LR
 | 回撤超过阈值 | 下一次调仓按策略的 `drawdown` 配置降仓 | `oxs-drawdown-{strategy}` alarm |
 | 每月费用到 $3 | Lambda `oxs-cost-stop` 停用 schedule、停止 Gateway，策略不再调仓 | 预测超过 $1、实际超过 $2 的 budget 通知，到 $3 的停用通知 |
 
-完整的故障模式见 [I 文档第 4 节](../docs/I_Infra_architecture/README.md#4-故障模式)。
+完整的故障模式见 [I 文档第 4 节](../docs/architecture/Infra_architecture/README.md#4-故障模式)。
 
 ## 03. Available Resources
 
@@ -70,11 +70,11 @@ Available Resources 指你能看的 dashboard、邮件和费用。
 | dashboard `OXS-Strategy` | 11 个 section：每个 deployment 的收益、风控、执行和对账，默认最近 90 天 | AWS console → CloudWatch → Dashboards |
 | 告警邮件 | task 失败、Gateway 掉线、没有成功运行、回撤、费用；邮件里写了先查什么 | SNS topic `oxs-alerts` 订阅的邮箱 |
 | 任务日志 | `/ecs/oxs-live`、`/ecs/oxs-data-update`、`/ecs/ib-gateway`、`/aws/events/oxs-task-stopped`，保留 30 天 | CloudWatch Logs |
-| 费用 | paper 阶段每月约 $10.1，最大的一项是 ib-gateway（约 $7.9）；明细见 [I 文档第 6 节](../docs/I_Infra_architecture/README.md#6-费用) | budget `oxs-monthly` |
+| 费用 | paper 阶段每月约 $10.1，最大的一项是 ib-gateway（约 $7.9）；明细见 [I 文档第 6 节](../docs/architecture/Infra_architecture/README.md#6-费用) | budget `oxs-monthly` |
 
 ## 04. Daily Operations
 
-Daily Operations 指 Operations 平时要做的事。完整步骤见 [I 文档第 5.6 节](../docs/I_Infra_architecture/README.md#56-运维)。
+Daily Operations 指 Operations 平时要做的事。完整步骤见 [I 文档第 5.6 节](../docs/architecture/Infra_architecture/README.md#56-运维)。
 
 **每天：**
 

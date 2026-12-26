@@ -33,7 +33,7 @@ flowchart LR
 | 每个交易日 16:45（芝加哥时间） | data_update：下载当天行情 | AWS EventBridge 定时 | 已部署 |
 | 每个交易日 data_update 之后 | daily_sim：算策略的理论表现，给收益归因用 | 计划自动运行 | 代码有，只能手动运行 |
 
-步骤编号 ①–㉚ 在所有图和文档里含义相同，全表见 [registry.md](docs/D4_Data_architecture/registry.md) R4。
+步骤编号 ①–㉚ 在所有图和文档里含义相同，全表见 [registry.md](docs/architecture/Data_architecture/registry.md) R4。
 
 ## 2. 怎么读图
 
@@ -41,11 +41,11 @@ flowchart LR
 
 | 图 | 回答什么 | 在哪 |
 | --- | --- | --- |
-| C1 | OXS 和哪些人、哪些外部系统打交道 | [C1-context.svg](docs/C4_System_architecture/C1-context.svg) |
-| C2 | OXS 分成哪几个模块、模块之间传什么数据 | [C2-containers.svg](docs/C4_System_architecture/C2-containers.svg) |
-| C1–C2 的文字说明 | 每个任务的步骤 ①–㉚ 逐步说明、基础设施和测试图在哪 | [C4 系统架构](docs/C4_System_architecture/README.md) |
+| C1 | OXS 和哪些人、哪些外部系统打交道 | [C1-context.svg](docs/architecture/System_architecture/C1-context.svg) |
+| C2 | OXS 分成哪几个模块、模块之间传什么数据 | [C2-containers.svg](docs/architecture/System_architecture/C2-containers.svg) |
+| C1–C2 的文字说明 | 每个任务的步骤 ①–㉚ 逐步说明、基础设施和测试图在哪 | [C4 系统架构](docs/architecture/System_architecture/README.md) |
 | C3 | 一个模块里每一步由哪个文件做、按什么顺序 | 每份模块 README 的第 02 节 |
-| D1–D4 | 有哪些数据、存在哪、怎么流动 | [D4 数据架构](docs/D4_Data_architecture/README.md) |
+| D1–D4 | 有哪些数据、存在哪、怎么流动 | [D4 数据架构](docs/architecture/Data_architecture/README.md) |
 
 **C3 图的框**：
 
@@ -61,7 +61,7 @@ flowchart LR
 
 | 岗位 | 业务职责 | 业务审查与验收范围 | 先读 | 再读 | 常用资源 | 协作岗位 |
 | --- | --- | --- | --- | --- | --- | --- |
-| **ETL / Researcher** | 行情和合约数据的下载、清洗、版本；因子研究 | 数据ETL 全部（下载、证券主表、公有 gold、共享特征、交易日历和换月日历（计划））<br>策略取数 `data.py`<br>策略研究的因子算子、前向收益、评价指标、因子组合 | [数据ETL](src/oxs/etl/README.md) | [策略研究](src/oxs/research/README.md)<br>[策略包](strategy/README.md)（`data.py`）<br>[D4 数据架构](docs/D4_Data_architecture/README.md) | 公有 gold<br>数据字典<br>IBKR 数据实测报告 | Strategy / Portfolio Manager<br>Simulation / Performance<br>Execution / Trader<br>Operations / Quant Developer |
+| **ETL / Researcher** | 行情和合约数据的下载、清洗、版本；因子研究 | 数据ETL 全部（下载、证券主表、公有 gold、共享特征、交易日历和换月日历（计划））<br>策略取数 `data.py`<br>策略研究的因子算子、前向收益、评价指标、因子组合 | [数据ETL](src/oxs/etl/README.md) | [策略研究](src/oxs/research/README.md)<br>[策略包](strategy/README.md)（`data.py`）<br>[D4 数据架构](docs/architecture/Data_architecture/README.md) | 公有 gold<br>数据字典<br>IBKR 数据实测报告 | Strategy / Portfolio Manager<br>Simulation / Performance<br>Execution / Trader<br>Operations / Quant Developer |
 | **Strategy / Portfolio Manager** | 策略设定、目标权重、上线和修订的决定 | 策略配置、目标权重、调仓日、表现评估报告 | [策略包](strategy/README.md) | [仿真交易](src/oxs/simulation/README.md)<br>[Post-trade 风控](src/oxs/risk/post_trade/README.md)<br>[订单生成与提交](src/oxs/execution/README.md)（调仓日） | 回测报告<br>表现评估报告<br>dashboard `OXS-Strategy` | ETL / Researcher<br>Risk Analyst<br>Execution / Trader |
 | **Risk Analyst** | 下单前检查、回撤降仓、对账 | Pre-trade 的数据、权重、账户、订单、保证金检查<br>回撤降仓<br>IBKR Flex 结单对账（计划） | [Pre-trade 风控](src/oxs/risk/pre_trade/README.md) | [Post-trade 风控](src/oxs/risk/post_trade/README.md)<br>[订单生成与提交](src/oxs/execution/README.md) | 调仓请求记录<br>表现评估报告<br>IBKR 对账表 | ETL / Researcher<br>Strategy / Portfolio Manager<br>Execution / Trader<br>Operations / Quant Developer |
 | **Execution / Trader** | 订单生成、提交和成交质量 | 上一轮订单核对、换月、可交易品种、整数手订单、成本估算、订单提交、券商接口、成交质量<br>订单类型扩展（计划）<br>跨轮保护性订单、Combo 换月（待确认） | [订单生成与提交](src/oxs/execution/README.md) | [实盘交易](src/oxs/live/README.md)<br>[Pre-trade 风控](src/oxs/risk/pre_trade/README.md)<br>[Post-trade 风控](src/oxs/risk/post_trade/README.md)（成交质量） | TWS（手动交易用户名）<br>订单账本<br>`status` / `halt` / `flatten` | ETL / Researcher<br>Risk Analyst<br>Simulation / Performance<br>Operations / Quant Developer |

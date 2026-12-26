@@ -6,10 +6,10 @@ BIN    := $(VENV)/bin
 
 # C4 diagrams: Structurizr DSL -> PlantUML -> SVG. Tools are plain Java jars (no brew needed);
 # `make diagram-tools` downloads pinned versions once into TOOLS.
-ARCH  := docs/C4_System_architecture
-DATA  := docs/D4_Data_architecture
-TEST  := docs/T2_Test_architecture
-INFRA := docs/I_Infra_architecture
+ARCH  := docs/architecture/System_architecture
+DATA  := docs/architecture/Data_architecture
+TEST  := docs/architecture/Test_architecture
+INFRA := docs/architecture/Infra_architecture
 PUML  := build/diagrams
 TOOLS ?= $(HOME)/.local/share/oxs-diagram-tools
 JAVA  ?= $(firstword $(wildcard /opt/homebrew/opt/openjdk/bin/java) java)
@@ -62,7 +62,7 @@ diagram-tools:  ## Download Structurizr CLI and PlantUML (pinned versions) into 
 	unzip -qo $(TOOLS)/structurizr-cli.zip -d $(TOOLS)/structurizr-cli
 	curl -fsSL -o $(TOOLS)/plantuml.jar https://github.com/plantuml/plantuml/releases/download/v$(PLANTUML_VERSION)/plantuml-$(PLANTUML_VERSION).jar
 
-diagrams:  ## Render docs/C4_System_architecture/workspace.dsl to the SVGs in docs/C4_System_architecture/
+diagrams:  ## Render docs/architecture/System_architecture/workspace.dsl to the SVGs in docs/architecture/System_architecture/
 	# The D diagrams and documents must use the C4 step numbers with the same meaning
 	$(PY) $(ARCH)/render/steps.py .
 	# Every C3 component has one business owner; writes the owner table of each module README
@@ -79,7 +79,7 @@ diagrams:  ## Render docs/C4_System_architecture/workspace.dsl to the SVGs in do
 	$(PY) $(ARCH)/render/code-diagrams.py . $(PUML)
 	$(JAVA) -Djava.awt.headless=true -jar $(TOOLS)/plantuml.jar -tsvg -charset UTF-8 $(LAYOUT) \
 		$$(ls $(PUML)/structurizr-*.puml | grep -v -- '-key.puml') $(PUML)/code-*.puml
-	# C1 / C2 go in docs/C4_System_architecture/; each container's C3 and C4 go together in its own folder
+	# C1 / C2 go in docs/architecture/System_architecture/; each container's C3 and C4 go together in its own folder
 	# (C3-etl, C4-etl -> etl/; C3-live-rebalance -> live/)
 	for f in $(PUML)/structurizr-*.svg $(PUML)/code-*.svg; do \
 		n=$$(basename $$f .svg); case $$n in *-key) continue;; esac; \
@@ -97,18 +97,18 @@ diagrams-preview: diagrams  ## Also render PNGs into build/diagrams/ for reviewi
 	$(JAVA) -Djava.awt.headless=true -jar $(TOOLS)/plantuml.jar -tpng -charset UTF-8 $(LAYOUT) \
 		$$(ls $(PUML)/structurizr-*.puml | grep -v -- '-key.puml') $(PUML)/code-*.puml
 
-data-diagrams:  ## Render the PlantUML data diagrams in docs/D4_Data_architecture/D*/ (D1-D4) to SVG
+data-diagrams:  ## Render the PlantUML data diagrams in docs/architecture/Data_architecture/D*/ (D1-D4) to SVG
 	$(PY) $(ARCH)/render/steps.py .
 	$(JAVA) -Djava.awt.headless=true -jar $(TOOLS)/plantuml.jar -tsvg -charset UTF-8 $(LAYOUT) \
 		$(wildcard $(DATA)/D*/*.puml)
 
-test-diagrams:  ## Count the tests and render the test diagrams in docs/T2_Test_architecture/T*/ (T1, T2) to SVG
+test-diagrams:  ## Count the tests and render the test diagrams in docs/architecture/Test_architecture/T*/ (T1, T2) to SVG
 	uv run --no-sync python $(TEST)/render/test-diagrams.py .
 	$(JAVA) -Djava.awt.headless=true -jar $(TOOLS)/plantuml.jar -tsvg -charset UTF-8 $(LAYOUT) \
 		$(TEST)/T1_coverage/*.puml $(TEST)/T2_traceability/*.puml
 
-strategy-diagrams:  ## Draw docs/strategy/{name}/run-timeline.svg for every deployed strategy from AWS (ENV=prod, DAYS=10; needs an AWS login)
-	$(PY) docs/strategy/render/run-timeline.py . --env $(or $(ENV),prod) --days $(or $(DAYS),10)
+strategy-diagrams:  ## Draw docs/architecture/Infra_architecture/Strategy_runtime/{name}/run-timeline.svg for every deployed strategy from AWS (ENV=prod, DAYS=10; needs an AWS login)
+	$(PY) docs/architecture/Infra_architecture/Strategy_runtime/render/run-timeline.py . --env $(or $(ENV),prod) --days $(or $(DAYS),10)
 
 docs-copy:  ## Copy every hand-written file in docs/ (no SVG, script, README or other generated file) flat into docs/copy/ (git-ignored)
 	$(PY) docs/render/copy-sources.py .
@@ -142,7 +142,7 @@ ib-gateway-image:  ## Copy gnzsnz/ib-gateway:$(IB_GATEWAY_VERSION) (linux/amd64)
 alert-preview:  ## Print every alert e-mail with a sample ECS event; EVENT=file.json for a saved one
 	$(PY) infra/alert_messages.py $(EVENT)
 
-infra-diagrams:  ## Render the PlantUML infra diagrams in docs/I_Infra_architecture/ (I1-I6) to SVG
+infra-diagrams:  ## Render the PlantUML infra diagrams in docs/architecture/Infra_architecture/ (I1-I6) to SVG
 	$(PY) $(ARCH)/render/steps.py .
 	$(JAVA) -Djava.awt.headless=true -jar $(TOOLS)/plantuml.jar -tsvg -charset UTF-8 $(LAYOUT) \
 		$(wildcard $(INFRA)/I*.puml)

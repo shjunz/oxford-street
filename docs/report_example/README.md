@@ -1,16 +1,24 @@
 # report_example：报告样例
 
-这里是系统实际写出的三种报告的样例，全部用 [strategy_example](../../strategy/strategy_example/README.md) 生成。上线后，同名文件在 S3 的 `strategy/{name}/records/` 里。
+这里是系统写出的报告和 dashboard 的样例，全部用 [strategy_example](../../strategy/strategy_example/README.md) 的数据生成。样例只放在 git 仓库里，不上传 S3；报告或 dashboard 的格式改了，同一个 PR 里重新生成对应的样例。上线后，任务报告的同名文件在 S3 的 `strategy/{name}/records/` 里。
 
 **数字只用来看格式，不代表真实业绩**：没有连过 IBKR，实盘部分的成交是模拟的，见[怎么生成的](#怎么生成的)。
 
-## 三种报告
+## 样例的分类
+
+| 文件夹 | 内容 |
+| --- | --- |
+| `1_Fund_scorecard/` | 基金 Scorecard 的投资人报告样例（还没有） |
+| [2_cloudwatch_dashboard/](2_cloudwatch_dashboard/) | `OXS-Infra`、`OXS-Strategy` 两个 dashboard 的样例 PDF（还没有） |
+| [3_Task_report/](3_Task_report/) | 回测报告、每日仿真、实盘报告的样例 |
+
+## 三种任务报告
 
 | 文件夹 | 报告 | 什么时候写 | 写它的命令 |
 | --- | --- | --- | --- |
-| [backtest/](backtest/) | 回测报告 PDF | 上线前手动运行 | `python -m oxs.simulation backtest {name}` |
-| [daily_sim/](daily_sim/) | 每日仿真结果 CSV（没有 PDF） | 上线后每个交易日追加一天 | `python -m oxs.simulation daily-sim {name}` |
-| [live/](live/) | 实盘报告 PDF | 上线后每个交易日收盘后 | `python -m oxs.live performance {name}` |
+| [3_Task_report/backtest/](3_Task_report/backtest/) | 回测报告 PDF | 上线前手动运行 | `python -m oxs.simulation backtest {name}` |
+| [3_Task_report/daily_sim/](3_Task_report/daily_sim/) | 每日仿真结果 CSV（没有 PDF） | 上线后每个交易日追加一天 | `python -m oxs.simulation daily-sim {name}` |
+| [3_Task_report/live/](3_Task_report/live/) | 实盘报告 PDF | 上线后每个交易日收盘后 | `python -m oxs.live performance {name}` |
 
 每日仿真本身不出 PDF，它和实盘的对比在实盘报告的第 3 页。
 
@@ -18,15 +26,15 @@
 
 | 文件 | 内容 |
 | --- | --- |
-| `backtest/{最后交易日}-backtest_IS-…_OOS-….pdf` | 回测曲线、回撤，以及 IS / Embargo / OOS 各段指标 |
-| `backtest/backtest-returns.csv` | 每日回测收益和等权基准收益，实盘报告拿它做对比 |
-| `daily_sim/sim-pnl.csv` | 每个交易日一行：仿真盈亏、手续费、滑点、用到的成本假设、代码版本 |
-| `daily_sim/sim-positions.csv` | 每个交易日每个品种一行：收盘时的仿真持仓 |
-| `live/{最后交易日}-live-trading.pdf` | 第 1 页实盘收益和回撤，第 2 页成交和滑点，第 3 页实盘减仿真的归因 |
-| `live/strategy-pnl.csv` | 策略每日盈亏；启用回撤降仓时，`rebalance` 用它算回撤 |
-| `live/performance-attribution.csv` | 每个交易日的实盘收益减仿真收益，以及拆出的各项 |
+| `3_Task_report/backtest/{最后交易日}-backtest_IS-…_OOS-….pdf` | 回测曲线、回撤，以及 IS / Embargo / OOS 各段指标 |
+| `3_Task_report/backtest/backtest-returns.csv` | 每日回测收益和等权基准收益，实盘报告拿它做对比 |
+| `3_Task_report/daily_sim/sim-pnl.csv` | 每个交易日一行：仿真盈亏、手续费、滑点、用到的成本假设、代码版本 |
+| `3_Task_report/daily_sim/sim-positions.csv` | 每个交易日每个品种一行：收盘时的仿真持仓 |
+| `3_Task_report/live/{最后交易日}-live-trading.pdf` | 第 1 页实盘收益和回撤，第 2 页成交和滑点，第 3 页实盘减仿真的归因 |
+| `3_Task_report/live/strategy-pnl.csv` | 策略每日盈亏；启用回撤降仓时，`rebalance` 用它算回撤 |
+| `3_Task_report/live/performance-attribution.csv` | 每个交易日的实盘收益减仿真收益，以及拆出的各项 |
 
-各列的含义见 [数据字典](../D4_Data_architecture/D2_logical/data-dictionary.csv)，归因的算法见 [Post-trade 风控](../../src/oxs/risk/post_trade/README.md)。
+各列的含义见 [数据字典](../architecture/Data_architecture/D2_logical/data-dictionary.csv)，归因的算法见 [Post-trade 风控](../../src/oxs/risk/post_trade/README.md)。
 
 ## 怎么生成的
 

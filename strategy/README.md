@@ -32,7 +32,7 @@ Business Overview 指策略包替谁做什么、在整个系统的哪一步。
 
 Business Workflow 指一个策略从想法到上线经过哪几步，以及策略每次算权重的四步。
 
-![C3 策略包](../docs/C4_System_architecture/strategy/C3-strategy.svg)
+![C3 策略包](../docs/architecture/System_architecture/strategy/C3-strategy.svg)
 
 ### 策略的上线流程
 
@@ -158,7 +158,7 @@ Current Status & Roadmap 指已经有的策略、现在的限制和计划。
 
 ### C4 代码图
 
-![C4 策略包](../docs/C4_System_architecture/strategy/C4-strategy.svg)
+![C4 策略包](../docs/architecture/System_architecture/strategy/C4-strategy.svg)
 
 ### 规则
 

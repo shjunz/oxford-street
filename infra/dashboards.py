@@ -20,7 +20,7 @@ from deploy_config import CLUSTER, DATA_TASK, GATEWAY, LIVE_TASK, log_group
 # %%
 # Constants
 
-# Fargate prices of eu-west-2 in USD per vCPU-hour and GB-hour (docs/I_Infra_architecture/README.md
+# Fargate prices of eu-west-2 in USD per vCPU-hour and GB-hour (docs/architecture/Infra_architecture/README.md
 # section 6), and the public IPv4 address every task has
 ARM_RATES = (0.03725, 0.00409)
 X86_RATES = (0.04656, 0.00511)
