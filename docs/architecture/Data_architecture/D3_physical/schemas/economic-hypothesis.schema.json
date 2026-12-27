@@ -9,7 +9,7 @@
     "run_id": {"type": "string", "description": "这次运行的 ID，和运行审计 research/_meta/audit/{run_id}.json 相同"},
     "trading_day": {"type": "string", "format": "date", "description": "用哪个交易日的新闻提出（芝加哥时间）", "examples": ["2026-12-09"]},
     "created_at": {"type": "string", "format": "date-time", "description": "写出的时刻（UTC）"},
-    "model": {"type": "string", "description": "提出假设用的模型 ID", "examples": ["claude-haiku-5-5"]},
+    "model": {"type": "string", "description": "提出假设用的模型 ID", "examples": ["amazon.nova-micro-v1:0"]},
     "prompt_version": {"type": "string", "description": "提示词的版本，改提示词时加一", "examples": ["v1"]},
     "hypotheses": {
       "type": "array",

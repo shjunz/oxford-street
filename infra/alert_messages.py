@@ -63,12 +63,12 @@ TASKS = {
 ALARM_DESCRIPTIONS = {
     "oxs-data-update-missing": (
         "data_update 24 小时内没有成功日志（周六、周日按 UTC 不算）。"
-        "先看 aws logs tail /ecs/oxs-data-update --since 24h；没有日志说明 task 没启动，查 schedule group oxs。"
+        "先看 aws logs tail /ecs/oxs-data-update --since 24h；没有日志说明 task 没启动，查 schedule group oxs-live-sg。"
         "处理见 docs/architecture/Infra_architecture/README.md 第 4 节「data_update 失败」。"),
     "oxs-rebalance-audit-missing": (
         "工作日 24 小时内没有 oxs-live rebalance 的成功日志（周六、周日按 UTC 不算）；"
         "rebalance 每个工作日都启动，不是调仓日也会成功退出。"
-        "先看 aws logs tail /ecs/oxs-live --since 24h；没有日志说明 schedule 没触发或已停用，查 schedule group oxs。"
+        "先看 aws logs tail /ecs/oxs-live --since 24h；没有日志说明 schedule 没触发或已停用，查 schedule group oxs-live-sg。"
         "处理见 docs/architecture/Infra_architecture/README.md 第 4 节「EventBridge 没有触发」。"),
 }
 

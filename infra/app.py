@@ -5,7 +5,7 @@ app.py - AWS CDK app of Oxford Street. Run through the CDK CLI from infra/ with 
 # Stacks (AD-25, docs/architecture/Infra_architecture/README.md 5.7):
 #     oxs-storage    S3 bucket                                       (already deployed)
 #     oxs-network    VPC, subnets, S3 gateway endpoint, security groups, oxs.local
-#     oxs-identity   roles, the IBKR secret, the SSM connection settings
+#     oxs-identity   roles, the SSM connection settings (the logins are put in by hand)
 #     oxs-compute    ECS cluster, ECR, task definitions, ib-gateway, EventBridge schedules
 #     oxs-ops        alerts, dashboards OXS-Infra and OXS-Strategy, budget, Lambda oxs-cost-stop (depends on no stack;
 #                    reads strategy/deployments.yaml and strategy/*/config.yaml)

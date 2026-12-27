@@ -112,10 +112,10 @@ package "6　新闻和经济假设（不连 IBKR）" as R $C_PIPE {
   rectangle "②.2　记新闻目录（标题、链接、发布时间）\n<b>任务</b>　$job("data_update_fed")" as Rs2 <<step>>
   rectangle "<b>research.news_index</b>\n→ <b>RES-1</b> NewsArticle（目录）" as Ro2 <<res>> <<output>>
   rectangle "<b>RES-1</b>　bronze.fed.news\n<b>RES-1</b>　research.news_index" as Ri3 <<none>> <<input>>
-  rectangle "②.3-②.5　Claude 过滤新闻、写摘要\n<b>任务</b>　$job("research_hypothesis")" as Rs3 <<step>>
+  rectangle "②.3-②.5　LLM 过滤新闻、写摘要\n<b>任务</b>　$job("research_hypothesis")" as Rs3 <<step>>
   rectangle "<b>research.news_summary</b>\n→ <b>RES-2</b> NewsSummary" as Ro3 <<res>> <<output>>
   rectangle "<b>RES-2</b>　当天的摘要\n<b>RES-3</b>　research.hypothesis（以前的）\n<b>RES-4</b>　research.hypothesis_review" as Ri4 <<none>> <<input>>
-  rectangle "②.3-②.5　Claude 提出经济假设\n只追加，不改以前的\n<b>任务</b>　$job("research_hypothesis")" as Rs4 <<step>>
+  rectangle "②.3-②.5　LLM 提出经济假设\n只追加，不改以前的\n<b>任务</b>　$job("research_hypothesis")" as Rs4 <<step>>
   rectangle "<b>research.hypothesis</b>\n→ <b>RES-3</b> EconomicHypothesis" as Ro4 <<res>> <<output>>
   rectangle "<b>RES-3</b>　research.hypothesis\n<b>RES-4</b>　research.hypothesis_review" as Ri5 <<none>> <<input>>
   rectangle "②.6-②.7　Quant Researcher 评审\n采用或否决，否决写原因\n<b>任务</b>　人工（review 命令）" as Rs5 <<step>>

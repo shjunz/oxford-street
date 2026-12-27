@@ -523,8 +523,7 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
 
             deploymentNode "Amazon Web Services" "" "AWS" {
                 ibkrScheduler = infrastructureNode "EventBridge Scheduler" "每个策略的 schedule：\nrebalance 每个调仓时间点一条；\nperformance 一条，每个交易日收盘后\n（回测没有 schedule，在本机手动运行）\n上线、下线步骤见 基础设施 README 5.6" "Amazon EventBridge"
-                ibkrSecrets = infrastructureNode "Secrets Manager" "一个 secret：Gateway 登录的 IBKR 用户名、密码\n（IBKR 没有 API key）" "AWS Secrets Manager"
-                ibkrParams = infrastructureNode "SSM Parameter Store" "standard parameter（免费）：IBKR 账户 ID、\nGateway 地址和端口、client ID\n不是机密，不放 Secrets Manager" "AWS Systems Manager Parameter Store"
+                ibkrParams = infrastructureNode "SSM Parameter Store" "standard parameter（免费）：IBKR 账户 ID、\nGateway 地址和端口、client ID（String）；\nGateway 登录的 IBKR 用户名、密码（SecureString，\nIBKR 没有 API key）" "AWS Systems Manager Parameter Store"
 
                 ibkrLiveTask = deploymentNode "ECS task: oxs-live" "临时任务，EventBridge 的每个请求启动一次，每次独立运行。下面 7 个方框是同一个 Python 进程里的包，不是 7 个 container｜规格、生命周期见 I2" "Fargate ARM64, image: oxs" {
                     instances 1
@@ -602,7 +601,7 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
             ibkrScheduler -> ibkrLive "㉘.1[rebalance] 启动请求 >> EventBridge 按调仓频率定时启动 / ㉘.1[performance] 启动请求 >> EventBridge 每个交易日收盘后启动" "" "Infra"
             ibkrQd -> ibkrBacktestLocal "㉘.1[backtest] 启动请求 >> Quant Developer 在本机手动运行" "" "Infra"
             ibkrParams -> ibkrLive "㉘.2[rebalance,performance] 连接设置（账户 ID、Gateway 地址） >> 作为环境变量 IBKR_*_ACCOUNT_ID / _HOST / _PORT 注入 oxs-live 任务；下单和下载数据共用；变量名见 provider.yaml 的 connection_env；IBKR 没有 API key" "" "Infra"
-            ibkrSecrets -> gateway "㉘.3[rebalance,performance,data_update] IBKR 用户名、密码 >> 注入 ib-gateway；IBC 自动登录" "" "Infra"
+            ibkrParams -> gateway "㉘.3[rebalance,performance,data_update] IBKR 用户名、密码 >> 注入 ib-gateway；IBC 自动登录" "" "Infra"
             # one undirected line: ⑧ / ⑩ / ⑯ / ⑰ / ㉕ flow Gateway -> oxs through brokers/ in the live runner
             ibkrExecution -> gateway "㉓ 整数手订单 >> 提交订单（只在 --submit 时，干跑跳过）；由 order_submit.py 经 brokers/ 发出" "TWS API socket（VPC local，ib_async）" "Step23"
             ibkrLive -> gateway "⑧ GET 时钟和交易日历 >> 判断今天是不是调仓日，不是就结束｜连接后把上一交易日的收盘净值追加写进 IBKR 净值账本 / ⑩ GET 期货合约信息和日线 >> 增量下载缺的原始数据 bronze；通过 ETL 管道生成清洗数据 gold｜经 IB Gateway 获取 / ⑯.1 GET 上一轮本策略订单的最新状态 >> 核对上一轮：哪些已成交、哪些仍未成交 / ⑯.2 撤单请求 >> 撤掉上一轮仍未成交的本策略订单；只撤 client_order_id 前缀是本策略的单，不动人工下的单 / ⑰ GET 账户、持仓、最新价、可借券 >> 取撤单之后的账户快照；交给 Pre-trade 检查账户；交给订单生成算订单｜下单前的持仓和价格追加写进持仓快照 / ㉕.1 GET 上一轮本策略订单的最新状态 >> 核对上一轮：哪些已成交、哪些仍未成交 / ㉕.2 撤单请求 >> 撤掉上一轮仍未成交的本策略订单；只撤 client_order_id 前缀是本策略的单，不动人工下的单 / ㉕.4 GET 账户净值和收盘价 >> 净值追加写进 IBKR 净值账本｜同时 GET 收盘后的持仓，和收盘价一起追加写进持仓快照" "TWS API socket（VPC local，ib_async）" "Step08,Undirected"
@@ -1016,19 +1015,19 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
         # ------------------------------------------------- news and economic hypotheses ②.1-②.7 (added 2026-12-27)
         # Declared last, so every element and arrow above keeps its ID and C1 / C2 keep their layout.
         fed = softwareSystem "Federal Reserve Board" "美联储\n新闻稿、FOMC 声明、讲话的 RSS 和网页\n公有领域，注明来源是 Board" "External"
-        anthropic = softwareSystem "Anthropic API" "Claude Console\nClaude Haiku 5.5\n过滤新闻、写摘要、提出经济假设" "External"
+        bedrock = softwareSystem "Amazon Bedrock" "AWS 托管的 LLM 服务\nAmazon Nova Micro\n过滤新闻、写摘要、提出经济假设" "External"
         !element oxs {
             group "/src/oxs/research/hypothesis" {
                 hypothesis = container "经济假设" "命令行，ECS task oxs-research\n1：读当天新闻，过滤、写摘要\n2：提出经济假设，交给 Quant Researcher\n3：review 记下假设的状态和否决原因\n不写数学公式、不写策略包、不下单" "Python CLI"
             }
         }
         fed -> oxs "②.1 GET 新闻目录和正文 >> 读 RSS 得到新闻目录；下载每篇新闻的网页，取出正文；当天的正文到 1 MB 就停止下载" "HTTPS（RSS、网页）" "Step02"
-        oxs -> anthropic "②.4 过滤、写摘要、提出经济假设的请求 >> 经 Messages API 调用 Claude Haiku 5.5；每次输入不超过 10 万 token；回答按 JSON schema 校验" "HTTPS（Anthropic API）" "Step02"
+        oxs -> bedrock "②.4 过滤、写摘要、提出经济假设的请求 >> 经 Converse API 调用 Amazon Nova Micro；每次输入不超过 10 万 token；回答按 JSON schema 校验" "HTTPS（Bedrock Converse API）" "Step02"
         qr -> oxs "②.7 假设的状态和否决原因 >> review 命令追加写进共享数据，以前的不改" "" "Step02"
         fed -> etl "②.1 GET 新闻目录和正文 >> 读 RSS 得到新闻目录；下载每篇新闻的网页，取出正文；当天的正文到 1 MB 就停止下载｜只在 data_update_fed 里" "HTTPS（RSS、网页）" "Step02"
         etl -> sharedData "②.2 新闻全文（bronze）、新闻目录 >> 全文原样保存，15 天后删掉；标题、链接、发布时间另存成新闻目录，长期保存｜写进 providers/fed/bronze/news/、research/news/" "" "Step02"
         sharedData -> hypothesis "②.3 当天的新闻、以前提出过的假设和状态 >> 作为过滤、写摘要、提出假设的输入；用以前提出过的假设去重" "" "Step02"
-        hypothesis -> anthropic "②.4 过滤、写摘要、提出经济假设的请求 >> 经 Messages API 调用 Claude Haiku 5.5；每次输入不超过 10 万 token；回答按 JSON schema 校验" "HTTPS（Anthropic API）" "Step02"
+        hypothesis -> bedrock "②.4 过滤、写摘要、提出经济假设的请求 >> 经 Converse API 调用 Amazon Nova Micro；每次输入不超过 10 万 token；回答按 JSON schema 校验" "HTTPS（Bedrock Converse API）" "Step02"
         hypothesis -> sharedData "②.5 新闻摘要、经济假设 >> 追加写进共享数据，以前的不改｜写进 research/news/、research/hypothesis/" "" "Step02"
         sharedData -> qr "②.6 待看的经济假设 >> Quant Researcher 用 review 命令查看" "" "Step02"
         qr -> hypothesis "②.7 假设的状态和否决原因 >> review 命令追加写进共享数据，以前的不改" "" "Step02"

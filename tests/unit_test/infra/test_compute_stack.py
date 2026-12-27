@@ -57,7 +57,7 @@ def test_oxs_tasks_get_the_bucket_and_connection_settings(tasks):
 
 def test_gateway_logs_in_and_restarts_after_the_close(tasks):
     """
-    The gateway gets the IBKR login of its trading mode from the secret (AD-56) and restarts at
+    The gateway gets the IBKR login of its trading mode from SSM (AD-56) and restarts at
     16:05 Chicago (AD-45).
     """
 
@@ -67,7 +67,8 @@ def test_gateway_logs_in_and_restarts_after_the_close(tasks):
     assert env["TRADING_MODE"] == "paper" and env["READ_ONLY_API"] == "no"
     secrets = {s["Name"]: json.dumps(s["ValueFrom"]) for s in gateway["Secrets"]}
     assert set(secrets) == {"TWS_USERID", "TWS_PASSWORD"}
-    assert ":paper_username::" in secrets["TWS_USERID"] and ":paper_password::" in secrets["TWS_PASSWORD"]
+    assert "parameter/oxs/ibkr/PAPER_TWS_USERID" in secrets["TWS_USERID"]
+    assert "parameter/oxs/ibkr/PAPER_TWS_PASSWORD" in secrets["TWS_PASSWORD"]
     assert sorted(p["ContainerPort"] for p in gateway["PortMappings"]) == [4003, 4004]
     assert "10.50.1l" in json.dumps(gateway["Image"])
 
@@ -142,6 +143,15 @@ def test_one_schedule_per_time_strategy_and_provider(schedules):
         "oxs-data-update-ibkr": "cron(45 16 ? * MON-FRI *)",
     }
     assert {s["ScheduleExpressionTimezone"] for s in schedules.values()} == {"America/Chicago"}
+
+def test_schedules_are_in_the_live_group(compute, schedules, resources):
+    """
+    One schedule group oxs-live-sg, and every schedule is in it.
+    """
+
+    group, = resources(compute, "AWS::Scheduler::ScheduleGroup").items()
+    assert group[1]["Properties"]["Name"] == "oxs-live-sg"
+    assert {json.dumps(s["GroupName"]) for s in schedules.values()} == {json.dumps({"Ref": group[0]})}
 
 def test_only_enabled_strategies_run(schedules, synth, make_env, resources):
     """
@@ -241,7 +251,7 @@ def test_no_gateway_windows(synth, make_env, strategies, resources, overrides):
 
 def test_live_gateway_reads_the_live_login(synth, make_env, strategies, resources):
     """
-    trading_mode live: the gateway gets live_username and live_password (AD-56).
+    trading_mode live: the gateway gets /oxs/ibkr/LIVE_TWS_USERID and LIVE_TWS_PASSWORD (AD-56).
     """
 
     for s in strategies:
@@ -250,4 +260,4 @@ def test_live_gateway_reads_the_live_login(synth, make_env, strategies, resource
     gateway, = [c for t in resources(compute, "AWS::ECS::TaskDefinition").values()
                 for c in t["Properties"]["ContainerDefinitions"] if c["Name"] == "ib-gateway"]
     text = json.dumps(gateway["Secrets"])
-    assert ":live_username::" in text and ":live_password::" in text and "paper_" not in text
+    assert "LIVE_TWS_USERID" in text and "LIVE_TWS_PASSWORD" in text and "PAPER_" not in text

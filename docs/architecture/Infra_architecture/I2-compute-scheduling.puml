@@ -38,7 +38,7 @@ endlegend
 rectangle "<$EventBridge{scale=0.4,color=#E7157B}>\n$aws("EventBridge Scheduler")（芝加哥时间）\n$awst("schedule group") $res("oxs-research-sg")（还没建）" as EBR <<grp>> {
   rectangle "<b>5：经济假设</b>（AD-63，还没部署）\n$res("oxs-research")\n<b>交易日 17:15</b>\n在 $job("data_update_fed") 之后\n→ $job("research_hypothesis")" as S_RES <<aws>>
 }
-rectangle "<$EventBridge{scale=0.4,color=#E7157B}>\n$aws("EventBridge Scheduler")（芝加哥时间）\n$awst("schedule group") $res("oxs")" as EB <<grp>> {
+rectangle "<$EventBridge{scale=0.4,color=#E7157B}>\n$aws("EventBridge Scheduler")（芝加哥时间）\n$awst("schedule group") $res("oxs-live-sg")" as EB <<grp>> {
   rectangle "<b>4：Gateway 启停</b>（paper 阶段，AD-55）\n$res("oxs-gateway-start-{HHMM}")、$res("oxs-gateway-stop-{HHMM}")\n<b>每个工作日 · 每个时间窗口的开始、结束</b>\n窗口 = 第一次运行前 15 分钟到最后一次运行后 50 分钟\n现在是 08:15–17:35\n→ $job("ib-gateway") 的 $awst("desired count") 改成 1、0" as S_GW <<aws>>
   rectangle "<b>3：$job("data_update")</b>\n$res("oxs-data-update-{provider}")\n<b>交易日 16:45</b>\n每个数据供应商一条，含新闻 fed（AD-62）\n→ $job("data_update_{provider}")" as S_DATA <<aws>>
   rectangle "<b>2：$job("performance")</b>\n$res("oxs-performance-{deployment}")\n<b>交易日 16:15</b>\n每个持有账户的 deployment 一条（AD-59）\n→ $job("performance") {name} --deployment {deployment}" as S_PERF <<aws>>
@@ -53,7 +53,7 @@ rectangle "<$ElasticContainerService{scale=0.4,color=#ED7100}>\n$awst("ECS clust
   rectangle "定时启动的临时 task：每次运行完就停止" as SCHEDULED <<ecs>> {
     rectangle "<$Fargate{scale=0.4,color=#ED7100}>\n<b>$awst("ECS task") $job("oxs-data-update")</b>\n增量更新各数据供应商的数据\n每个交易日休市后一次\n失败整体重跑" as DATA <<app>>
     rectangle "<$Fargate{scale=0.4,color=#ED7100}>\n<b>$awst("ECS task") $job("oxs-live")</b>\n调仓下单、计算绩效\n每个请求启动一次，互不重叠\n50 分钟后自己停止" as LIVE <<app>>
-    rectangle "<$Fargate{scale=0.4,color=#ED7100}>\n<b>$awst("ECS task") $job("oxs-research")</b>\n读新闻、调用 Claude、写经济假设\n每个交易日一次，不连 $job("ib-gateway")\n还没部署（AD-63）" as RES <<app>>
+    rectangle "<$Fargate{scale=0.4,color=#ED7100}>\n<b>$awst("ECS task") $job("oxs-research")</b>\n读新闻、调用 Amazon Nova Micro、写经济假设\n每个交易日一次，不连 $job("ib-gateway")\n还没部署（AD-63）" as RES <<app>>
     rectangle "$awst("ECS task") $job("daily_sim")\n触发方式、$awst("task definition")\n未定义（PD-22）" as SIM <<unknown>>
   }
 }
@@ -85,7 +85,7 @@ caption
   | $awst("ECS service") $job("ib-gateway") | live 全天 $awst("desired count") = 1；paper 阶段 schedule 4 在窗口内改成 1、窗口外 0\n（同一 IBKR 用户名同时只能有一个会话）；\n$awst("service discovery") $res("ib-gateway.oxs.local") | x86_64（IBKR 只有 x64 安装包） | $res("ib-gateway")（linux/amd64）：社区 image\ngnzsnz/ib-gateway（IB Gateway + IBC + Xvfb，AD-44） | image 自带 | IBKR 用户名、密码（见 I3） | 0.5 vCPU / 2 GB（AD-33） | live 一直运行，paper 阶段只在窗口内；每天 16:05（芝加哥时间，CME 每日休市内）\n由 IBC 在 container 里重启，不停 task（AD-45） | $awst("ECS service") 保持\n$awst("desired count") 个在运行 | $res("/ecs/ib-gateway") |
   | $awst("ECS task") $job("oxs-live") | schedule 1、2；每个请求启动一次，\n每次独立运行、互不重叠 | ARM64（$aws("Graviton")） | $res("oxs")（linux/arm64）；\n1 个 container、无 sidecar | $job("rebalance") {name} --submit\n$job("performance") {name} | OXS_S3_BUCKET、IBKR_* | 0.5 vCPU / 2 GB（AD-49） | 50 分钟后自己停止；\ntask lock 60 分钟后过期 | 启动失败由 $aws("EventBridge") 重试，最多 10 分钟（AD-28）；\n$job("rebalance") --submit 只在调仓时间点后\n10 分钟内运行（AD-24） | $res("/ecs/oxs-live") |
   | $awst("ECS task") $job("oxs-data-update") | schedule 3；每个交易日休市后一次 | ARM64（$aws("Graviton")） | $res("oxs")（和 $job("oxs-live") 同一个） | $job("data_update_{provider}") | IBKR_*（见 I3） | 先用 1 vCPU / 4 GB，\n部署后按用量调整 | 没有时间限制；增量更新 | 整体重跑（每一步幂等）；\n启动失败由 $aws("EventBridge") 重试，最多 10 分钟（AD-28） | $res("/ecs/oxs-data-update") |
-  | $awst("ECS task") $job("oxs-research")（还没部署） | schedule 5；每个交易日一次 | ARM64（$aws("Graviton")） | $res("oxs")（和 $job("oxs-live") 同一个） | $job("research_hypothesis") | OXS_S3_BUCKET、ANTHROPIC_API_KEY（见 I3） | 0.5 vCPU / 2 GB（AD-63） | 每次约 5 分钟 | 不重试；到 LLM 的 spend limit 时标出触顶、正常结束（AD-61） | $res("/ecs/oxs-research") |
+  | $awst("ECS task") $job("oxs-research")（还没部署） | schedule 5；每个交易日一次 | ARM64（$aws("Graviton")） | $res("oxs")（和 $job("oxs-live") 同一个） | $job("research_hypothesis") | OXS_S3_BUCKET | 0.5 vCPU / 2 GB（AD-63） | 每次约 5 分钟 | 不重试；当天的 token 到上限时标出触顶、正常结束（AD-61） | $res("/ecs/oxs-research") |
   | $awst("ECS task") $job("daily_sim") | 未定义（PD-22） | 未定义 | 未定义 | 未定义 | 未定义 | 未定义 | 未定义 | 未定义 | 未定义 |
 
   <b>schedule 和运行说明</b>

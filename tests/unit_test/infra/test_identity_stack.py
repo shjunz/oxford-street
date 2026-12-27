@@ -1,5 +1,5 @@
 """
-test_identity_stack.py - Unit tests of infra/identity_stack.py: roles, the IBKR secret and the SSM settings of I3.
+test_identity_stack.py - Unit tests of infra/identity_stack.py: roles and the SSM settings of I3.
 """
 
 # %%
@@ -34,15 +34,14 @@ def test_connection_settings_but_not_the_account_id(identity, resources):
         "/oxs/ibkr/IBKR_OTHER_CLIENT_ID": "20",
     }
 
-def test_secret_is_kept_and_its_value_is_not_in_git(identity, resources):
+def test_logins_are_not_in_the_template(identity, resources):
     """
-    The secret survives the stack and starts from a generated placeholder.
+    The IBKR logins are SecureString parameters put in by hand: no secret, no TWS_* parameter (AD-9).
     """
 
-    secret, = resources(identity, "AWS::SecretsManager::Secret").values()
-    assert secret["DeletionPolicy"] == "Retain"
-    assert secret["Properties"]["Name"] == "oxs/ibkr/credentials"
-    assert "SecretString" not in secret["Properties"]
+    assert resources(identity, "AWS::SecretsManager::Secret") == {}
+    names = [p["Properties"]["Name"] for p in resources(identity, "AWS::SSM::Parameter").values()]
+    assert not [n for n in names if "TWS_" in n]
 
 def test_task_role_reaches_only_the_bucket(identity, resources):
     """
@@ -60,8 +59,8 @@ def test_task_role_reaches_only_the_bucket(identity, resources):
 
 def test_execution_role_reads_the_settings(identity, resources):
     """
-    The execution role reads /oxs/ibkr/* and the secret, to inject them (AD-9).
+    The execution role reads /oxs/ibkr/*, logins included, to inject them (AD-9).
     """
 
     text = json.dumps(list(resources(identity, "AWS::IAM::Policy").values()))
-    assert "ssm:GetParameters" in text and "parameter/oxs/ibkr/*" in text and "secretsmanager:GetSecretValue" in text
+    assert "ssm:GetParameters" in text and "parameter/oxs/ibkr/*" in text and "secretsmanager" not in text

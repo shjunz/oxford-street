@@ -245,7 +245,7 @@ class OpsStack(cdk.Stack):
 
     def _budget(self, cost_stop_topic):
         """
-        Budget oxs-monthly with the three lines of AD-22; Budgets allows one SNS
+        Budget oxs-live-budget with the three lines of AD-22; Budgets allows one SNS
         topic per notification, so the $3 line goes to oxs-cost-stop only and the
         Lambda e-mails oxs-alerts after it stopped everything.
 
@@ -269,7 +269,7 @@ class OpsStack(cdk.Stack):
         budgets.CfnBudget(
             self, "Monthly",
             budget=budgets.CfnBudget.BudgetDataProperty(
-                budget_name="oxs-monthly", budget_type="COST", time_unit="MONTHLY",
+                budget_name="oxs-live-budget", budget_type="COST", time_unit="MONTHLY",
                 budget_limit=budgets.CfnBudget.SpendProperty(amount=STOP_LINE, unit="USD")),
             notifications_with_subscribers=[
                 line("FORECASTED", FORECAST_LINE, self.alerts),

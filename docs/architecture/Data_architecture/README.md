@@ -46,7 +46,7 @@ C4 图（`docs/architecture/System_architecture/`）讲**程序**怎么分；这
 | D3.1 目标存储布局 | [C2-containers](../System_architecture/C2-containers.svg) 的 Store "共享数据"；箭头 ⑪（⑪.1、⑪.2、⑪.4、⑪.5）、㉙（data_update）（写），⑨、⑫.2、⑭、㉚（读） | "共享数据" = D3.1 的 `providers/`、`gold/` 和 `feature/` |
 | D4.1、D4.2 | [C3-etl](../System_architecture/etl/C3-etl.svg) 的四个分组：⑨-⑪.1 原始数据下载、⑪.2-⑪.4 数据清洗、⑪.5 共享特征、文件布局（框里是代码文件）；箭头 ⑨、⑩、⑪.1-⑪.5 | 原始数据下载 = ⑨、⑩、⑪.1；数据清洗 = ⑪.2、⑪.3、⑪.4；共享特征 = ⑪.5；文件布局 = D3.1 的路径规则 |
 | D4.2 | [C3-strategy](../System_architecture/strategy/C3-strategy.svg) 的 `config.yaml` → `data.py`；箭头 ⑫.1 | ⑫.1 由策略包的数据获取在 rebalance 里执行 |
-| D4.1、D4.3 | [C2-deployment-ibkr](../System_architecture/C2-deployment-ibkr.svg) 的 EventBridge、ECS Fargate（oxs-live、oxs-data-update）、S3、Secrets Manager、SSM Parameter Store、IB Gateway；步骤 ⑦-㉙ | 部署不另画；D4.1 的 data_update = ECS task oxs-data-update；D4.3 的每一步编号和 C2-deployment-ibkr 相同 |
+| D4.1、D4.3 | [C2-deployment-ibkr](../System_architecture/C2-deployment-ibkr.svg) 的 EventBridge、ECS Fargate（oxs-live、oxs-data-update）、S3、SSM Parameter Store、IB Gateway；步骤 ⑦-㉙ | 部署不另画；D4.1 的 data_update = ECS task oxs-data-update；D4.3 的每一步编号和 C2-deployment-ibkr 相同 |
 | 全部 | C4 的 ①-㉚ 编号 | 同一个编号在 C4 和数据图里是同一步、同一个含义；每一步的 C4 文字、出现在哪张 C4 图见 registry.md R4 |
 
 ## 4. 读图约定
@@ -177,7 +177,7 @@ C4 图（`docs/architecture/System_architecture/`）讲**程序**怎么分；这
 | 字段和代码表 CAT-3 ProviderField / ProviderCode | `src/oxs/etl/provider/{provider}/metadata/fields.csv`、`codes.csv` | `providers/{provider}/metadata/fields.csv`、`codes.csv` | 是 |
 | 字段映射 CAT-4 FieldMap | `src/oxs/etl/provider/{provider}/metadata/field_map.csv` | `providers/{provider}/metadata/field_map.csv` | 是 |
 | 供应商信息 CAT-1 Provider（只有连接设置的变量名） | `src/oxs/etl/provider/{provider}/metadata/provider.yaml` | `providers/{provider}/metadata/provider.yaml` | 是 |
-| 连接设置的值（IBKR：账户 ID、Gateway 地址；别的供应商可能是 API key） | 本地 `.env`；生产 SSM Parameter Store（API key 这类机密放 AWS Secrets Manager） | 不上 S3 | 否 |
+| 连接设置的值（IBKR：账户 ID、Gateway 地址；别的供应商可能是 API key） | 本地 `.env`；生产 SSM Parameter Store（API key 这类机密用 SecureString，I 文档 AD-9） | 不上 S3 | 否 |
 | 原始下载（bronze） | `src/oxs/etl/provider/{provider}/Raw_Data_Sample/{dataset}/`（小样本，测试用） | `providers/{provider}/bronze/{dataset}/`（完整，只增不改） | 否 |
 | 下载代码 | `src/oxs/etl/provider/{provider}/extract.py` | — | 是 |
 
@@ -189,7 +189,7 @@ C4 图（`docs/architecture/System_architecture/`）讲**程序**怎么分；这
 2. 写 `metadata/datasets.csv`、`fields.csv`、`codes.csv`，对应 ProviderDataset、ProviderField、ProviderCode。供应商有可下载的数据字典就从它整理，没有就人工维护（例如 IBKR）。
 3. 写 `metadata/field_map.csv`，把字段映射到标准字段（D2.1 事实的列）。
 4. 写 `metadata/provider.yaml`：provider、vendor、api、**connection_env（只写环境变量的名字或前缀，不写值；IBKR 是 `IBKR_{ACCOUNT}_`）**、extractor。
-5. 放连接设置的值，不进 git（IBKR 没有 API key，只有账户 ID、Gateway 地址和端口、client ID，用户名和密码只给 IB Gateway；别的供应商有 API key 时也放在这里）：本地在仓库根目录 `.env` 里按 `connection_env` 的名字加；生产在 SSM Parameter Store 建同名的 standard parameter（免费），API key 这类机密在 AWS Secrets Manager 建 secret，都加到 ECS task definition的 `secrets` 里，作为同名环境变量注入。
+5. 放连接设置的值，不进 git（IBKR 没有 API key，只有账户 ID、Gateway 地址和端口、client ID，用户名和密码只给 IB Gateway；别的供应商有 API key 时也放在这里）：本地在仓库根目录 `.env` 里按 `connection_env` 的名字加；生产在 SSM Parameter Store 建同名的 standard parameter（免费；API key 这类机密用 SecureString，I 文档 AD-9），都加到 ECS task definition的 `secrets` 里，作为同名环境变量注入。
 
 gold 的格式和引擎都不用改。新供应商能给哪些数据，照 [IBKR 期货数据能力目录](provider/IBKR/futures-data-catalog.md) 的四级写一份同样的目录。
 

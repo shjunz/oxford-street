@@ -39,7 +39,7 @@ endlegend
 
 rectangle "AWS（一个 prod 账号）" as AWS <<aws>> {
   rectangle "AWS 账单\n所有资源的花费\n一天更新几次，有几个小时的延迟" as BILL <<aws>>
-  rectangle "<$Budgets{scale=0.3,color=#7AA116}> <b>$aws("AWS Budgets") $awst("budget") $res("oxs-monthly")</b>\n每月 1 号重新算，每条线每月只通知一次" as BUD <<grp>> {
+  rectangle "<$Budgets{scale=0.3,color=#7AA116}> <b>$aws("AWS Budgets") $awst("budget") $res("oxs-live-budget")</b>\n每月 1 号重新算，每条线每月只通知一次" as BUD <<grp>> {
     rectangle "<b>预测</b>当月超过 <b>$1</b>\n通知" as T1 <<aws>>
     rectangle "<b>实际</b>当月超过 <b>$2</b>\n通知" as T2 <<aws>>
     rectangle "<b>实际</b>当月到 <b>$3</b>\n通知 + 自动停用" as T3 <<aws>>
@@ -65,7 +65,7 @@ rectangle "AWS（一个 prod 账号）" as AWS <<aws>> {
 
 
 
-  rectangle "<$Lambda{scale=0.4,color=#ED7100}>\n<b>$aws("Lambda") $res("oxs-cost-stop")</b>\n停用 $awst("schedule group") $res("oxs") 里的所有 schedule\n把 $job("ib-gateway") 的 $awst("desired count") 改成 0\n不删任何资源和数据" as LAMBDA <<app>>
+  rectangle "<$Lambda{scale=0.4,color=#ED7100}>\n<b>$aws("Lambda") $res("oxs-cost-stop")</b>\n停用 $awst("schedule group") $res("oxs-live-sg") 里的所有 schedule\n把 $job("ib-gateway") 的 $awst("desired count") 改成 0\n不删任何资源和数据" as LAMBDA <<app>>
 
   rectangle "自动停用后" as STOPPED <<grp>> {
     rectangle "<$EventBridge{scale=0.4,color=#E7157B}>\n$aws("EventBridge Scheduler")\n所有 schedule：DISABLED\n不再启动新的 task" as EB <<aws>>
@@ -74,12 +74,9 @@ rectangle "AWS（一个 prod 账号）" as AWS <<aws>> {
       rectangle "<$SimpleStorageService{scale=0.4,color=#7AA116}>\n$aws("S3")\n存储" as L1 <<aws>><<left>>
       rectangle "<$ElasticContainerRegistry{scale=0.4,color=#ED7100}>\n$aws("ECR")\nimage 存储" as L2 <<aws>><<left>>
       rectangle "<$CloudWatchLogs{scale=0.4,color=#E7157B}>\n$aws("CloudWatch Logs")\n日志存储" as L3 <<aws>><<left>>
-      rectangle "<$SecretsManager{scale=0.4,color=#DD344C}>\n$aws("Secrets Manager")\n1 个 secret" as L4 <<aws>><<left>>
     }
   }
 }
-
-rectangle "<b>Claude Console</b>（不在 AWS，NFR-21、AD-61）\nworkspace $res("oxs-research") 的 spend limit：每月 <b>$2</b>\n到线后 Anthropic API 拒绝请求\n$job("oxs-research") 在运行审计里标出触顶，返回 0\n不进 $aws("AWS Budgets")，不停用任何 schedule\n还没部署" as LLMCAP <<net>>
 
 rectangle "Quant Developer 的邮箱\n邮件 App 推送到手机（AD-21、AD-37）" as MAIL <<net>>
 
@@ -104,7 +101,6 @@ LAMBDA --> GW : Ⓞ
 LAMBDA --> EB : Ⓞ
 ' 只管排版：「还在收费」和被停用的两项放在同一列，排在它们下面；四个图标排成一列
 LAMBDA -[hidden]-> LEFT
-MAIL -[hidden]-> LLMCAP
 L1 -[hidden]left- L2
 L2 -[hidden]left- L3
 L3 -[hidden]left- L4

@@ -35,7 +35,7 @@ Business Workflow 指 AWS 上每个工作日的时间表，以及出问题时系
 
 ```mermaid
 flowchart LR
-    SCH[EventBridge Scheduler<br>schedule group oxs] -->|按时间点| LIVE[oxs-live task]
+    SCH[EventBridge Scheduler<br>schedule group oxs-live-sg] -->|按时间点| LIVE[oxs-live task]
     SCH --> DATA[oxs-data-update task]
     LIVE --> GW[ib-gateway<br>ib-gateway.oxs.local]
     DATA --> GW
@@ -70,7 +70,7 @@ Available Resources 指你能看的 dashboard、邮件和费用。
 | dashboard `OXS-Strategy` | 11 个 section：每个 deployment 的收益、风控、执行和对账，默认最近 90 天 | AWS console → CloudWatch → Dashboards |
 | 告警邮件 | task 失败、Gateway 掉线、没有成功运行、回撤、费用；邮件里写了先查什么 | SNS topic `oxs-alerts` 订阅的邮箱 |
 | 任务日志 | `/ecs/oxs-live`、`/ecs/oxs-data-update`、`/ecs/ib-gateway`、`/aws/events/oxs-task-stopped`，保留 30 天 | CloudWatch Logs |
-| 费用 | paper 阶段每月约 $10.1，最大的一项是 ib-gateway（约 $7.9）；明细见 [I 文档第 6 节](../docs/architecture/Infra_architecture/README.md#6-费用) | budget `oxs-monthly` |
+| 费用 | paper 阶段每月约 $9.7，最大的一项是 ib-gateway（约 $7.9）；明细见 [I 文档第 6 节](../docs/architecture/Infra_architecture/README.md#6-费用) | budget `oxs-live-budget` |
 
 ## 04. Daily Operations
 
@@ -83,7 +83,7 @@ Daily Operations 指 Operations 平时要做的事。完整步骤见 [I 文档�
 
 **每周：** 真钱账户大约每周在 IBKR Mobile 批准一次登录（2FA）；paper 账户一般不需要。
 
-**每月：** 测试阶段的停用线是 $3，paper 阶段每月约 $10.1，所以每月 9–10 号前后会被自动停用；停用后查出花钱的 service，处理后手动恢复 schedule 和 Gateway。
+**每月：** 测试阶段的停用线是 $3，paper 阶段每月约 $9.7，所以每月 9–10 号前后会被自动停用；停用后查出花钱的 service，处理后手动恢复 schedule 和 Gateway。
 
 **策略上线、下线、切换：** 由 Quant Developer 按 [deployment：策略在哪个账户上运行](../src/oxs/live/README.md#deployment策略在哪个账户上运行) 改 `strategy/deployments.yaml`，再 deploy `oxs-compute` 和 `oxs-ops`（见技术索引）。
 
@@ -115,7 +115,7 @@ Current Status & Roadmap 指已经部署的资源、现在的限制和计划。
 | `oxs-network`：VPC、subnet、security group、`oxs.local` | [network_stack.py](network_stack.py) | I1 |
 | `oxs-identity`：IAM role、secret、SSM 参数 | [identity_stack.py](identity_stack.py) | I3 |
 | `oxs-compute`：ECS cluster、task definition、ib-gateway service、ECR、schedule | [compute_stack.py](compute_stack.py) | I2 |
-| `oxs-ops`：告警、task 停止事件的 log group、dashboard `OXS-Infra`、`OXS-Strategy` 和每个上线 deployment 的回撤 alarm、budget `oxs-monthly`、$3 自动停用 | [ops_stack.py](ops_stack.py) | I5 |
+| `oxs-ops`：告警、task 停止事件的 log group、dashboard `OXS-Infra`、`OXS-Strategy` 和每个上线 deployment 的回撤 alarm、budget `oxs-live-budget`、$3 自动停用 | [ops_stack.py](ops_stack.py) | I5 |
 | 两个 dashboard 的 section 和 widget、估算成本的单价 | [dashboards.py](dashboards.py) | I5 |
 | Lambda `oxs-cost-stop` 的代码 | [cost_stop.py](cost_stop.py) | I5 |
 | 所有告警邮件的文字（AD-48） | [alert_messages.py](alert_messages.py) | I5 |

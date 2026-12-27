@@ -19,7 +19,7 @@
 | 采集原则 | 策略不需要的数据不提取；IBKR 能给的数据都写进期货数据能力目录，并写明用途，供 Quant Researcher 研究时参考 |
 | Schema 的范围 | registry、D2、数据字典、schema 只加批准采集的实体和字段；其余写进期货数据能力目录，按"Schema 支持 / IBKR 可提供 / 实际采集 / 生产启用"四级标出 |
 | 采集范围 | 采集：ContractDetails 补充字段（只有时区 `time_zone`、最后交易时刻 `last_trade_time`，2026-12-27 定）、交易日历、换月日历、账户保证金和流动性字段、IBKR realizedPNL、订单状态变化事件；先在 paper 上验证再决定：持仓量、结算价；不采集，只写进目录：Bid/Ask K 线、Tick、Market Depth |
-| Flex 对账 | 要做：IBKR Flex Web Service 的结单和本系统的账本对账；Flex token 放 Secrets Manager（每月约 $0.40），同步 I3 和费用一节 |
+| Flex 对账 | 要做：IBKR Flex Web Service 的结单和本系统的账本对账；Flex token 放 SSM SecureString `/oxs/ibkr/FLEX_TOKEN`（免费，AD-9），同步 I3 |
 | 新订单类型 | 先扩展订单 schema、券商接口和测试，不改现有策略的行为；保留"撤掉上一轮未成交订单"（⑯.2、㉕.2）和"旧合约平仓、新合约开仓"的换月规则；跨轮保护性订单管理和 Combo 换月作为可配置的新能力，先交设计草案，确认后再决定是否启用 |
 | C3 图的状态标记 | 底色表示代码状态：已实现 = 现有蓝色，部分实现 = 黄色，计划 = 灰色虚线框（`Planned`），待确认 = 橙色点线框；框内角标表示部署状态：`[prod·paper]`、`[未部署]`、`[只在本机]` |
 | 文档评审 | 按 PR 评审，不再一节一节确认；改 README 时原有的技术内容移到文末的技术索引，不删 |

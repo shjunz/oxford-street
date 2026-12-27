@@ -58,7 +58,7 @@ def aws(monkeypatch):
 
     fake = FakeAws()
     monkeypatch.setattr(cost_stop.boto3, "client", fake.client)
-    for key, value in {"SCHEDULE_GROUP": "oxs", "CLUSTER": "oxs", "SERVICE": "ib-gateway",
+    for key, value in {"SCHEDULE_GROUP": "oxs-live-sg", "CLUSTER": "oxs", "SERVICE": "ib-gateway",
                        "ALERT_TOPIC_ARN": "arn:topic", "MESSAGE": "stopped: {schedules}"}.items():
         monkeypatch.setenv(key, value)
 

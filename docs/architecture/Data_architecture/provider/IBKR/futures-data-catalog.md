@@ -111,4 +111,4 @@
 | --- | --- | --- | --- | --- | --- | --- |
 | Flex 结单：交易、持仓、现金、手续费 | 核对订单、成交、净值账本 | — | 否 | 是 | 计划（PR 6） | 否 |
 
-- **Flex token**：下载结单要一个 Flex token，放在 AWS Secrets Manager，每月约 USD 0.40。结单的实体在 PR 6 设计时再加进数据模型。
+- **Flex token**：下载结单要一个 Flex token，放在 SSM Parameter Store 的 SecureString（免费，I 文档 AD-9）。结单的实体在 PR 6 设计时再加进数据模型。

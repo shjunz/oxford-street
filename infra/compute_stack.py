@@ -30,8 +30,8 @@ from aws_cdk import aws_servicediscovery as sd
 from aws_cdk import aws_ssm as ssm
 
 from deploy_config import (CLUSTER, CONNECTION_KEYS, DATA_TASK, GATEWAY, GATEWAY_PORTS, GATEWAY_REPOSITORY,
-                           LIVE_TASK, OXS_REPOSITORY, SCHEDULE_GROUP, env_name, gateway_windows, log_group,
-                           rebalance_schedules, ssm_name, trades)
+                           LIVE_TASK, LOGIN_KEYS, OXS_REPOSITORY, SCHEDULE_GROUP, env_name, gateway_windows,
+                           log_group, login_name, rebalance_schedules, ssm_name, trades)
 from oxs.execution.rebalance_schedule import execution_rebalance_times
 
 # %%
@@ -91,7 +91,7 @@ class ComputeStack(cdk.Stack):
     network : NetworkStack
         VPC, security groups and namespace.
     identity : IdentityStack
-        Roles and the IBKR secret.
+        Roles of oxs-identity.
     strategies : list of Strategy
         Strategy deployments to schedule (deploy_config.deployed_strategies).
     image_tag : str
@@ -133,7 +133,7 @@ class ComputeStack(cdk.Stack):
         self.cluster = ecs.Cluster(self, "Cluster", cluster_name=CLUSTER, vpc=network.vpc)
 
         # Roles of oxs-identity, imported read-only: their permissions are complete there (pull,
-        # logs, /oxs/ibkr/*, the secret), and grants from here would make the stacks depend on each other
+        # logs, /oxs/ibkr/*), and grants from here would make the stacks depend on each other
         def role(name, r):
             return iam.Role.from_role_arn(self, name, r.role_arn, mutable=False)
         execution_role = role("ExecutionRole", identity.execution_role)
@@ -206,11 +206,11 @@ class ComputeStack(cdk.Stack):
                 "TZ": GATEWAY_TIME_ZONE,
                 "JAVA_HEAP_SIZE": GATEWAY_HEAP_MB,
             },
-            # The login of the trading mode: paper_username / live_username ... (AD-56)
-            secrets={"TWS_USERID": ecs.Secret.from_secrets_manager(identity.secret,
-                                                                   f"{env_config.trading_mode}_username"),
-                     "TWS_PASSWORD": ecs.Secret.from_secrets_manager(identity.secret,
-                                                                     f"{env_config.trading_mode}_password")},
+            # The login of the trading mode, SecureString parameters put in by hand (AD-9, AD-56)
+            secrets={key: ecs.Secret.from_ssm_parameter(
+                         ssm.StringParameter.from_secure_string_parameter_attributes(
+                             self, f"Login{key}", parameter_name=login_name(env_config.trading_mode, key)))
+                     for key in LOGIN_KEYS},
             port_mappings=[ecs.PortMapping(container_port=p, protocol=ecs.Protocol.TCP)
                            for p in GATEWAY_PORTS.values()],
             logging=ecs.LogDriver.aws_logs(stream_prefix=GATEWAY, log_group=logs.LogGroup(

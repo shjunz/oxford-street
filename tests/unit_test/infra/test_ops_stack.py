@@ -98,11 +98,12 @@ def test_no_alarm_while_nothing_is_scheduled(synth, make_env, resources):
 
 def test_budget_lines(ops, resources):
     """
-    $1 forecast and $2 actual to oxs-alerts, $3 actual to oxs-cost-stop (AD-22, AD-47).
+    Budget oxs-live-budget: $1 forecast and $2 actual to oxs-alerts, $3 actual to oxs-cost-stop (AD-22, AD-47).
     """
 
     topics = {t["Properties"]["TopicName"]: k for k, t in resources(ops, "AWS::SNS::Topic").items()}
     budget, = resources(ops, "AWS::Budgets::Budget").values()
+    assert budget["Properties"]["Budget"]["BudgetName"] == "oxs-live-budget"
     lines = {(n["Notification"]["NotificationType"], n["Notification"]["Threshold"]): n["Subscribers"][0]["Address"]
              for n in budget["Properties"]["NotificationsWithSubscribers"]}
     assert lines == {("FORECASTED", 1): {"Ref": topics["oxs-alerts"]}, ("ACTUAL", 2): {"Ref": topics["oxs-alerts"]},
@@ -119,6 +120,7 @@ def test_cost_stop_lambda(ops, resources):
     assert "{schedules}" in p["Environment"]["Variables"]["MESSAGE"]
     policy = json.dumps(list(resources(ops, "AWS::IAM::Policy").values()))
     assert "scheduler:UpdateSchedule" in policy and "ecs:UpdateService" in policy and "service/oxs/ib-gateway" in policy
+    assert p["Environment"]["Variables"]["SCHEDULE_GROUP"] == "oxs-live-sg" and "schedule/oxs-live-sg/*" in policy
 
 def test_email_subscription_only_when_given(synth, make_env, resources):
     """

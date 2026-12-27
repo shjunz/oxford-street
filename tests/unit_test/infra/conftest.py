@@ -23,7 +23,7 @@ def make_env():
 
     def make(**overrides):
         values = dict(name="prod", account="123456789012", region="eu-west-2", bucket_name="oxs-test-bucket",
-                      stack_prefix="oxs", secret_name="oxs/ibkr/credentials", schedules_enabled=True,
+                      stack_prefix="oxs", schedules_enabled=True,
                       trading_mode="paper", client_id_base={"DEMO": 10, "OTHER": 20}, data_update={"ibkr": "DEMO"},
                       ib_gateway_version="10.50.1l", ib_gateway_digest="", ib_gateway_count=0,
                       alert_email="ops@example.com")

@@ -67,16 +67,16 @@
 | agent 的职责 | 每天读新闻，写新闻摘要，提出经济假设，交给 Quant Researcher；不写数学公式、不写因子定义、不做统计检验；不写策略包、不进 rebalance、不下单 |
 | Quant Researcher 的职责 | 挑选经济假设，写成数学公式和因子，用 `research/eval` 检验；检验通过的再进入 ⑤ |
 | 经济假设的内容 | 经济逻辑、传导机制、涉及品种、预期方向、预期时间范围、引用的新闻 ID |
-| 调用 LLM 的方式 | 直接经 Anthropic API（Claude Console）调用 Claude，不用 Amazon Bedrock（2026-12-27 定）：这个 AWS 账户的国家是 CN，Bedrock 不让它调用 Claude，调用其他供应商的模型也要先通过 AWS 的企业客户审核；费用由 Anthropic 单独收，不进 AWS 账单；API key 放 Secrets Manager |
-| 用的模型 | 一律用 Claude Console 上最便宜的 Claude 模型，现在是 Claude Haiku 5.5（`claude-haiku-5-5`，每百万 token 输入 $0.10、输出 $0.50）；模型 ID 写在配置里，换模型不改代码 |
-| Claude Console 的调用方式 | Python 用 `anthropic` SDK 的 `anthropic.Anthropic()`，模型 ID `claude-haiku-5-5`；在 Console 里单独建一个 workspace `oxs-research`，API key 只属于这个 workspace；API key 存在 Secrets Manager 的 `oxs/anthropic-api-key`，由 ECS task definition 的 `secrets` 注入成环境变量 `ANTHROPIC_API_KEY`，不进 git、不进 image；每个月轮换一次 |
-| 单次调用的 token 上限 | 每次调用的输入不超过 10 万 token：Haiku 5.5 超过 10 万 token 的提示词按每百万输入 $0.50、输出 $2.50 计价，是 10 万以内的 5 倍；过滤每天约 25 万 token 的正文要分批调用 |
+| 调用 LLM 的方式 | 经 Amazon Bedrock 调用，不用 Claude Console（2026-12-27 改回）：AWS 账户的地区改了以后，Bedrock 可以调用 Amazon Nova Micro（2026-12-27 在 eu-west-2 调用成功）；Claude Haiku 5.5 在 Bedrock 上仍然对这个账户拒绝；费用进 AWS 账单，由 AWS Budgets 管；不需要 API key，`oxs-research` 的 task role 有 `bedrock:InvokeModel` 权限就能调用 |
+| 用的模型 | Amazon Nova Micro（`amazon.nova-micro-v1:0`，eu-west-2 直接调用，不经 cross-region inference profile；每百万 token 输入 $0.049、输出 $0.196，按 AWS Pricing API）；上下文 128K token；模型 ID 写在配置里，换模型不改代码 |
+| Bedrock 的调用方式 | Python 用 `boto3` 的 `bedrock-runtime` client 的 Converse API（`converse`），Region eu-west-2；凭证来自 ECS task role，本机来自 `aws login`；不存 API key，不用 Anthropic SDK |
+| 单次调用的 token 上限 | 每次调用的输入不超过 10 万 token（Nova Micro 的上下文是 128K，留出输出和系统提示的余量）；过滤每天约 25 万 token 的正文要分批调用 |
 | 代码文件夹和任务名 | 代码放 `src/oxs/research/hypothesis/`，ECS task 叫 `oxs-research`；`oxs` image 不装 research extra（scipy、statsmodels、numba），`hypothesis` 不能 import 用到这些包的模块 |
-| LLM 的月预算 | $2；workflow 和 agent 阶段只要是用 LLM 写摘要、提出假设，都算在这 $2 里；由 Console workspace `oxs-research` 的月度 spend limit 管 |
-| LLM 和交易分开停用 | workspace `oxs-research` 的 spend limit 设 $2，到线后 Anthropic 拒绝请求，`oxs-research` 在运行审计里标出触顶、正常结束（返回 0），推一个 CloudWatch metric；不停 rebalance、performance，也不停 `oxs-research` 的 schedule |
+| LLM 的月预算 | $2；workflow 和 agent 阶段只要是用 LLM 写摘要、提出假设，都算在这 $2 里；由 AWS Budgets 的 `oxs-research-budget` 管；代码里另有每天的 token 上限（按 $2 ÷ 22 个交易日倒推），因为 Budgets 一天只更新几次，有几个小时的延迟 |
+| LLM 和交易分开停用 | 新增 budget `oxs-research-budget`，只算 Amazon Bedrock 的费用：实际超过 $2 时由 Lambda `oxs-research-stop` 停用 `oxs-research-sg` 的 schedule，不停 rebalance、performance 和 ib-gateway；当天的 token 到上限时 `oxs-research` 在运行审计里标出触顶、正常结束（返回 0），推一个 CloudWatch metric |
 | schedule group | 现在的 `oxs` 改名成 `oxs-live-sg`，放 `oxs-rebalance-{deployment}-{HHMM}`、`oxs-performance-{deployment}`、`oxs-data-update-{provider}`（含新闻）、`oxs-gateway-start-{HHMM}`、`oxs-gateway-stop-{HHMM}`；新增 `oxs-research-sg`，放 `oxs-research`，每天在新闻下载之后运行一次 |
-| budget | 现在的 `oxs-monthly` 改名成 `oxs-live-budget`，算整个 AWS 账户的费用，包括存 API key 的 Secrets Manager（每月约 $0.40）：预测超过 $1、实际超过 $2 发邮件，到 $3 由 `oxs-cost-stop` 停用 `oxs-live-sg` 和 `oxs-research-sg`，ib-gateway 改成 0；Claude Console 的费用不进 AWS 账单，不设 AWS 上的 budget，由 Console 的 spend limit 管 |
-| NFR-14 的费用线 | AWS 账户的费用保持测试阶段的 $1 / $2 / $3；LLM 另有 $2，在 Anthropic 的账单里；两个加起来每月最多约 $5 |
+| budget | 现在的 `oxs-monthly` 改名成 `oxs-live-budget`（PR 5），PR 6 起不算 Amazon Bedrock 的费用（Budgets 的 FilterExpression 用 Not）：预测超过 $1、实际超过 $2 发邮件，到 $3 由 `oxs-cost-stop` 停用 `oxs-live-sg` 和 `oxs-research-sg`，ib-gateway 改成 0；新增 `oxs-research-budget` 只算 Amazon Bedrock，实际超过 $1 发邮件，到 $2 停用 `oxs-research-sg`；两个 budget 都在 Budgets 的免费额度内（前 2 个免费） |
+| NFR-14 的费用线 | 交易部分（AWS 账户里除 Bedrock 以外的费用）保持测试阶段的 $1 / $2 / $3；LLM（Bedrock）另有 $2；两个加起来每月最多约 $5，都在 AWS 账单里 |
 | 新闻下载限额 | 每天最多下载 1 MB，超出就停止当天的下载 |
 | Fed 的 RSS 地址 | `https://www.federalreserve.gov/feeds/press_all.xml`（全部新闻稿，含 FOMC 声明）和 `speeches.xml`（讲话）；RSS 只有标题、链接、分类、发布时间，正文从 link 指向的 HTML 页面的 `id="article"` 一块取；不用登录、不用 API key；Fed 网站声明内容是公有领域，要注明来源是 Board |
 | 新闻供应商 | 不用 IBKR 的 API 新闻（第三方新闻商的条款不允许建成数据库）；用免费、可以长期存全文的美国政府机构公开发布，第一个 provider 是 Fed 的 RSS（新闻稿、FOMC 声明、讲话），EIA、BLS、BEA、CFTC 以后逐个加；美国联邦政府的作品是公有领域；架构上每个供应商一个 provider，以后加新的供应商不用改 workflow |
@@ -89,7 +89,7 @@
 | agent 阶段的工具 | 全部只读：查新闻、查以前提出过的假设、读公有 gold 日线看行情背景；没有写策略包、下单的工具 |
 | agent 阶段的上限 | 每天有轮数和 token 上限，到了就停；上限按 $2 的月预算倒推，和 workflow 共用这 $2 |
 | OpenTelemetry | 不接；按一次运行的 run_id 在 Logs Insights 里查时间线 |
-| agent 的监控 | workflow 和 agent 的每次 LLM 调用、每一轮、每次工具调用全程记录，可以事后按一次运行查到全过程：`oxs-research` 自己把每次调用的输入、输出、token 数、费用写进 S3 的运行审计，再写一行 JSON 日志（AD-60 的 `oxs_step`、`oxs_run`、`oxs_event`）；Console 的 Usage 页用来按月核对费用 |
+| agent 的监控 | workflow 和 agent 的每次 LLM 调用、每一轮、每次工具调用全程记录，可以事后按一次运行查到全过程：`oxs-research` 自己把每次调用的输入、输出、token 数、费用写进 S3 的运行审计，再写一行 JSON 日志（AD-60 的 `oxs_step`、`oxs_run`、`oxs_event`）；不开 Bedrock 的 model invocation logging；用 Cost Explorer 按 Amazon Bedrock 这个 service 按月核对费用 |
 | Quant Researcher 的反馈 | 经济假设的状态（待看、采纳、否决）和否决原因由 Quant Researcher 用一个命令（例如 `python -m oxs.research.hypothesis review ID --status rejected --reason …`）追加写进 S3，以前的记录不改；不放进 git，因为仓库是公开的，假设本身就是研究思路 |
 | 基金 Scorecard | 新增一个实体，记录 Oxford Street 整个基金的表现，以后用来向投资人展示、融资 |
 
@@ -140,22 +140,21 @@ risk_free:                       # 算 Sharpe、Sortino 和超额收益
 
 ## 2. 成本估算
 
-成本估算指新增的东西每月要多花多少钱，按一个月 22 个交易日估算，LLM 一项在 Anthropic 的账单上，其余在 AWS 账单上。LLM 的价格按 Claude Haiku 5.5 的价格（每百万 token 输入 $0.10、输出 $0.50，单次提示词 10 万 token 以内）估算。
+成本估算指新增的东西每月要多花多少钱，按一个月 22 个交易日估算，都在 AWS 账单上。LLM 的价格按 Amazon Nova Micro 在 eu-west-2 的价格（每百万 token 输入 $0.049、输出 $0.196）估算。
 
 | 项目 | 估算依据 | 每月 |
 | --- | --- | --- |
 | 新闻存储 S3 | 每天最多 1 MB 全文，最多存 15 天；长期只存标题、链接、发布时间和摘要 | < $0.01 |
 | 新闻下载、`oxs-research` 的 Fargate task | 0.5 vCPU / 2 GB ARM64（同 AD-49），每天两个 task 各约 5 分钟 | 约 $0.1 |
-| workflow 阶段（Claude） | 1 MB 正文约 25 万 token；过滤每天约 25 万输入、1 万输出，摘要和假设约 2 万输入、1 万输出 | 约 $0.8 |
-| agent 阶段（Claude） | 每天最多约 10 轮，合计约 30 万输入、3 万输出；按每天 token 上限封顶 | 约 $1 |
-| Secrets Manager | 存 Claude Console 的 API key，一个 secret | 约 $0.40 |
+| workflow 阶段（Bedrock，Nova Micro） | 1 MB 正文约 25 万 token；过滤每天约 25 万输入、1 万输出，摘要和假设约 2 万输入、1 万输出；每月约 594 万输入、44 万输出；5.94 × $0.049 + 0.44 × $0.196 | 约 $0.38 |
+| agent 阶段（Bedrock，Nova Micro） | 每天最多约 10 轮，合计约 30 万输入、3 万输出；每月约 660 万输入、66 万输出；6.60 × $0.049 + 0.66 × $0.196；按每天 token 上限封顶 | 约 $0.45 |
 | CloudWatch | 新增约 3 个 custom metric（新闻字节数、是否触顶、LLM 费用）和 2 个 alarm；现有 6 个 metric、3 个 alarm，加上后是 9 个 metric、5 个 alarm，仍在免费额度（各 10 个）内 | $0；超出免费额度后每个 metric 每月 $0.30 |
 | 基金 Scorecard | 在已有任务里汇总，多跑几秒；结果文件很小 | < $0.01 |
-| **合计** | — | **约 $2.5–3**（AWS 约 $0.5，Anthropic 约 $2） |
+| **合计** | — | **约 $0.93**（Bedrock 约 $0.83，其余约 $0.1） |
 
-- **最大的一项是 LLM**：存储和计算加起来不到 $0.2，CloudWatch 暂时在免费额度内；上线第二个 deployment 后 metric 会超出免费额度，每个 deployment 每月多约 $1.20。
-- **LLM 的月预算是 $2**：workflow 和 agent 阶段合计约 $1.8，接近预算线；agent 阶段的每天 token 上限按 $2 ÷ 22 个交易日（约 $0.09）倒推；到 $2 时 Console 的 spend limit 拒绝请求。
-- **交易部分已经超过 $3 的停用线**：NFR-14 保持 $3。按 Infra_architecture README 第 6 节，schedule 启用后 paper 阶段每月约 $10.1（其中 ib-gateway 约 $7.9），每月 9–10 号前后会被 AD-47 自动停用；strategy_example 现在每天调仓 14 次，Gateway 每天运行的时间比这个估算长，停用会更早。LLM 的费用在 Anthropic 的账单里，不会让 `oxs-live-budget` 到线。
+- **最大的一项是 LLM**：Nova Micro 每百万 token 的价格约是 Claude Haiku 5.5 的一半；存储和计算加起来不到 $0.2，CloudWatch 暂时在免费额度内；上线第二个 deployment 后 metric 会超出免费额度，每个 deployment 每月多约 $1.20。
+- **LLM 的月预算是 $2**：workflow 和 agent 阶段合计约 $0.83，离预算线还有余量；每天的 token 上限按 $2 ÷ 22 个交易日（约 $0.09）倒推；到 $2 时 `oxs-research-budget` 停用 `oxs-research-sg`。
+- **交易部分已经超过 $3 的停用线**：NFR-14 保持 $3。按 Infra_architecture README 第 6 节，schedule 启用后 paper 阶段每月约 $9.7（其中 ib-gateway 约 $7.9），每月 9–10 号前后会被 AD-47 自动停用；strategy_example 现在每天调仓 14 次，Gateway 每天运行的时间比这个估算长，停用会更早。`oxs-live-budget` 不算 Bedrock 的费用，LLM 不会让交易停下来。
 - **$3 停用线会让新闻和假设每月只跑几天**：`oxs-live-budget` 到 $3 会停用 `oxs-live-sg` 和 `oxs-research-sg`，按现在的交易费用每月前几天就会到线，之后当月不再下载新闻、不再提出假设。workflow 要"跑满约 4 周"才进 agent 阶段，按这个速度要几个月；PR 11 的开始条件按实际跑过的交易日数算，不按日历周数。
 - **估算要用实际数据校准**：PR 8 和 PR 11 每次运行把 token 用量和费用写进运行审计，第一个月结束后用 AWS 账单核对，再更新本节。
 
@@ -170,14 +169,14 @@ PR 安排指每个 PR 的内容，按顺序合并。顺序按五条原则排：�
 | 1 | 准备 | 用 `git mv` 迁移四个架构文件夹和 `docs/strategy/`，同步所有引用旧路径的地方；`docs/report_example/` 分成 `2_cloudwatch_dashboard/` 和 `3_Task_report/`；重新生成所有图和 `docs/copy/` | 只改路径和跳过列表 |
 | 2 | 准备 | 给创始人团队讲当前架构的演示 PDF：`docs/presentation/oxs-architecture.pdf`，生成脚本 `docs/render/presentation/build.py` | 否 |
 | 3 | 策略指标 | 累计收益统一用时间加权日收益的连乘：`oxs.risk` 新增 `risk_strategy_returns`；dashboard 的 `CumulativeReturn`、`Drawdown`、`strategy-pnl.csv`、`lifetime-pnl.csv`、回撤降仓和收益归因都用它；新增 `paper.reinvest`，运行记录新增 `capital`；doctest 并入 `pytest` | 是 |
-| 4 | 假设 agent | oxs_hypothesis 设计：在本机经 Anthropic API 调用一次 Claude Haiku 5.5，确认能调用、价格和 workspace 的 spend limit；确认 Fed RSS 的地址和格式；按第 1 部分的监控方式和反馈方式设计；C1 加 Fed 和 Anthropic API（Claude Console），C2 加 `oxs-research` container 和 ② 的子步骤；registry 加新闻、新闻摘要、经济假设的实体、数据集、步骤、任务；经济假设的 schema 一次定全，含写回的状态和否决原因；I 文档加 NFR、AD 和 I2、I3 图（I3 加 `oxs/anthropic-api-key`） | 否 |
+| 4 | 假设 agent | oxs_hypothesis 设计：在本机经 Bedrock 调用一次 Amazon Nova Micro，确认能调用和价格（2026-12-27 已调用成功）；确认 Fed RSS 的地址和格式；按第 1 部分的监控方式和反馈方式设计；C1 加 Fed，C2 加 `oxs-research` container、Amazon Bedrock 和 ② 的子步骤；registry 加新闻、新闻摘要、经济假设的实体、数据集、步骤、任务；经济假设的 schema 一次定全，含写回的状态和否决原因；I 文档加 NFR、AD 和 I1–I6 图（I3 加 task role `oxs-research` 的 `bedrock:InvokeModel` 权限）；2026-12-27 先按 Claude Console 写进了文档，再按第 5.2 节的清单改回 Bedrock | 否 |
 | 5 | 安全前提 | 只改名，不加功能：schedule group `oxs` 改名成 `oxs-live-sg`，budget `oxs-monthly` 改名成 `oxs-live-budget`；group 改名要重建里面所有的 schedule，在非交易时间部署，部署后核对 ENABLED 的 schedule 和改名前一条不差；`oxs-cost-stop` 改成读新的 group 名；同步所有写到 `oxs` group、`oxs-monthly` 的文档和代码（AD-22、AD-47、AD-55、AD-59、I5、I6 图） | 是，含 `infra/` |
-| 6 | 安全前提 | 拆分停用范围：新增空的 `oxs-research-sg`；`oxs-live-budget` 到 $3 时 `oxs-cost-stop` 停用 `oxs-live-sg` 和 `oxs-research-sg`；更新 NFR-14、AD-22、AD-47 和 I5、I6 图 | 是，含 `infra/` |
+| 6 | 安全前提 | 拆分停用范围：新增空的 `oxs-research-sg`；`oxs-live-budget` 不算 Amazon Bedrock，到 $3 时 `oxs-cost-stop` 停用 `oxs-live-sg` 和 `oxs-research-sg`；新增 `oxs-research-budget`（只算 Amazon Bedrock，实际超过 $1 发邮件，到 $2 由新的 Lambda `oxs-research-stop` 停用 `oxs-research-sg`，不动 ib-gateway）；`cost_stop.py` 改成按环境变量停用一个或多个 group、可选是否停 Gateway，两个 Lambda 共用这份代码；更新 NFR-14、NFR-21、AD-22、AD-47 和 I5、I6 图 | 是，含 `infra/` |
 | 7 | 假设 agent | 新闻 ETL 和它的部署：`etl/provider/` 下新增 Fed RSS 供应商，沿用 data_update 每个供应商一个任务的做法；不经 ib-gateway；bronze 存全文，15 天后删，标题、链接、发布时间和摘要另存一个文件放 Glacier Instant Retrieval；每天按 1 MB 限额停止下载，下载记录写明是否触顶，推触顶的 metric；在 `oxs-live-sg` 加 `oxs-data-update-fed` 并部署，从这个 PR 起开始积累新闻 | 是，含 `infra/` |
-| 8 | 假设 agent | oxs_hypothesis workflow（`src/oxs/research/hypothesis/`）：读当天新闻，经 LLM 过滤、写摘要、提出经济假设；用 `anthropic` SDK 的 Messages API 调用 Claude，测试用假的模型返回值；输出按 JSON schema 校验，摘要和假设引用的新闻 ID 必须在当天输入里；每次 LLM 调用的 token 用量、费用、耗时写进运行审计和 JSON 日志行；Quant Researcher 的 `review` 命令；先在本机用 PR 7 已经积累的新闻运行 | 是 |
-| 9 | 假设 agent | 部署 `oxs-research`：ECS task definition、`oxs-research-sg` 里新闻下载之后的 schedule、Secrets Manager 的 `oxs/anthropic-api-key`（先建空的 secret，Claude Console 的 API key 由你填）和 task execution role 读这个 secret 的权限；task role `oxs-research`、security group `sg-oxs-research`、log group `/ecs/oxs-research`（AD-63）；`oxs-live-sg` 里的 `oxs-data-update-fed` schedule；`providers/fed/bronze/news/` 15 天删除的 lifecycle rule（AD-62）；C2-deployment-ibkr 加 `oxs-research`；I1–I6 去掉「还没部署」 | 是，含 `infra/` |
+| 8 | 假设 agent | oxs_hypothesis workflow（`src/oxs/research/hypothesis/`）：读当天新闻，经 LLM 过滤、写摘要、提出经济假设；用 `boto3` 的 Bedrock Converse API 调用 Amazon Nova Micro，测试用假的模型返回值（stub 掉 `bedrock-runtime` client）；每天的 token 上限写在配置里，到上限就停；输出按 JSON schema 校验，摘要和假设引用的新闻 ID 必须在当天输入里；每次 LLM 调用的 token 用量、费用、耗时写进运行审计和 JSON 日志行；Quant Researcher 的 `review` 命令；先在本机用 PR 7 已经积累的新闻运行 | 是 |
+| 9 | 假设 agent | 部署 `oxs-research`：ECS task definition、`oxs-research-sg` 里新闻下载之后的 schedule、task role `oxs-research` 加 `bedrock:InvokeModel`（只限 `amazon.nova-micro-v1:0` 这个 foundation model 的 ARN），不存 API key；task role `oxs-research`、security group `sg-oxs-research`、log group `/ecs/oxs-research`（AD-63）；`oxs-live-sg` 里的 `oxs-data-update-fed` schedule；`providers/fed/bronze/news/` 15 天删除的 lifecycle rule（AD-62）；C2-deployment-ibkr 加 `oxs-research`；I1–I6 去掉「还没部署」 | 是，含 `infra/` |
 | 10 | 策略指标 | dashboard 样例：按 `OXS-Infra`、`OXS-Strategy` 的 section 顺序生成两份样例 PDF，放进 `docs/report_example/2_cloudwatch_dashboard/`；`OXS-Infra` 用 prod 上的真实数字；两个 dashboard 的每个 metric、每个表格的每一列都要出现，包括 PR 5–9 新增的；生成脚本和 `infra/dashboards.py` 的 section 定义对照，dashboard 加减 metric 时脚本报错 | 是，只加生成样例的脚本 |
-| 11 | 假设 agent | agent 阶段：workflow 在 prod 上跑够约 20 个交易日、Quant Researcher 认为假设的质量够了才做；提出假设这一步改用模型的 tool use（Messages API 的 `tools`，用 `anthropic` SDK 的 Tool Runner 跑调用工具的循环，循环在 `oxs-research` 里跑），由模型决定查哪些新闻、看哪些行情、做几轮；工具全部只读；每天的轮数和 token 上限按 $2 的月预算倒推；每一轮、每次工具调用各写一行 `oxs_event`；用写回的状态和以前提出过的假设去重；dashboard 加了 metric 就重新生成 PR 10 的样例 | 是 |
+| 11 | 假设 agent | agent 阶段：workflow 在 prod 上跑够约 20 个交易日、Quant Researcher 认为假设的质量够了才做；提出假设这一步改用模型的 tool use（Bedrock Converse API 的 `toolConfig`，调用工具的循环自己写，在 `oxs-research` 里跑），由模型决定查哪些新闻、看哪些行情、做几轮；工具全部只读；每天的轮数和 token 上限按 $2 的月预算倒推；每一轮、每次工具调用各写一行 `oxs_event`；用写回的状态和以前提出过的假设去重；dashboard 加了 metric 就重新生成 PR 10 的样例 | 是 |
 | 12 | Scorecard | 基金 Scorecard 设计：资金配比、基金每日表现、资金进出、费率、门槛收益的实体，基准模板，registry R1–R3、R6，D1、D2 图，数据字典，D3 schema；先验证总账户加 additional account 的结构：一个 Gateway 登录能否读所有 additional account、paper 上是否也有同样的结构、各账户的利息怎么计提 | 否 |
 | 13 | Scorecard | 数据采集：`python -m oxs.live deployment …` 修改资金、上线或下线时追加资金配比记录到 S3；资金进出的录入命令；`fees.yaml`（含门槛收益）和基准模板；FRED DTB3 的下载；总账户和各 additional account 的 IBKR 应计利息并进期货计划 PR 5 的账户快照一起采集 | 是 |
 | 14 | Scorecard | 计算和报告：按资金配比跨账户汇总各 deployment 的账本和现金利息，扣管理费和业绩报酬，剔除资金进出，算出基金表现和基准对比，写进运行记录；按月、按年的汇总只在生成报告时现算；生成投资人报告（基金页、每个策略一页、说明页），用 strategy_example 的数据在 `docs/report_example/1_Fund_scorecard/` 放一份样例 | 是 |
@@ -194,8 +193,9 @@ PR 安排指每个 PR 的内容，按顺序合并。顺序按五条原则排：�
 | --- | --- |
 | 1 | 已提交（323ba66） |
 | 2、3 | 已提交（7b558cc，一次提交） |
-| 4 | 进行中：2026-12-27 定为直接用 Claude Console；设计已确认，架构文档已改完；只差在本机经 Anthropic API 调用一次 Claude Haiku 5.5，等 Claude Console 的账户开好 |
-| 5–14 | 未开始 |
+| 4 | 进行中：Claude Console 版的设计已提交（8d79a0e）；2026-12-27 改回 Bedrock，经 Bedrock 调用 Amazon Nova Micro 已成功（CLI 和 `boto3` 的 Converse API 都通过；Claude Haiku 5.5 在 Bedrock 上仍对这个账户拒绝；本机用 `aws login` 的凭证时 `boto3` 要装 `botocore[crt]`；Nova Micro 返回的 JSON 包在 ```json 代码块里，PR 8 解析前要去掉，或者改用 `toolConfig` 让模型按 schema 回答）；2026-12-27 已按第 5.2 节的清单把文档和图改回 Bedrock，C4、D、I 图已重新生成，第 2 部分的 LLM 费用按 token 数重算成约 $0.83（Infra README 第 6 节、I6 同一个数）；下一步：提交 PR 4（提交前运行 `detect_changes`），提交后运行 `make gitnexus` |
+| 5 | 进行中：代码、测试和文档已改完（AD-64）；等部署：非交易时间先 deploy `oxs-compute` 再 deploy `oxs-ops`，用 `-c image_tag=e3c6a94cbaf8f2e8d23129c7e74133febbeea509`（现在运行的 image），这次只改名，不顺带上线 PR 2–4 的代码；部署后核对 `oxs-live-sg` 里 ENABLED 的 schedule 和改名前的一条不差 |
+| 6–14 | 未开始 |
 
 ## 5. 需要确认的事
 
@@ -207,7 +207,12 @@ PR 安排指每个 PR 的内容，按顺序合并。顺序按五条原则排：�
 
 ### 5.2 oxs_hypothesis agent
 
-- **PR 4 的设计**：2026-12-27 确认，已写进 C1、C2（container 在 `/src/oxs/research/hypothesis`）、D1–D4、I1–I6 和 registry；C3 等 `src/oxs/research/hypothesis/` 有代码时再加（PR 8）。
+- **改回 Bedrock 要改的文档**（2026-12-27 定的范围，删除的内容已逐条确认；2026-12-27 已做完，另外删了清单漏掉的 AD-27、AD-35、I1 和 I6 的 SSM 框里的 Anthropic API key，D2、D3 的模型 ID 示例改成 `amazon.nova-micro-v1:0`）：Claude Console 只写进了文档，`src/`、`infra/`、`tests/` 和依赖里都没有 Anthropic 的集成，所以只改文档和图。
+  - **要删掉的**：Infra README 第 5.3 节的 Anthropic API key 一行、第 6 节费用表里 Claude Haiku 5.5 一行；AD-9 里「以后的 Anthropic API key」；I3 的 SSM SecureString `/oxs/anthropic/ANTHROPIC_API_KEY` 和连线 Ⓡ；I2 运行配置里的 `ANTHROPIC_API_KEY`；I5 的「Claude Console」框；I6 的「Anthropic（不在 AWS 账单里）」框；`links.iuml` 的 Ⓡ。
+  - **要改写的**：NFR-21 改成 LLM 每月 $2、由 `oxs-research-budget` 管；AD-61 改成经 Bedrock 的 Converse API 调用 Nova Micro，task role 有 `bedrock:InvokeModel`，不存 API key，写明为什么改回（地区改了以后 Bedrock 可用）；AD-63 的 task role 加 Bedrock 权限；`links.iuml` 的 Ⓢ 改成 `oxs-research` → `bedrock-runtime.eu-west-2.amazonaws.com`（经 IGW，HTTPS）；I1 的 Anthropic API 框改成 AWS regional services 里的 Amazon Bedrock；I3 加 task role `oxs-research` 到 Bedrock 的权限；I6 加 Bedrock 一项（约 $0.9）。
+  - **C4 和数据架构**：`workspace.dsl` 的外部系统 `Anthropic API` 改成 `Amazon Bedrock`（AWS 托管的服务，仍画在系统外），②.4 的说明改成 Converse API 和 Nova Micro；registry 的 EXT-ANT 改成 Bedrock，R4 的 ②.4、R5 的密钥一行同步；D1 的外部系统说明、System_architecture README 的 C1 一段、D4.1 `research_hypothesis` 的 ②.4 框同步；重新生成 C4、D、I 图。
+  - **计划和成本**：第 1、2、3 部分已经按 Bedrock 改好；第 6 部分的「开 Claude Console 的账户」已删掉。
+- **PR 4 的设计**：2026-12-27 确认，已写进 C1、C2（container 在 `/src/oxs/research/hypothesis`）、D1–D4、I1–I6 和 registry；C3 等 `src/oxs/research/hypothesis/` 有代码时再加（PR 8）。下面写到 Anthropic API、Claude Console、API key 的地方，2026-12-27 起按上一条的清单改成 Bedrock。
   - **C1 外部系统**：新增 `Federal Reserve Board`（新闻稿、讲话的 RSS 和网页）、`Anthropic API`（Claude Console，Claude Haiku 5.5）。
   - **C2 container**：新增 `经济假设`（Python CLI，`src/oxs/research/hypothesis/`，ECS task `oxs-research`）；新闻下载放进已有的 `数据ETL`，供应商名 `fed`。
   - **步骤**：② 改成 ②.1–②.8 的合称，原来的 ② 改成 ②.8：②.1 Fed → 数据ETL，GET 新闻目录和正文；②.2 数据ETL → 共享数据，新闻全文（bronze）、新闻目录；②.3 共享数据 → 经济假设，当天的新闻、以前提出过的假设和状态；②.4 经济假设 → Anthropic API，过滤、写摘要、提出经济假设；②.5 经济假设 → 共享数据，新闻摘要、经济假设；②.6 共享数据 → Quant Researcher，待看的经济假设；②.7 Quant Researcher → 经济假设，假设的状态和否决原因；②.8 Quant Researcher → QuantConnect，研究和回测代码。
@@ -215,7 +220,7 @@ PR 安排指每个 PR 的内容，按顺序合并。顺序按五条原则排：�
   - **数据集和存放对象**：`bronze.fed.news` → `providers/fed/bronze/news/{download_date}_{feed}.jsonl` + `.json`，15 天后由 S3 lifecycle 删掉；`research.news_index` → `research/news/date={YYYY-MM-DD}/index.jsonl`（标题、链接、发布时间，Glacier Instant Retrieval）；`research.news_summary` → `research/news/date={YYYY-MM-DD}/summary.jsonl`（Glacier Instant Retrieval）；`research.hypothesis` → `research/hypothesis/date={YYYY-MM-DD}/{run_id}.json`；`research.hypothesis_review` → `research/hypothesis_review/{hypothesis_id}/{reviewed_at}.json`；运行审计 → `research/_meta/audit/{run_id}.json`。以前的文件都不改，只追加。
   - **任务**：`data_update_fed`（㉘.1、⑨、②.1、②.2、㉙；`oxs-live-sg` 里每个交易日 16:45 芝加哥时间，不连 ib-gateway）；`research_hypothesis`（㉘.1、②.3–②.5、㉙；`oxs-research-sg` 里每个交易日 17:15 芝加哥时间）；`review` 命令是 Quant Researcher 在本机手动运行，不是任务。
   - **schema**：D3 新增 `economic-hypothesis.schema.json`（`hypothesis_id`、`run_id`、`created_at`、`trading_day`、`economic_logic`、`mechanism`、`instruments`、`expected_direction`、`horizon_days`、`cited_news_ids`、`model`、`prompt_version`）和 `hypothesis-review.schema.json`（`hypothesis_id`、`reviewed_at`、`reviewer`、`status` 取 `pending` / `adopted` / `rejected`、`reason`）。
-  - **I 文档**：NFR-21 LLM 每月 $2，由 Console 的 spend limit 管；AD-61 LLM 经 Anthropic API 调用，API key 放 Secrets Manager `oxs/anthropic-api-key`；AD-62 新闻来源和保存期限（Fed RSS，全文 15 天，目录和摘要放 Glacier Instant Retrieval）；AD-63 `oxs-research` 的 task 规格（0.5 vCPU / 2 GB，ARM64），单独的 task role `oxs-research`（只能读写 `research/`、读 `providers/fed/`）和 security group `sg-oxs-research`（inbound 无，`sg-ib-gateway` 不放行它）；`links.iuml` 加 Ⓡ Ⓢ Ⓣ；I1 加到 Anthropic API 和 Fed 的出口，I2 加 `oxs-research` 和两条 schedule，I3 加 secret 和 task role，I4 加 `research/` 前缀和 lifecycle，I5 加 Console 的 spend limit，I6 加 `oxs-research` 和 Anthropic 的费用。
+  - **I 文档**：NFR-21 LLM 每月 $2，由 Console 的 spend limit 管；AD-61 LLM 经 Anthropic API 调用，API key 放 SSM SecureString `/oxs/anthropic/ANTHROPIC_API_KEY`（AD-9，2026-12-27 从 Secrets Manager 改过来）；AD-62 新闻来源和保存期限（Fed RSS，全文 15 天，目录和摘要放 Glacier Instant Retrieval）；AD-63 `oxs-research` 的 task 规格（0.5 vCPU / 2 GB，ARM64），单独的 task role `oxs-research`（只能读写 `research/`、读 `providers/fed/`）和 security group `sg-oxs-research`（inbound 无，`sg-ib-gateway` 不放行它）；`links.iuml` 加 Ⓡ Ⓢ Ⓣ；I1 加到 Anthropic API 和 Fed 的出口，I2 加 `oxs-research` 和两条 schedule，I3 加 API key 参数和 task role，I4 加 `research/` 前缀和 lifecycle，I5 加 Console 的 spend limit，I6 加 `oxs-research` 和 Anthropic 的费用。
 
 ### 5.3 基金 Scorecard
 
@@ -225,7 +230,11 @@ PR 安排指每个 PR 的内容，按顺序合并。顺序按五条原则排：�
 
 需要你做的事指做 PR 时要你本人操作的步骤，做完后删掉对应的条目。
 
-- **开 Claude Console 的账户**：Anthropic 只对它支持的国家提供服务，注册时填写真实的所在地；开好后建 workspace `oxs-research`，把它的月度 spend limit 设成 $2，再建一个只属于这个 workspace 的 API key。账户开好后在本机运行 `ant auth login` 登录 Console，告诉 Claude 补做 PR 4 的调用验证（如果 Claude Code 提示它自己的 `/login` 快过期或已过期，先运行 `/login`，否则 Claude Code 可能改用这个 Console 登录，把对话发到 Console 的组织并按 API 计费）；API key 不要发给 Claude，PR 9 部署后由你运行 `aws secretsmanager put-secret-value --secret-id oxs/anthropic-api-key --secret-string <key>` 填进去。
+- **把 IBKR 登录从 Secrets Manager 搬到 SSM SecureString**（AD-9，2026-12-27 定）：代码已改成从 `/oxs/ibkr/PAPER_TWS_USERID`、`/oxs/ibkr/PAPER_TWS_PASSWORD` 读登录，这两个参数要在下一次 deploy `oxs-compute` 之前放好，否则 Gateway 下一个时间窗口登录不了。按顺序做：
+  1. 你在非交易时间运行 `aws secretsmanager get-secret-value --secret-id oxs/ibkr/credentials --region eu-west-2` 看现在的 paper 用户名、密码，再运行 `read -s V && aws ssm put-parameter --name /oxs/ibkr/PAPER_TWS_USERID --type SecureString --value "$V" --region eu-west-2`，`PAPER_TWS_PASSWORD` 同样；有 live 账户时再放 `LIVE_` 开头的两个。
+  2. 告诉 Claude 放好了。Claude 先运行 `npx aws-cdk deploy oxs-compute -c env=prod --exclusively`（ib-gateway 不再引用 secret），再运行 `npx aws-cdk deploy oxs-identity -c env=prod`（template 里去掉 secret；它的 `RemovalPolicy` 是 RETAIN，secret 本身还在）。顺序不能反：`oxs-compute` 还在用 secret 的 export 时，`oxs-identity` 删不掉它。可以和下面 PR 5 的部署一起做。
+  3. 下一个 Gateway 时间窗口里确认 Gateway 用 paper 用户名自动登录成功，再由你运行 `aws secretsmanager delete-secret --secret-id oxs/ibkr/credentials --region eu-west-2` 删除旧 secret（默认 30 天内可以恢复），从此每月少 $0.40。
+- **批准 PR 5 的部署**：PR 5 的代码提交后，在非交易时间（周末或收盘后）告诉 Claude 可以部署。Claude 在 `infra/` 下先运行 `npx aws-cdk deploy oxs-compute -c env=prod -c image_tag=e3c6a94cbaf8f2e8d23129c7e74133febbeea509`，再运行 `npx aws-cdk deploy oxs-ops -c env=prod`，然后核对 `oxs-live-sg` 里 ENABLED 的 schedule 和改名前的 18 条一条不差（改名前的列表在 Claude 的临时目录里，没有时用 `aws scheduler list-schedules --group-name oxs` 在部署前重新记一份）。部署前要先运行 `aws login`。
 
 ## 7. 每个 PR 都要做的事
 

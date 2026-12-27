@@ -8,7 +8,7 @@
 
 ## 1. 哪些策略有图
 
-有图的策略指在 AWS 上真正部署了的策略：schedule group `oxs` 里，这个策略的 rebalance 或 performance schedule 至少有一条是 ENABLED。每个这样的策略一个文件夹 `docs/architecture/Infra_architecture/Strategy_runtime/{策略名}/`，里面有两个文件：
+有图的策略指在 AWS 上真正部署了的策略：schedule group `oxs-live-sg` 里，这个策略的 rebalance 或 performance schedule 至少有一条是 ENABLED。每个这样的策略一个文件夹 `docs/architecture/Infra_architecture/Strategy_runtime/{策略名}/`，里面有两个文件：
 
 | 文件 | 内容 |
 | --- | --- |

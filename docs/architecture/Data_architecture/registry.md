@@ -27,7 +27,7 @@
 | 市场数据 | `MKT` | DailyBar、IntradayBar、FeatureValue | DailyBar、IntradayBar：数据供应商；FeatureValue：本系统（由公有 gold 算出） | ⑪.4、⑪.5 | 未定义 |
 | 策略与调仓 | `STR` | Strategy、UniverseMembership、Run、TargetWeight、SimPnl、SimPosition、Deployment | Strategy、UniverseMembership、Deployment：策略配置和 deployment 登记；Run、TargetWeight、SimPnl、SimPosition：本系统 | 人工、⑥、⑫.1、㉔、⑮（daily_sim） | 未定义 |
 | 执行与账户 | `EXE` | Order、Fill、EquitySnapshot、PositionSnapshot、StrategyPnl、PerformanceAttribution、ClosePrice、Reconciliation、Settlement、MarginSnapshot、OrderEvent | 订单意图和去重：本系统；订单状态、订单状态变化、成交、净值、持仓、保证金、收盘价：IBKR；StrategyPnl、PerformanceAttribution、Reconciliation、Settlement：本系统（由其他实体算出） | ⑧、⑯.3、⑰、㉓、㉕.3、㉕.4、㉖.2、㉖.4 | 未定义 |
-| 研究 | `RES` | NewsArticle、NewsSummary、EconomicHypothesis、HypothesisReview | NewsArticle：新闻供应商；NewsSummary、EconomicHypothesis：本系统（经 Anthropic API 由 LLM 写出）；HypothesisReview：Quant Researcher | ②.2、②.5、②.7 | 未定义 |
+| 研究 | `RES` | NewsArticle、NewsSummary、EconomicHypothesis、HypothesisReview | NewsArticle：新闻供应商；NewsSummary、EconomicHypothesis：本系统（经 Amazon Bedrock 由 LLM 写出）；HypothesisReview：Quant Researcher | ②.2、②.5、②.7 | 未定义 |
 | 数据目录与运行元数据 | `CAT` | Provider、ProviderDataset、ProviderField、FieldMap、DataFile、DownloadRecord、CleanRecord、FeatureRecord、AuditLog、ObjectEntry、Report | 供应商目录：人工维护的版本；其余：写数据的步骤 | 人工、⑪.1、⑪.2、⑪.4、⑪.5、⑮、㉗、㉙ | 未定义 |
 
 外部系统的 ID 如下，名字和 C1-context 相同。C1 里不和本系统交换数据的元素和箭头（①-④、只登录 IBKR 的人）不列：
@@ -41,7 +41,7 @@
 | Oxford Street Data Provider | `EXT-DP` | 同名（External） | ⑩ 期货合约信息（含交易时段）、日线、日内 K 线 |
 | IBKR TWS | `EXT-IBKR` | 同名（External） | ⑧ ⑯ ⑰ ㉕ 进，㉓ 出 |
 | Federal Reserve Board | `EXT-FED` | 同名（External） | ②.1 新闻目录和正文 |
-| Anthropic API | `EXT-ANT` | 同名（External） | ②.4 过滤、写摘要、提出经济假设 |
+| Amazon Bedrock | `EXT-BDR` | 同名（External） | ②.4 过滤、写摘要、提出经济假设 |
 
 ## R2 实体
 
@@ -160,7 +160,7 @@
 | ②.1 | GET 新闻目录和正文 | src.news_feed → 内存 | data_update_fed | C1、C2 |
 | ②.2 | 新闻全文（bronze）、新闻目录 | src.news_feed → bronze.fed.news、research.news_index | data_update_fed | C2 |
 | ②.3 | 当天的新闻、以前提出过的假设和状态 | 读 bronze.fed.news、research.news_index、research.hypothesis、research.hypothesis_review | research_hypothesis | C2 |
-| ②.4 | 过滤、写摘要、提出经济假设的请求 | 经 Anthropic API，不写数据集 | research_hypothesis | C1、C2 |
+| ②.4 | 过滤、写摘要、提出经济假设的请求 | 经 Amazon Bedrock 的 Converse API，不写数据集 | research_hypothesis | C1、C2 |
 | ②.5 | 新闻摘要、经济假设 | → research.news_summary、research.hypothesis | research_hypothesis | C2 |
 | ②.6 | 待看的经济假设 | 读 research.hypothesis、research.hypothesis_review | 人工（review 命令） | C2 |
 | ②.7 | 假设的状态和否决原因 | → research.hypothesis_review | 人工（review 命令） | C1、C2 |
@@ -229,7 +229,7 @@
 |---|---|---|---|
 | `data_update_{provider}` | 数据供应商 | ㉘.1-㉘.4、⑨、⑩、⑪.1-⑪.5、㉙ | EventBridge，每个交易日 16:45（芝加哥时间），增量更新，第一次即全量；`--rebuild` 手动全量重建 |
 | `data_update_fed` | 新闻供应商 Fed | ㉘.1、⑨、②.1、②.2、㉙ | EventBridge（`oxs-live-sg`），每个交易日 16:45（芝加哥时间）；不连 ib-gateway；当天的正文到 1 MB 就停止下载，任务仍正常结束 |
-| `research_hypothesis` | — | ㉘.1、②.3-②.5、㉙ | EventBridge（`oxs-research-sg`），每个交易日 17:15（芝加哥时间），在新闻下载之后；Console 的 spend limit 到线时标出触顶，任务仍正常结束 |
+| `research_hypothesis` | — | ㉘.1、②.3-②.5、㉙ | EventBridge（`oxs-research-sg`），每个交易日 17:15（芝加哥时间），在新闻下载之后；当天的 token 到上限时标出触顶，任务仍正常结束 |
 | `trading_round_{strategy}` · 请求 `rebalance` | 策略 | ㉘、⑦-⑬、⑯-㉔、㉙ | EventBridge，按调仓频率定时触发 |
 | `trading_round_{strategy}` · 请求 `performance` | 策略 | ㉘、㉕-㉗、㉙ | EventBridge，每个交易日 16:15（芝加哥时间） |
 | `backtest_{strategy}` | 策略 | ㉘.1、⑭、⑮ | Quant Developer 在本机手动运行（不是 ECS task，结果写在本机），随时可跑，不需要账户；上线前必须看过报告 |
@@ -245,7 +245,7 @@
 | CloudWatch Logs | ECS task 和 ib-gateway 的标准输出、错误输出，只用来排查问题（运行记录和审计在 S3）；每个 log group 保留 30 天 | I2、基础设施 README 5.6 |
 | ECS task（data_update） | 运行 data_update；task definition `oxs-data-update` 在 `infra/compute_stack.py`，1 vCPU / 4 GB，部署后按实际用量调整 | D4.1、C2-deployment-ibkr、I2 |
 | EventBridge | 定时触发 data_update、trading_round（backtest 没有规则；daily_sim 怎么触发：未定义） | D4.1、C2-deployment-ibkr、I2 |
-| AWS Secrets Manager | 两个 secret：IBKR 用户名和密码（给 IB Gateway）；Claude Console 的 API key `oxs/anthropic-api-key`（给 `oxs-research`）；IBKR 没有 API key | C2-deployment-ibkr、I3 |
+| AWS SSM Parameter Store（SecureString） | IBKR 用户名和密码 `/oxs/ibkr/{PAPER,LIVE}_TWS_*`（给 IB Gateway）；IBKR 没有 API key；`oxs-research` 调用 Amazon Bedrock 用 task role，不存 API key；以后要自动 rotation 时再换成 Secrets Manager（I 文档 AD-9） | C2-deployment-ibkr、I3 |
 | ECS task（research_hypothesis） | 运行 research_hypothesis；task definition `oxs-research`，0.5 vCPU / 2 GB ARM64；image 和 `oxs` 相同，不装 research extra | I2 |
 | SSM Parameter Store | standard parameter（免费）：IBKR 账户 ID、Gateway 地址和端口、client ID，作为环境变量注入 ECS task | C2-deployment-ibkr、I3 |
 | IB Gateway | 连接 IBKR；private DNS name `ib-gateway.oxs.local` | C2-deployment-ibkr、I1 |

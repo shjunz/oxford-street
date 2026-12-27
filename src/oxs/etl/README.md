@@ -142,7 +142,7 @@ Daily Operations 指每天要看什么、异常怎么查。
 | 现象 | 先查什么 |
 | --- | --- |
 | 收到 data_update 失败邮件 | 邮件里的处理办法；第二天会整体重跑，每一步幂等，只少了一天的共享数据 |
-| `oxs-data-update-missing` alarm | task 没启动：查 EventBridge Scheduler 的 schedule group `oxs` |
+| `oxs-data-update-missing` alarm | task 没启动：查 EventBridge Scheduler 的 schedule group `oxs-live-sg` |
 | 退出码 2 | ETL 出错后停下了：看 `/ecs/oxs-data-update` 的错误日志 |
 | 策略运行记录的 `notes` 写了缺特征 | 已收盘的交易日没有共享特征：data_update 当天没跑完 |
 | 某个品种没有数据 | 不在任何策略的 `universe` 里，或 IBKR 免费数据不给这个品种（见实测报告） |

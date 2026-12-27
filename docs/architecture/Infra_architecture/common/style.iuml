@@ -23,6 +23,9 @@
 !include <awslib14/ManagementGovernance/CloudWatchLogs>
 !include <awslib14/ManagementGovernance/CloudWatchAlarm>
 !include <awslib14/ApplicationIntegration/EventBridgeRule>
+!include <awslib14/NetworkingContentDelivery/VirtualPrivateCloud>
+!include <awslib14/SecurityIdentityCompliance/KeyManagementService>
+!include <awslib14/General/Internet>
 
 ' ---- 文字颜色（和 C4、D4 共用）----
 !include ../../System_architecture/render/text-colors.iuml

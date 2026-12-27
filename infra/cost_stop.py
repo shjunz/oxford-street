@@ -1,5 +1,5 @@
 """
-cost_stop.py - Lambda oxs-cost-stop: disable every schedule of the group oxs and stop ib-gateway.
+cost_stop.py - Lambda oxs-cost-stop: disable every schedule of the group oxs-live-sg and stop ib-gateway.
 """
 
 # AD-47: AWS Budgets sends the $3 notification to the SNS topic oxs-cost-stop, which runs this.

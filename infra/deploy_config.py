@@ -52,13 +52,16 @@ GATEWAY_HOST = f"{GATEWAY}.{NAMESPACE}"
 GATEWAY_PORTS = {"live": 4003, "paper": 4004}
 
 # EventBridge Scheduler
-SCHEDULE_GROUP = "oxs"
+SCHEDULE_GROUP = "oxs-live-sg"
 
 # SSM parameters: /oxs/ibkr/ plus the environment variable name (AD-27)
 SSM_PREFIX = "/oxs/ibkr/"
 
 # Connection settings per account; ACCOUNT_ID is put in SSM by hand, the rest by oxs-identity
 CONNECTION_KEYS = ("ACCOUNT_ID", "HOST", "PORT", "CLIENT_ID")
+
+# IBKR login of the gateway, one SecureString pair per trading mode, put in SSM by hand (AD-9, AD-56)
+LOGIN_KEYS = ("TWS_USERID", "TWS_PASSWORD")
 
 # Gateway windows of the paper phase (AD-55): start this long before the first run, stop this
 # long after the last one (the oxs task time limit, AD-15), and join windows closer than WINDOW_GAP
@@ -187,6 +190,31 @@ def ssm_name(account, key):
 
     return f"{SSM_PREFIX}{env_name(account, key)}"
 
+# SSM parameter of one login value
+def login_name(mode, key):
+    """
+    SecureString parameter that holds the gateway's TWS_USERID or TWS_PASSWORD of one trading mode.
+
+    Parameters
+    ----------
+    mode : str
+        paper or live.
+    key : str
+        One of LOGIN_KEYS.
+
+    Returns
+    -------
+    name : str
+        /oxs/ibkr/{MODE}_{KEY}.
+
+    Examples
+    --------
+    >>> login_name("paper", "TWS_PASSWORD")
+    '/oxs/ibkr/PAPER_TWS_PASSWORD'
+    """
+
+    return f"{SSM_PREFIX}{mode.upper()}_{key}"
+
 # Environment variable of one private setting
 def private_name(env, key):
     """
@@ -234,8 +262,6 @@ class Environment:
         S3 bucket, the value of OXS_S3_BUCKET.
     stack_prefix : str
         Start of every stack name, e.g. oxs -> oxs-storage.
-    secret_name : str
-        Secrets Manager secret with the IBKR user name and password.
     schedules_enabled : bool
         True to switch on the schedules of enabled strategies and the data updates.
     trading_mode : str
@@ -260,7 +286,6 @@ class Environment:
     region: str
     bucket_name: str
     stack_prefix: str
-    secret_name: str
     schedules_enabled: bool
     trading_mode: str
     client_id_base: dict = field(default_factory=dict)

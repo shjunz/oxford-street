@@ -22,7 +22,7 @@ title
 <size:14><plain>目的：有哪些业务对象，分属哪个域，以谁为准</plain></size>
 end title
 
-package "RES 研究\n真相来源：新闻以新闻供应商（Federal Reserve Board）为准；摘要、经济假设由本系统经 Anthropic API 写出；评审以 Quant Researcher 为准　写入：②.2、②.5、②.7　负责人：未定义" as RES $C_RES {
+package "RES 研究\n真相来源：新闻以新闻供应商（Federal Reserve Board）为准；摘要、经济假设由本系统经 Amazon Bedrock 写出；评审以 Quant Researcher 为准　写入：②.2、②.5、②.7　负责人：未定义" as RES $C_RES {
   rectangle "<b>RES-1 NewsArticle</b> 新闻\n一篇新闻稿、FOMC 声明或讲话\n全文只存 15 天" as NewsArticle
   rectangle "<b>RES-2 NewsSummary</b> 新闻摘要\n一次运行给一篇新闻写的摘要\n本系统写出" as NewsSummary
   rectangle "<b>RES-3 EconomicHypothesis</b> 经济假设\n经济逻辑、传导机制、涉及品种、预期方向和时间\n本系统写出，写下后不改" as EconomicHypothesis

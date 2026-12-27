@@ -105,7 +105,7 @@ GROUPS = [
     ("unit", "告警邮件文字", ["common"], ["infra/test_alert_messages.py"], ["infra/alert_messages.py"], ""),
     ("unit", "部署设置和策略清单", ["common"], ["infra/test_deploy_config.py"], ["infra/deploy_config.py"], ""),
     ("unit", "VPC 和 security group", ["common"], ["infra/test_network_stack.py"], ["infra/network_stack.py"], ""),
-    ("unit", "IAM role、secret、SSM 参数", ["common"], ["infra/test_identity_stack.py"], ["infra/identity_stack.py"], ""),
+    ("unit", "IAM role、SSM 参数", ["common"], ["infra/test_identity_stack.py"], ["infra/identity_stack.py"], ""),
     ("unit", "ECS、ECR 和 schedule", ["common"], ["infra/test_compute_stack.py"], ["infra/compute_stack.py"], ""),
     ("unit", "告警、dashboard 和回撤 alarm", ["common"], ["infra/test_ops_stack.py"],
      ["infra/ops_stack.py", "infra/dashboards.py"], ""),
