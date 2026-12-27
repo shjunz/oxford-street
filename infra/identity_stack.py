@@ -20,7 +20,14 @@ from aws_cdk import aws_iam as iam
 from aws_cdk import aws_s3 as s3
 from aws_cdk import aws_ssm as ssm
 
-from deploy_config import GATEWAY, GATEWAY_HOST, SSM_PREFIX, ssm_name
+from deploy_config import GATEWAY, GATEWAY_HOST, RESEARCH_TASK, SSM_PREFIX, ssm_name
+
+# %%
+# Constants
+
+# S3 prefixes of oxs-research (AD-63): it reads the Fed news and reads and writes research/
+RESEARCH_READS = "providers/fed/*"
+RESEARCH_WRITES = "research/*"
 
 # %%
 # Stack
@@ -45,6 +52,9 @@ class IdentityStack(cdk.Stack):
         oxs-task-execution: pulls images, writes logs, reads /oxs/ibkr/* (logins included).
     task_role : iam.Role
         oxs: reads and writes the one bucket.
+    research_role : iam.Role
+        oxs-research: reads providers/fed/, reads and writes research/, calls the
+        Bedrock model of the hypothesis config (AD-61, AD-63).
     gateway_role : iam.Role
         ib-gateway: no permissions.
     """
@@ -77,6 +87,39 @@ class IdentityStack(cdk.Stack):
         bucket = s3.Bucket.from_bucket_name(self, "Bucket", env_config.bucket_name)
         bucket.grant_read_write(self.task_role)
 
+        # Task role of oxs-research: two prefixes of the bucket and one Bedrock model (AD-61, AD-63);
+        # listing the bucket is allowed so that a missing file reads as missing, not as denied
+        self.research_role = iam.Role(self, "ResearchRole", role_name=RESEARCH_TASK,
+                                      assumed_by=iam.ServicePrincipal("ecs-tasks.amazonaws.com"))
+        bucket.grant_read(self.research_role, RESEARCH_READS)
+        bucket.grant_read_write(self.research_role, RESEARCH_WRITES)
+        self.research_role.add_to_policy(iam.PolicyStatement(
+            actions=["bedrock:InvokeModel"], resources=[research_model_arn(self)]))
+
         # Task role of the gateway: no permissions
         self.gateway_role = iam.Role(self, "GatewayRole", role_name=GATEWAY,
                                      assumed_by=iam.ServicePrincipal("ecs-tasks.amazonaws.com"))
+
+# %%
+# Bedrock model of oxs-research
+def research_model_arn(stack):
+    """
+    ARN of the foundation model in src/oxs/research/hypothesis/config.yaml.
+
+    Parameters
+    ----------
+    stack : cdk.Stack
+        Stack that formats the ARN.
+
+    Returns
+    -------
+    arn : str
+        arn:aws:bedrock:{region}::foundation-model/{model}.
+    """
+
+    from oxs.research.hypothesis.llm import load_config
+
+    config = load_config()
+
+    return stack.format_arn(service="bedrock", region=config["region"], account="", resource="foundation-model",
+                            resource_name=config["model"])

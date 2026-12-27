@@ -34,6 +34,7 @@ SKIPPED_STRATEGIES = ("strategy_template",)
 CLUSTER = "oxs"
 LIVE_TASK = "oxs-live"
 DATA_TASK = "oxs-data-update"
+RESEARCH_TASK = "oxs-research"
 GATEWAY = "ib-gateway"
 
 # ECR repositories

@@ -19,7 +19,7 @@ Oxford Street 框里分两块："/src/oxs" 是代码 container；"AWS S3 · Oxfo
 - **performance 实盘表现评估（㉘、㉕–㉗、㉙，每个交易日收盘后，`python -m oxs.live performance {name}`）**：performance 不跑回测和仿真；当天的仿真一般还没算，当天的收益归因在下一个交易日补上。
 - **data_update 数据更新（㉘、⑨–⑪、㉙，oxs-data-update 每日休市后增量更新，第一次运行即全量，每个数据供应商一个任务）**：⑪.4 写公有 gold 前先加写锁，所有策略读同一份；`--rebuild` 手动全量重建。
 - **data_update_fed 新闻下载（㉘.1、⑨、②.1–②.2、㉙，每个交易日 16:45（芝加哥时间），不连 ib-gateway）**：当天的正文到 1 MB 就停止；全文 bronze 15 天后删掉，新闻目录长期保存。
-- **research_hypothesis 经济假设（㉘.1、②.3–②.5、㉙，`oxs-research`，每个交易日 17:15（芝加哥时间），在新闻下载之后，还没部署）**：当天的 token 到上限时不再调用，任务标出触顶后正常结束；当月 Bedrock 的费用到 $2 时由 `oxs-research-budget` 停用 schedule。
+- **research_hypothesis 经济假设（㉘.1、②.3–②.5、㉙，`oxs-research`，每个交易日 17:15（芝加哥时间），在新闻下载之后）**：当天的 token 到上限时不再调用，任务标出触顶后正常结束；当月 Bedrock 的费用到 $2 时由 `oxs-research-budget` 停用 schedule。
 - **daily_sim 每日仿真（㉘、⑭–⑮、㉙，`daily_sim_{strategy}`，代码已有，还没部署）**：从策略上线日起，每个交易日数据更新成功后自动运行，paper 和真实账户都跑，不连 IBKR。触发方式和 ECS task 未定义，见 [registry.md](../Data_architecture/registry.md) R8。
 - **backtest 历史数据回测（㉘、⑭–⑮，独立命令，`python -m oxs.simulation backtest {name}`）**：由 Quant Developer 在本机手动运行（不是 ECS task），随时可跑，只用历史数据，不需要 paper 或真实账户；实盘交易和仿真交易互不调用。回测报告 PDF、每日回测收益写入本机的运行记录，不上传 S3。策略上线（⑥，先 paper 账户，再真实账户）前必须看过回测报告。
 

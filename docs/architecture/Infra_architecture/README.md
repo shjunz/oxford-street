@@ -28,23 +28,23 @@
 | VPC | Internet Gateway | `igw-oxs` | I1 |
 | VPC | S3 gateway endpoint | `vpce-s3` | I1、I4 |
 | VPC | route table | `rt-public-a`、`rt-public-b`（每个 subnet 一张，路由相同） | I1 |
-| VPC | security group | `sg-ib-gateway`、`sg-oxs-task` | I1 |
+| VPC | security group | `sg-ib-gateway`、`sg-oxs-task`、`sg-oxs-research`（AD-63） | I1 |
 | Cloud Map | private DNS namespace | `oxs.local`，记录 `ib-gateway.oxs.local` | I1 |
 | ECS | cluster | `oxs` | I1、I2 |
 | ECS | task definition | `oxs-live`、`oxs-data-update`；`daily_sim` 未定义（PD-22） | I2 |
 | ECS | service | `ib-gateway` | I2 |
 | ECR | repository | `oxs`、`ib-gateway` | I2、5.8 |
-| EventBridge Scheduler | schedule | schedule group `oxs-live-sg`、`oxs-research-sg`（现在是空的，AD-65）；`oxs-live-sg` 里：`oxs-rebalance-{strategy}-{HHMM}`（每个策略的每个调仓时间点一条）、`oxs-performance-{strategy}`（每个策略一条）、`oxs-data-update-{provider}`（每个数据供应商一条）；paper 阶段每个 Gateway 时间窗口两条 `oxs-gateway-start-{HHMM}`、`oxs-gateway-stop-{HHMM}`（AD-55） | I2 |
-| IAM | role | task execution role `oxs-task-execution`、task role `oxs`、task role `ib-gateway`、EventBridge Scheduler 的 role `oxs-scheduler`、Lambda 的 role `oxs-cost-stop`、`oxs-research-stop` | I3 |
+| EventBridge Scheduler | schedule | schedule group `oxs-live-sg`、`oxs-research-sg`（AD-65）；`oxs-research-sg` 里只有 `oxs-research`（每个交易日 17:15，AD-63）；`oxs-live-sg` 里：`oxs-rebalance-{strategy}-{HHMM}`（每个策略的每个调仓时间点一条）、`oxs-performance-{strategy}`（每个策略一条）、`oxs-data-update-{provider}`（每个数据供应商一条）；paper 阶段每个 Gateway 时间窗口两条 `oxs-gateway-start-{HHMM}`、`oxs-gateway-stop-{HHMM}`（AD-55） | I2 |
+| IAM | role | task execution role `oxs-task-execution`、task role `oxs`、task role `oxs-research`（AD-63）、task role `ib-gateway`、EventBridge Scheduler 的 role `oxs-scheduler`、Lambda 的 role `oxs-cost-stop`、`oxs-research-stop` | I3 |
 | SSM Parameter Store | standard parameter（String） | `/oxs/ibkr/IBKR_*_ACCOUNT_ID`（手动放入，AD-52）、`_HOST`、`_PORT`、`_CLIENT_ID`（路径 `/oxs/ibkr/` 加环境变量名） | I3 |
 | SSM Parameter Store | standard parameter（SecureString） | `/oxs/ibkr/PAPER_TWS_USERID`、`/oxs/ibkr/PAPER_TWS_PASSWORD`，live 账户是 `LIVE_` 开头的两个（IBKR 用户名、密码，手动放入，AD-9、AD-56） | I3 |
-| CloudWatch Logs | log group | `/ecs/oxs-live`、`/ecs/oxs-data-update`、`/ecs/ib-gateway`、`/aws/lambda/oxs-cost-stop`、`/aws/lambda/oxs-research-stop`、`/aws/events/oxs-task-stopped`（task 停止事件，AD-40） | I2、I5、5.6 |
+| CloudWatch Logs | log group | `/ecs/oxs-live`、`/ecs/oxs-data-update`、`/ecs/oxs-research`、`/ecs/ib-gateway`、`/aws/lambda/oxs-cost-stop`、`/aws/lambda/oxs-research-stop`、`/aws/events/oxs-task-stopped`（task 停止事件，AD-40） | I2、I5、5.6 |
 | CloudWatch Logs | resource policy | 允许 EventBridge 写 `/aws/events/oxs-task-stopped`（AD-40） | I5 |
 | S3 | bucket | `oxs-s3-bucket-1213`（已部署） | I4 |
 | CloudFormation | stack | `oxs-storage`、`oxs-network`、`oxs-identity`、`oxs-compute`、`oxs-ops`（都已部署） | 5.7 |
-| EventBridge | rule | `oxs-oxs-live-stopped`、`oxs-oxs-data-update-stopped`（task 失败，AD-36）、`oxs-ib-gateway-stopped`（Gateway 掉线，AD-46）；邮件文字见 `infra/alert_messages.py`（AD-48） | I5 |
+| EventBridge | rule | `oxs-oxs-live-stopped`、`oxs-oxs-data-update-stopped`、`oxs-oxs-research-stopped`（task 失败，AD-36）、`oxs-ib-gateway-stopped`（Gateway 掉线，AD-46）；邮件文字见 `infra/alert_messages.py`（AD-48） | I5 |
 | CloudWatch | alarm | `oxs-data-update-missing`、`oxs-rebalance-audit-missing`（AD-46），各带一个 CloudWatch Logs metric filter；`oxs-drawdown-{strategy}`（每个上线的策略一个，AD-54） | I5 |
-| CloudWatch | metric | 命名空间 `oxs`：`DataUpdateSucceeded`、`RebalanceSucceeded`（AD-46）；`RebalanceFailed`、`DailyPnl`、`CumulativeReturn`、`Drawdown`，dimension `Strategy`（AD-54），都由 `/ecs/…` 上的 metric filter 生成 | I5 |
+| CloudWatch | metric | 命名空间 `oxs`：`DataUpdateSucceeded`、`RebalanceSucceeded`（AD-46）；`RebalanceFailed`、`DailyPnl`、`CumulativeReturn`、`Drawdown`，dimension `Strategy`（AD-54）；`LlmCost`、`LlmCapped`，dimension `Research`（AD-61）；都由 `/ecs/…` 上的 metric filter 生成 | I5 |
 | CloudWatch | dashboard | `OXS-Infra`、`OXS-Strategy`（AD-60） | I5、5.5 |
 | SNS | topic | `oxs-alerts`（所有通知，AD-37）、`oxs-cost-stop`（只收 `oxs-live-budget` 的 $3 这一档，AD-47）、`oxs-research-stop`（只收 `oxs-research-budget` 的 $2 这一档，AD-65） | I5 |
 | AWS Budgets | budget | `oxs-live-budget`（不算 Amazon Bedrock，AD-22、AD-37）、`oxs-research-budget`（只算 Amazon Bedrock，AD-65） | I5 |
@@ -236,6 +236,7 @@ DNS 查询（Ⓕ Ⓙ）发给 VPC DNS，不经 route table，security group 也�
 |---|---|---|---|
 | sg-ib-gateway | ib-gateway | 只允许来源 = sg-oxs-task，TCP 4004（paper）、4003（live） | 全部放行（连 IBKR、ECR、SSM、CloudWatch Logs） |
 | sg-oxs-task | oxs-live、oxs-data-update | 无 | 全部放行（连 ib-gateway、ECR、SSM、S3、CloudWatch Logs） |
+| sg-oxs-research | oxs-research | 无；sg-ib-gateway 不放行它（AD-63） | 全部放行（连 Bedrock、ECR、S3、CloudWatch Logs） |
 
 | 连接 | encryption in transit | 保护方式 |
 |---|---|---|
@@ -274,7 +275,7 @@ ib-gateway 的 task 由 ECS 启动时（发布、AZ 故障，和 rebalance 无�
 | ECS service `ib-gateway` | live 全天 desired count = 1；paper 阶段 schedule 4 在窗口内改成 1、窗口外 0（同一 IBKR 用户名同时只能有一个会话）；service discovery `ib-gateway.oxs.local` | x86_64（IBKR 只有 x64 安装包） | `ib-gateway`（linux/amd64）：社区 image gnzsnz/ib-gateway（IB Gateway + IBC + Xvfb，AD-44） | image 自带 | IBKR 用户名、密码（第 5.3 节） | 0.5 vCPU / 2 GB（AD-33） | live 一直运行，paper 阶段只在窗口内；每天 16:05（芝加哥时间，CME 每日休市内）由 IBC 在 container 里重启，不停 task（AD-45） | ECS service 保持 desired count 个在运行 | `/ecs/ib-gateway` |
 | ECS task `oxs-live` | schedule 1、2；每个请求启动一次，每次独立运行、互不重叠 | ARM64（Graviton） | `oxs`（linux/arm64）；1 个 container、无 sidecar | `rebalance {name} --submit`、`performance {name}` | `OXS_S3_BUCKET`、`IBKR_*` | 0.5 vCPU / 2 GB（AD-49） | 50 分钟后自己停止；task lock 60 分钟后过期，task 被强制停止时这个策略最多 60 分钟不能调仓，做日内调仓前要缩短 | 启动失败由 EventBridge 重试，最多 10 分钟（AD-28）；`rebalance --submit` 只在调仓时间点后 10 分钟内运行（AD-24） | `/ecs/oxs-live` |
 | ECS task `oxs-data-update` | schedule 3；每个交易日休市后一次 | ARM64（Graviton） | `oxs`（和 oxs-live 同一个） | `data_update_{provider}` | `IBKR_*`（第 5.3 节）；`data_update_fed` 不用 | 先用 1 vCPU / 4 GB，部署后按用量调整 | 没有时间限制；增量更新 | 整体重跑（每一步幂等）；启动失败由 EventBridge 重试，最多 10 分钟（AD-28） | `/ecs/oxs-data-update` |
-| ECS task `oxs-research`（还没部署） | schedule 5；每个交易日一次 | ARM64（Graviton） | `oxs`（和 oxs-live 同一个） | `research_hypothesis` | `OXS_S3_BUCKET` | 0.5 vCPU / 2 GB（AD-63） | 每次约 5 分钟 | 不重试；当天的 token 到上限时标出触顶、正常结束（AD-61） | `/ecs/oxs-research` |
+| ECS task `oxs-research` | schedule 5；每个交易日一次 | ARM64（Graviton） | `oxs`（和 oxs-live 同一个） | `research_hypothesis` | `OXS_S3_BUCKET` | 0.5 vCPU / 2 GB（AD-63） | 每次约 5 分钟 | 不重试；当天的 token 到上限时标出触顶、正常结束（AD-61） | `/ecs/oxs-research` |
 | ECS task `daily_sim` | 未定义（PD-22） | 未定义 | 未定义 | 未定义 | 未定义 | 未定义 | 未定义 | 未定义 | 未定义 |
 
 - **重试和 client ID**：task 启动以后失败不自动重试（AD-28）；同时运行的程序每个策略、每种命令各一个固定的 client ID（AD-34）。
@@ -293,7 +294,7 @@ ib-gateway 的 task 由 ECS 启动时（发布、AZ 故障，和 rebalance 无�
 |---|---|---|---|
 | task execution role `oxs-task-execution` | Fargate 启动 container 时用（oxs-live、oxs-data-update、ib-gateway） | (1) 从 ECR 拉 `oxs`、`ib-gateway` image<br>(2) 读 SSM 里的 IBKR 连接设置（Ⓒ）<br>(3) 读 SSM SecureString 里的 IBKR 用户名、密码，只给 ib-gateway（Ⓓ）<br>(4) 往 CloudWatch Logs 写日志 | — |
 | task role `oxs` | oxs-live、oxs-data-update 的代码运行时用 | 读写 S3 bucket `oxs-s3-bucket-1213`（Ⓗ） | 不能读 SSM |
-| task role `oxs-research`（还没建） | oxs-research 的代码运行时用 | (1) 读写 S3 的 `research/`，读 `providers/fed/`（Ⓗ，AD-63）<br>(2) 调用 Bedrock 的 Amazon Nova Micro（`bedrock:InvokeModel`，只限 `amazon.nova-micro-v1:0` 的 foundation model ARN，Ⓢ，AD-61） | 不能读写 `strategy/`、`accounts/`；不能读 SSM |
+| task role `oxs-research` | oxs-research 的代码运行时用 | (1) 读写 S3 的 `research/`，读 `providers/fed/`；能列出桶里的文件名，这样没有的文件读成没有，不是没权限（Ⓗ，AD-63）<br>(2) 调用 Bedrock 的 Amazon Nova Micro（`bedrock:InvokeModel`，只限 `amazon.nova-micro-v1:0` 的 foundation model ARN，Ⓢ，AD-61） | 不能读写 `strategy/`、`accounts/`；不能读 SSM |
 | task role `ib-gateway` | ib-gateway | 无（不访问任何 AWS 资源） | — |
 | EventBridge Scheduler 的 IAM role `oxs-scheduler` | EventBridge Scheduler | 只有 `ecs:RunTask`、`iam:PassRole`，限定在 oxs-live、oxs-data-update（AD-26） | — |
 | Lambda 的 IAM role `oxs-cost-stop` | Lambda `oxs-cost-stop`（AD-47） | (1) 列出、停用 schedule group `oxs-live-sg`、`oxs-research-sg` 里的 schedule；停用时要把 `oxs-scheduler` 交回给 schedule（`iam:PassRole`）<br>(2) 把 ib-gateway 的 desired count 改成 0（`ecs:UpdateService`）<br>(3) 往 CloudWatch Logs 写自己的日志 | 不能删除任何资源 |
@@ -397,7 +398,7 @@ dashboard（AD-60）：
 | 01. Overview | alarm 状态、在运行的 deployment、每种 task 的运行结果 | alarm；`oxs_event`、`oxs_run` |
 | 02. Cost Control | Actual、Estimated、Allocated、Shared 四种成本：每个 AWS service 的账单、每个 task 和 deployment 的估算、每个 component 的估算、ib-gateway 运行分钟数的估算 | AWS/Billing；`oxs_run`、`oxs_step`；ECS service metric |
 | 03. Runtime & Scheduling | 基础设施等待（拉 image、注入密钥）和 task 运行时间、程序耗时、锁被占用的次数、EventBridge Scheduler 的调用和出错 | ECS 停止事件；`oxs_run`；AWS/Scheduler |
-| 04. Research | N/A：研究在本机运行 | — |
+| 04. Research | `oxs-research` 每一步的耗时、每次运行、当天的 LLM 费用和是否到上限；本机的研究是 N/A | `/ecs/oxs-research`；metric `LlmCost`、`LlmCapped` |
 | 05. Strategy | ⑫⑬ 每一步的耗时 | `oxs_step` |
 | 06. ETL | ⑨⑩⑪ 每一步的耗时、每次 data update 的结果、ETL 错误日志 | `oxs_step`、`oxs_run` |
 | 07. Simulation | ⑭⑮ 每一步的耗时 | `oxs_step` |
@@ -485,7 +486,7 @@ Quant Developer 在本机 `infra/` 下运行 `npx aws-cdk deploy <stack> -c env=
 | `oxs-storage` | 已部署（`infra/storage_stack.py`） | S3 bucket `oxs-s3-bucket-1213`；termination protection 开启，删 stack 时不删 bucket | — |
 | `oxs-network` | 已部署（`infra/network_stack.py`） | VPC、2 个 public subnet、Internet Gateway、S3 gateway endpoint、route table、security group、private DNS namespace `oxs.local` | — |
 | `oxs-identity` | 已部署（`infra/identity_stack.py`） | IAM task execution role、task role、SSM 连接设置（`ACCOUNT_ID` 和登录参数除外，AD-52） | — |
-| `oxs-compute` | 已部署（`infra/compute_stack.py`） | ECS cluster、task definition `oxs-live`、`oxs-data-update`、`ib-gateway`、ECS service `ib-gateway`、ECR repository、log group、schedule group `oxs-live-sg` 和 schedule（从 `strategy/*/config.yaml` 生成）、空的 schedule group `oxs-research-sg`（AD-65）、role `oxs-scheduler` | `oxs-network`、`oxs-identity` |
+| `oxs-compute` | 已部署（`infra/compute_stack.py`） | ECS cluster、task definition `oxs-live`、`oxs-data-update`、`oxs-research`、`ib-gateway`、ECS service `ib-gateway`、ECR repository、log group、schedule group `oxs-live-sg` 和 schedule（从 `strategy/*/config.yaml` 生成）、schedule group `oxs-research-sg` 和 schedule `oxs-research`（AD-63、AD-65）、role `oxs-scheduler` | `oxs-network`、`oxs-identity` |
 | `oxs-ops` | 已部署（`infra/ops_stack.py`） | EventBridge rule、task 停止事件的 log group、alarm 和 metric filter（含每个上线策略的回撤 alarm）、dashboard `OXS-Infra`、`OXS-Strategy`、SNS topic `oxs-alerts`、`oxs-cost-stop`、`oxs-research-stop`，budget `oxs-live-budget`、`oxs-research-budget`，Lambda `oxs-cost-stop`、`oxs-research-stop` 和它们的 role | 不依赖其他 stack；读 `strategy/deployments.yaml` 和 `strategy/*/config.yaml` |
 
 第一次部署按下面的顺序做（AD-53）：
@@ -530,19 +531,19 @@ Quant Developer 在本机 `infra/` 下运行 `npx aws-cdk deploy <stack> -c env=
 | `oxs-live`（ARM64，0.5 vCPU / 2 GB，含 public IPv4）：strategy_example 每天 14 次调仓和 1 次 performance，每月约 17.2 小时 | 按次运行 | strategy_example 约 $0.55 |
 | `oxs-data-update`（ARM64，1 vCPU / 4 GB，含 public IPv4）：IBKR 每月约 5.5 小时，Fed 新闻每次约 1 分钟 | 按次运行 | IBKR 约 $0.32，Fed 新闻约 $0.02 |
 | Cloud Map private DNS namespace `oxs.local`（Route 53 private hosted zone $0.50，注册的 Gateway $0.10） | 固定月费 | $0.60 |
-| `oxs-research`（ARM64，0.5 vCPU / 2 GB，含 public IPv4，AD-63）：还没部署；每个交易日一次，每次约 5 分钟 | 按次运行 | 约 $0.06 |
-| Amazon Bedrock 的 Amazon Nova Micro（输入 $0.049、输出 $0.196 / 百万 token，AD-61）：还没开始用；workflow 和 agent 阶段每月约 1254 万输入、110 万输出 | 按 token | 约 $0.83，不算进合计（最多 $2，NFR-21） |
+| `oxs-research`（ARM64，0.5 vCPU / 2 GB，含 public IPv4，AD-63）：每个交易日一次，每次约 5 分钟 | 按次运行 | 约 $0.06 |
+| Amazon Bedrock 的 Amazon Nova Micro（输入 $0.049、输出 $0.196 / 百万 token，AD-61）：workflow 阶段 2026-12-27 在本机试过一天 $0.0065；workflow 和 agent 阶段每月约 1254 万输入、110 万输出 | 按 token | 约 $0.83，不算进合计（最多 $2，NFR-21） |
 | S3（$0.024 / GB·月；现在是空的，假设 5 GB） | 按存储量 | 约 $0.12 |
 | ECR（$0.10 / GB·月；`oxs` 最多 3 个 image，每个约 0.22 GB，`ib-gateway` 约 0.57 GB，共约 1.3 GB，AD-58） | 按存储量 | 约 $0.13 |
 | CloudWatch：metric 2 + 每个上线的 deployment 4 个、alarm 2 + 每个 deployment 1 个、dashboard 2 个（AD-60）、Logs 5 GB 以内、Logs Insights 查询（打开 dashboard 时按扫描量，每月不到 $0.01） | 免费额度内 | $0；第 3 个 deployment 起 metric 每个 deployment +$1.20 |
 | Lambda、SNS 邮件、EventBridge rule 和 Scheduler、Budgets、SSM standard parameter（含 SecureString，AD-9）、KMS managed key `aws/ssm`、IAM、VPC、Internet Gateway、S3 gateway endpoint、security group、CloudFormation、每月 100 GB 以内的流出流量 | 免费额度内 | $0 |
-| **合计**（schedule 已启用，strategy_example、1 个数据供应商，paper 阶段） | — | **约 $9.7**（全天运行约 $29.9） |
+| **合计**（schedule 已启用，strategy_example、1 个数据供应商，paper 阶段） | — | **约 $9.8**（全天运行约 $30.0） |
 
 ![I6 费用](I6-costs.svg)
 
 最大的一项是 ib-gateway。paper 阶段它只在时间窗口内运行，Fargate 和 public IPv4 一共约 $7.9，占 82%；上真钱改回全天运行后约 $28.1，占 94%。窗口的长短由策略的调仓时间决定：strategy_example 从 08:30 到 15:00 每 30 分钟调仓，窗口有 9 小时 20 分钟。成本超标时，先看 Gateway 的运行时间和规格。
 
-schedule 没启用时 Gateway 不运行，每月只有固定月费约 $0.6，低于"预测当月超过 $1"这条通知线。启用以后（现在的状态），paper 阶段合计约 $9.7，高于测试阶段 $3 的停用线（NFR-14），每月 9–10 号前后会被自动停用（第 5.5 节）；全天运行时 Gateway 每天约 $0.92，每月 3–4 号就会停用。停用后每月还剩约 $0.9 的固定月费和存储。
+schedule 没启用时 Gateway 不运行，每月只有固定月费约 $0.6，低于"预测当月超过 $1"这条通知线。启用以后（现在的状态），paper 阶段合计约 $9.8，高于测试阶段 $3 的停用线（NFR-14），每月 9–10 号前后会被自动停用（第 5.5 节）；全天运行时 Gateway 每天约 $0.92，每月 3–4 号就会停用。停用后每月还剩约 $0.9 的固定月费和存储。
 
 ## 7. 写法约定
 

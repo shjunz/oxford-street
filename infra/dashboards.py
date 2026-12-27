@@ -14,8 +14,8 @@ dashboards.py - Sections and widgets of the two CloudWatch dashboards OXS-Infra 
 import aws_cdk as cdk
 from aws_cdk import aws_cloudwatch as cloudwatch
 
-from compute_stack import DATA_SIZE, GATEWAY_SIZE, LIVE_SIZE
-from deploy_config import CLUSTER, DATA_TASK, GATEWAY, LIVE_TASK, log_group
+from compute_stack import DATA_SIZE, GATEWAY_SIZE, LIVE_SIZE, RESEARCH_SIZE
+from deploy_config import CLUSTER, DATA_TASK, GATEWAY, LIVE_TASK, RESEARCH_TASK, log_group
 
 # %%
 # Constants
@@ -32,13 +32,15 @@ def _hourly(size, rates):
 
 LIVE_HOURLY = _hourly(LIVE_SIZE, ARM_RATES)
 DATA_HOURLY = _hourly(DATA_SIZE, ARM_RATES)
+RESEARCH_HOURLY = _hourly(RESEARCH_SIZE, ARM_RATES)
 GATEWAY_HOURLY = _hourly(GATEWAY_SIZE, X86_RATES)
 
 # Log groups, and the price per second of the task that writes each
 LIVE_LOG = log_group(LIVE_TASK)
 DATA_LOG = log_group(DATA_TASK)
+RESEARCH_LOG = log_group(RESEARCH_TASK)
 GATEWAY_LOG = log_group(GATEWAY)
-TASK_LOGS = {LIVE_LOG: LIVE_HOURLY / 3600, DATA_LOG: DATA_HOURLY / 3600}
+TASK_LOGS = {LIVE_LOG: LIVE_HOURLY / 3600, DATA_LOG: DATA_HOURLY / 3600, RESEARCH_LOG: RESEARCH_HOURLY / 3600}
 
 # Filters (dashboard pattern variables): the dashboard replaces each token by the text typed in, .* by default
 VARIABLES = {"account": "Account", "strategy": "Strategy", "deployment": "Deployment", "task": "Task"}
@@ -204,9 +206,10 @@ def infra_sections(alarms, counts, stop_events, cost_stop_log, stop_query, error
             cloudwatch.TextWidget(width=24, height=3, markdown=(
                 "**Actual**：AWS/Billing `EstimatedCharges`（us-east-1，要先在 Billing preferences 打开 "
                 "billing alerts，没打开时没有数据 = N/A）。**Estimated**：运行秒数 × Fargate 单价（"
-                f"oxs-live ${LIVE_HOURLY}/h，oxs-data-update ${DATA_HOURLY}/h，{GATEWAY} ${GATEWAY_HOURLY}/h，"
+                f"oxs-live ${LIVE_HOURLY}/h，oxs-data-update ${DATA_HOURLY}/h，oxs-research ${RESEARCH_HOURLY}/h，"
+                f"{GATEWAY} ${GATEWAY_HOURLY}/h，"
                 "含 public IPv4）。**Allocated**：oxs-live 的估算成本按发起运行的 deployment、account 和 component "
-                "归属，component 只算最外层步骤，嵌套步骤不重复计算。**Shared**：ib-gateway、oxs-data-update、S3、"
+                "归属，component 只算最外层步骤，嵌套步骤不重复计算。**Shared**：ib-gateway、oxs-data-update、oxs-research、S3、"
                 "CloudWatch 由所有 deployment 共用，不分摊，单独显示。")),
             cloudwatch.GraphWidget(title="Actual：每个 AWS service 本月累计（USD）", width=12, height=6,
                                    left=[search("AWS/Billing,Currency,ServiceName", "EstimatedCharges", "Maximum",
@@ -239,11 +242,23 @@ def infra_sections(alarms, counts, stop_events, cost_stop_log, stop_query, error
             ], width=8, task=True),
             cloudwatch.GraphWidget(title="EventBridge Scheduler：调用、目标出错（次）", width=8, height=6, left=[
                 search("AWS/Scheduler", name, "Sum", 3600) for name in ("InvocationAttemptCount", "TargetErrorCount")]),
-            _missing("oxs-live、oxs-data-update 的 CPU、内存：没有 Container Insights（AD-40），"
+            _missing("oxs-live、oxs-data-update、oxs-research 的 CPU、内存：没有 Container Insights（AD-40），"
                      f"只有 {GATEWAY} service 的（08 节）", width=8, height=6),
         ]),
         ("04. Research", [
-            _missing("Research（①–⑥）在 Quant Developer 本机运行，不在 AWS 上，没有耗时和成本日志"),
+            _steps("Research"),
+            _logs("oxs-research 每次运行（秒、退出码）", [RESEARCH_LOG], [
+                "filter ispresent(oxs_run)", *_newest(["exit_code", "seconds", "steps_seconds"])]),
+            cloudwatch.GraphWidget(title="Amazon Bedrock：当天的 LLM 费用（USD）、是否到每天的上限", width=12, height=6,
+                                   left=[cloudwatch.Metric(namespace="oxs", metric_name="LlmCost",
+                                                           dimensions_map={"Research": "hypothesis"},
+                                                           statistic="Maximum", period=cdk.Duration.days(1))],
+                                   right=[cloudwatch.Metric(namespace="oxs", metric_name="LlmCapped",
+                                                            dimensions_map={"Research": "hypothesis"},
+                                                            statistic="Maximum", period=cdk.Duration.days(1))]),
+            _missing("AWS 上只有经济假设：oxs-data-update 的 ②.1–②.2（新闻下载）和 oxs-research 的 ②.3–②.5（AD-63）；"
+                     "Research 的其他步骤在 Quant Researcher、Quant Developer 本机运行，没有 AWS 耗时和成本日志",
+                     width=12, height=6),
         ]),
         ("05. Strategy", [_steps("Strategy", width=24)]),
         ("06. ETL", [

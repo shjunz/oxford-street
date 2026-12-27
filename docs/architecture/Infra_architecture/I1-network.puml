@@ -65,7 +65,7 @@ rectangle "$awst("AWS Region")：和 $aws("S3") bucket $res("oxs-s3-bucket-1213"
   rectangle "AWS regional services（在 $aws("VPC") 外，经 public endpoint 访问）\nIGW 到这里的线：Ⓑ（API）Ⓒ Ⓓ Ⓘ Ⓢ" as SVC <<aws>> {
     rectangle "<$ElasticContainerRegistry{scale=0.4,color=#ED7100}>\n$aws("ECR")\nimage $res("oxs")、$res("ib-gateway")" as ECR <<aws>>
     rectangle "<$SystemsManagerParameterStore{scale=0.4,color=#E7157B}>\n$aws("SSM Parameter Store")\n$res("/oxs/ibkr/")：连接设置、IBKR 登录（SecureString）" as SSM <<aws>>
-    rectangle "$aws("Amazon Bedrock")\n$res("bedrock-runtime")：Amazon Nova Micro\n$job("oxs-research") 经 Converse API 调用（还没部署）" as BR <<aws>>
+    rectangle "$aws("Amazon Bedrock")\n$res("bedrock-runtime")：Amazon Nova Micro\n$job("oxs-research") 经 Converse API 调用" as BR <<aws>>
     rectangle "<$CloudWatch{scale=0.4,color=#E7157B}>\n$aws("CloudWatch Logs")\n保留 30 天" as CWL <<aws>>
   }
 
@@ -75,7 +75,7 @@ rectangle "$awst("AWS Region")：和 $aws("S3") bucket $res("oxs-s3-bucket-1213"
     ' 公共网络配置写在分组标题下：所有 task 相同，不在每个 task 里重复
     rectangle "<$ElasticContainerService{scale=0.4,color=#ED7100}> <b>$awst("ECS cluster") $res("oxs")</b>（只用 $aws("Fargate")）\n<size:12><color:#555555>Cluster: Region 级的逻辑分组，不在 VPC 里 | 画在 VPC 里是因为 task 的 ENI 落在这里的 subnet</color></size>\n<size:12><color:#555555>Network: awsvpc | Public IP: Enabled | Subnets: public-a / public-b | Dynamic Private IP</color></size>\n<size:12><color:#555555>Placement: 每个 task 每次只落在一个 subnet | 跨 AZ 恢复（NFR-4）</color></size>" as ECS <<ecs>> {
       rectangle "<b>Scheduled Tasks</b>（$awst("RunTask")）\n每次触发启动 1 个 Task\n$job("oxs-live")、$job("oxs-data-update") 都用 Ⓕ Ⓖ（Ⓕ 只从 $job("oxs-live") 画出）" as SCHED <<grp>> {
-        rectangle "<$Fargate{scale=0.4,color=#ED7100}>\n$awst("ECS task")\n$job("oxs-research")（还没部署）\n$res("sg-oxs-research")：inbound 无\n$res("sg-ib-gateway") 不放行它（AD-63）" as RSCH <<app>>
+        rectangle "<$Fargate{scale=0.4,color=#ED7100}>\n$awst("ECS task")\n$job("oxs-research")\n$res("sg-oxs-research")：inbound 无\n$res("sg-ib-gateway") 不放行它（AD-63）" as RSCH <<app>>
         rectangle "<$Fargate{scale=0.4,color=#ED7100}>\n$awst("ECS task")\n$job("oxs-live")\n$res("sg-oxs-task")：inbound 无" as LIVE <<app>>
         rectangle "<$Fargate{scale=0.4,color=#ED7100}>\n$awst("ECS task")\n$job("oxs-data-update")\n$res("sg-oxs-task")：inbound 无" as DU <<app>>
       }

@@ -30,7 +30,8 @@ from aws_cdk import aws_servicediscovery as sd
 from aws_cdk import aws_ssm as ssm
 
 from deploy_config import (CLUSTER, CONNECTION_KEYS, DATA_TASK, GATEWAY, GATEWAY_PORTS, GATEWAY_REPOSITORY,
-                           LIVE_TASK, LOGIN_KEYS, OXS_REPOSITORY, RESEARCH_SCHEDULE_GROUP, SCHEDULE_GROUP, env_name,
+                           LIVE_TASK, LOGIN_KEYS, OXS_REPOSITORY, RESEARCH_SCHEDULE_GROUP, RESEARCH_TASK, SCHEDULE_GROUP,
+                           env_name,
                            gateway_windows, log_group, login_name, rebalance_schedules, ssm_name, trades)
 from oxs.execution.rebalance_schedule import execution_rebalance_times
 
@@ -40,9 +41,10 @@ from oxs.execution.rebalance_schedule import execution_rebalance_times
 # Tagged oxs images kept in ECR: the running one and two to roll back to (AD-58)
 OXS_IMAGES_KEPT = 3
 
-# Sizes: (vCPU units, MiB); oxs-live AD-49, oxs-data-update R5, ib-gateway AD-33
+# Sizes: (vCPU units, MiB); oxs-live AD-49, oxs-data-update R5, oxs-research AD-63, ib-gateway AD-33
 LIVE_SIZE = (512, 2048)
 DATA_SIZE = (1024, 4096)
+RESEARCH_SIZE = (512, 2048)
 GATEWAY_SIZE = (512, 2048)
 
 # Seconds between SIGTERM and SIGKILL, the Fargate maximum: time to upload and drop the lock (㉙)
@@ -74,6 +76,10 @@ CLOSE_TIMEZONE = "America/Chicago"
 # Data update command per provider; the news providers need no account and no gateway (AD-62)
 DATA_UPDATE_MODULES = {"ibkr": "oxs.etl.provider.ibkr.pipeline"}
 NEWS_UPDATE_MODULES = {"fed": "oxs.etl.provider.fed.news"}
+
+# oxs-research: every weekday after the Fed news update, Chicago time (AD-63)
+RESEARCH_CRON = "cron(15 17 ? * MON-FRI *)"
+RESEARCH_COMMAND = ["python", "-m", "oxs.research.hypothesis", "run"]
 
 # %%
 # Stack
@@ -139,6 +145,7 @@ class ComputeStack(cdk.Stack):
             return iam.Role.from_role_arn(self, name, r.role_arn, mutable=False)
         execution_role = role("ExecutionRole", identity.execution_role)
         task_role = role("TaskRole", identity.task_role)
+        research_role = role("ResearchRole", identity.research_role)
         gateway_role = role("GatewayRole", identity.gateway_role)
 
         # Images: tags are git shas or IB Gateway versions, never moved (AD-31); oxs keeps the last
@@ -168,13 +175,13 @@ class ComputeStack(cdk.Stack):
                     secrets[env_name(account, key)] = ecs.Secret.from_ssm_parameter(params[account, key])
             return secrets
 
-        # One oxs task definition (oxs-live, oxs-data-update), ARM64 (AD-2)
-        def oxs_task(name, size, names):
+        # One oxs task definition (oxs-live, oxs-data-update, oxs-research), ARM64 (AD-2)
+        def oxs_task(name, size, names, run_role):
             task = ecs.FargateTaskDefinition(
                 self, f"{name}Task", family=name, cpu=size[0], memory_limit_mib=size[1],
                 runtime_platform=ecs.RuntimePlatform(cpu_architecture=ecs.CpuArchitecture.ARM64,
                                                      operating_system_family=ecs.OperatingSystemFamily.LINUX),
-                execution_role=execution_role, task_role=task_role)
+                execution_role=execution_role, task_role=run_role)
             task.add_container(
                 name, container_name=name, image=oxs_image, essential=True, stop_timeout=STOP_TIMEOUT,
                 environment={"OXS_S3_BUCKET": env_config.bucket_name},
@@ -184,8 +191,10 @@ class ComputeStack(cdk.Stack):
                     removal_policy=cdk.RemovalPolicy.DESTROY)))
             return task
 
-        self.live_task = oxs_task(LIVE_TASK, LIVE_SIZE, accounts.values())
-        self.data_task = oxs_task(DATA_TASK, DATA_SIZE, data_accounts.values())
+        self.live_task = oxs_task(LIVE_TASK, LIVE_SIZE, accounts.values(), task_role)
+        self.data_task = oxs_task(DATA_TASK, DATA_SIZE, data_accounts.values(), task_role)
+        # oxs-research: no IBKR settings, its own role (AD-63)
+        self.research_task = oxs_task(RESEARCH_TASK, RESEARCH_SIZE, [], research_role)
 
         # IB Gateway: community image with IBC (AD-43, AD-44), x86_64 only (AD-2)
         gateway_task = ecs.FargateTaskDefinition(
@@ -233,8 +242,9 @@ class ComputeStack(cdk.Stack):
 
     def _schedules(self, env_config, network, identity, strategies, data_accounts):
         """
-        The schedule group oxs, its role, and one schedule per rebalance time,
-        per deployment's performance and per provider's data update.
+        The schedule groups oxs-live-sg and oxs-research-sg, their role, one
+        schedule per rebalance time, per deployment's performance and per
+        provider's data update, and the oxs-research schedule.
 
         Parameters
         ----------
@@ -256,25 +266,28 @@ class ComputeStack(cdk.Stack):
         """
 
         group = scheduler.CfnScheduleGroup(self, "ScheduleGroup", name=SCHEDULE_GROUP)
-        # Research schedules go here, stopped apart from trading (AD-65); empty until oxs-research is deployed
-        scheduler.CfnScheduleGroup(self, "ResearchScheduleGroup", name=RESEARCH_SCHEDULE_GROUP)
+        # Research schedules go here, stopped apart from trading (AD-65)
+        research_group = scheduler.CfnScheduleGroup(self, "ResearchScheduleGroup", name=RESEARCH_SCHEDULE_GROUP)
 
-        # Scheduler role: start these two task definitions and nothing else (AD-26)
+        # Scheduler role: start these three task definitions and nothing else (AD-26)
         role = iam.Role(self, "SchedulerRole", role_name="oxs-scheduler",
                         assumed_by=iam.ServicePrincipal("scheduler.amazonaws.com", conditions={
                             "StringEquals": {"aws:SourceAccount": self.account}}))
         role.add_to_policy(iam.PolicyStatement(
             actions=["ecs:RunTask"],
-            resources=[self.live_task.task_definition_arn, self.data_task.task_definition_arn],
+            resources=[self.live_task.task_definition_arn, self.data_task.task_definition_arn,
+                       self.research_task.task_definition_arn],
             conditions={"ArnEquals": {"ecs:cluster": self.cluster.cluster_arn}}))
         role.add_to_policy(iam.PolicyStatement(
-            actions=["iam:PassRole"], resources=[identity.execution_role.role_arn, identity.task_role.role_arn]))
+            actions=["iam:PassRole"], resources=[identity.execution_role.role_arn, identity.task_role.role_arn,
+                                                 identity.research_role.role_arn]))
         role.add_to_policy(iam.PolicyStatement(
             actions=["ecs:UpdateService"], resources=[self.gateway.service_arn]))
 
         subnets = [s.subnet_id for s in network.vpc.public_subnets]
 
-        def add(name, expression, timezone, task, command, enabled, description):
+        def add(name, expression, timezone, task, command, enabled, description, in_group=group,
+                security_group=network.task_sg):
             # RunTask request, with the task definition revision of this deploy (AD-32)
             request = {
                 "Cluster": self.cluster.cluster_arn,
@@ -283,13 +296,13 @@ class ComputeStack(cdk.Stack):
                 "PlatformVersion": "LATEST",
                 "Count": 1,
                 "NetworkConfiguration": {"AwsvpcConfiguration": {
-                    "Subnets": subnets, "SecurityGroups": [network.task_sg.security_group_id],
+                    "Subnets": subnets, "SecurityGroups": [security_group.security_group_id],
                     "AssignPublicIp": "ENABLED"}},
                 "Overrides": {"ContainerOverrides": [{"Name": task.default_container.container_name,
                                                       "Command": command}]},
             }
             scheduler.CfnSchedule(
-                self, name, name=name, group_name=group.ref, description=description,
+                self, name, name=name, group_name=in_group.ref, description=description,
                 schedule_expression=expression, schedule_expression_timezone=timezone,
                 flexible_time_window=scheduler.CfnSchedule.FlexibleTimeWindowProperty(mode="OFF"),
                 state="ENABLED" if enabled else "DISABLED",
@@ -319,6 +332,11 @@ class ComputeStack(cdk.Stack):
         for provider, module in sorted(NEWS_UPDATE_MODULES.items()):
             add(f"oxs-data-update-{provider}", DATA_UPDATE_CRON, CLOSE_TIMEZONE, self.data_task,
                 ["python", "-m", module], env_config.schedules_enabled, f"{provider} news data update")
+
+        # Economic hypotheses from the day's news, in the group oxs-research-stop disables (AD-63, AD-65)
+        add(RESEARCH_TASK, RESEARCH_CRON, CLOSE_TIMEZONE, self.research_task, RESEARCH_COMMAND,
+            env_config.schedules_enabled, "economic hypotheses from the day's news", research_group,
+            network.research_sg)
 
         # Paper phase: ib-gateway only runs in windows around the enabled runs (AD-55)
         if env_config.trading_mode != "paper" or not env_config.schedules_enabled:

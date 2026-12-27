@@ -14,7 +14,7 @@ Business Overview 指这个模块替谁做什么、在整个系统的哪一步�
 | 适用岗位 | ETL / Quant Researcher（主）、Strategy / Portfolio Manager、Operations / Quant Developer |
 | 职责 | ②.3 读当天新闻和以前提出过的假设；②.4 过滤、写摘要、提出经济假设；②.5 写出摘要和假设；②.6、②.7 Quant Researcher 查看假设、写回状态 |
 | 不做的事 | 不写数学公式、不写因子定义、不做统计检验；不写策略包、不进 rebalance、不下单；不读写 `strategy/`、`accounts/` |
-| 什么时候运行 | 还没部署（PR 9 部署成 ECS task `oxs-research`，每个交易日芝加哥时间 17:15，在新闻下载之后）；现在在本机手动运行 |
+| 什么时候运行 | `run`：ECS task `oxs-research`，每个交易日芝加哥时间 17:15，在新闻下载之后（schedule group `oxs-research-sg`）；`list`、`review`：Quant Researcher 在本机手动运行 |
 
 ### 谁验收哪个 component
 
@@ -107,8 +107,8 @@ Current Status & Roadmap 指已经能用的功能、现在的限制和计划。
 | 类别 | 内容 |
 | --- | --- |
 | 已实现 | 过滤、写摘要、提出经济假设的 workflow；每天的费用上限；运行审计里记下每次调用；`list`、`review` 命令 |
-| 现有限制 | 还没部署，只在本机手动运行；新闻只有 Fed 一家 |
-| 计划 | PR 9 部署 ECS task `oxs-research`；PR 11 把提出假设这一步升级成 agent |
+| 现有限制 | 新闻只有 Fed 一家 |
+| 计划 | PR 11 把提出假设这一步升级成 agent |
 | 待确认 | 没有 |
 
 ## 技术索引

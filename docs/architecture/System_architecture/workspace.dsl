@@ -522,8 +522,11 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
             # The backtest task has its own copy of the 策略包; the stores belong to both groups
             ibkrBacktestGroup = deploymentGroup "backtest"
             ibkrSimulationGroup = deploymentGroup "daily-sim"
+            # oxs-research (PR 9) has a group of its own, so it gets none of the arrows of the other tasks; a group is
+            # not an element, so declaring it here leaves the element IDs as they were
+            ibkrResearchGroup = deploymentGroup "research"
 
-            deploymentNode "Amazon Web Services" "" "AWS" {
+            ibkrAws = deploymentNode "Amazon Web Services" "" "AWS" {
                 ibkrScheduler = infrastructureNode "EventBridge Scheduler" "每个策略的 schedule：\nrebalance 每个调仓时间点一条；\nperformance 一条，每个交易日收盘后\n（回测没有 schedule，在本机手动运行）\n上线、下线步骤见 基础设施 README 5.6" "Amazon EventBridge"
                 ibkrParams = infrastructureNode "SSM Parameter Store" "standard parameter（免费）：IBKR 账户 ID、\nGateway 地址和端口、client ID（String）；\nGateway 登录的 IBKR 用户名、密码（SecureString，\nIBKR 没有 API key）" "AWS Systems Manager Parameter Store"
 
@@ -1059,19 +1062,19 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
             }
         }
         !element hypMain {
-            tags "NotDeployed" "Owner-Ops" "Collab-ETL"
+            tags "Deployed" "Owner-Ops" "Collab-ETL"
         }
         !element hypConfig {
-            tags "NotDeployed" "Owner-ETL" "Collab-Ops"
+            tags "Deployed" "Owner-ETL" "Collab-Ops"
         }
         !element hypWorkflow {
-            tags "NotDeployed" "Owner-ETL" "Collab-Strategy"
+            tags "Deployed" "Owner-ETL" "Collab-Strategy"
         }
         !element hypLlm {
-            tags "NotDeployed" "Owner-Ops" "Collab-ETL"
+            tags "Deployed" "Owner-Ops" "Collab-ETL"
         }
         !element hypReview {
-            tags "NotDeployed" "Owner-ETL"
+            tags "LocalOnly" "Owner-ETL"
         }
         hypMain -> hypWorkflow "run 命令 >> 运行 research_hypothesis"
         hypConfig -> hypLlm "模型、单价、上限 >> 每次调用前读取"
@@ -1083,6 +1086,19 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
         qr -> hypMain "②.7 假设的状态和否决原因 >> review 命令追加写进共享数据，以前的不改｜review 命令" "" "Step02"
         hypMain -> hypReview "review 命令 >> 校验后追加一条评审"
         hypReview -> sharedData "②.7 假设的状态和否决原因 >> review 命令追加写进共享数据，以前的不改｜写进 research/hypothesis_review/{hypothesis_id}/" "" "Step02"
+
+        # oxs-research in C2-deployment-ibkr (added 2026-12-27, PR 9): declared last, so the IDs above and the layout stay
+        !element ibkrAws {
+            ibkrResearchTask = deploymentNode "ECS task: oxs-research" "image oxs，命令 python -m oxs.research.hypothesis run；schedule group oxs-research-sg 里的一条 schedule，每个交易日 17:15（芝加哥时间），在新闻下载之后；不连 ib-gateway｜规格、权限见 I2、I3" "Fargate ARM64, image: oxs｜每个交易日" {
+                containerInstance hypothesis ibkrResearchGroup
+                containerInstance runtime ibkrResearchGroup
+            }
+            ibkrBedrock = infrastructureNode "Amazon Bedrock" "Amazon Nova Micro（amazon.nova-micro-v1:0）\neu-west-2，Converse API；凭证来自 task role oxs-research" "Amazon Bedrock"
+        }
+        ibkrScheduler -> ibkrResearchTask "㉘.1[hypothesis] 启动请求 >> EventBridge 每个交易日 17:15 启动；Amazon Bedrock 当月到 $2 时 oxs-research-stop 停用这条 schedule" "" "Infra"
+        ibkrS3 -> ibkrResearchTask "②.3[hypothesis] 当天的新闻、以前提出过的假设和状态 >> 作为过滤、写摘要、提出假设的输入；用以前提出过的假设去重｜读 providers/fed/bronze/news/、research/" "" "Step02"
+        ibkrResearchTask -> ibkrBedrock "②.4[hypothesis] 过滤、写摘要、提出经济假设的请求 >> 经 Converse API 调用 Amazon Nova Micro；每次输入不超过 10 万 token；回答按 JSON schema 校验｜凭证来自 task role oxs-research" "HTTPS（Bedrock Converse API）" "Step02"
+        ibkrResearchTask -> ibkrS3 "②.5[hypothesis] 新闻摘要、经济假设 >> 追加写进共享数据，以前的不改｜写进 research/news/、research/hypothesis/ / ㉙[hypothesis] 本策略的文件、运行审计 >> 任务结束时保存｜只写运行审计 research/_meta/audit/，带每次 LLM 调用" "" "Step02"
     }
 
     views {
@@ -1328,7 +1344,7 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
             }
         }
 
-        deployment oxs "AWS-IBKR" "C2-deployment-ibkr" "C2 Deployment：AWS 定时运行，券商 IBKR（Docker container：临时的 oxs-live task + 常驻的 ib-gateway task，由 ECS service 维持）｜{steps}｜rebalance ⑦-⑬、⑯-㉔ EventBridge 按调仓频率定时触发，performance ㉕-㉗ 每个交易日收盘后，backtest ⑭-⑮ 在 Quant Developer 本机手动运行，Daily Sim ⑭-⑮ 每个交易日自动（部署未定义），data_update ⑨-⑪ 每日休市后；①-⑥ 见 C2-containers" {
+        deployment oxs "AWS-IBKR" "C2-deployment-ibkr" "C2 Deployment：AWS 定时运行，券商 IBKR（Docker container：临时的 oxs-live task + 常驻的 ib-gateway task，由 ECS service 维持）｜{steps}｜rebalance ⑦-⑬、⑯-㉔ EventBridge 按调仓频率定时触发，performance ㉕-㉗ 每个交易日收盘后，backtest ⑭-⑮ 在 Quant Developer 本机手动运行，Daily Sim ⑭-⑮ 每个交易日自动（部署未定义），data_update ⑨-⑪ 每日休市后，research_hypothesis ②.3-②.5 每个交易日 17:15；①-⑥ 见 C2-containers" {
             include *
             exclude "preTradeRisk -> live"
             exclude "relationship.tag==Aside"

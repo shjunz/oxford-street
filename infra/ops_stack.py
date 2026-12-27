@@ -26,8 +26,9 @@ from aws_cdk import aws_sns_subscriptions as subscriptions
 import dashboards
 from alert_messages import (ALARM_DESCRIPTIONS, COST_STOPPED, RESEARCH_STOPPED, DASHBOARD, STRATEGY_DASHBOARD, TASKS, drawdown_alarm,
                             task_stopped)
-from deploy_config import CLUSTER, DATA_TASK, GATEWAY, LIVE_TASK, RESEARCH_SCHEDULE_GROUP, SCHEDULE_GROUP, log_group
-from oxs.runtime.task import METRIC_KEY, PROVIDER_METRICS, STRATEGY_METRICS
+from deploy_config import (CLUSTER, DATA_TASK, GATEWAY, LIVE_TASK, RESEARCH_SCHEDULE_GROUP, RESEARCH_TASK, SCHEDULE_GROUP,
+                           log_group)
+from oxs.runtime.task import METRIC_KEY, PROVIDER_METRICS, RESEARCH_METRICS, STRATEGY_METRICS
 
 # %%
 # Constants
@@ -172,7 +173,8 @@ class OpsStack(cdk.Stack):
 
         cluster_arn = self.format_arn(service="ecs", resource="cluster", resource_name=CLUSTER)
         failed = [{"containers": {"exitCode": [{"anything-but": 0}]}}, {"stopCode": ["TaskFailedToStart"]}]
-        groups = {LIVE_TASK: f"family:{LIVE_TASK}", DATA_TASK: f"family:{DATA_TASK}", GATEWAY: f"service:{GATEWAY}"}
+        groups = {LIVE_TASK: f"family:{LIVE_TASK}", DATA_TASK: f"family:{DATA_TASK}",
+                  RESEARCH_TASK: f"family:{RESEARCH_TASK}", GATEWAY: f"service:{GATEWAY}"}
         for task in TASKS:
             detail = {"clusterArn": [cluster_arn], "lastStatus": ["STOPPED"], "group": [groups[task]]}
             if task != GATEWAY:
@@ -365,7 +367,7 @@ class OpsStack(cdk.Stack):
 
     def _dashboards(self, env_config, alarms, live_strategies):
         """
-        The news and strategy metrics, a drawdown alarm per scheduled deployment, and
+        The news, LLM and strategy metrics, a drawdown alarm per scheduled deployment, and
         the two dashboards OXS-Infra and OXS-Strategy (AD-60, infra/dashboards.py).
 
         Parameters
@@ -387,6 +389,13 @@ class OpsStack(cdk.Stack):
             logs.MetricFilter(
                 self, f"{name}Filter", log_group=self._task_log(DATA_TASK), metric_namespace=NAMESPACE,
                 metric_name=name, metric_value="$.value", dimensions={"Provider": "$.provider"},
+                filter_pattern=logs.FilterPattern.string_value(f"$.{METRIC_KEY}", "=", name))
+
+        # LLM cost of the day and whether the daily limit was reached, dimension Research (AD-61)
+        for name in RESEARCH_METRICS:
+            logs.MetricFilter(
+                self, f"{name}Filter", log_group=self._task_log(RESEARCH_TASK), metric_namespace=NAMESPACE,
+                metric_name=name, metric_value="$.value", dimensions={"Research": "$.research"},
                 filter_pattern=logs.FilterPattern.string_value(f"$.{METRIC_KEY}", "=", name))
 
         # One metric filter per metric name; the Deployment dimension comes from the line (AD-54)

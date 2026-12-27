@@ -41,12 +41,13 @@ def test_s3_goes_through_the_gateway_endpoint(network, resources):
 
 def test_gateway_only_takes_tws_api_from_the_tasks(network, resources):
     """
-    sg-ib-gateway lets in 4003 / 4004 from sg-oxs-task only; sg-oxs-task lets in nothing (AD-7).
+    sg-ib-gateway lets in 4003 / 4004 from sg-oxs-task only; sg-oxs-task and sg-oxs-research
+    let in nothing, and sg-oxs-research cannot reach the gateway (AD-7, AD-63).
     """
 
     sgs = resources(network, "AWS::EC2::SecurityGroup")
     groups = {t["Value"]: k for k, g in sgs.items() for t in g["Properties"]["Tags"] if t["Key"] == "Name"}
-    assert set(groups) == {"sg-oxs-task", "sg-ib-gateway"}
+    assert set(groups) == {"sg-oxs-task", "sg-ib-gateway", "sg-oxs-research"}
     # EC2 refuses a GroupName starting sg-; the name lives in the Name tag (AD-27)
     assert all("GroupName" not in g["Properties"] for g in sgs.values())
     rules = list(resources(network, "AWS::EC2::SecurityGroupIngress").values())
@@ -54,8 +55,8 @@ def test_gateway_only_takes_tws_api_from_the_tasks(network, resources):
     for r in rules:
         assert r["Properties"]["GroupId"] == {"Fn::GetAtt": [groups["sg-ib-gateway"], "GroupId"]}
         assert r["Properties"]["SourceSecurityGroupId"] == {"Fn::GetAtt": [groups["sg-oxs-task"], "GroupId"]}
-    task_sg = network["Resources"][groups["sg-oxs-task"]]["Properties"]
-    assert "SecurityGroupIngress" not in task_sg
+    for name in ("sg-oxs-task", "sg-oxs-research"):
+        assert "SecurityGroupIngress" not in network["Resources"][groups[name]]["Properties"]
 
 def test_private_namespace(network, resources):
     """

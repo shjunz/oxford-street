@@ -34,12 +34,12 @@ def tasks(compute, resources):
 
 def test_sizes_and_architectures(tasks):
     """
-    oxs tasks on ARM64, the gateway on x86_64, with the sizes of AD-33, AD-49 and R5.
+    oxs tasks on ARM64, the gateway on x86_64, with the sizes of AD-33, AD-49, AD-63 and R5.
     """
 
     sizes = {f: (t["Cpu"], t["Memory"], t["RuntimePlatform"]["CpuArchitecture"]) for f, t in tasks.items()}
     assert sizes == {"oxs-live": ("512", "2048", "ARM64"), "oxs-data-update": ("1024", "4096", "ARM64"),
-                     "ib-gateway": ("512", "2048", "X86_64")}
+                     "oxs-research": ("512", "2048", "ARM64"), "ib-gateway": ("512", "2048", "X86_64")}
 
 def test_oxs_tasks_get_the_bucket_and_connection_settings(tasks):
     """
@@ -54,6 +54,17 @@ def test_oxs_tasks_get_the_bucket_and_connection_settings(tasks):
     data, = tasks["oxs-data-update"]["ContainerDefinitions"]
     assert {s["Name"] for s in data["Secrets"]} == {f"IBKR_DEMO_{k}" for k in ("ACCOUNT_ID", "HOST", "PORT", "CLIENT_ID")}
     assert live["StopTimeout"] == 120 and "abc123" in json.dumps(live["Image"])
+
+def test_research_task_has_its_own_role_and_no_ibkr_settings(tasks):
+    """
+    oxs-research: the oxs image, only OXS_S3_BUCKET, no IBKR setting, task role oxs-research (AD-63).
+    """
+
+    research, = tasks["oxs-research"]["ContainerDefinitions"]
+    assert research["Environment"] == [{"Name": "OXS_S3_BUCKET", "Value": "oxs-test-bucket"}]
+    assert "Secrets" not in research and "abc123" in json.dumps(research["Image"])
+    role = json.dumps(tasks["oxs-research"]["TaskRoleArn"])
+    assert "ResearchRole" in role and "ResearchRole" not in json.dumps(tasks["oxs-live"]["TaskRoleArn"])
 
 def test_gateway_logs_in_and_restarts_after_the_close(tasks):
     """
@@ -142,18 +153,21 @@ def test_one_schedule_per_time_strategy_and_provider(schedules):
         "oxs-performance-other": "cron(15 16 ? * MON-FRI *)",
         "oxs-data-update-ibkr": "cron(45 16 ? * MON-FRI *)",
         "oxs-data-update-fed": "cron(45 16 ? * MON-FRI *)",
+        "oxs-research": "cron(15 17 ? * MON-FRI *)",
     }
     assert {s["ScheduleExpressionTimezone"] for s in schedules.values()} == {"America/Chicago"}
 
 def test_schedules_are_in_the_live_group(compute, schedules, resources):
     """
-    Schedule groups oxs-live-sg and oxs-research-sg; every schedule is in oxs-live-sg, oxs-research-sg is
-    still empty (AD-65).
+    Schedule groups oxs-live-sg and oxs-research-sg; oxs-research is the only schedule in
+    oxs-research-sg, so oxs-research-stop stops nothing else (AD-63, AD-65).
     """
 
     groups = {g["Properties"]["Name"]: k for k, g in resources(compute, "AWS::Scheduler::ScheduleGroup").items()}
     assert set(groups) == {"oxs-live-sg", "oxs-research-sg"}
-    assert {json.dumps(s["GroupName"]) for s in schedules.values()} == {json.dumps({"Ref": groups["oxs-live-sg"]})}
+    research = {n for n, s in schedules.items() if s["GroupName"] == {"Ref": groups["oxs-research-sg"]}}
+    assert research == {"oxs-research"}
+    assert all(s["GroupName"] == {"Ref": groups["oxs-live-sg"]} for n, s in schedules.items() if n not in research)
 
 def test_only_enabled_strategies_run(schedules, synth, make_env, resources):
     """
@@ -210,10 +224,13 @@ def test_run_task_pins_the_revision_and_command(schedules):
     news = json.dumps(schedules["oxs-data-update-fed"]["Target"]["Input"])
     assert '\\"Command\\":[\\"python\\",\\"-m\\",\\"oxs.etl.provider.fed.news\\"]' in news
     assert '{"Ref": "oxsdataupdateTask' in news and "--account" not in news
+    research = json.dumps(schedules["oxs-research"]["Target"]["Input"])
+    assert '\\"Command\\":[\\"python\\",\\"-m\\",\\"oxs.research.hypothesis\\",\\"run\\"]' in research
+    assert '{"Ref": "oxsresearchTask' in research and "ResearchSg" in research and "TaskSg" not in research
 
-def test_scheduler_role_starts_only_the_two_tasks(compute, resources):
+def test_scheduler_role_starts_only_the_three_tasks(compute, resources):
     """
-    oxs-scheduler: RunTask on oxs-live and oxs-data-update, PassRole on their roles (AD-26),
+    oxs-scheduler: RunTask on oxs-live, oxs-data-update and oxs-research, PassRole on their roles (AD-26),
     UpdateService on ib-gateway only (AD-55).
     """
 
@@ -221,8 +238,8 @@ def test_scheduler_role_starts_only_the_two_tasks(compute, resources):
     assert role["Properties"]["RoleName"] == "oxs-scheduler"
     policy, = resources(compute, "AWS::IAM::Policy").values()
     run, pass_role, update = policy["Properties"]["PolicyDocument"]["Statement"]
-    assert run["Action"] == "ecs:RunTask" and len(run["Resource"]) == 2
-    assert pass_role["Action"] == "iam:PassRole"
+    assert run["Action"] == "ecs:RunTask" and len(run["Resource"]) == 3
+    assert pass_role["Action"] == "iam:PassRole" and len(pass_role["Resource"]) == 3
     assert update["Action"] == "ecs:UpdateService" and "GatewayService" in json.dumps(update["Resource"])
 
 def test_paper_gateway_runs_in_windows(schedules, compute, resources):

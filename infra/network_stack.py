@@ -37,6 +37,8 @@ class NetworkStack(cdk.Stack):
         VPC oxs.
     task_sg : ec2.SecurityGroup
         sg-oxs-task: no inbound.
+    research_sg : ec2.SecurityGroup
+        sg-oxs-research: no inbound; sg-ib-gateway does not let it in (AD-63).
     gateway_sg : ec2.SecurityGroup
         sg-ib-gateway: TWS API ports from sg-oxs-task only.
     namespace : sd.PrivateDnsNamespace
@@ -73,6 +75,12 @@ class NetworkStack(cdk.Stack):
             self, "TaskSg", vpc=self.vpc,
             description="oxs-live, oxs-data-update: no inbound", allow_all_outbound=True)
         cdk.Tags.of(self.task_sg).add("Name", "sg-oxs-task")
+
+        # oxs-research: nothing comes in, and the gateway is closed to it (AD-63)
+        self.research_sg = ec2.SecurityGroup(
+            self, "ResearchSg", vpc=self.vpc,
+            description="oxs-research: no inbound, no access to ib-gateway", allow_all_outbound=True)
+        cdk.Tags.of(self.research_sg).add("Name", "sg-oxs-research")
 
         # Gateway: only the TWS API ports, only from the tasks (AD-7)
         self.gateway_sg = ec2.SecurityGroup(

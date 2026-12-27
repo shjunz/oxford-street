@@ -37,10 +37,10 @@ rectangle "AWS（一个 prod 账号，eu-west-2）" as AWS <<aws>> {
     rectangle "$awst("public IP")（ib-gateway 一个）\n$0.005 / 小时 × 205.3 小时（AD-8）\n<b>$1.03</b>（全天运行：$3.65）" as IP <<aws>><<cost>>
   }
 
-  rectangle "<b>按次运行：每次几分钟</b>（约 $0.87 / 月，不含还没部署的 $job("oxs-research")）" as RUNS <<grp>> {
+  rectangle "<b>按次运行：每次几分钟</b>（约 $0.93 / 月）" as RUNS <<grp>> {
     rectangle "<$Fargate{scale=0.4,color=#ED7100}>\n$awst("ECS task") $job("oxs-live")\nARM64，0.5 vCPU / 2 GB（AD-49），每次加一个 $awst("public IP")\n每个策略：$job("rebalance") 每个工作日 × 每个时间点（假设 3 分钟）\n+ $job("performance") 每个交易日（假设 5 分钟）\nstrategy_example 每天 14 次调仓：22 × 47 分钟 ≈ 17.2 小时 × ($0.0268 + $0.005)\n<b>约 $0.55</b>" as LIVE <<app>><<cost>>
     rectangle "<$Fargate{scale=0.4,color=#ED7100}>\n$awst("ECS task") $job("oxs-data-update")\nARM64，1 vCPU / 4 GB，每次加一个 $awst("public IP")\n每个数据供应商每个交易日一次（假设 15 分钟）\n22 × 15 分钟 = 5.5 小时 × ($0.0536 + $0.005)\n<b>约 $0.32 / 数据供应商</b>\nFed 新闻每次约 1 分钟，约 $0.02，合计里忽略" as DATA <<app>><<cost>>
-    rectangle "<$Fargate{scale=0.4,color=#ED7100}>\n$awst("ECS task") $job("oxs-research")（还没部署，AD-63）\nARM64，0.5 vCPU / 2 GB，每次加一个 $awst("public IP")\n每个交易日一次（假设 5 分钟）\n22 × 5 分钟 ≈ 1.8 小时 × ($0.0268 + $0.005)\n<b>约 $0.06</b>（部署后才收）" as RSCH <<app>><<cost>>
+    rectangle "<$Fargate{scale=0.4,color=#ED7100}>\n$awst("ECS task") $job("oxs-research")（AD-63）\nARM64，0.5 vCPU / 2 GB，每次加一个 $awst("public IP")\n每个交易日一次（假设 5 分钟）\n22 × 5 分钟 ≈ 1.8 小时 × ($0.0268 + $0.005)\n<b>约 $0.06</b>" as RSCH <<app>><<cost>>
   }
 
   rectangle "<b>按 token：调用 LLM</b>（还没开始用，不算进合计）" as TOKENS <<grp>> {
@@ -74,7 +74,7 @@ rectangle "AWS（一个 prod 账号，eu-west-2）" as AWS <<aws>> {
   }
 }
 
-rectangle "<$Budgets{scale=0.3,color=#7AA116}> <b>合计和费用线</b>（AD-22）\n\n<b>schedule 没启用</b>：约 <b>$0.6 / 月</b>，只有固定月费\n低于「预测当月超过 $1」这条通知线\n\n<b>现在：schedule 已启用，strategy_example、1 个数据供应商，paper 阶段</b>：约 <b>$9.7 / 月</b>\n每月 9–10 号前后到 $3，自动停用（AD-47）\n\n<b>上真钱、Gateway 全天运行</b>：约 <b>$29.9 / 月</b>，每月 3–4 号就到 $3\n\n<b>每多一个策略</b>：按调仓次数，每次约 $0.0016；第 3 个策略起 metric 超出免费额度，每个再 +$1.20\n\n<b>新闻和经济假设部署后</b>（PR 9）：$job("oxs-research") 约 +$0.06，$aws("Bedrock") 约 +$0.83（最多 $2）\n\n<b>自动停用后</b>：约 $0.9 / 月（固定月费和存储还在收）\n\n要一直运行，正式上线前要重新定费用线" as TOTAL <<net>>
+rectangle "<$Budgets{scale=0.3,color=#7AA116}> <b>合计和费用线</b>（AD-22）\n\n<b>schedule 没启用</b>：约 <b>$0.6 / 月</b>，只有固定月费\n低于「预测当月超过 $1」这条通知线\n\n<b>现在：schedule 已启用，strategy_example、1 个数据供应商，paper 阶段</b>：约 <b>$9.8 / 月</b>\n每月 9–10 号前后到 $3，自动停用（AD-47）\n\n<b>上真钱、Gateway 全天运行</b>：约 <b>$30.0 / 月</b>，每月 3–4 号就到 $3\n\n<b>每多一个策略</b>：按调仓次数，每次约 $0.0016；第 3 个策略起 metric 超出免费额度，每个再 +$1.20\n\n<b>$aws("Bedrock") 另算</b>：约 $0.83（最多 $2，$res("oxs-research-budget")），不在上面的合计里\n\n<b>自动停用后</b>：约 $0.9 / 月（固定月费和存储还在收）\n\n要一直运行，正式上线前要重新定费用线" as TOTAL <<net>>
 
 ALWAYS -[hidden]-> RUNS
 ' 只管排版：按次运行的三个方框排成一列，从上往下是 oxs-data-update、oxs-live、oxs-research

@@ -29,6 +29,7 @@ Business Workflow 指 AWS 上每个工作日的时间表，以及出问题时系
 | 16:05 | IB Gateway 每日重启（IBC，不用重新批准 2FA） | `ib-gateway` |
 | 16:15 | 收盘后表现评估 | `oxs-live`（performance） |
 | 16:45 | 休市后更新数据：IBKR 日线和 Fed 新闻各一个 task | `oxs-data-update` |
+| 17:15 | 读当天的 Fed 新闻，经 Amazon Bedrock 提出经济假设；schedule 在 `oxs-research-sg` 里，不连 Gateway | `oxs-research` |
 | 17:35 | ib-gateway 停止（窗口结束） | `ib-gateway` |
 
 窗口由启用的调仓时间点决定：从第一次运行前 15 分钟到最后一次运行后 50 分钟。上真钱（`trading_mode` 改成 live）后 Gateway 改回全天运行。
@@ -37,6 +38,10 @@ Business Workflow 指 AWS 上每个工作日的时间表，以及出问题时系
 flowchart LR
     SCH[EventBridge Scheduler<br>schedule group oxs-live-sg] -->|按时间点| LIVE[oxs-live task]
     SCH --> DATA[oxs-data-update task]
+    SCHR[EventBridge Scheduler<br>schedule group oxs-research-sg] --> RES[oxs-research task]
+    RES --> BR[Amazon Bedrock<br>Amazon Nova Micro]
+    RES --> S3
+    RES --> CW
     LIVE --> GW[ib-gateway<br>ib-gateway.oxs.local]
     DATA --> GW
     GW --> IB[IBKR]
@@ -70,7 +75,7 @@ Available Resources 指你能看的 dashboard、邮件和费用。
 | dashboard `OXS-Infra` | 13 个 section：运行、耗时、成本、异常，按 C4 步骤编号分 component，默认最近 7 天 | AWS console → CloudWatch → Dashboards |
 | dashboard `OXS-Strategy` | 11 个 section：每个 deployment 的收益、风控、执行和对账，默认最近 90 天 | AWS console → CloudWatch → Dashboards |
 | 告警邮件 | task 失败、Gateway 掉线、没有成功运行、回撤、费用；邮件里写了先查什么 | SNS topic `oxs-alerts` 订阅的邮箱 |
-| 任务日志 | `/ecs/oxs-live`、`/ecs/oxs-data-update`、`/ecs/ib-gateway`、`/aws/events/oxs-task-stopped`，保留 30 天 | CloudWatch Logs |
+| 任务日志 | `/ecs/oxs-live`、`/ecs/oxs-data-update`、`/ecs/oxs-research`、`/ecs/ib-gateway`、`/aws/events/oxs-task-stopped`，保留 30 天 | CloudWatch Logs |
 | 费用 | paper 阶段每月约 $9.7，最大的一项是 ib-gateway（约 $7.9）；明细见 [I 文档第 6 节](../docs/architecture/Infra_architecture/README.md#6-费用) | budget `oxs-live-budget` |
 
 ## 04. Daily Operations
@@ -114,7 +119,7 @@ Current Status & Roadmap 指已经部署的资源、现在的限制和计划。
 | 共用的名字（cluster、端口、SSM 路径），读 `cdk.json` 和 `.env` | [deploy_config.py](deploy_config.py) | — |
 | `oxs-storage`：S3 bucket | [storage_stack.py](storage_stack.py) | I4 |
 | `oxs-network`：VPC、subnet、security group、`oxs.local` | [network_stack.py](network_stack.py) | I1 |
-| `oxs-identity`：IAM role、secret、SSM 参数 | [identity_stack.py](identity_stack.py) | I3 |
+| `oxs-identity`：IAM role（含 `oxs-research` 的 S3 和 Bedrock 权限）、SSM 参数 | [identity_stack.py](identity_stack.py) | I3 |
 | `oxs-compute`：ECS cluster、task definition、ib-gateway service、ECR、schedule | [compute_stack.py](compute_stack.py) | I2 |
 | `oxs-ops`：告警、task 停止事件的 log group、dashboard `OXS-Infra`、`OXS-Strategy` 和每个上线 deployment 的回撤 alarm、budget `oxs-live-budget`、`oxs-research-budget`，$3 和 Amazon Bedrock $2 的自动停用 | [ops_stack.py](ops_stack.py) | I5 |
 | 两个 dashboard 的 section 和 widget、估算成本的单价 | [dashboards.py](dashboards.py) | I5 |

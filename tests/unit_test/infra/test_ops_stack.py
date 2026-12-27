@@ -9,7 +9,7 @@ import json
 import pytest
 
 from alert_messages import ALARM_DESCRIPTIONS, DASHBOARD, STRATEGY_DASHBOARD, TASKS
-from oxs.runtime.task import PROVIDER_METRICS, STRATEGY_METRICS
+from oxs.runtime.task import PROVIDER_METRICS, RESEARCH_METRICS, STRATEGY_METRICS
 
 # %%
 # Ops
@@ -269,6 +269,22 @@ def test_provider_metric_filters(ops, resources):
         assert transform["MetricValue"] == "$.value" and transform["Dimensions"] == [
             {"Key": "Provider", "Value": "$.provider"}]
 
+def test_research_metric_filters(ops, resources):
+    """
+    One filter per LLM metric on /ecs/oxs-research, with the Research dimension from the line
+    (AD-61); OXS-Infra plots them and reads the oxs-research runs.
+    """
+
+    filters = {f["Properties"]["MetricTransformations"][0]["MetricName"]: f["Properties"]
+               for f in resources(ops, "AWS::Logs::MetricFilter").values()}
+    for name in RESEARCH_METRICS:
+        f = filters[name]
+        assert f["LogGroupName"] == "/ecs/oxs-research" and f["FilterPattern"] == f'{{ $.oxs_metric = "{name}" }}'
+        transform, = f["MetricTransformations"]
+        assert transform["Dimensions"] == [{"Key": "Research", "Value": "$.research"}]
+    body = _boards(ops, resources)["OXS-Infra"]
+    assert "LlmCost" in body and "LlmCapped" in body and "oxs-research 每次运行" in body
+
 def test_drawdown_alarm_per_live_deployment(ops, resources):
     """
     Only enabled deployments get an alarm, at config.yaml drawdown.threshold, and lines on OXS-Strategy.
@@ -298,14 +314,14 @@ def test_drawdown_alarm_default_threshold(synth, make_env, strategies, resources
 def test_strategy_dashboard_without_live_strategies(synth, make_env, resources):
     """
     Nothing scheduled: OXS-Strategy says so (N/A), with no strategy metric filter or drawdown alarm; only
-    the provider metric filters stay.
+    the provider and research metric filters stay.
     """
 
     ops = synth(make_env(schedules_enabled=False), live_strategies=[])["ops"]
     assert "没有上线的 deployment" in _boards(ops, resources)["OXS-Strategy"]
     names = {f["Properties"]["MetricTransformations"][0]["MetricName"]
              for f in resources(ops, "AWS::Logs::MetricFilter").values()}
-    assert names == set(PROVIDER_METRICS) and not resources(ops, "AWS::CloudWatch::Alarm")
+    assert names == set(PROVIDER_METRICS) | set(RESEARCH_METRICS) and not resources(ops, "AWS::CloudWatch::Alarm")
 
 def test_widgets_fit_the_grid(ops, resources):
     """

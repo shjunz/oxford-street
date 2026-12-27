@@ -51,6 +51,11 @@ TASKS = {
         OXS_EXIT_CODES,
         "第二天会整体重跑；调仓前 oxs-live 自己合并当天下载的数据（NFR-3）",
     ]),
+    "oxs-research": ("经济假设（读当天新闻，调用 Amazon Nova Micro）", [
+        OXS_EXIT_CODES,
+        "交易不受影响；当天可以手动重跑 python -m oxs.research.hypothesis run，只补没有摘要的新闻（AD-63）",
+        "刚收到 Amazon Bedrock 到 $2 停用的邮件时，当月不再运行，是预期的（AD-65）",
+    ]),
     "ib-gateway": ("IB Gateway（连接 IBKR）", [
         "ECS service 会自动启动新的 task；几分钟后还没恢复，看日志，常见原因是 2FA 没批准",
         "paper 阶段 Gateway 只在时间窗口内运行，按计划的启停不发这封邮件（AD-55）",
