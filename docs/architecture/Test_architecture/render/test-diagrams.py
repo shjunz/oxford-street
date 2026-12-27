@@ -115,6 +115,7 @@ GROUPS = [
     ("unit", "ECS、ECR 和 schedule", ["common"], ["infra/test_compute_stack.py"], ["infra/compute_stack.py"], ""),
     ("unit", "告警、dashboard 和回撤 alarm", ["common"], ["infra/test_ops_stack.py"],
      ["infra/ops_stack.py", "infra/dashboards.py"], ""),
+    ("unit", "dashboard 样例的示例值", ["common"], ["infra/test_dashboard_example.py"], ["infra/dashboards.py"], ""),
     ("unit", "$3 自动停用", ["common"], ["infra/test_cost_stop.py"], ["infra/cost_stop.py"], ""),
     ("integration", "下载到 gold", ["etl"], ["test_etl_pipeline.py"], [], "⑨ ⑩ ⑪.1 ⑪.2 ⑪.3 ⑪.4"),
     ("integration", "策略取数和权重", ["strategy", "etl"], ["test_strategy_data.py"], [],

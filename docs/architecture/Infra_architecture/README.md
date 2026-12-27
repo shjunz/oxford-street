@@ -427,6 +427,8 @@ dashboard（AD-60）：
 
 上线前、实盘不足 1 个交易日时策略 metric 没有点。deployment 上线、切换后要 deploy `oxs-ops`，回撤 alarm 和 `OXS-Strategy` 的图才会加上或去掉。dashboard 只用来看；alarm、通知都不依赖它。
 
+两个 dashboard 的样例 PDF 在 `docs/report_example/2_cloudwatch_dashboard/`：`make dashboard-examples` 读 prod 上部署的 dashboard，逐个运行 widget 的查询、读 metric，没有数据的 widget 用示例数字并在页面上标出。`infra/dashboards.py` 加减表格的列或 metric 时，要同时改 `docs/render/dashboard_example/build.py` 的示例值，`tests/unit_test/infra/test_dashboard_example.py` 会报出缺的或多的；deploy `oxs-ops` 后重新生成样例。`stats` 的别名不能和查询读的字段同名（例如 `latest(status) as status`），否则 Logs Insights 拒绝这条查询，或者丢掉用到这个字段的列。
+
 收到通知后，Quant Developer 按下面的步骤处理：
 
 - **task 失败、Gateway 掉线、data_update 没跑完、调仓没有运行审计**：按第 4 节对应故障的“怎么恢复”处理。
@@ -505,7 +507,7 @@ Quant Developer 在本机 `infra/` 下运行 `npx aws-cdk deploy <stack> -c env=
 
 1. **测试**：make 里哪些检查要先通过：未定义（PD-20）。
 2. **构建**：在 Quant Developer 本机构建、准备两个 image（AD-30）。
-   - `oxs`：仓库根目录的 `Dockerfile`，`make image` 构建 linux/arm64（Graviton）；image 里设 `OXS_GIT_SHA` = 当前提交，工作区有没提交的改动时拒绝构建。只装 task 用到的依赖，不加 provenance、SBOM 记录，ECR 只保留最近 3 个（AD-58）。image 里只有 `src/`、`strategy/` 和 `docs/architecture/Data_architecture/D3_physical/schemas/`：`oxs.research.hypothesis` 用这些 D3 schema 校验模型的回答和写出的文件。
+   - `oxs`：仓库根目录的 `Dockerfile`，`make image` 构建 linux/arm64（Graviton）；image 里设 `OXS_GIT_SHA` = 当前提交，工作区有没提交的改动时拒绝构建。只装 task 用到的依赖，不加 provenance、SBOM 记录，ECR 只保留最近 3 个（AD-58）。image 里只有 `src/`、`strategy/` 和 `docs/architecture/Data_architecture/D3_physical/schemas/`：`oxs.research.hypothesis` 用这些 D3 schema 校验模型的回答和写出的文件。task 运行时只写 `data/`、`strategy/`、`accounts/`，这三个文件夹归非 root 用户 `oxs`，其他地方不可写；代码新增写本地的文件夹时要同时改 `Dockerfile`，`tests/unit_test/runtime/test_task.py` 会检查。
    - `ib-gateway`：linux/amd64（IBKR 只有 x64 安装包）；社区 image `gnzsnz/ib-gateway` 的 stable 系列（AD-44），版本写在 `cdk.json` 的 `ib_gateway_version`，`make ib-gateway-image` 原样复制到我们的 ECR，打印 digest 写进 `ib_gateway_digest`，task definition 按 digest 引用（AD-43）。
    - image tag 用 git sha 或 IB Gateway 版本号，不用 `latest`；ECR 的 tag 不能覆盖（AD-31）。
 3. **推送**：`make push-image` 把 `oxs` 推到 ECR，经 internet，HTTPS。

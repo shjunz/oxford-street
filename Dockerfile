@@ -1,12 +1,13 @@
-# Dockerfile - Image oxs: the code of the ECS tasks oxs-live and oxs-data-update.
+# Dockerfile - Image oxs: the code of the ECS tasks oxs-live, oxs-data-update and oxs-research.
 #
 # Build it with `make image` (linux/arm64, for Graviton Fargate, AD-2): the tag and OXS_GIT_SHA are
 # the current commit (AD-31). The task definition gives the command, e.g.
 #     python -m oxs.live rebalance strategy_example --submit
 #     python -m oxs.etl.provider.ibkr.pipeline --account STRATEGY_EXAMPLE
 #
-# The code runs from /app/src with the repo layout (strategy/ and data/ next to src/), as on the
-# Quant Developer's machine: oxs.etl.paths finds data/ and strategy/ from the source files.
+# The code runs from /app/src with the repo layout (strategy/, accounts/ and data/ next to src/), as on
+# the Quant Developer's machine: oxs.etl.paths finds data/ and strategy/ from the source files, and
+# oxs.runtime.task puts the account folders (account fence, lock) in accounts/.
 
 # Python and uv, pinned
 FROM ghcr.io/astral-sh/uv:0.11.17-python3.12-trixie-slim
@@ -32,9 +33,11 @@ COPY strategy ./strategy
 # D3 schemas: src/oxs/research/hypothesis checks the LLM answers and its records against them
 COPY docs/architecture/Data_architecture/D3_physical/schemas ./docs/architecture/Data_architecture/D3_physical/schemas
 
-# Non-root user; data/ and strategy/ are written during a run and emptied when the task ends.
+# Non-root user; data/, strategy/ and accounts/ are written during a run and emptied when the task ends
+# (tests/unit_test/runtime/test_task.py checks every folder oxs.runtime.task writes is here).
 # COPY keeps the file modes of the build machine, so src/ and docs/ are made readable for every user
-RUN useradd --create-home --uid 1000 oxs && mkdir -p data && chown -R oxs:oxs data strategy && chmod -R a+rX src docs
+RUN useradd --create-home --uid 1000 oxs && mkdir -p data accounts && chown -R oxs:oxs data strategy accounts \
+    && chmod -R a+rX src docs
 USER oxs
 
 # Commit of this image, written into every audit log (oxs.runtime.storage)

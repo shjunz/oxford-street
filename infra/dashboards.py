@@ -7,7 +7,8 @@ dashboards.py - Sections and widgets of the two CloudWatch dashboards OXS-Infra 
 # read the JSON log lines of oxs.runtime.task (oxs_step, oxs_run, oxs_event) with Logs Insights;
 # only the four strategy metrics and the two success counts are CloudWatch metrics, so run, deployment
 # and account ids never become metric dimensions. What is not measured is a text widget saying N/A,
-# never a zero.
+# never a zero. A stats alias never repeats a field the query reads (latest(status) as status): Logs Insights
+# then refuses the query ("Cycle found in operation dependency graph") or drops the aggregates that use the field.
 
 # %%
 # Imports
@@ -98,7 +99,7 @@ def _run_cost(group, by, width=12):
     return _logs(f"{group}：估算成本（USD，运行秒数 × Fargate 单价）", [group], [
         "filter ispresent(oxs_run)",
         f"fields seconds * {TASK_LOGS[group]:.10f} as usd, seconds - steps_seconds as outside_s",
-        "stats count(*) as runs, sum(seconds) as seconds, sum(outside_s) as outside_steps_s,"
+        "stats count(*) as runs, sum(seconds) as total_s, sum(outside_s) as outside_steps_s,"
         f" sum(usd) as estimated_usd by {by}",
         "sort estimated_usd desc",
     ], width=width)
@@ -108,7 +109,7 @@ def _component_cost(group, width=12):
     return _logs(f"{group}：每个 component 的估算成本（USD，只算最外层的步骤）", [group], [
         "filter ispresent(oxs_step) and depth = 0",
         f"fields seconds * {TASK_LOGS[group]:.10f} as usd",
-        "stats sum(seconds) as seconds, sum(usd) as estimated_usd by component, command",
+        "stats sum(seconds) as total_s, sum(usd) as estimated_usd by component, command",
         "sort estimated_usd desc",
     ], width=width)
 
@@ -193,7 +194,7 @@ def infra_sections(alarms, counts, stop_events, cost_stop_log, stop_query, error
             alarm_widget,
             _logs("在运行的 deployment（最近一次运行时的状态）", [LIVE_LOG], [
                 'filter oxs_event = "deployment"',
-                "stats latest(status) as status, latest(account) as account, latest(strategy) as strategy,"
+                "stats latest(status) as last_status, latest(account) as last_account, latest(strategy) as last_strategy,"
                 " latest(@timestamp) as last_run by deployment",
             ], width=8),
             _logs("task 运行结果（次数）", TASK_LOGS, [
@@ -360,13 +361,13 @@ def strategy_sections(drawdowns, metric):
             *overview,
             _logs("每个 deployment 最近一次 performance（空 = N/A）", [LIVE_LOG], [
                 'filter oxs_event = "performance"',
-                "stats latest(nav) as nav, latest(pnl) as pnl, latest(cumulative_return) as cumulative_return,"
-                " latest(sharpe) as sharpe, latest(drawdown) as drawdown, latest(last) as last_session"
+                "stats latest(nav) as last_nav, latest(pnl) as last_pnl, latest(cumulative_return) as last_cumulative_return,"
+                " latest(sharpe) as last_sharpe, latest(drawdown) as last_drawdown, latest(last) as last_session"
                 " by deployment, account, strategy",
             ]),
             _logs("deployment 时间线（第一次、最后一次运行）", [LIVE_LOG], [
                 'filter oxs_event = "deployment"',
-                "stats min(@timestamp) as first_run, max(@timestamp) as last_run, latest(status) as status,"
+                "stats min(@timestamp) as first_run, max(@timestamp) as last_run, latest(status) as last_status,"
                 " latest(`start`) as start_at, latest(`end`) as end_at by deployment, account, strategy",
                 "sort first_run asc",
             ]),

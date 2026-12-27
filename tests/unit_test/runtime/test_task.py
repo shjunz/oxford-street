@@ -423,3 +423,21 @@ def test_event_lines_keep_missing_values_as_null(monkeypatch, capsys):
     task.print_event("performance", {"sharpe": float("nan"), "nav": float("inf"), "pnl": None, "orders": 0})
     assert json.loads(capsys.readouterr().out) == {"oxs_event": "performance", "sharpe": None, "nav": None,
                                                    "pnl": None, "orders": 0}
+
+# %%
+# Image
+
+def test_image_lets_the_task_write_its_folders():
+    """
+    Every top-level folder a task writes on the local disk (data/, strategy/{name}, accounts/{account})
+    is made and given to the non-root user oxs in the Dockerfile; otherwise the task stops with
+    PermissionError on AWS (2026-12-25: accounts/ for the account fence).
+    """
+
+    folders = {paths.DATA_DIR.name, task._strategy_folder("demo").parent.name, task.account_folder("DEMO").parent.name}
+    dockerfile = (paths.DATA_DIR.parent / "Dockerfile").read_text().replace("\\\n", " ")
+    user = next(line for line in dockerfile.splitlines() if line.startswith("RUN useradd"))
+    made = set(user.split("mkdir -p ")[1].split("&&")[0].split())
+    owned = set(user.split("chown -R oxs:oxs ")[1].split("&&")[0].split())
+    assert folders == {"data", "strategy", "accounts"}
+    assert folders <= owned and folders - {"strategy"} <= made

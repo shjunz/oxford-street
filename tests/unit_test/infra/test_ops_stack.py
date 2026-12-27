@@ -5,6 +5,7 @@ test_ops_stack.py - Unit tests of infra/ops_stack.py and infra/dashboards.py: th
 # %%
 # Imports
 import json
+import re
 
 import pytest
 
@@ -202,6 +203,24 @@ def test_dashboard_sections_and_filters(ops, resources, name, count):
         ("pattern", f"__oxs_{key}__", ".*") for key in ("account", "strategy", "deployment", "task")]
     text = json.dumps(body, ensure_ascii=False)
     assert all(f"__oxs_{key}__" in text for key in ("account", "strategy", "deployment", "task")) and "N/A" in text
+
+@pytest.mark.parametrize("name", ["OXS-Infra", "OXS-Strategy"])
+def test_stats_aliases_are_not_fields_the_query_reads(ops, resources, name):
+    """
+    No stats alias repeats a field its query reads before or inside the stats (latest(status) as status):
+    Logs Insights refuses such a query, or drops the aggregates that use the field.
+    """
+
+    clashes = []
+    for widget in _bodies(ops, resources)[name]["widgets"]:
+        if widget["type"] != "log":
+            continue
+        before, _, stats = widget["properties"]["query"].rpartition("stats ")
+        aggregates = stats.split(" by ")[0].split("\n")[0]
+        aliases = set(re.findall(r"\bas (\w+)", aggregates))
+        read = set(re.findall(r"[@\w.]+", before)) | set(re.findall(r"\(([^()]*)\)", aggregates))
+        clashes += [(widget["properties"]["title"], a) for a in sorted(aliases & read)]
+    assert not clashes
 
 def test_infra_dashboard_reads_the_logs_and_metrics(ops, resources):
     """
