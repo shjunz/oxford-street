@@ -138,7 +138,7 @@ package "s3://$res("oxs-s3-bucket-1213")/　$awst("versioning") 开启，$awst("
   }
   package "providers/{provider}/　所有策略共享" as P #FFFFFF {
     rectangle "<b>RES-1</b> NewsArticle（全文，只在 fed）" as Pe8 <<res>> <<entity>>
-    rectangle "<b>RES-1</b>　bronze/news/{download_date}_{feed}.jsonl\n<color:#555555>保留：15 天后删除</color>" as Pf8 <<res>> <<file>>
+    rectangle "<b>RES-1</b>　bronze/news/{download_date}_feed={feed}.jsonl\n<color:#555555>保留：15 天后删除</color>" as Pf8 <<res>> <<file>>
     rectangle "<b>CAT-9</b> AuditLog + <b>CAT-10</b> ObjectEntry" as Pe7 <<cat>> <<entity>>
     rectangle "<b>CAT-9、CAT-10</b>　_meta/audit/{run_id}.json\n<color:#555555>保留：永不删除</color>" as Pf7 <<cat>> <<file>>
     rectangle "<b>CAT-6</b> DownloadRecord" as Pe6 <<cat>> <<entity>>

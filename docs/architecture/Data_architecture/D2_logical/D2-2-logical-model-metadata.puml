@@ -70,6 +70,7 @@ package "CAT 数据目录与运行元数据" $C_CAT {
       * filters : object
       * columns : string[] | null
       * downloaded_at : datetime（这批行最早的 known_from）
+      articles / body_bytes : int、capped : bool（只有 fed 的 news）
     }
     ' FeatureRecord 写在 CleanRecord 前面：10、11 各走一条竖线，不在 FeatureRecord 的同一处进出
     entity "CAT-8 FeatureRecord 特征记录" as FeatureRecord {

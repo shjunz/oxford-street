@@ -291,7 +291,7 @@
 | EXE-9 Settlement | `run_output.settlement` | `strategy/{name}/records/settlement.json` | ㉗（`--settle`） | ⑥（`deployment close`） |
 | EXE-10 MarginSnapshot | `run_output.margin_snapshot` | `strategy/{name}/records/ibkr-margin.csv` | ⑰、㉕.4 | 人工对账 |
 | EXE-11 OrderEvent | `run_output.order_event` | `strategy/{name}/records/ibkr-order-events.csv` | ⑯.3、㉓、㉕.3 | 人工对账 |
-| RES-1 NewsArticle（全文）+ CAT-6 DownloadRecord | `bronze.fed.news` | `providers/fed/bronze/news/{download_date}_{feed}.jsonl` + `.json`（15 天后删掉） | ②.2 | ②.3 |
+| RES-1 NewsArticle（全文）+ CAT-6 DownloadRecord | `bronze.fed.news` | `providers/fed/bronze/news/{download_date}_feed={feed}.jsonl` + `.json`（15 天后删掉） | ②.2 | ②.3 |
 | RES-1 NewsArticle（标题、链接、发布时间） | `research.news_index` | `research/news/date={YYYY-MM-DD}/index.jsonl`（Glacier Instant Retrieval） | ②.2 | ②.3 |
 | RES-2 NewsSummary | `research.news_summary` | `research/news/date={YYYY-MM-DD}/summary.jsonl`（Glacier Instant Retrieval） | ②.5 | ②.3（agent 阶段查以前的新闻） |
 | RES-3 EconomicHypothesis | `research.hypothesis` | `research/hypothesis/date={YYYY-MM-DD}/{run_id}.json` | ②.5 | ②.3、②.6 |

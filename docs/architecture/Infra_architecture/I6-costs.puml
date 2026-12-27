@@ -39,7 +39,7 @@ rectangle "AWS（一个 prod 账号，eu-west-2）" as AWS <<aws>> {
 
   rectangle "<b>按次运行：每次几分钟</b>（约 $0.87 / 月，不含还没部署的 $job("oxs-research")）" as RUNS <<grp>> {
     rectangle "<$Fargate{scale=0.4,color=#ED7100}>\n$awst("ECS task") $job("oxs-live")\nARM64，0.5 vCPU / 2 GB（AD-49），每次加一个 $awst("public IP")\n每个策略：$job("rebalance") 每个工作日 × 每个时间点（假设 3 分钟）\n+ $job("performance") 每个交易日（假设 5 分钟）\nstrategy_example 每天 14 次调仓：22 × 47 分钟 ≈ 17.2 小时 × ($0.0268 + $0.005)\n<b>约 $0.55</b>" as LIVE <<app>><<cost>>
-    rectangle "<$Fargate{scale=0.4,color=#ED7100}>\n$awst("ECS task") $job("oxs-data-update")\nARM64，1 vCPU / 4 GB，每次加一个 $awst("public IP")\n每个数据供应商每个交易日一次（假设 15 分钟）\n22 × 15 分钟 = 5.5 小时 × ($0.0536 + $0.005)\n<b>约 $0.32 / 数据供应商</b>" as DATA <<app>><<cost>>
+    rectangle "<$Fargate{scale=0.4,color=#ED7100}>\n$awst("ECS task") $job("oxs-data-update")\nARM64，1 vCPU / 4 GB，每次加一个 $awst("public IP")\n每个数据供应商每个交易日一次（假设 15 分钟）\n22 × 15 分钟 = 5.5 小时 × ($0.0536 + $0.005)\n<b>约 $0.32 / 数据供应商</b>\nFed 新闻每次约 1 分钟，约 $0.02，合计里忽略" as DATA <<app>><<cost>>
     rectangle "<$Fargate{scale=0.4,color=#ED7100}>\n$awst("ECS task") $job("oxs-research")（还没部署，AD-63）\nARM64，0.5 vCPU / 2 GB，每次加一个 $awst("public IP")\n每个交易日一次（假设 5 分钟）\n22 × 5 分钟 ≈ 1.8 小时 × ($0.0268 + $0.005)\n<b>约 $0.06</b>（部署后才收）" as RSCH <<app>><<cost>>
   }
 

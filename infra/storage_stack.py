@@ -3,8 +3,9 @@ storage_stack.py - The S3 bucket of all data and records, with its retention rul
 """
 
 # The rules are D3.1 (docs/architecture/Data_architecture/D3_physical/D3-1-storage-layout.svg).
-# Every file stays in the Standard storage class: the files are small, and S3 does
-# not move objects under 128 KB to a cheaper class by default.
+# Files are written in the Standard storage class, except research/news/, which oxs.runtime.storage writes
+# straight to Glacier Instant Retrieval (AD-62): the files are small, and S3 does not move objects under
+# 128 KB to a cheaper class by default.
 
 # %%
 # Imports
@@ -43,6 +44,10 @@ class StorageStack(cdk.Stack):
             # Replaced feature files: rebuilt from gold if ever needed
             # feature 被覆盖的旧版本，30 天后删除；当前版本不动
             s3.LifecycleRule(id="feature-old-versions", prefix="feature/", noncurrent_version_expiration=days(30)),
+            # News full text: 15 days are enough to summarize and rerun; the index and summaries stay (AD-62)
+            # 新闻全文 15 天后删除；同一天重写留下的旧版本 1 天后删除
+            s3.LifecycleRule(id="fed-news-full-text", prefix="providers/fed/bronze/news/", expiration=days(15),
+                             noncurrent_version_expiration=days(1)),
         ]
 
         # SSE-S3 rather than KMS: oxs.runtime.storage relies on an object's ETag being its MD5

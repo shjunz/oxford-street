@@ -328,6 +328,9 @@ CAT,CAT-6,DownloadRecord,3,table,,,string,是,供应商表名（= dataset）,TRA
 CAT,CAT-6,DownloadRecord,4,filters,,,object,是,下载时的过滤条件，原样记录,"{""conId"": 515416632, ""date"": {""gte"": ""2025-12-15""}}"
 CAT,CAT-6,DownloadRecord,5,columns,,,string[] | null,是,选取的列；null = 全部,null
 CAT,CAT-6,DownloadRecord,6,downloaded_at,,,datetime,是,UTC，精确到秒,2026-01-02T03:04:05+00:00
+CAT,CAT-6,DownloadRecord,7,articles,,,int ≥ 0,否,只在 fed 的 news：这个文件里的新闻篇数，含同一天前几次运行的,35
+CAT,CAT-6,DownloadRecord,8,body_bytes,,,int ≥ 0,否,只在 fed 的 news：这个文件里正文的 UTF-8 字节数,278366
+CAT,CAT-6,DownloadRecord,9,capped,,,bool,否,只在 fed 的 news：true = 当天的正文到了 1 MB 限额，还有新闻没下载,false
 CAT,CAT-7,CleanRecord,1,filename,"PK,FK",DataFile,string,是,隐含：gold 文件的 filename，扩展名换成 .json,
 CAT,CAT-7,CleanRecord,2,start,,,date | null,是,最早一行的日期（instrument_identifier 取 valid_from）；没有日期列的表（instrument）为 null,2018-01-02
 CAT,CAT-7,CleanRecord,3,end,,,date | null,是,最晚一行的日期（instrument_identifier 取 valid_from）；没有日期列的表（instrument）为 null,2026-01-02

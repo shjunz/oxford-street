@@ -45,6 +45,7 @@ LEVELS = {"unit": "单元", "integration": "集成", "functional": "端到端"}
 GROUPS = [
     ("unit", "原始数据下载", ["etl"], ["etl/provider/ibkr/test_extract.py", "etl/test_paths.py"],
      ["provider/ibkr/extract.py", "paths.py"], "⑨ ⑩ ⑪.1"),
+    ("unit", "新闻下载", ["etl"], ["etl/provider/fed/test_news.py"], ["provider/fed/news.py"], "②.1 ②.2"),
     ("unit", "证券主表", ["etl"], ["etl/provider/ibkr/test_instruments.py"], ["provider/ibkr/instruments.py"], "⑪.2"),
     ("unit", "下载计划、标准化", ["etl"], ["etl/provider/ibkr/test_pipeline.py", "etl/test_unify.py"],
      ["provider/ibkr/pipeline.py", "unify.py"], "⑨ ⑩ ⑪.3"),

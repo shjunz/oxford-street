@@ -71,8 +71,9 @@ PERFORMANCE_TIME = time(16, 15)
 DATA_UPDATE_TIME = time(16, 45)
 CLOSE_TIMEZONE = "America/Chicago"
 
-# Data update command per provider
+# Data update command per provider; the news providers need no account and no gateway (AD-62)
 DATA_UPDATE_MODULES = {"ibkr": "oxs.etl.provider.ibkr.pipeline"}
+NEWS_UPDATE_MODULES = {"fed": "oxs.etl.provider.fed.news"}
 
 # %%
 # Stack
@@ -315,6 +316,9 @@ class ComputeStack(cdk.Stack):
             add(f"oxs-data-update-{provider}", DATA_UPDATE_CRON, CLOSE_TIMEZONE, self.data_task,
                 ["python", "-m", DATA_UPDATE_MODULES[provider], "--account", account],
                 env_config.schedules_enabled, f"{provider} data update")
+        for provider, module in sorted(NEWS_UPDATE_MODULES.items()):
+            add(f"oxs-data-update-{provider}", DATA_UPDATE_CRON, CLOSE_TIMEZONE, self.data_task,
+                ["python", "-m", module], env_config.schedules_enabled, f"{provider} news data update")
 
         # Paper phase: ib-gateway only runs in windows around the enabled runs (AD-55)
         if env_config.trading_mode != "paper" or not env_config.schedules_enabled:

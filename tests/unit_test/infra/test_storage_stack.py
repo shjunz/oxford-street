@@ -46,12 +46,19 @@ def test_bucket_is_private_versioned_and_kept(bucket):
 
 def test_retention_rules(bucket):
     """
-    The rules of D3.1: only old gold and feature versions are ever deleted,
-    and no file changes its storage class.
+    The rules of D3.1: old gold and feature versions are deleted after 30 days, the Fed news full text
+    after 15 days (AD-62), and no file changes its storage class.
     """
 
     rules = {r["Id"]: r for r in bucket["Properties"]["LifecycleConfiguration"]["Rules"]}
     assert rules["abort-multipart"]["AbortIncompleteMultipartUpload"] == {"DaysAfterInitiation": 7}
     expiring = {r["Prefix"]: r["NoncurrentVersionExpiration"] for i, r in rules.items() if i != "abort-multipart"}
-    assert expiring == {"gold/": {"NoncurrentDays": 30}, "feature/": {"NoncurrentDays": 30}}
-    assert not any("Transitions" in r or "ExpirationInDays" in r for r in rules.values())
+    assert expiring == {
+        "gold/": {"NoncurrentDays": 30},
+        "feature/": {"NoncurrentDays": 30},
+        "providers/fed/bronze/news/": {"NoncurrentDays": 1},
+    }
+    assert {r["Prefix"]: r["ExpirationInDays"] for r in rules.values() if "ExpirationInDays" in r} == {
+        "providers/fed/bronze/news/": 15
+    }
+    assert not any("Transitions" in r for r in rules.values())

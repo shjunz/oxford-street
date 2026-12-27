@@ -41,6 +41,11 @@ except ImportError:   # Windows
 # %%
 # Constants
 
+# S3 storage class by key prefix; every other object is Standard. The news index and summaries are written
+# straight to Glacier Instant Retrieval: they are small, and S3 lifecycle rules do not move objects under
+# 128 KB (AD-62)
+STORAGE_CLASSES = {"research/news/": "GLACIER_IR"}
+
 # Bucket of the S3 backend, None for local files. Read once, so the backend
 # cannot change in the middle of a run
 BUCKET = os.getenv("OXS_S3_BUCKET", "").strip() or None
@@ -411,6 +416,9 @@ class S3Store:
         content_type = mimetypes.guess_type(key)[0]
         if content_type:
             kwargs["ContentType"] = content_type
+        storage_class = next((c for prefix, c in STORAGE_CLASSES.items() if key.startswith(prefix)), None)
+        if storage_class:
+            kwargs["StorageClass"] = storage_class
         condition = {}
         if key.startswith(("gold/", "strategy/")):
             known = self.etags.get(key)

@@ -31,6 +31,7 @@ Business Overview 指这个模块替谁做什么、在整个系统的哪一步�
 | ⑪.2-⑪.4 数据清洗 | 计划 | ETL / Researcher | Execution / Trader | 交易日历、换月日历 |
 | ⑪.5 共享特征 | 部分实现 | ETL / Researcher | Strategy / Portfolio Manager | `feature.py` |
 | 文件布局 | 已实现 | ETL / Researcher | Operations / Quant Developer | `paths.py` |
+| ②.1-②.2 新闻下载 | 已实现 | ETL / Researcher | Strategy / Portfolio Manager | `provider/fed/news.py` |
 <!-- component-owners:end -->
 
 ## 02. Business Workflow
@@ -65,6 +66,8 @@ flowchart LR
 | --- | --- | --- |
 | 策略的 `data.py` | 每次调仓前 | 本策略品种池的合约信息和连续合约日线，只补缺的部分 |
 | `data_update_ibkr` | 每天休市后 | 所有策略品种池的全部数据集，增量写公有 gold，再算共享特征 |
+
+Fed 新闻由另一个任务 `data_update_fed` 下载（②.1-②.2），不写 gold、不用写锁，见技术索引的规则。
 
 ### 日线版本：为什么能复现"当时看到的数据"
 
@@ -155,7 +158,7 @@ Current Status & Roadmap 指已经能用的功能、现在的限制和计划。
 
 | 类别 | 内容 |
 | --- | --- |
-| 已实现 | IBKR 合约信息、到期月合约日线、复权日线、连续合约日线、连续合约日内 K 线；增量下载、增量写 gold、按版本保存；共享特征；data_update 已部署，每个工作日自动运行 |
+| 已实现 | IBKR 合约信息、到期月合约日线、复权日线、连续合约日线、连续合约日内 K 线；增量下载、增量写 gold、按版本保存；共享特征；data_update 已部署，每个工作日自动运行；Fed 新闻稿和讲话的全文、新闻目录（data_update_fed） |
 | 现有限制 | 只有 IBKR 免费数据，历史很短；没有逐项的数据完整性、覆盖率指标（出错就停下）；没有交易日历和换月日历 |
 | 计划 | 合约信息补充字段、交易日历、换月日历（[期货扩展计划](../../../docs/src_next_update/2026_12_25_futures_onboarding_plan.md) PR 4）；持仓量、结算价（PR 7，先在 paper 账户验证）；以后接 Tushare、BaoStock 等供应商，沿用同样的 bronze / gold / feature 分层 |
 | 待确认 | 持仓量、结算价能不能免费取到（PR 7）；IBKR 其余数据按四级记在 [IBKR 期货数据能力目录](../../../docs/architecture/Data_architecture/provider/IBKR/futures-data-catalog.md)，不采集 |
@@ -183,7 +186,12 @@ Current Status & Roadmap 指已经能用的功能、现在的限制和计划。
 .venv/bin/python -m oxs.etl.provider.ibkr.pipeline --account STRATEGY_EXAMPLE --products ES:CME,GC:COMEX --start 2020-01-01
 ```
 
-AWS 上由 EventBridge Scheduler 的 `oxs-data-update-ibkr` 在每个工作日芝加哥时间 16:45 启动 ECS task `oxs-data-update`（`infra/compute_stack.py`）。
+```bash
+# Fed 新闻：读 RSS，下载当天还没下载过的新闻正文（不用 IBKR 账户）
+.venv/bin/python -m oxs.etl.provider.fed.news
+```
+
+AWS 上由 EventBridge Scheduler 的 `oxs-data-update-ibkr`、`oxs-data-update-fed` 在每个工作日芝加哥时间 16:45 启动 ECS task `oxs-data-update`（`infra/compute_stack.py`）。
 
 ### 规则
 
@@ -198,6 +206,7 @@ AWS 上由 EventBridge Scheduler 的 `oxs-data-update-ibkr` 在每个工作日�
 - **记录文件**：每个 bronze 文件旁边有同名 `.json` 下载记录，每个 gold 文件旁边有同名 `.json` 清洗记录，每个 feature 文件旁边有同名 `.json` 特征记录。
 - **共享特征**（[feature.py](feature.py)）：定义写在各策略 config.yaml 的 `features`，这里只有 `return`、`volatility`、`mean` 三个函数。相同的特征集和版本只算一次，品种取各策略品种池的并集；同名同版本但定义不同就报错，已保存的定义也不能改，要把 `version` 加 1。只按最新 gold 算，gold 修订后重算并覆盖。增量更新：特征记录存着算的时候每个 gold 文件的 ETag 和品种；只从 ETag 变了的最早一年起重算，并多读前面够最长窗口用的年份；新特征集、新品种、旧记录（没有 ETag）全量算一次。
 - **读共享特征**：`data.py` 只读不算。晚于最近一次 data_update 的日线沿用最后一个值；已收盘的交易日缺特征时写进运行记录的 `notes`。
+- **Fed 新闻**（[provider/fed/news.py](provider/fed/news.py)）：读 `press_all.xml`、`speeches.xml` 两个 RSS，按顺序下载每篇新闻的网页，取 `id="article"` 一块的正文。RSS 里有约 6 周的旧新闻，用新闻目录里已有的 `news_id` 去重。当天的正文（含同一天前几次运行的）到 1 MB 就停，下载记录写 `capped: true`，并推 metric `NewsBytes`、`NewsCapped`。某篇网页下载失败就跳过，下次运行再下；RSS 本身下载失败时任务返回失败。同一天再运行只追加新的行。全文 15 天后由 S3 lifecycle 删掉，新闻目录写入时用 Glacier Instant Retrieval，长期保存。
 - **供应商元数据**：`provider/ibkr/metadata/` 里的字段映射、数据集和代码表由人工维护，进 git。
 - **存储位置**：路径都相对于仓库的 `data/`，和 S3 的 key 一样。设了环境变量 `OXS_S3_BUCKET` 就读写 S3（[storage.py](../runtime/storage.py)）。
 
@@ -214,6 +223,8 @@ bronze 文件名里，开头是下载日期，后面是按名字排序的过滤�
 | bronze | `providers/ibkr/bronze/CONTFUT_INTRADAY/20261224_bar=30_date=20261125-_exchange=CME_symbol=MES.csv` | MES 连续合约从 2026-11-25 起的 30 分钟 K 线 |
 | gold | `gold/intraday_bar/date=2026-12-24/intraday_bar.parquet` | 2026-12-24（UTC）结束的日内 K 线，带版本 |
 | feature | `feature/price_basic/v1/year=2026/feature.parquet` | 特征集 price_basic 第 1 版 2026 年的值 |
+| bronze | `providers/fed/bronze/news/20261227_feed=speeches.jsonl` | 2026-12-27 下载的 Fed 讲话全文，一篇一行 |
+| research | `research/news/date=2026-12-27/index.jsonl` | 2026-12-27 下载的新闻目录：标题、链接、发布时间，没有正文 |
 
 ### 相关文档
 

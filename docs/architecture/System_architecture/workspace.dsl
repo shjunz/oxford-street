@@ -1023,11 +1023,19 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
                 hypothesis = container "经济假设" "命令行，ECS task oxs-research\n1：读当天新闻，过滤、写摘要\n2：提出经济假设，交给 Quant Researcher\n3：review 记下假设的状态和否决原因\n不写数学公式、不写策略包、不下单" "Python CLI"
             }
         }
+        !element etl {
+            group "②.1-②.2 新闻下载" {
+                fedNews = component "provider/fed/news.py" "②.1 读 Fed RSS，下载新闻网页、取出正文；\n用新闻目录去重，当天正文到 1 MB 就停；\n②.2 全文写 bronze 附下载记录，目录另存；\noxs-data-update-fed 的入口" "Python"
+            }
+        }
+        !element fedNews {
+            tags "Deployed" "Owner-ETL" "Collab-Strategy"
+        }
         fed -> oxs "②.1 GET 新闻目录和正文 >> 读 RSS 得到新闻目录；下载每篇新闻的网页，取出正文；当天的正文到 1 MB 就停止下载" "HTTPS（RSS、网页）" "Step02"
         oxs -> bedrock "②.4 过滤、写摘要、提出经济假设的请求 >> 经 Converse API 调用 Amazon Nova Micro；每次输入不超过 10 万 token；回答按 JSON schema 校验" "HTTPS（Bedrock Converse API）" "Step02"
         qr -> oxs "②.7 假设的状态和否决原因 >> review 命令追加写进共享数据，以前的不改" "" "Step02"
-        fed -> etl "②.1 GET 新闻目录和正文 >> 读 RSS 得到新闻目录；下载每篇新闻的网页，取出正文；当天的正文到 1 MB 就停止下载｜只在 data_update_fed 里" "HTTPS（RSS、网页）" "Step02"
-        etl -> sharedData "②.2 新闻全文（bronze）、新闻目录 >> 全文原样保存，15 天后删掉；标题、链接、发布时间另存成新闻目录，长期保存｜写进 providers/fed/bronze/news/、research/news/" "" "Step02"
+        fed -> fedNews "②.1 GET 新闻目录和正文 >> 读 RSS 得到新闻目录；下载每篇新闻的网页，取出正文；当天的正文到 1 MB 就停止下载｜只在 data_update_fed 里" "HTTPS（RSS、网页）" "Step02"
+        fedNews -> sharedData "②.2 新闻全文（bronze）、新闻目录 >> 全文原样保存，15 天后删掉；标题、链接、发布时间另存成新闻目录，长期保存｜写进 providers/fed/bronze/news/、research/news/" "" "Step02"
         sharedData -> hypothesis "②.3 当天的新闻、以前提出过的假设和状态 >> 作为过滤、写摘要、提出假设的输入；用以前提出过的假设去重" "" "Step02"
         hypothesis -> bedrock "②.4 过滤、写摘要、提出经济假设的请求 >> 经 Converse API 调用 Amazon Nova Micro；每次输入不超过 10 万 token；回答按 JSON schema 校验" "HTTPS（Bedrock Converse API）" "Step02"
         hypothesis -> sharedData "②.5 新闻摘要、经济假设 >> 追加写进共享数据，以前的不改｜写进 research/news/、research/hypothesis/" "" "Step02"

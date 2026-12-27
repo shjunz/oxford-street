@@ -28,7 +28,7 @@ Business Workflow 指 AWS 上每个工作日的时间表，以及出问题时系
 | 08:30–15:00 | strategy_example 每 30 分钟调仓一次，一天 14 次 | `oxs-live`（rebalance） |
 | 16:05 | IB Gateway 每日重启（IBC，不用重新批准 2FA） | `ib-gateway` |
 | 16:15 | 收盘后表现评估 | `oxs-live`（performance） |
-| 16:45 | 休市后更新数据 | `oxs-data-update` |
+| 16:45 | 休市后更新数据：IBKR 日线和 Fed 新闻各一个 task | `oxs-data-update` |
 | 17:35 | ib-gateway 停止（窗口结束） | `ib-gateway` |
 
 窗口由启用的调仓时间点决定：从第一次运行前 15 分钟到最后一次运行后 50 分钟。上真钱（`trading_mode` 改成 live）后 Gateway 改回全天运行。

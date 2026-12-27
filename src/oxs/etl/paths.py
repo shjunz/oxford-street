@@ -7,6 +7,7 @@ local path relative to it is the S3 key:
     gold/{table}/{table}.parquet, gold/{table}/year={YYYY}/{table}.parquet, or
     gold/{table}/date={YYYY-MM-DD}/{table}.parquet
     feature/{feature_set}/v{version}/year={YYYY}/feature.parquet
+    research/news/date={YYYY-MM-DD}/index.jsonl
 '''
 
 # %%
@@ -21,10 +22,14 @@ from pathlib import Path
 # Root of the local data folder: <repo>/data
 DATA_DIR = Path(__file__).resolve().parents[3] / "data"
 
-# Provider folders (bronze), the public gold and the shared features
+# Provider folders (bronze), the public gold, the shared features and the research data (news, hypotheses)
 PROVIDERS_DIR = DATA_DIR / "providers"
 GOLD_DIR = DATA_DIR / "gold"
 FEATURE_DIR = DATA_DIR / "feature"
+RESEARCH_DIR = DATA_DIR / "research"
+
+# News index and summaries, one folder per download date (AD-62)
+NEWS_DIR = RESEARCH_DIR / "news"
 
 # Write lock of the public gold
 GOLD_LOCK = GOLD_DIR / "_meta" / "lock"
@@ -195,3 +200,30 @@ def feature_path(feature_set, version, year):
     path = FEATURE_DIR / feature_set / f"v{version}" / f"year={year}" / "feature.parquet"
 
     return path
+
+# %%
+# News Path
+
+# News index of one download date
+def news_index_path(download_date):
+    """
+    News index of the articles downloaded on one date (Chicago time):
+    research/news/date={YYYY-MM-DD}/index.jsonl.
+
+    Parameters
+    ----------
+    download_date : datetime.date
+        Download date.
+
+    Returns
+    -------
+    path : Path
+        Path of the JSON Lines file.
+
+    Examples
+    --------
+    >>> news_index_path(date(2026, 12, 28)).relative_to(DATA_DIR).as_posix()
+    'research/news/date=2026-12-28/index.jsonl'
+    """
+
+    return NEWS_DIR / f"date={download_date:%Y-%m-%d}" / "index.jsonl"

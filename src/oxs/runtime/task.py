@@ -67,6 +67,13 @@ STRATEGY_METRICS = {
     "Drawdown": "fall of 1 + CumulativeReturn from its peak, the starting capital included",
 }
 
+# Data provider metric log lines {"oxs_metric": name, "provider": ..., "value": ...}, turned into
+# metrics with the dimension Provider (AD-62): name -> what the value is
+PROVIDER_METRICS = {
+    "NewsBytes": "UTF-8 bytes of article text downloaded on the day, at most the daily limit",
+    "NewsCapped": "1 if the day's downloads stopped at the daily limit, 0 if every new article fitted",
+}
+
 # Log lines that are only read by Logs Insights, never turned into metrics: an event of a run, each
 # timed step, and the run itself
 EVENT_KEY = "oxs_event"
@@ -278,6 +285,44 @@ def print_metric(strategy, name, value, deployment=None, account=None):
         return
     print(json.dumps({METRIC_KEY: name, "strategy": strategy, "deployment": deployment or strategy,
                       "account": account, "value": round(float(value), 6)}))
+
+# Provider metric line
+def print_provider_metric(provider, name, value):
+    """
+    Print one data provider metric as a JSON log line. Only with the S3
+    backend, where the task's output goes to CloudWatch Logs; locally nothing
+    is printed.
+
+    Parameters
+    ----------
+    provider : str
+        Data provider, the metric's Provider dimension.
+    name : str
+        A key of PROVIDER_METRICS.
+    value : float
+        Metric value.
+
+    Returns
+    -------
+    None
+
+    Raises
+    ------
+    KeyError
+        If `name` is not in PROVIDER_METRICS.
+
+    Examples
+    --------
+    >>> from unittest import mock
+    >>> with mock.patch.object(storage, "BUCKET", "demo-bucket"):
+    ...     print_provider_metric("fed", "NewsCapped", 0)
+    {"oxs_metric": "NewsCapped", "provider": "fed", "value": 0.0}
+    """
+
+    PROVIDER_METRICS[name]
+    if storage.BUCKET is None:
+        return
+    print(json.dumps({METRIC_KEY: name, "provider": provider, "value": round(float(value), 6)}))
 
 # Event of a run as a log line
 def print_event(kind, fields):

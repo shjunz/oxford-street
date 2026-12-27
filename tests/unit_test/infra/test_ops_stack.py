@@ -9,7 +9,7 @@ import json
 import pytest
 
 from alert_messages import ALARM_DESCRIPTIONS, DASHBOARD, STRATEGY_DASHBOARD, TASKS
-from oxs.runtime.task import STRATEGY_METRICS
+from oxs.runtime.task import PROVIDER_METRICS, STRATEGY_METRICS
 
 # %%
 # Ops
@@ -87,6 +87,8 @@ def test_alarms_skip_weekends(ops, resources):
     patterns = [f["Properties"]["FilterPattern"] for f in resources(ops, "AWS::Logs::MetricFilter").values()
                 if "task finished:" in f["Properties"]["FilterPattern"]]
     assert len(patterns) == 2 and all("exit_code=0" in p for p in patterns)
+    # The data update alarm counts IBKR runs only, so a Fed news run cannot hide a missing price update
+    assert sum("oxs.etl.provider.ibkr.pipeline" in p for p in patterns) == 1
 
 def test_no_alarm_while_nothing_is_scheduled(synth, make_env, resources):
     """
@@ -252,6 +254,21 @@ def test_strategy_metric_filters(ops, resources):
         assert transform["MetricValue"] == "$.value" and transform["Dimensions"] == [
             {"Key": "Deployment", "Value": "$.deployment"}]
 
+def test_provider_metric_filters(ops, resources):
+    """
+    One filter per provider metric on /ecs/oxs-data-update, with the Provider dimension from the line
+    (AD-62).
+    """
+
+    filters = {f["Properties"]["MetricTransformations"][0]["MetricName"]: f["Properties"]
+               for f in resources(ops, "AWS::Logs::MetricFilter").values()}
+    for name in PROVIDER_METRICS:
+        f = filters[name]
+        assert f["LogGroupName"] == "/ecs/oxs-data-update" and f["FilterPattern"] == f'{{ $.oxs_metric = "{name}" }}'
+        transform, = f["MetricTransformations"]
+        assert transform["MetricValue"] == "$.value" and transform["Dimensions"] == [
+            {"Key": "Provider", "Value": "$.provider"}]
+
 def test_drawdown_alarm_per_live_deployment(ops, resources):
     """
     Only enabled deployments get an alarm, at config.yaml drawdown.threshold, and lines on OXS-Strategy.
@@ -280,12 +297,15 @@ def test_drawdown_alarm_default_threshold(synth, make_env, strategies, resources
 
 def test_strategy_dashboard_without_live_strategies(synth, make_env, resources):
     """
-    Nothing scheduled: OXS-Strategy says so (N/A), with no metric filter or drawdown alarm.
+    Nothing scheduled: OXS-Strategy says so (N/A), with no strategy metric filter or drawdown alarm; only
+    the provider metric filters stay.
     """
 
     ops = synth(make_env(schedules_enabled=False), live_strategies=[])["ops"]
     assert "没有上线的 deployment" in _boards(ops, resources)["OXS-Strategy"]
-    assert not resources(ops, "AWS::Logs::MetricFilter") and not resources(ops, "AWS::CloudWatch::Alarm")
+    names = {f["Properties"]["MetricTransformations"][0]["MetricName"]
+             for f in resources(ops, "AWS::Logs::MetricFilter").values()}
+    assert names == set(PROVIDER_METRICS) and not resources(ops, "AWS::CloudWatch::Alarm")
 
 def test_widgets_fit_the_grid(ops, resources):
     """

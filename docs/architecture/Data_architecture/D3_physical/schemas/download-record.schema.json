@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:oxs:schema:download-record:1",
   "title": "DownloadRecord 下载记录",
-  "description": "bronze 原始文件旁的同名 .json，由 oxs.etl.provider.{provider}.extract.download_table 写入（MVP 只有 ibkr）。S3 key: providers/{provider}/bronze/{dataset}/{download_date}_{filters}.json",
+  "description": "bronze 原始文件旁的同名 .json，由 oxs.etl.provider.ibkr.extract、oxs.etl.provider.fed.news 写入。S3 key: providers/{provider}/bronze/{dataset}/{download_date}_{filters}.json",
   "type": "object",
   "required": ["provider", "table", "filters", "columns", "downloaded_at"],
   "properties": {
@@ -14,7 +14,7 @@
     "table": {
       "type": "string",
       "description": "供应商表名（= dataset）",
-      "examples": ["CONTRACT_DETAILS", "TRADES", "ADJUSTED_LAST", "CONTFUT", "CONTFUT_INTRADAY"]
+      "examples": ["CONTRACT_DETAILS", "TRADES", "ADJUSTED_LAST", "CONTFUT", "CONTFUT_INTRADAY", "news"]
     },
     "filters": {
       "type": "object",
@@ -38,6 +38,20 @@
       "type": ["array", "null"],
       "items": {"type": "string"},
       "description": "选取的列；null = 全部列"
+    },
+    "articles": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "只在 fed 的 news：这个文件里的新闻篇数，含同一天前几次运行的"
+    },
+    "body_bytes": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "只在 fed 的 news：这个文件里正文的 UTF-8 字节数"
+    },
+    "capped": {
+      "type": "boolean",
+      "description": "只在 fed 的 news：true = 当天的正文到了 1 MB 限额，还有新闻没下载（AD-62）"
     },
     "downloaded_at": {
       "type": "string",

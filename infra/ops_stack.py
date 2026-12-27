@@ -27,7 +27,7 @@ import dashboards
 from alert_messages import (ALARM_DESCRIPTIONS, COST_STOPPED, RESEARCH_STOPPED, DASHBOARD, STRATEGY_DASHBOARD, TASKS, drawdown_alarm,
                             task_stopped)
 from deploy_config import CLUSTER, DATA_TASK, GATEWAY, LIVE_TASK, RESEARCH_SCHEDULE_GROUP, SCHEDULE_GROUP, log_group
-from oxs.runtime.task import METRIC_KEY, STRATEGY_METRICS
+from oxs.runtime.task import METRIC_KEY, PROVIDER_METRICS, STRATEGY_METRICS
 
 # %%
 # Constants
@@ -214,7 +214,8 @@ class OpsStack(cdk.Stack):
 
         alarms = []
         checks = {
-            "oxs-data-update-missing": (DATA_TASK, "DataUpdateSucceeded", [FINISHED, SUCCESS],
+            # Only the IBKR data update: a successful Fed news run must not hide a missing price update
+            "oxs-data-update-missing": (DATA_TASK, "DataUpdateSucceeded", [FINISHED, "oxs.etl.provider.ibkr.pipeline", SUCCESS],
                                         env_config.schedules_enabled),
             "oxs-rebalance-audit-missing": (LIVE_TASK, "RebalanceSucceeded", [FINISHED, "oxs.live rebalance", SUCCESS],
                                             rebalance_scheduled),
@@ -364,8 +365,8 @@ class OpsStack(cdk.Stack):
 
     def _dashboards(self, env_config, alarms, live_strategies):
         """
-        The strategy metrics, a drawdown alarm per scheduled deployment, and the
-        two dashboards OXS-Infra and OXS-Strategy (AD-60, infra/dashboards.py).
+        The news and strategy metrics, a drawdown alarm per scheduled deployment, and
+        the two dashboards OXS-Infra and OXS-Strategy (AD-60, infra/dashboards.py).
 
         Parameters
         ----------
@@ -380,6 +381,13 @@ class OpsStack(cdk.Stack):
         -------
         None
         """
+
+        # News metrics of the data updates, dimension Provider (AD-62)
+        for name in PROVIDER_METRICS:
+            logs.MetricFilter(
+                self, f"{name}Filter", log_group=self._task_log(DATA_TASK), metric_namespace=NAMESPACE,
+                metric_name=name, metric_value="$.value", dimensions={"Provider": "$.provider"},
+                filter_pattern=logs.FilterPattern.string_value(f"$.{METRIC_KEY}", "=", name))
 
         # One metric filter per metric name; the Deployment dimension comes from the line (AD-54)
         if live_strategies:

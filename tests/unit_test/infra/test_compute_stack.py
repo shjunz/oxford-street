@@ -141,6 +141,7 @@ def test_one_schedule_per_time_strategy_and_provider(schedules):
         "oxs-rebalance-other-1445": "cron(45 14 ? * MON-FRI *)",
         "oxs-performance-other": "cron(15 16 ? * MON-FRI *)",
         "oxs-data-update-ibkr": "cron(45 16 ? * MON-FRI *)",
+        "oxs-data-update-fed": "cron(45 16 ? * MON-FRI *)",
     }
     assert {s["ScheduleExpressionTimezone"] for s in schedules.values()} == {"America/Chicago"}
 
@@ -206,6 +207,9 @@ def test_run_task_pins_the_revision_and_command(schedules):
     assert '\\"AssignPublicIp\\":\\"ENABLED\\"' in text
     data = json.dumps(schedules["oxs-data-update-ibkr"]["Target"]["Input"])
     assert '\\"oxs.etl.provider.ibkr.pipeline\\",\\"--account\\",\\"DEMO\\"' in data
+    news = json.dumps(schedules["oxs-data-update-fed"]["Target"]["Input"])
+    assert '\\"Command\\":[\\"python\\",\\"-m\\",\\"oxs.etl.provider.fed.news\\"]' in news
+    assert '{"Ref": "oxsdataupdateTask' in news and "--account" not in news
 
 def test_scheduler_role_starts_only_the_two_tasks(compute, resources):
     """

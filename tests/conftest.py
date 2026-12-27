@@ -48,13 +48,16 @@ def data_dir(tmp_path, monkeypatch):
     """
 
     from oxs.etl import gold, paths
+    from oxs.etl.provider.fed import news
     from oxs.etl.provider.ibkr import extract, pipeline
 
     root = tmp_path / "data"
     providers, gold_dir = root / "providers", root / "gold"
     lock = gold_dir / "_meta" / "lock"
     for module, values in ((paths, {"DATA_DIR": root, "PROVIDERS_DIR": providers, "GOLD_DIR": gold_dir,
-                                    "GOLD_LOCK": lock, "FEATURE_DIR": root / "feature"}),
+                                    "GOLD_LOCK": lock, "FEATURE_DIR": root / "feature",
+                                    "RESEARCH_DIR": root / "research", "NEWS_DIR": root / "research" / "news"}),
+                           (news, {"NEWS_DIR": root / "research" / "news"}),
                            (gold, {"DATA_DIR": root, "GOLD_DIR": gold_dir, "GOLD_LOCK": lock}),
                            (extract, {"PROVIDERS_DIR": providers}),
                            (pipeline, {"PROVIDERS_DIR": providers, "STRATEGY_ROOT": tmp_path / "strategy"})):

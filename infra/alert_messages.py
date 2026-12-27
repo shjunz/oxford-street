@@ -62,7 +62,7 @@ TASKS = {
 # Sundays (UTC) count as successful hours, so a weekend without runs raises no alarm
 ALARM_DESCRIPTIONS = {
     "oxs-data-update-missing": (
-        "data_update 24 小时内没有成功日志（周六、周日按 UTC 不算）。"
+        "data_update_ibkr 24 小时内没有成功日志（周六、周日按 UTC 不算；Fed 新闻的 data_update_fed 不算在内）。"
         "先看 aws logs tail /ecs/oxs-data-update --since 24h；没有日志说明 task 没启动，查 schedule group oxs-live-sg。"
         "处理见 docs/architecture/Infra_architecture/README.md 第 4 节「data_update 失败」。"),
     "oxs-rebalance-audit-missing": (
