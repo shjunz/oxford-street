@@ -1041,6 +1041,48 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
         hypothesis -> sharedData "②.5 新闻摘要、经济假设 >> 追加写进共享数据，以前的不改｜写进 research/news/、research/hypothesis/" "" "Step02"
         sharedData -> qr "②.6 待看的经济假设 >> Quant Researcher 用 review 命令查看" "" "Step02"
         qr -> hypothesis "②.7 假设的状态和否决原因 >> review 命令追加写进共享数据，以前的不改" "" "Step02"
+
+        # C3 of the hypothesis workflow (added 2026-12-27, PR 8)
+        !element hypothesis {
+            group "入口和配置" {
+                hypMain = component "__main__.py" "命令行：run（②.3-②.5，经 run_task 运行）、\nlist（②.6）、review（②.7）；\noxs-research 的入口" "Python CLI"
+                hypConfig = component "config.yaml" "模型 ID、单价、月预算、每次调用的 token 上限、\n能涉及的品种、每次最多几条假设、去重读几天" "YAML"
+            }
+            group "②.3-②.5 workflow" {
+                hypWorkflow = component "workflow.py" "②.3 读当天新闻、已有摘要、当天以前的运行和最近的假设；\n②.4 分批过滤、写摘要，再提出经济假设；\n②.5 按 D3 schema 校验后写出摘要和这次运行的结果" "Python"
+            }
+            group "②.4 Bedrock 调用" {
+                hypLlm = component "llm.py" "Converse API，每次一个工具、toolChoice 指定它；\n按 token 数 × 单价算费用，当天累计到上限就不再发；\n每次调用写进运行审计和日志" "Python, boto3"
+            }
+            group "②.6-②.7 评审" {
+                hypReview = component "review.py" "②.7 追加一条评审：待看、采纳或否决（要写原因）；\n以前的不改，最新的一条是当前状态" "Python"
+            }
+        }
+        !element hypMain {
+            tags "NotDeployed" "Owner-Ops" "Collab-ETL"
+        }
+        !element hypConfig {
+            tags "NotDeployed" "Owner-ETL" "Collab-Ops"
+        }
+        !element hypWorkflow {
+            tags "NotDeployed" "Owner-ETL" "Collab-Strategy"
+        }
+        !element hypLlm {
+            tags "NotDeployed" "Owner-Ops" "Collab-ETL"
+        }
+        !element hypReview {
+            tags "NotDeployed" "Owner-ETL"
+        }
+        hypMain -> hypWorkflow "run 命令 >> 运行 research_hypothesis"
+        hypConfig -> hypLlm "模型、单价、上限 >> 每次调用前读取"
+        sharedData -> hypWorkflow "②.3 当天的新闻、以前提出过的假设和状态 >> 作为过滤、写摘要、提出假设的输入；用以前提出过的假设去重｜读新闻目录和各供应商 bronze 的正文、当天以前的运行、最近 30 天的假设和最新评审" "" "Step02"
+        hypWorkflow -> hypLlm "过滤、写摘要、提出假设的请求 >> 每一步一个请求，带回答的 JSON schema"
+        hypLlm -> bedrock "②.4 过滤、写摘要、提出经济假设的请求 >> 经 Converse API 调用 Amazon Nova Micro；每次输入不超过 10 万 token；回答按 JSON schema 校验｜toolConfig 指定一个工具，回答就是工具的输入；当天的费用累计到 $2 ÷ 22 就不再发" "HTTPS（Bedrock Converse API）" "Step02"
+        hypWorkflow -> sharedData "②.5 新闻摘要、经济假设 >> 追加写进共享数据，以前的不改｜写进 research/news/date=…/summary.jsonl、research/hypothesis/date=…/{run_id}.json；运行出错也写出这次的费用" "" "Step02"
+        sharedData -> hypMain "②.6 待看的经济假设 >> Quant Researcher 用 review 命令查看｜list 命令打印最近的假设和最新状态" "" "Step02"
+        qr -> hypMain "②.7 假设的状态和否决原因 >> review 命令追加写进共享数据，以前的不改｜review 命令" "" "Step02"
+        hypMain -> hypReview "review 命令 >> 校验后追加一条评审"
+        hypReview -> sharedData "②.7 假设的状态和否决原因 >> review 命令追加写进共享数据，以前的不改｜写进 research/hypothesis_review/{hypothesis_id}/" "" "Step02"
     }
 
     views {
@@ -1226,6 +1268,15 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
         }
 
         component research "C3-research" "C3 Component：策略研究 /src/oxs/research｜{steps}｜① 数据、④ 购买数据、⑤ 移植策略见 C1-context、C2-containers" {
+            include *
+            autoLayout lr
+            properties {
+                # path is relative to build/diagrams/, where the .puml files are rendered
+                "plantuml.includes" "../../docs/architecture/System_architecture/render/layout-elk.puml"
+            }
+        }
+
+        component hypothesis "C3-hypothesis" "C3 Component：经济假设 /src/oxs/research/hypothesis｜{steps}｜②.1、②.2 新闻下载见 C3-etl" {
             include *
             autoLayout lr
             properties {

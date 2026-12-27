@@ -1,11 +1,12 @@
 """
-fakes.py - Offline stand-ins for IB Gateway and the broker, shared by the
-unit, integration and functional tests.
+fakes.py - Offline stand-ins for IB Gateway, the broker and Amazon Bedrock,
+shared by the unit, integration and functional tests.
 """
 
 # Nothing here talks to the network: FakeIB answers the ib_async calls that
 # oxs.etl.provider.ibkr.extract makes, FakeBroker implements
-# oxs.live.brokers.base.Broker. All prices are synthetic.
+# oxs.live.brokers.base.Broker, FakeBedrock answers the Converse requests of
+# oxs.research.hypothesis. All prices are synthetic.
 
 # %%
 # Imports
@@ -428,3 +429,48 @@ def deployed(strategy, deployment_id=None, account=None, status="active", folder
     strategy.deployment, strategy.records, strategy.owner = d, d.folder / "records", d.id
 
     return strategy
+
+# %%
+# Fake Bedrock
+class FakeBedrock:
+    """
+    bedrock-runtime client that answers each Converse request with the tool
+    input given for its tool and records every request; each call uses 1000
+    input and 100 output tokens.
+
+    Parameters
+    ----------
+    answers : dict
+        Tool name -> tool input, or a callable request -> tool input, or an
+        exception to raise; a tool not in it is answered with text only.
+    """
+
+    def __init__(self, answers):
+        self.answers = answers
+        self.requests = []
+
+    def converse(self, **request):
+        self.requests.append(request)
+        name = request["toolConfig"]["toolChoice"]["tool"]["name"]
+        answer = self.answers.get(name)
+        if isinstance(answer, Exception):
+            raise answer
+        if callable(answer):
+            answer = answer(request)
+        content = ([{"toolUse": {"toolUseId": "t1", "name": name, "input": answer}}] if answer is not None
+                   else [{"text": "no tool"}])
+        return {"output": {"message": {"role": "assistant", "content": content}},
+                "stopReason": "tool_use" if answer is not None else "end_turn",
+                "usage": {"inputTokens": 1000, "outputTokens": 100, "totalTokens": 1100}}
+
+    def tools(self):
+        """
+        Tool name of each request, in order.
+
+        Returns
+        -------
+        names : list of str
+            toolChoice name per request.
+        """
+
+        return [r["toolConfig"]["toolChoice"]["tool"]["name"] for r in self.requests]

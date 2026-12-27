@@ -492,10 +492,10 @@ Quant Developer 在本机 `infra/` 下运行 `npx aws-cdk deploy <stack> -c env=
 
 1. 按 `.env.example` 在 `.env` 填 `OXS_PROD_AWS_ACCOUNT`，`OXS_PROD_ALERT_EMAIL` 先留空（AD-42）；再运行 `npx aws-cdk deploy oxs-network oxs-identity -c env=prod`。
 2. 手动放入 IBKR 的用户名、密码和每个账户的账户号（AD-52）：`aws ssm put-parameter --name /oxs/ibkr/PAPER_TWS_USERID --type SecureString --value …`，`PAPER_TWS_PASSWORD` 同样（有 live 账户时再放 `LIVE_TWS_USERID`、`LIVE_TWS_PASSWORD`，AD-56）；`aws ssm put-parameter --name /oxs/ibkr/IBKR_STRATEGY_EXAMPLE_ACCOUNT_ID --type String --value DU…`。
-3. `npx aws-cdk deploy oxs-compute -c env=prod -c ib_gateway_count=0`：建出 ECR repository，Gateway 先不启动。
-4. 在仓库根目录运行 `make ib-gateway-image`，把输出的 digest 写进 `cdk.json` 的 `ib_gateway_digest` 并提交，再运行 `make push-image`：oxs image 的 tag 是当前提交（AD-31），提交在推送之后会找不到 image。
-5. `npx aws-cdk deploy oxs-compute -c env=prod -c ib_gateway_count=1`：Gateway 启动并登录；查 `/ecs/ib-gateway` 的日志确认登录成功。paper 阶段 `cdk.json` 的 `ib_gateway_count` 是 0，`-c ib_gateway_count=1` 只为这次测试启动 Gateway，下一个窗口结束时会停（AD-55）；测完可以 `aws ecs update-service --cluster oxs --service ib-gateway --desired-count 0` 手动停。
-6. 在 `.env` 填 `OXS_PROD_ALERT_EMAIL`，`npx aws-cdk deploy oxs-ops -c env=prod`，在邮件里确认 SNS 订阅。
+3. `npx aws-cdk deploy oxs-compute -c env=prod -c ib_gateway_count=0`：建出 ECR repository 和 log group，Gateway 先不启动。
+4. 在 `.env` 填 `OXS_PROD_ALERT_EMAIL`，`npx aws-cdk deploy oxs-ops -c env=prod`，在邮件里确认 SNS 订阅：Gateway 启动前先有告警和 $3 的自动停用；`oxs-ops` 的 metric filter 挂在第 3 步建出的 log group 上，所以排在第 3 步之后。
+5. 在仓库根目录运行 `make ib-gateway-image`，把输出的 digest 写进 `cdk.json` 的 `ib_gateway_digest` 并提交，再运行 `make push-image`：oxs image 的 tag 是当前提交（AD-31），提交在推送之后会找不到 image。
+6. `npx aws-cdk deploy oxs-compute -c env=prod -c ib_gateway_count=1`：Gateway 启动并登录；查 `/ecs/ib-gateway` 的日志确认登录成功。paper 阶段 `cdk.json` 的 `ib_gateway_count` 是 0，`-c ib_gateway_count=1` 只为这次测试启动 Gateway，下一个窗口结束时会停（AD-55）；测完可以 `aws ecs update-service --cluster oxs --service ib-gateway --desired-count 0` 手动停。
 7. 用 `aws ecs run-task` 手动跑一次 `oxs-live` 的 dry run，确认能连上 Gateway、能读写 S3；再把 `schedules_enabled` 改成 true 并 deploy `oxs-compute`。
 
 ### 5.8 发布流程
@@ -504,7 +504,7 @@ Quant Developer 在本机 `infra/` 下运行 `npx aws-cdk deploy <stack> -c env=
 
 1. **测试**：make 里哪些检查要先通过：未定义（PD-20）。
 2. **构建**：在 Quant Developer 本机构建、准备两个 image（AD-30）。
-   - `oxs`：仓库根目录的 `Dockerfile`，`make image` 构建 linux/arm64（Graviton）；image 里设 `OXS_GIT_SHA` = 当前提交，工作区有没提交的改动时拒绝构建。只装 task 用到的依赖，不加 provenance、SBOM 记录，ECR 只保留最近 3 个（AD-58）。
+   - `oxs`：仓库根目录的 `Dockerfile`，`make image` 构建 linux/arm64（Graviton）；image 里设 `OXS_GIT_SHA` = 当前提交，工作区有没提交的改动时拒绝构建。只装 task 用到的依赖，不加 provenance、SBOM 记录，ECR 只保留最近 3 个（AD-58）。image 里只有 `src/`、`strategy/` 和 `docs/architecture/Data_architecture/D3_physical/schemas/`：`oxs.research.hypothesis` 用这些 D3 schema 校验模型的回答和写出的文件。
    - `ib-gateway`：linux/amd64（IBKR 只有 x64 安装包）；社区 image `gnzsnz/ib-gateway` 的 stable 系列（AD-44），版本写在 `cdk.json` 的 `ib_gateway_version`，`make ib-gateway-image` 原样复制到我们的 ECR，打印 digest 写进 `ib_gateway_digest`，task definition 按 digest 引用（AD-43）。
    - image tag 用 git sha 或 IB Gateway 版本号，不用 `latest`；ECR 的 tag 不能覆盖（AD-31）。
 3. **推送**：`make push-image` 把 `oxs` 推到 ECR，经 internet，HTTPS。

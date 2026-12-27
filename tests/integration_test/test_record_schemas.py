@@ -30,6 +30,8 @@ FILES = {
     "feature-record": "data/feature/**/*.json",
     "run-record": "strategy/*/records/*-rebalance.json",
     "order-ledger": "strategy/*/records/ibkr-orders.json",
+    "economic-hypothesis": "data/research/hypothesis/**/*.json",
+    "hypothesis-review": "data/research/hypothesis_review/**/*.json",
 }
 
 # %%

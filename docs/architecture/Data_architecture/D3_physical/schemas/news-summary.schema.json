@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:oxs:schema:news-summary:1",
+  "title": "NewsSummary 新闻摘要",
+  "description": "research_hypothesis 对一篇新闻的过滤结果和摘要，JSON Lines 的一行，由 oxs.research.hypothesis 写入（②.5）。S3 key: research/news/date={YYYY-MM-DD}/summary.jsonl（和新闻目录同一个下载日期，Glacier Instant Retrieval，长期保存）。同一天再运行时只追加还没有摘要的新闻",
+  "type": "object",
+  "required": ["provider", "news_id", "run_id", "relevant", "summary", "model", "prompt_version"],
+  "additionalProperties": false,
+  "properties": {
+    "provider": {"type": "string", "description": "新闻供应商名", "examples": ["fed"]},
+    "news_id": {"type": "string", "minLength": 1, "description": "被摘要的新闻（RES-1 的 news_id）"},
+    "run_id": {"type": "string", "pattern": "^[0-9]{8}T[0-9]{6}Z$", "description": "research_hypothesis 这次运行的 ID，和运行审计相同"},
+    "relevant": {"type": "boolean", "description": "过滤结果：true = 和期货交易有关，才写摘要"},
+    "summary": {"type": "string", "description": "摘要；relevant 为 false 时为空字符串"},
+    "model": {"type": "string", "description": "写摘要用的模型 ID", "examples": ["amazon.nova-micro-v1:0"]},
+    "prompt_version": {"type": "string", "description": "提示词的版本，改提示词时加一", "examples": ["v1"]}
+  },
+  "if": {"properties": {"relevant": {"const": true}}},
+  "then": {"properties": {"summary": {"minLength": 1}}}
+}

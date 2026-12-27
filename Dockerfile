@@ -29,10 +29,12 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 # Code and strategy configs; records/ in the image are replaced by the S3 version at task start (㉘.5)
 COPY src ./src
 COPY strategy ./strategy
+# D3 schemas: src/oxs/research/hypothesis checks the LLM answers and its records against them
+COPY docs/architecture/Data_architecture/D3_physical/schemas ./docs/architecture/Data_architecture/D3_physical/schemas
 
 # Non-root user; data/ and strategy/ are written during a run and emptied when the task ends.
-# COPY keeps the file modes of the build machine, so src/ is made readable for every user
-RUN useradd --create-home --uid 1000 oxs && mkdir -p data && chown -R oxs:oxs data strategy && chmod -R a+rX src
+# COPY keeps the file modes of the build machine, so src/ and docs/ are made readable for every user
+RUN useradd --create-home --uid 1000 oxs && mkdir -p data && chown -R oxs:oxs data strategy && chmod -R a+rX src docs
 USER oxs
 
 # Commit of this image, written into every audit log (oxs.runtime.storage)

@@ -266,7 +266,7 @@ RES,RES-2,NewsSummary,1,provider,PK,NewsArticle,string,是,新闻供应商名,fe
 RES,RES-2,NewsSummary,2,news_id,PK,NewsArticle,string,是,被摘要的新闻,
 RES,RES-2,NewsSummary,3,run_id,PK,,string,是,research_hypothesis 这次运行的 ID，和运行审计相同,
 RES,RES-2,NewsSummary,4,relevant,,,bool,是,过滤结果：true = 和期货交易有关，才写摘要,true
-RES,RES-2,NewsSummary,5,summary,,,string,否,摘要；relevant 为 false 时为空,
+RES,RES-2,NewsSummary,5,summary,,,string,是,摘要；relevant 为 false 时为空字符串,
 RES,RES-2,NewsSummary,6,model,,,string,是,写摘要用的模型 ID,amazon.nova-micro-v1:0
 RES,RES-2,NewsSummary,7,prompt_version,,,string,是,提示词的版本，改提示词时加一,v1
 RES,RES-3,EconomicHypothesis,1,hypothesis_id,PK,,string,是,{trading_day}-{序号},2026-12-09-01
@@ -281,6 +281,9 @@ RES,RES-3,EconomicHypothesis,9,horizon_days,,,int,是,预期在多少个交易�
 RES,RES-3,EconomicHypothesis,10,cited_news_ids,FK,NewsArticle,string[],是,引用的新闻 ID，必须在当天的输入里,
 RES,RES-3,EconomicHypothesis,11,model,,,string,是,提出假设用的模型 ID,amazon.nova-micro-v1:0
 RES,RES-3,EconomicHypothesis,12,prompt_version,,,string,是,提示词的版本,v1
+RES,RES-3,EconomicHypothesis,13,cost_usd,,,float,是,提出这条假设的那次运行所有 LLM 调用的费用（USD）,0.0042
+RES,RES-3,EconomicHypothesis,14,capped,,,bool,是,那次运行是否到了当天的费用上限,false
+RES,RES-3,EconomicHypothesis,15,proposed,,,bool,是,那次运行是否做完了提出假设这一步；同一天再运行只用这以后新写的有关摘要再提,true
 RES,RES-4,HypothesisReview,1,hypothesis_id,PK,EconomicHypothesis,string,是,被评审的假设,2026-12-09-01
 RES,RES-4,HypothesisReview,2,reviewed_at,PK,,datetime,是,运行 review 命令的时刻（UTC）,2026-12-10T09:30:00Z
 RES,RES-4,HypothesisReview,3,reviewer,,,string,是,评审人,
@@ -347,8 +350,8 @@ CAT,CAT-8,FeatureRecord,9,source_etags,,,object,否,sources 里每个 gold 文�
 CAT,CAT-8,FeatureRecord,10,instruments,,,string[],否,这个特征集算了哪些品种,"[""CONTFUT:ES:CME""]"
 CAT,CAT-9,AuditLog,1,schema,,,const,是,urn:oxs:schema:audit-log:1,
 CAT,CAT-9,AuditLog,2,run_id,PK,,string,是,任务开始时间 UTC，YYYYMMDDTHHMMSSZ,20260102T200012Z
-CAT,CAT-9,AuditLog,3,strategy,FK,Strategy,string,二选一,策略任务写,strategy_example
-CAT,CAT-9,AuditLog,4,provider,FK,Provider,string,二选一,数据更新任务写,ibkr
+CAT,CAT-9,AuditLog,3,strategy,FK,Strategy,string,三选一,策略任务写,strategy_example
+CAT,CAT-9,AuditLog,4,provider,FK,Provider,string,三选一,数据更新任务写,ibkr
 CAT,CAT-9,AuditLog,5,command,,,string,是,容器命令,python -m oxs.live rebalance strategy_example --submit
 CAT,CAT-9,AuditLog,6,started_at,,,datetime,是,,
 CAT,CAT-9,AuditLog,7,finished_at,,,datetime,是,,
@@ -358,6 +361,8 @@ CAT,CAT-9,AuditLog,10,image_digest,,,string,否,,sha256:…
 CAT,CAT-9,AuditLog,11,run_record,FK,Run,string | null,否,这次写出的调仓请求记录 key,
 CAT,CAT-9,AuditLog,12,objects,,,ObjectEntry[],是,新增或改动的对象,
 CAT,CAT-9,AuditLog,13,deleted,,,string[],是,在 S3 上删掉的 key（例如被替换的旧 gold 文件）,
+CAT,CAT-9,AuditLog,14,research,,,string,三选一,研究任务写,hypothesis
+CAT,CAT-9,AuditLog,15,llm_calls,,,object[],否,研究任务写：每次 LLM 调用一条，记步骤、模型、输入、输出、token 数、费用、耗时,
 CAT,CAT-9,AuditLog,14,steps,,,object[],否,每个环节的耗时：step（以 C4 步骤编号开头）、depth、offset（从 started_at 起的秒数）、seconds,"[{""step"": ""⑨–⑬ data and weights"", ""depth"": 0, ""offset"": 1.2, ""seconds"": 3.4}]"
 CAT,CAT-9,AuditLog,15,deployment,FK,Deployment,string,否,实盘任务的 deployment id,strategy_example
 CAT,CAT-9,AuditLog,16,account,,,string,否,实盘任务的账户名,STRATEGY_EXAMPLE

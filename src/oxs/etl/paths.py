@@ -7,7 +7,9 @@ local path relative to it is the S3 key:
     gold/{table}/{table}.parquet, gold/{table}/year={YYYY}/{table}.parquet, or
     gold/{table}/date={YYYY-MM-DD}/{table}.parquet
     feature/{feature_set}/v{version}/year={YYYY}/feature.parquet
-    research/news/date={YYYY-MM-DD}/index.jsonl
+    research/news/date={YYYY-MM-DD}/index.jsonl and summary.jsonl
+    research/hypothesis/date={YYYY-MM-DD}/{run_id}.json
+    research/hypothesis_review/{hypothesis_id}/{reviewed_at}.json
 '''
 
 # %%
@@ -30,6 +32,10 @@ RESEARCH_DIR = DATA_DIR / "research"
 
 # News index and summaries, one folder per download date (AD-62)
 NEWS_DIR = RESEARCH_DIR / "news"
+
+# Economic hypotheses, one folder per trading day, and their reviews, one folder per hypothesis
+HYPOTHESIS_DIR = RESEARCH_DIR / "hypothesis"
+HYPOTHESIS_REVIEW_DIR = RESEARCH_DIR / "hypothesis_review"
 
 # Write lock of the public gold
 GOLD_LOCK = GOLD_DIR / "_meta" / "lock"
@@ -227,3 +233,82 @@ def news_index_path(download_date):
     """
 
     return NEWS_DIR / f"date={download_date:%Y-%m-%d}" / "index.jsonl"
+
+# News summaries of one download date
+def news_summary_path(download_date):
+    """
+    News summaries of the articles downloaded on one date (Chicago time):
+    research/news/date={YYYY-MM-DD}/summary.jsonl.
+
+    Parameters
+    ----------
+    download_date : datetime.date
+        Download date.
+
+    Returns
+    -------
+    path : Path
+        Path of the JSON Lines file.
+
+    Examples
+    --------
+    >>> news_summary_path(date(2026, 12, 28)).relative_to(DATA_DIR).as_posix()
+    'research/news/date=2026-12-28/summary.jsonl'
+    """
+
+    return NEWS_DIR / f"date={download_date:%Y-%m-%d}" / "summary.jsonl"
+
+# %%
+# Hypothesis Path
+
+# Economic hypotheses of one run
+def hypothesis_path(trading_day, run_id):
+    """
+    Economic hypotheses one run proposed from one trading day's news:
+    research/hypothesis/date={YYYY-MM-DD}/{run_id}.json.
+
+    Parameters
+    ----------
+    trading_day : datetime.date
+        Trading day of the news (Chicago time).
+    run_id : str
+        Run id, YYYYMMDDTHHMMSSZ.
+
+    Returns
+    -------
+    path : Path
+        Path of the JSON file.
+
+    Examples
+    --------
+    >>> hypothesis_path(date(2026, 12, 28), "20261228T231500Z").relative_to(DATA_DIR).as_posix()
+    'research/hypothesis/date=2026-12-28/20261228T231500Z.json'
+    """
+
+    return HYPOTHESIS_DIR / f"date={trading_day:%Y-%m-%d}" / f"{run_id}.json"
+
+# One review of one hypothesis
+def hypothesis_review_path(hypothesis_id, reviewed_at):
+    """
+    One review of one economic hypothesis:
+    research/hypothesis_review/{hypothesis_id}/{reviewed_at}.json.
+
+    Parameters
+    ----------
+    hypothesis_id : str
+        Hypothesis id, {trading_day}-{NN}.
+    reviewed_at : str
+        Review time, UTC, YYYY-MM-DDTHH:MM:SSZ.
+
+    Returns
+    -------
+    path : Path
+        Path of the JSON file.
+
+    Examples
+    --------
+    >>> hypothesis_review_path("2026-12-28-01", "2026-12-29T09:00:00Z").relative_to(DATA_DIR).as_posix()
+    'research/hypothesis_review/2026-12-28-01/2026-12-29T09:00:00Z.json'
+    """
+
+    return HYPOTHESIS_REVIEW_DIR / hypothesis_id / f"{reviewed_at}.json"

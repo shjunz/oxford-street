@@ -13,7 +13,10 @@ task.py - Run one command as a task on S3 files: steps ㉘ (start) and ㉙ (end)
 # A live command runs for one deployment (oxs.live.deployments): it takes the
 # account lock accounts/{ACCOUNT}/_meta/lock instead, so one account runs one
 # task at a time whatever strategy it trades, and saves only the deployment's
-# folder. A data update has no task lock (the public gold has its own).
+# folder. A data update has no task lock (the public gold has its own). A
+# research task (oxs.research.hypothesis) has no lock either and saves nothing
+# at ㉙ but its audit log research/_meta/audit/{run_id}.json, which also lists
+# every LLM call of the run (record_llm_call).
 # Commands that must always work (status, halt, flatten) use run_read_only: no
 # lock, no upload.
 #
@@ -74,6 +77,13 @@ PROVIDER_METRICS = {
     "NewsCapped": "1 if the day's downloads stopped at the daily limit, 0 if every new article fitted",
 }
 
+# Research metric log lines {"oxs_metric": name, "research": ..., "value": ...}, turned into metrics
+# with the dimension Research (AD-61): name -> what the value is
+RESEARCH_METRICS = {
+    "LlmCost": "USD of the day's LLM calls, earlier runs of the same trading day included",
+    "LlmCapped": "1 if the day's LLM calls stopped at the daily cost limit, 0 if every call fitted",
+}
+
 # Log lines that are only read by Logs Insights, never turned into metrics: an event of a run, each
 # timed step, and the run itself
 EVENT_KEY = "oxs_event"
@@ -90,6 +100,9 @@ SKIPPED_SUFFIXES = (".part", ".tmp", ".pyc", ".bak")
 
 # Signals that stop a task: ECS sends SIGTERM, the time limit SIGALRM (not on Windows)
 STOP_SIGNALS = [getattr(signal, name) for name in ("SIGTERM", "SIGALRM") if hasattr(signal, name)]
+
+# LLM calls of the running research task, for its audit log
+_LLM_CALLS = []
 
 # Task stop as an exception
 @contextmanager
@@ -225,7 +238,7 @@ def _task_files(store, folder, provider):
     folder : Path or None
         Strategy or deployment folder.
     provider : str or None
-        Data provider.
+        Data provider; None with no folder for a research task, which saves nothing here.
 
     Returns
     -------
@@ -237,6 +250,8 @@ def _task_files(store, folder, provider):
         return {storage.storage_key(p): p for p in folder.rglob("*")
                 if p.is_file() and p.suffix not in SKIPPED_SUFFIXES and not p.name.startswith(".")
                 and not set(p.relative_to(folder).parts[:-1]) & set(SKIPPED_FOLDERS)}
+    if provider is None:
+        return {}
 
     prefix = f"providers/{provider}/metadata/"
     store.etags.update(store.list_etags(prefix))
@@ -324,6 +339,67 @@ def print_provider_metric(provider, name, value):
         return
     print(json.dumps({METRIC_KEY: name, "provider": provider, "value": round(float(value), 6)}))
 
+
+# Research metric as a log line
+def print_research_metric(research, name, value):
+    """
+    Print one research metric as a JSON log line. Only with the S3 backend,
+    where a CloudWatch metric filter turns it into a metric with the dimension
+    Research; locally nothing is printed.
+
+    Parameters
+    ----------
+    research : str
+        Research task, the metric's Research dimension, e.g. hypothesis.
+    name : str
+        A key of RESEARCH_METRICS.
+    value : float
+        Metric value.
+
+    Returns
+    -------
+    None
+
+    Raises
+    ------
+    ValueError
+        If `name` is not a research metric.
+
+    Examples
+    --------
+    >>> from unittest import mock
+    >>> with mock.patch.object(storage, "BUCKET", "demo-bucket"):
+    ...     print_research_metric("hypothesis", "LlmCapped", 0)
+    {"oxs_metric": "LlmCapped", "research": "hypothesis", "value": 0.0}
+    """
+
+    if name not in RESEARCH_METRICS:
+        raise ValueError(f"unknown research metric {name!r}; one of {', '.join(RESEARCH_METRICS)}")
+    if storage.BUCKET is None:
+        return
+
+    print(json.dumps({METRIC_KEY: name, "research": research, "value": round(float(value), 6)}))
+
+# LLM call of a research task, for its audit log
+def record_llm_call(call):
+    """
+    Keep one LLM call of the running research task for its audit log
+    (llm_calls). Only with the S3 backend; locally nothing is kept.
+
+    Parameters
+    ----------
+    call : dict
+        One entry of the audit log's llm_calls: step, model, input, output,
+        tokens, cost and time of the call.
+
+    Returns
+    -------
+    None
+    """
+
+    if storage.BUCKET is not None:
+        _LLM_CALLS.append(call)
+
 # Event of a run as a log line
 def print_event(kind, fields):
     """
@@ -364,7 +440,8 @@ def print_event(kind, fields):
 def _command_kind(command):
     """
     The command a log line is grouped by: the sub-command of oxs.live and
-    oxs.simulation, data_update for a provider's data update.
+    oxs.simulation, data_update for a provider's data update, research_{task}
+    for a research task.
 
     Parameters
     ----------
@@ -374,7 +451,7 @@ def _command_kind(command):
     Returns
     -------
     kind : str
-        e.g. rebalance, performance, daily_sim, data_update.
+        e.g. rebalance, performance, daily_sim, data_update, research_hypothesis.
 
     Examples
     --------
@@ -382,11 +459,15 @@ def _command_kind(command):
     'rebalance'
     >>> _command_kind("python -m oxs.etl.provider.ibkr.pipeline --account STRATEGY_EXAMPLE")
     'data_update'
+    >>> _command_kind("python -m oxs.research.hypothesis run")
+    'research_hypothesis'
     """
 
     words = command.split()
     if len(words) > 3 and words[2] in ("oxs.live", "oxs.simulation"):
         return words[3]
+    if len(words) > 2 and words[2].startswith("oxs.research."):
+        return "research_" + words[2].rsplit(".", 1)[-1]
 
     return "data_update" if len(words) > 2 and words[2].startswith("oxs.etl") else command
 
@@ -404,7 +485,7 @@ def _print_steps(store, code, command, owner):
     command : str
         Command line.
     owner : dict
-        strategy, deployment, account or provider of the run.
+        strategy, deployment, account, provider or research task of the run.
 
     Returns
     -------
@@ -423,7 +504,7 @@ def _print_steps(store, code, command, owner):
                       "started_at": store.started_at.isoformat(timespec="seconds"), **context}))
 
 # ㉙ Saved files and audit log
-def _finish(store, code, command, strategy, provider, deployment=None):
+def _finish(store, code, command, strategy, provider, deployment=None, research=None):
     """
     Upload the task's files that are not in the bucket yet, write its audit
     log and print the step log lines.
@@ -442,6 +523,8 @@ def _finish(store, code, command, strategy, provider, deployment=None):
         Data provider.
     deployment : Deployment or None
         Deployment of a live command; its folder is saved and holds the audit log.
+    research : str or None
+        Research task; its audit log is under research/ and lists its LLM calls.
 
     Returns
     -------
@@ -475,6 +558,8 @@ def _finish(store, code, command, strategy, provider, deployment=None):
 
     # Audit log of every object uploaded since the task started
     owner = {"strategy": strategy} if strategy is not None else {"provider": provider}
+    if research is not None:
+        owner = {"research": research}
     if deployment is not None:
         owner = {"strategy": deployment.strategy, "deployment": deployment.id, "account": deployment.account,
                  "trading_mode": deployment.mode}
@@ -483,7 +568,11 @@ def _finish(store, code, command, strategy, provider, deployment=None):
              "finished_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
              "exit_code": code, "git_sha": store.git_sha, "run_record": store.run_record,
              "steps": steps, "objects": [store.objects[k] for k in sorted(store.objects)], "deleted": []}
+    if research is not None:
+        audit["llm_calls"] = list(_LLM_CALLS)
     root = f"strategy/{strategy}" if strategy is not None else f"providers/{provider}"
+    if research is not None:
+        root = "research"
     if deployment is not None:
         root = storage.storage_key(deployment.folder)
     try:
@@ -499,10 +588,10 @@ def _finish(store, code, command, strategy, provider, deployment=None):
 # Tasks
 
 # One command as a task
-def run_task(run, command, strategy=None, provider=None, deployment=None):
+def run_task(run, command, strategy=None, provider=None, deployment=None, research=None):
     """
     Run a command between steps ㉘ and ㉙; give one of `deployment`,
-    `strategy` or `provider`.
+    `strategy`, `provider` or `research`.
 
     Parameters
     ----------
@@ -518,6 +607,9 @@ def run_task(run, command, strategy=None, provider=None, deployment=None):
     deployment : Deployment or None
         Deployment a live command runs for (oxs.live.deployments): its
         account's lock is held, only its folder is downloaded and saved.
+    research : str or None
+        Research task the command runs, e.g. hypothesis: no lock, nothing
+        saved at ㉙ but the audit log, which lists the LLM calls.
 
     Returns
     -------
@@ -559,6 +651,7 @@ def run_task(run, command, strategy=None, provider=None, deployment=None):
         # ㉘ One task per strategy or account; the step clock starts with the audit log's started_at
         store.start_run(storage.storage_key(folder) + "/" if folder is not None else None)
         start_timing()
+        _LLM_CALLS.clear()
         lock = None
         if lock_path is not None:
             try:
@@ -589,7 +682,7 @@ def run_task(run, command, strategy=None, provider=None, deployment=None):
         try:
             if started:
                 code = _finish(store, code, command, None if deployment is not None else strategy, provider,
-                               deployment)
+                               deployment, research)
         finally:
             store.scope = None
             if lock is not None:

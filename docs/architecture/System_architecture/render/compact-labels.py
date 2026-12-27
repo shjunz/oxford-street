@@ -50,6 +50,7 @@ CONTAINER_PATHS = {
     "Post-trade 风控": "/src/oxs/risk/post_trade",
     "订单生成与提交": "/src/oxs/execution",
     "策略研究": "/src/oxs/research",
+    "经济假设": "/src/oxs/research/hypothesis",
     "任务运行与存储": "/src/oxs/runtime",
 }
 # Container boxes in the C2 container and deployment views also show their folder under the name

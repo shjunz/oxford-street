@@ -16,12 +16,13 @@ dependencies = [   # what the ECS tasks need: the oxs image installs only these 
     "exchange-calendars",
     "python-dotenv",
     "pyyaml",       # src/oxs/etl/provider/{provider}/metadata/provider.yaml, strategy config.yaml
+    "jsonschema",   # src/oxs/research/hypothesis checks the LLM answers and written records against docs/architecture/Data_architecture/D3_physical/schemas; tests/integration_test/test_record_schemas.py too
 ]
 
 [project.optional-dependencies]
 dev = [
     "pytest",
-    "jsonschema",   # tests/integration_test/test_record_schemas.py checks written JSON against docs/architecture/Data_architecture/D3_physical/schemas
+    "botocore[crt]", # local `aws login` credentials for boto3 (Bedrock calls of src/oxs/research/hypothesis on this machine); the ECS task role needs none
     "moto[s3]",     # tests/unit_test/runtime/test_storage.py runs against an in-memory S3
 ]
 live = [            # paper trading runner (src/oxs/live): uv sync --extra live

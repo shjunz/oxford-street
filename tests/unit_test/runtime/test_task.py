@@ -261,6 +261,35 @@ def test_provider_task_saves_the_metadata(s3):
     audit = _audit(s3, "providers/ibkr")
     assert audit["provider"] == "ibkr" and audit["run_record"] is None
     assert "providers/ibkr/metadata/field_map.csv" in [o["key"] for o in audit["objects"]]
+    assert "research" not in audit and "llm_calls" not in audit
+
+# %%
+# Research Task
+
+def test_research_task_audits_its_llm_calls(s3):
+    """
+    A research task has no lock, saves nothing at ㉙ but its audit log under
+    research/, which lists the LLM calls of this run only.
+    """
+
+    call = {"step": "②.4 filter and summarise", "trading_day": "2026-12-28", "model": "amazon.nova-micro-v1:0",
+            "started_at": "2026-12-28T23:15:01Z", "seconds": 1.2, "input": {"system": "s", "messages": []},
+            "output": {"summaries": []}, "stop_reason": "tool_use", "input_tokens": 1000, "output_tokens": 100,
+            "cost_usd": 0.0001}
+    task._LLM_CALLS.append(dict(call, step="left from an earlier run"))
+    assert task.run_task(lambda: task.record_llm_call(call), "python -m oxs.research.hypothesis run",
+                         research="hypothesis") == 0
+    audit = _audit(s3, "research")
+    assert audit["research"] == "hypothesis" and audit["llm_calls"] == [call] and audit["objects"] == []
+
+def test_strategy_audit_has_no_llm_calls(s3, demo):
+    """
+    The audit log of a strategy task keeps its fields: no research, no llm_calls.
+    """
+
+    task.run_task(lambda: task.record_llm_call({"step": "x"}), "cmd", strategy="demo")
+    audit = _audit(s3)
+    assert "research" not in audit and "llm_calls" not in audit
 
 # %%
 # Read-only Commands

@@ -34,6 +34,7 @@ CONTAINERS = {
     "execution": ("订单生成与提交", "src/oxs/execution"),
     "post": ("Post-trade 风控", "src/oxs/risk/post_trade"),
     "research": ("策略研究", "src/oxs/research"),
+    "hypothesis": ("经济假设", "src/oxs/research/hypothesis"),
     "runtime": ("任务运行与存储", "src/oxs/runtime"),
     "common": ("公共代码和部署", "src/oxs、infra"),
 }
@@ -46,6 +47,10 @@ GROUPS = [
     ("unit", "原始数据下载", ["etl"], ["etl/provider/ibkr/test_extract.py", "etl/test_paths.py"],
      ["provider/ibkr/extract.py", "paths.py"], "⑨ ⑩ ⑪.1"),
     ("unit", "新闻下载", ["etl"], ["etl/provider/fed/test_news.py"], ["provider/fed/news.py"], "②.1 ②.2"),
+    ("unit", "经济假设 workflow", ["hypothesis"],
+     ["research/hypothesis/test_workflow.py", "research/hypothesis/test_llm.py"], ["workflow.py", "llm.py"],
+     "②.3 ②.4 ②.5"),
+    ("unit", "假设评审", ["hypothesis"], ["research/hypothesis/test_review.py"], ["review.py", "__main__.py"], "②.6 ②.7"),
     ("unit", "证券主表", ["etl"], ["etl/provider/ibkr/test_instruments.py"], ["provider/ibkr/instruments.py"], "⑪.2"),
     ("unit", "下载计划、标准化", ["etl"], ["etl/provider/ibkr/test_pipeline.py", "etl/test_unify.py"],
      ["provider/ibkr/pipeline.py", "unify.py"], "⑨ ⑩ ⑪.3"),

@@ -41,6 +41,8 @@ DIAGRAMS = {
     "C4-strategy": ("策略包", "/strategy/{name}（示例：strategy_example）", "strategy/strategy_example",
                     "", "C3-strategy"),
     "C4-research": ("策略研究", "/src/oxs/research", "src/oxs/research", "oxs.research", "C3-research"),
+    "C4-hypothesis": ("经济假设", "/src/oxs/research/hypothesis", "src/oxs/research/hypothesis",
+                      "oxs.research.hypothesis", "C3-hypothesis"),
     "C4-runtime": ("任务运行与存储", "/src/oxs/runtime", "src/oxs/runtime", "oxs.runtime", "C3-runtime"),
 }
 # Argument defaults longer than this are shown as "…"
@@ -320,8 +322,11 @@ def build(key, repo, files):
     name, shown_path, src, prefix, parent = DIAGRAMS[key]
     root = repo / src
     modules = {}  # module -> (path, tree)
+    # A folder inside this one that has its own C4 diagram (src/oxs/research/hypothesis) is drawn there only
+    nested = [repo / d[2] for k, d in DIAGRAMS.items() if k != key and (repo / d[2]).is_relative_to(root)
+              and repo / d[2] != root]
     for path in sorted(root.rglob("*.py")):
-        if "__pycache__" in path.parts:
+        if "__pycache__" in path.parts or any(path.is_relative_to(n) for n in nested):
             continue
         tree = ast.parse(path.read_text(encoding="utf-8"))
         modules[module_name(path, root, prefix)] = (path, tree)

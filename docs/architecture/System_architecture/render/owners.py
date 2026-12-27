@@ -45,6 +45,7 @@ READMES = {
     "postTradeRisk": "src/oxs/risk/post_trade/README.md",
     "execution": "src/oxs/execution/README.md",
     "research": "src/oxs/research/README.md",
+    "hypothesis": "src/oxs/research/hypothesis/README.md",
     "runtime": "src/oxs/runtime/README.md",
 }
 START = "<!-- component-owners:start（make diagrams 从 workspace.dsl 生成，不要手改） -->"

@@ -96,13 +96,14 @@ package "CAT 数据目录与运行元数据" $C_CAT {
     entity "CAT-9 AuditLog 运行审计" as AuditLog {
       * run_id : string <<PK>>
       --
-      strategy | provider : string <<FK>>（二选一）
+      strategy | provider | research : string <<FK>>（三选一）
       deployment / account / trading_mode : string（实盘任务）
       * command : string
       * started_at / finished_at : datetime
       * exit_code : int
       * git_sha : string
       steps : object[]（每个环节的耗时）
+      llm_calls : object[]（研究任务：每次 LLM 调用的输入、输出、token 数、费用）
     }
     entity "CAT-10 ObjectEntry 写入对象" as ObjectEntry {
       * run_id : string <<PK,FK>>

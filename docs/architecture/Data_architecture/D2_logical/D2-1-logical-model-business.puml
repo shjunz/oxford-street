@@ -314,7 +314,7 @@ package "RES 研究" $C_RES {
     * run_id : string <<PK>>
     --
     * relevant : bool（过滤结果）
-    summary : string（relevant 时才有）
+    * summary : string（relevant 为 false 时为空）
     * model / prompt_version : string
   }
   entity "RES-3 EconomicHypothesis 经济假设" as EconomicHypothesis {
@@ -329,6 +329,7 @@ package "RES 研究" $C_RES {
     * horizon_days : int
     * cited_news_ids : string[] <<FK>>
     * model / prompt_version : string
+    * cost_usd / capped / proposed（那次运行的费用、是否触顶、是否做完提出假设）
   }
   entity "RES-4 HypothesisReview 假设评审" as HypothesisReview {
     * hypothesis_id : string <<PK,FK>>

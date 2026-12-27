@@ -1,0 +1,35 @@
+# oxs_hypothesis workflow（python -m oxs.research.hypothesis run）的配置，读取文件：llm.py
+# 换模型、改单价或预算只改这里，不改代码（AD-61）
+
+# 模型：经 Amazon Bedrock 的 Converse API 调用，eu-west-2 直接调用，不经 cross-region inference profile
+model: amazon.nova-micro-v1:0
+region: eu-west-2
+# 模型自己的请求参数（Converse 的 additionalModelRequestFields）：Nova 调用工具时用 greedy decoding（topK 1），
+# 按 AWS 的 Nova tool use 排查指南，减少 ModelErrorException（"Model produced invalid sequence as part of ToolUse"）
+additional_request_fields:
+  inferenceConfig:
+    topK: 1
+
+# 提示词的版本：改 workflow.py 里的提示词时加一，写进每条摘要和每次运行的结果
+prompt_version: v2
+
+# 单价（USD / 百万 token，AWS Pricing API，eu-west-2）：每次调用的费用 = token 数 × 单价
+price_per_million:
+  input: 0.049
+  output: 0.196
+
+# 每天的上限 = 月预算 ÷ 每月交易日数（$2 ÷ 22 ≈ $0.09）；同一个交易日的所有运行累计
+# 月预算和 oxs-research-budget 的停用线相同（NFR-21）；Budgets 有几个小时的延迟，所以代码里另有这道上限
+monthly_budget_usd: 2.0
+trading_days_per_month: 22
+
+# 每次调用的输入不超过 max_input_tokens（Nova Micro 的上下文是 128K），回答不超过 max_output_tokens
+max_input_tokens: 100000
+max_output_tokens: 4096
+
+# 经济假设能涉及的品种代码；每次运行最多提出 max_hypotheses 条
+instruments: [MES, MNQ, M2K, MYM, MGC, MCL]
+max_hypotheses: 3
+
+# 去重时读最近多少天提出过的假设和它们的状态
+lookback_days: 30
