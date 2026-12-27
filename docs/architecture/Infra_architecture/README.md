@@ -481,7 +481,7 @@ dashboard（AD-60）：
 
 环境与 stack 指每个环境由哪些 CDK stack 组成、每个 stack 建哪些资源、stack 之间谁依赖谁。环境和账号见第 2.1 节；现在不用 AWS Organizations，开 dev 账号时再建（AD-42）。
 
-Quant Developer 在本机 `infra/` 下运行 `npx aws-cdk deploy <stack> -c env=prod`，每个 stack 部署成一个 CloudFormation stack，Region 是 eu-west-2（AD-41）。部署用 IAM 用户 `oxs-deployer`，本机先运行 `aws login --region eu-west-2` 登录；`~/.aws/config` 里没写 region，`aws` 命令都要带 `--region eu-west-2`。每个环境的桶名、stack 名前缀、定时开关、client ID 基数、data_update 用的账户和 Gateway image 版本写在 `infra/cdk.json` 的 `environments`；账号 ID 和告警邮箱不进 git，写在本机 `.env` 的 `OXS_{ENV}_AWS_ACCOUNT`、`OXS_{ENV}_ALERT_EMAIL`（AD-42）；`-c ib_gateway_count=0`、`-c schedules_enabled=false` 只对这一次 deploy 生效。
+Quant Developer 在本机 `infra/` 下运行 `npx aws-cdk deploy <stack> -c env=prod`，每个 stack 部署成一个 CloudFormation stack，Region 是 eu-west-2（AD-41）。部署用 IAM 用户 `oxs-deployer`，本机先运行 `aws login --region eu-west-2` 登录；`~/.aws/config` 里没写 region，`aws` 命令都要带 `--region eu-west-2`。每个环境的桶名、stack 名前缀、定时开关、client ID 基数、data_update 用的账户和 Gateway image 版本写在 `infra/cdk.json` 的 `environments`；账号 ID 和告警邮箱不进 git，写在本机 `.env` 的 `OXS_{ENV}_AWS_ACCOUNT`、`OXS_{ENV}_ALERT_EMAIL`（AD-42）；`-c ib_gateway_count=0`、`-c schedules_enabled=false` 只对这一次 deploy 生效。`cdk.json` 的 context 还显式写了 `"@aws-cdk/core:defaultCrossStackReferences": "strong"`，stack 之间的引用方式不随 CDK 的默认改变。
 
 | stack | 状态 | 建哪些资源 | 依赖 |
 |---|---|---|---|
