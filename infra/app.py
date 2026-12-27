@@ -9,8 +9,8 @@ app.py - AWS CDK app of Oxford Street. Run through the CDK CLI from infra/ with 
 #     oxs-compute    ECS cluster, ECR, task definitions, ib-gateway, EventBridge schedule groups oxs-live-sg
 #                    and oxs-research-sg and their schedules
 #     oxs-ops        alerts, dashboards OXS-Infra and OXS-Strategy, budgets oxs-live-budget and oxs-research-budget,
-#                    Lambdas oxs-cost-stop and oxs-research-stop (depends on no stack; reads strategy/deployments.yaml
-#                    and strategy/*/config.yaml)
+#                    Lambdas oxs-cost-stop and oxs-research-stop (deployed after oxs-compute: its metric filters sit on
+#                    the log groups oxs-compute creates; reads strategy/deployments.yaml and strategy/*/config.yaml)
 
 # %%
 # Imports
@@ -34,7 +34,8 @@ StorageStack(app, env.stack("storage"), bucket_name=env.bucket_name, env=aws,
              termination_protection=True)                      # 防止误删 stack
 network = NetworkStack(app, env.stack("network"), env, env=aws)
 identity = IdentityStack(app, env.stack("identity"), env, env=aws)
-ComputeStack(app, env.stack("compute"), env, network, identity, strategies, image_tag(app.node), env=aws)
-OpsStack(app, env.stack("ops"), env, env=aws,                 # 只给 schedule 已启用的 deployment 做 metric 和回撤 alarm
-         live_strategies=[s for s in strategies if env.schedules_enabled and s.paper["enabled"]])
+compute = ComputeStack(app, env.stack("compute"), env, network, identity, strategies, image_tag(app.node), env=aws)
+ops = OpsStack(app, env.stack("ops"), env, env=aws,           # 只给 schedule 已启用的 deployment 做 metric 和回撤 alarm
+               live_strategies=[s for s in strategies if env.schedules_enabled and s.paper["enabled"]])
+ops.add_stack_dependency(compute)                              # metric filter 挂在 compute 建的 log group 上，没有引用，CDK 不会自己排顺序
 app.synth()                                                    # 生成 CloudFormation 模板

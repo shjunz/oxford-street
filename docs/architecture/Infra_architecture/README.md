@@ -487,7 +487,7 @@ Quant Developer 在本机 `infra/` 下运行 `npx aws-cdk deploy <stack> -c env=
 | `oxs-network` | 已部署（`infra/network_stack.py`） | VPC、2 个 public subnet、Internet Gateway、S3 gateway endpoint、route table、security group、private DNS namespace `oxs.local` | — |
 | `oxs-identity` | 已部署（`infra/identity_stack.py`） | IAM task execution role、task role、SSM 连接设置（`ACCOUNT_ID` 和登录参数除外，AD-52） | — |
 | `oxs-compute` | 已部署（`infra/compute_stack.py`） | ECS cluster、task definition `oxs-live`、`oxs-data-update`、`oxs-research`、`ib-gateway`、ECS service `ib-gateway`、ECR repository、log group、schedule group `oxs-live-sg` 和 schedule（从 `strategy/*/config.yaml` 生成）、schedule group `oxs-research-sg` 和 schedule `oxs-research`（AD-63、AD-65）、role `oxs-scheduler` | `oxs-network`、`oxs-identity` |
-| `oxs-ops` | 已部署（`infra/ops_stack.py`） | EventBridge rule、task 停止事件的 log group、alarm 和 metric filter（含每个上线策略的回撤 alarm）、dashboard `OXS-Infra`、`OXS-Strategy`、SNS topic `oxs-alerts`、`oxs-cost-stop`、`oxs-research-stop`，budget `oxs-live-budget`、`oxs-research-budget`，Lambda `oxs-cost-stop`、`oxs-research-stop` 和它们的 role | 不依赖其他 stack；读 `strategy/deployments.yaml` 和 `strategy/*/config.yaml` |
+| `oxs-ops` | 已部署（`infra/ops_stack.py`） | EventBridge rule、task 停止事件的 log group、alarm 和 metric filter（含每个上线策略的回撤 alarm）、dashboard `OXS-Infra`、`OXS-Strategy`、SNS topic `oxs-alerts`、`oxs-cost-stop`、`oxs-research-stop`，budget `oxs-live-budget`、`oxs-research-budget`，Lambda `oxs-cost-stop`、`oxs-research-stop` 和它们的 role | `oxs-compute`（metric filter 挂在它建的 log group 上）；读 `strategy/deployments.yaml` 和 `strategy/*/config.yaml` |
 
 第一次部署按下面的顺序做（AD-53）：
 
@@ -509,7 +509,7 @@ Quant Developer 在本机 `infra/` 下运行 `npx aws-cdk deploy <stack> -c env=
    - `ib-gateway`：linux/amd64（IBKR 只有 x64 安装包）；社区 image `gnzsnz/ib-gateway` 的 stable 系列（AD-44），版本写在 `cdk.json` 的 `ib_gateway_version`，`make ib-gateway-image` 原样复制到我们的 ECR，打印 digest 写进 `ib_gateway_digest`，task definition 按 digest 引用（AD-43）。
    - image tag 用 git sha 或 IB Gateway 版本号，不用 `latest`；ECR 的 tag 不能覆盖（AD-31）。
 3. **推送**：`make push-image` 把 `oxs` 推到 ECR，经 internet，HTTPS。
-4. **部署**：本机在 `infra/` 下先运行 `npx aws-cdk diff -c env=prod`，看哪些 stack 有变化，再用 `npx aws-cdk deploy <有变化的 stack> -c env=prod` 一次部署所有有变化的 stack，只在周末或收盘后发布。只改了 `src/`、`strategy/` 时一般只有 `oxs-compute` 有变化；改了 `infra/` 时其他 stack 也可能有变化，例如 dashboard、alarm 在 `oxs-ops`。task definition 的 image tag 是当前提交（`-c image_tag=…` 可以指定），ECS 生成新的 task definition 版本；当前提交没有推送 image 时（例如只改了 `infra/`、`docs/`），要用 `-c image_tag=<正在运行的 git sha>`，否则 task 拉不到 image。
+4. **部署**：本机在 `infra/` 下先运行 `npx aws-cdk diff -c env=prod`，看哪些 stack 有变化，再用 `npx aws-cdk deploy <有变化的 stack> -c env=prod` 一次部署所有有变化的 stack，只在周末或收盘后发布。只改了 `src/`、`strategy/` 时一般只有 `oxs-compute` 有变化；改了 `infra/` 时其他 stack 也可能有变化，例如 dashboard、alarm 在 `oxs-ops`。`oxs-ops` 依赖 `oxs-compute`，一条命令部署时 CDK 先部署 `oxs-compute`；只部署 `oxs-ops` 时 CDK 也会带上 `oxs-compute`，不想动 `oxs-compute` 就加 `--exclusively`。task definition 的 image tag 是当前提交（`-c image_tag=…` 可以指定），ECS 生成新的 task definition 版本；当前提交没有推送 image 时（例如只改了 `infra/`、`docs/`），要用 `-c image_tag=<正在运行的 git sha>`，否则 task 拉不到 image。
 5. **换新版本**：
    - `oxs-live`、`oxs-data-update`：schedule 和 task definition 在同一个 stack，同一次 deploy 把 schedule 改成新版本号（AD-25、AD-32）。
    - `ib-gateway`：先停旧的再起新的（`minimumHealthyPercent = 0`），因为同一 IBKR 用户名只能有一个会话；只在收盘后发布，短暂断开可以接受（AD-38）。
