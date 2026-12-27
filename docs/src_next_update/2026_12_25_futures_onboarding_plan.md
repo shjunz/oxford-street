@@ -48,7 +48,7 @@ PR 安排指每个 PR 的内容，按顺序合并。
 | 1 | 已提交（8d633f5） |
 | 2 | 已提交（97dac81） |
 | 3 | 已提交（7f4f7d0） |
-| 4–9 | 未开始，等 `2026_12_26_architecture_folder_hypothesis_agent_fund_scorecard_plan.md` 的 PR 4–10 做完再做 |
+| 4–9 | 未开始；`2026_12_26_architecture_folder_hypothesis_agent_fund_scorecard_plan.md` 的 PR 4–10 已在 2026-12-27 做完，等它的 PR 11 做完再做 |
 
 ## 4. 需要确认的事
 

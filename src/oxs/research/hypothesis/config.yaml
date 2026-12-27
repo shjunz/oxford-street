@@ -18,9 +18,9 @@ price_per_million:
   input: 0.049
   output: 0.196
 
-# 每天的上限 = 月预算 ÷ 每月交易日数（$2 ÷ 22 ≈ $0.09）；同一个交易日的所有运行累计
+# 每天的上限 = 月预算 ÷ 每月交易日数（$3 ÷ 22 ≈ $0.136）；同一个交易日的所有运行累计，workflow 和 agent 共用
 # 月预算和 oxs-research-budget 的停用线相同（NFR-21）；Budgets 有几个小时的延迟，所以代码里另有这道上限
-monthly_budget_usd: 2.0
+monthly_budget_usd: 3.0
 trading_days_per_month: 22
 
 # 每次调用的输入不超过 max_input_tokens（Nova Micro 的上下文是 128K），回答不超过 max_output_tokens

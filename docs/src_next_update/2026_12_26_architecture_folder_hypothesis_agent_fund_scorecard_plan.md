@@ -72,11 +72,12 @@
 | Bedrock 的调用方式 | Python 用 `boto3` 的 `bedrock-runtime` client 的 Converse API（`converse`），Region eu-west-2；凭证来自 ECS task role，本机来自 `aws login`；不存 API key，不用 Anthropic SDK |
 | 单次调用的 token 上限 | 每次调用的输入不超过 10 万 token（Nova Micro 的上下文是 128K，留出输出和系统提示的余量）；过滤每天约 25 万 token 的正文要分批调用 |
 | 代码文件夹和任务名 | 代码放 `src/oxs/research/hypothesis/`，ECS task 叫 `oxs-research`；`oxs` image 不装 research extra（scipy、statsmodels、numba），`hypothesis` 不能 import 用到这些包的模块 |
-| LLM 的月预算 | $2；workflow 和 agent 阶段只要是用 LLM 写摘要、提出假设，都算在这 $2 里；由 AWS Budgets 的 `oxs-research-budget` 管；代码里另有每天的 token 上限（按 $2 ÷ 22 个交易日倒推），因为 Budgets 一天只更新几次，有几个小时的延迟 |
-| LLM 和交易分开停用 | 新增 budget `oxs-research-budget`，只算 Amazon Bedrock 的费用：实际超过 $2 时由 Lambda `oxs-research-stop` 停用 `oxs-research-sg` 的 schedule，不停 rebalance、performance 和 ib-gateway；当天的 token 到上限时 `oxs-research` 在运行审计里标出触顶、正常结束（返回 0），推一个 CloudWatch metric |
+| LLM 的月预算 | $3（2026-12-27 从 $2 提高）；workflow 和 agent 只要是用 LLM 写摘要、提出假设，都算在这 $3 里，两边的花费之和到 $3 就停用 research；由 AWS Budgets 的 `oxs-research-budget` 管；代码里另有每天的上限（按 $3 ÷ 22 个交易日倒推），因为 Budgets 一天只更新几次，有几个小时的延迟 |
+| LLM 和交易分开停用 | 新增 budget `oxs-research-budget`，只算 Amazon Bedrock 的用量：实际超过 $3 时由 Lambda `oxs-research-stop` 停用 `oxs-research-sg` 的 schedule，不停 rebalance、performance 和 ib-gateway；当天的 token 到上限时 `oxs-research` 在运行审计里标出触顶、正常结束（返回 0），推一个 CloudWatch metric |
 | schedule group | 现在的 `oxs` 改名成 `oxs-live-sg`，放 `oxs-rebalance-{deployment}-{HHMM}`、`oxs-performance-{deployment}`、`oxs-data-update-{provider}`（含新闻）、`oxs-gateway-start-{HHMM}`、`oxs-gateway-stop-{HHMM}`；新增 `oxs-research-sg`，放 `oxs-research`，每天在新闻下载之后运行一次 |
-| budget | 现在的 `oxs-monthly` 改名成 `oxs-live-budget`（PR 5），PR 6 起不算 Amazon Bedrock 的费用（Budgets 的 FilterExpression 用 Not）：预测超过 $1、实际超过 $2 发邮件，到 $3 由 `oxs-cost-stop` 停用 `oxs-live-sg` 和 `oxs-research-sg`，ib-gateway 改成 0；新增 `oxs-research-budget` 只算 Amazon Bedrock，实际超过 $1 发邮件，到 $2 停用 `oxs-research-sg`；两个 budget 都在 Budgets 的免费额度内（前 2 个免费） |
-| NFR-14 的费用线 | 交易部分（AWS 账户里除 Bedrock 以外的费用）保持测试阶段的 $1 / $2 / $3；LLM（Bedrock）另有 $2；两个加起来每月最多约 $5，都在 AWS 账单里 |
+| budget | 现在的 `oxs-monthly` 改名成 `oxs-live-budget`（PR 5），PR 6 起不算 Amazon Bedrock 的费用（Budgets 的 FilterExpression 用 Not）：预测超过 $10、实际超过 $7 发邮件，到 $10 由 `oxs-cost-stop` 停用 `oxs-live-sg` 和 `oxs-research-sg`，ib-gateway 改成 0；新增 `oxs-research-budget` 只算 Amazon Bedrock，实际超过 $2 发邮件，到 $3 停用 `oxs-research-sg`（2026-12-27 从 $1 / $2 / $3 和 $1 / $2 提高）；两个 budget 都在 Budgets 的免费额度内（前 2 个免费） |
+| NFR-14 的费用线 | 交易部分（AWS 账户里除 Bedrock 以外的用量）测试阶段是预测 $10、实际 $7 通知，$10 停用（2026-12-27 从 $1 / $2 / $3 提高）；LLM（Bedrock）另有 $3；两个加起来每月最多约 $13，都在 AWS 账单里 |
+| budget 按用量算 | 两个 budget 按不扣 credit 的用量算（2026-12-27，AD-66）：FilterExpression 加 Not RECORD_TYPE = `Credit`、`Refund`，`Metrics` 写 `UnblendedCost`；以前按扣 credit 以后的费用算，12 月 1–27 日的用量 $6.09 被 credit 全部抵掉，`oxs-live-budget` 显示 $0，停用线不会触发 |
 | 新闻下载限额 | 每天最多下载 1 MB，超出就停止当天的下载 |
 | Fed 的 RSS 地址 | `https://www.federalreserve.gov/feeds/press_all.xml`（全部新闻稿，含 FOMC 声明）和 `speeches.xml`（讲话）；RSS 只有标题、链接、分类、发布时间，正文从 link 指向的 HTML 页面的 `id="article"` 一块取；不用登录、不用 API key；Fed 网站声明内容是公有领域，要注明来源是 Board |
 | 新闻供应商 | 不用 IBKR 的 API 新闻（第三方新闻商的条款不允许建成数据库）；用免费、可以长期存全文的美国政府机构公开发布，第一个 provider 是 Fed 的 RSS（新闻稿、FOMC 声明、讲话），EIA、BLS、BEA、CFTC 以后逐个加；美国联邦政府的作品是公有领域；架构上每个供应商一个 provider，以后加新的供应商不用改 workflow |
@@ -85,9 +86,11 @@
 | 1 MB 怎么计 | 按当天写进 bronze 的正文 UTF-8 字节数计，以芝加哥时间的交易日为一天；会超过限额的那篇文章整篇不存，不截断 |
 | 触顶以后 | 任务正常结束（返回 0），在下载记录和运行审计里标出触顶，推一个 CloudWatch metric；连续几天触顶时再调整限额 |
 | 步骤编号 | 新步骤编成 ② 的子步骤（②.1、②.2 …） |
-| 先 workflow 后 agent | 第一版是 workflow：过滤、摘要、提出假设，步骤由代码固定；质量稳定后，再把提出假设这一步升级成 agent，单独一个 PR |
+| 先 workflow 后 agent | 第一版是 workflow：过滤、摘要、提出假设，步骤由代码固定；agent 单独一个 PR（PR 11），现在就写，不等 workflow 跑够天数（2026-12-27 改）；两者的输出是同一种经济假设，区别只在 agent 由模型决定查哪些新闻、看哪些行情、做几轮 |
+| workflow 和 agent 并行 | agent 部署后，workflow 和 agent 每天对同一批新闻各跑一次，结果分开存，都写运行审计（2026-12-27）；Quant Researcher 对两边的假设都写回状态，用这些记录比较两边的质量和费用，再决定 agent 是否取代 workflow；取代前 workflow 一直运行，作为对照 |
+| 并行时每天的上限 | workflow 和 agent 共用每天一道上限（$3 ÷ 22 ≈ $0.136），同一个交易日的所有运行累计（2026-12-27）；workflow 先跑，对照组每天都完整；agent 到上限时停下，在运行审计里标出触顶、正常结束 |
 | agent 阶段的工具 | 全部只读：查新闻、查以前提出过的假设、读公有 gold 日线看行情背景；没有写策略包、下单的工具 |
-| agent 阶段的上限 | 每天有轮数和 token 上限，到了就停；上限按 $2 的月预算倒推，和 workflow 共用这 $2 |
+| agent 阶段的上限 | 每天有轮数和 token 上限，到了就停；上限按 $3 的月预算倒推，和 workflow 共用这 $3 |
 | OpenTelemetry | 不接；按一次运行的 run_id 在 Logs Insights 里查时间线 |
 | agent 的监控 | workflow 和 agent 的每次 LLM 调用、每一轮、每次工具调用全程记录，可以事后按一次运行查到全过程：`oxs-research` 自己把每次调用的输入、输出、token 数、费用写进 S3 的运行审计，再写一行 JSON 日志（AD-60 的 `oxs_step`、`oxs_run`、`oxs_event`）；不开 Bedrock 的 model invocation logging；用 Cost Explorer 按 Amazon Bedrock 这个 service 按月核对费用 |
 | Quant Researcher 的反馈 | 经济假设的状态（待看、采纳、否决）和否决原因由 Quant Researcher 用一个命令（例如 `python -m oxs.research.hypothesis review ID --status rejected --reason …`）追加写进 S3，以前的记录不改；不放进 git，因为仓库是公开的，假设本身就是研究思路 |
@@ -95,7 +98,7 @@
 | 第一次部署的顺序 | 按实际做法写进 Infra README 第 5.7 节（2026-12-27）：`oxs-ops` 在 `oxs-compute`（Gateway 数量 0）之后、Gateway 启动之前部署；不能更早，因为它的 metric filter 挂在 `oxs-compute` 建的 log group 上 |
 | LLM 调用的记录 | 写进运行审计（2026-12-27）：`run_task` 新增研究任务这一类，运行审计写到 `research/_meta/audit/{run_id}.json`；audit-log schema 加 `llm_calls`，每次调用一条，记输入、输出、token 数、费用、耗时 |
 | 让模型按 JSON 回答 | 用 Converse API 的 `toolConfig`（2026-12-27）：每一步给模型一个工具，工具的 input schema 就是要的 JSON，`toolChoice` 指定这个工具；不从文本里解析 JSON |
-| 每天的上限 | 按费用计（2026-12-27）：每次调用按 token 数 × 单价算费用，同一个交易日的所有运行（含重跑）累计到 月预算 ÷ 22 个交易日（$2 ÷ 22 ≈ $0.09）就停；单价、月预算写在配置里 |
+| 每天的上限 | 按费用计（2026-12-27）：每次调用按 token 数 × 单价算费用，同一个交易日的所有运行（含重跑）累计到 月预算 ÷ 22 个交易日（$3 ÷ 22 ≈ $0.136）就停；单价、月预算写在配置里 |
 | 配置和校验 | 模型 ID、单价、月预算、提示词版本写在 `src/oxs/research/hypothesis/config.yaml`（2026-12-27）；`jsonschema` 加进 `dependencies`（进 `oxs` image），模型的回答和写出的文件都用 D3 schema 原样校验 |
 | `oxs-ops` 的部署顺序 | `infra/app.py` 里 `oxs-ops` 依赖 `oxs-compute`（2026-12-27）：`oxs-ops` 的 metric filter 挂在 `oxs-compute` 建的 log group 上，PR 9 一条命令部署时 `oxs-ops` 先部署、找不到 `/ecs/oxs-research` 而回滚；加了依赖后 CDK 先部署 `oxs-compute`，只部署 `oxs-ops` 时要加 `--exclusively` |
 | CDK 的 cross-stack reference | `infra/cdk.json` 显式写 `"@aws-cdk/core:defaultCrossStackReferences": "strong"`（2026-12-27），和 CDK 现在的默认一样，`cdk diff` 没有变化，`cdk synth` 不再警告；以后 CDK 改默认时引用方式不会跟着变 |
@@ -161,9 +164,9 @@ risk_free:                       # 算 Sharpe、Sortino 和超额收益
 | **合计** | — | **约 $0.93**（Bedrock 约 $0.83，其余约 $0.1） |
 
 - **最大的一项是 LLM**：Nova Micro 每百万 token 的价格约是 Claude Haiku 5.5 的一半；存储和计算加起来不到 $0.2，CloudWatch 暂时在免费额度内；上线第二个 deployment 后 metric 会超出免费额度，每个 deployment 每月多约 $1.20。
-- **LLM 的月预算是 $2**：workflow 和 agent 阶段合计约 $0.83，离预算线还有余量；每天的 token 上限按 $2 ÷ 22 个交易日（约 $0.09）倒推；到 $2 时 `oxs-research-budget` 停用 `oxs-research-sg`。
-- **交易部分已经超过 $3 的停用线**：NFR-14 保持 $3。按 Infra_architecture README 第 6 节，schedule 启用后 paper 阶段每月约 $9.7（其中 ib-gateway 约 $7.9），每月 9–10 号前后会被 AD-47 自动停用；strategy_example 现在每天调仓 14 次，Gateway 每天运行的时间比这个估算长，停用会更早。`oxs-live-budget` 不算 Bedrock 的费用，LLM 不会让交易停下来。
-- **$3 停用线会让新闻和假设每月只跑几天**：`oxs-live-budget` 到 $3 会停用 `oxs-live-sg` 和 `oxs-research-sg`，按现在的交易费用每月前几天就会到线，之后当月不再下载新闻、不再提出假设。workflow 要"跑满约 4 周"才进 agent 阶段，按这个速度要几个月；PR 11 的开始条件按实际跑过的交易日数算，不按日历周数。
+- **LLM 的月预算是 $3**：workflow 和 agent 并行时合计约 $0.83，离预算线还有余量；每天的上限按 $3 ÷ 22 个交易日（约 $0.136）倒推；到 $3 时 `oxs-research-budget` 停用 `oxs-research-sg`。
+- **交易部分接近 $10 的停用线**：按 Infra_architecture README 第 6 节，schedule 启用后 paper 阶段每月约 $9.7（其中 ib-gateway 约 $7.9），略低于 $10；12 月 1–27 日的实际用量是 $6.09（VPC $2.83、EC2-Other $1.35、Route 53 $1.00、ECS $0.81），Gateway 运行得比估算久的月份会在月底前到线。`oxs-live-budget` 不算 Bedrock 的费用，LLM 不会让交易停下来。
+- **到 $10 时新闻和假设也停**：`oxs-live-budget` 到 $10 会停用 `oxs-live-sg` 和 `oxs-research-sg`，到线后当月不再下载新闻、不再提出假设。workflow 和 agent 并行运行，比较两边要有一批 Quant Researcher 写回的状态；agent 是否取代 workflow 按实际跑过的交易日数判断，不按日历周数。
 - **估算要用实际数据校准**：PR 8 和 PR 11 每次运行把 token 用量和费用写进运行审计，第一个月结束后用 AWS 账单核对，再更新本节。
 
 ## 3. PR 安排
@@ -184,7 +187,7 @@ PR 安排指每个 PR 的内容，按顺序合并。顺序按五条原则排：�
 | 8 | 假设 agent | oxs_hypothesis workflow（`src/oxs/research/hypothesis/`）：读当天新闻，经 LLM 过滤、写摘要、提出经济假设；用 `boto3` 的 Bedrock Converse API 调用 Amazon Nova Micro，测试用假的模型返回值（stub 掉 `bedrock-runtime` client）；每天的 token 上限写在配置里，到上限就停；输出按 JSON schema 校验，摘要和假设引用的新闻 ID 必须在当天输入里；每次 LLM 调用的 token 用量、费用、耗时写进运行审计和 JSON 日志行；Quant Researcher 的 `review` 命令；先在本机用 PR 7 已经积累的新闻运行 | 是 |
 | 9 | 假设 agent | 部署 `oxs-research`：ECS task definition（命令 `python -m oxs.research.hypothesis run`）、`oxs-research-sg` 里新闻下载之后的 schedule、task role `oxs-research` 加 `bedrock:InvokeModel`（只限 `amazon.nova-micro-v1:0` 这个 foundation model 的 ARN），不存 API key；`oxs-ops` 加 PR 8 打印的 metric 行 `LlmCost`、`LlmCapped`（dimension `Research`）的 metric filter；task role 按 AD-63 读 `providers/fed/`、读写 `research/`（含 `research/_meta/audit/`）；task role `oxs-research`、security group `sg-oxs-research`、log group `/ecs/oxs-research`（AD-63）；C2-deployment-ibkr 加 `oxs-research`；I1–I6 去掉「还没部署」 | 是，含 `infra/` |
 | 10 | 策略指标 | dashboard 样例：按 `OXS-Infra`、`OXS-Strategy` 的 section 顺序生成两份样例 PDF，放进 `docs/report_example/2_cloudwatch_dashboard/`；`OXS-Infra` 用 prod 上的真实数字；两个 dashboard 的每个 metric、每个表格的每一列都要出现，包括 PR 5–9 新增的；生成脚本和 `infra/dashboards.py` 的 section 定义对照，dashboard 加减 metric 时脚本报错 | 是，只加生成样例的脚本 |
-| 11 | 假设 agent | agent 阶段：workflow 在 prod 上跑够约 20 个交易日、Quant Researcher 认为假设的质量够了才做；提出假设这一步改用模型的 tool use（Bedrock Converse API 的 `toolConfig`，调用工具的循环自己写，在 `oxs-research` 里跑），由模型决定查哪些新闻、看哪些行情、做几轮；工具全部只读；每天的轮数和 token 上限按 $2 的月预算倒推；每一轮、每次工具调用各写一行 `oxs_event`；用写回的状态和以前提出过的假设去重；dashboard 加了 metric 就重新生成 PR 10 的样例 | 是 |
+| 11 | 假设 agent | agent 阶段：不等 workflow 跑够天数，部署后和 workflow 每天对同一批新闻各跑一次，结果分开存、都写运行审计；提出假设这一步改用模型的 tool use（Bedrock Converse API 的 `toolConfig`，调用工具的循环自己写，在 `oxs-research` 里跑），由模型决定查哪些新闻、看哪些行情、做几轮；工具全部只读；每天的轮数和 token 上限按 $2 的月预算倒推；每一轮、每次工具调用各写一行 `oxs_event`；用写回的状态和以前提出过的假设去重；dashboard 加了 metric 就重新生成 PR 10 的样例 | 是 |
 | 12 | Scorecard | 基金 Scorecard 设计：资金配比、基金每日表现、资金进出、费率、门槛收益的实体，基准模板，registry R1–R3、R6，D1、D2 图，数据字典，D3 schema；先验证总账户加 additional account 的结构：一个 Gateway 登录能否读所有 additional account、paper 上是否也有同样的结构、各账户的利息怎么计提 | 否 |
 | 13 | Scorecard | 数据采集：`python -m oxs.live deployment …` 修改资金、上线或下线时追加资金配比记录到 S3；资金进出的录入命令；`fees.yaml`（含门槛收益）和基准模板；FRED DTB3 的下载；总账户和各 additional account 的 IBKR 应计利息并进期货计划 PR 5 的账户快照一起采集 | 是 |
 | 14 | Scorecard | 计算和报告：按资金配比跨账户汇总各 deployment 的账本和现金利息，扣管理费和业绩报酬，剔除资金进出，算出基金表现和基准对比，写进运行记录；按月、按年的汇总只在生成报告时现算；生成投资人报告（基金页、每个策略一页、说明页），用 strategy_example 的数据在 `docs/report_example/1_Fund_scorecard/` 放一份样例 | 是 |
@@ -192,8 +195,8 @@ PR 安排指每个 PR 的内容，按顺序合并。顺序按五条原则排：�
 和期货扩展计划（`2026_12_25_futures_onboarding_plan.md`）的交错顺序如下：
 
 1. **先做本计划的 PR 4–10**：期货计划的 PR 4、5 也改 `etl/provider/` 和账户代码，和 PR 7 同时做容易冲突，所以不并行。
-2. **等 workflow 跑够天数的期间做期货计划的 PR 4–9**：这段时间本计划只能等，正好用来做期货扩展；期货 PR 5 改账户快照时顺手加上 IBKR 应计利息，本计划 PR 13 就不用再改账户代码；期货 PR 6 的 Flex 对账也用来核对每月入账的利息。
-3. **最后做本计划的 PR 11–14**：PR 11 等 workflow 跑够天数；PR 12–14 用到期货 PR 5、6 的结果。
+2. **再做本计划的 PR 11，然后做期货计划的 PR 4–9**：PR 11 不再等 workflow 跑够天数（2026-12-27 改）；期货 PR 5 改账户快照时顺手加上 IBKR 应计利息，本计划 PR 13 就不用再改账户代码；期货 PR 6 的 Flex 对账也用来核对每月入账的利息。
+3. **最后做本计划的 PR 12–14**：PR 12–14 用到期货 PR 5、6 的结果。
 
 ## 4. 进度
 
@@ -207,8 +210,10 @@ PR 安排指每个 PR 的内容，按顺序合并。顺序按五条原则排：�
 | 7 | 已提交（3fa7802），已部署（2026-12-27，周日）：push 了 image `3fa78027818a48e1341f9d1d572059b79db49f0a`，部署了 `oxs-storage`、`oxs-compute`、`oxs-ops`。部署后核对过：`oxs-live-sg` 有 19 条 ENABLED schedule，`oxs-data-update-fed` 是 `cron(45 16 ? * MON-FRI *)` America/Chicago、用 `oxs-data-update:13`；`oxs-live:13`、`oxs-data-update:13` 用新 image；桶上有 `fed-news-full-text` 规则（`providers/fed/bronze/news/`，15 天）。还要检查：下一个交易日 16:45 之后 `aws logs tail /ecs/oxs-data-update --since 1h` 有 `data_update_fed` 的 `exit_code=0`，`research/news/date=…/index.jsonl` 的 storage class 是 GLACIER_IR，CloudWatch 有 `NewsBytes`、`NewsCapped` |
 | 8 | 已提交（2a6a103），还没部署（PR 9 部署）：`src/oxs/research/hypothesis/`（`workflow.py` ②.3–②.5、`llm.py` ②.4、`review.py` ②.7、`__main__.py`、`config.yaml`）；`run_task` 新增 `research` 参数，运行审计写到 `research/_meta/audit/`、带 `llm_calls`；D3 新增 `news-summary.schema.json`，`economic-hypothesis` 加 `cost_usd`、`capped`、`proposed`，`audit-log` 加 `research`、`llm_calls`；`jsonschema` 进 `oxs` image，Dockerfile 拷入 D3 schema；新增 C3-hypothesis、C4-hypothesis。2026-12-27 本机用真的 Bedrock 跑通 2026-12-27 的 35 篇 Fed 新闻：13 篇有关，提出 3 条假设，当天共 $0.00649；模型会改写长的新闻 URL，所以 prompt 里用短编号 N1…、S1…，代码再换回 news_id（prompt_version v2）；Nova Micro 偶尔返回 ModelErrorException，加了 topK 1、最多重试 2 次、每批 10 篇；同一天再运行时，用上次提出假设以后新写的有关摘要再提出假设 |
 | 9 | 已提交（7427c8e），已部署（2026-12-27，周日）：push 了 image `7427c8e65fa8fda516be27703dcade352704c160`，部署了 `oxs-network`、`oxs-identity`、`oxs-compute`、`oxs-ops`（`oxs-ops` 第一次和其他 stack 一起部署失败、已回滚，见第 5.4 节，先部署 `oxs-compute` 后重新部署成功）。部署后核对过：`oxs-research-sg` 里的 `oxs-research` 是 ENABLED、`cron(15 17 ? * MON-FRI *)` America/Chicago、用 `oxs-research:1`、命令 `python -m oxs.research.hypothesis run`、security group `sg-oxs-research`（inbound 无）；`oxs-research:1` 的 task role 是 `oxs-research`；`oxs-live:14`、`oxs-data-update:14` 用新 image；`oxs-live-sg` 仍有 19 条 ENABLED schedule；`/ecs/oxs-research` 上有 `LlmCost`、`LlmCapped` 的 metric filter；rule `oxs-oxs-research-stopped` 是 ENABLED。还要检查：2026-12-28 周一 17:15 之后 `aws logs tail /ecs/oxs-research --since 1h --region eu-west-2` 有 `exit_code=0`，S3 上有 `research/hypothesis/date=2026-12-28/`，CloudWatch 有 `LlmCost`，`OXS-Infra` 的 04. Research 有数据 |
-| 10 | 已提交（fa00571），已部署（2026-12-27，周日）：`docs/render/dashboard_example/build.py`（`make dashboard-examples`）读 prod 上部署的两个 dashboard，逐个运行 widget 的查询、读 metric，写 `docs/report_example/2_cloudwatch_dashboard/{OXS-Infra,OXS-Strategy}.json`（去掉账号 ID、ARN、IBKR 账户号和邮箱）和 `.pdf`；没有数据的 widget 用示例值并标「示例数字」，2026-12-27 生成时 `OXS-Infra` 35 个表格和图里 15 个、`OXS-Strategy` 18 个里 15 个是示例数字（prod 上只有 2026-12-24、12-25 两天的运行，还没有 performance、rebalance 事件和 `oxs-research` 的运行）；示例值按列名和 metric 写，缺的或多的由 `tests/unit_test/infra/test_dashboard_example.py` 报出。生成时发现 `infra/dashboards.py` 有 5 处 `stats` 别名和字段同名（例如 `latest(status) as status`、`sum(seconds) as seconds`），prod 上 3 个表格查询出错、4 个表格缺 `estimated_usd`、`outside_steps_s` 两列，已改名（`last_status`、`total_s` 等），加了测试，2026-12-27 已部署 `oxs-ops`（`--exclusively`，只改两个 dashboard）。同一个提交的 `Dockerfile` 修复见第 5.4 节，push 了 image `fa00571bc62050bbd6b7584c36075b099c87c57e`、deploy 了 `oxs-compute`：`oxs-live:15`、`oxs-data-update:15`、`oxs-research:2` 用新 image，`oxs-live-sg` 仍有 19 条、`oxs-research-sg` 1 条 ENABLED schedule。还要做：`oxs-research` 和 performance 有数据后（见第 5.4 节）重新运行 `make dashboard-examples` |
-| 11–14 | 未开始 |
+| 10 | 已完成：已提交（fa00571 样例和 Dockerfile，f879acb `cdk.json`），已部署（2026-12-27，周日）：`docs/render/dashboard_example/build.py`（`make dashboard-examples`）读 prod 上部署的两个 dashboard，逐个运行 widget 的查询、读 metric，写 `docs/report_example/2_cloudwatch_dashboard/{OXS-Infra,OXS-Strategy}.json`（去掉账号 ID、ARN、IBKR 账户号和邮箱）和 `.pdf`；没有数据的 widget 用示例值并标「示例数字」，2026-12-27 生成时 `OXS-Infra` 35 个表格和图里 15 个、`OXS-Strategy` 18 个里 15 个是示例数字（prod 上只有 2026-12-24、12-25 两天的运行，还没有 performance、rebalance 事件和 `oxs-research` 的运行）；示例值按列名和 metric 写，缺的或多的由 `tests/unit_test/infra/test_dashboard_example.py` 报出。生成时发现 `infra/dashboards.py` 有 5 处 `stats` 别名和字段同名（例如 `latest(status) as status`、`sum(seconds) as seconds`），prod 上 3 个表格查询出错、4 个表格缺 `estimated_usd`、`outside_steps_s` 两列，已改名（`last_status`、`total_s` 等），加了测试，2026-12-27 已部署 `oxs-ops`（`--exclusively`，只改两个 dashboard）。同一个提交的 `Dockerfile` 修复见第 5.4 节，push 了 image `fa00571bc62050bbd6b7584c36075b099c87c57e`、deploy 了 `oxs-compute`：`oxs-live:15`、`oxs-data-update:15`、`oxs-research:2` 用新 image，`oxs-live-sg` 仍有 19 条、`oxs-research-sg` 1 条 ENABLED schedule。还要做：`oxs-research` 和 performance 有数据后（见第 5.4 节）重新运行 `make dashboard-examples` |
+| 费用线 | 2026-12-27 改了代码和文档，还没提交、还没部署：`oxs-live-budget` 预测 $10、实际 $7 通知，$10 停用；`oxs-research-budget` 实际 $2 通知，$3 停用；两个 budget 按不扣 credit 的用量算（AD-66）；`config.yaml` 的 `monthly_budget_usd` 改成 3.0，每天上限约 $0.136。`cdk diff oxs-ops` 只有两个 budget（标着 may be replaced，PR 6 改过滤条件时是原地更新）、两个 Lambda 和两个 EventBridge rule 的邮件文字。部署：`npx aws-cdk deploy oxs-ops -c env=prod --exclusively`；`config.yaml` 的改动随下一次 push image、deploy `oxs-compute` 生效。部署后用 `aws budgets describe-budget` 核对金额、过滤条件、`Metrics`，当月用量应约为 $6 |
+| 11 | 进行中（2026-12-27 开始） |
+| 12–14 | 未开始 |
 
 ## 5. 需要确认的事
 
@@ -231,7 +236,6 @@ PR 安排指每个 PR 的内容，按顺序合并。顺序按五条原则排：�
 以下各条是部署时发现的。
 
 - **Gateway 用 SSM 的登录**：IBKR 登录 2026-12-27 从 Secrets Manager 搬到 SSM SecureString（AD-9），旧 secret `oxs/ibkr/credentials` 同一天已删除（2027-01-26 前可以用 `aws secretsmanager restore-secret` 恢复，但 task 已经不读它）；2026-12-28 周一 08:15 之后查 `/ecs/ib-gateway` 的日志，确认 Gateway 用 SSM 里的 paper 用户名自动登录成功，失败时查 SSM 参数。
-- **`oxs-live-budget` 的当月花费**：2026-12-27 改过滤条件后显示 $0.0（Cost Explorer 里本月其他 service 有花费）；2026-12-28 再看一次 `aws budgets describe-budget --budget-name oxs-live-budget`，花费恢复成本月不算 Bedrock 的数字就没问题；仍是 0 时说明过滤条件没生效，$3 停用线不会触发，要马上查。
 - **Bedrock 在账单里的 service 名**：`oxs-live-budget` 排除、`oxs-research-budget` 只算的 service 名写的是 `Amazon Bedrock`（AWS 文档的写法）；2026-12-27 PR 8 在本机跑过 workflow 后 Cost Explorer 里还没有 Bedrock 的费用（账单晚约一天），2026-12-28 以后用 `aws ce get-dimension-values --dimension SERVICE --search-string Bedrock` 确认，不一样就改 `infra/ops_stack.py` 的 `BEDROCK`。
 - **prod 上的 performance 失败**：2026-12-25 22:15 的 `oxs-live performance strategy_example` 退出码 2：`claim_account` 写账户 fence 时 `storage.save` 先写本地的 `/app/accounts/STRATEGY_EXAMPLE/_meta/deployment.json`，`Dockerfile` 只把 `data/`、`strategy/` 交给非 root 用户 `oxs`，`/app` 下建不了 `accounts/`（`PermissionError: [Errno 13] Permission denied: '/app/accounts'`）。`accounts/` 是 2026-12-24 的 f1dac5d（deployment 上线）加的，当时没改 `Dockerfile`；12-24 22:15 的 performance 用的是不含 f1dac5d 的 image `19319f9`（`oxs-live:9`），所以成功，12-25 用 `e3c6a94`（`oxs-live:10`）第一次失败；和 `oxs` 改名无关。2026-12-27 `Dockerfile` 加了 `accounts/`，本机 image 里用 `oxs` 写 fence 成功，加了测试；已提交（fa00571），2026-12-27 push 了 image、deploy 了 `oxs-compute`（`oxs-live:15`）。还要检查：2026-12-28 22:15 之后查 `/ecs/oxs-live` 的 performance 是 `exit_code=0`、S3 上有 `accounts/STRATEGY_EXAMPLE/_meta/deployment.json`。
 
@@ -243,7 +247,7 @@ PR 安排指每个 PR 的内容，按顺序合并。顺序按五条原则排：�
 
 需要你做的事指做 PR 时要你本人操作的步骤，做完后删掉对应的条目。
 
-- **打开 IAM 用户看账单的权限**：用 root 在 Account 页打开 "IAM user and role access to Billing information"，`oxs-deployer` 才能看 Bills、Cost Explorer、Budgets。
+- **查 credit 的余额和到期日**：在 Billing 的 Credits 页看剩下多少 credit、哪天到期；API 读不到余额。budget 已经不扣 credit（AD-66），这一条只用来知道 credit 用完以后每月实际要付多少。
 
 ## 7. 每个 PR 都要做的事
 

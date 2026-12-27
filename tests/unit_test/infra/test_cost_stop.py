@@ -1,5 +1,5 @@
 """
-test_cost_stop.py - Unit tests of infra/cost_stop.py: the Lambdas that stop trading and research at $3, research only at $2 of Amazon Bedrock.
+test_cost_stop.py - Unit tests of infra/cost_stop.py: the Lambdas that stop trading and research at $10, research only at $3 of Amazon Bedrock.
 """
 
 # %%

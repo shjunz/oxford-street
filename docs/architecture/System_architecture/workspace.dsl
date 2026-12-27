@@ -1080,7 +1080,7 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
         hypConfig -> hypLlm "模型、单价、上限 >> 每次调用前读取"
         sharedData -> hypWorkflow "②.3 当天的新闻、以前提出过的假设和状态 >> 作为过滤、写摘要、提出假设的输入；用以前提出过的假设去重｜读新闻目录和各供应商 bronze 的正文、当天以前的运行、最近 30 天的假设和最新评审" "" "Step02"
         hypWorkflow -> hypLlm "过滤、写摘要、提出假设的请求 >> 每一步一个请求，带回答的 JSON schema"
-        hypLlm -> bedrock "②.4 过滤、写摘要、提出经济假设的请求 >> 经 Converse API 调用 Amazon Nova Micro；每次输入不超过 10 万 token；回答按 JSON schema 校验｜toolConfig 指定一个工具，回答就是工具的输入；当天的费用累计到 $2 ÷ 22 就不再发" "HTTPS（Bedrock Converse API）" "Step02"
+        hypLlm -> bedrock "②.4 过滤、写摘要、提出经济假设的请求 >> 经 Converse API 调用 Amazon Nova Micro；每次输入不超过 10 万 token；回答按 JSON schema 校验｜toolConfig 指定一个工具，回答就是工具的输入；当天的费用累计到 $3 ÷ 22 就不再发" "HTTPS（Bedrock Converse API）" "Step02"
         hypWorkflow -> sharedData "②.5 新闻摘要、经济假设 >> 追加写进共享数据，以前的不改｜写进 research/news/date=…/summary.jsonl、research/hypothesis/date=…/{run_id}.json；运行出错也写出这次的费用" "" "Step02"
         sharedData -> hypMain "②.6 待看的经济假设 >> Quant Researcher 用 review 命令查看｜list 命令打印最近的假设和最新状态" "" "Step02"
         qr -> hypMain "②.7 假设的状态和否决原因 >> review 命令追加写进共享数据，以前的不改｜review 命令" "" "Step02"
@@ -1095,7 +1095,7 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
             }
             ibkrBedrock = infrastructureNode "Amazon Bedrock" "Amazon Nova Micro（amazon.nova-micro-v1:0）\neu-west-2，Converse API；凭证来自 task role oxs-research" "Amazon Bedrock"
         }
-        ibkrScheduler -> ibkrResearchTask "㉘.1[hypothesis] 启动请求 >> EventBridge 每个交易日 17:15 启动；Amazon Bedrock 当月到 $2 时 oxs-research-stop 停用这条 schedule" "" "Infra"
+        ibkrScheduler -> ibkrResearchTask "㉘.1[hypothesis] 启动请求 >> EventBridge 每个交易日 17:15 启动；Amazon Bedrock 当月到 $3 时 oxs-research-stop 停用这条 schedule" "" "Infra"
         ibkrS3 -> ibkrResearchTask "②.3[hypothesis] 当天的新闻、以前提出过的假设和状态 >> 作为过滤、写摘要、提出假设的输入；用以前提出过的假设去重｜读 providers/fed/bronze/news/、research/" "" "Step02"
         ibkrResearchTask -> ibkrBedrock "②.4[hypothesis] 过滤、写摘要、提出经济假设的请求 >> 经 Converse API 调用 Amazon Nova Micro；每次输入不超过 10 万 token；回答按 JSON schema 校验｜凭证来自 task role oxs-research" "HTTPS（Bedrock Converse API）" "Step02"
         ibkrResearchTask -> ibkrS3 "②.5[hypothesis] 新闻摘要、经济假设 >> 追加写进共享数据，以前的不改｜写进 research/news/、research/hypothesis/ / ㉙[hypothesis] 本策略的文件、运行审计 >> 任务结束时保存｜只写运行审计 research/_meta/audit/，带每次 LLM 调用" "" "Step02"

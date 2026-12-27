@@ -61,8 +61,8 @@ flowchart LR
 | EventBridge 没有触发 | 这一轮没跑 | 调仓没有运行审计的 alarm |
 | data_update 失败 | 第二天整体重跑；调仓前 oxs-live 自己合并当天下载的数据 | task 失败邮件或 `oxs-data-update-missing` alarm |
 | 回撤超过阈值 | 下一次调仓按策略的 `drawdown` 配置降仓 | `oxs-drawdown-{strategy}` alarm |
-| 每月费用到 $3（不算 Amazon Bedrock） | Lambda `oxs-cost-stop` 停用 `oxs-live-sg`、`oxs-research-sg` 的 schedule、停止 Gateway，策略不再调仓 | 预测超过 $1、实际超过 $2 的 budget 通知，到 $3 的停用通知 |
-| Amazon Bedrock 每月到 $2 | Lambda `oxs-research-stop` 只停用 `oxs-research-sg`，交易照常 | 实际超过 $1 的 budget 通知，到 $2 的停用通知 |
+| 每月用量到 $10（不算 Amazon Bedrock） | Lambda `oxs-cost-stop` 停用 `oxs-live-sg`、`oxs-research-sg` 的 schedule、停止 Gateway，策略不再调仓 | 预测超过 $10、实际超过 $7 的 budget 通知，到 $10 的停用通知 |
+| Amazon Bedrock 每月到 $3 | Lambda `oxs-research-stop` 只停用 `oxs-research-sg`，交易照常 | 实际超过 $2 的 budget 通知，到 $3 的停用通知 |
 
 完整的故障模式见 [I 文档第 4 节](../docs/architecture/Infra_architecture/README.md#4-故障模式)。
 
@@ -89,7 +89,7 @@ Daily Operations 指 Operations 平时要做的事。完整步骤见 [I 文档�
 
 **每周：** 真钱账户大约每周在 IBKR Mobile 批准一次登录（2FA）；paper 账户一般不需要。
 
-**每月：** 测试阶段的停用线是 $3，paper 阶段每月约 $9.7，所以每月 9–10 号前后会被自动停用；停用后查出花钱的 service，处理后手动恢复 schedule 和 Gateway。
+**每月：** 测试阶段的停用线是 $10（按不扣 credit 的用量），paper 阶段每月约 $9.7，Gateway 运行得比估算久的月份会在月底前被自动停用；停用后查出花钱的 service，处理后手动恢复 schedule 和 Gateway。
 
 **策略上线、下线、切换：** 由 Quant Developer 按 [deployment：策略在哪个账户上运行](../src/oxs/live/README.md#deployment策略在哪个账户上运行) 改 `strategy/deployments.yaml`，再 deploy `oxs-compute` 和 `oxs-ops`（见技术索引）。
 
@@ -101,8 +101,8 @@ Current Status & Roadmap 指已经部署的资源、现在的限制和计划。
 
 | 类别 | 内容 |
 | --- | --- |
-| 已实现 | 5 个 stack 都已部署到 prod；strategy_example 的 rebalance、performance 和 data_update 每个工作日自动运行；两个 dashboard、告警、$3 自动停用 |
-| 现有限制 | 测试阶段的费用线 $3 低于 paper 阶段的月费，每月会被自动停用；没有账号外的备份 |
+| 已实现 | 5 个 stack 都已部署到 prod；strategy_example 的 rebalance、performance 和 data_update 每个工作日自动运行；两个 dashboard、告警、$10 自动停用 |
+| 现有限制 | 测试阶段的停用线 $10 只比 paper 阶段的月费（约 $9.7）高一点，Gateway 运行得久的月份会被自动停用；没有账号外的备份 |
 | 计划 | 每日仿真的 task definition（registry R8、I 文档 PD-22）；Flex 对账用的新 secret（[期货扩展计划](../docs/src_next_update/2026_12_25_futures_onboarding_plan.md) PR 6，每月约多 $0.40） |
 | 待确认 | 正式上线前的费用线（NFR-14）；事故处理步骤（PD-21） |
 
@@ -121,7 +121,7 @@ Current Status & Roadmap 指已经部署的资源、现在的限制和计划。
 | `oxs-network`：VPC、subnet、security group、`oxs.local` | [network_stack.py](network_stack.py) | I1 |
 | `oxs-identity`：IAM role（含 `oxs-research` 的 S3 和 Bedrock 权限）、SSM 参数 | [identity_stack.py](identity_stack.py) | I3 |
 | `oxs-compute`：ECS cluster、task definition、ib-gateway service、ECR、schedule | [compute_stack.py](compute_stack.py) | I2 |
-| `oxs-ops`：告警、task 停止事件的 log group、dashboard `OXS-Infra`、`OXS-Strategy` 和每个上线 deployment 的回撤 alarm、budget `oxs-live-budget`、`oxs-research-budget`，$3 和 Amazon Bedrock $2 的自动停用 | [ops_stack.py](ops_stack.py) | I5 |
+| `oxs-ops`：告警、task 停止事件的 log group、dashboard `OXS-Infra`、`OXS-Strategy` 和每个上线 deployment 的回撤 alarm、budget `oxs-live-budget`、`oxs-research-budget`，$10 和 Amazon Bedrock $3 的自动停用 | [ops_stack.py](ops_stack.py) | I5 |
 | 两个 dashboard 的 section 和 widget、估算成本的单价 | [dashboards.py](dashboards.py) | I5 |
 | Lambda `oxs-cost-stop`、`oxs-research-stop` 共用的代码 | [cost_stop.py](cost_stop.py) | I5 |
 | 所有告警邮件的文字（AD-48） | [alert_messages.py](alert_messages.py) | I5 |

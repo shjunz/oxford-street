@@ -2,8 +2,8 @@
 cost_stop.py - Lambdas oxs-cost-stop and oxs-research-stop: disable every schedule of some schedule groups, optionally stop ib-gateway.
 """
 
-# AD-47: AWS Budgets sends the $3 line of oxs-live-budget to the SNS topic oxs-cost-stop, whose Lambda
-# stops oxs-live-sg, oxs-research-sg and ib-gateway; AD-65: the $2 line of oxs-research-budget goes to
+# AD-47: AWS Budgets sends the $10 line of oxs-live-budget to the SNS topic oxs-cost-stop, whose Lambda
+# stops oxs-live-sg, oxs-research-sg and ib-gateway; AD-65: the $3 line of oxs-research-budget goes to
 # oxs-research-stop, whose Lambda stops oxs-research-sg only. Both run this code with their own environment.
 # Nothing is deleted; the e-mail (alert_messages.COST_STOPPED, RESEARCH_STOPPED) says how to undo it.
 # ops_stack.py passes this file as inline code, so it stays under the 4 KB inline limit.

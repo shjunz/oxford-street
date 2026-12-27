@@ -44,7 +44,7 @@ rectangle "AWS（一个 prod 账号，eu-west-2）" as AWS <<aws>> {
   }
 
   rectangle "<b>按 token：调用 LLM</b>（还没开始用，不算进合计）" as TOKENS <<grp>> {
-    rectangle "$aws("Amazon Bedrock") Amazon Nova Micro（AD-61）\n输入 $0.049、输出 $0.196 / 百万 token\nworkflow 和 agent 阶段每月约 1254 万输入、110 万输出\n12.54 × $0.049 + 1.10 × $0.196\n<b>约 $0.83</b>，最多 $2（NFR-21，$res("oxs-research-budget")）" as BR <<aws>><<cost>>
+    rectangle "$aws("Amazon Bedrock") Amazon Nova Micro（AD-61）\n输入 $0.049、输出 $0.196 / 百万 token\nworkflow 和 agent 阶段每月约 1254 万输入、110 万输出\n12.54 × $0.049 + 1.10 × $0.196\n<b>约 $0.83</b>，最多 $3（NFR-21，$res("oxs-research-budget")）" as BR <<aws>><<cost>>
   }
 
   rectangle "<b>固定月费：部署了就收</b>（$0.60 / 月）" as FIXED <<grp>> {
@@ -74,7 +74,7 @@ rectangle "AWS（一个 prod 账号，eu-west-2）" as AWS <<aws>> {
   }
 }
 
-rectangle "<$Budgets{scale=0.3,color=#7AA116}> <b>合计和费用线</b>（AD-22）\n\n<b>schedule 没启用</b>：约 <b>$0.6 / 月</b>，只有固定月费\n低于「预测当月超过 $1」这条通知线\n\n<b>现在：schedule 已启用，strategy_example、1 个数据供应商，paper 阶段</b>：约 <b>$9.8 / 月</b>\n每月 9–10 号前后到 $3，自动停用（AD-47）\n\n<b>上真钱、Gateway 全天运行</b>：约 <b>$30.0 / 月</b>，每月 3–4 号就到 $3\n\n<b>每多一个策略</b>：按调仓次数，每次约 $0.0016；第 3 个策略起 metric 超出免费额度，每个再 +$1.20\n\n<b>$aws("Bedrock") 另算</b>：约 $0.83（最多 $2，$res("oxs-research-budget")），不在上面的合计里\n\n<b>自动停用后</b>：约 $0.9 / 月（固定月费和存储还在收）\n\n要一直运行，正式上线前要重新定费用线" as TOTAL <<net>>
+rectangle "<$Budgets{scale=0.3,color=#7AA116}> <b>合计和费用线</b>（AD-22）\n\n<b>schedule 没启用</b>：约 <b>$0.6 / 月</b>，只有固定月费\n\n<b>现在：schedule 已启用，strategy_example、1 个数据供应商，paper 阶段</b>：约 <b>$9.8 / 月</b>\n略低于 $10 的停用线；Gateway 运行得比估算久的月份会在月底前到线（AD-47）\n\n<b>上真钱、Gateway 全天运行</b>：约 <b>$30.0 / 月</b>，每月 10 号前后就到 $10\n\n<b>每多一个策略</b>：按调仓次数，每次约 $0.0016；第 3 个策略起 metric 超出免费额度，每个再 +$1.20\n\n<b>$aws("Bedrock") 另算</b>：约 $0.83（最多 $3，$res("oxs-research-budget")），不在上面的合计里\n\n<b>自动停用后</b>：约 $0.9 / 月（固定月费和存储还在收）\n\n费用线按不扣 credit 的用量算（AD-66）；要一直运行，正式上线前要重新定费用线" as TOTAL <<net>>
 
 ALWAYS -[hidden]-> RUNS
 ' 只管排版：按次运行的三个方框排成一列，从上往下是 oxs-data-update、oxs-live、oxs-research

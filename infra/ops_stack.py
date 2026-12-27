@@ -34,15 +34,19 @@ from oxs.runtime.task import METRIC_KEY, PROVIDER_METRICS, RESEARCH_METRICS, STR
 # Constants
 
 # Budget lines in USD of the test phase (AD-22): forecast, actual, actual with the automatic stop
-FORECAST_LINE = 1
-ACTUAL_LINE = 2
-STOP_LINE = 3
+FORECAST_LINE = 10
+ACTUAL_LINE = 7
+STOP_LINE = 10
 
 # Amazon Bedrock has a budget of its own (NFR-21, AD-65): oxs-live-budget leaves it out, oxs-research-budget
 # counts only it, e-mails above RESEARCH_LINE and stops the research schedules at RESEARCH_STOP_LINE
 BEDROCK = "Amazon Bedrock"
-RESEARCH_LINE = 1
-RESEARCH_STOP_LINE = 2
+RESEARCH_LINE = 2
+RESEARCH_STOP_LINE = 3
+
+# Both budgets count usage before credits and refunds (AD-66): credits would hide the spend until they run out
+CREDITS = ["Credit", "Refund"]
+COST_METRIC = "UnblendedCost"
 
 # Metric namespace of the success counts
 NAMESPACE = "oxs"
@@ -93,7 +97,7 @@ ERRORS_QUERY = [
 # Stack
 class OpsStack(cdk.Stack):
     """
-    Who is told when something goes wrong, and what stops at $3 and at $2 of Amazon Bedrock.
+    Who is told when something goes wrong, and what stops at $10 and at $3 of Amazon Bedrock.
 
     Parameters
     ----------
@@ -114,8 +118,8 @@ class OpsStack(cdk.Stack):
     def __init__(self, scope, construct_id, env_config, live_strategies, **kwargs):
         super().__init__(scope, construct_id, **kwargs)
 
-        # oxs-alerts: every e-mail (AD-37); oxs-cost-stop: only the $3 line (AD-47); oxs-research-stop: only the
-        # $2 line of Amazon Bedrock (AD-65)
+        # oxs-alerts: every e-mail (AD-37); oxs-cost-stop: only the $10 line (AD-47); oxs-research-stop: only the
+        # $3 line of Amazon Bedrock (AD-65)
         self.alerts = sns.Topic(self, "Alerts", topic_name="oxs-alerts")
         if env_config.alert_email:
             self.alerts.add_subscription(subscriptions.EmailSubscription(env_config.alert_email))
@@ -132,7 +136,7 @@ class OpsStack(cdk.Stack):
         self._task_logs = {}
         alarms = self._alarms(env_config, bool(live_strategies))
         self._budgets(cost_stop_topic, research_stop_topic)
-        # $3: trading and research stop, and the gateway; $2 of Amazon Bedrock: research only
+        # $10: trading and research stop, and the gateway; $3 of Amazon Bedrock: research only
         self._cost_stop("CostStop", COST_STOP, cost_stop_topic, [SCHEDULE_GROUP, RESEARCH_SCHEDULE_GROUP], True,
                         COST_STOPPED)
         self._cost_stop("ResearchStop", RESEARCH_STOP, research_stop_topic, [RESEARCH_SCHEDULE_GROUP], False,
@@ -263,9 +267,10 @@ class OpsStack(cdk.Stack):
     def _budgets(self, cost_stop_topic, research_stop_topic):
         """
         Budget oxs-live-budget with the three lines of AD-22, Amazon Bedrock left out, and
-        budget oxs-research-budget of Amazon Bedrock only, with a $1 and a $2 line (AD-65);
-        Budgets allows one SNS topic per notification, so each stop line goes to its stop
-        topic only and the Lambda e-mails oxs-alerts after it stopped the schedules.
+        budget oxs-research-budget of Amazon Bedrock only, with a $2 and a $3 line (AD-65);
+        both count usage before credits and refunds (AD-66). Budgets allows one SNS topic
+        per notification, so each stop line goes to its stop topic only and the Lambda
+        e-mails oxs-alerts after it stopped the schedules.
 
         Parameters
         ----------
@@ -286,14 +291,20 @@ class OpsStack(cdk.Stack):
                     threshold_type="ABSOLUTE_VALUE"),
                 subscribers=[budgets.CfnBudget.SubscriberProperty(subscription_type="SNS", address=topic.topic_arn)])
 
-        bedrock = budgets.CfnBudget.ExpressionProperty(
-            dimensions=budgets.CfnBudget.ExpressionDimensionValuesProperty(key="SERVICE", values=[BEDROCK]))
+        def dimension(key, values):
+            return budgets.CfnBudget.ExpressionProperty(
+                dimensions=budgets.CfnBudget.ExpressionDimensionValuesProperty(key=key, values=values))
+
+        bedrock = dimension("SERVICE", [BEDROCK])
+        usage = budgets.CfnBudget.ExpressionProperty(not_=dimension("RECORD_TYPE", CREDITS))
         budgets.CfnBudget(
             self, "Monthly",
             budget=budgets.CfnBudget.BudgetDataProperty(
                 budget_name="oxs-live-budget", budget_type="COST", time_unit="MONTHLY",
                 budget_limit=budgets.CfnBudget.SpendProperty(amount=STOP_LINE, unit="USD"),
-                filter_expression=budgets.CfnBudget.ExpressionProperty(not_=bedrock)),
+                filter_expression=budgets.CfnBudget.ExpressionProperty(
+                    and_=[budgets.CfnBudget.ExpressionProperty(not_=bedrock), usage]),
+                metrics=[COST_METRIC]),
             notifications_with_subscribers=[
                 line("FORECASTED", FORECAST_LINE, self.alerts),
                 line("ACTUAL", ACTUAL_LINE, self.alerts),
@@ -304,7 +315,8 @@ class OpsStack(cdk.Stack):
             budget=budgets.CfnBudget.BudgetDataProperty(
                 budget_name="oxs-research-budget", budget_type="COST", time_unit="MONTHLY",
                 budget_limit=budgets.CfnBudget.SpendProperty(amount=RESEARCH_STOP_LINE, unit="USD"),
-                filter_expression=bedrock),
+                filter_expression=budgets.CfnBudget.ExpressionProperty(and_=[bedrock, usage]),
+                metrics=[COST_METRIC]),
             notifications_with_subscribers=[
                 line("ACTUAL", RESEARCH_LINE, self.alerts),
                 line("ACTUAL", RESEARCH_STOP_LINE, research_stop_topic),

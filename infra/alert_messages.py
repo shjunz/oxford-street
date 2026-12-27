@@ -54,12 +54,12 @@ TASKS = {
     "oxs-research": ("经济假设（读当天新闻，调用 Amazon Nova Micro）", [
         OXS_EXIT_CODES,
         "交易不受影响；当天可以手动重跑 python -m oxs.research.hypothesis run，只补没有摘要的新闻（AD-63）",
-        "刚收到 Amazon Bedrock 到 $2 停用的邮件时，当月不再运行，是预期的（AD-65）",
+        "刚收到 Amazon Bedrock 到 $3 停用的邮件时，当月不再运行，是预期的（AD-65）",
     ]),
     "ib-gateway": ("IB Gateway（连接 IBKR）", [
         "ECS service 会自动启动新的 task；几分钟后还没恢复，看日志，常见原因是 2FA 没批准",
         "paper 阶段 Gateway 只在时间窗口内运行，按计划的启停不发这封邮件（AD-55）",
-        "刚收到 $3 自动停用的邮件时，这次停止是预期的",
+        "刚收到 $10 自动停用的邮件时，这次停止是预期的",
     ]),
 }
 
@@ -107,7 +107,7 @@ def drawdown_alarm(deployment, threshold):
 
 # E-mail of Lambda oxs-cost-stop after it stopped everything (AD-47); it fills in {schedules}
 COST_STOPPED = "\n".join([
-    "[oxs] 当月费用（不算 Amazon Bedrock）到 $3，已自动停用 oxs-live-sg 和 oxs-research-sg（AD-47）",
+    "[oxs] 当月用量（不算 Amazon Bedrock，不扣 credit）到 $10，已自动停用 oxs-live-sg 和 oxs-research-sg（AD-47）",
     "停用的 schedule：{schedules}",
     "ib-gateway 的 desired count 已改成 0；IBKR 上的挂单和持仓不变，要撤单、平仓时 Trader 在 TWS 里做",
     "先在 Cost Explorer 找出花钱的 service 并处理",
@@ -118,7 +118,7 @@ COST_STOPPED = "\n".join([
 
 # E-mail of Lambda oxs-research-stop after it stopped the research schedules (AD-65); it fills in {schedules}
 RESEARCH_STOPPED = "\n".join([
-    "[oxs] 当月 Amazon Bedrock 的费用到 $2，已自动停用 oxs-research-sg（AD-65）",
+    "[oxs] 当月 Amazon Bedrock 的用量（不扣 credit）到 $3，已自动停用 oxs-research-sg（AD-65）",
     "停用的 schedule：{schedules}",
     "交易不受影响：oxs-live-sg 的 schedule 和 ib-gateway 照常运行；经济假设当月停止",
     "先在 Cost Explorer 看 Amazon Bedrock 的用量，再看 /ecs/oxs-research 日志里每次调用的 token 数",

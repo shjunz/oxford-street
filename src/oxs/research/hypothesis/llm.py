@@ -69,7 +69,7 @@ def load_config(path=CONFIG_PATH):
     Examples
     --------
     >>> round(load_config()["daily_limit_usd"], 4)
-    0.0909
+    0.1364
     """
 
     config = yaml.safe_load(path.read_text()) or {}

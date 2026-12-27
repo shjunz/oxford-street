@@ -101,9 +101,9 @@ def test_no_alarm_while_nothing_is_scheduled(synth, make_env, resources):
 
 def test_budget_lines(ops, resources):
     """
-    oxs-live-budget without Amazon Bedrock: $1 forecast and $2 actual to oxs-alerts, $3 actual to oxs-cost-stop
-    (AD-22, AD-47); oxs-research-budget with Amazon Bedrock only: $1 actual to oxs-alerts, $2 actual to
-    oxs-research-stop (AD-65).
+    oxs-live-budget without Amazon Bedrock: $10 forecast and $7 actual to oxs-alerts, $10 actual to oxs-cost-stop
+    (AD-22, AD-47); oxs-research-budget with Amazon Bedrock only: $2 actual to oxs-alerts, $3 actual to
+    oxs-research-stop (AD-65); both count usage before credits and refunds (AD-66).
     """
 
     topics = {t["Properties"]["TopicName"]: k for k, t in resources(ops, "AWS::SNS::Topic").items()}
@@ -115,14 +115,20 @@ def test_budget_lines(ops, resources):
         return {(n["Notification"]["NotificationType"], n["Notification"]["Threshold"]): n["Subscribers"][0]["Address"]
                 for n in budgets[name]["NotificationsWithSubscribers"]}
 
-    assert lines("oxs-live-budget") == {("FORECASTED", 1): {"Ref": topics["oxs-alerts"]},
-                                        ("ACTUAL", 2): {"Ref": topics["oxs-alerts"]},
-                                        ("ACTUAL", 3): {"Ref": topics["oxs-cost-stop"]}}
-    assert lines("oxs-research-budget") == {("ACTUAL", 1): {"Ref": topics["oxs-alerts"]},
-                                            ("ACTUAL", 2): {"Ref": topics["oxs-research-stop"]}}
+    assert lines("oxs-live-budget") == {("FORECASTED", 10): {"Ref": topics["oxs-alerts"]},
+                                        ("ACTUAL", 7): {"Ref": topics["oxs-alerts"]},
+                                        ("ACTUAL", 10): {"Ref": topics["oxs-cost-stop"]}}
+    assert lines("oxs-research-budget") == {("ACTUAL", 2): {"Ref": topics["oxs-alerts"]},
+                                            ("ACTUAL", 3): {"Ref": topics["oxs-research-stop"]}}
     bedrock = {"Dimensions": {"Key": "SERVICE", "Values": ["Amazon Bedrock"]}}
-    assert budgets["oxs-live-budget"]["Budget"]["FilterExpression"] == {"Not": bedrock}
-    assert budgets["oxs-research-budget"]["Budget"]["FilterExpression"] == bedrock
+    usage = {"Not": {"Dimensions": {"Key": "RECORD_TYPE", "Values": ["Credit", "Refund"]}}}
+    assert budgets["oxs-live-budget"]["Budget"]["FilterExpression"] == {"And": [{"Not": bedrock}, usage]}
+    assert budgets["oxs-research-budget"]["Budget"]["FilterExpression"] == {"And": [bedrock, usage]}
+    assert budgets["oxs-live-budget"]["Budget"]["BudgetLimit"]["Amount"] == 10
+    assert budgets["oxs-research-budget"]["Budget"]["BudgetLimit"]["Amount"] == 3
+    for name in budgets:
+        assert budgets[name]["Budget"]["Metrics"] == ["UnblendedCost"]
+        assert "CostTypes" not in budgets[name]["Budget"]
 
 def test_cost_stop_lambdas(ops, resources):
     """

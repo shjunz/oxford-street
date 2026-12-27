@@ -1,8 +1,8 @@
 @startuml I5-alerts
 ' I5 Alerts - 告警与自动停用：哪些信号会通知 Quant Developer，费用到哪条线自动停用，通知怎么送到人，停用后还剩什么，dashboard 看什么
 ' 信号有三类：ECS task 停止事件（AD-36、AD-46）、日志里的成功记录（AD-46）、当月花费（AD-22、AD-65）；都发到 SNS topic oxs-alerts。
-' oxs-live-budget（不算 Amazon Bedrock）到 $3 时另发到 oxs-cost-stop，触发 Lambda 停用两个 schedule group 和 Gateway（AD-47）；
-' oxs-research-budget（只算 Bedrock）到 $2 时另发到 oxs-research-stop，Lambda 只停用 oxs-research-sg（AD-65）。处理步骤在 README 第 5.5 节。
+' oxs-live-budget（不算 Amazon Bedrock）到 $10 时另发到 oxs-cost-stop，触发 Lambda 停用两个 schedule group 和 Gateway（AD-47）；
+' oxs-research-budget（只算 Bedrock）到 $3 时另发到 oxs-research-stop，Lambda 只停用 oxs-research-sg（AD-65）。两个 budget 按不扣 credit 的用量算（AD-66）。处理步骤在 README 第 5.5 节。
 ' 另一条 rule 把 cluster 里每个 task 的停止事件写进 /aws/events/oxs-task-stopped；dashboard OXS-Infra、OXS-Strategy 汇总 alarm、日志和停止事件，只用来看（AD-60）。
 ' oxs-live 打印的策略 metric 行经 metric filter 变成每个 deployment 的 metric，给回撤 alarm 和 dashboard OXS-Strategy 用（AD-54、AD-60）。
 ' 布局：从左往右 = 信号来源 → 判断规则 → 两个 SNS topic → 邮件 / Lambda → 停用后的状态。
@@ -41,14 +41,14 @@ endlegend
 
 rectangle "AWS（一个 prod 账号）" as AWS <<aws>> {
   rectangle "AWS 账单\n所有资源的花费\n一天更新几次，有几个小时的延迟" as BILL <<aws>>
-  rectangle "<$Budgets{scale=0.3,color=#7AA116}> <b>$aws("AWS Budgets") $awst("budget") $res("oxs-live-budget")</b>\n不算 $aws("Amazon Bedrock")；每月 1 号重新算，每条线每月只通知一次" as BUD <<grp>> {
-    rectangle "<b>预测</b>当月超过 <b>$1</b>\n通知" as T1 <<aws>>
-    rectangle "<b>实际</b>当月超过 <b>$2</b>\n通知" as T2 <<aws>>
-    rectangle "<b>实际</b>当月到 <b>$3</b>\n通知 + 自动停用" as T3 <<aws>>
+  rectangle "<$Budgets{scale=0.3,color=#7AA116}> <b>$aws("AWS Budgets") $awst("budget") $res("oxs-live-budget")</b>\n不算 $aws("Amazon Bedrock")，不扣 credit（AD-66）；每月 1 号重新算，每条线每月只通知一次" as BUD <<grp>> {
+    rectangle "<b>预测</b>当月超过 <b>$10</b>\n通知" as T1 <<aws>>
+    rectangle "<b>实际</b>当月超过 <b>$7</b>\n通知" as T2 <<aws>>
+    rectangle "<b>实际</b>当月到 <b>$10</b>\n通知 + 自动停用" as T3 <<aws>>
   }
-  rectangle "<$Budgets{scale=0.3,color=#7AA116}> <b>$aws("AWS Budgets") $awst("budget") $res("oxs-research-budget")</b>（AD-65）\n只算 $aws("Amazon Bedrock")；每月 1 号重新算" as BUDR <<grp>> {
-    rectangle "<b>实际</b>当月超过 <b>$1</b>\n通知" as RT1 <<aws>>
-    rectangle "<b>实际</b>当月到 <b>$2</b>\n通知 + 只停研究" as RT2 <<aws>>
+  rectangle "<$Budgets{scale=0.3,color=#7AA116}> <b>$aws("AWS Budgets") $awst("budget") $res("oxs-research-budget")</b>（AD-65）\n只算 $aws("Amazon Bedrock")，不扣 credit；workflow 和 agent 共用；每月 1 号重新算" as BUDR <<grp>> {
+    rectangle "<b>实际</b>当月超过 <b>$2</b>\n通知" as RT1 <<aws>>
+    rectangle "<b>实际</b>当月到 <b>$3</b>\n通知 + 只停研究" as RT2 <<aws>>
   }
   rectangle "<$CloudWatchLogs{scale=0.4,color=#E7157B}>\n$aws("CloudWatch Logs")\n$res("/ecs/oxs-live")、$res("/ecs/oxs-data-update")\n里的成功日志、策略 metric 行（AD-54）\n$res("oxs_step")、$res("oxs_run")、$res("oxs_event") 行（AD-60）" as LOGS <<aws>>
   rectangle "<$CloudWatchAlarm{scale=0.3,color=#E7157B}> <b>$aws("CloudWatch") alarm</b>\n日志过滤器数成功日志\n邮件写先查什么（AD-48）" as ALARMS <<grp>> {
@@ -64,8 +64,8 @@ rectangle "AWS（一个 prod 账号）" as AWS <<aws>> {
   }
   rectangle "<$CloudWatchLogs{scale=0.4,color=#E7157B}>\n$aws("CloudWatch Logs") $awst("log group")\n$res("/aws/events/oxs-task-stopped")\ncluster 里每个 task 的整条停止事件\n保留 30 天（AD-40、AD-60）" as STOPLOG <<aws>>
   rectangle "<$CloudWatch{scale=0.4,color=#E7157B}>\n<b>$aws("CloudWatch") $awst("dashboard") $res("OXS-Infra")</b>（AD-60）\n13 个 section：按 C4 component 看\n运行、启动等待、耗时、成本、异常\n\n<b>$awst("dashboard") $res("OXS-Strategy")</b>（AD-60）\n11 个 section：每个 deployment 的\n收益、风控、执行、IBKR 对账、切换\n\n按账户、策略、deployment、task 筛选\n没有测量的写 N/A\nQuant Developer 在 console 里看\n只用来看，通知不依赖它" as DASH <<aws>>
-  rectangle "<$SimpleNotificationService{scale=0.4,color=#E7157B}>\n<b>$aws("SNS") $awst("topic") $res("oxs-cost-stop")</b>\n只有 $3 这一档发到这里\n订阅：$aws("Lambda") $res("oxs-cost-stop")" as STOPT <<aws>>
-  rectangle "<$SimpleNotificationService{scale=0.4,color=#E7157B}>\n<b>$aws("SNS") $awst("topic") $res("oxs-research-stop")</b>\n只有 Bedrock 的 $2 这一档发到这里\n订阅：$aws("Lambda") $res("oxs-research-stop")" as STOPR <<aws>>
+  rectangle "<$SimpleNotificationService{scale=0.4,color=#E7157B}>\n<b>$aws("SNS") $awst("topic") $res("oxs-cost-stop")</b>\n只有 $10 这一档发到这里\n订阅：$aws("Lambda") $res("oxs-cost-stop")" as STOPT <<aws>>
+  rectangle "<$SimpleNotificationService{scale=0.4,color=#E7157B}>\n<b>$aws("SNS") $awst("topic") $res("oxs-research-stop")</b>\n只有 Bedrock 的 $3 这一档发到这里\n订阅：$aws("Lambda") $res("oxs-research-stop")" as STOPR <<aws>>
   rectangle "<$SimpleNotificationService{scale=0.4,color=#E7157B}>\n<b>$aws("SNS") $awst("topic") $res("oxs-alerts")</b>\n所有通知都发到这里\n订阅：Quant Developer 的邮箱" as ALERTS <<aws>>
 
 
