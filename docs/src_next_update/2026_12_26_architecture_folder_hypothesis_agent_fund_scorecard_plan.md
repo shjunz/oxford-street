@@ -193,9 +193,10 @@ PR 安排指每个 PR 的内容，按顺序合并。顺序按五条原则排：�
 | --- | --- |
 | 1 | 已提交（323ba66） |
 | 2、3 | 已提交（7b558cc，一次提交） |
-| 4 | 进行中：Claude Console 版的设计已提交（8d79a0e）；2026-12-27 改回 Bedrock，经 Bedrock 调用 Amazon Nova Micro 已成功（CLI 和 `boto3` 的 Converse API 都通过；Claude Haiku 5.5 在 Bedrock 上仍对这个账户拒绝；本机用 `aws login` 的凭证时 `boto3` 要装 `botocore[crt]`；Nova Micro 返回的 JSON 包在 ```json 代码块里，PR 8 解析前要去掉，或者改用 `toolConfig` 让模型按 schema 回答）；2026-12-27 已按第 5.2 节的清单把文档和图改回 Bedrock，C4、D、I 图已重新生成，第 2 部分的 LLM 费用按 token 数重算成约 $0.83（Infra README 第 6 节、I6 同一个数）；2026-12-27 另外精简了 `docs/`（I2–I4 图下方的表格移进 Infra README 第 5.2–5.4 节，重复内容合并，I1–I5、D1、D2.1、D2.2 的箭头和编号不再重叠，C2-containers 的左边拆成上下两张图（上：写数据和调用，下：从两个存储读），右边一张共用的表格多一列读写，C2-deployment 的表格只列 ㉘.1–㉘.4，删掉了旧的 `2026_12_13_pr_plan.md`、`2026_12_23.md`（「每个 PR 都要做的事」并进第 7 部分，部署身份并进 Infra README 第 5.7 节），`steps.py` 改成只要求 System README 指向 registry R4 和 C2 的表格），和 PR 4 一起提交；下一步：提交 PR 4（提交前运行 `detect_changes`），提交后运行 `make gitnexus` |
-| 5 | 已部署（2026-12-27）：schedule 同名换 group，CloudFormation 一次部署做不了，所以 `oxs-compute` 分两次部署（AD-64），之后又带 `-c image_tag=e3c6a94cbaf8f2e8d23129c7e74133febbeea509` 补部署了一次，task 仍用现在运行的 image；再部署了 `oxs-ops`、`oxs-identity`；`oxs-live-sg` 里 ENABLED 的 18 条 schedule 和改名前一条不差 |
-| 6–14 | 未开始 |
+| 4 | 已提交（8d79a0e 设计，8453701 改回 Bedrock 和精简 `docs/`）；经 Bedrock 调用 Amazon Nova Micro 已成功；Nova Micro 返回的 JSON 包在 ```json 代码块里，PR 8 解析前要去掉，或者改用 `toolConfig` 让模型按 schema 回答；本机用 `aws login` 的凭证时 `boto3` 要装 `botocore[crt]` |
+| 5 | 已提交（328f7f0），已部署（2026-12-27）：schedule 同名换 group，CloudFormation 一次部署做不了，所以 `oxs-compute` 分两次部署（AD-64），之后又带 `-c image_tag=e3c6a94cbaf8f2e8d23129c7e74133febbeea509` 补部署了一次，task 仍用现在运行的 image；再部署了 `oxs-ops`、`oxs-identity`；`oxs-live-sg` 里 ENABLED 的 18 条 schedule 和改名前一条不差 |
+| 6 | 已部署（2026-12-27，周日）：`oxs-compute` 带 `-c image_tag=e3c6a94cbaf8f2e8d23129c7e74133febbeea509` 部署，加了空的 `oxs-research-sg`，task 仍用现在运行的 image；`oxs-ops` 加了 budget `oxs-research-budget`（只算 Amazon Bedrock，$1 通知、$2 停用）、SNS topic 和 Lambda `oxs-research-stop`（只停 `oxs-research-sg`，不停 Gateway），`oxs-live-budget` 用 FilterExpression 不算 Bedrock，原地更新、没有重建，`oxs-cost-stop` 改成停用两个 group；新的决定写成 AD-65。部署后核对过：两个 budget 的金额、过滤条件和通知线，两个 Lambda 的 `SCHEDULE_GROUPS`、`STOP_GATEWAY`，两个 stop topic 各有 Lambda 订阅，`oxs-live-sg` 里 ENABLED 的 schedule 仍是 18 条，`oxs-research-sg` 是空的。还没提交；`oxs-live-budget` 改过滤条件后当月花费显示 $0.0，要等 Budgets 重新计算（一般一天内），见第 5.4 节 |
+| 7–14 | 未开始 |
 
 ## 5. 需要确认的事
 
@@ -215,9 +216,11 @@ PR 安排指每个 PR 的内容，按顺序合并。顺序按五条原则排：�
 
 ### 5.4 部署
 
-以下两条是 2026-12-23 第一次部署时发现的。
+以下各条是部署时发现的。
 
 - **Infra README 第 5.7 节第一次部署的顺序**：文档里 `oxs-ops` 是第 6 步，在 Gateway 启动之后；第一次部署时先部署了 `oxs-ops`，$3 的自动停用在 Gateway 启动前就有了。要决定是否把文档里的顺序改成先部署 `oxs-ops`。
+- **`oxs-live-budget` 的当月花费**：2026-12-27 改过滤条件后显示 $0.0（Cost Explorer 里本月其他 service 有花费）；2026-12-28 再看一次 `aws budgets describe-budget --budget-name oxs-live-budget`，花费恢复成本月不算 Bedrock 的数字就没问题；仍是 0 时说明过滤条件没生效，$3 停用线不会触发，要马上查。
+- **Bedrock 在账单里的 service 名**：`oxs-live-budget` 排除、`oxs-research-budget` 只算的 service 名写的是 `Amazon Bedrock`（AWS 文档的写法）；2026-12-27 Cost Explorer 里还没有 Bedrock 的费用，查不到实际的名字。PR 8 第一次在本机跑 workflow 后，用 `aws ce get-dimension-values --dimension SERVICE --search-string Bedrock` 确认，不一样就改 `infra/ops_stack.py` 的 `BEDROCK`。
 - **CDK 的 cross-stack reference 警告**：`cdk synth` 提示没设 `@aws-cdk/core:defaultCrossStackReferences`，现在默认 strong，不影响部署；要决定要不要在 `cdk.json` 里显式写上。
 
 ### 5.5 架构文档

@@ -34,11 +34,11 @@
 | ECS | task definition | `oxs-live`、`oxs-data-update`；`daily_sim` 未定义（PD-22） | I2 |
 | ECS | service | `ib-gateway` | I2 |
 | ECR | repository | `oxs`、`ib-gateway` | I2、5.8 |
-| EventBridge Scheduler | schedule | schedule group `oxs-live-sg`；`oxs-rebalance-{strategy}-{HHMM}`（每个策略的每个调仓时间点一条）、`oxs-performance-{strategy}`（每个策略一条）、`oxs-data-update-{provider}`（每个数据供应商一条）；paper 阶段每个 Gateway 时间窗口两条 `oxs-gateway-start-{HHMM}`、`oxs-gateway-stop-{HHMM}`（AD-55） | I2 |
-| IAM | role | task execution role `oxs-task-execution`、task role `oxs`、task role `ib-gateway`、EventBridge Scheduler 的 role `oxs-scheduler`、Lambda 的 role `oxs-cost-stop` | I3 |
+| EventBridge Scheduler | schedule | schedule group `oxs-live-sg`、`oxs-research-sg`（现在是空的，AD-65）；`oxs-live-sg` 里：`oxs-rebalance-{strategy}-{HHMM}`（每个策略的每个调仓时间点一条）、`oxs-performance-{strategy}`（每个策略一条）、`oxs-data-update-{provider}`（每个数据供应商一条）；paper 阶段每个 Gateway 时间窗口两条 `oxs-gateway-start-{HHMM}`、`oxs-gateway-stop-{HHMM}`（AD-55） | I2 |
+| IAM | role | task execution role `oxs-task-execution`、task role `oxs`、task role `ib-gateway`、EventBridge Scheduler 的 role `oxs-scheduler`、Lambda 的 role `oxs-cost-stop`、`oxs-research-stop` | I3 |
 | SSM Parameter Store | standard parameter（String） | `/oxs/ibkr/IBKR_*_ACCOUNT_ID`（手动放入，AD-52）、`_HOST`、`_PORT`、`_CLIENT_ID`（路径 `/oxs/ibkr/` 加环境变量名） | I3 |
 | SSM Parameter Store | standard parameter（SecureString） | `/oxs/ibkr/PAPER_TWS_USERID`、`/oxs/ibkr/PAPER_TWS_PASSWORD`，live 账户是 `LIVE_` 开头的两个（IBKR 用户名、密码，手动放入，AD-9、AD-56） | I3 |
-| CloudWatch Logs | log group | `/ecs/oxs-live`、`/ecs/oxs-data-update`、`/ecs/ib-gateway`、`/aws/lambda/oxs-cost-stop`、`/aws/events/oxs-task-stopped`（task 停止事件，AD-40） | I2、I5、5.6 |
+| CloudWatch Logs | log group | `/ecs/oxs-live`、`/ecs/oxs-data-update`、`/ecs/ib-gateway`、`/aws/lambda/oxs-cost-stop`、`/aws/lambda/oxs-research-stop`、`/aws/events/oxs-task-stopped`（task 停止事件，AD-40） | I2、I5、5.6 |
 | CloudWatch Logs | resource policy | 允许 EventBridge 写 `/aws/events/oxs-task-stopped`（AD-40） | I5 |
 | S3 | bucket | `oxs-s3-bucket-1213`（已部署） | I4 |
 | CloudFormation | stack | `oxs-storage`、`oxs-network`、`oxs-identity`、`oxs-compute`、`oxs-ops`（都已部署） | 5.7 |
@@ -46,9 +46,9 @@
 | CloudWatch | alarm | `oxs-data-update-missing`、`oxs-rebalance-audit-missing`（AD-46），各带一个 CloudWatch Logs metric filter；`oxs-drawdown-{strategy}`（每个上线的策略一个，AD-54） | I5 |
 | CloudWatch | metric | 命名空间 `oxs`：`DataUpdateSucceeded`、`RebalanceSucceeded`（AD-46）；`RebalanceFailed`、`DailyPnl`、`CumulativeReturn`、`Drawdown`，dimension `Strategy`（AD-54），都由 `/ecs/…` 上的 metric filter 生成 | I5 |
 | CloudWatch | dashboard | `OXS-Infra`、`OXS-Strategy`（AD-60） | I5、5.5 |
-| SNS | topic | `oxs-alerts`（所有通知，AD-37）、`oxs-cost-stop`（只收费用 $3 这一档，AD-47） | I5 |
-| AWS Budgets | budget | `oxs-live-budget`（AD-22、AD-37） | I5 |
-| Lambda | function | `oxs-cost-stop`（AD-47） | I5 |
+| SNS | topic | `oxs-alerts`（所有通知，AD-37）、`oxs-cost-stop`（只收 `oxs-live-budget` 的 $3 这一档，AD-47）、`oxs-research-stop`（只收 `oxs-research-budget` 的 $2 这一档，AD-65） | I5 |
+| AWS Budgets | budget | `oxs-live-budget`（不算 Amazon Bedrock，AD-22、AD-37）、`oxs-research-budget`（只算 Amazon Bedrock，AD-65） | I5 |
+| Lambda | function | `oxs-cost-stop`（AD-47）、`oxs-research-stop`（AD-65），同一份代码 | I5 |
 
 总览图用 C4 的 C2 Deployment：它画出哪些 task 跑在 AWS 的哪个节点上、各自装着哪些代码包，每个节点写了细看哪张 I 图。网络连接（连线标号 Ⓐ–Ⓜ）从 I1 开始看。
 
@@ -82,7 +82,7 @@
 | NFR-11 | 安全 | 只有 Quant Developer 进 AWS |
 | NFR-12 | 安全 | 接受 public subnet 加 public IP、只靠 security group 挡 inbound |
 | NFR-13 | 安全 | 所有进 AWS 的人（含 root）都必须开 MFA |
-| NFR-14 | 成本 | 测试阶段：AWS 预测当月花费超过 $1 提前通知，实际超过 $2 通知，实际到 $3 自动停用；正式上线前重新定 |
+| NFR-14 | 成本 | 测试阶段：AWS 预测当月花费（不算 Amazon Bedrock，Bedrock 见 NFR-21）超过 $1 提前通知，实际超过 $2 通知，实际到 $3 自动停用；正式上线前重新定 |
 | NFR-15 | 运维 | 只有 Quant Developer 处理问题；交易时段 30 分钟内看 alarm |
 | NFR-16 | 运维 | alarm 发邮件加手机推送，不打电话 |
 | NFR-17 | 运维 | 只在周末或收盘后部署 |
@@ -124,7 +124,7 @@
 | AD-19 | 所有人（含 root）开 MFA；root 不用于日常操作 | — | — | NFR-13 | I3 |
 | AD-20 | MVP 不做跨账号、跨 Region 备份 | versioning 已能防误删；账号级事故的风险暂时接受 | S3 复制到另一个账号、AWS Backup | NFR-8 | I4 |
 | AD-21 | alarm 发邮件加手机推送，只发给 Quant Developer | 只有一个人处理 | 打电话 | NFR-15、NFR-16 | I5 |
-| AD-22 | 测试阶段的费用线：预测当月花费超过 $1 通知，实际超过 $2 通知，实际到 $3 通知并自动停用（AD-47）；正式上线前重新定 | 现在是测试阶段 | 上限 $50，超过 $30 alarm | NFR-14 | I5 |
+| AD-22 | 测试阶段的费用线：budget `oxs-live-budget` 算 Amazon Bedrock 以外的花费，预测当月超过 $1 通知，实际超过 $2 通知，实际到 $3 通知并自动停用（AD-47）；Amazon Bedrock 的费用线见 AD-65；正式上线前重新定 | 现在是测试阶段 | 上限 $50，超过 $30 alarm | NFR-14 | I5 |
 | AD-23 | 真钱账户每周手动批准 2FA；没批准时 Gateway 连不上，task 报错退出、不下单 | IBKR 的要求 | — | NFR-5 | 5.6 |
 | AD-24 | `rebalance --submit` 只在调仓时间点后 `rebalance.window_minutes`（默认 10 分钟）内运行；过了窗口就跳过这一轮 | 过时的信号不下单（`oxs.execution`） | 迟到也照样下单 | NFR-1 | I2 |
 | AD-25 | 除 `oxs-storage` 外再分 4 个 stack：`oxs-network`、`oxs-identity`、`oxs-compute`、`oxs-ops`；EventBridge schedule 和 task definition 一起放在 `oxs-compute` | 网络和身份几乎不改，告警文字常改，分开后各自部署；schedule 要写死 task definition 的版本号（AD-32），放在另一个 stack 时版本号是 CloudFormation export，被引用的 export 不能改，第二次发布就会失败 | 全部放一个 stack；schedule 单独一个 stack `oxs-schedule`（2026-12-22 改掉） | AD-32 | 5.7 |
@@ -149,7 +149,7 @@
 | AD-44 | 社区 image 用 `gnzsnz/ib-gateway`（GitHub `gnzsnz/ib-gateway-docker`），用 stable 系列；第一次复制到 ECR 时记下版本和 digest | 维护最活跃，跟着 IBKR 版本更新，专为没人值守的 container 设计；image 版本号和 IB Gateway 版本号对应 | 其他社区 image；自己写 Dockerfile | AD-43；原 PD-24 | I2、5.8 |
 | AD-45 | ib-gateway 每天 16:05（芝加哥时间）重启，由 IBC 在 container 里重启 IB Gateway（gnzsnz 的 `AUTO_RESTART_TIME`），不停 ECS task | 16:05 在 CME 每日休市（16:00–17:00）里：调仓时间点都在开市时间，16:05 也避开了 performance（16:15）、data_update（16:45）；IBC 的重启不用重新批准 2FA，所以 2FA 仍是每周一次 | ECS 每天停掉 task 再起新的（每次都是新登录，真钱账户每天都要批准 2FA） | AD-3、NFR-5、AD-23；原 PD-13 | I1、I2、5.6 |
 | AD-46 | 其余 alarm：ib-gateway task 停止的 ECS 事件马上通知（Gateway 掉线），stop code 是 `ServiceSchedulerInitiated` 的按计划停止（窗口结束、发布新版本、desired count 改成 0）不通知（AD-55）；data_update 24 小时内没有成功日志就 alarm；rebalance 工作日 24 小时内没有成功日志就 alarm。成功日志是 task 最后一行 `task finished: {命令} exit_code=0`（`oxs.runtime.task`），由 metric filter 每小时计数；alarm 用 metric math `IF(DAY(m) >= 6, 1, FILL(m, 0))`，周六、周日（UTC）算成功，周末没有运行不报警 | ECS 事件规则和日志过滤器不收钱，每个 alarm 每月约 $0.10；rebalance 的 schedule 每个工作日都触发，不是调仓日也成功退出，所以"工作日没有成功日志"就是 schedule 没触发；精确到每个调仓时间点要另写检查程序，第一版不值得 | 每个调仓时间点单独检查 S3 的运行审计 | NFR-1、NFR-3、NFR-15、AD-36、AD-37；原 PD-16 | I5 |
-| AD-47 | 费用到 $3 时自动停用：AWS Budgets 把这一档发到 SNS topic `oxs-cost-stop`，触发 Lambda `oxs-cost-stop`，停用 schedule group `oxs-live-sg` 的所有 schedule（含 Gateway 的启停 schedule，AD-55），把 ib-gateway 的 desired count 改成 0，再往 `oxs-alerts` 发一封邮件写明停用了什么；不删资源和数据，恢复由人手动做 | Budget action 只能套 IAM policy、SCP 或停 EC2、RDS，停不了 ECS service 和 EventBridge schedule；单独的 topic 让其他 alarm 不会触发停用；Budgets 每条通知只能发给一个 SNS topic，所以 $3 的邮件由 Lambda 发 | Budget action；只通知、不停用 | NFR-14、AD-22、AD-37 | I3、I5 |
+| AD-47 | `oxs-live-budget` 到 $3 时自动停用：AWS Budgets 把这一档发到 SNS topic `oxs-cost-stop`，触发 Lambda `oxs-cost-stop`，停用 schedule group `oxs-live-sg`、`oxs-research-sg` 的所有 schedule（含 Gateway 的启停 schedule，AD-55），把 ib-gateway 的 desired count 改成 0，再往 `oxs-alerts` 发一封邮件写明停用了什么；不删资源和数据，恢复由人手动做 | Budget action 只能套 IAM policy、SCP 或停 EC2、RDS，停不了 ECS service 和 EventBridge schedule；单独的 topic 让其他 alarm 不会触发停用；Budgets 每条通知只能发给一个 SNS topic，所以 $3 的邮件由 Lambda 发 | Budget action；只通知、不停用 | NFR-14、AD-22、AD-37 | I3、I5 |
 | AD-48 | 通知邮件写成几行能直接看懂的文字：ECS 事件经 EventBridge rule 的 input transformer 改写，每个 task 一条 rule，邮件里写 task 名、退出码、停止原因、退出码的含义、看日志的命令和 log group 的链接；CloudWatch alarm 的 description 写先查什么。所有文字写在 `infra/alert_messages.py` 一个文件里，`make alert-preview` 在本机预览 | 收到邮件就知道哪个 task、什么情况、去哪看日志；测试阶段改文字只改一个文件，本机预览后只部署 `oxs-ops` | 原样转发 ECS 事件的 JSON；所有 task 共用一条 rule（log group 名没法从事件里取出来） | NFR-15、NFR-16、AD-36、AD-37、AD-46 | I5 |
 | AD-49 | oxs-live 用 0.5 vCPU / 2 GB（ARM64） | 每次只跑几分钟，费用几乎为零；不够时再调大 | 1 vCPU / 2 GB；1 vCPU / 4 GB | NFR-14；原 PD-12 | I2 |
 | AD-50 | schedule 是否启用由 `cdk.json` 决定：环境的 `schedules_enabled` 为 true，且策略 `config.yaml` 的 `paper.enabled` 为 true，这个策略的 rebalance、performance schedule 才是 ENABLED；data_update 只看 `schedules_enabled`。改了以后 deploy `oxs-compute` | 在 console 里手动启用的 schedule 下一次 deploy 会被改回去；开关写在 git 里才和部署一致 | 在 console 里手动启用、停用 | AD-32 | I2、5.6 |
@@ -167,6 +167,7 @@
 | AD-62 | 新闻只用 Federal Reserve Board 的 RSS（`press_all.xml`、`speeches.xml`），由 `data_update_fed` 每个交易日 16:45 下载，当天正文到 1 MB 就停止；全文原样存在 `providers/fed/bronze/news/`，15 天后删除（当前版本和旧版本都删）；新闻目录和摘要存在 `research/news/`，写入时直接用 Glacier Instant Retrieval，永不删除 | Fed 的网站内容是公有领域，注明来源即可；RSS 只有标题、链接、时间，正文要从网页取；全文 15 天够写摘要和重跑，摘要留下来给以后的 agent 查；文件小于 128 KB，lifecycle 规则默认不转存，所以写入时就指定 storage class | 付费新闻 API；全文永久保存 | NFR-9、NFR-14 | I2、I4 |
 | AD-63 | 新的 ECS task definition `oxs-research`（ARM64，0.5 vCPU / 2 GB，用 image `oxs`），由 schedule group `oxs-research-sg` 里的 `oxs-research` 每个交易日 17:15 启动，不连 ib-gateway；用单独的 task role `oxs-research`，只能读写 S3 的 `research/`、读 `providers/fed/`，并有 `bedrock:InvokeModel` 权限（AD-61）；用单独的 security group `sg-oxs-research`，inbound 无，`sg-ib-gateway` 不放行它；log group `/ecs/oxs-research` | 和交易分开停用（NFR-21）；task role 不给 strategy/、accounts/ 的权限，security group 连不到 ib-gateway，LLM 的输出碰不到账本和下单 | 放进 `oxs-live` 或 `oxs-data-update`；共用 task role `oxs`、security group `sg-oxs-task` | NFR-12、NFR-14、NFR-21、AD-26、AD-49 | I1、I2、I3、I4 |
 | AD-64 | schedule group `oxs` 改名成 `oxs-live-sg`，budget `oxs-monthly` 改名成 `oxs-live-budget`（2026-12-27），只改名，不改规则和金额；`oxs-cost-stop` 读 `infra/deploy_config.py` 的 `SCHEDULE_GROUP`。schedule 换 group 时名字不变，CloudFormation 只按名字认 schedule，一次部署换不了 group，所以 `oxs-compute` 分两次部署；budget 名字变了，新建再删旧，当月的花费从账单重新算 | 后面要加 `oxs-research-sg`，名字要看得出哪个 group 是交易的、哪个是研究的；只改名的部署出问题时能直接看出是这一步 | 保留 `oxs`，只新增 `oxs-research-sg` | NFR-14、NFR-17、AD-22、AD-47 | I1、I2、I3、I5 |
+| AD-65 | Amazon Bedrock 的费用和交易分开停用：`oxs-live-budget` 用 Budgets 的 FilterExpression（Not SERVICE = `Amazon Bedrock`）不算 Bedrock；新的 budget `oxs-research-budget` 只算 Bedrock，实际超过 $1 发邮件到 `oxs-alerts`，到 $2 发到 SNS topic `oxs-research-stop`，触发 Lambda `oxs-research-stop`，只停用 schedule group `oxs-research-sg`，不动 `oxs-live-sg` 和 ib-gateway，再往 `oxs-alerts` 发邮件。两个 Lambda 用同一份 `infra/cost_stop.py`，由环境变量 `SCHEDULE_GROUPS`、`STOP_GATEWAY` 决定停什么；每个 role 只能改自己要停的 group，`oxs-research-stop` 没有 `ecs:UpdateService` 权限。`oxs-research-sg` 在 `oxs-compute` 里，`oxs-research` 部署前是空的 | LLM 的费用不让交易停下来，交易到 $3 时研究也停（NFR-14、NFR-21）；两个 budget 都在 Budgets 前 2 个免费的额度内；一份代码少一处要维护 | 一个 budget 管全部；Bedrock 只靠代码里每天的 token 上限 | NFR-14、NFR-21、AD-22、AD-47、AD-61、AD-63 | I3、I5、I6 |
 
 ### 3.2 建议和待定
 
@@ -196,7 +197,7 @@
 | S3 不通 | task 拿不到锁 | task 不运行；`status`、`halt`、`flatten` 用本机记录照样能用 | 退出码 alarm | 等 S3 恢复 | — |
 | 账本误删或损坏 | 可能重复下单，或缺记录 | — | 人工发现 | 先停用这个策略的 schedule，再按 S3 的旧版本恢复（步骤见 PD-21） | NFR-6、NFR-7、AD-12 |
 | 部署出错 | 新 task 启动失败或行为不对 | — | 退出码 alarm | 回滚（AD-39） | AD-18 |
-| 每月费用超出 | 到 $3 后 schedule 停用、Gateway 停止，策略不再调仓 | Lambda `oxs-cost-stop` 自动停用（AD-47） | 预测超过 $1、实际超过 $2 的 budget 通知 | 查出花钱的 service，处理后手动恢复 schedule 和 Gateway | NFR-14、AD-22 |
+| 每月费用超出 | `oxs-live-budget` 到 $3 后两个 schedule group 停用、Gateway 停止，策略不再调仓；`oxs-research-budget`（Amazon Bedrock）到 $2 后只有经济假设当月停止 | Lambda `oxs-cost-stop`、`oxs-research-stop` 自动停用（AD-47、AD-65） | 预测超过 $1、实际超过 $2 的 budget 通知；Bedrock 实际超过 $1 的通知 | 查出花钱的 service，处理后手动恢复 schedule 和 Gateway | NFR-14、AD-22 |
 | AWS 账号被盗或被封 | bucket 和数据可能一起没有 | MFA 降低被盗的概率 | — | MVP 没有账号外的备份，风险暂时接受 | NFR-8、AD-20 |
 
 ## 5. 视图
@@ -295,7 +296,8 @@ ib-gateway 的 task 由 ECS 启动时（发布、AZ 故障，和 rebalance 无�
 | task role `oxs-research`（还没建） | oxs-research 的代码运行时用 | (1) 读写 S3 的 `research/`，读 `providers/fed/`（Ⓗ，AD-63）<br>(2) 调用 Bedrock 的 Amazon Nova Micro（`bedrock:InvokeModel`，只限 `amazon.nova-micro-v1:0` 的 foundation model ARN，Ⓢ，AD-61） | 不能读写 `strategy/`、`accounts/`；不能读 SSM |
 | task role `ib-gateway` | ib-gateway | 无（不访问任何 AWS 资源） | — |
 | EventBridge Scheduler 的 IAM role `oxs-scheduler` | EventBridge Scheduler | 只有 `ecs:RunTask`、`iam:PassRole`，限定在 oxs-live、oxs-data-update（AD-26） | — |
-| Lambda 的 IAM role `oxs-cost-stop` | Lambda `oxs-cost-stop`（AD-47） | (1) 列出、停用 schedule group `oxs-live-sg` 里的 schedule；停用时要把 `oxs-scheduler` 交回给 schedule（`iam:PassRole`）<br>(2) 把 ib-gateway 的 desired count 改成 0（`ecs:UpdateService`）<br>(3) 往 CloudWatch Logs 写自己的日志 | 不能删除任何资源 |
+| Lambda 的 IAM role `oxs-cost-stop` | Lambda `oxs-cost-stop`（AD-47） | (1) 列出、停用 schedule group `oxs-live-sg`、`oxs-research-sg` 里的 schedule；停用时要把 `oxs-scheduler` 交回给 schedule（`iam:PassRole`）<br>(2) 把 ib-gateway 的 desired count 改成 0（`ecs:UpdateService`）<br>(3) 往 CloudWatch Logs 写自己的日志 | 不能删除任何资源 |
+| Lambda 的 IAM role `oxs-research-stop` | Lambda `oxs-research-stop`（AD-65） | (1) 列出、停用 schedule group `oxs-research-sg` 里的 schedule；停用时要把 `oxs-scheduler` 交回给 schedule（`iam:PassRole`）<br>(2) 往 CloudWatch Logs 写自己的日志 | 不能删除任何资源；不能改 `oxs-live-sg` 和 ib-gateway |
 
 | 内容 | 存在哪里 | 是否机密 | 注入给谁 | rotation |
 |---|---|---|---|---|
@@ -357,11 +359,13 @@ ib-gateway 的 task 由 ECS 启动时（发布、AZ 故障，和 rebalance 无�
 | data_update 没跑完 | 已决定（AD-46） | CloudWatch alarm `oxs-data-update-missing`：成功日志经 metric filter 每小时计数，周六、周日（UTC）不算 | 连续 24 小时没有成功日志时 |
 | 调仓没有运行审计 | 已决定（AD-46） | CloudWatch alarm `oxs-rebalance-audit-missing`：rebalance 的成功日志，算法同上 | 连续 24 小时没有成功日志时 |
 | 策略回撤 | 已决定（AD-54） | CloudWatch alarm `oxs-drawdown-{strategy}`：performance 打印的 `Drawdown` ≥ `drawdown.threshold`（没有规则时 10%） | performance 收盘后运行时 |
-| 费用：预测超过 $1 | 已决定（AD-22） | AWS Budgets：AWS 预测的当月花费 | 到线时，每月一次 |
-| 费用：实际超过 $2 | 已决定（AD-22） | AWS Budgets：当月实际花费 | 到线时，每月一次 |
-| 费用：实际到 $3 | 已决定（AD-22、AD-47） | AWS Budgets：当月实际花费，发到 `oxs-cost-stop`，自动停用；Lambda 停用后发邮件到 `oxs-alerts` | 到线时，每月一次 |
+| 费用：预测超过 $1 | 已决定（AD-22） | AWS Budgets `oxs-live-budget`：AWS 预测的当月花费，不算 Amazon Bedrock | 到线时，每月一次 |
+| 费用：实际超过 $2 | 已决定（AD-22） | AWS Budgets `oxs-live-budget`：当月实际花费，不算 Amazon Bedrock | 到线时，每月一次 |
+| 费用：实际到 $3 | 已决定（AD-22、AD-47） | AWS Budgets `oxs-live-budget`：当月实际花费，发到 `oxs-cost-stop`，自动停用 `oxs-live-sg`、`oxs-research-sg` 和 Gateway；Lambda 停用后发邮件到 `oxs-alerts` | 到线时，每月一次 |
+| Amazon Bedrock：实际超过 $1 | 已决定（AD-65） | AWS Budgets `oxs-research-budget`：当月 Bedrock 的实际花费 | 到线时，每月一次 |
+| Amazon Bedrock：实际到 $2 | 已决定（NFR-21、AD-65） | AWS Budgets `oxs-research-budget`，发到 `oxs-research-stop`，只停用 `oxs-research-sg`；Lambda 停用后发邮件到 `oxs-alerts` | 到线时，每月一次 |
 
-费用的数字是测试阶段的，都很低，正式上线前重新定（AD-22）。budget `oxs-live-budget` 每月 1 号重新算，同一个月里每条线只通知一次。AWS 账单一天更新几次、有几个小时的延迟，所以收到通知时花费可能已经超过这条线。自动停用后，S3、ECR、CloudWatch Logs 的存储和 Cloud Map 的 private DNS namespace 还在收费。
+费用的数字是测试阶段的，都很低，正式上线前重新定（AD-22）。两个 budget 每月 1 号重新算，同一个月里每条线只通知一次，所以当月恢复以后再到线不会再停。AWS 账单一天更新几次、有几个小时的延迟，所以收到通知时花费可能已经超过这条线。自动停用后，S3、ECR、CloudWatch Logs 的存储和 Cloud Map 的 private DNS namespace 还在收费。
 
 ![I5 告警与自动停用](I5-alerts.svg)
 
@@ -372,8 +376,9 @@ ib-gateway 的 task 由 ECS 启动时（发布、AZ 故障，和 rebalance 无�
 | EventBridge rule（task 失败、Gateway 掉线） | 第一行是 task 名和退出码，接着是停止原因、时间、退出码的含义、先查什么、看日志的命令和 log group 的链接、task ARN | `infra/alert_messages.py` 的 `task_stopped`、`TASKS` |
 | CloudWatch alarm（data_update 没跑完、调仓没有运行审计） | alarm 名字和 description：先查什么、看日志的命令、第 4 节对应的故障 | `ALARM_DESCRIPTIONS` |
 | CloudWatch alarm（deployment 回撤） | deployment、阈值、先看哪份报告和 dashboard `OXS-Strategy`、怎么切换 | `drawdown_alarm` |
-| AWS Budgets（$1、$2） | AWS 的固定格式：到了哪条线、当月花费 | 改不了 |
+| AWS Budgets（`oxs-live-budget` 的 $1、$2，`oxs-research-budget` 的 $1） | AWS 的固定格式：到了哪条线、当月花费 | 改不了 |
 | Lambda `oxs-cost-stop`（$3） | 停用了哪些 schedule、Gateway 已停、怎么恢复 | `COST_STOPPED` |
+| Lambda `oxs-research-stop`（Amazon Bedrock 的 $2） | 停用了哪些 schedule、交易不受影响、当月不要恢复 | `RESEARCH_STOPPED` |
 
 SNS 邮件的标题固定是 "AWS Notification Message"，所以第一行写摘要。task 停止的邮件最后一行是 dashboard `OXS-Infra` 的链接。测试阶段改文字的步骤：
 
@@ -427,10 +432,15 @@ dashboard（AD-60）：
 - **预测超过 $1**：在 Cost Explorer 按 service 看当月花费，确认是不是预期内的。
 - **实际超过 $2**：在 Cost Explorer 找出花钱最多的 service 和资源；不是预期内的，手动停掉它。
 - **实际到 $3，已自动停用**：
-  1. 确认 schedule group `oxs-live-sg` 里的 schedule 都是 DISABLED，`ib-gateway` 的 desired count 是 0。没收到 Lambda 的邮件（例如 Lambda 出错），或者 Budgets 的通知到了但还没停用时，手动停用。
+  1. 确认 schedule group `oxs-live-sg`、`oxs-research-sg` 里的 schedule 都是 DISABLED，`ib-gateway` 的 desired count 是 0。没收到 Lambda 的邮件（例如 Lambda 出错），或者 Budgets 的通知到了但还没停用时，手动停用。
   2. 停掉 Gateway 不会撤单、平仓，IBKR 上的挂单和持仓不变；要撤单、平仓时，Trader 在 TWS 里做。
   3. 在 Cost Explorer 找出原因并处理。
   4. 要恢复时，全天运行的 Gateway（live）手动把 `ib-gateway` 的 desired count 改回 1；paper 阶段不用改，下一个窗口的启动 schedule 会改。再 deploy `oxs-compute`，schedule 按 `cdk.json` 重新启用（AD-50）。同一个月里 $3 这一档不会再触发，这个月剩下的时间不再自动停用。
+- **Amazon Bedrock 实际超过 $1**：在 `/ecs/oxs-research` 的日志里看每次调用的 token 数，确认是不是预期内的。
+- **Amazon Bedrock 实际到 $2，已自动停用 `oxs-research-sg`**：
+  1. 确认 `oxs-research-sg` 里的 schedule 都是 DISABLED；`oxs-live-sg` 和 Gateway 不受影响。
+  2. 在 Cost Explorer 看 Bedrock 的用量，在 `/ecs/oxs-research` 的日志里找出 token 用得多的那几天，再改每天的 token 上限。
+  3. 当月不恢复：$2 这一档当月不会再触发，恢复后这个月剩下的时间不再自动停用。下个月 1 日后 deploy `oxs-compute`，schedule 按 `cdk.json` 重新启用。
 
 ### 5.6 运维
 
@@ -475,8 +485,8 @@ Quant Developer 在本机 `infra/` 下运行 `npx aws-cdk deploy <stack> -c env=
 | `oxs-storage` | 已部署（`infra/storage_stack.py`） | S3 bucket `oxs-s3-bucket-1213`；termination protection 开启，删 stack 时不删 bucket | — |
 | `oxs-network` | 已部署（`infra/network_stack.py`） | VPC、2 个 public subnet、Internet Gateway、S3 gateway endpoint、route table、security group、private DNS namespace `oxs.local` | — |
 | `oxs-identity` | 已部署（`infra/identity_stack.py`） | IAM task execution role、task role、SSM 连接设置（`ACCOUNT_ID` 和登录参数除外，AD-52） | — |
-| `oxs-compute` | 已部署（`infra/compute_stack.py`） | ECS cluster、task definition `oxs-live`、`oxs-data-update`、`ib-gateway`、ECS service `ib-gateway`、ECR repository、log group、schedule group `oxs-live-sg` 和 schedule（从 `strategy/*/config.yaml` 生成）、role `oxs-scheduler` | `oxs-network`、`oxs-identity` |
-| `oxs-ops` | 已部署（`infra/ops_stack.py`） | EventBridge rule、task 停止事件的 log group、alarm 和 metric filter（含每个上线策略的回撤 alarm）、dashboard `OXS-Infra`、`OXS-Strategy`、SNS topic `oxs-alerts`、`oxs-cost-stop`、budget `oxs-live-budget`、Lambda `oxs-cost-stop` 和它的 role | 不依赖其他 stack；读 `strategy/deployments.yaml` 和 `strategy/*/config.yaml` |
+| `oxs-compute` | 已部署（`infra/compute_stack.py`） | ECS cluster、task definition `oxs-live`、`oxs-data-update`、`ib-gateway`、ECS service `ib-gateway`、ECR repository、log group、schedule group `oxs-live-sg` 和 schedule（从 `strategy/*/config.yaml` 生成）、空的 schedule group `oxs-research-sg`（AD-65）、role `oxs-scheduler` | `oxs-network`、`oxs-identity` |
+| `oxs-ops` | 已部署（`infra/ops_stack.py`） | EventBridge rule、task 停止事件的 log group、alarm 和 metric filter（含每个上线策略的回撤 alarm）、dashboard `OXS-Infra`、`OXS-Strategy`、SNS topic `oxs-alerts`、`oxs-cost-stop`、`oxs-research-stop`，budget `oxs-live-budget`、`oxs-research-budget`，Lambda `oxs-cost-stop`、`oxs-research-stop` 和它们的 role | 不依赖其他 stack；读 `strategy/deployments.yaml` 和 `strategy/*/config.yaml` |
 
 第一次部署按下面的顺序做（AD-53）：
 

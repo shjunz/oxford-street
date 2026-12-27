@@ -9,7 +9,7 @@ alert_messages.py - The text of every alert e-mail, and a preview of it with a s
 # ops_stack.py makes one EventBridge rule per task in TASKS, whose SNS target gets
 # events.RuleTargetInput.from_multiline_text(task_stopped(task, events.EventField.from_path)),
 # gives each CloudWatch alarm its text from ALARM_DESCRIPTIONS, and hands COST_STOPPED to the
-# Lambda oxs-cost-stop.
+# Lambda oxs-cost-stop and RESEARCH_STOPPED to the Lambda oxs-research-stop.
 
 # %%
 # Imports
@@ -102,12 +102,23 @@ def drawdown_alarm(deployment, threshold):
 
 # E-mail of Lambda oxs-cost-stop after it stopped everything (AD-47); it fills in {schedules}
 COST_STOPPED = "\n".join([
-    "[oxs] 费用到 $3，已自动停用（AD-47）",
+    "[oxs] 当月费用（不算 Amazon Bedrock）到 $3，已自动停用 oxs-live-sg 和 oxs-research-sg（AD-47）",
     "停用的 schedule：{schedules}",
     "ib-gateway 的 desired count 已改成 0；IBKR 上的挂单和持仓不变，要撤单、平仓时 Trader 在 TWS 里做",
     "先在 Cost Explorer 找出花钱的 service 并处理",
     f"恢复：aws ecs update-service --cluster oxs --service ib-gateway --desired-count 1 --region {REGION}，"
     "再在 infra/ 下运行 npx aws-cdk deploy oxs-compute -c env=prod，schedule 按 cdk.json 重新启用",
+    "处理见 docs/architecture/Infra_architecture/README.md 第 5.5 节",
+])
+
+# E-mail of Lambda oxs-research-stop after it stopped the research schedules (AD-65); it fills in {schedules}
+RESEARCH_STOPPED = "\n".join([
+    "[oxs] 当月 Amazon Bedrock 的费用到 $2，已自动停用 oxs-research-sg（AD-65）",
+    "停用的 schedule：{schedules}",
+    "交易不受影响：oxs-live-sg 的 schedule 和 ib-gateway 照常运行；经济假设当月停止",
+    "先在 Cost Explorer 看 Amazon Bedrock 的用量，再看 /ecs/oxs-research 日志里每次调用的 token 数",
+    "当月不要恢复：budget 的每条线一个月只通知一次，当月恢复后到线不会再停；"
+    "下个月 1 日后在 infra/ 下运行 npx aws-cdk deploy oxs-compute -c env=prod，schedule 按 cdk.json 重新启用",
     "处理见 docs/architecture/Infra_architecture/README.md 第 5.5 节",
 ])
 
@@ -246,6 +257,7 @@ def preview(event):
     blocks += [f"===== CloudWatch alarm: {name} =====\n{text}" for name, text in ALARM_DESCRIPTIONS.items()]
     blocks += [f"===== CloudWatch alarm: oxs-drawdown-strategy_example =====\n{drawdown_alarm('strategy_example', 0.1)}"]
     blocks += ["===== Lambda oxs-cost-stop =====\n" + COST_STOPPED.replace("{schedules}", "oxs-rebalance-...")]
+    blocks += ["===== Lambda oxs-research-stop =====\n" + RESEARCH_STOPPED.replace("{schedules}", "oxs-research")]
 
     return "\n\n".join(blocks)
 

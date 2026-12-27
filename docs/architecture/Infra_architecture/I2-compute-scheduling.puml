@@ -43,7 +43,7 @@ rectangle "<$EventBridge{scale=0.4,color=#E7157B}>\n$aws("EventBridge Scheduler"
 }
 
 ' oxs-research-sg 写在 oxs-live-sg 后面，排在它下方，Ⓐ 不穿过 oxs-live-sg 的标题
-rectangle "<$EventBridge{scale=0.4,color=#E7157B}>\n$aws("EventBridge Scheduler")（芝加哥时间）\n$awst("schedule group") $res("oxs-research-sg")（还没建）" as EBR <<grp>> {
+rectangle "<$EventBridge{scale=0.4,color=#E7157B}>\n$aws("EventBridge Scheduler")（芝加哥时间）\n$awst("schedule group") $res("oxs-research-sg")（已建，现在是空的，AD-65）" as EBR <<grp>> {
   rectangle "<b>5：经济假设</b>（AD-63，还没部署）\n$res("oxs-research")\n<b>交易日 17:15</b>\n在 $job("data_update_fed") 之后\n→ $job("research_hypothesis")" as S_RES <<aws>>
 }
 

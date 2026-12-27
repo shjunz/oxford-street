@@ -56,7 +56,8 @@ flowchart LR
 | EventBridge 没有触发 | 这一轮没跑 | 调仓没有运行审计的 alarm |
 | data_update 失败 | 第二天整体重跑；调仓前 oxs-live 自己合并当天下载的数据 | task 失败邮件或 `oxs-data-update-missing` alarm |
 | 回撤超过阈值 | 下一次调仓按策略的 `drawdown` 配置降仓 | `oxs-drawdown-{strategy}` alarm |
-| 每月费用到 $3 | Lambda `oxs-cost-stop` 停用 schedule、停止 Gateway，策略不再调仓 | 预测超过 $1、实际超过 $2 的 budget 通知，到 $3 的停用通知 |
+| 每月费用到 $3（不算 Amazon Bedrock） | Lambda `oxs-cost-stop` 停用 `oxs-live-sg`、`oxs-research-sg` 的 schedule、停止 Gateway，策略不再调仓 | 预测超过 $1、实际超过 $2 的 budget 通知，到 $3 的停用通知 |
+| Amazon Bedrock 每月到 $2 | Lambda `oxs-research-stop` 只停用 `oxs-research-sg`，交易照常 | 实际超过 $1 的 budget 通知，到 $2 的停用通知 |
 
 完整的故障模式见 [I 文档第 4 节](../docs/architecture/Infra_architecture/README.md#4-故障模式)。
 
@@ -115,9 +116,9 @@ Current Status & Roadmap 指已经部署的资源、现在的限制和计划。
 | `oxs-network`：VPC、subnet、security group、`oxs.local` | [network_stack.py](network_stack.py) | I1 |
 | `oxs-identity`：IAM role、secret、SSM 参数 | [identity_stack.py](identity_stack.py) | I3 |
 | `oxs-compute`：ECS cluster、task definition、ib-gateway service、ECR、schedule | [compute_stack.py](compute_stack.py) | I2 |
-| `oxs-ops`：告警、task 停止事件的 log group、dashboard `OXS-Infra`、`OXS-Strategy` 和每个上线 deployment 的回撤 alarm、budget `oxs-live-budget`、$3 自动停用 | [ops_stack.py](ops_stack.py) | I5 |
+| `oxs-ops`：告警、task 停止事件的 log group、dashboard `OXS-Infra`、`OXS-Strategy` 和每个上线 deployment 的回撤 alarm、budget `oxs-live-budget`、`oxs-research-budget`，$3 和 Amazon Bedrock $2 的自动停用 | [ops_stack.py](ops_stack.py) | I5 |
 | 两个 dashboard 的 section 和 widget、估算成本的单价 | [dashboards.py](dashboards.py) | I5 |
-| Lambda `oxs-cost-stop` 的代码 | [cost_stop.py](cost_stop.py) | I5 |
+| Lambda `oxs-cost-stop`、`oxs-research-stop` 共用的代码 | [cost_stop.py](cost_stop.py) | I5 |
 | 所有告警邮件的文字（AD-48） | [alert_messages.py](alert_messages.py) | I5 |
 
 按表格从上到下读；每个 stack 的测试在 [tests/unit_test/infra/](../tests/unit_test/infra/)，测试的 docstring 写了这个 stack 必须保证什么。

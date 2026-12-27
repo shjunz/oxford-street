@@ -98,37 +98,64 @@ def test_no_alarm_while_nothing_is_scheduled(synth, make_env, resources):
 
 def test_budget_lines(ops, resources):
     """
-    Budget oxs-live-budget: $1 forecast and $2 actual to oxs-alerts, $3 actual to oxs-cost-stop (AD-22, AD-47).
+    oxs-live-budget without Amazon Bedrock: $1 forecast and $2 actual to oxs-alerts, $3 actual to oxs-cost-stop
+    (AD-22, AD-47); oxs-research-budget with Amazon Bedrock only: $1 actual to oxs-alerts, $2 actual to
+    oxs-research-stop (AD-65).
     """
 
     topics = {t["Properties"]["TopicName"]: k for k, t in resources(ops, "AWS::SNS::Topic").items()}
-    budget, = resources(ops, "AWS::Budgets::Budget").values()
-    assert budget["Properties"]["Budget"]["BudgetName"] == "oxs-live-budget"
-    lines = {(n["Notification"]["NotificationType"], n["Notification"]["Threshold"]): n["Subscribers"][0]["Address"]
-             for n in budget["Properties"]["NotificationsWithSubscribers"]}
-    assert lines == {("FORECASTED", 1): {"Ref": topics["oxs-alerts"]}, ("ACTUAL", 2): {"Ref": topics["oxs-alerts"]},
-                     ("ACTUAL", 3): {"Ref": topics["oxs-cost-stop"]}}
+    budgets = {b["Properties"]["Budget"]["BudgetName"]: b["Properties"]
+               for b in resources(ops, "AWS::Budgets::Budget").values()}
+    assert set(budgets) == {"oxs-live-budget", "oxs-research-budget"}
 
-def test_cost_stop_lambda(ops, resources):
+    def lines(name):
+        return {(n["Notification"]["NotificationType"], n["Notification"]["Threshold"]): n["Subscribers"][0]["Address"]
+                for n in budgets[name]["NotificationsWithSubscribers"]}
+
+    assert lines("oxs-live-budget") == {("FORECASTED", 1): {"Ref": topics["oxs-alerts"]},
+                                        ("ACTUAL", 2): {"Ref": topics["oxs-alerts"]},
+                                        ("ACTUAL", 3): {"Ref": topics["oxs-cost-stop"]}}
+    assert lines("oxs-research-budget") == {("ACTUAL", 1): {"Ref": topics["oxs-alerts"]},
+                                            ("ACTUAL", 2): {"Ref": topics["oxs-research-stop"]}}
+    bedrock = {"Dimensions": {"Key": "SERVICE", "Values": ["Amazon Bedrock"]}}
+    assert budgets["oxs-live-budget"]["Budget"]["FilterExpression"] == {"Not": bedrock}
+    assert budgets["oxs-research-budget"]["Budget"]["FilterExpression"] == bedrock
+
+def test_cost_stop_lambdas(ops, resources):
     """
-    Inline code under the 4 KB limit, the mail text, and only the permissions it needs.
+    Two Lambdas with the same inline code under the 4 KB limit: oxs-cost-stop stops both groups and the gateway,
+    oxs-research-stop only the research group; each role may change only its own groups.
     """
 
-    function, = resources(ops, "AWS::Lambda::Function").values()
-    p = function["Properties"]
-    assert p["FunctionName"] == "oxs-cost-stop" and len(p["Code"]["ZipFile"]) <= 4096
-    assert "{schedules}" in p["Environment"]["Variables"]["MESSAGE"]
-    policy = json.dumps(list(resources(ops, "AWS::IAM::Policy").values()))
-    assert "scheduler:UpdateSchedule" in policy and "ecs:UpdateService" in policy and "service/oxs/ib-gateway" in policy
-    assert p["Environment"]["Variables"]["SCHEDULE_GROUP"] == "oxs-live-sg" and "schedule/oxs-live-sg/*" in policy
+    functions = {f["Properties"]["FunctionName"]: f["Properties"]
+                 for f in resources(ops, "AWS::Lambda::Function").values()}
+    assert set(functions) == {"oxs-cost-stop", "oxs-research-stop"}
+    for p in functions.values():
+        assert len(p["Code"]["ZipFile"]) <= 4096 and "{schedules}" in p["Environment"]["Variables"]["MESSAGE"]
+    variables = {name: p["Environment"]["Variables"] for name, p in functions.items()}
+    assert variables["oxs-cost-stop"]["SCHEDULE_GROUPS"] == "oxs-live-sg,oxs-research-sg"
+    assert variables["oxs-cost-stop"]["STOP_GATEWAY"] == "true"
+    assert variables["oxs-research-stop"]["SCHEDULE_GROUPS"] == "oxs-research-sg"
+    assert variables["oxs-research-stop"]["STOP_GATEWAY"] == "false"
+
+    policies = {json.dumps(p["Properties"]["Roles"]): json.dumps(p["Properties"]["PolicyDocument"])
+                for p in resources(ops, "AWS::IAM::Policy").values()}
+    roles = {r["Properties"]["RoleName"]: k for k, r in resources(ops, "AWS::IAM::Role").items()
+             if "RoleName" in r["Properties"]}
+    cost = policies[json.dumps([{"Ref": roles["oxs-cost-stop"]}])]
+    research = policies[json.dumps([{"Ref": roles["oxs-research-stop"]}])]
+    assert "schedule/oxs-live-sg/*" in cost and "schedule/oxs-research-sg/*" in cost
+    assert "ecs:UpdateService" in cost and "service/oxs/ib-gateway" in cost
+    assert "schedule/oxs-research-sg/*" in research
+    assert "oxs-live-sg" not in research and "ecs:UpdateService" not in research
 
 def test_email_subscription_only_when_given(synth, make_env, resources):
     """
-    alert_email empty: the topic has no e-mail subscriber.
+    alert_email empty: the topic has no e-mail subscriber; the two stop topics each have their Lambda.
     """
 
     ops = synth(make_env(alert_email=""))["ops"]
-    assert [s["Properties"]["Protocol"] for s in resources(ops, "AWS::SNS::Subscription").values()] == ["lambda"]
+    assert [s["Properties"]["Protocol"] for s in resources(ops, "AWS::SNS::Subscription").values()] == ["lambda"] * 2
 
 def test_stop_events_are_logged(ops, resources):
     """

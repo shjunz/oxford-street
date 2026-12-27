@@ -58,11 +58,11 @@ rectangle "AWS（一个 prod 账号，eu-west-2）" as AWS <<aws>> {
 
   rectangle "<b>免费额度内：$0</b>（超出额度才收费）" as FREE <<grp>> {
     rectangle "<$CloudWatch{scale=0.4,color=#E7157B}>\n$aws("CloudWatch")\n$awst("metric") 2 + 每个上线的 deployment 4 个（前 10 个免费，之后 $0.30 / 个）\nalarm 2 + 每个上线的 deployment 1 个（前 10 个免费，之后 $0.10 / 个）\n$awst("dashboard") 2 个 OXS-Infra、OXS-Strategy（前 3 个免费，之后 $3 / 个；AD-60）\n停止事件多写一条 rule、日志多几行 oxs_step、oxs_run\n$aws("CloudWatch Logs") 写入、存储和 Logs Insights 查询（共 5 GB 免费）" as CW <<aws>><<cost>>
-    rectangle "<$Lambda{scale=0.4,color=#ED7100}>\n$aws("Lambda") $res("oxs-cost-stop")\n每月前 100 万次请求免费" as LAMBDA <<aws>><<cost>>
+    rectangle "<$Lambda{scale=0.4,color=#ED7100}>\n$aws("Lambda") $res("oxs-cost-stop")、$res("oxs-research-stop")\n每月前 100 万次请求免费" as LAMBDA <<aws>><<cost>>
     rectangle "<$SimpleNotificationService{scale=0.4,color=#E7157B}>\n$aws("SNS") $res("oxs-alerts") 邮件\n每月前 1,000 封免费" as SNS <<aws>><<cost>>
     rectangle "<$EventBridgeRule{scale=0.4,color=#E7157B}>\n$aws("EventBridge") rule\nAWS 自己发的事件（task 停止）免费" as RULE <<aws>><<cost>>
     rectangle "<$EventBridge{scale=0.4,color=#E7157B}>\n$aws("EventBridge Scheduler")\n每月前 1,400 万次调用免费" as SCHED <<aws>><<cost>>
-    rectangle "<$Budgets{scale=0.4,color=#7AA116}>\n$aws("AWS Budgets") $res("oxs-live-budget")\n前 2 个 budget 免费" as BUDGET <<aws>><<cost>>
+    rectangle "<$Budgets{scale=0.4,color=#7AA116}>\n$aws("AWS Budgets") $res("oxs-live-budget")、$res("oxs-research-budget")\n前 2 个 budget 免费（AD-65）" as BUDGET <<aws>><<cost>>
     rectangle "<$SystemsManagerParameterStore{scale=0.4,color=#E7157B}>\n$aws("SSM Parameter Store") $awst("standard parameter")\n含 IBKR 登录的 SecureString（AD-9）" as PARAM <<aws>><<cost>>
     rectangle "<$KeyManagementService{scale=0.4,color=#DD344C}>\n$aws("KMS") AWS managed key aws/ssm\n没有月费，每月前 2 万次请求免费" as KMS <<aws>><<cost>>
     rectangle "<$IdentityandAccessManagement{scale=0.4,color=#DD344C}>\n$aws("IAM") role、policy\n免费" as IAMF <<aws>><<cost>>

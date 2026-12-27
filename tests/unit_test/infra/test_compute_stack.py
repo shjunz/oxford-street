@@ -146,12 +146,13 @@ def test_one_schedule_per_time_strategy_and_provider(schedules):
 
 def test_schedules_are_in_the_live_group(compute, schedules, resources):
     """
-    One schedule group oxs-live-sg, and every schedule is in it.
+    Schedule groups oxs-live-sg and oxs-research-sg; every schedule is in oxs-live-sg, oxs-research-sg is
+    still empty (AD-65).
     """
 
-    group, = resources(compute, "AWS::Scheduler::ScheduleGroup").items()
-    assert group[1]["Properties"]["Name"] == "oxs-live-sg"
-    assert {json.dumps(s["GroupName"]) for s in schedules.values()} == {json.dumps({"Ref": group[0]})}
+    groups = {g["Properties"]["Name"]: k for k, g in resources(compute, "AWS::Scheduler::ScheduleGroup").items()}
+    assert set(groups) == {"oxs-live-sg", "oxs-research-sg"}
+    assert {json.dumps(s["GroupName"]) for s in schedules.values()} == {json.dumps({"Ref": groups["oxs-live-sg"]})}
 
 def test_only_enabled_strategies_run(schedules, synth, make_env, resources):
     """

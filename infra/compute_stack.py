@@ -30,8 +30,8 @@ from aws_cdk import aws_servicediscovery as sd
 from aws_cdk import aws_ssm as ssm
 
 from deploy_config import (CLUSTER, CONNECTION_KEYS, DATA_TASK, GATEWAY, GATEWAY_PORTS, GATEWAY_REPOSITORY,
-                           LIVE_TASK, LOGIN_KEYS, OXS_REPOSITORY, SCHEDULE_GROUP, env_name, gateway_windows,
-                           log_group, login_name, rebalance_schedules, ssm_name, trades)
+                           LIVE_TASK, LOGIN_KEYS, OXS_REPOSITORY, RESEARCH_SCHEDULE_GROUP, SCHEDULE_GROUP, env_name,
+                           gateway_windows, log_group, login_name, rebalance_schedules, ssm_name, trades)
 from oxs.execution.rebalance_schedule import execution_rebalance_times
 
 # %%
@@ -255,6 +255,8 @@ class ComputeStack(cdk.Stack):
         """
 
         group = scheduler.CfnScheduleGroup(self, "ScheduleGroup", name=SCHEDULE_GROUP)
+        # Research schedules go here, stopped apart from trading (AD-65); empty until oxs-research is deployed
+        scheduler.CfnScheduleGroup(self, "ResearchScheduleGroup", name=RESEARCH_SCHEDULE_GROUP)
 
         # Scheduler role: start these two task definitions and nothing else (AD-26)
         role = iam.Role(self, "SchedulerRole", role_name="oxs-scheduler",

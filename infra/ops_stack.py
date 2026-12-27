@@ -1,5 +1,5 @@
 """
-ops_stack.py - Alerts, the dashboards and the automatic stop: EventBridge rules, the stop event log, CloudWatch alarms and the dashboards OXS-Infra and OXS-Strategy, the budget, two SNS topics and Lambda oxs-cost-stop.
+ops_stack.py - Alerts, the dashboards and the automatic stops: EventBridge rules, the stop event log, CloudWatch alarms and the dashboards OXS-Infra and OXS-Strategy, the budgets oxs-live-budget and oxs-research-budget, three SNS topics and Lambdas oxs-cost-stop and oxs-research-stop.
 """
 
 # The design is I5 (docs/architecture/Infra_architecture/I5-alerts.svg). Every text comes from
@@ -24,9 +24,9 @@ from aws_cdk import aws_sns as sns
 from aws_cdk import aws_sns_subscriptions as subscriptions
 
 import dashboards
-from alert_messages import (ALARM_DESCRIPTIONS, COST_STOPPED, DASHBOARD, STRATEGY_DASHBOARD, TASKS, drawdown_alarm,
+from alert_messages import (ALARM_DESCRIPTIONS, COST_STOPPED, RESEARCH_STOPPED, DASHBOARD, STRATEGY_DASHBOARD, TASKS, drawdown_alarm,
                             task_stopped)
-from deploy_config import CLUSTER, DATA_TASK, GATEWAY, LIVE_TASK, SCHEDULE_GROUP, log_group
+from deploy_config import CLUSTER, DATA_TASK, GATEWAY, LIVE_TASK, RESEARCH_SCHEDULE_GROUP, SCHEDULE_GROUP, log_group
 from oxs.runtime.task import METRIC_KEY, STRATEGY_METRICS
 
 # %%
@@ -36,6 +36,12 @@ from oxs.runtime.task import METRIC_KEY, STRATEGY_METRICS
 FORECAST_LINE = 1
 ACTUAL_LINE = 2
 STOP_LINE = 3
+
+# Amazon Bedrock has a budget of its own (NFR-21, AD-65): oxs-live-budget leaves it out, oxs-research-budget
+# counts only it, e-mails above RESEARCH_LINE and stops the research schedules at RESEARCH_STOP_LINE
+BEDROCK = "Amazon Bedrock"
+RESEARCH_LINE = 1
+RESEARCH_STOP_LINE = 2
 
 # Metric namespace of the success counts
 NAMESPACE = "oxs"
@@ -49,8 +55,10 @@ PERIOD = cdk.Duration.hours(1)
 HOURS = 24
 WEEKDAYS_ONLY = "IF(DAY(m) >= 6, 1, FILL(m, 0))"
 
-# Lambda oxs-cost-stop, its log group, and its code, inline (no asset bucket needed); the inline limit is 4096 characters
+# Lambdas oxs-cost-stop and oxs-research-stop share one code, inline (no asset bucket needed); the inline limit is
+# 4096 characters; each has a log group /aws/lambda/<name>
 COST_STOP = "oxs-cost-stop"
+RESEARCH_STOP = "oxs-research-stop"
 COST_STOP_LOG = f"/aws/lambda/{COST_STOP}"
 COST_STOP_CODE = Path(__file__).with_name("cost_stop.py")
 
@@ -84,7 +92,7 @@ ERRORS_QUERY = [
 # Stack
 class OpsStack(cdk.Stack):
     """
-    Who is told when something goes wrong, and what stops at $3.
+    Who is told when something goes wrong, and what stops at $3 and at $2 of Amazon Bedrock.
 
     Parameters
     ----------
@@ -105,12 +113,14 @@ class OpsStack(cdk.Stack):
     def __init__(self, scope, construct_id, env_config, live_strategies, **kwargs):
         super().__init__(scope, construct_id, **kwargs)
 
-        # oxs-alerts: every e-mail (AD-37); oxs-cost-stop: only the $3 line (AD-47)
+        # oxs-alerts: every e-mail (AD-37); oxs-cost-stop: only the $3 line (AD-47); oxs-research-stop: only the
+        # $2 line of Amazon Bedrock (AD-65)
         self.alerts = sns.Topic(self, "Alerts", topic_name="oxs-alerts")
         if env_config.alert_email:
             self.alerts.add_subscription(subscriptions.EmailSubscription(env_config.alert_email))
-        cost_stop_topic = sns.Topic(self, "CostStopTopic", topic_name="oxs-cost-stop")
-        for topic in (self.alerts, cost_stop_topic):
+        cost_stop_topic = sns.Topic(self, "CostStopTopic", topic_name=COST_STOP)
+        research_stop_topic = sns.Topic(self, "ResearchStopTopic", topic_name=RESEARCH_STOP)
+        for topic in (self.alerts, cost_stop_topic, research_stop_topic):
             topic.add_to_resource_policy(iam.PolicyStatement(
                 actions=["sns:Publish"], resources=[topic.topic_arn],
                 principals=[iam.ServicePrincipal("budgets.amazonaws.com")],
@@ -120,8 +130,12 @@ class OpsStack(cdk.Stack):
         self._task_rules()
         self._task_logs = {}
         alarms = self._alarms(env_config, bool(live_strategies))
-        self._budget(cost_stop_topic)
-        self._cost_stop(cost_stop_topic)
+        self._budgets(cost_stop_topic, research_stop_topic)
+        # $3: trading and research stop, and the gateway; $2 of Amazon Bedrock: research only
+        self._cost_stop("CostStop", COST_STOP, cost_stop_topic, [SCHEDULE_GROUP, RESEARCH_SCHEDULE_GROUP], True,
+                        COST_STOPPED)
+        self._cost_stop("ResearchStop", RESEARCH_STOP, research_stop_topic, [RESEARCH_SCHEDULE_GROUP], False,
+                        RESEARCH_STOPPED)
         self._dashboards(env_config, alarms, live_strategies)
 
     def _stop_events(self):
@@ -243,16 +257,19 @@ class OpsStack(cdk.Stack):
 
         return self._task_logs[task]
 
-    def _budget(self, cost_stop_topic):
+    def _budgets(self, cost_stop_topic, research_stop_topic):
         """
-        Budget oxs-live-budget with the three lines of AD-22; Budgets allows one SNS
-        topic per notification, so the $3 line goes to oxs-cost-stop only and the
-        Lambda e-mails oxs-alerts after it stopped everything.
+        Budget oxs-live-budget with the three lines of AD-22, Amazon Bedrock left out, and
+        budget oxs-research-budget of Amazon Bedrock only, with a $1 and a $2 line (AD-65);
+        Budgets allows one SNS topic per notification, so each stop line goes to its stop
+        topic only and the Lambda e-mails oxs-alerts after it stopped the schedules.
 
         Parameters
         ----------
         cost_stop_topic : sns.Topic
             oxs-cost-stop.
+        research_stop_topic : sns.Topic
+            oxs-research-stop.
 
         Returns
         -------
@@ -266,60 +283,84 @@ class OpsStack(cdk.Stack):
                     threshold_type="ABSOLUTE_VALUE"),
                 subscribers=[budgets.CfnBudget.SubscriberProperty(subscription_type="SNS", address=topic.topic_arn)])
 
+        bedrock = budgets.CfnBudget.ExpressionProperty(
+            dimensions=budgets.CfnBudget.ExpressionDimensionValuesProperty(key="SERVICE", values=[BEDROCK]))
         budgets.CfnBudget(
             self, "Monthly",
             budget=budgets.CfnBudget.BudgetDataProperty(
                 budget_name="oxs-live-budget", budget_type="COST", time_unit="MONTHLY",
-                budget_limit=budgets.CfnBudget.SpendProperty(amount=STOP_LINE, unit="USD")),
+                budget_limit=budgets.CfnBudget.SpendProperty(amount=STOP_LINE, unit="USD"),
+                filter_expression=budgets.CfnBudget.ExpressionProperty(not_=bedrock)),
             notifications_with_subscribers=[
                 line("FORECASTED", FORECAST_LINE, self.alerts),
                 line("ACTUAL", ACTUAL_LINE, self.alerts),
                 line("ACTUAL", STOP_LINE, cost_stop_topic),
             ])
+        budgets.CfnBudget(
+            self, "Research",
+            budget=budgets.CfnBudget.BudgetDataProperty(
+                budget_name="oxs-research-budget", budget_type="COST", time_unit="MONTHLY",
+                budget_limit=budgets.CfnBudget.SpendProperty(amount=RESEARCH_STOP_LINE, unit="USD"),
+                filter_expression=bedrock),
+            notifications_with_subscribers=[
+                line("ACTUAL", RESEARCH_LINE, self.alerts),
+                line("ACTUAL", RESEARCH_STOP_LINE, research_stop_topic),
+            ])
 
-    def _cost_stop(self, cost_stop_topic):
+    def _cost_stop(self, construct_id, name, topic, groups, stop_gateway, message):
         """
-        Lambda oxs-cost-stop and its role: disable the schedules of the group
-        oxs and stop ib-gateway (AD-47).
+        One stop Lambda and its role: disable the schedules of `groups` and, if
+        `stop_gateway`, stop ib-gateway (AD-47, AD-65).
 
         Parameters
         ----------
-        cost_stop_topic : sns.Topic
+        construct_id : str
+            Start of the construct ids.
+        name : str
+            Function, role and topic name: oxs-cost-stop or oxs-research-stop.
+        topic : sns.Topic
             Topic that runs it.
+        groups : list of str
+            Schedule groups to disable.
+        stop_gateway : bool
+            True to set the desired count of ib-gateway to 0.
+        message : str
+            E-mail text; {schedules} becomes the names of the disabled schedules.
 
         Returns
         -------
         None
         """
 
-        name = COST_STOP
-        role = iam.Role(self, "CostStopRole", role_name=name,
+        role = iam.Role(self, f"{construct_id}Role", role_name=name,
                         assumed_by=iam.ServicePrincipal("lambda.amazonaws.com"),
                         managed_policies=[iam.ManagedPolicy.from_aws_managed_policy_name(
                             "service-role/AWSLambdaBasicExecutionRole")])
         role.add_to_policy(iam.PolicyStatement(actions=["scheduler:ListSchedules"], resources=["*"]))
         role.add_to_policy(iam.PolicyStatement(
             actions=["scheduler:GetSchedule", "scheduler:UpdateSchedule"],
-            resources=[self.format_arn(service="scheduler", resource="schedule",
-                                       resource_name=f"{SCHEDULE_GROUP}/*")]))
+            resources=[self.format_arn(service="scheduler", resource="schedule", resource_name=f"{group}/*")
+                       for group in groups]))
         role.add_to_policy(iam.PolicyStatement(
             actions=["iam:PassRole"],
             resources=[self.format_arn(service="iam", region="", resource="role", resource_name="oxs-scheduler")]))
-        role.add_to_policy(iam.PolicyStatement(
-            actions=["ecs:UpdateService"],
-            resources=[self.format_arn(service="ecs", resource="service", resource_name=f"{CLUSTER}/{GATEWAY}")]))
+        if stop_gateway:
+            role.add_to_policy(iam.PolicyStatement(
+                actions=["ecs:UpdateService"],
+                resources=[self.format_arn(service="ecs", resource="service", resource_name=f"{CLUSTER}/{GATEWAY}")]))
         self.alerts.grant_publish(role)
 
         function = lambda_.Function(
-            self, "CostStop", function_name=name, role=role, runtime=lambda_.Runtime.PYTHON_3_12,
+            self, construct_id, function_name=name, role=role, runtime=lambda_.Runtime.PYTHON_3_12,
             handler="index.handler", code=lambda_.Code.from_inline(COST_STOP_CODE.read_text()),
             timeout=cdk.Duration.minutes(1),
-            environment={"SCHEDULE_GROUP": SCHEDULE_GROUP, "CLUSTER": CLUSTER, "SERVICE": GATEWAY,
-                         "ALERT_TOPIC_ARN": self.alerts.topic_arn, "MESSAGE": COST_STOPPED},
-            log_group=logs.LogGroup(self, "CostStopLogs", log_group_name=COST_STOP_LOG,
+            environment={"SCHEDULE_GROUPS": ",".join(groups), "STOP_GATEWAY": str(stop_gateway).lower(),
+                         "CLUSTER": CLUSTER, "SERVICE": GATEWAY,
+                         "ALERT_TOPIC_ARN": self.alerts.topic_arn, "MESSAGE": message},
+            log_group=logs.LogGroup(self, f"{construct_id}Logs", log_group_name=f"/aws/lambda/{name}",
                                     retention=logs.RetentionDays.ONE_MONTH,
                                     removal_policy=cdk.RemovalPolicy.DESTROY))
-        cost_stop_topic.add_subscription(subscriptions.LambdaSubscription(function))
+        topic.add_subscription(subscriptions.LambdaSubscription(function))
 
     def _dashboards(self, env_config, alarms, live_strategies):
         """

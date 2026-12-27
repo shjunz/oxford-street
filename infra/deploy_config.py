@@ -51,8 +51,9 @@ GATEWAY_HOST = f"{GATEWAY}.{NAMESPACE}"
 # only accept connections from inside the container
 GATEWAY_PORTS = {"live": 4003, "paper": 4004}
 
-# EventBridge Scheduler
+# EventBridge Scheduler: trading and data updates, and the research tasks (stopped apart, AD-65)
 SCHEDULE_GROUP = "oxs-live-sg"
+RESEARCH_SCHEDULE_GROUP = "oxs-research-sg"
 
 # SSM parameters: /oxs/ibkr/ plus the environment variable name (AD-27)
 SSM_PREFIX = "/oxs/ibkr/"
