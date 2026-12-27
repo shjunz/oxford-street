@@ -21,7 +21,7 @@ import re
 import sys
 from pathlib import Path
 
-from steps import STEPS, dsl_steps, step_refs
+from steps import STEPS, dsl_steps, step_refs, sub_key
 
 # %%
 # Diagrams
@@ -314,7 +314,7 @@ def step_table(boxes):
     missing = sorted(refs - set(names))
     if missing:
         sys.exit(f"code-diagrams: workspace.dsl 里没有这些步骤：{'、'.join(missing)}")
-    order = sorted(refs, key=lambda r: (STEPS.index(r[0]), int(r[2:] or 0)))
+    order = sorted(refs, key=lambda r: (STEPS.index(r[0]), sub_key(r)))
     return [" "] + STEP_HEAD + [f"| {r} | {names[r]} |" for r in order]
 
 

@@ -23,7 +23,7 @@ TERMS = {
         "EventBridge Scheduler", "EventBridge", "ECS", "ECR", "S3", "IAM", "IAM Identity Center",
         "Secrets Manager", "SSM Parameter Store", "Systems Manager Parameter Store", "SSM", "CloudWatch Logs",
         "CloudWatch", "CloudFormation", "Cloud Map", "Fargate", "Graviton", "SNS", "AWS Budgets",
-        "Route 53 Resolver", "Route 53", "AWS Organizations", "AWS CDK", "KMS", "VPC",
+        "Route 53 Resolver", "Route 53", "AWS Organizations", "AWS CDK", "KMS", "VPC", "Amazon Bedrock",
     ],
     "awst": [
         "ECS task", "ECS service", "ECS cluster", "ECS control plane", "task definition", "task execution role",
@@ -36,14 +36,15 @@ TERMS = {
         "AWS Region", "Region", "AZ", "VPC DNS", "VPC CIDR", "prefix list", "RunTask", "dashboard", "resource policy",
     ],
     "job": [
-        "oxs-live", "oxs-data-update", "ib-gateway", "daily_sim", "rebalance", "performance", "data_update",
-        "backtest",
+        "oxs-live", "oxs-data-update", "oxs-research", "ib-gateway", "daily_sim", "rebalance", "performance",
+        "data_update_{provider}", "data_update_fed", "data_update", "research_hypothesis", "backtest",
     ],
     "res": [
         "oxs-s3-bucket-1213", "ib-gateway.oxs.local", "oxs.local", "sg-ib-gateway", "sg-oxs-task", "rt-public",
         "subnet-public-a", "subnet-public-b", "igw-oxs", "vpce-s3", "oxs-task-execution", "oxs-scheduler",
         "oxs/ibkr/credentials", "oxs-storage", "oxs-network", "oxs-identity", "oxs-compute", "oxs-schedule",
         "oxs-ops", "oxs-alerts", "oxs-live-budget", "oxs-live-sg", "oxs-research-sg", "oxs-cost-stop", "oxs-strategies",
+        "oxs-research-budget", "oxs-research-stop", "sg-oxs-research",
     ],
 }
 

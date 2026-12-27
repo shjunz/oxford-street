@@ -195,7 +195,7 @@
       "properties": {
         "step": {
           "type": "string",
-          "description": "哪一步的调用，以 C4 步骤编号开头，例如 ②.4 filter and summarise"
+          "description": "哪一步的调用，以 C4 步骤编号开头，例如 ②.4 filter and summarise；agent 写第几轮，例如 ②.4 agent round 3"
         },
         "trading_day": {
           "type": "string",
@@ -221,7 +221,7 @@
         },
         "input": {
           "type": "object",
-          "description": "发给模型的请求：system 提示词、messages 和工具定义",
+          "description": "发给模型的请求：system 提示词、和同一段对话上一次调用相比新增的 messages（摘要的每一批是一段新对话；agent 是上一轮模型的回答和工具结果，按轮次接起来就是整段对话）、这次能用的工具名",
           "properties": {
             "system": {
               "type": "string"
@@ -229,8 +229,11 @@
             "messages": {
               "type": "array"
             },
-            "tool": {
-              "type": "object"
+            "tools": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
             }
           }
         },
@@ -239,7 +242,7 @@
             "object",
             "null"
           ],
-          "description": "模型通过工具返回的 JSON；没有返回工具调用时为 null"
+          "description": "模型这次的工具调用：{\"tool_uses\": [{\"name\", \"input\"}]}；没有调用工具时 tool_uses 为空"
         },
         "stop_reason": {
           "type": "string",

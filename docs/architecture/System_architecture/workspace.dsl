@@ -541,9 +541,10 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
                     containerInstance runtime ibkrLiveGroup
                 }
 
-                # The service keeps one task running (restarts it when it stops); the task is what runs the Gateway
-                deploymentNode "ECS service: ib-gateway" "desired count 最多 1：task 停了就自动起一个新的｜paper 阶段只在时间窗口内为 1｜每天收盘后重启，时间见 I2" "ECS service" {
-                    deploymentNode "ECS task: ib-gateway" "运行时一直保持登录（live 全天，paper 阶段时间窗口内）｜规格见 I2" "Fargate x86_64, IB Gateway" {
+                # The service keeps one task running (restarts it when it stops); the task is what runs the Gateway.
+                # Drawn without its box ("Unwrapped"): the only ECS service, its facts are in the task's text
+                deploymentNode "ECS service: ib-gateway" "desired count 最多 1：task 停了就自动起一个新的｜paper 阶段只在时间窗口内为 1｜每天收盘后重启，时间见 I2" "ECS service" "Unwrapped" {
+                    deploymentNode "ECS task: ib-gateway" "常驻 task，由 ECS service ib-gateway 维持：desired count 最多 1，task 停了就自动起一个新的（其他 task 都由 schedule 临时启动，没有 service）｜运行时一直保持登录（live 全天，paper 阶段时间窗口内）；每天收盘后重启｜规格、时间见 I2" "Fargate x86_64, IB Gateway" {
                         instances 1
                         gateway = infrastructureNode "IB Gateway" "IBKR 的无界面登录程序，IBC 自动登录\nprivate DNS name ib-gateway.oxs.local（见 I1）" "IB Gateway, IBC"
                     }
@@ -589,22 +590,22 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
 
             # ⑨-⑪[data_update] in the data update task, ㉘ / ㉙ around every oxs-live run
             # ⑨-⑪[data_update] run between the node boxes: instances in different deployment groups cannot be linked directly
-            ibkrScheduler -> ibkrDataTask "㉘.1[data_update] 启动请求 >> EventBridge 每日休市后启动；每个数据供应商一条 schedule" "" "Infra"
+            ibkrScheduler -> ibkrDataTask "㉘.1.3[data_update] 启动请求 >> EventBridge 每日休市后启动；每个数据供应商一条 schedule" "" "Infra"
             ibkrParams -> ibkrDataTask "㉘.2[data_update] 连接设置（账户 ID、Gateway 地址） >> 作为环境变量注入数据更新任务；变量名见 provider.yaml 的 connection_env；IBKR 没有 API key" "" "Infra"
             ibkrDpNode -> gateway "⑩[data_update] GET 期货合约信息和日线 >> 按表增量下载，重下最近 3 天以补上供应商的修订；只把这次下载和还没写进 gold 的 bronze 合并进 gold（第一次运行即全量）" "TWS API socket（VPC local，ib_async）" "Step10"
             # IBKR data comes through the Gateway: ⑩[data_update] here, ⑩ on the ibkrLive -> gateway line
             ibkrDataTask -> gateway "⑩[data_update] GET 期货合约信息和日线 >> 按表增量下载，重下最近 3 天以补上供应商的修订；只把这次下载和还没写进 gold 的 bronze 合并进 gold（第一次运行即全量）｜经 IB Gateway 获取" "TWS API socket（VPC local，ib_async）" "Step10,Undirected"
             ibkrS3 -> ibkrDataTask "⑨[data_update] 已有数据、下载记录 >> 看下载记录；找出每张表上次下载到哪天，从那里接着下" "" "Step09"
-            ibkrDataTask -> ibkrS3 "⑪.1[data_update] 原始数据（bronze）、下载记录 >> 原样保存｜写进 providers/{provider}/bronze/ / ⑪.2[data_update] 期货合约信息 >> 建证券主表｜只读新的合约信息，和已有的证券主表合并；已见过的合约保留第一次出现的时间 / ⑪.4[data_update] 公有 gold >> 先加写锁；按主键合并，值变了加新版本 / ⑪.5[data_update] 共享特征 >> 由公有 gold 按时点算出，多个策略共用｜写进 feature/ / ㉙[data_update] 本策略的文件、运行审计 >> 任务结束时保存｜供应商目录有变化时写进 providers/{provider}/metadata/；运行审计写进 providers/{provider}/_meta/audit/" "" "Step11"
+            ibkrDataTask -> ibkrS3 "㉙[data_update] 本策略的文件、运行审计 >> 任务结束时保存｜供应商目录有变化时写进 providers/{provider}/metadata/；运行审计写进 providers/{provider}/_meta/audit/" "" "Step29"
             ibkrS3 -> ibkrLiveTask "㉘.5[rebalance,performance] 本策略上次保存的文件 >> 任务开始时取回｜取回前先建 _meta/lock；只取 strategy/{name}/records/（含账本）；config 用 image 里的" "" "Step28"
             ibkrLiveTask -> ibkrS3 "㉙[rebalance,performance] 本策略的文件、运行审计 >> 任务结束时保存｜保存 strategy/{name}/（成功和失败都保存）；写 strategy/{name}/_meta/audit/；删除 _meta/lock" "" "Step29"
 
-            ibkrDataTask -> ibkrSimulationTask "㉘.1[daily_sim] 启动请求 >> data_update 成功后启动；怎么触发：未定义" "" "Infra"
+            ibkrDataTask -> ibkrSimulationTask "㉘.1.4[daily_sim] 启动请求 >> data_update 成功后启动；怎么触发：未定义" "" "Infra"
             ibkrS3 -> ibkrSimulationTask "㉘.5[daily_sim] 本策略上次保存的文件 >> 任务开始时取回" "" "Step28"
             ibkrSimulationTask -> ibkrS3 "㉙[daily_sim] 本策略的文件、运行审计 >> 任务结束时保存" "" "Step29"
 
-            ibkrScheduler -> ibkrLive "㉘.1[rebalance] 启动请求 >> EventBridge 按调仓频率定时启动 / ㉘.1[performance] 启动请求 >> EventBridge 每个交易日收盘后启动" "" "Infra"
-            ibkrQd -> ibkrBacktestLocal "㉘.1[backtest] 启动请求 >> Quant Developer 在本机手动运行" "" "Infra"
+            ibkrScheduler -> ibkrLive "㉘.1.1[rebalance] 启动请求 >> EventBridge 按调仓频率定时启动 / ㉘.1.2[performance] 启动请求 >> EventBridge 每个交易日收盘后启动" "" "Infra"
+            ibkrQd -> ibkrBacktestLocal "㉘.1.5[backtest] 启动请求 >> Quant Developer 在本机手动运行" "" "Infra"
             ibkrParams -> ibkrLive "㉘.2[rebalance,performance] 连接设置（账户 ID、Gateway 地址） >> 作为环境变量 IBKR_*_ACCOUNT_ID / _HOST / _PORT 注入 oxs-live 任务；下单和下载数据共用；变量名见 provider.yaml 的 connection_env；IBKR 没有 API key" "" "Infra"
             ibkrParams -> gateway "㉘.3[rebalance,performance,data_update] IBKR 用户名、密码 >> 注入 ib-gateway；IBC 自动登录" "" "Infra"
             # one undirected line: ⑧ / ⑩ / ⑯ / ⑰ / ㉕ flow Gateway -> oxs through brokers/ in the live runner
@@ -1049,13 +1050,13 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
         !element hypothesis {
             group "入口和配置" {
                 hypMain = component "__main__.py" "命令行：run（②.3-②.5，经 run_task 运行）、\nlist（②.6）、review（②.7）；\noxs-research 的入口" "Python CLI"
-                hypConfig = component "config.yaml" "模型 ID、单价、月预算、每次调用的 token 上限、\n能涉及的品种、每次最多几条假设、去重读几天" "YAML"
+                hypConfig = component "config.yaml" "模型 ID、单价、月预算、每次调用的 token 上限、\n能涉及的品种、每次最多几条假设、去重读几天、\nagent 的轮数和工具的上限" "YAML"
             }
             group "②.3-②.5 workflow" {
-                hypWorkflow = component "workflow.py" "②.3 读当天新闻、已有摘要、当天以前的运行和最近的假设；\n②.4 分批过滤、写摘要，再提出经济假设；\n②.5 按 D3 schema 校验后写出摘要和这次运行的结果" "Python"
+                hypWorkflow = component "workflow.py" "②.3 读当天新闻、已有摘要、当天以前的运行和最近的假设；\n②.4 分批过滤、写摘要（每批 10 篇，由代码固定），\n再把新的有关摘要交给 agent.py 提出经济假设；\n②.5 按 D3 schema 校验后写出摘要和这次运行的结果" "Python"
             }
             group "②.4 Bedrock 调用" {
-                hypLlm = component "llm.py" "Converse API，每次一个工具、toolChoice 指定它；\n按 token 数 × 单价算费用，当天累计到上限就不再发；\n每次调用写进运行审计和日志" "Python, boto3"
+                hypLlm = component "llm.py" "Converse API，每次发一段对话和几个工具，\ntoolChoice 让模型只用工具回答（摘要和最后一轮指定一个）；\n按 token 数 × 单价算费用，当天累计到上限就不再发；\n每次调用写进运行审计（只记新增的消息）和日志" "Python, boto3"
             }
             group "②.6-②.7 评审" {
                 hypReview = component "review.py" "②.7 追加一条评审：待看、采纳或否决（要写原因）；\n以前的不改，最新的一条是当前状态" "Python"
@@ -1079,7 +1080,7 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
         hypMain -> hypWorkflow "run 命令 >> 运行 research_hypothesis"
         hypConfig -> hypLlm "模型、单价、上限 >> 每次调用前读取"
         sharedData -> hypWorkflow "②.3 当天的新闻、以前提出过的假设和状态 >> 作为过滤、写摘要、提出假设的输入；用以前提出过的假设去重｜读新闻目录和各供应商 bronze 的正文、当天以前的运行、最近 30 天的假设和最新评审" "" "Step02"
-        hypWorkflow -> hypLlm "过滤、写摘要、提出假设的请求 >> 每一步一个请求，带回答的 JSON schema"
+        hypWorkflow -> hypLlm "过滤、写摘要的请求 >> 每批一个请求，指定工具 record_summaries，带回答的 JSON schema"
         hypLlm -> bedrock "②.4 过滤、写摘要、提出经济假设的请求 >> 经 Converse API 调用 Amazon Nova Micro；每次输入不超过 10 万 token；回答按 JSON schema 校验｜toolConfig 指定一个工具，回答就是工具的输入；当天的费用累计到 $3 ÷ 22 就不再发" "HTTPS（Bedrock Converse API）" "Step02"
         hypWorkflow -> sharedData "②.5 新闻摘要、经济假设 >> 追加写进共享数据，以前的不改｜写进 research/news/date=…/summary.jsonl、research/hypothesis/date=…/{run_id}.json；运行出错也写出这次的费用" "" "Step02"
         sharedData -> hypMain "②.6 待看的经济假设 >> Quant Researcher 用 review 命令查看｜list 命令打印最近的假设和最新状态" "" "Step02"
@@ -1095,10 +1096,23 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
             }
             ibkrBedrock = infrastructureNode "Amazon Bedrock" "Amazon Nova Micro（amazon.nova-micro-v1:0）\neu-west-2，Converse API；凭证来自 task role oxs-research" "Amazon Bedrock"
         }
-        ibkrScheduler -> ibkrResearchTask "㉘.1[hypothesis] 启动请求 >> EventBridge 每个交易日 17:15 启动；Amazon Bedrock 当月到 $3 时 oxs-research-stop 停用这条 schedule" "" "Infra"
-        ibkrS3 -> ibkrResearchTask "②.3[hypothesis] 当天的新闻、以前提出过的假设和状态 >> 作为过滤、写摘要、提出假设的输入；用以前提出过的假设去重｜读 providers/fed/bronze/news/、research/" "" "Step02"
-        ibkrResearchTask -> ibkrBedrock "②.4[hypothesis] 过滤、写摘要、提出经济假设的请求 >> 经 Converse API 调用 Amazon Nova Micro；每次输入不超过 10 万 token；回答按 JSON schema 校验｜凭证来自 task role oxs-research" "HTTPS（Bedrock Converse API）" "Step02"
-        ibkrResearchTask -> ibkrS3 "②.5[hypothesis] 新闻摘要、经济假设 >> 追加写进共享数据，以前的不改｜写进 research/news/、research/hypothesis/ / ㉙[hypothesis] 本策略的文件、运行审计 >> 任务结束时保存｜只写运行审计 research/_meta/audit/，带每次 LLM 调用" "" "Step02"
+        ibkrScheduler -> ibkrResearchTask "㉘.1.6[research_hypothesis] 启动请求 >> EventBridge 每个交易日 17:15 启动；Amazon Bedrock 当月到 $3 时 oxs-research-stop 停用这条 schedule" "" "Infra"
+        ibkrS3 -> ibkrResearchTask "②.3[research_hypothesis] 当天的新闻、以前提出过的假设和状态 >> 作为过滤、写摘要、提出假设的输入；用以前提出过的假设去重｜读 providers/fed/bronze/news/、research/、gold/（agent 的 price_history 读日线）" "" "Step02"
+        ibkrResearchTask -> ibkrBedrock "②.4[research_hypothesis] 过滤、写摘要、提出经济假设的请求 >> 经 Converse API 调用 Amazon Nova Micro；每次输入不超过 10 万 token；回答按 JSON schema 校验｜凭证来自 task role oxs-research" "HTTPS（Bedrock Converse API）" "Step02"
+        ibkrResearchTask -> ibkrS3 "㉙[research_hypothesis] 本策略的文件、运行审计 >> 任务结束时保存｜只写运行审计 research/_meta/audit/，带每次 LLM 调用" "" "Step29"
+
+        # C3 of the hypothesis agent (added 2026-12-27, PR 11): declared last, so the IDs above and the layout stay
+        !element hypothesis {
+            group "②.4 提出假设的 agent" {
+                hypAgent = component "agent.py" "②.4 从当天新的有关摘要开始，最多 10 轮：\n模型自己选只读工具（read_articles、search_news、\npast_hypotheses、price_history），最后 record_hypotheses；\n假设只能引用当天的有关新闻、配置里的品种" "Python"
+            }
+        }
+        !element hypAgent {
+            tags "NotDeployed" "Owner-Strategy" "Collab-ETL"
+        }
+        hypWorkflow -> hypAgent "当天新的有关摘要、最近的假设和状态 >> 交给 agent 提出假设，拿回校验过的假设和轮数"
+        hypAgent -> hypLlm "agent 每一轮的请求 >> 对话加 5 个工具；最后一轮只能调用 record_hypotheses"
+        sharedData -> hypAgent "②.3 当天的新闻、以前提出过的假设和状态 >> 作为过滤、写摘要、提出假设的输入；用以前提出过的假设去重｜工具读：当天有关新闻的正文、以前几天的有关摘要（research/news/）、公有 gold 里连续合约的日线收盘价（gold/）" "" "Step02"
     }
 
     views {
@@ -1344,7 +1358,7 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
             }
         }
 
-        deployment oxs "AWS-IBKR" "C2-deployment-ibkr" "C2 Deployment：AWS 定时运行，券商 IBKR（Docker container：临时的 oxs-live task + 常驻的 ib-gateway task，由 ECS service 维持）｜{steps}｜rebalance ⑦-⑬、⑯-㉔ EventBridge 按调仓频率定时触发，performance ㉕-㉗ 每个交易日收盘后，backtest ⑭-⑮ 在 Quant Developer 本机手动运行，Daily Sim ⑭-⑮ 每个交易日自动（部署未定义），data_update ⑨-⑪ 每日休市后，research_hypothesis ②.3-②.5 每个交易日 17:15；①-⑥ 见 C2-containers" {
+        deployment oxs "AWS-IBKR" "C2-deployment-ibkr" "C2 Deployment：AWS 定时运行，券商 IBKR（Docker container：schedule 临时启动的 task + 常驻的 ib-gateway task，只有它由 ECS service 维持）｜{steps}｜箭头只画每个 task 怎么启动（㉘）、怎么结束保存（㉙），另加 ②.4 oxs-research 调用 Amazon Bedrock；其他业务步骤的箭头见 C2-containers 和各 C3｜各 task 里跑的步骤：rebalance ⑦-⑬、⑯-㉔ EventBridge 按调仓频率定时触发，performance ㉕-㉗ 每个交易日收盘后，backtest ⑭-⑮ 在 Quant Developer 本机手动运行，Daily Sim ⑭-⑮ 每个交易日自动（部署未定义），data_update ⑨-⑪ 每日休市后，research_hypothesis ②.3-②.5 每个交易日 17:15；①-⑥ 见 C2-containers" {
             include *
             exclude "preTradeRisk -> live"
             exclude "relationship.tag==Aside"
@@ -1365,6 +1379,30 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
             exclude "strategy -> sharedData"
             exclude "etl -> strategy"
             exclude "strategy -> etl"
+            # Only ㉘ (tags Infra, Step28) and ㉙ (Step29): the business steps are in C2-containers and the C3 views;
+            # one exception, ②.4 oxs-research -> Amazon Bedrock, so the Bedrock box shows which task calls it
+            exclude "ibkrS3 -> ibkrResearchTask"
+            exclude "relationship.tag==Step07"
+            exclude "relationship.tag==Step08"
+            exclude "relationship.tag==Step09"
+            exclude "relationship.tag==Step10"
+            exclude "relationship.tag==Step11"
+            exclude "relationship.tag==Step12"
+            exclude "relationship.tag==Step13"
+            exclude "relationship.tag==Step14"
+            exclude "relationship.tag==Step15"
+            exclude "relationship.tag==Step16"
+            exclude "relationship.tag==Step17"
+            exclude "relationship.tag==Step18"
+            exclude "relationship.tag==Step19"
+            exclude "relationship.tag==Step20"
+            exclude "relationship.tag==Step21"
+            exclude "relationship.tag==Step22"
+            exclude "relationship.tag==Step23"
+            exclude "relationship.tag==Step24"
+            exclude "relationship.tag==Step25"
+            exclude "relationship.tag==Step26"
+            exclude "relationship.tag==Step27"
             autoLayout lr
             properties {
                 # path is relative to build/diagrams/, where the .puml files are rendered

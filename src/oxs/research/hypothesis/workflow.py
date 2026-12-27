@@ -7,19 +7,20 @@ workflow.py - The oxs_hypothesis workflow (research_hypothesis): steps ②.3-②
 #                  day and the hypotheses of the last lookback_days with
 #                  their latest review
 #     ②.4 ask      Amazon Bedrock, in batches, which articles matter for the
-#                  futures traded and a summary of each; then, once a day,
-#                  for at most max_hypotheses economic hypotheses citing them
+#                  futures traded and a summary of each; then let the
+#                  hypothesis agent (agent.py) propose at most max_hypotheses
+#                  economic hypotheses citing them, in at most max_rounds rounds
 #     ②.5 save     the new summaries into research/news/date={day}/summary.jsonl
 #                  and the run into research/hypothesis/date={day}/{run_id}.json
 #
-# The steps are fixed in code (a workflow, not an agent). A run again on the
-# same day only summarises the articles without a summary, and proposes again
-# only from the relevant summaries written after the day's last proposal. Every record is checked against
-# its D3 schema; a hypothesis that cites an article not in the day's relevant
-# summaries, or an instrument not in config.yaml, is dropped. The model sees
-# each article as a short ref (N1, N2, ... in a summary request, S1, S2, ... in
-# the hypothesis request) and answers with it, since it shortens long ids;
-# the code maps the refs back to news_id.
+# The summaries are fixed in code: every article of the day, in batches, so
+# none is skipped; only proposing is left to the agent, which chooses its
+# tools. A run again on the same day only summarises the articles without a
+# summary, and proposes again only from the relevant summaries written after
+# the day's last proposal. Every record is checked against its D3 schema. The
+# model sees each article of a summary request as a short ref (N1, N2, ...)
+# and answers with it, since it shortens long ids; the code maps the refs back
+# to news_id.
 
 # %%
 # Imports
@@ -29,7 +30,8 @@ from zoneinfo import ZoneInfo
 
 from oxs.etl.paths import (HYPOTHESIS_DIR, HYPOTHESIS_REVIEW_DIR, bronze_path, hypothesis_path, news_index_path,
                            news_summary_path)
-from oxs.research.hypothesis.llm import CHARS_PER_TOKEN, REQUEST_OVERHEAD_TOKENS, Llm, load_config, load_schema, schema_errors
+from oxs.research.hypothesis.agent import Agent
+from oxs.research.hypothesis.llm import CHARS_PER_TOKEN, REQUEST_OVERHEAD_TOKENS, Llm, load_config, schema_errors
 from oxs.runtime import storage
 from oxs.runtime.task import print_event, print_research_metric
 from oxs.runtime.timing import timed
@@ -64,18 +66,8 @@ For a relevant article write a factual summary of 2 to 4 sentences in English wi
 decisions and numbers. For an article that is not relevant leave the summary empty.
 Answer with the tool: one entry per article, with the article's ref exactly as given (N1, N2, ...)."""
 
-HYPOTHESIS_SYSTEM = """\
-You are an economist working for a quant researcher. From today's news summaries propose at most \
-{max_hypotheses} economic hypotheses that the researcher could later test on futures prices.
-Each hypothesis gives the economic logic (why the effect should exist), the transmission mechanism \
-(from the news to prices, step by step), the instruments it involves (only from {instruments}), the \
-expected direction (up, down, or spread for the relative strength of two instruments), the horizon \
-in trading days, and the ref of every summary it is based on (S1, S2, ..., only from today's summaries).
-Do not write formulas, factor definitions or trading rules.
-Do not repeat an earlier hypothesis. A rejected one may only come back if today's news gives a new \
-reason. Propose none if the news gives no clear reason."""
-
 # Tool of the summary request
+SUMMARY_TOOL_NAME = "record_summaries"
 SUMMARY_TOOL = {
     "type": "object",
     "properties": {
@@ -95,9 +87,6 @@ SUMMARY_TOOL = {
     },
     "required": ["summaries"],
 }
-
-# Keywords of the D3 schema the tool schema leaves out: checked afterwards against the D3 schema
-TOOL_SCHEMA_DROPPED = ("examples", "pattern", "minItems", "minLength", "minimum", "additionalProperties")
 
 # %%
 # Files
@@ -347,10 +336,13 @@ def summarise(llm, articles, run):
     system = SUMMARY_SYSTEM.format(instruments=", ".join(config["instruments"]))
     rows = {}
     for group in batches(articles, config):
-        answer = llm.call("②.4 filter and summarise", system, _summary_message(group), "record_summaries",
-                          "Record whether each article is relevant and its summary", SUMMARY_TOOL)
-        if answer is None:
+        messages = [{"role": "user", "content": [{"text": _summary_message(group)}]}]
+        tool = {"toolSpec": {"name": SUMMARY_TOOL_NAME, "description": "Record whether each article is relevant and its summary",
+                             "inputSchema": {"json": SUMMARY_TOOL}}}
+        message = llm.turn("②.4 filter and summarise", system, messages, [tool], SUMMARY_TOOL_NAME)
+        if message is None:
             break
+        answer = next(c["toolUse"].get("input") or {} for c in message["content"] if "toolUse" in c)
         asked = {f"N{i}": a for i, a in enumerate(group, 1)}
         for item in answer.get("summaries", []):
             article = asked.get(str(item.get("ref", "")).strip())
@@ -370,133 +362,6 @@ def summarise(llm, articles, run):
             print(f"②.4 {len(missing)} articles without an answer, left for the next run")
 
     return [rows[a["news_id"]] for a in articles if a["news_id"] in rows]
-
-# %%
-# Hypotheses
-
-# Tool schema of the hypothesis request
-def hypothesis_tool(config):
-    """
-    Tool schema of the hypothesis request, from the D3 schema of one
-    hypothesis without its id (given by the code), with the instruments of
-    config.yaml as the only codes.
-
-    Parameters
-    ----------
-    config : dict
-        load_config.
-
-    Returns
-    -------
-    schema : dict
-        JSON schema of the tool's input: {"hypotheses": [...]}.
-
-    Examples
-    --------
-    >>> tool = hypothesis_tool({"instruments": ["MES"]})
-    >>> item = tool["properties"]["hypotheses"]["items"]
-    >>> "hypothesis_id" in item["properties"], item["properties"]["instruments"]["items"]["enum"]
-    (False, ['MES'])
-    """
-
-    def strip(node):
-        if isinstance(node, dict):
-            return {k: strip(v) for k, v in node.items() if k not in TOOL_SCHEMA_DROPPED}
-        return [strip(v) for v in node] if isinstance(node, list) else node
-
-    item = strip(load_schema("economic-hypothesis")["properties"]["hypotheses"]["items"])
-    del item["properties"]["hypothesis_id"]
-    item["required"] = [k for k in item["required"] if k != "hypothesis_id"]
-    item["properties"]["instruments"]["items"] = {"type": "string", "enum": list(config["instruments"])}
-    item["properties"]["cited_news_ids"]["description"] = "ref of every summary it is based on, e.g. S1"
-
-    return {"type": "object", "properties": {"hypotheses": {"type": "array", "items": item}}, "required": ["hypotheses"]}
-
-# One hypothesis request's message
-def _hypothesis_message(summaries, articles, past):
-    """
-    User message with today's relevant summaries and the earlier hypotheses.
-
-    Parameters
-    ----------
-    summaries : list of dict
-        Relevant NewsSummary rows of the day.
-    articles : dict
-        news_id -> NewsArticle row, for the title and time.
-    past : list of dict
-        Earlier hypotheses with status and reason.
-
-    Returns
-    -------
-    text : str
-        Two sections: today's summaries with the ref S1, S2, ... in order, earlier hypotheses.
-    """
-
-    today = "\n---\n".join(f"ref: S{i}\ntitle: {articles.get(s['news_id'], {}).get('title', '')}\n"
-                           f"published_at: {articles.get(s['news_id'], {}).get('published_at', '')}\n"
-                           f"summary: {s['summary']}" for i, s in enumerate(summaries, 1))
-    earlier = "\n".join(f"- {h['hypothesis_id']} [{h['status']}{': ' + h['reason'] if h['reason'] else ''}] "
-                        f"{', '.join(h['instruments'])} {h['expected_direction']}: {h['economic_logic']}" for h in past)
-
-    return f"TODAY'S NEWS SUMMARIES\n{today}\n\nEARLIER HYPOTHESES\n{earlier or '(none)'}"
-
-# ②.4 Economic hypotheses from the day's summaries
-def propose(llm, day, summaries, articles, past, first_number=1):
-    """
-    ②.4 Ask for at most max_hypotheses hypotheses and keep the ones that
-    match the D3 schema, cite only the day's relevant summaries and name only
-    configured instruments.
-
-    Parameters
-    ----------
-    llm : Llm
-        Calls of this run.
-    day : datetime.date
-        Trading day; the first part of each hypothesis_id.
-    summaries : list of dict
-        Relevant NewsSummary rows of the day.
-    articles : dict
-        news_id -> NewsArticle row.
-    past : list of dict
-        Earlier hypotheses with status and reason.
-    first_number : int
-        Number of the first hypothesis_id, after the earlier runs' of the day.
-
-    Returns
-    -------
-    hypotheses : list of dict or None
-        Hypothesis items with hypothesis_id; None if the call would pass the
-        day's limit and was not sent.
-    """
-
-    config = llm.config
-    system = HYPOTHESIS_SYSTEM.format(max_hypotheses=config["max_hypotheses"], instruments=", ".join(config["instruments"]))
-    answer = llm.call("②.4 propose hypotheses", system, _hypothesis_message(summaries, articles, past),
-                      "record_hypotheses", "Record the economic hypotheses", hypothesis_tool(config))
-    if answer is None:
-        return None
-
-    refs = {f"S{i}": s["news_id"] for i, s in enumerate(summaries, 1)}
-    kept = []
-    for item in answer.get("hypotheses", [])[:config["max_hypotheses"]]:
-        cited = [str(r).strip() for r in item.get("cited_news_ids") or []]
-        hypothesis = {"hypothesis_id": f"{day:%Y-%m-%d}-{first_number + len(kept):02d}",
-                      **{k: item.get(k) for k in ("economic_logic", "mechanism", "instruments", "expected_direction",
-                                                  "horizon_days")},
-                      "cited_news_ids": [refs[r] for r in cited if r in refs]}
-        problems = [f"cites {r}, not one of today's relevant summaries" for r in cited if r not in refs]
-        problems += [f"instrument {i} not in config.yaml" for i in hypothesis["instruments"] or []
-                     if i not in config["instruments"]]
-        document = {"run_id": "00000000T000000Z", "trading_day": day.isoformat(), "created_at": "2000-01-01T00:00:00Z",
-                    "model": config["model"], "prompt_version": config["prompt_version"], "cost_usd": 0.0,
-                    "capped": False, "proposed": True, "hypotheses": [hypothesis]}
-        problems += schema_errors("economic-hypothesis", document)
-        if problems:
-            print(f"②.4 hypothesis dropped: {'; '.join(problems)}")
-            continue
-        kept.append(hypothesis)
-
-    return kept
 
 # %%
 # Workflow
@@ -529,7 +394,7 @@ def _next_number(runs):
 # Nightly hypothesis workflow entry point
 def research_hypothesis(day=None, client=None):
     """
-    The nightly workflow: steps ②.3-②.5, then the day's LLM cost and whether
+    The nightly run: steps ②.3-②.5, the hypotheses by the agent, then the day's LLM cost and whether
     it hit the limit as the metrics LlmCost and LlmCapped. The run file is
     written even when a step fails, so its cost counts for the day.
 
@@ -548,7 +413,7 @@ def research_hypothesis(day=None, client=None):
     Raises
     ------
     LlmError
-        If Bedrock refused a request or the model did not answer with the tool.
+        If Bedrock refused a request or the model did not answer with a tool.
     ValueError
         If the run file does not match its schema.
     """
@@ -567,7 +432,7 @@ def research_hypothesis(day=None, client=None):
     print(f"②.3 {len(articles)} articles on {day}, {len(todo)} without a summary; {len(runs)} earlier runs, "
           f"${llm.spent_before:.5f} spent today of ${config['daily_limit_usd']:.5f}")
 
-    new, hypotheses, proposed = [], [], False
+    new, hypotheses, proposed, agent = [], [], False, None
     try:
         with timed("②.4 filter and summarise"):
             new = summarise(llm, todo, run)
@@ -587,7 +452,8 @@ def research_hypothesis(day=None, client=None):
         else:
             with timed("②.4 propose hypotheses"):
                 by_id = {a["news_id"]: a for a in articles}
-                answer = propose(llm, day, fresh, by_id, past, _next_number(runs))
+                agent = Agent(llm, day, fresh, by_id, past, _next_number(runs), run)
+                answer = agent.work()
             if answer is not None:
                 hypotheses, proposed = answer, True
     finally:
@@ -596,7 +462,7 @@ def research_hypothesis(day=None, client=None):
             document = {"run_id": run, "trading_day": day.isoformat(),
                         "created_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "model": config["model"],
                         "prompt_version": config["prompt_version"], "cost_usd": round(llm.cost, 6), "capped": llm.capped,
-                        "proposed": proposed, "hypotheses": hypotheses}
+                        "proposed": proposed, "rounds": agent.rounds if agent else 0, "hypotheses": hypotheses}
             errors = schema_errors("economic-hypothesis", document)
             if errors:
                 raise ValueError(f"②.5 run file does not match its schema: {'; '.join(errors)}")
@@ -610,6 +476,7 @@ def research_hypothesis(day=None, client=None):
         print_event(RESEARCH, {"run_id": run, "trading_day": day.isoformat(), "articles": len(articles),
                                "new_summaries": len(new), "hypotheses": len(hypotheses), "llm_calls": llm.calls,
                                "cost_usd": round(llm.cost, 6), "day_cost_usd": round(spent, 6), "capped": llm.capped,
-                               "proposed": proposed})
+                               "proposed": proposed, "rounds": agent.rounds if agent else 0,
+                               "tool_calls": agent.tool_calls if agent else 0})
 
     return hypotheses

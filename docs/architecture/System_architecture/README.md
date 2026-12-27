@@ -18,8 +18,8 @@ Oxford Street 框里分两块："/src/oxs" 是代码 container；"AWS S3 · Oxfo
 - **rebalance 实盘调仓（㉘、⑦–⑬、⑯–㉔、㉙，EventBridge 按调仓频率定时触发，`python -m oxs.live rebalance {name}`）**：不是调仓日就在 ⑧ 结束。⑱ 填了 drawdown 时先按 `strategy-pnl.csv` 的实盘回撤缩小权重；这个文件没更新到信号日时，`--submit` 的 rebalance 先跑一次 performance（㉕–㉗）再读，performance 失败或仍没更新到就不下单；dry run 不跑 performance，直接不下单。
 - **performance 实盘表现评估（㉘、㉕–㉗、㉙，每个交易日收盘后，`python -m oxs.live performance {name}`）**：performance 不跑回测和仿真；当天的仿真一般还没算，当天的收益归因在下一个交易日补上。
 - **data_update 数据更新（㉘、⑨–⑪、㉙，oxs-data-update 每日休市后增量更新，第一次运行即全量，每个数据供应商一个任务）**：⑪.4 写公有 gold 前先加写锁，所有策略读同一份；`--rebuild` 手动全量重建。
-- **data_update_fed 新闻下载（㉘.1、⑨、②.1–②.2、㉙，每个交易日 16:45（芝加哥时间），不连 ib-gateway）**：当天的正文到 1 MB 就停止；全文 bronze 15 天后删掉，新闻目录长期保存。
-- **research_hypothesis 经济假设（㉘.1、②.3–②.5、㉙，`oxs-research`，每个交易日 17:15（芝加哥时间），在新闻下载之后）**：当天的 token 到上限时不再调用，任务标出触顶后正常结束；当月 Bedrock 的费用到 $2 时由 `oxs-research-budget` 停用 schedule。
+- **data_update_fed 新闻下载（㉘.1.3、⑨、②.1–②.2、㉙，每个交易日 16:45（芝加哥时间），不连 ib-gateway）**：当天的正文到 1 MB 就停止；全文 bronze 15 天后删掉，新闻目录长期保存。
+- **research_hypothesis 经济假设（㉘.1.6、②.3–②.5、㉙，`oxs-research`，每个交易日 17:15（芝加哥时间），在新闻下载之后）**：当天的 token 到上限时不再调用，任务标出触顶后正常结束；当月 Bedrock 的费用到 $2 时由 `oxs-research-budget` 停用 schedule。
 - **daily_sim 每日仿真（㉘、⑭–⑮、㉙，`daily_sim_{strategy}`，代码已有，还没部署）**：从策略上线日起，每个交易日数据更新成功后自动运行，paper 和真实账户都跑，不连 IBKR。触发方式和 ECS task 未定义，见 [registry.md](../Data_architecture/registry.md) R8。
 - **backtest 历史数据回测（㉘、⑭–⑮，独立命令，`python -m oxs.simulation backtest {name}`）**：由 Quant Developer 在本机手动运行（不是 ECS task），随时可跑，只用历史数据，不需要 paper 或真实账户；实盘交易和仿真交易互不调用。回测报告 PDF、每日回测收益写入本机的运行记录，不上传 S3。策略上线（⑥，先 paper 账户，再真实账户）前必须看过回测报告。
 
@@ -33,7 +33,7 @@ rebalance 和 performance 都按 deployment 运行：deployment 是一个策略�
 
 C1–C3 的箭头起点是数据源，终点是处理这一步的代码所在的 container；写进存储（运行记录、共享数据）或提交给外部系统时，代码在起点。例如 ⑰ 的数据从 IBKR TWS 来，代码在实盘交易（券商接口，唯一连接 IBKR 的地方），⑰ 再把账户快照交给 Pre-trade 风控；⑯ 的核对代码在 Pre-trade 风控，箭头直接指向 Pre-trade 风控（代码里同样经过券商接口）。图右边的表格每步分两列：转移数据、作用；代码位置一列是代码所在的 container。
 
-㉘.1–㉘.4 的箭头只画在 C2-deployment-ibkr 上；㉘.5、㉙ 由「任务运行与存储」执行，也画在 C2 和 C3-runtime 上。
+㉘.1–㉘.4 的箭头只画在 C2-deployment-ibkr 上，启动请求按任务分成 ㉘.1.1 rebalance、㉘.1.2 performance、㉘.1.3 data_update、㉘.1.4 daily_sim、㉘.1.5 backtest、㉘.1.6 research_hypothesis；㉘.5、㉙ 由「任务运行与存储」执行，也画在 C2 和 C3-runtime 上。C2-deployment-ibkr 只画 ㉘、㉙ 的箭头，也就是每个 task 怎么启动、怎么结束保存，另加 ②.4 oxs-research 调用 Amazon Bedrock 这一条；各 task 里的业务步骤（②.3–②.5、⑦–㉗ 等）的箭头看 C2-containers 和各 C3，图题写明每个 task 跑哪些步骤（2026-12-27 起）。
 
 [docs/architecture/Data_architecture/](../Data_architecture/README.md) 的数据图用同一套编号、同一个含义，全表见 [registry.md](../Data_architecture/registry.md) R4；生成图的脚本会检查两边是否一致，以及图上每个编号是否都在表格里。API 箭头：GET 从 API 指向读取方，POST 从发送方指向 API。
 

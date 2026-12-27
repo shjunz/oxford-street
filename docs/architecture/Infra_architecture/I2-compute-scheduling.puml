@@ -67,12 +67,12 @@ rectangle "公共依赖（所有 service、task 共用）" as DEPS <<grp>> {
 }
 
 ' 主流程：schedule → task
-S_REB --> LIVE : Ⓐ ㉘.1
-S_PERF --> LIVE : Ⓐ ㉘.1
-S_DATA --> DATA : Ⓐ ㉘.1
-S_RES --> RES : Ⓐ ㉘.1
+S_REB --> LIVE : Ⓐ ㉘.1.1
+S_PERF --> LIVE : Ⓐ ㉘.1.2
+S_DATA --> DATA : Ⓐ ㉘.1.3
+S_RES --> RES : Ⓐ ㉘.1.6
 S_GW --> GW : Ⓠ
-DATA ...> SIM : ㉘.1（未定义）
+DATA ...> SIM : ㉘.1.4（未定义）
 
 ' 公共依赖：整个 cluster 一条线，不按 task 重复画
 CLUSTER ..> ECR

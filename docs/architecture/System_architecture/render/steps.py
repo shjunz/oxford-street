@@ -35,27 +35,28 @@ TASKS = {
     "data_update": ("data_update 数据更新", "每日休市后增量更新（第一次即全量），每个数据供应商一个任务"),
     "daily_sim": ("daily_sim 每日仿真", "每个交易日，data_update 成功后自动运行"),
     "backtest": ("backtest 历史数据回测", "Quant Developer 在本机手动运行，不需要账户"),
-    "hypothesis": ("research_hypothesis 经济假设", "每个交易日，新闻下载之后"),
+    "research_hypothesis": ("research_hypothesis 经济假设", "每个交易日，新闻下载之后"),
 }
 # Tasks that run a step, unless workspace.dsl names them: "⑭[backtest] ...", "㉙[rebalance,performance] ..."
 STEP_TASKS = {
     **dict.fromkeys("①②③④⑤⑥㉚", ["research"]),
     **dict.fromkeys(["②.1", "②.2"], ["data_update"]),
-    **dict.fromkeys(["②.3", "②.4", "②.5"], ["hypothesis"]),
+    **dict.fromkeys(["②.3", "②.4", "②.5"], ["research_hypothesis"]),
     **dict.fromkeys("⑦⑧⑫⑬⑯⑰⑱⑲⑳㉑㉒㉓㉔", ["rebalance"]),
     **dict.fromkeys("⑨⑩⑪", ["rebalance", "data_update"]),
     "⑪.5": ["data_update"],
     **dict.fromkeys("⑭⑮", ["daily_sim", "backtest"]),
     **dict.fromkeys("㉕㉖㉗", ["performance"]),
-    "㉘": ["rebalance", "performance", "data_update", "daily_sim", "backtest", "hypothesis"],
+    "㉘": ["rebalance", "performance", "data_update", "daily_sim", "backtest", "research_hypothesis"],
     **dict.fromkeys(["㉘.2", "㉘.3", "㉘.4"], ["rebalance", "performance", "data_update"]),
     "㉘.5": ["rebalance", "performance", "daily_sim"],
-    "㉙": ["rebalance", "performance", "data_update", "daily_sim", "hypothesis"],
+    "㉙": ["rebalance", "performance", "data_update", "daily_sim", "research_hypothesis"],
 }
 # Steps made of sub-steps: the text of the plain number, shown where several sub-steps share one arrow
 PARENTS = {
     "②": "新闻、经济假设、研究和回测代码 >> 读新闻提出经济假设；研究、回测策略",
     "㉘": "启动请求、连接设置、本策略上次保存的文件 >> 任务开始",
+    "㉘.1": "启动请求 >> 启动任务；每个任务一个子编号（㉘.1.1-㉘.1.6）",
     "⑪": "下载到的原始数据 >> 保存原始数据；清洗；写进共享数据",
     "⑫": "公有 gold（价格表）、共享特征 >> 选出品种池；按时点取数",
     "⑯": "上一轮本策略订单 >> 核对上一轮",
@@ -63,7 +64,7 @@ PARENTS = {
     "㉖": "上线以来的运行记录 >> 算策略每日盈亏；做收益归因",
 }
 
-_STEP = rf"[{STEPS}](?:\.\d+)?"
+_STEP = rf"[{STEPS}](?:\.\d+)*"
 _TASK_LIST = rf"\[((?:{'|'.join(TASKS)})(?:,(?:{'|'.join(TASKS)}))*)\]"
 # "⑭[backtest] text", "⑯.1 text", "[rebalance,performance] text" (unnumbered, with its tasks)
 LABEL = re.compile(rf"({_STEP})?(?:{_TASK_LIST})?\s*")
@@ -83,19 +84,28 @@ def split_steps(text: str) -> list[tuple[str, list[str], str]]:
     return out
 
 
+def sub_key(step: str) -> tuple[int, ...]:
+    """Sort key of the sub-step numbers, any depth: '⑰' -> (), '⑯.2' -> (2,), '㉘.1.3' -> (1, 3)."""
+    return tuple(int(n) for n in step[2:].split(".")) if len(step) > 1 else ()
+
+
 def join_steps(keys: list[str]) -> list[str]:
-    """Sub-steps of one step written together: ['㉖.1', '㉖.2', '㉖.3', '㉗'] -> ['㉖.1/2/3', '㉗']."""
+    """
+    Sub-steps of one step written together, on the last level:
+    ['㉖.1', '㉖.2', '㉖.3', '㉗'] -> ['㉖.1/2/3', '㉗']; ['㉘.1.1', '㉘.1.2'] -> ['㉘.1.1/2'].
+    """
     subs = {}
     for key in dict.fromkeys(keys):
-        head, _, sub = key.partition(".")
-        subs.setdefault(head if sub else key, []).append(sub)
+        head, _, sub = key.rpartition(".")
+        subs.setdefault(head if sub and head else key, []).append(sub if head else "")
     return [f"{head}.{'/'.join(sorted(s, key=int))}" if s[0] else head for head, s in subs.items()]
 
 
 def expand_steps(text: str) -> list[str]:
-    """Reverse of join_steps for one number: '㉖.1/2/3' -> ['㉖.1', '㉖.2', '㉖.3']; '⑰' -> ['⑰']."""
-    head, dot, sub = text.partition(".")
-    return [f"{head}.{s}" for s in sub.split("/")] if dot else [text]
+    """Reverse of join_steps for one number: '㉖.1/2/3' -> ['㉖.1', '㉖.2', '㉖.3']; '㉘.1.1/2' -> ['㉘.1.1', '㉘.1.2']."""
+    first, *more = text.split("/")
+    head, dot, sub = first.rpartition(".")
+    return [first, *(f"{head}.{s}" for s in more)] if dot else [text]
 
 
 def tasks_of(step: str) -> list[str]:
@@ -111,8 +121,9 @@ def step_refs(text: str) -> set[str]:
         if not last:
             continue
         out.add(last)
-        if first[0] == last[0] and "." in first and "." in last:
-            out.update(f"{first[0]}.{n}" for n in range(int(first[2:]), int(last[2:]) + 1))
+        head, last_head = first.rpartition(".")[0], last.rpartition(".")[0]
+        if head and head == last_head:
+            out.update(f"{head}.{n}" for n in range(int(first.rpartition(".")[2]), int(last.rpartition(".")[2]) + 1))
         else:
             out.update(STEPS[STEPS.index(first[0]) + 1: STEPS.index(last[0])])
     return out

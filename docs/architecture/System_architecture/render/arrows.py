@@ -11,7 +11,7 @@ import re
 import sys
 
 from owners import OWNER, ROLES
-from steps import STEPS, expand_steps, join_steps
+from steps import STEPS, expand_steps, join_steps, sub_key
 
 _BOX = re.compile(r'^\s*(?:rectangle|database|person|component|participant|actor|node) "(.*)" (.*)$')
 _ARROW = re.compile(r'^(\S+) (?:"[^"]*" )?(-+)(>?) (?:"[^"]*" )?(\S+) <<Relationship-[\w+/=]+>>')
@@ -116,8 +116,8 @@ def kind_of(text: str, tags: set[str]) -> str | None:
 def _order(number: str) -> tuple:
     """⑧ < ⑪ < ⑪.2 < ㉓ < A; message numbers of a sequence view keep their order."""
     if number[0] in STEPS:
-        return (0, STEPS.index(number[0]), int(number[2:] or 0), "")
-    return (1, int(number) if number.isdigit() else 0, 0, number)
+        return (0, STEPS.index(number[0]), sub_key(number), "")
+    return (1, int(number) if number.isdigit() else 0, (), number)
 
 
 def status_guide(tags: set[str]) -> list[str]:

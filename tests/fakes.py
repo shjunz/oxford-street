@@ -10,6 +10,7 @@ shared by the unit, integration and functional tests.
 
 # %%
 # Imports
+import copy
 from dataclasses import is_dataclass, replace
 from datetime import date, datetime, time, timedelta, timezone
 from types import SimpleNamespace
@@ -434,43 +435,44 @@ def deployed(strategy, deployment_id=None, account=None, status="active", folder
 # Fake Bedrock
 class FakeBedrock:
     """
-    bedrock-runtime client that answers each Converse request with the tool
-    input given for its tool and records every request; each call uses 1000
+    bedrock-runtime client that answers each Converse request with the next
+    turn of a script and records a copy of every request; each call uses 1000
     input and 100 output tokens.
 
     Parameters
     ----------
-    answers : dict
-        Tool name -> tool input, or a callable request -> tool input, or an
-        exception to raise; a tool not in it is answered with text only.
+    turns : list
+        One entry per request: a list of (tool name, tool input) calls, a
+        callable request -> such a list, or an exception to raise; an empty
+        list, or a request after the last entry, is answered with text only.
     """
 
-    def __init__(self, answers):
-        self.answers = answers
+    def __init__(self, turns):
+        self.turns = list(turns)
         self.requests = []
 
     def converse(self, **request):
-        self.requests.append(request)
-        name = request["toolConfig"]["toolChoice"]["tool"]["name"]
-        answer = self.answers.get(name)
-        if isinstance(answer, Exception):
-            raise answer
-        if callable(answer):
-            answer = answer(request)
-        content = ([{"toolUse": {"toolUseId": "t1", "name": name, "input": answer}}] if answer is not None
-                   else [{"text": "no tool"}])
+        # A copy, since the caller changes the conversation in later rounds
+        self.requests.append(copy.deepcopy(request))
+        turn = self.turns[len(self.requests) - 1] if len(self.requests) <= len(self.turns) else []
+        if isinstance(turn, Exception):
+            raise turn
+        if callable(turn):
+            turn = turn(request)
+        content = [{"toolUse": {"toolUseId": f"t{len(self.requests)}-{i}", "name": name, "input": given}}
+                   for i, (name, given) in enumerate(turn)] or [{"text": "no tool"}]
         return {"output": {"message": {"role": "assistant", "content": content}},
-                "stopReason": "tool_use" if answer is not None else "end_turn",
+                "stopReason": "tool_use" if turn else "end_turn",
                 "usage": {"inputTokens": 1000, "outputTokens": 100, "totalTokens": 1100}}
 
-    def tools(self):
+    def choices(self):
         """
-        Tool name of each request, in order.
+        toolChoice of each request, in order.
 
         Returns
         -------
-        names : list of str
-            toolChoice name per request.
+        choices : list of dict
+            {"any": {}} or {"tool": {"name": ...}} per request.
         """
 
-        return [r["toolConfig"]["toolChoice"]["tool"]["name"] for r in self.requests]
+        return [r["toolConfig"]["toolChoice"] for r in self.requests]

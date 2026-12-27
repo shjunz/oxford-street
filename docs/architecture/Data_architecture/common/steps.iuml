@@ -9,7 +9,7 @@
   | ⑪.4 | 建公有 gold：按主键合并，值变了加新版本；全系统一份，所有策略读同一份；写之前先建 gold/_meta/lock 写锁 | C2、C3-etl、C2-deployment |
   | ⑪.5 | 算共享特征：由公有 gold 按时点算出多个策略共用的特征，按特征集和版本保存，只在 data_update 里；策略专属信号不在这里（仍在 ⑬） | C2、C3-etl、C2-deployment |
   | ⑫.1 | 品种池有效期：策略配置的 universe → UniverseMembership | C3-strategy |
-  | ㉘.1 | 启动任务：定时启动（rebalance、performance、data_update）；data_update 成功后启动（daily_sim）；手动启动（backtest） | C2-deployment |
+  | ㉘.1 | 启动任务，每个任务一个子编号：㉘.1.1 rebalance、㉘.1.2 performance、㉘.1.3 data_update、㉘.1.6 research_hypothesis 定时启动；㉘.1.4 daily_sim 在 data_update 成功后启动；㉘.1.5 backtest 手动启动 | C2-deployment |
   | ㉘.2 | 把连接设置（账户 ID、Gateway 地址）注入任务 | C2-deployment |
   | ㉘.3 | 把 IBKR 用户名、密码给 IB Gateway | C2-deployment |
   | ㉘.4 | IB Gateway 登录 IBKR，转发请求和订单 | C2-deployment |

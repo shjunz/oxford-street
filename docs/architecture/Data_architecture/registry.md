@@ -211,7 +211,13 @@
 | ㉖.4 | 上线以来的订单成交、手续费、收盘价、持仓快照、仿真盈亏、仿真持仓 | strategy_pnl、sim_pnl、sim_position、position_snapshot、order、fill → performance_attribution | (1) performance<br>(2) rebalance：`strategy-pnl.csv` 没更新到信号日时先跑一次（只限 `--submit`） | C2、C2-deployment、C3-live、C3-risk-post-trade |
 | ㉗ | 表现评估报告 PDF | order、fill、strategy_pnl、performance_attribution → report | (1) performance<br>(2) rebalance：`strategy-pnl.csv` 没更新到信号日时先跑一次（只限 `--submit`） | C2、C2-deployment、C3-live、C3-risk-post-trade |
 | ㉘ | 启动请求、连接设置、本策略上次保存的文件 | ㉘.1-㉘.5 的合称 | 全部任务 | 不单独画，写成子步骤 |
-| ㉘.1 | 启动请求 | 不涉及数据集 | (1) rebalance、performance、data_update：EventBridge 定时<br>(2) daily_sim：data_update 成功后<br>(3) backtest：手动 | C2-deployment |
+| ㉘.1 | 启动请求 | ㉘.1.1-㉘.1.6 的合称，每个任务一个子编号 | 全部任务 | 不单独画，写成子步骤 |
+| ㉘.1.1 | 启动请求 | 不涉及数据集 | rebalance：EventBridge 按调仓频率定时 | C2-deployment |
+| ㉘.1.2 | 启动请求 | 不涉及数据集 | performance：EventBridge 每个交易日收盘后 | C2-deployment |
+| ㉘.1.3 | 启动请求 | 不涉及数据集 | data_update（含 data_update_fed）：EventBridge 每日休市后，每个数据供应商一条 schedule | C2-deployment |
+| ㉘.1.4 | 启动请求 | 不涉及数据集 | daily_sim：data_update 成功后（怎么触发：未定义） | C2-deployment |
+| ㉘.1.5 | 启动请求 | 不涉及数据集 | backtest：Quant Developer 在本机手动 | C2-deployment |
+| ㉘.1.6 | 启动请求 | 不涉及数据集 | research_hypothesis：EventBridge 每个交易日 17:15 | C2-deployment |
 | ㉘.2 | 连接设置（账户 ID、Gateway 地址） | 不涉及数据集 | (1) rebalance<br>(2) performance<br>(3) data_update | C2-deployment |
 | ㉘.3 | IBKR 用户名、密码 | 不涉及数据集 | (1) rebalance<br>(2) performance<br>(3) data_update | C2-deployment |
 | ㉘.4 | 登录信息、请求、订单 | 不涉及数据集 | (1) rebalance<br>(2) performance<br>(3) data_update | C2-deployment |
@@ -227,13 +233,13 @@
 
 | 任务 | 每个 | 步骤 | 触发 |
 |---|---|---|---|
-| `data_update_{provider}` | 数据供应商 | ㉘.1-㉘.4、⑨、⑩、⑪.1-⑪.5、㉙ | EventBridge，每个交易日 16:45（芝加哥时间），增量更新，第一次即全量；`--rebuild` 手动全量重建 |
-| `data_update_fed` | 新闻供应商 Fed | ㉘.1、⑨、②.1、②.2、㉙ | EventBridge（`oxs-live-sg`），每个交易日 16:45（芝加哥时间）；不连 ib-gateway；当天的正文到 1 MB 就停止下载，任务仍正常结束 |
-| `research_hypothesis` | — | ㉘.1、②.3-②.5、㉙ | EventBridge（`oxs-research-sg`），每个交易日 17:15（芝加哥时间），在新闻下载之后；当天的 token 到上限时标出触顶，任务仍正常结束 |
+| `data_update_{provider}` | 数据供应商 | ㉘.1.3、㉘.2-㉘.4、⑨、⑩、⑪.1-⑪.5、㉙ | EventBridge，每个交易日 16:45（芝加哥时间），增量更新，第一次即全量；`--rebuild` 手动全量重建 |
+| `data_update_fed` | 新闻供应商 Fed | ㉘.1.3、⑨、②.1、②.2、㉙ | EventBridge（`oxs-live-sg`），每个交易日 16:45（芝加哥时间）；不连 ib-gateway；当天的正文到 1 MB 就停止下载，任务仍正常结束 |
+| `research_hypothesis` | — | ㉘.1.6、②.3-②.5、㉙ | EventBridge（`oxs-research-sg`），每个交易日 17:15（芝加哥时间），在新闻下载之后；当天的 token 到上限时标出触顶，任务仍正常结束 |
 | `trading_round_{strategy}` · 请求 `rebalance` | 策略 | ㉘、⑦-⑬、⑯-㉔、㉙ | EventBridge，按调仓频率定时触发 |
 | `trading_round_{strategy}` · 请求 `performance` | 策略 | ㉘、㉕-㉗、㉙ | EventBridge，每个交易日 16:15（芝加哥时间） |
-| `backtest_{strategy}` | 策略 | ㉘.1、⑭、⑮ | Quant Developer 在本机手动运行（不是 ECS task，结果写在本机），随时可跑，不需要账户；上线前必须看过报告 |
-| `daily_sim_{strategy}` | 策略 | ㉘.1、㉘.5、⑭、⑮（只写当天的 SimPnl、SimPosition）、㉙ | 每个交易日，data_update 成功后自动运行，从策略上线日起（部署：未定义） |
+| `backtest_{strategy}` | 策略 | ㉘.1.5、⑭、⑮ | Quant Developer 在本机手动运行（不是 ECS task，结果写在本机），随时可跑，不需要账户；上线前必须看过报告 |
+| `daily_sim_{strategy}` | 策略 | ㉘.1.4、㉘.5、⑭、⑮（只写当天的 SimPnl、SimPosition）、㉙ | 每个交易日，data_update 成功后自动运行，从策略上线日起（部署：未定义） |
 
 **基础设施组件**（只在 D3 出现；规格、权限、网络等配置以基础设施 [README](../Infra_architecture/README.md) 和 I1–I5 为准）
 

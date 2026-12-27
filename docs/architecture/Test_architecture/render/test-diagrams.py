@@ -19,7 +19,7 @@ from pathlib import Path
 
 ROOT = Path(sys.argv[1]).resolve()
 sys.path.insert(0, str(ROOT / "docs/architecture/System_architecture/render"))
-from steps import STEPS, TASKS, dsl_steps, step_refs, tasks_of  # noqa: E402
+from steps import STEPS, TASKS, dsl_steps, step_refs, sub_key, tasks_of  # noqa: E402
 
 # %%
 # Test groups
@@ -50,6 +50,7 @@ GROUPS = [
     ("unit", "经济假设 workflow", ["hypothesis"],
      ["research/hypothesis/test_workflow.py", "research/hypothesis/test_llm.py"], ["workflow.py", "llm.py"],
      "②.3 ②.4 ②.5"),
+    ("unit", "假设 agent", ["hypothesis"], ["research/hypothesis/test_agent.py"], ["agent.py"], "②.4"),
     ("unit", "假设评审", ["hypothesis"], ["research/hypothesis/test_review.py"], ["review.py", "__main__.py"], "②.6 ②.7"),
     ("unit", "证券主表", ["etl"], ["etl/provider/ibkr/test_instruments.py"], ["provider/ibkr/instruments.py"], "⑪.2"),
     ("unit", "下载计划、标准化", ["etl"], ["etl/provider/ibkr/test_pipeline.py", "etl/test_unify.py"],
@@ -337,7 +338,7 @@ def coverage_map(groups):
     # Every step number written on a card, with its name from workspace.dsl
     names = step_names()
     used = {re.sub(r"\[\w+\]", "", s) for g in groups for s in g["steps"]}
-    order = sorted(used, key=lambda s: (STEPS.index(s[0]), int(s.partition(".")[2] or 0)))
+    order = sorted(used, key=lambda s: (STEPS.index(s[0]), sub_key(s)))
     out += ["  卡片上的圈数字是 C4 的步骤编号，和 C4、D4 图同一套："]
     out += wide_table(["步骤", "C4 转移数据"], [[s, names[s]] for s in order]) + ["endlegend", ""]
     for level, color in COLORS.items():
@@ -378,7 +379,7 @@ def matrix_rows():
         if step not in parents:
             by_step.setdefault(step, {})[task] = text
     rows = {}
-    for step in sorted(by_step, key=lambda s: (s[0], int(s.partition(".")[2] or 0))):
+    for step in sorted(by_step, key=lambda s: (s[0], sub_key(s))):
         tasks = by_step[step]
         if len(set(tasks.values())) == 1:
             rows[(step, "")] = next(iter(tasks.values()))

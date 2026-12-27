@@ -1,4 +1,4 @@
-# oxs_hypothesis workflow（python -m oxs.research.hypothesis run）的配置，读取文件：llm.py
+# oxs_hypothesis（python -m oxs.research.hypothesis run）的配置：摘要由 workflow.py 分批做，经济假设由 agent.py 的 agent 提出；读取文件：llm.py
 # 换模型、改单价或预算只改这里，不改代码（AD-61）
 
 # 模型：经 Amazon Bedrock 的 Converse API 调用，eu-west-2 直接调用，不经 cross-region inference profile
@@ -10,15 +10,15 @@ additional_request_fields:
   inferenceConfig:
     topK: 1
 
-# 提示词的版本：改 workflow.py 里的提示词时加一，写进每条摘要和每次运行的结果
-prompt_version: v2
+# 提示词的版本：改 workflow.py 或 agent.py 里的提示词时加一，写进每条摘要和每次运行的结果
+prompt_version: v3
 
 # 单价（USD / 百万 token，AWS Pricing API，eu-west-2）：每次调用的费用 = token 数 × 单价
 price_per_million:
   input: 0.049
   output: 0.196
 
-# 每天的上限 = 月预算 ÷ 每月交易日数（$3 ÷ 22 ≈ $0.136）；同一个交易日的所有运行累计，workflow 和 agent 共用
+# 每天的上限 = 月预算 ÷ 每月交易日数（$3 ÷ 22 ≈ $0.136）；同一个交易日的所有运行累计
 # 月预算和 oxs-research-budget 的停用线相同（NFR-21）；Budgets 有几个小时的延迟，所以代码里另有这道上限
 monthly_budget_usd: 3.0
 trading_days_per_month: 22
@@ -31,5 +31,12 @@ max_output_tokens: 4096
 instruments: [MES, MNQ, M2K, MYM, MGC, MCL]
 max_hypotheses: 3
 
-# 去重时读最近多少天提出过的假设和它们的状态
+# 工具 past_hypotheses、search_news 最多读最近多少天
 lookback_days: 30
+
+# agent：每次运行最多几轮（每轮调用一次模型，最后一轮只能调用 record_hypotheses）；read_articles 每次最多几篇、
+# 每篇最多多少字符（Fed 的讲话可能很长）；price_history 最多读多少天
+max_rounds: 10
+max_read_articles: 8
+max_article_chars: 20000
+max_price_days: 90

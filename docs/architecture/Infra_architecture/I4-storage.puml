@@ -30,7 +30,7 @@ endlegend
 rectangle "$aws("VPC") $res("oxs") · $awst("public subnet") a、b" as VPC <<vpc>> {
   rectangle "<$Fargate{scale=0.4,color=#ED7100}>\n<b>$awst("ECS task") $job("oxs-live")</b>\n$job("rebalance")、$job("performance")\n读写 strategy/{name}/\n$job("rebalance") 还读写 providers/、gold/，读 feature/" as LIVE <<app>>
   rectangle "<$Fargate{scale=0.4,color=#ED7100}>\n<b>$awst("ECS task") $job("oxs-data-update")</b>\n读写 providers/、gold/、feature/\n$job("data_update_fed") 写 research/news/" as DATA <<app>>
-  rectangle "<$Fargate{scale=0.4,color=#ED7100}>\n<b>$awst("ECS task") $job("oxs-research")</b>\n读 providers/fed/；读写 research/\n每个交易日一次（AD-63）" as RES <<app>>
+  rectangle "<$Fargate{scale=0.4,color=#ED7100}>\n<b>$awst("ECS task") $job("oxs-research")</b>\n读 providers/fed/、gold/；读写 research/\n每个交易日一次（AD-63）" as RES <<app>>
   rectangle "$awst("ECS task") $job("daily_sim")\n读 gold/、feature/；读写 strategy/{name}/\n$awst("task definition") 未定义（PD-22）" as SIM <<unknown>>
   rectangle "<$VPCEndpoints{scale=0.4,color=#8C4FFF}>\n$awst("S3 gateway endpoint")\n$res("vpce-s3")\nⒽ 转发到 bucket" as S3EP <<vpc>>
 }

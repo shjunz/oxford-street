@@ -25,8 +25,9 @@ from deploy_config import GATEWAY, GATEWAY_HOST, RESEARCH_TASK, SSM_PREFIX, ssm_
 # %%
 # Constants
 
-# S3 prefixes of oxs-research (AD-63): it reads the Fed news and reads and writes research/
-RESEARCH_READS = "providers/fed/*"
+# S3 prefixes of oxs-research (AD-63): it reads the Fed news and the gold (the agent's price_history tool),
+# and reads and writes research/
+RESEARCH_READS = ["providers/fed/*", "gold/*"]
 RESEARCH_WRITES = "research/*"
 
 # %%
@@ -53,7 +54,7 @@ class IdentityStack(cdk.Stack):
     task_role : iam.Role
         oxs: reads and writes the one bucket.
     research_role : iam.Role
-        oxs-research: reads providers/fed/, reads and writes research/, calls the
+        oxs-research: reads providers/fed/ and gold/, reads and writes research/, calls the
         Bedrock model of the hypothesis config (AD-61, AD-63).
     gateway_role : iam.Role
         ib-gateway: no permissions.
@@ -87,11 +88,12 @@ class IdentityStack(cdk.Stack):
         bucket = s3.Bucket.from_bucket_name(self, "Bucket", env_config.bucket_name)
         bucket.grant_read_write(self.task_role)
 
-        # Task role of oxs-research: two prefixes of the bucket and one Bedrock model (AD-61, AD-63);
+        # Task role of oxs-research: three prefixes of the bucket and one Bedrock model (AD-61, AD-63);
         # listing the bucket is allowed so that a missing file reads as missing, not as denied
         self.research_role = iam.Role(self, "ResearchRole", role_name=RESEARCH_TASK,
                                       assumed_by=iam.ServicePrincipal("ecs-tasks.amazonaws.com"))
-        bucket.grant_read(self.research_role, RESEARCH_READS)
+        for prefix in RESEARCH_READS:
+            bucket.grant_read(self.research_role, prefix)
         bucket.grant_read_write(self.research_role, RESEARCH_WRITES)
         self.research_role.add_to_policy(iam.PolicyStatement(
             actions=["bedrock:InvokeModel"], resources=[research_model_arn(self)]))

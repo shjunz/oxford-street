@@ -278,12 +278,13 @@ RES,RES-3,EconomicHypothesis,6,mechanism,,,string,是,传导机制：从新闻�
 RES,RES-3,EconomicHypothesis,7,instruments,,,string[],是,涉及的品种代码,MES
 RES,RES-3,EconomicHypothesis,8,expected_direction,,,string,是,up / down / spread（品种之间的相对强弱）,down
 RES,RES-3,EconomicHypothesis,9,horizon_days,,,int,是,预期在多少个交易日内体现,5
-RES,RES-3,EconomicHypothesis,10,cited_news_ids,FK,NewsArticle,string[],是,引用的新闻 ID，必须在当天的输入里,
+RES,RES-3,EconomicHypothesis,10,cited_news_ids,FK,NewsArticle,string[],是,引用的新闻 ID，必须是当天有关的新闻,
 RES,RES-3,EconomicHypothesis,11,model,,,string,是,提出假设用的模型 ID,amazon.nova-micro-v1:0
 RES,RES-3,EconomicHypothesis,12,prompt_version,,,string,是,提示词的版本,v1
 RES,RES-3,EconomicHypothesis,13,cost_usd,,,float,是,提出这条假设的那次运行所有 LLM 调用的费用（USD）,0.0042
 RES,RES-3,EconomicHypothesis,14,capped,,,bool,是,那次运行是否到了当天的费用上限,false
 RES,RES-3,EconomicHypothesis,15,proposed,,,bool,是,那次运行是否做完了提出假设这一步；同一天再运行只用这以后新写的有关摘要再提,true
+RES,RES-3,EconomicHypothesis,16,rounds,,,int,否,那次运行提出假设的 agent 用了几轮；没有启动 agent 时为 0；PR 8 写的文件没有,4
 RES,RES-4,HypothesisReview,1,hypothesis_id,PK,EconomicHypothesis,string,是,被评审的假设,2026-12-09-01
 RES,RES-4,HypothesisReview,2,reviewed_at,PK,,datetime,是,运行 review 命令的时刻（UTC）,2026-12-10T09:30:00Z
 RES,RES-4,HypothesisReview,3,reviewer,,,string,是,评审人,

@@ -23,7 +23,7 @@ from pathlib import Path
 
 from arrows import arrow_guide
 from owners import OWNER, ROLES
-from steps import STEPS, TASKS, dsl_steps, join_steps, split_steps, step_refs, tasks_of
+from steps import STEPS, TASKS, dsl_steps, join_steps, split_steps, step_refs, sub_key, tasks_of
 
 REL = re.compile(r'^(\S+) --> (\S+) <<(Relationship-([A-Za-z0-9+/=]+))>>(?: : "(.*)")?$')
 TECH = re.compile(r'\\n<size:\d+>\[(.*)\]</size>$')
@@ -109,8 +109,10 @@ def category_of(key: str) -> str:
     """'⑨' -> '数据ETL', '①' -> '外部系统', 'A' -> ''."""
     if key[0] not in STEPS:
         return ""
-    if key in SUBSTEP_CATEGORIES:
-        return SUBSTEP_CATEGORIES[key]
+    # ㉘.1.3 is in the category of ㉘.1
+    for part in (key, key.rpartition(".")[0]):
+        if part in SUBSTEP_CATEGORIES:
+            return SUBSTEP_CATEGORIES[part]
     name = STEP_CATEGORIES[0][1]
     for first, text in STEP_CATEGORIES:
         if STEPS.index(key[0]) >= STEPS.index(first):
@@ -178,6 +180,7 @@ AWS_INCLUDES = [
     "!include <awslib14/ManagementGovernance/SystemsManagerParameterStore>",
     "!include <awslib14/Storage/SimpleStorageService>",
     "!include <awslib14/Containers/Fargate>",
+    "!include <awslib14/MachineLearning/MachineLearning>",
 ]
 AWS_ICONS = {
     "==EventBridge Scheduler": "<$EventBridge{scale=0.35,color=#E7157B}>",
@@ -186,6 +189,8 @@ AWS_ICONS = {
     "Amazon S3\\n": "<$SimpleStorageService{scale=0.35,color=#7AA116}>",
     "ECS task: ": "<$Fargate{scale=0.35,color=#ED7100}>",
     "ECS service: ": "<$Fargate{scale=0.35,color=#ED7100}>",
+    # awslib14 predates Amazon Bedrock: the Machine Learning category icon stands in for it
+    "==Amazon Bedrock": "<$MachineLearning{scale=0.35,color=#01A88D}>",
 }
 # Deployment nodes tagged "Unwrapped" in workspace.dsl: their box is dropped, their contents stay
 UNWRAPPED = re.compile(r'^rectangle "[^"]*" <<DeploymentNode-([A-Za-z0-9+/=]+)>> as \S+ \{$')
@@ -273,7 +278,8 @@ def unwrap_nodes(puml: str) -> str:
     puml = "\n".join(out)
     for alias, inner in dropped.items():
         puml = re.sub(rf"(?m)^({re.escape(alias)})( \S*-\S*> )", rf"{inner}\2", puml)
-        puml = re.sub(rf"(?m)^(\S+ \S*-\S*> ){re.escape(alias)}\b", rf"\1{inner}", puml)
+        # only the dropped node itself: the boxes inside it have aliases that start with its alias and a dot
+        puml = re.sub(rf"(?m)^(\S+ \S*-\S*> ){re.escape(alias)}(?![\w.])", rf"\1{inner}", puml)
     return puml
 
 
@@ -451,8 +457,8 @@ def compact(puml: str, merged: dict | None = None) -> str:
         task, key = row
         block = list(TASKS).index(task) if task else len(TASKS)
         if key[0] not in STEPS:
-            return (block, len(STEPS), 0, key)
-        return (block, -1 if key[0] == "㉘" else STEPS.index(key[0]), int(key[2:] or 0), "")
+            return (block, len(STEPS), (), key)
+        return (block, -1 if key[0] == "㉘" else STEPS.index(key[0]), sub_key(key), "")
 
     header = "|= 编号 |" + ("= 读写 |" if side else "") + ("= 代码位置 |" if categorised else "") + "= 转移数据 |= 作用 |= 协议 |"
     # Left: the AWS icon library of the deployment view centres all text by default
@@ -461,7 +467,7 @@ def compact(puml: str, merged: dict | None = None) -> str:
     # Deployment view: the table lists only ㉘.1–㉘.4, drawn only here; the other numbers are explained in the C2 container views
     listed = rows
     if "Deployment View:" in puml:
-        listed = {(task, key): row for (task, key), row in rows.items() if key[0] not in STEPS or key in DEPLOY_ONLY}
+        listed = {(task, key): row for (task, key), row in rows.items() if key[0] not in STEPS or key in DEPLOY_ONLY or key.rpartition(".")[0] in DEPLOY_ONLY}
     current = ""
     for task, key in sorted(listed, key=order):
         # Heading row before the first step of each task

@@ -57,9 +57,9 @@ def test_task_role_reaches_only_the_bucket(identity, resources):
     assert all(a.startswith("s3:") for a in actions) and "s3:DeleteObject*" in actions
     assert "oxs-test-bucket" in json.dumps(policies[roles["oxs"]])
 
-def test_research_role_reaches_two_prefixes_and_one_model(identity, resources):
+def test_research_role_reaches_three_prefixes_and_one_model(identity, resources):
     """
-    oxs-research reads providers/fed/, reads and writes research/ and calls only the model of
+    oxs-research reads providers/fed/ and gold/, reads and writes research/ and calls only the model of
     the hypothesis config; no strategy/, accounts/ or SSM (AD-61, AD-63).
     """
 
@@ -68,10 +68,11 @@ def test_research_role_reaches_two_prefixes_and_one_model(identity, resources):
                   if p["Properties"]["Roles"][0]["Ref"] == roles["oxs-research"]
                   for s in p["Properties"]["PolicyDocument"]["Statement"]]
     text = json.dumps(statements)
-    assert "/providers/fed/*" in text and "/research/*" in text
+    assert "/providers/fed/*" in text and "/gold/*" in text and "/research/*" in text
     assert "strategy/" not in text and "accounts/" not in text and "ssm:" not in text
     writes = [s for s in statements if "s3:PutObject" in s["Action"]]
     assert writes and all("/research/*" in json.dumps(s["Resource"]) and "providers" not in json.dumps(s["Resource"])
+                          and "gold" not in json.dumps(s["Resource"])
                           for s in writes)
     bedrock, = [s for s in statements if s["Action"] == "bedrock:InvokeModel"]
     assert "foundation-model/amazon.nova-micro-v1:0" in json.dumps(bedrock["Resource"])

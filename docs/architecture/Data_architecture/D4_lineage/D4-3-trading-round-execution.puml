@@ -55,7 +55,7 @@ hide stereotype
 </style>
 
 package "$job("rebalance")　实盘调仓（按调仓频率定时触发）" as A #FFFFFF {
-  rectangle "㉘.1　触发" as As1 <<step>>
+  rectangle "㉘.1.1　触发" as As1 <<step>>
   rectangle "$aws("EventBridge") 启动 $awst("ECS task") $job("rebalance")" as Ao1 <<pipe>> <<object>>
   rectangle "㉘.5　任务开始" as As2 <<step>>
   rectangle "(1) $aws("S3") 写：strategy/{name}/_meta/lock（已存在就退出）\n(2) $aws("S3") 读：strategy/{name}/records/（config 用 image 里的）" as Ao2 <<pipe>> <<object>>
@@ -87,7 +87,7 @@ package "$job("rebalance")　实盘调仓（按调仓频率定时触发）" as A
   rectangle "(1) $aws("S3") 写：strategy/{name}/\n(2) $aws("S3") 写：<b>CAT-9、CAT-10</b> _meta/audit/{run_id}.json\n(3) $aws("S3") 删：_meta/lock" as Ao15 <<pipe>> <<object>>
 }
 package "$job("performance")　实盘表现评估（每个交易日收盘后）" as B #FFFFFF {
-  rectangle "㉘.1　触发" as Bs1 <<step>>
+  rectangle "㉘.1.2　触发" as Bs1 <<step>>
   rectangle "$aws("EventBridge") 启动 $awst("ECS task") $job("performance")" as Bo1 <<pipe>> <<object>>
   rectangle "㉘.5　任务开始" as Bs2 <<step>>
   rectangle "(1) $aws("S3") 写：strategy/{name}/_meta/lock（已存在就退出）\n(2) $aws("S3") 读：strategy/{name}/records/（config 用 image 里的）" as Bo2 <<pipe>> <<object>>

@@ -71,13 +71,13 @@ hide stereotype
 
 rectangle " " as E $C_PIPE {
   rectangle "<size:20><b>backtest_{strategy}</b></size>\n<size:17><b>历史数据回测</b></size>\n独立命令，不是 $awst("ECS task")，不连 IBKR" as E0 <<task>> <<name>>
-  rectangle "<size:20><b>手动</b></size>\n㉘.1 Quant Developer 在本机运行" as E1 <<when>> <<freq>>
+  rectangle "<size:20><b>手动</b></size>\n㉘.1.5 Quant Developer 在本机运行" as E1 <<when>> <<freq>>
   rectangle "<b>⑭ 算权重、回测</b>\n读 <b>REF-1、MKT-1</b> gold/、<b>MKT-2</b> feature/" as E2 <<step>> <<box>>
   rectangle "<b>⑮ 写报告</b>\n(1) 写 <b>CAT-11</b> 回测报告 PDF\n(2) 写 <b>CAT-11</b> backtest-returns.csv\n(3) 只写本机，不上传 $aws("S3")" as E3 <<step>> <<box>>
 }
 rectangle " " as B $C_PIPE {
   rectangle "<size:20><b>daily_sim_{strategy}</b></size>\n<size:17><b>每日仿真</b></size>\n每个策略一个任务，不连 IBKR" as B0 <<task>> <<name>>
-  rectangle "<size:20><b>每个交易日</b></size>\n<size:20><b>$job("data_update") 成功后</b></size>\n<color:#8A5A00>㉘.1 触发方式：未定义</color>" as B1 <<when>> <<freq>>
+  rectangle "<size:20><b>每个交易日</b></size>\n<size:20><b>$job("data_update") 成功后</b></size>\n<color:#8A5A00>㉘.1.4 触发方式：未定义</color>" as B1 <<when>> <<freq>>
   rectangle "<b>㉘.5 任务开始</b>\n取回策略文件" as B2 <<step>> <<box>>
   rectangle "<b>⑭ 算权重、回测</b>\n读 <b>REF-1、MKT-1</b> gold/、<b>MKT-2</b> feature/" as B3 <<step>> <<box>>
   rectangle "<b>⑮ 只写当天</b>\n(1) 写 <b>STR-5</b> sim-pnl.csv\n(2) 写 <b>STR-6</b> sim-positions.csv" as B4 <<step>> <<box>>
@@ -85,7 +85,7 @@ rectangle " " as B $C_PIPE {
 }
 rectangle " " as H $C_PIPE {
   rectangle "<size:20><b>research_hypothesis</b></size>\n<size:17><b>经济假设</b></size>\n一个 $awst("ECS task")（$awst("security group") oxs-research-sg），不连 IBKR" as H0 <<task>> <<name>>
-  rectangle "<size:20><b>每个交易日</b></size>\n<size:20><b>17:15</b></size>\n㉘.1 $aws("EventBridge")，芝加哥时间，新闻下载后" as H1 <<when>> <<freq>>
+  rectangle "<size:20><b>每个交易日</b></size>\n<size:20><b>17:15</b></size>\n㉘.1.6 $aws("EventBridge")，芝加哥时间，新闻下载后" as H1 <<when>> <<freq>>
   rectangle "<b>②.3 读输入</b>\n读 <b>RES-1</b> 当天新闻、<b>RES-3、RES-4</b>\n以前提出过的假设和状态" as H2 <<step>> <<box>>
   rectangle "<b>②.4 调用 LLM</b>\n(1) Amazon Bedrock，Amazon Nova Micro\n(2) 当天的 token 到上限时标出触顶，正常结束" as H3 <<step>> <<box>>
   rectangle "<b>②.5 写结果</b>\n写 <b>RES-2</b> research/news/、\n<b>RES-3</b> research/hypothesis/" as H4 <<step>> <<box>>
@@ -93,14 +93,14 @@ rectangle " " as H $C_PIPE {
 }
 rectangle " " as F $C_PIPE {
   rectangle "<size:20><b>data_update_fed</b></size>\n<size:17><b>新闻下载</b></size>\n一个 $awst("ECS task")，不连 ib-gateway" as F0 <<task>> <<name>>
-  rectangle "<size:20><b>每个交易日</b></size>\n<size:20><b>16:45</b></size>\n㉘.1 $aws("EventBridge")，芝加哥时间" as F1 <<when>> <<freq>>
+  rectangle "<size:20><b>每个交易日</b></size>\n<size:20><b>16:45</b></size>\n㉘.1.3 $aws("EventBridge")，芝加哥时间" as F1 <<when>> <<freq>>
   rectangle "<b>⑨、②.1 下载</b>\n(1) Fed RSS 目录和正文\n(2) 当天正文到 1 MB 就停止" as F2 <<step>> <<box>>
   rectangle "<b>②.2 写新闻</b>\n(1) 写 <b>RES-1</b> 全文、<b>CAT-6</b> bronze/news/\n(2) 写 <b>RES-1</b> research/news/ 目录" as F3 <<step>> <<box>>
   rectangle "<b>㉙ 任务结束</b>\n写 <b>CAT-9、CAT-10</b> 运行审计" as F4 <<step>> <<box>>
 }
 rectangle " " as A $C_PIPE {
   rectangle "<size:20><b>data_update_{provider}</b></size>\n<size:17><b>数据更新</b></size>\n每个供应商一个 $awst("ECS task")，增量更新（第一次即全量）" as A0 <<task>> <<name>>
-  rectangle "<size:20><b>每个交易日</b></size>\n<size:20><b>16:45</b></size>\n㉘.1 $aws("EventBridge")，芝加哥时间，休市后" as A1 <<when>> <<freq>>
+  rectangle "<size:20><b>每个交易日</b></size>\n<size:20><b>16:45</b></size>\n㉘.1.3 $aws("EventBridge")，芝加哥时间，休市后" as A1 <<when>> <<freq>>
   rectangle "<b>⑨-⑩、⑪.1 采集</b>\n(1) 看 bronze 文件名，从上次接着下\n(2) 各表增量；合约信息全量，每天一次\n(3) 写 <b>CAT-5、CAT-6</b> bronze/" as A2 <<step>> <<box>>
   rectangle "<b>⑪.2 建证券主表</b>\n写 <b>REF-1、REF-2</b> gold/instrument*/" as A3 <<step>> <<box>>
   rectangle "<b>⑪.3 标准化</b>\nsilver，不保存" as A4 <<step>> <<box>>
@@ -110,7 +110,7 @@ rectangle " " as A $C_PIPE {
 }
 rectangle " " as D $C_PIPE {
   rectangle "<size:20><b>trading_round_{strategy}</b></size>\n<size:20><b>$job("performance")</b></size>\n<size:17><b>实盘表现评估</b></size>\n每个策略一个 $awst("ECS task")\n每一步读写什么见 D4.3" as D0 <<task>> <<name>>
-  rectangle "<size:20><b>每个交易日</b></size>\n<size:20><b>16:15</b></size>\n㉘.1 $aws("EventBridge")，芝加哥时间，收盘后" as D1 <<when>> <<freq>>
+  rectangle "<size:20><b>每个交易日</b></size>\n<size:20><b>16:15</b></size>\n㉘.1.2 $aws("EventBridge")，芝加哥时间，收盘后" as D1 <<when>> <<freq>>
   rectangle "<b>㉘.5 任务开始</b>\n取回策略文件" as D2 <<step>> <<box>>
   rectangle "<b>㉕ 核对上一轮</b>\n撤未成交单，记净值、持仓" as D3 <<step>> <<box>>
   rectangle "<b>㉖ 盈亏和归因</b>\n读已有的仿真，不等 $job("daily_sim")" as D4 <<step>> <<box>>
@@ -119,7 +119,7 @@ rectangle " " as D $C_PIPE {
 }
 rectangle " " as C $C_PIPE {
   rectangle "<size:20><b>trading_round_{strategy}</b></size>\n<size:20><b>$job("rebalance")</b></size>\n<size:17><b>实盘调仓</b></size>\n每个策略一个 $awst("ECS task")\n每一步读写什么见 D4.3" as C0 <<task>> <<name>>
-  rectangle "<size:20><b>调仓日的</b></size>\n<size:20><b>每个调仓时间点</b></size>\n㉘.1 $aws("EventBridge")，每个策略在 config.yaml\n的 $job("rebalance") 里定，一天可以多次" as C1 <<when>> <<freq>>
+  rectangle "<size:20><b>调仓日的</b></size>\n<size:20><b>每个调仓时间点</b></size>\n㉘.1.1 $aws("EventBridge")，每个策略在 config.yaml\n的 $job("rebalance") 里定，一天可以多次" as C1 <<when>> <<freq>>
   rectangle "<b>㉘.5 任务开始</b>\n取回策略文件" as C2 <<step>> <<box>>
   rectangle "<b>⑦-⑧ 准备</b>\n读策略配置、查交易日历" as C3 <<step>> <<box>>
   rectangle "<b>⑨-⑪ 补数据</b>\n只补缺的，和 $job("data_update")\n共用 gold 写锁" as C4 <<step>> <<box>>

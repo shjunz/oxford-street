@@ -1,5 +1,5 @@
 """
-test_workflow.py - Unit tests of oxs.research.hypothesis.workflow: research_hypothesis (②.3-②.5).
+test_workflow.py - Unit tests of oxs.research.hypothesis.workflow: research_hypothesis (②.3-②.5) with the agent.
 """
 
 # %%
@@ -51,16 +51,32 @@ def _summaries(request):
         items.append({"ref": ref, "relevant": relevant, "summary": "The FOMC held rates at 4%." if relevant else ""})
     return {"summaries": items}
 
-# One hypothesis item as the model gives it, citing summaries by ref
-def _hypothesis(cited=("S1",), instruments=("MES",)):
+# One hypothesis item as the model gives it, citing articles by ref
+def _hypothesis(cited=("N1",), instruments=("MES",)):
     return {"economic_logic": "Held rates support equities.", "mechanism": "Lower discount rate, higher valuations.",
             "instruments": list(instruments), "expected_direction": "up", "horizon_days": 5,
             "cited_news_ids": list(cited)}
 
-# Fake Bedrock answering both requests
-def _client(hypotheses=None):
-    return FakeBedrock({"record_summaries": _summaries,
-                        "record_hypotheses": {"hypotheses": [_hypothesis()] if hypotheses is None else hypotheses}})
+# Tools offered by one request
+def _offered(request):
+    return [t["toolSpec"]["name"] for t in request["toolConfig"]["tools"]]
+
+# Fake Bedrock: summary batches get _summaries (or `summaries`), the agent records `hypotheses` at once
+# (or answers with `agent`, a list of turns, round by round)
+def _client(hypotheses=None, summaries=_summaries, agent=None):
+    rounds = iter(agent or [[("record_hypotheses", {"hypotheses": [_hypothesis()] if hypotheses is None else hypotheses})]])
+    def answer(request):
+        if _offered(request) == ["record_summaries"]:
+            return [("record_summaries", summaries(request))]
+        turn = next(rounds, [])
+        if isinstance(turn, Exception):
+            raise turn
+        return turn
+    return FakeBedrock([answer] * 30)
+
+# Tools offered by each request
+def _tools(client):
+    return [_offered(r) for r in client.requests]
 
 # Run files of one day, oldest first
 def _runs(day=TODAY):
@@ -79,13 +95,15 @@ def _message(client, i):
 
 def test_run_summarises_and_proposes(downloaded):
     """
-    One run asks for the summaries, then the hypotheses; both files match
-    their schemas and the hypothesis gets the day's first id.
+    One run asks for the summaries, then lets the agent propose; both files
+    match their schemas, the hypothesis gets the day's first id and the run
+    file counts the agent's rounds.
     """
 
     client = _client()
     hypotheses = workflow.research_hypothesis(TODAY, client)
-    assert client.tools() == ["record_summaries", "record_hypotheses"]
+    assert _tools(client)[0] == ["record_summaries"] and "past_hypotheses" in _tools(client)[1]
+    assert client.choices() == [{"tool": {"name": "record_summaries"}}, {"any": {}}]
     assert [h["hypothesis_id"] for h in hypotheses] == ["2026-12-28-01"]
     rows = _summary_rows()
     assert [(r["news_id"], r["relevant"]) for r in rows] == [(A1["news_id"], True), (A2["news_id"], False)]
@@ -93,10 +111,11 @@ def test_run_summarises_and_proposes(downloaded):
     run, = _runs()
     assert schema_errors("economic-hypothesis", run) == []
     assert run["proposed"] and not run["capped"] and run["cost_usd"] > 0 and run["hypotheses"] == hypotheses
+    assert run["rounds"] == 1
 
 def test_hypothesis_message_has_only_relevant_news(downloaded):
     """
-    The hypothesis request lists the relevant summaries, not the others.
+    The agent's first message lists the relevant summaries, not the others.
     """
 
     client = _client()
@@ -133,12 +152,11 @@ def test_new_relevant_news_is_proposed_again(downloaded):
 
     workflow.research_hypothesis(TODAY, _client())
     news.save(TODAY, {"press_all": [_article("a3")], "speeches": []}, False)
-    client = FakeBedrock({"record_summaries": lambda r: {"summaries": [{"ref": "N1", "relevant": True, "summary": "QT ends."}]},
-                          "record_hypotheses": {"hypotheses": [_hypothesis()]}})
+    client = _client(summaries=lambda r: {"summaries": [{"ref": "N1", "relevant": True, "summary": "QT ends."}]})
     hypotheses = workflow.research_hypothesis(TODAY, client)
     assert [h["hypothesis_id"] for h in hypotheses] == ["2026-12-28-02"]
     assert hypotheses[0]["cited_news_ids"] == ["https://fed.test/a3.htm"]
-    assert "T a3" in _message(client, 1) and "T a1" not in _message(client, 1).split("EARLIER HYPOTHESES")[0]
+    assert "T a3" in _message(client, 1) and "T a1" not in _message(client, 1)
 
 def test_daily_limit_counts_earlier_runs(downloaded):
     """
@@ -159,22 +177,22 @@ def test_daily_limit_counts_earlier_runs(downloaded):
 
 def test_no_relevant_news_asks_no_hypotheses(data_dir):
     """
-    Without relevant news there is no hypothesis request; the run counts as
+    Without relevant news the agent is not started; the run counts as
     proposed so a later run does not ask either.
     """
 
     news.save(TODAY, {"press_all": [A2], "speeches": []}, False)
     client = _client()
     assert workflow.research_hypothesis(TODAY, client) == []
-    assert client.tools() == ["record_summaries"] and _runs()[0]["proposed"]
+    assert _tools(client) == [["record_summaries"]] and _runs()[0]["proposed"] and _runs()[0]["rounds"] == 0
 
 def test_failed_call_still_records_the_cost(downloaded):
     """
-    When the hypothesis call fails the error goes up, but the summaries and
-    the run file with the cost already spent are saved.
+    When an agent round fails the error goes up, but the summaries and the
+    run file with the cost already spent are saved.
     """
 
-    client = FakeBedrock({"record_summaries": _summaries, "record_hypotheses": RuntimeError("ThrottlingException")})
+    client = _client(agent=[RuntimeError("ThrottlingException")])
     with pytest.raises(llm.LlmError):
         workflow.research_hypothesis(TODAY, client)
     run, = _runs()
@@ -182,14 +200,17 @@ def test_failed_call_still_records_the_cost(downloaded):
 
 def test_earlier_hypotheses_and_reviews_are_shown(downloaded):
     """
-    The hypothesis request lists the earlier hypotheses with their latest
-    review, so a rejected one is not proposed again.
+    The agent's past_hypotheses tool gives the earlier hypotheses with their
+    latest review, so a rejected one is not proposed again.
     """
 
     news.save(EARLIER, {"press_all": [A1], "speeches": []}, False)
     earlier, = workflow.research_hypothesis(EARLIER, _client())
     review.review(earlier["hypothesis_id"], "rejected", "already priced in", "qr",
                   datetime(2026, 12, 24, 9, tzinfo=timezone.utc))
-    client = _client()
+    client = _client(agent=[[("past_hypotheses", {"status": "rejected"})],
+                            [("record_hypotheses", {"hypotheses": []})]])
     workflow.research_hypothesis(TODAY, client)
-    assert f"{earlier['hypothesis_id']} [rejected: already priced in]" in _message(client, 1)
+    result = client.requests[2]["messages"][-1]["content"][0]["toolResult"]["content"][0]["json"]
+    assert [(h["hypothesis_id"], h["reason"]) for h in result["hypotheses"]] == [(earlier["hypothesis_id"], "already priced in")]
+    assert _runs()[-1]["rounds"] == 2
