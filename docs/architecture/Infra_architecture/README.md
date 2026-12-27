@@ -516,6 +516,7 @@ Quant Developer 在本机 `infra/` 下运行 `npx aws-cdk deploy <stack> -c env=
 5. **换新版本**：
    - `oxs-live`、`oxs-data-update`：schedule 和 task definition 在同一个 stack，同一次 deploy 把 schedule 改成新版本号（AD-25、AD-32）。
    - `ib-gateway`：先停旧的再起新的（`minimumHealthyPercent = 0`），因为同一 IBKR 用户名只能有一个会话；只在收盘后发布，短暂断开可以接受（AD-38）。
+   - 名字固定的资源要重建（例如 budget 改通知线）：CloudFormation 先建新的、再删旧的，同名会失败、回滚；`cdk diff` 里名字固定的资源出现 "may be replaced" 时，先用 `aws budgets describe-budget` 之类的命令存下旧配置，删掉旧资源，马上 deploy，不改名字绕过去（2026-12-27）。
    - schedule 换 schedule group（AD-64）：在非交易时间分两次 deploy `oxs-compute`，两次都带正在运行的 `image_tag`。第一次本机临时让 `_schedules` 建好 group 和 role 就返回（不提交），删掉旧 group 和里面的 schedule；第二次用提交的代码在新 group 里建回来，两次之间没有 schedule。原地改会到新 group 里找、找不到；新建再删旧会因为同名、建不出来。之后再 deploy `oxs-ops`，最后核对 ENABLED 的 schedule 和换 group 前一条不差。
 6. **回滚**：用上一个提交 deploy：`npx aws-cdk deploy oxs-compute -c env=prod -c image_tag=<上一个 git sha>`，schedule 指向用旧 image 的版本（AD-39）。
 
