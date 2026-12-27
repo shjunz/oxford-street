@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:oxs:schema:hypothesis-review:1",
+  "title": "HypothesisReview 假设评审",
+  "description": "Quant Researcher 用 python -m oxs.research.hypothesis review 写回的一次评审（②.7），只追加，以前的不改；同一条假设最新的一条是当前状态，没有评审记录的假设是待看。S3 key: research/hypothesis_review/{hypothesis_id}/{reviewed_at}.json",
+  "type": "object",
+  "required": ["hypothesis_id", "reviewed_at", "reviewer", "status"],
+  "additionalProperties": false,
+  "properties": {
+    "hypothesis_id": {"type": "string", "description": "被评审的假设", "examples": ["2026-12-09-01"]},
+    "reviewed_at": {"type": "string", "format": "date-time", "description": "运行 review 命令的时刻（UTC）"},
+    "reviewer": {"type": "string", "description": "评审人"},
+    "status": {"enum": ["pending", "adopted", "rejected"], "description": "pending = 待看，adopted = 采纳，rejected = 否决"},
+    "reason": {"type": "string", "description": "否决原因；status 为 rejected 时必填"}
+  },
+  "if": {"properties": {"status": {"const": "rejected"}}},
+  "then": {"required": ["reason"], "properties": {"reason": {"minLength": 1}}}
+}

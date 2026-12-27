@@ -76,7 +76,7 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
             group "/src/oxs" {
             strategy = container "策略包" "每个策略一个文件夹\n1：策略配置\n2：原始数据ETL配置\n3：策略数据读取配置\n4：每日权重计算" "Python package"
 
-            etl = container "数据ETL" "⑩ 从数据商下载原始数据\n⑪.1 原样保存（bronze）\n⑪.2 建证券主表\n⑪.3 标准化（不落盘）\n⑪.4 写公有 gold\n⑪.5 算共享特征（只在 data_update）\n\noxs-live 调仓前增量\noxs-data-update 休市后增量（第一次即全量）" "Python package"
+            etl = container "数据ETL" "⑩ 从数据商下载原始数据\n⑪.1 原样保存（bronze）\n⑪.2 建证券主表\n⑪.3 标准化（不落盘）\n⑪.4 写公有 gold\n⑪.5 算共享特征（只在 data_update）\n②.1-②.2 下载 Fed 新闻（只在 data_update_fed）\n\noxs-live 调仓前增量\noxs-data-update 休市后增量（第一次即全量）" "Python package"
 
             simulation = container "仿真交易" "和实盘交易对标：只用历史数据，不需要账户，两边互不调用\n1：Backtest 回测（手动）\n写回测报告、每日回测收益\n2：Daily Sim 每日仿真（自动）\n只写当天的仿真盈亏、仿真持仓" "Python CLI"
 
@@ -95,7 +95,7 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
             # Stores on S3, drawn outside the code; 策略数据 = strategy/{name}/ (records/, _meta/, config and code copies); market data is only in 共享数据
             group "AWS S3 · Oxford Street 云数据 · s3://oxs-s3-bucket-1213/" {
             records = container "策略数据" "1：records/ 运行记录\n调仓请求记录 JSON\n回测报告 PDF、每日回测收益\n仿真盈亏、仿真持仓\n表现评估报告 PDF\n策略每日盈亏、收益归因\nIBKR 订单、成交、净值账本\n持仓快照\n2：_meta/ 任务锁、运行审计\n3：策略配置和代码的副本\n4：deployments/{id}/ 每个 deployment 的\nrecords/、_meta/\n5：accounts/{账户}/_meta/ 账户锁、账户 fence" "Files" "Store"
-            sharedData = container "共享数据" "1：providers/ 供应商数据\n原始数据 bronze、下载记录\n供应商目录、字段映射\n运行审计\n2：gold/ 公有 gold\n证券主表、代码有效期、日线\n清洗记录、写锁\n3：feature/ 共享特征\n特征值、特征记录" "Files" "Store"
+            sharedData = container "共享数据" "1：providers/ 供应商数据\n原始数据 bronze、下载记录\n供应商目录、字段映射\n运行审计\n2：gold/ 公有 gold\n证券主表、代码有效期、日线\n清洗记录、写锁\n3：feature/ 共享特征\n特征值、特征记录\n4：research/ 新闻目录、新闻摘要\n经济假设、评审记录、运行审计" "Files" "Store"
             }
         }
 
@@ -136,7 +136,7 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
         # ------------------------------------------------- C1 relationships
         # Numbers = order of the steps, shared with the C2 container view. No file names at C1 / C2.
         # Arrows show data flow: GET points from the API to the reader, POST from the sender to the API.
-        qr -> qc "② 研究和回测代码 >> 在 QuantConnect 研究、回测策略（规则策略、因子策略）" "" "Step02"
+        qr -> qc "②.8 研究和回测代码 >> 在 QuantConnect 研究、回测策略（规则策略、因子策略）" "" "Step02"
         qc -> oxs "③ 策略通用函数 >> 移植到 src/oxs/research/" "" "Step03"
         qcDp -> qc "① 行情与基本面数据 >> 在 QuantConnect 上研究、回测" "" "Step01"
         qc -> dp "④ 表现好的策略需要的数据清单 >> 确定并购买这些数据" "" "Step04"
@@ -1012,11 +1012,31 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
         !element storagePy {
             tags "Owner-Ops" "Collab-ETL"
         }
+
+        # ------------------------------------------------- news and economic hypotheses ②.1-②.7 (added 2026-12-27)
+        # Declared last, so every element and arrow above keeps its ID and C1 / C2 keep their layout.
+        fed = softwareSystem "Federal Reserve Board" "美联储\n新闻稿、FOMC 声明、讲话的 RSS 和网页\n公有领域，注明来源是 Board" "External"
+        anthropic = softwareSystem "Anthropic API" "Claude Console\nClaude Haiku 5.5\n过滤新闻、写摘要、提出经济假设" "External"
+        !element oxs {
+            group "/src/oxs/research/hypothesis" {
+                hypothesis = container "经济假设" "命令行，ECS task oxs-research\n1：读当天新闻，过滤、写摘要\n2：提出经济假设，交给 Quant Researcher\n3：review 记下假设的状态和否决原因\n不写数学公式、不写策略包、不下单" "Python CLI"
+            }
+        }
+        fed -> oxs "②.1 GET 新闻目录和正文 >> 读 RSS 得到新闻目录；下载每篇新闻的网页，取出正文；当天的正文到 1 MB 就停止下载" "HTTPS（RSS、网页）" "Step02"
+        oxs -> anthropic "②.4 过滤、写摘要、提出经济假设的请求 >> 经 Messages API 调用 Claude Haiku 5.5；每次输入不超过 10 万 token；回答按 JSON schema 校验" "HTTPS（Anthropic API）" "Step02"
+        qr -> oxs "②.7 假设的状态和否决原因 >> review 命令追加写进共享数据，以前的不改" "" "Step02"
+        fed -> etl "②.1 GET 新闻目录和正文 >> 读 RSS 得到新闻目录；下载每篇新闻的网页，取出正文；当天的正文到 1 MB 就停止下载｜只在 data_update_fed 里" "HTTPS（RSS、网页）" "Step02"
+        etl -> sharedData "②.2 新闻全文（bronze）、新闻目录 >> 全文原样保存，15 天后删掉；标题、链接、发布时间另存成新闻目录，长期保存｜写进 providers/fed/bronze/news/、research/news/" "" "Step02"
+        sharedData -> hypothesis "②.3 当天的新闻、以前提出过的假设和状态 >> 作为过滤、写摘要、提出假设的输入；用以前提出过的假设去重" "" "Step02"
+        hypothesis -> anthropic "②.4 过滤、写摘要、提出经济假设的请求 >> 经 Messages API 调用 Claude Haiku 5.5；每次输入不超过 10 万 token；回答按 JSON schema 校验" "HTTPS（Anthropic API）" "Step02"
+        hypothesis -> sharedData "②.5 新闻摘要、经济假设 >> 追加写进共享数据，以前的不改｜写进 research/news/、research/hypothesis/" "" "Step02"
+        sharedData -> qr "②.6 待看的经济假设 >> Quant Researcher 用 review 命令查看" "" "Step02"
+        qr -> hypothesis "②.7 假设的状态和否决原因 >> review 命令追加写进共享数据，以前的不改" "" "Step02"
     }
 
     views {
 
-        systemContext oxs "C1-context" "C1 System Context｜{steps}｜⑦、⑨、⑪-⑮、⑱-㉒、㉔、㉖-㉗ 在系统内部，见 C2-containers" {
+        systemContext oxs "C1-context" "C1 System Context｜{steps}｜②.2、②.3、②.5、⑦、⑨、⑪-⑮、⑱-㉒、㉔、㉖-㉗ 在系统内部，见 C2-containers" {
             include *
             include qcDp
             include owner trader masterUser apiUser tradingUser readUser prodPaperUser devMasterUser devUser

@@ -10,6 +10,7 @@
 !$C_STR  = "#FDF1E6"
 !$C_EXE  = "#FBEFF3"
 !$C_CAT  = "#F1EEF8"
+!$C_RES  = "#FFF8DC"
 !$C_EXT  = "#FFF8E1"
 !$C_PIPE = "#F5F5F5"
 !$C_TASK = "#1F3A5F"

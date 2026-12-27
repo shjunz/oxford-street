@@ -5,7 +5,7 @@ hide stereotype
 
 title
 <size:22><b>T1 测试覆盖图</b></size>
-<size:14><plain>每个 C4 container 有哪些测试。共 828 个：单元 725 个，集成 85 个，端到端 18 个</plain></size>
+<size:14><plain>每个 C4 container 有哪些测试。共 830 个：单元 725 个，集成 87 个，端到端 18 个</plain></size>
 end title
 
 left to right direction
@@ -78,7 +78,7 @@ rectangle " " as runtime $C_PIPE {
   rectangle "<b>T-25 S3 存取、写锁</b>\n单元　test 598–622（25 个）\n⑪.1 ⑪.4 ㉘.5 ㉙\n<color:#555555><size:11>storage.py</size></color>" as runtime_1 <<unit>> <<card>>
   rectangle "<b>T-26 任务开始和结束</b>\n单元　test 623–644（22 个）\n㉘.5 ㉙\n<color:#555555><size:11>task.py</size></color>" as runtime_2 <<unit>> <<card>>
   rectangle "<b>T-27 每个环节的耗时</b>\n单元　test 645–648（4 个）\n㉙\n<color:#555555><size:11>timing.py</size></color>" as runtime_3 <<unit>> <<card>>
-  rectangle "<b>T-43 S3 上的一整轮</b>\n端到端　test 827–828（2 个）\n⑩ ⑪.1 ⑪.2 ⑪.4 ⑫.2 ⑬ ㉒ ㉓\n㉔ ㉘.5 ㉙" as runtime_4 <<functional>> <<card>>
+  rectangle "<b>T-43 S3 上的一整轮</b>\n端到端　test 829–830（2 个）\n⑩ ⑪.1 ⑪.2 ⑪.4 ⑫.2 ⑬ ㉒ ㉓\n㉔ ㉘.5 ㉙" as runtime_4 <<functional>> <<card>>
 }
 rectangle " " as research $C_PIPE {
   rectangle "<size:18><b>策略研究</b></size>\nsrc/oxs/research" as research_0 <<box>>
@@ -98,9 +98,9 @@ rectangle " " as execution $C_PIPE {
   rectangle "<b>T-18 合约、整数手订单、成本</b>\n单元　test 454–494（41 个）\n⑲\n<color:#555555><size:11>tradable_assets.py, futures_contracts.py</size></color>\n<color:#555555><size:11>order_plan.py, cost_estimate.py</size></color>" as execution_2 <<unit>> <<card>>
   rectangle "<b>T-19 订单提交</b>\n单元　test 495–512（18 个）\n㉑ ㉒ ㉓\n<color:#555555><size:11>order_submit.py</size></color>" as execution_3 <<unit>> <<card>>
   rectangle "<b>T-39 一次调仓</b>\n集成　test 750–788（39 个）\n⑧ ⑬ ⑯.1 ⑯.2 ⑰ ⑱ ⑲ ⑳\n㉑ ㉓ ㉔" as execution_4 <<integration>> <<card>>
-  rectangle "<b>T-40 记录符合 JSON Schema</b>\n集成　test 789–810（22 个）\n⑯.1 ⑯.2 ⑳ ㉓ ㉔" as execution_5 <<integration>> <<card>>
-  rectangle "<b>T-42 一整轮：数据、调仓、回测</b>\n端到端　test 817–826（10 个）\n⑦ ⑨ ⑩ ⑪.1 ⑪.2 ⑪.3 ⑪.4 ⑫.2\n⑬ ⑭ ⑮ ⑰ ⑱ ⑲ ⑳ ㉑\n㉓ ㉔" as execution_6 <<functional>> <<card>>
-  rectangle "<b>T-43 S3 上的一整轮</b>\n端到端　test 827–828（2 个）\n⑩ ⑪.1 ⑪.2 ⑪.4 ⑫.2 ⑬ ㉒ ㉓\n㉔ ㉘.5 ㉙" as execution_7 <<functional>> <<card>>
+  rectangle "<b>T-40 记录符合 JSON Schema</b>\n集成　test 789–812（24 个）\n⑯.1 ⑯.2 ⑳ ㉓ ㉔" as execution_5 <<integration>> <<card>>
+  rectangle "<b>T-42 一整轮：数据、调仓、回测</b>\n端到端　test 819–828（10 个）\n⑦ ⑨ ⑩ ⑪.1 ⑪.2 ⑪.3 ⑪.4 ⑫.2\n⑬ ⑭ ⑮ ⑰ ⑱ ⑲ ⑳ ㉑\n㉓ ㉔" as execution_6 <<functional>> <<card>>
+  rectangle "<b>T-43 S3 上的一整轮</b>\n端到端　test 829–830（2 个）\n⑩ ⑪.1 ⑪.2 ⑪.4 ⑫.2 ⑬ ㉒ ㉓\n㉔ ㉘.5 ㉙" as execution_7 <<functional>> <<card>>
 }
 rectangle " " as pre $C_PIPE {
   rectangle "<size:18><b>Pre-trade 风控</b></size>\nsrc/oxs/risk/pre_trade" as pre_0 <<box>>
@@ -108,9 +108,9 @@ rectangle " " as pre $C_PIPE {
   rectangle "<b>T-15 数据、权重、账户检查</b>\n单元　test 391–404（14 个）\n⑱\n<color:#555555><size:11>data_freshness.py, weight_limits.py</size></color>\n<color:#555555><size:11>account_status.py</size></color>" as pre_2 <<unit>> <<card>>
   rectangle "<b>T-16 订单、保证金检查</b>\n单元　test 405–416（12 个）\n⑳\n<color:#555555><size:11>order_limits.py, margin_limits.py</size></color>" as pre_3 <<unit>> <<card>>
   rectangle "<b>T-39 一次调仓</b>\n集成　test 750–788（39 个）\n⑧ ⑬ ⑯.1 ⑯.2 ⑰ ⑱ ⑲ ⑳\n㉑ ㉓ ㉔" as pre_4 <<integration>> <<card>>
-  rectangle "<b>T-40 记录符合 JSON Schema</b>\n集成　test 789–810（22 个）\n⑯.1 ⑯.2 ⑳ ㉓ ㉔" as pre_5 <<integration>> <<card>>
-  rectangle "<b>T-42 一整轮：数据、调仓、回测</b>\n端到端　test 817–826（10 个）\n⑦ ⑨ ⑩ ⑪.1 ⑪.2 ⑪.3 ⑪.4 ⑫.2\n⑬ ⑭ ⑮ ⑰ ⑱ ⑲ ⑳ ㉑\n㉓ ㉔" as pre_6 <<functional>> <<card>>
-  rectangle "<b>T-43 S3 上的一整轮</b>\n端到端　test 827–828（2 个）\n⑩ ⑪.1 ⑪.2 ⑪.4 ⑫.2 ⑬ ㉒ ㉓\n㉔ ㉘.5 ㉙" as pre_7 <<functional>> <<card>>
+  rectangle "<b>T-40 记录符合 JSON Schema</b>\n集成　test 789–812（24 个）\n⑯.1 ⑯.2 ⑳ ㉓ ㉔" as pre_5 <<integration>> <<card>>
+  rectangle "<b>T-42 一整轮：数据、调仓、回测</b>\n端到端　test 819–828（10 个）\n⑦ ⑨ ⑩ ⑪.1 ⑪.2 ⑪.3 ⑪.4 ⑫.2\n⑬ ⑭ ⑮ ⑰ ⑱ ⑲ ⑳ ㉑\n㉓ ㉔" as pre_6 <<functional>> <<card>>
+  rectangle "<b>T-43 S3 上的一整轮</b>\n端到端　test 829–830（2 个）\n⑩ ⑪.1 ⑪.2 ⑪.4 ⑫.2 ⑬ ㉒ ㉓\n㉔ ㉘.5 ㉙" as pre_7 <<functional>> <<card>>
 }
 rectangle " " as live $C_PIPE {
   rectangle "<size:18><b>实盘交易</b></size>\nsrc/oxs/live" as live_0 <<box>>
@@ -120,24 +120,24 @@ rectangle " " as live $C_PIPE {
   rectangle "<b>T-12 实盘表现评估</b>\n单元　test 268–293（26 个）\n㉕.4 ㉖.1 ㉖.2 ㉖.3 ㉖.4 ㉗\n<color:#555555><size:11>runner.py</size></color>" as live_4 <<unit>> <<card>>
   rectangle "<b>T-13 券商接口、IBKR 账本</b>\n单元　test 294–381（88 个）\n⑧ ⑯.3 ⑰ ㉒ ㉓ ㉕.3 ㉕.4 ㉘.2\n<color:#555555><size:11>base.py, ibkr.py</size></color>" as live_5 <<unit>> <<card>>
   rectangle "<b>T-39 一次调仓</b>\n集成　test 750–788（39 个）\n⑧ ⑬ ⑯.1 ⑯.2 ⑰ ⑱ ⑲ ⑳\n㉑ ㉓ ㉔" as live_6 <<integration>> <<card>>
-  rectangle "<b>T-40 记录符合 JSON Schema</b>\n集成　test 789–810（22 个）\n⑯.1 ⑯.2 ⑳ ㉓ ㉔" as live_7 <<integration>> <<card>>
-  rectangle "<b>T-41 命令行</b>\n端到端　test 811–816（6 个）\n㉘.1\n<color:#555555><size:11>~__main~__.py</size></color>" as live_8 <<functional>> <<card>>
-  rectangle "<b>T-42 一整轮：数据、调仓、回测</b>\n端到端　test 817–826（10 个）\n⑦ ⑨ ⑩ ⑪.1 ⑪.2 ⑪.3 ⑪.4 ⑫.2\n⑬ ⑭ ⑮ ⑰ ⑱ ⑲ ⑳ ㉑\n㉓ ㉔" as live_9 <<functional>> <<card>>
-  rectangle "<b>T-43 S3 上的一整轮</b>\n端到端　test 827–828（2 个）\n⑩ ⑪.1 ⑪.2 ⑪.4 ⑫.2 ⑬ ㉒ ㉓\n㉔ ㉘.5 ㉙" as live_10 <<functional>> <<card>>
+  rectangle "<b>T-40 记录符合 JSON Schema</b>\n集成　test 789–812（24 个）\n⑯.1 ⑯.2 ⑳ ㉓ ㉔" as live_7 <<integration>> <<card>>
+  rectangle "<b>T-41 命令行</b>\n端到端　test 813–818（6 个）\n㉘.1\n<color:#555555><size:11>~__main~__.py</size></color>" as live_8 <<functional>> <<card>>
+  rectangle "<b>T-42 一整轮：数据、调仓、回测</b>\n端到端　test 819–828（10 个）\n⑦ ⑨ ⑩ ⑪.1 ⑪.2 ⑪.3 ⑪.4 ⑫.2\n⑬ ⑭ ⑮ ⑰ ⑱ ⑲ ⑳ ㉑\n㉓ ㉔" as live_9 <<functional>> <<card>>
+  rectangle "<b>T-43 S3 上的一整轮</b>\n端到端　test 829–830（2 个）\n⑩ ⑪.1 ⑪.2 ⑪.4 ⑫.2 ⑬ ㉒ ㉓\n㉔ ㉘.5 ㉙" as live_10 <<functional>> <<card>>
 }
 rectangle " " as simulation $C_PIPE {
   rectangle "<size:18><b>仿真交易</b></size>\nsrc/oxs/simulation" as simulation_0 <<box>>
   rectangle "<b>T-06 历史数据回测</b>\n单元　test 107–129（23 个）\n⑭ ⑮\n<color:#555555><size:11>backtest_run.py, simulation_engine.py</size></color>\n<color:#555555><size:11>sample_split.py</size></color>" as simulation_1 <<unit>> <<card>>
   rectangle "<b>T-07 回测报告</b>\n单元　test 130–141（12 个）\n⑮\n<color:#555555><size:11>simulation_report.py, performance_metrics.py</size></color>" as simulation_2 <<unit>> <<card>>
   rectangle "<b>T-08 每日仿真</b>\n单元　test 142–153（12 个）\n⑭ ⑮ ㉖.3\n<color:#555555><size:11>daily_sim.py, simulation_results.py</size></color>" as simulation_3 <<unit>> <<card>>
-  rectangle "<b>T-41 命令行</b>\n端到端　test 811–816（6 个）\n㉘.1" as simulation_4 <<functional>> <<card>>
-  rectangle "<b>T-42 一整轮：数据、调仓、回测</b>\n端到端　test 817–826（10 个）\n⑦ ⑨ ⑩ ⑪.1 ⑪.2 ⑪.3 ⑪.4 ⑫.2\n⑬ ⑭ ⑮ ⑰ ⑱ ⑲ ⑳ ㉑\n㉓ ㉔" as simulation_5 <<functional>> <<card>>
+  rectangle "<b>T-41 命令行</b>\n端到端　test 813–818（6 个）\n㉘.1" as simulation_4 <<functional>> <<card>>
+  rectangle "<b>T-42 一整轮：数据、调仓、回测</b>\n端到端　test 819–828（10 个）\n⑦ ⑨ ⑩ ⑪.1 ⑪.2 ⑪.3 ⑪.4 ⑫.2\n⑬ ⑭ ⑮ ⑰ ⑱ ⑲ ⑳ ㉑\n㉓ ㉔" as simulation_5 <<functional>> <<card>>
 }
 rectangle " " as strategy $C_PIPE {
   rectangle "<size:18><b>策略包</b></size>\nstrategy/{name}" as strategy_0 <<box>>
   rectangle "<b>T-38 策略取数和权重</b>\n集成　test 743–749（7 个）\n⑨ ⑩ ⑪.1 ⑪.2 ⑪.3 ⑪.4 ⑪.5 ⑫.2\n⑬" as strategy_1 <<integration>> <<card>>
-  rectangle "<b>T-42 一整轮：数据、调仓、回测</b>\n端到端　test 817–826（10 个）\n⑦ ⑨ ⑩ ⑪.1 ⑪.2 ⑪.3 ⑪.4 ⑫.2\n⑬ ⑭ ⑮ ⑰ ⑱ ⑲ ⑳ ㉑\n㉓ ㉔" as strategy_2 <<functional>> <<card>>
-  rectangle "<b>T-43 S3 上的一整轮</b>\n端到端　test 827–828（2 个）\n⑩ ⑪.1 ⑪.2 ⑪.4 ⑫.2 ⑬ ㉒ ㉓\n㉔ ㉘.5 ㉙" as strategy_3 <<functional>> <<card>>
+  rectangle "<b>T-42 一整轮：数据、调仓、回测</b>\n端到端　test 819–828（10 个）\n⑦ ⑨ ⑩ ⑪.1 ⑪.2 ⑪.3 ⑪.4 ⑫.2\n⑬ ⑭ ⑮ ⑰ ⑱ ⑲ ⑳ ㉑\n㉓ ㉔" as strategy_2 <<functional>> <<card>>
+  rectangle "<b>T-43 S3 上的一整轮</b>\n端到端　test 829–830（2 个）\n⑩ ⑪.1 ⑪.2 ⑪.4 ⑫.2 ⑬ ㉒ ㉓\n㉔ ㉘.5 ㉙" as strategy_3 <<functional>> <<card>>
 }
 rectangle " " as etl $C_PIPE {
   rectangle "<size:18><b>数据ETL</b></size>\nsrc/oxs/etl" as etl_0 <<box>>
@@ -148,9 +148,9 @@ rectangle " " as etl $C_PIPE {
   rectangle "<b>T-05 共享特征</b>\n单元　test 98–106（9 个）\n⑪.5 ⑫.2\n<color:#555555><size:11>feature.py</size></color>" as etl_5 <<unit>> <<card>>
   rectangle "<b>T-37 下载到 gold</b>\n集成　test 726–742（17 个）\n⑨ ⑩ ⑪.1 ⑪.2 ⑪.3 ⑪.4" as etl_6 <<integration>> <<card>>
   rectangle "<b>T-38 策略取数和权重</b>\n集成　test 743–749（7 个）\n⑨ ⑩ ⑪.1 ⑪.2 ⑪.3 ⑪.4 ⑪.5 ⑫.2\n⑬" as etl_7 <<integration>> <<card>>
-  rectangle "<b>T-41 命令行</b>\n端到端　test 811–816（6 个）\n㉘.1" as etl_8 <<functional>> <<card>>
-  rectangle "<b>T-42 一整轮：数据、调仓、回测</b>\n端到端　test 817–826（10 个）\n⑦ ⑨ ⑩ ⑪.1 ⑪.2 ⑪.3 ⑪.4 ⑫.2\n⑬ ⑭ ⑮ ⑰ ⑱ ⑲ ⑳ ㉑\n㉓ ㉔" as etl_9 <<functional>> <<card>>
-  rectangle "<b>T-43 S3 上的一整轮</b>\n端到端　test 827–828（2 个）\n⑩ ⑪.1 ⑪.2 ⑪.4 ⑫.2 ⑬ ㉒ ㉓\n㉔ ㉘.5 ㉙" as etl_10 <<functional>> <<card>>
+  rectangle "<b>T-41 命令行</b>\n端到端　test 813–818（6 个）\n㉘.1" as etl_8 <<functional>> <<card>>
+  rectangle "<b>T-42 一整轮：数据、调仓、回测</b>\n端到端　test 819–828（10 个）\n⑦ ⑨ ⑩ ⑪.1 ⑪.2 ⑪.3 ⑪.4 ⑫.2\n⑬ ⑭ ⑮ ⑰ ⑱ ⑲ ⑳ ㉑\n㉓ ㉔" as etl_9 <<functional>> <<card>>
+  rectangle "<b>T-43 S3 上的一整轮</b>\n端到端　test 829–830（2 个）\n⑩ ⑪.1 ⑪.2 ⑪.4 ⑫.2 ⑬ ㉒ ㉓\n㉔ ㉘.5 ㉙" as etl_10 <<functional>> <<card>>
 }
 
 common_0 -[hidden]-> common_1

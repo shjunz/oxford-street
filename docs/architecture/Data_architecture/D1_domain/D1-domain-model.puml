@@ -13,7 +13,7 @@ skinparam packageStyle rectangle
 skinparam linetype ortho
 skinparam ArrowFontSize 16
 skinparam ArrowFontColor #1F5FA8
-' 布局：业务链从上到下 STR → EXE → REF → MKT，CAT 单独放右边。
+' 布局：业务链从上到下 STR → EXE → REF → MKT，CAT 单独放右边；RES 放在最上面，只经 Provider 连到 CAT。
 ' 跨域到 CAT/MKT 的箭头用 [norank]，不参与分层，否则 Graphviz 会把 CAT 拉到中间、箭头穿过别的域。
 ' Order→Instrument 同理。
 
@@ -21,6 +21,13 @@ title
 <size:22><b>D1 领域模型</b></size>
 <size:14><plain>目的：有哪些业务对象，分属哪个域，以谁为准</plain></size>
 end title
+
+package "RES 研究\n真相来源：新闻以新闻供应商（Federal Reserve Board）为准；摘要、经济假设由本系统经 Anthropic API 写出；评审以 Quant Researcher 为准　写入：②.2、②.5、②.7　负责人：未定义" as RES $C_RES {
+  rectangle "<b>RES-1 NewsArticle</b> 新闻\n一篇新闻稿、FOMC 声明或讲话\n全文只存 15 天" as NewsArticle
+  rectangle "<b>RES-2 NewsSummary</b> 新闻摘要\n一次运行给一篇新闻写的摘要\n本系统写出" as NewsSummary
+  rectangle "<b>RES-3 EconomicHypothesis</b> 经济假设\n经济逻辑、传导机制、涉及品种、预期方向和时间\n本系统写出，写下后不改" as EconomicHypothesis
+  rectangle "<b>RES-4 HypothesisReview</b> 假设评审\n采纳或否决，和否决原因\n以 Quant Researcher 为准，只追加" as HypothesisReview
+}
 
 package "STR 策略与调仓\n真相来源：策略配置（QuantConnect ⑤ 移植、Quant Developer ⑥ 上线 / 下线）；调仓结果由本系统产生　负责人：未定义" as STR $C_STR {
   rectangle "<b>STR-1 Strategy</b> 策略\n参数、调仓频率、品种池\n以策略配置为准" as Strategy
@@ -128,6 +135,10 @@ Instrument " <b>48</b> " --> RollSchedule
 TradingSession " <b>49</b> " --> RollSchedule
 Order " <b>50</b> " --> OrderEvent
 Strategy " <b>51</b> " --> MarginSnapshot
+NewsArticle " <b>52</b> " --> NewsSummary
+NewsArticle " <b>53</b> " --> EconomicHypothesis
+EconomicHypothesis " <b>54</b> " --> HypothesisReview
+Provider " <b>55</b> " -[norank]-> NewsArticle
 
 
 legend top left
@@ -155,9 +166,14 @@ legend top left
   | 43 | StrategyPnl → Reconciliation | OXS 盈亏 | 44 | EquitySnapshot → Reconciliation | IBKR 净值 | 45 | AccountFence → Deployment | 占着账户的那个 |
   | 46 | Deployment → Order | 订单号前缀 | 47 | Instrument → TradingSession | 品种的交易时段 | 48 | Instrument → RollSchedule | 到期月合约的换月日 |
   | 49 | TradingSession → RollSchedule | 算出换月日 | 50 | Order → OrderEvent | 状态变化 | 51 | Strategy → MarginSnapshot | 下单前、收盘后 |
+  | 52 | NewsArticle → NewsSummary | 写摘要 | 53 | NewsArticle → EconomicHypothesis | 被假设引用 | 54 | EconomicHypothesis → HypothesisReview | 评审（只追加） |
+  | 55 | Provider → NewsArticle | 提供 | | | | | | |
 
   <b>步骤编号</b>　域标题里的圈数字是 C4 的步骤编号（和 workspace.dsl、registry.md R4 同一套），不是上面的连线编号
   |= 步骤 |= 内容 |
+  | ②.2 | 新闻全文存成 bronze，标题、链接、发布时间存成新闻目录 |
+  | ②.5 | 新闻摘要、经济假设写进共享数据 |
+  | ②.7 | Quant Researcher 写回假设的状态和否决原因 |
   | ⑤ | 表现好的策略移植到 strategy/ |
   | ⑥ | 策略实盘交易上线 / 下线 |
   | ⑪.2 | 期货合约信息写成证券、代码有效期、交易日历，再算出换月日历 |
@@ -166,7 +182,7 @@ legend top left
 
   <b>真相来源</b>　两个来源冲突时以它为准；来源名字和 C1 的外部系统一致
   <b>负责人</b>　每个域对哪个人负责：未定义（C1 只有角色，没有分配到域）
-  <b>读完应知道</b>：业务对象分五个域；证券（Instrument）是 REF、MKT、STR、EXE 共同指向的中心；
+  <b>读完应知道</b>：业务对象分六个域；证券（Instrument）是 REF、MKT、STR、EXE 共同指向的中心；
   日线和日内 K 线以供应商为准，共享特征由本系统算出，策略以配置为准，订单状态、成交、净值、持仓、收盘价以 IBKR 为准，
   订单意图和去重以本系统为准；实盘收益（StrategyPnl）和仿真收益（SimPnl）每天各记一份、格式相同，差额的归因记在 PerformanceAttribution
 endlegend

@@ -26,7 +26,7 @@ ROMAN = re.compile("[\u2160-\u217f]")
 # Document that walks through every step in words, relative to the repository root
 ARCH_README = "docs/architecture/System_architecture/README.md"
 
-# Blocks of the key tables, in order: research, then the 5 tasks of D4.1. name -> (heading, when it runs)
+# Blocks of the key tables, in order: research, then the 6 tasks of D4.1. name -> (heading, when it runs)
 TASKS = {
     "research": ("研究、策略移植与上线", "人工"),
     "rebalance": ("rebalance 实盘调仓", "EventBridge 按调仓频率定时触发"),
@@ -34,22 +34,26 @@ TASKS = {
     "data_update": ("data_update 数据更新", "每日休市后增量更新（第一次即全量），每个数据供应商一个任务"),
     "daily_sim": ("daily_sim 每日仿真", "每个交易日，data_update 成功后自动运行"),
     "backtest": ("backtest 历史数据回测", "Quant Developer 在本机手动运行，不需要账户"),
+    "hypothesis": ("research_hypothesis 经济假设", "每个交易日，新闻下载之后"),
 }
 # Tasks that run a step, unless workspace.dsl names them: "⑭[backtest] ...", "㉙[rebalance,performance] ..."
 STEP_TASKS = {
     **dict.fromkeys("①②③④⑤⑥㉚", ["research"]),
+    **dict.fromkeys(["②.1", "②.2"], ["data_update"]),
+    **dict.fromkeys(["②.3", "②.4", "②.5"], ["hypothesis"]),
     **dict.fromkeys("⑦⑧⑫⑬⑯⑰⑱⑲⑳㉑㉒㉓㉔", ["rebalance"]),
     **dict.fromkeys("⑨⑩⑪", ["rebalance", "data_update"]),
     "⑪.5": ["data_update"],
     **dict.fromkeys("⑭⑮", ["daily_sim", "backtest"]),
     **dict.fromkeys("㉕㉖㉗", ["performance"]),
-    "㉘": ["rebalance", "performance", "data_update", "daily_sim", "backtest"],
+    "㉘": ["rebalance", "performance", "data_update", "daily_sim", "backtest", "hypothesis"],
     **dict.fromkeys(["㉘.2", "㉘.3", "㉘.4"], ["rebalance", "performance", "data_update"]),
     "㉘.5": ["rebalance", "performance", "daily_sim"],
-    "㉙": ["rebalance", "performance", "data_update", "daily_sim"],
+    "㉙": ["rebalance", "performance", "data_update", "daily_sim", "hypothesis"],
 }
 # Steps made of sub-steps: the text of the plain number, shown where several sub-steps share one arrow
 PARENTS = {
+    "②": "新闻、经济假设、研究和回测代码 >> 读新闻提出经济假设；研究、回测策略",
     "㉘": "启动请求、连接设置、本策略上次保存的文件 >> 任务开始",
     "⑪": "下载到的原始数据 >> 保存原始数据；清洗；写进共享数据",
     "⑫": "公有 gold（价格表）、共享特征 >> 选出品种池；按时点取数",

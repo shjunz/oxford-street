@@ -1,6 +1,6 @@
 @startuml D2-1-logical-model-business
 ' D2.1 Logical Data Model - Business 逻辑数据模型：业务实体（crow's foot）
-' 把 D1 的 REF、MKT、STR、EXE 四个域的概念实体展开成逻辑实体：主键、外键、字段、基数、两个时间。
+' 把 D1 的 REF、MKT、STR、EXE、RES 五个域的概念实体展开成逻辑实体：主键、外键、字段、基数、两个时间。
 ' 不写文件、格式、存储（D3）。
 ' 字段的完整定义见 data-dictionary.csv。
 ' 连线上只写编号，文字写在顶部 legend 的编号表；加、删、改连线时两处一起改。
@@ -33,9 +33,7 @@ package "REF 参考数据" $C_REF {
     * multiplier / min_tick : float
     * contract_month : string（YYYYMM）
     * last_trade_date : date
-    time_zone / last_trade_time / market_name : string（补充字段）
-    real_expiration_date : date（补充字段）
-    under_con_id : string / price_magnifier : int（补充字段）
+    time_zone / last_trade_time : string（补充字段）
   }
   entity "REF-2 InstrumentIdentifier 代码有效期" as InstrumentIdentifier {
     * id_type : string <<PK>>（local_symbol）
@@ -297,6 +295,51 @@ package "EXE 执行与账户" $C_EXE {
   }
 }
 
+package "RES 研究" $C_RES {
+  entity "RES-1 NewsArticle 新闻" as NewsArticle {
+    * provider : string <<PK>>（fed）
+    * news_id : string <<PK>>（RSS 的 guid）
+    --
+    * feed : string（press_all / speeches）
+    * title : string
+    * link : string（原文网页）
+    * category : string
+    * published_at : datetime（事件时间）
+    body : string（正文；15 天后删掉）
+    * body_bytes : int（正文的 UTF-8 字节数）
+    * downloaded_at : datetime
+  }
+  entity "RES-2 NewsSummary 新闻摘要" as NewsSummary {
+    * provider / news_id : string <<PK,FK>>
+    * run_id : string <<PK>>
+    --
+    * relevant : bool（过滤结果）
+    summary : string（relevant 时才有）
+    * model / prompt_version : string
+  }
+  entity "RES-3 EconomicHypothesis 经济假设" as EconomicHypothesis {
+    * hypothesis_id : string <<PK>>
+    --
+    * run_id : string
+    * trading_day : date
+    * created_at : datetime
+    * economic_logic / mechanism : string
+    * instruments : string[]
+    * expected_direction : up | down | spread
+    * horizon_days : int
+    * cited_news_ids : string[] <<FK>>
+    * model / prompt_version : string
+  }
+  entity "RES-4 HypothesisReview 假设评审" as HypothesisReview {
+    * hypothesis_id : string <<PK,FK>>
+    * reviewed_at : datetime <<PK>>
+    --
+    * reviewer : string
+    * status : pending | adopted | rejected
+    reason : string（rejected 时必填）
+  }
+}
+
 Instrument " <b>1</b> " ||--|{ InstrumentIdentifier
 Instrument " <b>2</b> " ||--o{ DailyBar
 Instrument " <b>3</b> " ||--o{ UniverseMembership
@@ -329,6 +372,9 @@ Instrument " <b>29</b> " ||--o{ TradingSession
 Instrument " <b>30</b> " ||--o| RollSchedule
 Order " <b>31</b> " ||--o{ OrderEvent
 Strategy " <b>32</b> " ||--o{ MarginSnapshot
+NewsArticle " <b>33</b> " ||--o{ NewsSummary
+NewsArticle " <b>34</b> " }|--o{ EconomicHypothesis
+EconomicHypothesis " <b>35</b> " ||--o{ HypothesisReview
 
 InstrumentIdentifier -[hidden]-> DailyBar
 DailyBar -[hidden]-> Strategy
@@ -356,6 +402,7 @@ legend top left
   | 24 | Strategy → Deployment | 每次上线一个 | 25 | Deployment → Run | 这段运行里的调仓 | 26 | Deployment → Reconciliation | 每个交易日一行 |
   | 27 | StrategyPnl → Reconciliation | 同一天的 OXS 盈亏 | 28 | Deployment → Settlement | 关闭前结算一次 | 29 | Instrument → TradingSession | 品种每个交易日的时段 |
   | 30 | Instrument → RollSchedule | 到期月合约的换月日 | 31 | Order → OrderEvent | 一笔订单多次状态变化 | 32 | Strategy → MarginSnapshot | 下单前、收盘后 |
+  | 33 | NewsArticle → NewsSummary | 每次运行一条摘要 | 34 | NewsArticle → EconomicHypothesis | 一条假设引用 1 篇或多篇新闻 | 35 | EconomicHypothesis → HypothesisReview | 只追加，最新一条是当前状态 |
 
   <b>两个时间</b>　事件时间 = 值描述的时刻；known_from / known_to = 系统知道这个值的区间（UTC）
   供应商改历史时不覆盖：给旧版本写 known_to，再加一个新版本
@@ -365,7 +412,8 @@ legend top left
   DailyBar、IntradayBar、TradingSession 和 EquitySnapshot 带 known_from，回测可以按时点取数，不会用到事后修订的值；
   FeatureValue 由 DailyBar 的最新版本算出，重算时覆盖，不带 known_from；
   SimPnl、SimPosition 写下后不改，所以能看到当天的代码和数据算出来是多少；
-  它们和实盘的 StrategyPnl、PositionSnapshot 同一套字段，可以直接相减
+  它们和实盘的 StrategyPnl、PositionSnapshot 同一套字段，可以直接相减；
+  经济假设写下后不改，状态由 HypothesisReview 追加，没有评审记录的假设是待看
 endlegend
 
 @enduml

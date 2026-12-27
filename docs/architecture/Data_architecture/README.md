@@ -20,7 +20,7 @@ C4 图（`docs/architecture/System_architecture/`）讲**程序**怎么分；这
 | ID | 图 | 视角 | 回答的问题 | 上级 | 文件 |
 |---|---|---|---|---|---|
 | D1 | 领域模型 | 概念实体 | 有哪些业务对象，分属哪个域，以谁为准？ | [C1-context](../System_architecture/C1-context.svg) | [svg](D1_domain/D1-domain-model.svg) · [源](D1_domain/D1-domain-model.puml) |
-| D2.1 | 逻辑数据模型：业务实体 | ERD | 每个业务实体的主键、字段、基数，怎么按时点取数？ | D1 REF、MKT、STR、EXE | [svg](D2_logical/D2-1-logical-model-business.svg) · [源](D2_logical/D2-1-logical-model-business.puml) |
+| D2.1 | 逻辑数据模型：业务实体 | ERD | 每个业务实体的主键、字段、基数，怎么按时点取数？ | D1 REF、MKT、STR、EXE、RES | [svg](D2_logical/D2-1-logical-model-business.svg) · [源](D2_logical/D2-1-logical-model-business.puml) |
 | D2.2 | 逻辑数据模型：数据目录与运行元数据 | ERD | 每份数据从哪来、哪次任务写的？ | D1 CAT | [svg](D2_logical/D2-2-logical-model-metadata.svg) · [源](D2_logical/D2-2-logical-model-metadata.puml) |
 | — | 数据字典 | 字段契约 | 每个实体的字段、类型、必填、时间语义 | D2.1、D2.2 | [data-dictionary.csv](D2_logical/data-dictionary.csv) |
 | D3.1 | 目标存储布局和保留规则 | 存储、生命周期 | 每个实体存在哪个文件，放多久、什么时候删？ | D2.1、D2.2、D4.2 | [svg](D3_physical/D3-1-storage-layout.svg) · [源](D3_physical/D3-1-storage-layout.puml) |
@@ -53,9 +53,9 @@ C4 图（`docs/architecture/System_architecture/`）讲**程序**怎么分；这
 
 每张图的标题只写编号、名称和一行目的；视角和上级见第 2 节的图清单。图例不解释形状、颜色、边框（统一写在下面），只写箭头的含义、图上看不出的内容和 D1、D2 的连线编号表。D3、D4 的图例只写箭头的含义，规则写在第 5、6 节。
 
-- **ID**：域（`REF`、`MKT`、`STR`、`EXE`、`CAT`）、实体（PascalCase）、数据集（`层.名字`）、步骤（①-㉚）、任务（`data_update_{provider}`、`trading_round_{strategy}`、`backtest_{strategy}`、`daily_sim_{strategy}`）在所有图里写法一致，定义见 registry.md。
+- **ID**：域（`REF`、`MKT`、`STR`、`EXE`、`RES`、`CAT`）、实体（PascalCase）、数据集（`层.名字`）、步骤（①-㉚）、任务（`data_update_{provider}`、`data_update_fed`、`research_hypothesis`、`trading_round_{strategy}`、`backtest_{strategy}`、`daily_sim_{strategy}`）在所有图里写法一致，定义见 registry.md。
 - **实体编号**：每个实体有一个固定编号 `域-序号`，例如 `STR-3` = Run，全表见 registry.md R2。D1、D2 标在实体名前，D3、D4 标在实体名和它的文件名前，数据字典是"实体编号"列；搜同一个编号就能找到这个实体的定义、文件和读写它的步骤。
-- **底色只表示域**：绿 = REF，蓝 = MKT，橙 = STR，粉 = EXE，紫 = CAT，黄 = 系统外部，灰 = 数据层或基础设施。D1、D2.1、D2.2、D3.1、D4.2 用同一套颜色，所以同一个实体在各级图上颜色相同。例外是 D4.1：深蓝卡片 = 任务名，黄色卡片 = 触发频率。
+- **底色只表示域**：绿 = REF，蓝 = MKT，橙 = STR，粉 = EXE，米黄 = RES，紫 = CAT，黄 = 系统外部，灰 = 数据层或基础设施。D1、D2.1、D2.2、D3.1、D4.2 用同一套颜色，所以同一个实体在各级图上颜色相同。例外是 D4.1：深蓝卡片 = 任务名，黄色卡片 = 触发频率。
 - **文字颜色**：和 C4、I 图用同一套：红 = AWS service（S3、EventBridge），紫 = AWS 资源类型和概念（ECS task、versioning），蓝 = 我们的任务、服务、命令（`rebalance`、`data_update`），绿 = 我们给 AWS 资源起的名字（`oxs-s3-bucket-1213`）。`.puml` 里写成 `$aws("S3")`、`$awst("ECS task")`、`$job("rebalance")`、`$res("oxs-s3-bucket-1213")`，函数在 C4 的 [render/text-colors.iuml](../System_architecture/render/text-colors.iuml)。
 - **换行**：方框文字不按宽度自动换行（`common/style.iuml` 设了 `wrapWidth 0`，C4 和 I 图也一样），每行在意思完整的地方手动写 `\n`，一行不超过约 28 个汉字。
 - **边框**：实线黑框 = 已经决定的设计；橙色点线框 = 未定义。图上只画已经决定的设计，代码还没做到的地方列在 [docs/src_next_update/](../../src_next_update/)。

@@ -38,6 +38,9 @@ skinparam rectangle<<exe>> {
 skinparam rectangle<<cat>> {
   BackgroundColor $C_CAT
 }
+skinparam rectangle<<res>> {
+  BackgroundColor $C_RES
+}
 hide stereotype
 <style>
 .entity {
@@ -50,9 +53,9 @@ hide stereotype
 
 ' 每个 S3 文件夹一张卡片，卡片里一行 = 实体（左）→ 文件（右）。共用一个文件的实体合成一个框，所以每一行都是一条水平线。
 ' 左半边 = 共享数据，右半边 = 策略数据。Graphviz 在 left to right 里从下往上排，所以这里卡片和行都倒着写，图上才是正的顺序。
-' AuditLog、ObjectEntry 在 providers/ 和 strategy/ 各存一份，所以画两次。
+' AuditLog、ObjectEntry 在 providers/、research/ 和 strategy/ 各存一份，所以画三次。
 
-package "s3://$res("oxs-s3-bucket-1213")/　$awst("versioning") 开启，$awst("SSE-S3") encryption，禁止公开访问；全部 Standard $awst("storage class")，未完成的 $awst("multipart upload") 7 天后清理" as S3 $C_PIPE {
+package "s3://$res("oxs-s3-bucket-1213")/　$awst("versioning") 开启，$awst("SSE-S3") encryption，禁止公开访问；除 research/news/ 用 Glacier Instant Retrieval 外全部 Standard $awst("storage class")，未完成的 $awst("multipart upload") 7 天后清理" as S3 $C_PIPE {
   package "strategy/{name}/　每个策略一份；实盘的 records/、_meta/ 在 deployments/{id}/ 下，每个 deployment 一份\n（strategy/deployments.yaml 出现之前的 deployment 用策略文件夹本身；STR-5、STR-6、回测报告只在策略文件夹）" as S #FFFFFF {
     rectangle "<b>EXE-9</b> Settlement" as Se16 <<exe>> <<entity>>
     rectangle "<b>EXE-9</b>　records/settlement.json\n<color:#555555>保留：永不删除，旧版本也保留</color>" as Sf16 <<exe>> <<file>>
@@ -91,6 +94,18 @@ package "s3://$res("oxs-s3-bucket-1213")/　$awst("versioning") 开启，$awst("
     rectangle "<b>STR-1</b> Strategy + <b>STR-2</b> UniverseMembership" as Se1 <<str>> <<entity>>
     rectangle "<b>STR-1、STR-2</b>　config.yaml\n<color:#555555>保留：永不删除</color>" as Sf1 <<str>> <<file>>
   }
+  package "research/　新闻和经济假设，全系统一份，所有策略只读" as R #FFFFFF {
+    rectangle "<b>CAT-9</b> AuditLog + <b>CAT-10</b> ObjectEntry" as Re5 <<cat>> <<entity>>
+    rectangle "<b>CAT-9、CAT-10</b>　_meta/audit/{run_id}.json\n<color:#555555>保留：永不删除</color>" as Rf5 <<cat>> <<file>>
+    rectangle "<b>RES-4</b> HypothesisReview" as Re4 <<res>> <<entity>>
+    rectangle "<b>RES-4</b>　hypothesis_review/{hypothesis_id}/{reviewed_at}.json\n<color:#555555>保留：永不删除</color>" as Rf4 <<res>> <<file>>
+    rectangle "<b>RES-3</b> EconomicHypothesis" as Re3 <<res>> <<entity>>
+    rectangle "<b>RES-3</b>　hypothesis/date={YYYY-MM-DD}/{run_id}.json\n<color:#555555>保留：永不删除</color>" as Rf3 <<res>> <<file>>
+    rectangle "<b>RES-2</b> NewsSummary" as Re2 <<res>> <<entity>>
+    rectangle "<b>RES-2</b>　news/date={YYYY-MM-DD}/summary.jsonl\n<color:#555555>保留：永不删除，Glacier Instant Retrieval</color>" as Rf2 <<res>> <<file>>
+    rectangle "<b>RES-1</b> NewsArticle（标题、链接、发布时间）" as Re1 <<res>> <<entity>>
+    rectangle "<b>RES-1</b>　news/date={YYYY-MM-DD}/index.jsonl\n<color:#555555>保留：永不删除，Glacier Instant Retrieval</color>" as Rf1 <<res>> <<file>>
+  }
   package "accounts/{account}/　每个 IBKR 账户一份" as A #FFFFFF {
     rectangle "账户锁（不存实体）" as Ae2 <<none>> <<entity>>
     rectangle "_meta/lock\n<color:#555555>保留：任务结束删除；崩溃留下的过期后下一个任务接管</color>" as Af2 <<none>> <<file>>
@@ -122,6 +137,8 @@ package "s3://$res("oxs-s3-bucket-1213")/　$awst("versioning") 开启，$awst("
     rectangle "<b>REF-1</b>　instrument/instrument.parquet\n<color:#555555>保留：当前版本永不删除，旧版本 30 天后删除</color>" as Gf1 <<ref>> <<file>>
   }
   package "providers/{provider}/　所有策略共享" as P #FFFFFF {
+    rectangle "<b>RES-1</b> NewsArticle（全文，只在 fed）" as Pe8 <<res>> <<entity>>
+    rectangle "<b>RES-1</b>　bronze/news/{download_date}_{feed}.jsonl\n<color:#555555>保留：15 天后删除</color>" as Pf8 <<res>> <<file>>
     rectangle "<b>CAT-9</b> AuditLog + <b>CAT-10</b> ObjectEntry" as Pe7 <<cat>> <<entity>>
     rectangle "<b>CAT-9、CAT-10</b>　_meta/audit/{run_id}.json\n<color:#555555>保留：永不删除</color>" as Pf7 <<cat>> <<file>>
     rectangle "<b>CAT-6</b> DownloadRecord" as Pe6 <<cat>> <<entity>>
@@ -157,6 +174,11 @@ Se4 --> Sf4
 Se3 --> Sf3
 Se2 --> Sf2
 Se1 --> Sf1
+Re5 --> Rf5
+Re4 --> Rf4
+Re3 --> Rf3
+Re2 --> Rf2
+Re1 --> Rf1
 Ae2 --> Af2
 Ae1 --> Af1
 Fe2 --> Ff2
@@ -169,6 +191,7 @@ Ge8 --> Gf8
 Ge7 --> Gf7
 Ge2 --> Gf2
 Ge1 --> Gf1
+Pe8 --> Pf8
 Pe7 --> Pf7
 Pe6 --> Pf6
 Pe5 --> Pf5

@@ -40,6 +40,9 @@ skinparam rectangle<<exe>> {
 skinparam rectangle<<cat>> {
   BackgroundColor $C_CAT
 }
+skinparam rectangle<<res>> {
+  BackgroundColor $C_RES
+}
 skinparam rectangle<<ext>> {
   BackgroundColor $C_EXT
 }
@@ -100,6 +103,23 @@ package "3　回测与每日仿真（不连 IBKR）" as C $C_PIPE {
   rectangle "strategy_input.signal_panel\n<b>REF-1</b>　gold.instrument" as Ci3 <<none>> <<input>>
   rectangle "⑭-⑮　每日仿真，收盘时的持仓\n<b>任务</b>　$job("daily_sim_{strategy}")" as Cs3 <<step>>
   rectangle "<b>run_output.sim_position</b>\n→ <b>STR-6</b> SimPosition" as Co3 <<str>> <<output>>
+}
+package "6　新闻和经济假设（不连 IBKR）" as R $C_PIPE {
+  rectangle "src.news_feed" as Ri1 <<ext>> <<input>>
+  rectangle "②.1　下载新闻目录和正文\n②.2　全文原样保存\n<b>任务</b>　$job("data_update_fed")" as Rs1 <<step>>
+  rectangle "<b>bronze.fed.news</b>\n→ <b>RES-1</b> NewsArticle（全文）+ <b>CAT-6</b> DownloadRecord" as Ro1 <<res>> <<output>>
+  rectangle "src.news_feed" as Ri2 <<ext>> <<input>>
+  rectangle "②.2　记新闻目录（标题、链接、发布时间）\n<b>任务</b>　$job("data_update_fed")" as Rs2 <<step>>
+  rectangle "<b>research.news_index</b>\n→ <b>RES-1</b> NewsArticle（目录）" as Ro2 <<res>> <<output>>
+  rectangle "<b>RES-1</b>　bronze.fed.news\n<b>RES-1</b>　research.news_index" as Ri3 <<none>> <<input>>
+  rectangle "②.3-②.5　Claude 过滤新闻、写摘要\n<b>任务</b>　$job("research_hypothesis")" as Rs3 <<step>>
+  rectangle "<b>research.news_summary</b>\n→ <b>RES-2</b> NewsSummary" as Ro3 <<res>> <<output>>
+  rectangle "<b>RES-2</b>　当天的摘要\n<b>RES-3</b>　research.hypothesis（以前的）\n<b>RES-4</b>　research.hypothesis_review" as Ri4 <<none>> <<input>>
+  rectangle "②.3-②.5　Claude 提出经济假设\n只追加，不改以前的\n<b>任务</b>　$job("research_hypothesis")" as Rs4 <<step>>
+  rectangle "<b>research.hypothesis</b>\n→ <b>RES-3</b> EconomicHypothesis" as Ro4 <<res>> <<output>>
+  rectangle "<b>RES-3</b>　research.hypothesis\n<b>RES-4</b>　research.hypothesis_review" as Ri5 <<none>> <<input>>
+  rectangle "②.6-②.7　Quant Researcher 评审\n采用或否决，否决写原因\n<b>任务</b>　人工（review 命令）" as Rs5 <<step>>
+  rectangle "<b>research.hypothesis_review</b>\n→ <b>RES-4</b> HypothesisReview" as Ro5 <<res>> <<output>>
 }
 package "4　调仓与同步券商" as D $C_PIPE {
   rectangle "strategy_input.signal_panel" as Di1 <<none>> <<input>>
@@ -166,6 +186,16 @@ Ci2 -right-> Cs2
 Cs2 -right-> Co2
 Ci3 -right-> Cs3
 Cs3 -right-> Co3
+Ri1 -right-> Rs1
+Rs1 -right-> Ro1
+Ri2 -right-> Rs2
+Rs2 -right-> Ro2
+Ri3 -right-> Rs3
+Rs3 -right-> Ro3
+Ri4 -right-> Rs4
+Rs4 -right-> Ro4
+Ri5 -right-> Rs5
+Rs5 -right-> Ro5
 Di1 -right-> Ds1
 Ds1 -right-> Do1
 Di2 -right-> Ds2
@@ -191,7 +221,7 @@ Es4 -right-> Eo4
 Ei5 -right-> Es5
 Es5 -right-> Eo5
 
-' 隐藏的线固定上下顺序：左边 1 → 2 → 3，右边 4 → 5
+' 隐藏的线固定上下顺序：左边 1 → 2 → 3 → 6，右边 4 → 5
 Ai1 -[hidden]down-> Ai2
 As1 -[hidden]down-> As2
 Ao1 -[hidden]down-> Ao2
@@ -225,6 +255,21 @@ Co1 -[hidden]down-> Co2
 Ci2 -[hidden]down-> Ci3
 Cs2 -[hidden]down-> Cs3
 Co2 -[hidden]down-> Co3
+Ci3 -[hidden]down-> Ri1
+Cs3 -[hidden]down-> Rs1
+Co3 -[hidden]down-> Ro1
+Ri1 -[hidden]down-> Ri2
+Rs1 -[hidden]down-> Rs2
+Ro1 -[hidden]down-> Ro2
+Ri2 -[hidden]down-> Ri3
+Rs2 -[hidden]down-> Rs3
+Ro2 -[hidden]down-> Ro3
+Ri3 -[hidden]down-> Ri4
+Rs3 -[hidden]down-> Rs4
+Ro3 -[hidden]down-> Ro4
+Ri4 -[hidden]down-> Ri5
+Rs4 -[hidden]down-> Rs5
+Ro4 -[hidden]down-> Ro5
 Di1 -[hidden]down-> Di2
 Ds1 -[hidden]down-> Ds2
 Do1 -[hidden]down-> Do2

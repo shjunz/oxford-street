@@ -1,7 +1,7 @@
 @startuml D4-1-pipeline-dag
 ' D4.1 Pipeline DAG - 有哪些任务，每个任务由什么触发、按什么顺序跑哪些步骤。一行 = 一个任务：深色卡片 = 任务名，黄色卡片 = 触发频率，后面的白框 = 步骤，从左到右执行。行按一天里的先后排，手动的放最后。
-' 任务之间只有一处要等：daily_sim 等 data_update 成功；其余都读上游最近一次成功的结果，不等（写在步骤框里）。
-' 失败处理、重跑、不定时的操作、每一步的代码见 README「D4 任务规则」；每一步读写什么：data_update、daily_sim、backtest 写在步骤框里，trading_round 见 D4.3；逻辑转换见 D4.2；部署见 C2-deployment-ibkr。
+' 任务之间只有一处要等：daily_sim 等 data_update 成功；research_hypothesis 靠时间排在 data_update_fed 之后，不等；其余都读上游最近一次成功的结果，不等（写在步骤框里）。
+' 失败处理、重跑、不定时的操作、每一步的代码见 README「D4 任务规则」；每一步读写什么：data_update、data_update_fed、research_hypothesis、daily_sim、backtest 写在步骤框里，trading_round 见 D4.3；逻辑转换见 D4.2；部署见 C2-deployment-ibkr。
 ' Graphviz 在 left to right 里从下往上排，所以这里的行倒着写，图上才是正的顺序。
 
 !include ../common/style.iuml
@@ -83,6 +83,21 @@ rectangle " " as B $C_PIPE {
   rectangle "<b>⑮ 只写当天</b>\n(1) 写 <b>STR-5</b> sim-pnl.csv\n(2) 写 <b>STR-6</b> sim-positions.csv" as B4 <<step>> <<box>>
   rectangle "<b>㉙ 任务结束</b>\n(1) 保存策略文件\n(2) 写 <b>CAT-9、CAT-10</b> 运行审计" as B5 <<step>> <<box>>
 }
+rectangle " " as H $C_PIPE {
+  rectangle "<size:20><b>research_hypothesis</b></size>\n<size:17><b>经济假设</b></size>\n一个 $awst("ECS task")（$awst("security group") oxs-research-sg），不连 IBKR" as H0 <<task>> <<name>>
+  rectangle "<size:20><b>每个交易日</b></size>\n<size:20><b>17:15</b></size>\n㉘.1 $aws("EventBridge")，芝加哥时间，新闻下载后" as H1 <<when>> <<freq>>
+  rectangle "<b>②.3 读输入</b>\n读 <b>RES-1</b> 当天新闻、<b>RES-3、RES-4</b>\n以前提出过的假设和状态" as H2 <<step>> <<box>>
+  rectangle "<b>②.4 调用 Claude</b>\n(1) Anthropic API，Claude Haiku 5.5\n(2) 到 spend limit 时标出触顶，正常结束" as H3 <<step>> <<box>>
+  rectangle "<b>②.5 写结果</b>\n写 <b>RES-2</b> research/news/、\n<b>RES-3</b> research/hypothesis/" as H4 <<step>> <<box>>
+  rectangle "<b>㉙ 任务结束</b>\n写 <b>CAT-9、CAT-10</b> 运行审计\n（含每次调用的 token 数、费用）" as H5 <<step>> <<box>>
+}
+rectangle " " as F $C_PIPE {
+  rectangle "<size:20><b>data_update_fed</b></size>\n<size:17><b>新闻下载</b></size>\n一个 $awst("ECS task")，不连 ib-gateway" as F0 <<task>> <<name>>
+  rectangle "<size:20><b>每个交易日</b></size>\n<size:20><b>16:45</b></size>\n㉘.1 $aws("EventBridge")，芝加哥时间" as F1 <<when>> <<freq>>
+  rectangle "<b>⑨、②.1 下载</b>\n(1) Fed RSS 目录和正文\n(2) 当天正文到 1 MB 就停止" as F2 <<step>> <<box>>
+  rectangle "<b>②.2 写新闻</b>\n(1) 写 <b>RES-1</b> 全文、<b>CAT-6</b> bronze/news/\n(2) 写 <b>RES-1</b> research/news/ 目录" as F3 <<step>> <<box>>
+  rectangle "<b>㉙ 任务结束</b>\n写 <b>CAT-9、CAT-10</b> 运行审计" as F4 <<step>> <<box>>
+}
 rectangle " " as A $C_PIPE {
   rectangle "<size:20><b>data_update_{provider}</b></size>\n<size:17><b>数据更新</b></size>\n每个供应商一个 $awst("ECS task")，增量更新（第一次即全量）" as A0 <<task>> <<name>>
   rectangle "<size:20><b>每个交易日</b></size>\n<size:20><b>16:45</b></size>\n㉘.1 $aws("EventBridge")，芝加哥时间，休市后" as A1 <<when>> <<freq>>
@@ -116,6 +131,8 @@ rectangle " " as C $C_PIPE {
 
 E0 --> E1
 B0 --> B1
+H0 --> H1
+F0 --> F1
 A0 --> A1
 D0 --> D1
 C0 --> C1
@@ -137,6 +154,13 @@ B1 --> B2
 B2 --> B3
 B3 --> B4
 B4 --> B5
+H1 --> H2
+H2 --> H3
+H3 --> H4
+H4 --> H5
+F1 --> F2
+F2 --> F3
+F3 --> F4
 A1 --> A2
 A2 --> A3
 A3 --> A4

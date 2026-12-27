@@ -89,6 +89,7 @@
 | NFR-18 | 规模 | 一年内同时上线的策略不超过 5 个 |
 | NFR-19 | 规模 | 一年内数据供应商不超过 3 个 |
 | NFR-20 | 规模 | dev 暂时不部署到 AWS；以后部署时和 prod 分账号 |
+| NFR-21 | 成本 | 测试阶段：LLM 每月最多 $2，由 Claude Console workspace `oxs-research` 的 spend limit 管，不进 AWS 账单；到线后经济假设当月停止，交易不受影响 |
 
 ## 3. 关键决策
 
@@ -162,6 +163,9 @@
 | AD-58 | `oxs` image 只装 task 用到的依赖：研究用的 scipy、statsmodels、numba 和还没用到的 fastapi、uvicorn 放进 `research` extra，不装进 image；uv 的下载缓存用构建缓存，不留在 image 里；构建时不加 provenance、SBOM 记录（`--provenance=false --sbom=false`），每次 push 在 ECR 只有一条带 tag 的记录；ECR `oxs` 只保留最近 3 个带 tag 的 image（正在运行的和两个可以回滚的），不带 tag 的记录没有规则 | 2026-12-24 实测 image 解压后从 2.52 GB 降到 0.9 GB，压缩后从 0.59 GB 降到约 0.22 GB；每次 task 启动拉 image 原来约 20 秒，是触发到程序开始的最大一段；回滚只需要退回前一两个提交（AD-39）；不带 tag 的记录可能属于保留着的 image index，删了会让它拉不下来 | 保留 30 个 image；多阶段构建去掉 uv（再省约 50 MB） | AD-31、AD-39、AD-57 | I6 |
 | AD-59 | 策略按 deployment 上线：deployment 是一个策略在一个账户上的一段运行（id、账户、mode、资金、开始和结束时间、配置版本、状态 created / active / paused / stopped / closed），登记在 git 里的 `strategy/deployments.yaml`，用 `python -m oxs.live deployment …` 修改，deploy `oxs-compute` 后 schedule 跟着变：占着账户（active、paused、stopped）的 deployment 每个调仓时间点一条 `oxs-rebalance-{deployment}-{HHMM}`（只有 active 是 ENABLED）、一条 `oxs-performance-{deployment}`，命令带 `--deployment`；created、closed 的没有 schedule。mode 是 paper 或 live，必填：一个账户只有一种 mode（registry 和账户 fence 都核对），deployment 的 mode 要等于环境的 `trading_mode`，不等时 `cdk synth` 直接报错，因为 ib-gateway 只用一种账户登录（AD-56）；live 的 deployment 在开放真钱交易前仍被 broker 拒绝。一个账户同一时间只有一个 deployment，切换用 flat switch（第 5.6 节）。并发保护有三层：任务开始时核对 registry 里的状态和时间段；账户锁 `accounts/{账户}/_meta/lock` 让同一账户同时只有一个任务；账户 fence `accounts/{账户}/_meta/deployment.json` 记着占着账户的 deployment，撤单前、下单前各核对一次，所以旧 image 里的任务也下不了单。记录在 `strategy/{策略}/deployments/{id}/`，订单号前缀是 deployment id；这个文件出现之前的 deployment 的 id 是策略名、文件夹是策略文件夹，原有记录、订单号和 schedule 名都不变 | 同一账户换策略、一个策略跑多个账户时，订单、成交、盈亏不混在一起；不加数据库和常驻服务，registry 在 git 里能 review 和回滚，fence 用已有的 S3 条件写；IBKR 撤单原来用 `reqGlobalCancel`，会撤掉 Gateway 登录的所有账户的单，改成只撤本账户的 | DynamoDB 表做 registry 和锁（多一个服务）；registry 放在 S3（不能 review）；同一账户同时跑多个策略（持仓分不开，见 D4 registry R8） | NFR-14、AD-15、AD-24、AD-50 | I2、5.6 |
 | AD-60 | 只保留两个 CloudWatch dashboard：`OXS-Infra`（13 个 section，默认最近 7 天）和 `OXS-Strategy`（11 个 section，默认最近 90 天），取代 AD-40 的 `oxs-infra` 和 AD-54 的 `oxs-strategies`，定义在 `infra/dashboards.py`。两个 dashboard 共用按 C4 步骤编号分的 component（`oxs.runtime.timing.COMPONENTS`）。数据来自 `oxs-live`、`oxs-data-update` 在 S3 上运行时打印的三种 JSON 日志行：每个环节一行 `oxs_step`、每次运行一行 `oxs_run`、业务事件 `oxs_event`，由 Logs Insights 查询；只有 AD-54 的 4 个策略 metric 是 CloudWatch metric，dimension 改成 `Deployment`（历史 deployment 的值仍是策略名）；run id、账户、deployment 只在日志里，不做 dimension。账户、策略、deployment、task 的筛选用 dashboard 的 pattern variable。成本分四种：Actual（AWS/Billing `EstimatedCharges`，在 us-east-1，要先打开 billing alerts）、Estimated（运行秒数 × Fargate 单价）、Allocated（`oxs-live` 的估算按 deployment、账户和 component 归属，component 只算最外层环节）、Shared（ib-gateway、data update、S3、CloudWatch，不分摊）。基础设施启动等待从 ECS 停止事件的 `createdAt`、`startedAt` 算，所以另建一条 rule `oxs-task-stopped` 把 cluster 里每个 task 的停止事件写进 `/aws/events/oxs-task-stopped`，告警的 rule 只发邮件。没有测量的写 N/A，不当成 0 | 一处看全部组件；不加 metric 就不加钱：dashboard 前 3 个免费，Logs Insights 按扫描量收费（每 GB 不到 $0.01），现在的日志每天不到 1 MB；嵌套环节只算最外层，成本不重复计算 | 每个 component、每个 deployment 一个 metric（每个每月 $0.30）；每个策略一个 dashboard；开 Container Insights；Athena 做成本报表 | NFR-14、NFR-15、AD-40、AD-46、AD-54 | I5、I6、5.5 |
+| AD-61 | LLM 经 Anthropic API（Claude Console）调用 Claude Haiku 5.5（`claude-haiku-5-5`），用 `anthropic` SDK 的 Messages API，每次调用的输入不超过 100K token；API key 放 Secrets Manager `oxs/anthropic-api-key`，container 启动前由 `oxs-task-execution` 读取、作为 `ANTHROPIC_API_KEY` 只注入 `oxs-research`，每月手动轮换一次；workspace `oxs-research` 的 spend limit 是 $2。到 spend limit 时 API 拒绝请求，`oxs-research` 在运行审计里标出触顶，正常结束（返回 0），schedule 不停用 | AWS 账户的联系地址在中国，Bedrock 拒绝 Claude 模型，其他模型要先通过企业客户审核；Console 的 spend limit 只管 LLM，到线不会停交易；Haiku 5.5 每百万 token 输入 $0.10、输出 $0.50；超过 100K token 的输入按 5 倍计价 | Amazon Bedrock（Claude、Nova Micro、Gemma 都调用不了）；用 AWS Budgets 管 LLM 费用（Console 的费用不进 AWS 账单） | NFR-14、NFR-21、AD-35 | I3、6 |
+| AD-62 | 新闻只用 Federal Reserve Board 的 RSS（`press_all.xml`、`speeches.xml`），由 `data_update_fed` 每个交易日 16:45 下载，当天正文到 1 MB 就停止；全文原样存在 `providers/fed/bronze/news/`，15 天后删除（当前版本和旧版本都删）；新闻目录和摘要存在 `research/news/`，写入时直接用 Glacier Instant Retrieval，永不删除 | Fed 的网站内容是公有领域，注明来源即可；RSS 只有标题、链接、时间，正文要从网页取；全文 15 天够写摘要和重跑，摘要留下来给以后的 agent 查；文件小于 128 KB，lifecycle 规则默认不转存，所以写入时就指定 storage class | 付费新闻 API；全文永久保存 | NFR-9、NFR-14 | I2、I4 |
+| AD-63 | 新的 ECS task definition `oxs-research`（ARM64，0.5 vCPU / 2 GB，用 image `oxs`），由 schedule group `oxs-research-sg` 里的 `oxs-research` 每个交易日 17:15 启动，不连 ib-gateway；用单独的 task role `oxs-research`，只能读写 S3 的 `research/`、读 `providers/fed/`；用单独的 security group `sg-oxs-research`，inbound 无，`sg-ib-gateway` 不放行它；log group `/ecs/oxs-research` | 和交易分开停用（NFR-21）；task role 不给 strategy/、accounts/ 的权限，security group 连不到 ib-gateway，LLM 的输出碰不到账本和下单 | 放进 `oxs-live` 或 `oxs-data-update`；共用 task role `oxs`、security group `sg-oxs-task` | NFR-12、NFR-14、NFR-21、AD-26、AD-49 | I1、I2、I3、I4 |
 
 ### 3.2 建议和待定
 
@@ -260,7 +264,7 @@ ib-gateway 的 task 由 ECS 启动时（发布、AZ 故障，和 rebalance 无�
 
 计算与调度指每个 ECS service、task 的运行配置（规格、架构、image、命令、超时、重试），以及谁在什么时间启动它。
 
-一次临时 task 从开始到结束（oxs-live、oxs-data-update 相同；data_update 不拿策略的 task lock，公有 gold 有自己的写锁）：
+一次临时 task 从开始到结束（oxs-live、oxs-data-update 相同，oxs-research 计划相同（AD-63）；data_update 不拿策略的 task lock，公有 gold 有自己的写锁）：
 
 | 顺序 | 做什么 |
 |---|---|
@@ -283,6 +287,7 @@ ib-gateway 的 task 由 ECS 启动时（发布、AZ 故障，和 rebalance 无�
 | IBKR 用户名、密码（IBKR 没有 API key）：paper、live 各一套（AD-56） | Secrets Manager，1 个 secret | 是 | ib-gateway，只拿 `trading_mode` 那一套 |
 | `IBKR_*_ACCOUNT_ID` / `_HOST` / `_PORT` / `_CLIENT_ID` | SSM Parameter Store standard parameter | 否 | oxs-live、oxs-data-update |
 | `OXS_S3_BUCKET` | task definition 的环境变量 | 否 | oxs-live、oxs-data-update |
+| Anthropic API key（`ANTHROPIC_API_KEY`，AD-61） | Secrets Manager，1 个 secret `oxs/anthropic-api-key`（还没建） | 是 | oxs-research |
 
 | 资源 | encryption at rest |
 |---|---|
@@ -471,7 +476,9 @@ Quant Developer 在本机 `infra/` 下运行 `npx aws-cdk deploy <stack> -c env=
 | `oxs-live`（ARM64，0.5 vCPU / 2 GB，含 public IPv4）：strategy_example 每天 14 次调仓和 1 次 performance，每月约 17.2 小时 | 按次运行 | strategy_example 约 $0.55 |
 | `oxs-data-update`（ARM64，1 vCPU / 4 GB，含 public IPv4）：每个数据供应商每月约 5.5 小时 | 按次运行 | 每个数据供应商约 $0.32 |
 | Cloud Map private DNS namespace `oxs.local`（Route 53 private hosted zone $0.50，注册的 Gateway $0.10） | 固定月费 | $0.60 |
-| Secrets Manager（1 个 secret） | 固定月费 | $0.40 |
+| Secrets Manager（1 个 secret；`oxs/anthropic-api-key` 建好后 2 个，$0.80） | 固定月费 | $0.40 |
+| `oxs-research`（ARM64，0.5 vCPU / 2 GB，含 public IPv4，AD-63）：还没部署；每个交易日一次，每次约 5 分钟 | 按次运行 | 约 $0.06 |
+| Claude Haiku 5.5（Anthropic 的账单，不在 AWS，AD-61） | Anthropic | 最多 $2（NFR-21） |
 | S3（$0.024 / GB·月；现在是空的，假设 5 GB） | 按存储量 | 约 $0.12 |
 | ECR（$0.10 / GB·月；`oxs` 最多 3 个 image，每个约 0.22 GB，`ib-gateway` 约 0.57 GB，共约 1.3 GB，AD-58） | 按存储量 | 约 $0.13 |
 | CloudWatch：metric 2 + 每个上线的 deployment 4 个、alarm 2 + 每个 deployment 1 个、dashboard 2 个（AD-60）、Logs 5 GB 以内、Logs Insights 查询（打开 dashboard 时按扫描量，每月不到 $0.01） | 免费额度内 | $0；第 3 个 deployment 起 metric 每个 deployment +$1.20 |

@@ -79,6 +79,8 @@ rectangle "AWS（一个 prod 账号）" as AWS <<aws>> {
   }
 }
 
+rectangle "<b>Claude Console</b>（不在 AWS，NFR-21、AD-61）\nworkspace $res("oxs-research") 的 spend limit：每月 <b>$2</b>\n到线后 Anthropic API 拒绝请求\n$job("oxs-research") 在运行审计里标出触顶，返回 0\n不进 $aws("AWS Budgets")，不停用任何 schedule\n还没部署" as LLMCAP <<net>>
+
 rectangle "Quant Developer 的邮箱\n邮件 App 推送到手机（AD-21、AD-37）" as MAIL <<net>>
 
 ECS --> R1
@@ -102,6 +104,7 @@ LAMBDA --> GW : Ⓞ
 LAMBDA --> EB : Ⓞ
 ' 只管排版：「还在收费」和被停用的两项放在同一列，排在它们下面；四个图标排成一列
 LAMBDA -[hidden]-> LEFT
+MAIL -[hidden]-> LLMCAP
 L1 -[hidden]left- L2
 L2 -[hidden]left- L3
 L3 -[hidden]left- L4

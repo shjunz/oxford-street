@@ -27,6 +27,7 @@
 | 市场数据 | `MKT` | DailyBar、IntradayBar、FeatureValue | DailyBar、IntradayBar：数据供应商；FeatureValue：本系统（由公有 gold 算出） | ⑪.4、⑪.5 | 未定义 |
 | 策略与调仓 | `STR` | Strategy、UniverseMembership、Run、TargetWeight、SimPnl、SimPosition、Deployment | Strategy、UniverseMembership、Deployment：策略配置和 deployment 登记；Run、TargetWeight、SimPnl、SimPosition：本系统 | 人工、⑥、⑫.1、㉔、⑮（daily_sim） | 未定义 |
 | 执行与账户 | `EXE` | Order、Fill、EquitySnapshot、PositionSnapshot、StrategyPnl、PerformanceAttribution、ClosePrice、Reconciliation、Settlement、MarginSnapshot、OrderEvent | 订单意图和去重：本系统；订单状态、订单状态变化、成交、净值、持仓、保证金、收盘价：IBKR；StrategyPnl、PerformanceAttribution、Reconciliation、Settlement：本系统（由其他实体算出） | ⑧、⑯.3、⑰、㉓、㉕.3、㉕.4、㉖.2、㉖.4 | 未定义 |
+| 研究 | `RES` | NewsArticle、NewsSummary、EconomicHypothesis、HypothesisReview | NewsArticle：新闻供应商；NewsSummary、EconomicHypothesis：本系统（经 Anthropic API 由 LLM 写出）；HypothesisReview：Quant Researcher | ②.2、②.5、②.7 | 未定义 |
 | 数据目录与运行元数据 | `CAT` | Provider、ProviderDataset、ProviderField、FieldMap、DataFile、DownloadRecord、CleanRecord、FeatureRecord、AuditLog、ObjectEntry、Report | 供应商目录：人工维护的版本；其余：写数据的步骤 | 人工、⑪.1、⑪.2、⑪.4、⑪.5、⑮、㉗、㉙ | 未定义 |
 
 外部系统的 ID 如下，名字和 C1-context 相同。C1 里不和本系统交换数据的元素和箭头（①-④、只登录 IBKR 的人）不列：
@@ -34,11 +35,13 @@
 | 外部系统 | ID | C1 里的元素 | 和本系统交换的数据 |
 |---|---|---|---|
 | Oxford Street | `SYS` | Oxford Street（Software System） | — |
-| Quant Researcher | `EXT-QR` | Quant Researcher（Person） | ㉚ 取数据到本机 |
+| Quant Researcher | `EXT-QR` | Quant Researcher（Person） | ②.6 看经济假设；②.7 写回假设的状态；㉚ 取数据到本机 |
 | Quant Developer | `EXT-QD` | Quant Developer（Person） | ⑥ 策略上线 / 下线；㉚ 取数据到本机 |
 | QuantConnect | `EXT-QC` | QuantConnect（External） | ⑤ 移植策略，带来策略配置 |
 | Oxford Street Data Provider | `EXT-DP` | 同名（External） | ⑩ 期货合约信息（含交易时段）、日线、日内 K 线 |
 | IBKR TWS | `EXT-IBKR` | 同名（External） | ⑧ ⑯ ⑰ ㉕ 进，㉓ 出 |
+| Federal Reserve Board | `EXT-FED` | 同名（External） | ②.1 新闻目录和正文 |
+| Anthropic API | `EXT-ANT` | 同名（External） | ②.4 过滤、写摘要、提出经济假设 |
 
 ## R2 实体
 
@@ -85,10 +88,18 @@
 | REF-4 | RollSchedule | REF | 一个到期月合约 | 概念实体 |
 | EXE-10 | MarginSnapshot | EXE | 策略 × 记录时刻 | 概念实体 |
 | EXE-11 | OrderEvent | EXE | 订单 × 状态变化 | 概念实体 |
+| RES-1 | NewsArticle | RES | 供应商 × 新闻 | 概念实体 |
+| RES-2 | NewsSummary | RES | 新闻 × 运行 | 概念实体 |
+| RES-3 | EconomicHypothesis | RES | 一条经济假设 | 概念实体 |
+| RES-4 | HypothesisReview | RES | 经济假设 × 评审时刻 | 概念实体 |
 
 **共享特征和策略专属信号的分界**：FeatureValue 只放多个策略都会用的特征（收益、波动率、ADV 等），由 ⑪.5 从公有 gold 算出；只有一个策略用的信号（例如 strategy_example 的 12-1 动量）留在策略的 `weights.py`（⑬），不进 feature 层。
 
 **策略需要才进 R2**：策略和系统运行用不到的 IBKR 数据不提取，也不进 R2；IBKR 能给的数据不论采不采，都按四级记在 [IBKR 期货数据能力目录](provider/IBKR/futures-data-catalog.md)，供 Quant Researcher 参考。
+
+**新闻全文只存 15 天**：NewsArticle 的全文在 bronze，15 天后由 S3 lifecycle 删掉；标题、链接、发布时间另存在新闻目录，长期保存，所以 15 天以后只能从链接回到原文。
+
+**经济假设只追加**：EconomicHypothesis、HypothesisReview 写进去以后不改；改状态 = 追加一条 HypothesisReview，最新的一条就是当前状态，没有评审记录的假设是待看。
 
 **特征只按最新 gold 算**：gold 修订后重算并覆盖，不像 gold 那样带 known_from，所以不能还原过去某一时刻算出的值。要保留旧结果就写新版本 `v{n}`。
 
@@ -129,6 +140,12 @@
 | `run_output.settlement` | 运行输出 | EXE-9 Settlement | 一个 deployment | `performance --settle` 时 |
 | `run_output.margin_snapshot` | 运行输出 | EXE-10 MarginSnapshot | 策略 × 记录时刻 | 每次调仓下单前；每个交易日收盘后 |
 | `run_output.order_event` | 运行输出 | EXE-11 OrderEvent | 订单 × 状态变化 | 发单、同步券商时 |
+| `src.news_feed` | 来源 | —（外部 `EXT-FED`） | 一篇新闻 | 每个交易日 |
+| `bronze.fed.news` | bronze | RES-1 NewsArticle（全文）+ CAT-6 DownloadRecord | 一篇新闻（原样） | 每个交易日 |
+| `research.news_index` | 研究 | RES-1 NewsArticle（标题、链接、发布时间） | 一篇新闻 | 每个交易日 |
+| `research.news_summary` | 研究 | RES-2 NewsSummary | 新闻 × 运行 | 每个交易日，新闻下载之后 |
+| `research.hypothesis` | 研究 | RES-3 EconomicHypothesis | 一条经济假设 | 每个交易日，新闻下载之后 |
+| `research.hypothesis_review` | 研究 | RES-4 HypothesisReview | 经济假设 × 评审时刻 | Quant Researcher 运行 review 时 |
 
 ## R4 步骤
 
@@ -139,7 +156,15 @@
 | 编号 | C4 转移数据 | 逻辑转换（D4.2） | 任务 · 请求（D4.1） | C4 视图 |
 |---|---|---|---|---|
 | ① | 行情与基本面数据 | 不涉及数据集 | 人工 | C1、C2 |
-| ② | 研究和回测代码 | 不涉及数据集 | 人工 | C1、C2、C3-research |
+| ② | 新闻、经济假设、研究和回测代码 | ②.1-②.8 的合称 | (1) data_update_fed<br>(2) research_hypothesis<br>(3) 人工 | 不单独画，写成子步骤 |
+| ②.1 | GET 新闻目录和正文 | src.news_feed → 内存 | data_update_fed | C1、C2 |
+| ②.2 | 新闻全文（bronze）、新闻目录 | src.news_feed → bronze.fed.news、research.news_index | data_update_fed | C2 |
+| ②.3 | 当天的新闻、以前提出过的假设和状态 | 读 bronze.fed.news、research.news_index、research.hypothesis、research.hypothesis_review | research_hypothesis | C2 |
+| ②.4 | 过滤、写摘要、提出经济假设的请求 | 经 Anthropic API，不写数据集 | research_hypothesis | C1、C2 |
+| ②.5 | 新闻摘要、经济假设 | → research.news_summary、research.hypothesis | research_hypothesis | C2 |
+| ②.6 | 待看的经济假设 | 读 research.hypothesis、research.hypothesis_review | 人工（review 命令） | C2 |
+| ②.7 | 假设的状态和否决原因 | → research.hypothesis_review | 人工（review 命令） | C1、C2 |
+| ②.8 | 研究和回测代码 | 不涉及数据集 | 人工 | C1、C2、C3-research |
 | ③ | 策略通用函数 | 不涉及数据集 | 人工 | C1、C2、C3-research |
 | ④ | 表现好的策略需要的数据清单 | 不涉及数据集 | 人工 | C1、C2 |
 | ⑤ | 表现好的策略 | 移植策略 → src.strategy_config | 人工 | C1、C2 |
@@ -203,6 +228,8 @@
 | 任务 | 每个 | 步骤 | 触发 |
 |---|---|---|---|
 | `data_update_{provider}` | 数据供应商 | ㉘.1-㉘.4、⑨、⑩、⑪.1-⑪.5、㉙ | EventBridge，每个交易日 16:45（芝加哥时间），增量更新，第一次即全量；`--rebuild` 手动全量重建 |
+| `data_update_fed` | 新闻供应商 Fed | ㉘.1、⑨、②.1、②.2、㉙ | EventBridge（`oxs-live-sg`），每个交易日 16:45（芝加哥时间）；不连 ib-gateway；当天的正文到 1 MB 就停止下载，任务仍正常结束 |
+| `research_hypothesis` | — | ㉘.1、②.3-②.5、㉙ | EventBridge（`oxs-research-sg`），每个交易日 17:15（芝加哥时间），在新闻下载之后；Console 的 spend limit 到线时标出触顶，任务仍正常结束 |
 | `trading_round_{strategy}` · 请求 `rebalance` | 策略 | ㉘、⑦-⑬、⑯-㉔、㉙ | EventBridge，按调仓频率定时触发 |
 | `trading_round_{strategy}` · 请求 `performance` | 策略 | ㉘、㉕-㉗、㉙ | EventBridge，每个交易日 16:15（芝加哥时间） |
 | `backtest_{strategy}` | 策略 | ㉘.1、⑭、⑮ | Quant Developer 在本机手动运行（不是 ECS task，结果写在本机），随时可跑，不需要账户；上线前必须看过报告 |
@@ -218,7 +245,8 @@
 | CloudWatch Logs | ECS task 和 ib-gateway 的标准输出、错误输出，只用来排查问题（运行记录和审计在 S3）；每个 log group 保留 30 天 | I2、基础设施 README 5.6 |
 | ECS task（data_update） | 运行 data_update；task definition `oxs-data-update` 在 `infra/compute_stack.py`，1 vCPU / 4 GB，部署后按实际用量调整 | D4.1、C2-deployment-ibkr、I2 |
 | EventBridge | 定时触发 data_update、trading_round（backtest 没有规则；daily_sim 怎么触发：未定义） | D4.1、C2-deployment-ibkr、I2 |
-| AWS Secrets Manager | 一个 secret：IBKR 用户名和密码（给 IB Gateway）；IBKR 没有 API key | C2-deployment-ibkr、I3 |
+| AWS Secrets Manager | 两个 secret：IBKR 用户名和密码（给 IB Gateway）；Claude Console 的 API key `oxs/anthropic-api-key`（给 `oxs-research`）；IBKR 没有 API key | C2-deployment-ibkr、I3 |
+| ECS task（research_hypothesis） | 运行 research_hypothesis；task definition `oxs-research`，0.5 vCPU / 2 GB ARM64；image 和 `oxs` 相同，不装 research extra | I2 |
 | SSM Parameter Store | standard parameter（免费）：IBKR 账户 ID、Gateway 地址和端口、client ID，作为环境变量注入 ECS task | C2-deployment-ibkr、I3 |
 | IB Gateway | 连接 IBKR；private DNS name `ib-gateway.oxs.local` | C2-deployment-ibkr、I1 |
 | VPC | 两个 AZ 各一个 public subnet，没有 NAT Gateway；S3 走 S3 gateway endpoint；inbound 靠 security group 挡住 | I1 |
@@ -257,13 +285,18 @@
 | CAT-5 DataFile + CAT-6 DownloadRecord | `bronze.{provider}.{dataset}` | `providers/{provider}/bronze/{dataset}/{download_date}_{filters}.csv` + `.json` | ⑪.1 | ⑨、⑪.2、⑪.3、㉚ |
 | CAT-5 DataFile + CAT-7 CleanRecord | `gold.*` | 每个 gold `.parquet` 旁的同名 `.json` | ⑪.2、⑪.4 | — |
 | CAT-5 DataFile + CAT-8 FeatureRecord | `feature.*` | 每个 feature `.parquet` 旁的同名 `.json`（特征定义版本、代码版本、用到的 gold 文件和它们的 ETag、品种） | ⑪.5 | — |
-| CAT-9 AuditLog + CAT-10 ObjectEntry | — | `providers/{provider}/_meta/audit/{run_id}.json`；`strategy/{name}/_meta/audit/{run_id}.json` | ㉙ | — |
+| CAT-9 AuditLog + CAT-10 ObjectEntry | — | `providers/{provider}/_meta/audit/{run_id}.json`；`strategy/{name}/_meta/audit/{run_id}.json`；`research/_meta/audit/{run_id}.json`（含每次 LLM 调用的输入、输出、token 数、费用） | ㉙ | — |
 | CAT-11 Report | `run_output.report` | `strategy/{name}/records/*.pdf`、`records/backtest-returns.csv` | ㉗、⑮（backtest） | 未定义 |
 | STR-7 Deployment | `src.deployment_registry` | `strategy/deployments.yaml`（Git 仓库，不在 S3） | 人工（⑥，`python -m oxs.live deployment …`） | ⑥、㉘.5、⑯、㉓、㉕、㉙ |
 | EXE-8 Reconciliation | `run_output.reconciliation` | `strategy/{name}/records/ibkr-reconciliation.csv` | ㉖.2 | 人工对账 |
 | EXE-9 Settlement | `run_output.settlement` | `strategy/{name}/records/settlement.json` | ㉗（`--settle`） | ⑥（`deployment close`） |
 | EXE-10 MarginSnapshot | `run_output.margin_snapshot` | `strategy/{name}/records/ibkr-margin.csv` | ⑰、㉕.4 | 人工对账 |
 | EXE-11 OrderEvent | `run_output.order_event` | `strategy/{name}/records/ibkr-order-events.csv` | ⑯.3、㉓、㉕.3 | 人工对账 |
+| RES-1 NewsArticle（全文）+ CAT-6 DownloadRecord | `bronze.fed.news` | `providers/fed/bronze/news/{download_date}_{feed}.jsonl` + `.json`（15 天后删掉） | ②.2 | ②.3 |
+| RES-1 NewsArticle（标题、链接、发布时间） | `research.news_index` | `research/news/date={YYYY-MM-DD}/index.jsonl`（Glacier Instant Retrieval） | ②.2 | ②.3 |
+| RES-2 NewsSummary | `research.news_summary` | `research/news/date={YYYY-MM-DD}/summary.jsonl`（Glacier Instant Retrieval） | ②.5 | ②.3（agent 阶段查以前的新闻） |
+| RES-3 EconomicHypothesis | `research.hypothesis` | `research/hypothesis/date={YYYY-MM-DD}/{run_id}.json` | ②.5 | ②.3、②.6 |
+| RES-4 HypothesisReview | `research.hypothesis_review` | `research/hypothesis_review/{hypothesis_id}/{reviewed_at}.json` | ②.7 | ②.3、②.6 |
 | CAT-12 AccountFence | — | `accounts/{account}/_meta/deployment.json`；账户锁 `accounts/{account}/_meta/lock` | ⑯、㉕（第一次运行时占用）、㉗（结算后释放） | ⑯、㉓、㉕ |
 
 ## R7 术语统一
