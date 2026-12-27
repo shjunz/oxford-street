@@ -193,8 +193,8 @@ PR 安排指每个 PR 的内容，按顺序合并。顺序按五条原则排：�
 | --- | --- |
 | 1 | 已提交（323ba66） |
 | 2、3 | 已提交（7b558cc，一次提交） |
-| 4 | 进行中：Claude Console 版的设计已提交（8d79a0e）；2026-12-27 改回 Bedrock，经 Bedrock 调用 Amazon Nova Micro 已成功（CLI 和 `boto3` 的 Converse API 都通过；Claude Haiku 5.5 在 Bedrock 上仍对这个账户拒绝；本机用 `aws login` 的凭证时 `boto3` 要装 `botocore[crt]`；Nova Micro 返回的 JSON 包在 ```json 代码块里，PR 8 解析前要去掉，或者改用 `toolConfig` 让模型按 schema 回答）；2026-12-27 已按第 5.2 节的清单把文档和图改回 Bedrock，C4、D、I 图已重新生成，第 2 部分的 LLM 费用按 token 数重算成约 $0.83（Infra README 第 6 节、I6 同一个数）；下一步：提交 PR 4（提交前运行 `detect_changes`），提交后运行 `make gitnexus` |
-| 5 | 进行中：代码、测试和文档已改完（AD-64）；等部署：非交易时间先 deploy `oxs-compute` 再 deploy `oxs-ops`，用 `-c image_tag=e3c6a94cbaf8f2e8d23129c7e74133febbeea509`（现在运行的 image），这次只改名，不顺带上线 PR 2–4 的代码；部署后核对 `oxs-live-sg` 里 ENABLED 的 schedule 和改名前的一条不差 |
+| 4 | 进行中：Claude Console 版的设计已提交（8d79a0e）；2026-12-27 改回 Bedrock，经 Bedrock 调用 Amazon Nova Micro 已成功（CLI 和 `boto3` 的 Converse API 都通过；Claude Haiku 5.5 在 Bedrock 上仍对这个账户拒绝；本机用 `aws login` 的凭证时 `boto3` 要装 `botocore[crt]`；Nova Micro 返回的 JSON 包在 ```json 代码块里，PR 8 解析前要去掉，或者改用 `toolConfig` 让模型按 schema 回答）；2026-12-27 已按第 5.2 节的清单把文档和图改回 Bedrock，C4、D、I 图已重新生成，第 2 部分的 LLM 费用按 token 数重算成约 $0.83（Infra README 第 6 节、I6 同一个数）；2026-12-27 另外精简了 `docs/`（I2–I4 图下方的表格移进 Infra README 第 5.2–5.4 节，重复内容合并，I1–I5、D1、D2.1、D2.2 的箭头和编号不再重叠，C2-containers 的左边拆成上下两张图（上：写数据和调用，下：从两个存储读），右边一张共用的表格多一列读写，C2-deployment 的表格只列 ㉘.1–㉘.4，删掉了旧的 `2026_12_13_pr_plan.md`、`2026_12_23.md`（「每个 PR 都要做的事」并进第 7 部分，部署身份并进 Infra README 第 5.7 节），`steps.py` 改成只要求 System README 指向 registry R4 和 C2 的表格），和 PR 4 一起提交；下一步：提交 PR 4（提交前运行 `detect_changes`），提交后运行 `make gitnexus` |
+| 5 | 已部署（2026-12-27）：schedule 同名换 group，CloudFormation 一次部署做不了，所以 `oxs-compute` 分两次部署（AD-64），之后又带 `-c image_tag=e3c6a94cbaf8f2e8d23129c7e74133febbeea509` 补部署了一次，task 仍用现在运行的 image；再部署了 `oxs-ops`、`oxs-identity`；`oxs-live-sg` 里 ENABLED 的 18 条 schedule 和改名前一条不差 |
 | 6–14 | 未开始 |
 
 ## 5. 需要确认的事
@@ -207,39 +207,37 @@ PR 安排指每个 PR 的内容，按顺序合并。顺序按五条原则排：�
 
 ### 5.2 oxs_hypothesis agent
 
-- **改回 Bedrock 要改的文档**（2026-12-27 定的范围，删除的内容已逐条确认；2026-12-27 已做完，另外删了清单漏掉的 AD-27、AD-35、I1 和 I6 的 SSM 框里的 Anthropic API key，D2、D3 的模型 ID 示例改成 `amazon.nova-micro-v1:0`）：Claude Console 只写进了文档，`src/`、`infra/`、`tests/` 和依赖里都没有 Anthropic 的集成，所以只改文档和图。
-  - **要删掉的**：Infra README 第 5.3 节的 Anthropic API key 一行、第 6 节费用表里 Claude Haiku 5.5 一行；AD-9 里「以后的 Anthropic API key」；I3 的 SSM SecureString `/oxs/anthropic/ANTHROPIC_API_KEY` 和连线 Ⓡ；I2 运行配置里的 `ANTHROPIC_API_KEY`；I5 的「Claude Console」框；I6 的「Anthropic（不在 AWS 账单里）」框；`links.iuml` 的 Ⓡ。
-  - **要改写的**：NFR-21 改成 LLM 每月 $2、由 `oxs-research-budget` 管；AD-61 改成经 Bedrock 的 Converse API 调用 Nova Micro，task role 有 `bedrock:InvokeModel`，不存 API key，写明为什么改回（地区改了以后 Bedrock 可用）；AD-63 的 task role 加 Bedrock 权限；`links.iuml` 的 Ⓢ 改成 `oxs-research` → `bedrock-runtime.eu-west-2.amazonaws.com`（经 IGW，HTTPS）；I1 的 Anthropic API 框改成 AWS regional services 里的 Amazon Bedrock；I3 加 task role `oxs-research` 到 Bedrock 的权限；I6 加 Bedrock 一项（约 $0.9）。
-  - **C4 和数据架构**：`workspace.dsl` 的外部系统 `Anthropic API` 改成 `Amazon Bedrock`（AWS 托管的服务，仍画在系统外），②.4 的说明改成 Converse API 和 Nova Micro；registry 的 EXT-ANT 改成 Bedrock，R4 的 ②.4、R5 的密钥一行同步；D1 的外部系统说明、System_architecture README 的 C1 一段、D4.1 `research_hypothesis` 的 ②.4 框同步；重新生成 C4、D、I 图。
-  - **计划和成本**：第 1、2、3 部分已经按 Bedrock 改好；第 6 部分的「开 Claude Console 的账户」已删掉。
-- **PR 4 的设计**：2026-12-27 确认，已写进 C1、C2（container 在 `/src/oxs/research/hypothesis`）、D1–D4、I1–I6 和 registry；C3 等 `src/oxs/research/hypothesis/` 有代码时再加（PR 8）。下面写到 Anthropic API、Claude Console、API key 的地方，2026-12-27 起按上一条的清单改成 Bedrock。
-  - **C1 外部系统**：新增 `Federal Reserve Board`（新闻稿、讲话的 RSS 和网页）、`Anthropic API`（Claude Console，Claude Haiku 5.5）。
-  - **C2 container**：新增 `经济假设`（Python CLI，`src/oxs/research/hypothesis/`，ECS task `oxs-research`）；新闻下载放进已有的 `数据ETL`，供应商名 `fed`。
-  - **步骤**：② 改成 ②.1–②.8 的合称，原来的 ② 改成 ②.8：②.1 Fed → 数据ETL，GET 新闻目录和正文；②.2 数据ETL → 共享数据，新闻全文（bronze）、新闻目录；②.3 共享数据 → 经济假设，当天的新闻、以前提出过的假设和状态；②.4 经济假设 → Anthropic API，过滤、写摘要、提出经济假设；②.5 经济假设 → 共享数据，新闻摘要、经济假设；②.6 共享数据 → Quant Researcher，待看的经济假设；②.7 Quant Researcher → 经济假设，假设的状态和否决原因；②.8 Quant Researcher → QuantConnect，研究和回测代码。
-  - **域和实体**：新增域 `RES`（研究）：RES-1 NewsArticle（供应商 × 新闻）、RES-2 NewsSummary（新闻 × 运行）、RES-3 EconomicHypothesis（一条假设）、RES-4 HypothesisReview（假设 × 评审时刻）。
-  - **数据集和存放对象**：`bronze.fed.news` → `providers/fed/bronze/news/{download_date}_{feed}.jsonl` + `.json`，15 天后由 S3 lifecycle 删掉；`research.news_index` → `research/news/date={YYYY-MM-DD}/index.jsonl`（标题、链接、发布时间，Glacier Instant Retrieval）；`research.news_summary` → `research/news/date={YYYY-MM-DD}/summary.jsonl`（Glacier Instant Retrieval）；`research.hypothesis` → `research/hypothesis/date={YYYY-MM-DD}/{run_id}.json`；`research.hypothesis_review` → `research/hypothesis_review/{hypothesis_id}/{reviewed_at}.json`；运行审计 → `research/_meta/audit/{run_id}.json`。以前的文件都不改，只追加。
-  - **任务**：`data_update_fed`（㉘.1、⑨、②.1、②.2、㉙；`oxs-live-sg` 里每个交易日 16:45 芝加哥时间，不连 ib-gateway）；`research_hypothesis`（㉘.1、②.3–②.5、㉙；`oxs-research-sg` 里每个交易日 17:15 芝加哥时间）；`review` 命令是 Quant Researcher 在本机手动运行，不是任务。
-  - **schema**：D3 新增 `economic-hypothesis.schema.json`（`hypothesis_id`、`run_id`、`created_at`、`trading_day`、`economic_logic`、`mechanism`、`instruments`、`expected_direction`、`horizon_days`、`cited_news_ids`、`model`、`prompt_version`）和 `hypothesis-review.schema.json`（`hypothesis_id`、`reviewed_at`、`reviewer`、`status` 取 `pending` / `adopted` / `rejected`、`reason`）。
-  - **I 文档**：NFR-21 LLM 每月 $2，由 Console 的 spend limit 管；AD-61 LLM 经 Anthropic API 调用，API key 放 SSM SecureString `/oxs/anthropic/ANTHROPIC_API_KEY`（AD-9，2026-12-27 从 Secrets Manager 改过来）；AD-62 新闻来源和保存期限（Fed RSS，全文 15 天，目录和摘要放 Glacier Instant Retrieval）；AD-63 `oxs-research` 的 task 规格（0.5 vCPU / 2 GB，ARM64），单独的 task role `oxs-research`（只能读写 `research/`、读 `providers/fed/`）和 security group `sg-oxs-research`（inbound 无，`sg-ib-gateway` 不放行它）；`links.iuml` 加 Ⓡ Ⓢ Ⓣ；I1 加到 Anthropic API 和 Fed 的出口，I2 加 `oxs-research` 和两条 schedule，I3 加 API key 参数和 task role，I4 加 `research/` 前缀和 lifecycle，I5 加 Console 的 spend limit，I6 加 `oxs-research` 和 Anthropic 的费用。
+- 没有待确认的事。
 
 ### 5.3 基金 Scorecard
 
 - 没有待确认的事。
 
+### 5.4 部署
+
+以下两条是 2026-12-23 第一次部署时发现的。
+
+- **Infra README 第 5.7 节第一次部署的顺序**：文档里 `oxs-ops` 是第 6 步，在 Gateway 启动之后；第一次部署时先部署了 `oxs-ops`，$3 的自动停用在 Gateway 启动前就有了。要决定是否把文档里的顺序改成先部署 `oxs-ops`。
+- **CDK 的 cross-stack reference 警告**：`cdk synth` 提示没设 `@aws-cdk/core:defaultCrossStackReferences`，现在默认 strong，不影响部署；要决定要不要在 `cdk.json` 里显式写上。
+
+### 5.5 架构文档
+
+- **I1 的 Ⓔ Ⓣ 线**：IGW 到 Internet 的线贴着 ECS cluster 的右边往下走（以前就是这样）；试过两种排法都更乱，暂时不改。
+
 ## 6. 需要你做的事
 
 需要你做的事指做 PR 时要你本人操作的步骤，做完后删掉对应的条目。
 
-- **把 IBKR 登录从 Secrets Manager 搬到 SSM SecureString**（AD-9，2026-12-27 定）：代码已改成从 `/oxs/ibkr/PAPER_TWS_USERID`、`/oxs/ibkr/PAPER_TWS_PASSWORD` 读登录，这两个参数要在下一次 deploy `oxs-compute` 之前放好，否则 Gateway 下一个时间窗口登录不了。按顺序做：
-  1. 你在非交易时间运行 `aws secretsmanager get-secret-value --secret-id oxs/ibkr/credentials --region eu-west-2` 看现在的 paper 用户名、密码，再运行 `read -s V && aws ssm put-parameter --name /oxs/ibkr/PAPER_TWS_USERID --type SecureString --value "$V" --region eu-west-2`，`PAPER_TWS_PASSWORD` 同样；有 live 账户时再放 `LIVE_` 开头的两个。
-  2. 告诉 Claude 放好了。Claude 先运行 `npx aws-cdk deploy oxs-compute -c env=prod --exclusively`（ib-gateway 不再引用 secret），再运行 `npx aws-cdk deploy oxs-identity -c env=prod`（template 里去掉 secret；它的 `RemovalPolicy` 是 RETAIN，secret 本身还在）。顺序不能反：`oxs-compute` 还在用 secret 的 export 时，`oxs-identity` 删不掉它。可以和下面 PR 5 的部署一起做。
-  3. 下一个 Gateway 时间窗口里确认 Gateway 用 paper 用户名自动登录成功，再由你运行 `aws secretsmanager delete-secret --secret-id oxs/ibkr/credentials --region eu-west-2` 删除旧 secret（默认 30 天内可以恢复），从此每月少 $0.40。
-- **批准 PR 5 的部署**：PR 5 的代码提交后，在非交易时间（周末或收盘后）告诉 Claude 可以部署。Claude 在 `infra/` 下先运行 `npx aws-cdk deploy oxs-compute -c env=prod -c image_tag=e3c6a94cbaf8f2e8d23129c7e74133febbeea509`，再运行 `npx aws-cdk deploy oxs-ops -c env=prod`，然后核对 `oxs-live-sg` 里 ENABLED 的 schedule 和改名前的 18 条一条不差（改名前的列表在 Claude 的临时目录里，没有时用 `aws scheduler list-schedules --group-name oxs` 在部署前重新记一份）。部署前要先运行 `aws login`。
+- **删除旧的 IBKR secret**（AD-9）：IBKR 登录已经搬到 SSM SecureString（2026-12-27 部署）。下一个 Gateway 时间窗口（2026-12-28 周一 08:15 起）里确认 Gateway 用 paper 用户名自动登录成功后，你运行 `aws secretsmanager delete-secret --secret-id oxs/ibkr/credentials --region eu-west-2` 删除旧 secret（默认 30 天内可以恢复），从此每月少 $0.40。
+- **打开 IAM 用户看账单的权限**：用 root 在 Account 页打开 "IAM user and role access to Billing information"，`oxs-deployer` 才能看 Bills、Cost Explorer、Budgets。
 
 ## 7. 每个 PR 都要做的事
 
 - **改代码前**：对每个要改的函数、类用 GitNexus `impact` 查调用方和所属流程，在 PR 描述里写明风险等级；HIGH、CRITICAL 先停下说明。结果是 `UNKNOWN` 或调用方为空时，用文本搜索确认，不当作没有影响。
 - **改完、提交前**：用 GitNexus `detect_changes`（scope all）核对这次改到的符号和流程是否都是预期的，结果带 `partial` 或 `truncated` 时重跑。
+- **清单**：在[代码待更新清单](2026_12_08.md)里删掉做完的条目，只做了一部分的改成还剩什么。
+- **Schema**：运行记录的格式变了，就同步改 `docs/architecture/Data_architecture/D3_physical/schemas/`，并让 `tests/integration_test/test_record_schemas.py` 通过。
+- **图**：发现图本身画错了，在同一个 PR 里改图；C1、C2 只在你明确同意时才改。
 - **架构文档**：按 `.claude/rules/architecture-docs.md` 同步，运行对应的 `make diagrams`、`make data-diagrams`、`make infra-diagrams`、`make test-diagrams`。
 - **成本**：改到新闻量、模型、调用次数或 AWS 资源时，同步更新第 2 部分的成本估算。
 - **报告样例**：改到回测报告、每日仿真、实盘报告或两个 dashboard 的格式时，用 strategy_example 的数据重新生成 `docs/report_example/` 里对应的样例。

@@ -6,7 +6,8 @@ tables from it. Run as a script (by `make diagrams` and `make data-diagrams`) it
     1. workspace.dsl gives one step two different texts
     2. a D or network diagram or document uses a number workspace.dsl does not define, or a Roman numeral
     3. registry.md R4 does not list every step exactly once with the C4 text (its "C4 转移数据" column)
-    4. docs/architecture/System_architecture/README.md leaves a step out
+    4. docs/architecture/System_architecture/README.md does not point to the full step tables (registry.md R4, which
+       check 3 keeps complete, and the key table of C2), or names a step workspace.dsl does not define
 
     uv run --no-project python docs/architecture/System_architecture/render/steps.py <repo root>
 """
@@ -23,7 +24,7 @@ from pathlib import Path
 STEPS = "①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳㉑㉒㉓㉔㉕㉖㉗㉘㉙㉚"
 ROMAN = re.compile("[\u2160-\u217f]")
 
-# Document that walks through every step in words, relative to the repository root
+# Document that introduces the steps and points to their full tables, relative to the repository root
 ARCH_README = "docs/architecture/System_architecture/README.md"
 
 # Blocks of the key tables, in order: research, then the 6 tasks of D4.1. name -> (heading, when it runs)
@@ -206,10 +207,14 @@ def check(root: Path) -> list[str]:
                 errors.append(f"registry.md R4: {name} 的「C4 转移数据」应为：{text}")
     errors += [f"registry.md R4: {step}{task and f'（{task}）'} 在 workspace.dsl 里没有" for step, task in rows]
 
-    # Architecture README
-    readme = step_refs((root / ARCH_README).read_text(encoding="utf-8"))
-    for step in sorted(known - readme - set(PARENTS)):
-        errors.append(f"{ARCH_README}: 没有写到 {step}")
+    # Architecture README: points to the full tables instead of listing every step; numbers it names must exist
+    text = (root / ARCH_README).read_text(encoding="utf-8")
+    if "registry.md" not in text or "R4" not in text:
+        errors.append(f"{ARCH_README}: 要指向步骤全表 registry.md R4")
+    if "图右边的表格" not in text:
+        errors.append(f"{ARCH_README}: 要指向 C2 图右边的表格")
+    for step in sorted(step_refs(text) - known - set(PARENTS)):
+        errors.append(f"{ARCH_README}: {step} 在 workspace.dsl 里没有定义")
     return errors
 
 

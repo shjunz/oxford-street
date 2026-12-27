@@ -10,16 +10,18 @@
 
 ![C2 Container](C2-containers.svg)
 
-Oxford Street 框里分两块："/src/oxs" 是代码 container；"AWS S3 · Oxford Street 云数据" 是存储，放共享数据（原始数据 bronze 和所有策略共用的公有 gold）和运行记录。箭头表示数据流向，编号是先后顺序。图右边的表格分 7 类：研究、策略移植与上线，加上 [D4.1 任务 DAG](../Data_architecture/D4_lineage/D4-1-pipeline-dag.svg) 的 6 个任务；几个任务共用的步骤在每个任务里各列一行：
+图的左边上下两张：上图画写数据和调用的箭头（代码 → 存储、外部系统 → 代码、代码之间），下图只画从「策略数据」「共享数据」读的箭头（存储 → 代码或人），这样读的箭头不用绕过整张图。
 
-- **研究、策略移植与上线（①–⑥、㉚，人工）**：① QuantConnect Data Provider API 给 QuantConnect 提供行情与基本面数据 → ②.6 Quant Researcher 用 review 命令查看待看的经济假设 → ②.7 写回假设的状态（采纳或否决）和否决原因，追加写进共享数据 → ②.8 Quant Researcher 在 QuantConnect 研究、回测策略（规则策略、因子策略）→ ③ 从 QuantConnect 移植策略通用函数到 `src/oxs/research/` → ④ 表现好的策略：确定并购买它需要的数据（Oxford Street Data Provider）→ ⑤ 移植策略到 `strategy/` → ⑥ Quant Developer 让策略实盘交易上线 / 下线。㉚ Quant Researcher / Developer 随时可以把 gold、bronze 取到本机研究、排查。
-- **rebalance 实盘调仓（㉘、⑦–⑬、⑯–㉔、㉙，EventBridge 按调仓频率定时触发，`python -m oxs.live rebalance {name}`）**：㉘.1 EventBridge 启动任务 → ㉘.2 把连接设置（账户 ID、Gateway 地址）注入任务 → ㉘.3 把 IBKR 用户名、密码给常驻的 IB Gateway → ㉘.4 IB Gateway 登录 IBKR，转发请求和订单 → ㉘.5 取回本策略上次保存的文件 → ⑦ 启动策略包 → ⑧ GET 时钟和交易日历（不是调仓日就结束），并把上一交易日的收盘净值写进 IBKR 净值账本→ ⑨ 看下载记录，找出本策略缺的数据 → ⑩ 增量下载 → ⑪.1–⑪.4 保存、清洗、写公有 gold（和 data_update 相同，只补缺的）→ ⑫.1 按日期选出品种池（universe 每个成员带 valid_from / valid_to，只画在 C3-strategy）→ ⑫.2 直接读公有 gold 和共享特征，按品种池和 data_as_of 过滤 → ⑬ 返回每日权重 → ⑯.1 Pre-trade 核对上一轮：GET 上一轮本策略订单的最新状态 → ⑯.2 上一轮仍未成交的本策略订单撤单 → ⑯.3 订单状态和成交追加写进 IBKR 订单账本、成交账本 → ⑰ GET 撤单之后的账户、持仓、最新价、可借券，下单前的持仓和价格追加写进持仓快照 → ⑱ Pre-trade 风控检查数据、调仓权重、账户、上一轮核对结果（填了 drawdown 时先按 `strategy-pnl.csv` 的实盘回撤缩小权重；这个文件没更新到信号日时，`--submit` 的 rebalance 先跑一次 performance（㉕–㉗）再读；performance 失败或仍没更新到就不下单（dry run 不跑 performance，直接不下单））→ ⑲ 通过检查的调仓权重进入订单生成与提交 → ⑳ 整数手订单回到 Pre-trade 检查订单数、金额、换手 → ㉑ 通过检查的订单进入订单提交 → ㉒ 下单前读 IBKR 订单账本，已发过的 client_order_id 跳过 → ㉓ 提交订单（干跑跳过）→ ㉔ 写运行记录 JSON → ㉙ 任务结束时保存文件、写运行审计。
-- **performance 实盘表现评估（㉘、㉕–㉗、㉙，每个交易日收盘后，`python -m oxs.live performance {name}`）**：㉘.1–㉘.5 和 rebalance 相同 → ㉕.1 和 ⑯.1 一样 GET 上一轮本策略订单的最新状态 → ㉕.2 上一轮仍未成交的本策略订单撤单 → ㉕.3 订单状态和成交追加写进 IBKR 订单账本、成交账本 → ㉕.4 GET 账户净值和收盘价，净值追加写进 IBKR 净值账本，收盘后的持仓和价格追加写进持仓快照 → ㉖.1 读调仓请求记录 JSON，找策略上线第一天（最早一次真正下单的执行日，成交核对从这天开始；每日仿真和收益归因也从这天开始）→ ㉖.2 读 IBKR 订单账本、成交账本，得到上线以来的订单成交和手续费，算出的策略每日盈亏存进运行记录 → ㉖.3 读已保存的仿真盈亏、仿真持仓 → ㉖.4 把成交、手续费、收盘价、持仓快照、仿真盈亏、仿真持仓交给 Post-trade 风控，收益归因（同一天的实盘减仿真）存进运行记录 → ㉗ Post-trade 风控核对成交质量，按持仓和成交算策略每日盈亏（不用账户净值），表现评估报告 PDF（含收益归因）写入运行记录 → ㉙ 任务结束时保存文件、写运行审计。performance 不跑回测和仿真；当天的仿真一般还没算，当天的收益归因在下一个交易日补上。
-- **data_update 数据更新（㉘、⑨–⑪、㉙，oxs-data-update 每日休市后增量更新，第一次运行即全量，每个数据供应商一个任务）**：㉘.1 EventBridge 启动任务，㉘.2–㉘.4 和 rebalance 相同 → ⑨ 看下载记录，找出每张表上次下载到哪天 → ⑩ 按表增量下载 → ⑪.1 原样保存原始数据（bronze），记下载记录 → ⑪.2 用期货合约信息建证券主表 → ⑪.3 按字段映射标准化（silver，不落盘，箭头只画在 C3-etl）→ ⑪.4 先加写锁，再把这次下载和还没写进 gold 的 bronze 写进公有 gold 到「共享数据」（按主键合并，值变了加新版本；`--rebuild` 手动全量重建），所有策略读同一份 → ⑪.5 由公有 gold 算多个策略共用的特征，写进 `feature/`（只在这个任务里，定义在各策略的 config.yaml）→ ㉙ 供应商目录有变化时写进 `metadata/`，写运行审计。
-- **data_update_fed 新闻下载（㉘.1、⑨、②.1–②.2、㉙，每个交易日 16:45（芝加哥时间），不连 ib-gateway）**：㉘.1 EventBridge 启动任务 → ⑨ 看下载记录 → ②.1 读 Fed 的 RSS 得到新闻目录，下载每篇新闻的网页、取出正文，当天的正文到 1 MB 就停止 → ②.2 全文原样存成 bronze（15 天后删掉），标题、链接、发布时间另存成新闻目录（长期保存）→ ㉙ 写运行审计。
-- **research_hypothesis 经济假设（㉘.1、②.3–②.5、㉙，`oxs-research`，每个交易日 17:15（芝加哥时间），在新闻下载之后，还没部署）**：㉘.1 EventBridge 启动任务 → ②.3 读当天的新闻和以前提出过的假设、状态 → ②.4 经 Amazon Bedrock 的 Converse API 调用 Amazon Nova Micro 过滤新闻、写摘要、提出经济假设，每次输入不超过 10 万 token，回答按 JSON schema 校验 → ②.5 新闻摘要、经济假设追加写进共享数据 → ㉙ 写运行审计（含每次 LLM 调用的输入、输出、token 数、费用）。当天的 token 到上限时不再调用，任务标出触顶后正常结束；当月 Bedrock 的费用到 $2 时由 `oxs-research-budget` 停用 schedule。
-- **daily_sim 每日仿真（㉘、⑭–⑮、㉙，`daily_sim_{strategy}`，代码已有，还没部署）**：从策略上线日起，每个交易日数据更新成功后自动运行，paper 和真实账户都跑，不连 IBKR。㉘.1 启动任务 → ㉘.5 取回文件 → ⑭ 用当天的代码和公有 gold 跑一遍同样的回测 → ⑮ 只追加当天的仿真盈亏、仿真持仓，已有就不改；列和实盘的策略每日盈亏、持仓快照相同，可以直接相减 → ㉙ 任务结束时保存文件、写运行审计。触发方式和 ECS task 未定义，见 [registry.md](../Data_architecture/registry.md) R8。
-- **backtest 历史数据回测（㉘、⑭–⑮，独立命令，`python -m oxs.simulation backtest {name}`）**：由 Quant Developer 在本机手动运行（不是 ECS task），随时可跑，只用历史数据，不需要 paper 或真实账户；实盘交易和仿真交易互不调用。㉘.1 手动启动 → ⑭ 直接从策略包和共享数据取每日权重、历史价格（只读 gold，不下载、不连 IBKR）→ ⑮ 回测报告 PDF、每日回测收益写入本机的运行记录，不上传 S3。策略上线（⑥，先 paper 账户，再真实账户）前必须看过回测报告。
+Oxford Street 框里分两块："/src/oxs" 是代码 container；"AWS S3 · Oxford Street 云数据" 是存储，放共享数据（原始数据 bronze 和所有策略共用的公有 gold）和运行记录。箭头表示数据流向，编号是先后顺序。图右边的表格是两张图共用的一张，读写列写明每个编号画在上图（写）、下图（读）还是两张都有；表格分 7 类：研究、策略移植与上线，加上 [D4.1 任务 DAG](../Data_architecture/D4_lineage/D4-1-pipeline-dag.svg) 的 6 个任务；几个任务共用的步骤在每个任务里各列一行。每一步做什么以这张表和 [registry.md](../Data_architecture/registry.md) R4 为准，下面只写每类的触发方式和表里没有的规则：
+
+- **研究、策略移植与上线（①–⑥、㉚，人工）**：㉚ Quant Researcher / Developer 随时可以把 gold、bronze 取到本机研究、排查。
+- **rebalance 实盘调仓（㉘、⑦–⑬、⑯–㉔、㉙，EventBridge 按调仓频率定时触发，`python -m oxs.live rebalance {name}`）**：不是调仓日就在 ⑧ 结束。⑱ 填了 drawdown 时先按 `strategy-pnl.csv` 的实盘回撤缩小权重；这个文件没更新到信号日时，`--submit` 的 rebalance 先跑一次 performance（㉕–㉗）再读，performance 失败或仍没更新到就不下单；dry run 不跑 performance，直接不下单。
+- **performance 实盘表现评估（㉘、㉕–㉗、㉙，每个交易日收盘后，`python -m oxs.live performance {name}`）**：performance 不跑回测和仿真；当天的仿真一般还没算，当天的收益归因在下一个交易日补上。
+- **data_update 数据更新（㉘、⑨–⑪、㉙，oxs-data-update 每日休市后增量更新，第一次运行即全量，每个数据供应商一个任务）**：⑪.4 写公有 gold 前先加写锁，所有策略读同一份；`--rebuild` 手动全量重建。
+- **data_update_fed 新闻下载（㉘.1、⑨、②.1–②.2、㉙，每个交易日 16:45（芝加哥时间），不连 ib-gateway）**：当天的正文到 1 MB 就停止；全文 bronze 15 天后删掉，新闻目录长期保存。
+- **research_hypothesis 经济假设（㉘.1、②.3–②.5、㉙，`oxs-research`，每个交易日 17:15（芝加哥时间），在新闻下载之后，还没部署）**：当天的 token 到上限时不再调用，任务标出触顶后正常结束；当月 Bedrock 的费用到 $2 时由 `oxs-research-budget` 停用 schedule。
+- **daily_sim 每日仿真（㉘、⑭–⑮、㉙，`daily_sim_{strategy}`，代码已有，还没部署）**：从策略上线日起，每个交易日数据更新成功后自动运行，paper 和真实账户都跑，不连 IBKR。触发方式和 ECS task 未定义，见 [registry.md](../Data_architecture/registry.md) R8。
+- **backtest 历史数据回测（㉘、⑭–⑮，独立命令，`python -m oxs.simulation backtest {name}`）**：由 Quant Developer 在本机手动运行（不是 ECS task），随时可跑，只用历史数据，不需要 paper 或真实账户；实盘交易和仿真交易互不调用。回测报告 PDF、每日回测收益写入本机的运行记录，不上传 S3。策略上线（⑥，先 paper 账户，再真实账户）前必须看过回测报告。
 
 带小数点的是同一步的几个子步骤；C1–C3 的图上几个子步骤共用一根箭头时合写，例如 ㉖.1/2/3 = ㉖.1、㉖.2、㉖.3，每张图的图例列出本图用到的缩写，表格里每个子步骤一行：⑯.1–⑯.3 和 ㉕.1–㉕.3 由 Pre-trade 风控的"上一轮订单核对"执行，两个请求共用；㉖.1–㉖.4 的数据都从「策略数据 → 实盘交易」这根箭头读进来，㉖.4 再由「实盘交易 → Post-trade 风控」交过去；㉖.2 算出的策略每日盈亏、㉖.4 算出的收益归因和 ㉗ 共用「Post-trade 风控 → 策略数据」这根箭头。
 
@@ -37,7 +39,7 @@ C1–C3 的箭头起点是数据源，终点是处理这一步的代码所在的
 
 ## 基础设施（I1–I6）
 
-[docs/architecture/Infra_architecture/](../Infra_architecture/README.md) 讲这些程序在 AWS 上怎么运行。先看资源表和总览图（C4 的 C2 Deployment），再看非功能需求、关键决策（已决定和待定的都列在一张表里）和故障模式表；然后看 6 张图：I1 网络、I2 计算与调度、I3 身份与密钥、I4 存储、I5 告警与自动停用、I6 费用。运维、环境与 stack、发布流程还没部署，先写成 README 里的文字和待办，部署后再决定要不要画图。
+[docs/architecture/Infra_architecture/](../Infra_architecture/README.md) 讲这些程序在 AWS 上怎么运行。先看资源表和总览图（C4 的 C2 Deployment），再看非功能需求、关键决策（已决定和待定的都列在一张表里）和故障模式表；然后看 6 张图：I1 网络、I2 计算与调度、I3 身份与密钥、I4 存储、I5 告警与自动停用、I6 费用。运维、环境与 stack、发布流程写成 README 里的文字，没有画图。
 
 ## 测试（T1、T2）
 

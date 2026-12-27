@@ -10,7 +10,7 @@
 !$LINK_D = "| Ⓓ | 读 IBKR 用户名、密码，container 启动前由 " + $aws("Fargate") + " 用 " + $awst("task execution role") + " 读取、注入 | " + $job("ib-gateway") + " → " + $aws("SSM Parameter Store") + " SecureString | " + $awst("IGW") + " | HTTPS |"
 !$LINK_E = "| Ⓔ | 登录、转发请求和订单，一直保持连接 | " + $job("ib-gateway") + " → IBKR 交易服务器 | " + $awst("IGW") + " | outbound TLS |"
 !$LINK_F = "| Ⓕ | 解析 " + $res("ib-gateway.oxs.local") + " | " + $awst("ECS task") + " → " + $awst("VPC DNS") + " → " + $awst("private DNS namespace") + " " + $res("oxs.local") + " | " + $aws("VPC") + " local | UDP / TCP 53 |"
-!$LINK_G = "| Ⓖ | TWS API 请求和订单 | " + $awst("ECS task") + " → " + $job("ib-gateway") + " | " + $aws("VPC") + " local | TCP 4002（paper）/ 4001（live），明文，只在 " + $aws("VPC") + " 内走 |"
+!$LINK_G = "| Ⓖ | TWS API 请求和订单 | " + $awst("ECS task") + " → " + $job("ib-gateway") + " | " + $aws("VPC") + " local | TCP 4004（paper）/ 4003（live），明文，只在 " + $aws("VPC") + " 内走 |"
 !$LINK_H = "| Ⓗ | 读写 " + $aws("S3") + " bucket " + $res("oxs-s3-bucket-1213") + " | " + $awst("ECS task") + " → " + $aws("S3") + " | " + $awst("S3 endpoint") + " | HTTPS |"
 !$LINK_I = "| Ⓘ | 写日志（标准输出、错误输出） | " + $awst("ECS task") + "、" + $job("ib-gateway") + " → " + $aws("CloudWatch Logs") + " | " + $awst("IGW") + " | HTTPS |"
 !$LINK_J = "| Ⓙ | 解析 AWS service、IBKR 的 public DNS name | " + $awst("ECS task") + "、" + $job("ib-gateway") + " → " + $awst("VPC DNS") + " → public DNS | " + $aws("VPC") + " local | UDP / TCP 53 |"

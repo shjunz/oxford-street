@@ -9,7 +9,9 @@
  * C3 and C4 SVGs sit together in a folder named after it (etl/C3-etl.svg + etl/C4-etl.svg, live/ also has
  * C3-live-rebalance.svg):
  *   C1-context            people, this system, external systems
- *   C2-containers         runnable parts, shared libraries, data stores
+ *   C2-containers         runnable parts, shared libraries, data stores; drawn as two views in one SVG (side-by-side.py):
+ *                         C2-containers-write (every arrow except reads from the stores) above C2-containers-read
+ *                         (the arrows that read from the two stores), one key table on the right
  *   C2-deployment-ibkr    same, paper.broker: ibkr (Docker containers: oxs-live task + always-on ib-gateway task kept running by an ECS service; the backtest runs on the Quant Developer's machine)
  *   Note: a C4 "container" (box inside a deployment node) is a Python package, not a Docker container;
  *   the Docker containers are the "ECS ..." deployment nodes, one container each.
@@ -1050,7 +1052,7 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
             }
         }
 
-        container oxs "C2-containers" "C2 Container｜{steps}｜箭头起点 = 数据源，终点 = 代码位置（写进存储、提交给外部系统时代码在起点），编号 = 先后顺序；每个 container 的内部见 C3-*" {
+        container oxs "C2-containers-write" "C2 Container｜{steps}｜上图：写数据和调用的箭头，下图：从「策略数据」「共享数据」读的箭头，右边的表格两张图共用，读写列写明编号在哪张图｜箭头起点 = 数据源，终点 = 代码位置（写进存储、提交给外部系统时代码在起点），编号 = 先后顺序；每个 container 的内部见 C3-*" {
             include *
             exclude "preTradeRisk -> live"
             exclude "execution -> records"
@@ -1068,7 +1070,37 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
             exclude "strategy -> etl"
             # who starts the backtest / the Daily Sim is in the key heading of ⑭-⑮
             exclude "qd -> simulation"
+            # reads from the two stores are drawn in C2-containers-read, under this view in the same SVG, so their arrows do not loop around it
+            exclude "relationship.source==records"
+            exclude "relationship.source==sharedData"
             include qcDp
+            autoLayout tb
+            properties {
+                # path is relative to build/diagrams/, where the .puml files are rendered
+                "plantuml.includes" "../../docs/architecture/System_architecture/render/layout-elk.puml"
+            }
+        }
+
+        container oxs "C2-containers-read" "C2 Container 下图：读｜只画从「策略数据」「共享数据」读的箭头：起点 = 存储，终点 = 读它的代码或人；编号见右边的表格" {
+            include records-> sharedData->
+            exclude "relationship.tag==Aside"
+            # including the readers also brings in the arrows between them (and their implied container arrows): keep only the arrows that start at a store
+            exclude "relationship.source==qr"
+            exclude "relationship.source==qd"
+            exclude "relationship.source==owner"
+            exclude "relationship.source==trader"
+            exclude "relationship.source==qc"
+            exclude "relationship.source==qcDp"
+            exclude "relationship.source==dp"
+            exclude "relationship.source==broker"
+            exclude "relationship.source==strategy"
+            exclude "relationship.source==etl"
+            exclude "relationship.source==simulation"
+            exclude "relationship.source==live"
+            exclude "relationship.source==preTradeRisk"
+            exclude "relationship.source==postTradeRisk"
+            exclude "relationship.source==execution"
+            exclude "relationship.source==research"
             autoLayout tb
             properties {
                 # path is relative to build/diagrams/, where the .puml files are rendered

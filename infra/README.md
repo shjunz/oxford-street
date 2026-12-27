@@ -1,6 +1,6 @@
 # AWS 资源定义（infra）
 
-AWS 资源用 AWS CDK（Python）定义，分成 5 个 stack，每个 stack 部署成一个 CloudFormation stack。设计见 [I 基础设施架构](../docs/architecture/Infra_architecture/README.md)，部署到哪一步见[部署待办清单](../docs/src_next_update/2026_12_23.md)。
+AWS 资源用 AWS CDK（Python）定义，分成 5 个 stack，每个 stack 部署成一个 CloudFormation stack。设计见 [I 基础设施架构](../docs/architecture/Infra_architecture/README.md)，还没做的事见 [2026_12_26 的 PR 安排](../docs/src_next_update/2026_12_26_architecture_folder_hypothesis_agent_fund_scorecard_plan.md) 第 5.4、6 部分。
 
 本文按从业务到技术的顺序分为 5 部分，技术索引附在文末：01. Business Overview、02. Business Workflow、03. Available Resources、04. Daily Operations、05. Current Status & Roadmap。
 

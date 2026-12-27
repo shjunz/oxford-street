@@ -31,7 +31,7 @@ C4 图（`docs/architecture/System_architecture/`）讲**程序**怎么分；这
 
 **ERD、DAG、血缘、部署各自分开**：ERD 是 D2.1、D2.2；DAG 是 D4.1、D4.3；血缘是 D4.2；部署是 C2-deployment-ibkr。
 
-另有两个不是图的文件：
+另有三个不是图的文件：
 
 - [registry.md](registry.md)：规范登记表。所有图用的域、实体、数据集、步骤、任务、基础设施的名字和 ID，以及实体 → 数据集 → 物理对象 → 步骤的追溯矩阵（R6）、术语统一（R7）、未定义的信息（R8）。
 - [common/](common/)：所有图共用的样式（`style.iuml`）和数据平台步骤说明（`steps.iuml`）。
@@ -123,7 +123,7 @@ C4 图（`docs/architecture/System_architecture/`）讲**程序**怎么分；这
 
 **gold 年分区怎么写**：在内存里生成新的 `year=YYYY/daily_bar.parquet`，直接上传覆盖同一个 key，不落盘（没有配置 S3 时写本地文件）。S3 单个对象的 PUT 是原子的，读的人要么读到旧文件、要么读到新文件；旧版本靠 S3 versioning 留着（D3.1）。
 
-**storage class**：全部用 Standard，不转低频存储。文件都很小，S3 默认不转存小于 128 KB 的对象，转了也省不了多少钱。
+**storage class**：`research/news/` 写入时直接用 Glacier Instant Retrieval（AD-62）；其他全部用 Standard，不转低频存储。文件都很小，S3 默认不转存小于 128 KB 的对象，转了也省不了多少钱。
 
 **元数据记三层**（从细到粗）：
 

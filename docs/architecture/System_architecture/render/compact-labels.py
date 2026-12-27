@@ -7,7 +7,9 @@ table above the diagram (side-by-side.py moves it to the right in the C2 views),
 an arrowhead; arrows tagged "HeadLabel" carry their number at the arrow's end instead; arrows tagged "NoKey" are
 plain lines with no number and no key row. Arrows that share a step share one key row, their
 "｜<detail>" parts joined by "；"; an effect with several parts is numbered (1), (2), ... one per line. "{steps}" in a view title becomes the list of steps the view draws, and
-container / component views get titled boundaries (Oxford Street and each container with its code path). The legend starts with what each kind of arrow in the view
+container / component views get titled boundaries (Oxford Street and each container with its code path). The two C2
+container views (MERGED_VIEWS) share one key table: the read view gets none, the write view lists the rows of both with
+a 读写 column, and side-by-side.py draws them in one SVG. The legend starts with what each kind of arrow in the view
 means (arrows.py). Run by `make diagrams` on the views listed in COMPACT_VIEWS, after the
 Structurizr export and before PlantUML renders the .puml. The run stops if a number in the diagram has no row in its table.
 
@@ -57,7 +59,13 @@ STORE_PATHS = {
 }
 # Deployment view: alias part of the boxes in the oxs-live task, and the requests it runs
 LIVE_TASK = ".ECStaskoxslive."
+# Deployment view: steps drawn only there (README: ㉘.1–㉘.4 只画在 C2-deployment-ibkr 上), the only rows of its table
+DEPLOY_ONLY = ("㉘.1", "㉘.2", "㉘.3", "㉘.4")
 LIVE_REQUESTS = {"rebalance", "performance"}
+# C2 container views drawn in one SVG (write view on top, read view below): text in the view title -> 读写 column value;
+# the read view goes first and has no table, the write view's table lists the rows of both
+MERGED_VIEWS = {"C2 Container｜": "写", "C2 Container 下图：读": "读"}
+READ_SIDE = "读"
 # Views (C1 / C2) whose key gets the 代码位置 column
 CATEGORISED_VIEWS = ("System Context View:", "Container View:", "Deployment View:")
 # C1 / C2 key, 代码位置 column: one entry per step, the container whose code does it: the arrow's end; the arrow's start
@@ -327,7 +335,22 @@ def check_table(view: str, shown: set[str], listed: set[str], texts: list[str]) 
             sys.exit(f"{view}: 表格文字里提到的 {'、'.join(sorted(missing))} 在表格里没有：{text}")
 
 
-def compact(puml: str) -> str:
+def compact(puml: str, merged: dict | None = None) -> str:
+    """
+    Rewrite one exported view: numbers on the arrows, their text in a key table.
+
+    Parameters
+    ----------
+    puml : str
+        The view as Structurizr exported it.
+    merged : dict | None
+        Shared by the calls for the two MERGED_VIEWS: the read view leaves its rows and lines here for the write view.
+
+    Returns
+    -------
+    str
+        The rewritten view.
+    """
     puml = unwrap_nodes(puml)
     puml = add_aws_icons(puml)
     puml = no_auto_wrap(puml)
@@ -373,7 +396,7 @@ def compact(puml: str) -> str:
             continue
         keys = []
         for step, tasks, text in split_steps(label):
-            # The deployment view repeats the arrows of C2-containers: leave out what oxs-live never runs (⑪.5)
+            # The deployment view repeats the arrows of the C2 container views: leave out what oxs-live never runs (⑪.5)
             if LIVE_TASK in src and step and not set(tasks or tasks_of(step)) & LIVE_REQUESTS:
                 continue
             key = step or next(letters)
@@ -407,6 +430,21 @@ def compact(puml: str) -> str:
         for task in tasks_of(step):
             rows[task, step] = (colour, text, "")
 
+    # C2 container views: the read view hands its rows to the write view, whose table lists both
+    side = next((value for text, value in MERGED_VIEWS.items() if text in view), None) if merged is not None else None
+    guide_lines = lines
+    if side:
+        sides = merged.setdefault("sides", {})
+        for row in rows:
+            sides.setdefault(row, set()).add(side)
+        if side == READ_SIDE:
+            check_table(view, shown, {key for _, key in rows}, [text for _, text, _ in rows.values()])
+            merged["rows"], merged["lines"] = rows, lines
+            return "\n".join(lines)
+        for row, (colour, text, tech) in merged.get("rows", {}).items():
+            add_row(rows, row, colour, text, tech)
+        guide_lines = lines + merged.get("lines", [])
+
     def order(row: tuple[str | None, str]) -> tuple:
         """Task by task; in a task ㉘ (task start) first, then ㉓ < ㉓.1 < ㉓.2 < ㉔, lettered arrows last."""
         task, key = row
@@ -415,12 +453,16 @@ def compact(puml: str) -> str:
             return (block, len(STEPS), 0, key)
         return (block, -1 if key[0] == "㉘" else STEPS.index(key[0]), int(key[2:] or 0), "")
 
-    header = "|= 编号 |= 代码位置 |= 转移数据 |= 作用 |= 协议 |" if categorised else "|= 编号 |= 转移数据 |= 作用 |= 协议 |"
+    header = "|= 编号 |" + ("= 读写 |" if side else "") + ("= 代码位置 |" if categorised else "") + "= 转移数据 |= 作用 |= 协议 |"
     # Left: the AWS icon library of the deployment view centres all text by default
     table = [f"skinparam legendFontSize {KEY_SIZE}",
-             "<style>", "legend {", "  HorizontalAlignment left", "}", "</style>", "legend top left", *arrow_guide(view, lines), header]
+             "<style>", "legend {", "  HorizontalAlignment left", "}", "</style>", "legend top left", *arrow_guide(view, guide_lines), header]
+    # Deployment view: the table lists only ㉘.1–㉘.4, drawn only here; the other numbers are explained in the C2 container views
+    listed = rows
+    if "Deployment View:" in puml:
+        listed = {(task, key): row for (task, key), row in rows.items() if key[0] not in STEPS or key in DEPLOY_ONLY}
     current = ""
-    for task, key in sorted(rows, key=order):
+    for task, key in sorted(listed, key=order):
         # Heading row before the first step of each task
         if task != current:
             current = task
@@ -428,17 +470,21 @@ def compact(puml: str) -> str:
             if task:
                 name, when = TASKS[task]
                 # In execution order: ㉘ task start, the task's own steps, ㉙ task end
-                drawn = [k for t, k in rows if t == task]
+                drawn = [k for t, k in listed if t == task]
                 parts = [[k for k in drawn if k[0] == "㉘"], [k for k in drawn if k[0] not in "㉘㉙"],
                          [k for k in drawn if k[0] == "㉙"]]
                 steps = "、".join(step_ranges(part) for part in parts if part)
                 heading = f"{name}（{steps}，{when}）" if steps else f"{name}（{when}）"
-            blank = f"|<{PHASE_BG}> " * (2 if categorised else 1)
+            blank = f"|<{PHASE_BG}> " * (1 + categorised + bool(side))
             table.append(f"{blank}|<{PHASE_BG}> **{heading}** |<{PHASE_BG}> |<{PHASE_BG}> |")
         colour, text, tech = rows[task, key]
         category = f" {category_of(key)} |" if categorised else ""
+        # 读写: 写 = drawn in the top view, 读 = in the view below
+        read_write = f" {'、'.join(sorted(merged['sides'][task, key], reverse=True))} |" if side else ""
         data, effect = data_effect(text.replace("|", "/"))
-        table.append(f"| <color:{colour}>**{key}**</color> |{category} {data} | {effect} | {tech} |")
+        table.append(f"| <color:{colour}>**{key}**</color> |{read_write}{category} {data} | {effect} | {tech} |")
+    if listed is not rows:
+        table.append("其他编号的含义见 C2-containers 右边的表格")
     table.append("endlegend")
     check_table(view, shown, {key for _, key in rows}, [text for _, text, _ in rows.values()])
 
@@ -511,12 +557,19 @@ def compact_sequence(puml: str) -> str:
     return fill_title("\n".join(lines[:end] + table + lines[end:]), keys)
 
 
+def is_read_view(path: str) -> bool:
+    """True if the file is the read view of MERGED_VIEWS, which has to run before the write view."""
+    text = Path(path).read_text(encoding="utf-8")
+    return any(title in text for title, side in MERGED_VIEWS.items() if side == READ_SIDE)
+
+
 if __name__ == "__main__":
-    for path in sys.argv[1:]:
+    merged = {}
+    for path in sorted(sys.argv[1:], key=lambda p: not is_read_view(p)):
         with open(path, encoding="utf-8") as f:
             src = f.read()
             sequence = any(SEQ.match(line) for line in src.split("\n"))
-            puml = compact_sequence(src) if sequence else compact(src)
+            puml = compact_sequence(src) if sequence else compact(src, merged)
         with open(path, "w", encoding="utf-8") as f:
             f.write(puml)
         print(f"{path}: arrow labels moved to the key table")

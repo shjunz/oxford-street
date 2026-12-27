@@ -71,12 +71,7 @@ package "CAT 数据目录与运行元数据" $C_CAT {
       * columns : string[] | null
       * downloaded_at : datetime（这批行最早的 known_from）
     }
-    entity "CAT-7 CleanRecord 清洗记录" as CleanRecord {
-      * filename : string <<PK,FK>>（gold 文件）
-      --
-      * start / end : date | null
-      * sources : DataFile filename[] <<FK>>（用到的 bronze 文件）
-    }
+    ' FeatureRecord 写在 CleanRecord 前面：10、11 各走一条竖线，不在 FeatureRecord 的同一处进出
     entity "CAT-8 FeatureRecord 特征记录" as FeatureRecord {
       * filename : string <<PK,FK>>（feature 文件）
       --
@@ -88,6 +83,12 @@ package "CAT 数据目录与运行元数据" $C_CAT {
       * sources : DataFile filename[] <<FK>>（用到的 gold 文件）
       source_etags : object（每个 gold 文件的 ETag）
       instruments : string[]（算了哪些品种）
+    }
+    entity "CAT-7 CleanRecord 清洗记录" as CleanRecord {
+      * filename : string <<PK,FK>>（gold 文件）
+      --
+      * start / end : date | null
+      * sources : DataFile filename[] <<FK>>（用到的 bronze 文件）
     }
   }
   package "运行元数据（每次任务生成）" {

@@ -68,8 +68,10 @@ rectangle "AWS（一个 prod 账号）" as AWS <<aws>> {
   rectangle "<$Lambda{scale=0.4,color=#ED7100}>\n<b>$aws("Lambda") $res("oxs-cost-stop")</b>\n停用 $awst("schedule group") $res("oxs-live-sg") 里的所有 schedule\n把 $job("ib-gateway") 的 $awst("desired count") 改成 0\n不删任何资源和数据" as LAMBDA <<app>>
 
   rectangle "自动停用后" as STOPPED <<grp>> {
-    rectangle "<$EventBridge{scale=0.4,color=#E7157B}>\n$aws("EventBridge Scheduler")\n所有 schedule：DISABLED\n不再启动新的 task" as EB <<aws>>
-    rectangle "<$Fargate{scale=0.4,color=#ED7100}>\n$awst("ECS service") $job("ib-gateway")\n$awst("desired count") = 0\nGateway 停止，IBKR 上的挂单和持仓不变" as GW <<app>>
+    rectangle "被停用（Ⓞ）" as OFF <<grp>> {
+      rectangle "<$EventBridge{scale=0.4,color=#E7157B}>\n$aws("EventBridge Scheduler")\n所有 schedule：DISABLED\n不再启动新的 task" as EB <<aws>>
+      rectangle "<$Fargate{scale=0.4,color=#ED7100}>\n$awst("ECS service") $job("ib-gateway")\n$awst("desired count") = 0\nGateway 停止，IBKR 上的挂单和持仓不变" as GW <<app>>
+    }
     rectangle "还在收费（每月几美分到几美元）" as LEFT <<grp>> {
       rectangle "<$SimpleStorageService{scale=0.4,color=#7AA116}>\n$aws("S3")\n存储" as L1 <<aws>><<left>>
       rectangle "<$ElasticContainerRegistry{scale=0.4,color=#ED7100}>\n$aws("ECR")\nimage 存储" as L2 <<aws>><<left>>
@@ -97,12 +99,11 @@ BUD --> ALERTS : Ⓝ
 T3 --> STOPT : Ⓞ
 ALERTS --> MAIL : Ⓝ
 STOPT --> LAMBDA : Ⓞ
-LAMBDA --> GW : Ⓞ
-LAMBDA --> EB : Ⓞ
-' 只管排版：「还在收费」和被停用的两项放在同一列，排在它们下面；四个图标排成一列
+' 被停用的两项放在一个分组里，只画一条 Ⓞ
+LAMBDA --> OFF
+' 只管排版：「还在收费」和「被停用」放在同一列；三个图标排成一列
 LAMBDA -[hidden]-> LEFT
 L1 -[hidden]left- L2
 L2 -[hidden]left- L3
-L3 -[hidden]left- L4
 
 @enduml

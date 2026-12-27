@@ -11,7 +11,7 @@ hide circle
 hide empty members
 hide stereotype
 top to bottom direction
-skinparam nodesep 50
+skinparam nodesep 90
 skinparam ranksep 70
 skinparam linetype ortho
 skinparam ArrowFontSize 16
@@ -341,7 +341,7 @@ package "RES 研究" $C_RES {
 }
 
 Instrument " <b>1</b> " ||--|{ InstrumentIdentifier
-Instrument " <b>2</b> " ||--o{ DailyBar
+Instrument ||--o{ " <b>2</b> " DailyBar
 Instrument " <b>3</b> " ||--o{ UniverseMembership
 Strategy " <b>4</b> " ||--o{ UniverseMembership
 Strategy " <b>5</b> " ||--o{ Run
@@ -355,7 +355,7 @@ Strategy " <b>12</b> " ||--o{ SimPnl
 SimPnl " <b>13</b> " ||--|{ SimPosition
 Instrument " <b>14</b> " ||--o{ SimPosition
 Strategy " <b>15</b> " ||--o{ PositionSnapshot
-Instrument " <b>16</b> " ||--o{ PositionSnapshot
+Instrument ||--o{ " <b>16</b> " PositionSnapshot
 Strategy " <b>17</b> " ||--o{ StrategyPnl
 StrategyPnl " <b>18</b> " ||--o| PerformanceAttribution
 SimPnl " <b>19</b> " ||--o| PerformanceAttribution
@@ -388,7 +388,7 @@ legend top left
   | 圆圈 + 三叉 | 0 条或多条 |
   例：线 5 的 Strategy 端是两条短竖线，Run 端是圆圈 + 三叉：1 个策略有 0 到多次调仓，每次调仓只属于 1 个策略
 
-  <b>连线编号</b>　编号写在连线的起点旁边；只在本图内有效，和步骤编号 ①-㉚ 无关
+  <b>连线编号</b>　编号写在连线的起点旁边（2、16 和别的编号挤在一起，写在终点旁边）；只在本图内有效，和步骤编号 ①-㉚ 无关
   |= 编号 |= 从 → 到 |= 关系 |= 编号 |= 从 → 到 |= 关系 |= 编号 |= 从 → 到 |= 关系 |
   | 1 | Instrument → InstrumentIdentifier | 代码历史 | 8 | Run → Order | 发出的订单 | 15 | Strategy → PositionSnapshot | 下单前、收盘后 |
   | 2 | Instrument → DailyBar | 日线 | 9 | Instrument → Order | 买卖的证券 | 16 | Instrument → PositionSnapshot | 持仓的证券 |

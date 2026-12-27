@@ -90,8 +90,11 @@ diagrams:  ## Render docs/architecture/System_architecture/workspace.dsl to the 
 			$(PY) $(ARCH)/render/fix-elk-arrowheads.py $(ARCH)/$$d$$v.svg; \
 			$(PY) $(ARCH)/render/aws-icons.py $(ARCH)/$$d$$v.svg; fi; \
 	done
-	# C2 views only: key table to the right of the diagram (last: the scripts above need the original coordinates)
-	$(PY) $(ARCH)/render/side-by-side.py $(ARCH)/C2-*.svg
+	# C2 views only: key table to the right of the diagram (last: the scripts above need the original coordinates);
+	# the two C2 container views become one C2-containers.svg, write view on top, read view below, one table
+	$(PY) $(ARCH)/render/side-by-side.py --stack $(ARCH)/C2-containers-write.svg $(ARCH)/C2-containers-read.svg $(ARCH)/C2-containers.svg
+	rm $(ARCH)/C2-containers-write.svg $(ARCH)/C2-containers-read.svg
+	$(PY) $(ARCH)/render/side-by-side.py $(ARCH)/C2-deployment-ibkr.svg
 
 diagrams-preview: diagrams  ## Also render PNGs into build/diagrams/ for reviewing layouts
 	$(JAVA) -Djava.awt.headless=true -jar $(TOOLS)/plantuml.jar -tpng -charset UTF-8 $(LAYOUT) \

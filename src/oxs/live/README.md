@@ -180,7 +180,7 @@ Current Status & Roadmap 指已经能用的功能、现在的限制和计划。
 | 类别 | 内容 |
 | --- | --- |
 | 已实现 | deployment 生命周期、rebalance、performance、IBKR 账本、对账、紧急命令；2026-12-23 起 strategy_example 在 AWS prod 用 paper 账户定时运行 |
-| 现有限制 | 只支持 IBKR paper 账户；没有报价的合约用历史日线的最近收盘价，用真实资金前改成取不到就不下单；performance 还和回测收益对比；每月费用超过 $3 的停用线时，schedule 会被自动停用（[部署待办清单](../../../docs/src_next_update/2026_12_23.md)） |
+| 现有限制 | 只支持 IBKR paper 账户；没有报价的合约用历史日线的最近收盘价，用真实资金前改成取不到就不下单；performance 还和回测收益对比；每月费用超过 $3 的停用线时，schedule 会被自动停用（[Infra README](../../../docs/architecture/Infra_architecture/README.md) AD-47） |
 | 计划 | 每个调仓时间点也跑一次表现评估（[日内设计草案](../../../docs/src_next_update/2026_12_24_intraday.md)）；账户保证金和流动性字段、IBKR realizedPNL、订单状态变化事件、Flex 结单对账、订单类型扩展（[PR 安排](../../../docs/src_next_update/2026_12_25_futures_onboarding_plan.md)） |
 | 待确认 | 一个 IBKR 账户跑多个策略时持仓怎么分（registry R8）；$3 停用线是否提高 |
 

@@ -13,7 +13,7 @@ skinparam packageStyle rectangle
 skinparam linetype ortho
 skinparam ArrowFontSize 16
 skinparam ArrowFontColor #1F5FA8
-' 布局：业务链从上到下 STR → EXE → REF → MKT，CAT 单独放右边；RES 放在最上面，只经 Provider 连到 CAT。
+' 布局：业务链从上到下 STR → EXE → REF；CAT 在左边，MKT 排在 CAT 下面（隐藏的线 FieldMap → IntradayBar），31 不穿过 EXE；RES 排在 CAT 左边（隐藏的线 NewsArticle → Provider），55 不穿过 STR。
 ' 跨域到 CAT/MKT 的箭头用 [norank]，不参与分层，否则 Graphviz 会把 CAT 拉到中间、箭头穿过别的域。
 ' Order→Instrument 同理。
 
@@ -21,13 +21,6 @@ title
 <size:22><b>D1 领域模型</b></size>
 <size:14><plain>目的：有哪些业务对象，分属哪个域，以谁为准</plain></size>
 end title
-
-package "RES 研究\n真相来源：新闻以新闻供应商（Federal Reserve Board）为准；摘要、经济假设由本系统经 Amazon Bedrock 写出；评审以 Quant Researcher 为准　写入：②.2、②.5、②.7　负责人：未定义" as RES $C_RES {
-  rectangle "<b>RES-1 NewsArticle</b> 新闻\n一篇新闻稿、FOMC 声明或讲话\n全文只存 15 天" as NewsArticle
-  rectangle "<b>RES-2 NewsSummary</b> 新闻摘要\n一次运行给一篇新闻写的摘要\n本系统写出" as NewsSummary
-  rectangle "<b>RES-3 EconomicHypothesis</b> 经济假设\n经济逻辑、传导机制、涉及品种、预期方向和时间\n本系统写出，写下后不改" as EconomicHypothesis
-  rectangle "<b>RES-4 HypothesisReview</b> 假设评审\n采纳或否决，和否决原因\n以 Quant Researcher 为准，只追加" as HypothesisReview
-}
 
 package "STR 策略与调仓\n真相来源：策略配置（QuantConnect ⑤ 移植、Quant Developer ⑥ 上线 / 下线）；调仓结果由本系统产生　负责人：未定义" as STR $C_STR {
   rectangle "<b>STR-1 Strategy</b> 策略\n参数、调仓频率、品种池\n以策略配置为准" as Strategy
@@ -68,6 +61,13 @@ package "CAT 数据目录与运行元数据（关于数据的数据）\n真相�
   rectangle "<b>CAT-12 AccountFence</b> 账户 fence\n现在占着账户的 deployment" as AccountFence
 }
 
+package "RES 研究\n真相来源：新闻以新闻供应商（Federal Reserve Board）为准；摘要、经济假设由本系统经 Amazon Bedrock 写出；评审以 Quant Researcher 为准　写入：②.2、②.5、②.7　负责人：未定义" as RES $C_RES {
+  rectangle "<b>RES-1 NewsArticle</b> 新闻\n一篇新闻稿、FOMC 声明或讲话\n全文只存 15 天" as NewsArticle
+  rectangle "<b>RES-2 NewsSummary</b> 新闻摘要\n一次运行给一篇新闻写的摘要\n本系统写出" as NewsSummary
+  rectangle "<b>RES-3 EconomicHypothesis</b> 经济假设\n经济逻辑、传导机制、涉及品种、预期方向和时间\n本系统写出，写下后不改" as EconomicHypothesis
+  rectangle "<b>RES-4 HypothesisReview</b> 假设评审\n采纳或否决，和否决原因\n以 Quant Researcher 为准，只追加" as HypothesisReview
+}
+
 package "REF 参考数据\n真相来源：Oxford Street Data Provider（RollSchedule 由本系统算出）　写入：⑪.2　负责人：未定义" as REF $C_REF {
   rectangle "<b>REF-1 Instrument</b> 证券\n一个可交易的合约，ID 不随代码变" as Instrument
   rectangle "<b>REF-2 InstrumentIdentifier</b> 代码有效期\n某个代码在某段时间指向哪个证券" as InstrumentIdentifier
@@ -86,9 +86,9 @@ Strategy " <b>2</b> " --> Run
 Run " <b>3</b> " --> TargetWeight
 Run " <b>4</b> " --> Order
 Order " <b>5</b> " --> Fill
-Strategy " <b>6</b> " --> EquitySnapshot
+Strategy --> " <b>6</b> " EquitySnapshot
 Strategy " <b>7</b> " --> SimPnl
-Strategy " <b>8</b> " --> SimPosition
+Strategy --> " <b>8</b> " SimPosition
 Strategy " <b>9</b> " --> PositionSnapshot
 Fill " <b>10</b> " --> StrategyPnl
 StrategyPnl " <b>11</b> " --> PerformanceAttribution
@@ -117,7 +117,7 @@ ObjectEntry " <b>30</b> " -[norank]-> DataFile
 FieldMap " <b>31</b> " .[norank].> MKT
 Instrument " <b>32</b> " --> FeatureValue
 DailyBar " <b>33</b> " --> FeatureValue
-Strategy " <b>34</b> " -[norank]-> FeatureValue
+Strategy -[norank]-> " <b>34</b> " FeatureValue
 DataFile " <b>35</b> " --> FeatureRecord
 FeatureRecord " <b>36</b> " .[norank].> DataFile
 ClosePrice " <b>37</b> " --> StrategyPnl
@@ -140,6 +140,9 @@ NewsArticle " <b>53</b> " --> EconomicHypothesis
 EconomicHypothesis " <b>54</b> " --> HypothesisReview
 Provider " <b>55</b> " -[norank]-> NewsArticle
 
+' 只管排版：见文件开头的布局说明
+FieldMap -[hidden]-> IntradayBar
+NewsArticle -[hidden]right- Provider
 
 legend top left
   <b>箭头怎么看</b>　箭头 = 业务关系，不是数据流，也不是代码调用
@@ -147,7 +150,7 @@ legend top left
   | 实体 → 实体 | 起点的对象有、产生或指向终点的对象；具体是哪种关系，按编号看下表 |
   | 实体 → 域 | 起点的对象定义这个域里从供应商来的字段（只有 31） |
 
-  <b>连线编号</b>　编号写在连线的起点旁边；只在本图内有效，和步骤编号 ①-㉚ 无关
+  <b>连线编号</b>　编号写在连线的起点旁边（6、8、34 和别的编号挤在一起，写在终点旁边）；只在本图内有效，和步骤编号 ①-㉚ 无关
   |= 编号 |= 从 → 到 |= 关系 |= 编号 |= 从 → 到 |= 关系 |= 编号 |= 从 → 到 |= 关系 |
   | 1 | Strategy → UniverseMembership | 品种池 | 13 | SimPosition → PerformanceAttribution | 仿真持仓 | 25 | ProviderDataset → DataFile | 每次采集产生 |
   | 2 | Strategy → Run | 每次调仓一次 | 14 | PositionSnapshot → PerformanceAttribution | 下单前的持仓和价格 | 26 | DataFile → DownloadRecord | bronze 文件的记录 |

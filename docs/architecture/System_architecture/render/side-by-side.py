@@ -4,10 +4,13 @@ side-by-side.py - Put the key table of a C2 SVG to the right of the diagram.
 PlantUML stacks title, key table (legend) and diagram on top of each other and has no option to put them next
 to each other. This splits the SVG by position (above the table's frame = title, inside = table, below = diagram)
 and moves the parts: title centred at the top, diagram on the left, table on the right, both starting at the same
-height. Run by `make diagrams` on the two C2 views, after fix-elk-arrowheads.py and aws-icons.py, which need the original coordinates;
-an SVG without a key table, or one already arranged, is left unchanged.
+height. With --stack, a second SVG without a table (the C2 read view) goes under the diagram of the first (the C2 write
+view, whose table lists the rows of both) and the result is written to a new file. Run by `make diagrams` on the C2
+views, after fix-elk-arrowheads.py and aws-icons.py, which need the original coordinates; an SVG without a key table,
+or one already arranged, is left unchanged.
 
     uv run --no-project python docs/architecture/System_architecture/render/side-by-side.py <file.svg> [...]
+    uv run --no-project python docs/architecture/System_architecture/render/side-by-side.py --stack <top.svg> <below.svg> <out.svg>
 """
 
 # %%
@@ -79,9 +82,18 @@ def union(elements: list[ET.Element]) -> tuple[float, float, float, float]:
 # %%
 # Arrange
 
-def arrange(path: str) -> str:
+def arrange(path: str, below: str | None = None, out: str | None = None) -> str:
     """
     Rewrite one SVG with the key table on the right.
+
+    Parameters
+    ----------
+    path : str
+        SVG with a key table.
+    below : str | None
+        SVG without a key table, drawn under the diagram of `path`.
+    out : str | None
+        Where to write the result; None to rewrite `path`.
 
     Returns
     -------
@@ -107,17 +119,30 @@ def arrange(path: str) -> str:
         middle = (box[1] + box[3]) / 2
         parts["title" if middle < top else "key" if middle <= bottom else "diagram"].append(child)
 
+    # The second SVG, title and diagram together; its ids get a prefix so the two do not share one
+    if below:
+        lower = ET.parse(below).getroot().find(f"{{{SVG}}}g")
+        for element in lower.iter():
+            if "id" in element.attrib:
+                element.set("id", "below-" + element.get("id"))
+        parts["below"] = [child for child in lower if bounds(child)]
+
     size = {name: union(elements) for name, elements in parts.items()}
     width = {name: b[2] - b[0] for name, b in size.items()}
     height = {name: b[3] - b[1] for name, b in size.items()}
-    total = max(width["diagram"] + GAP + width["key"], width["title"])
+    column = max(width["diagram"], width.get("below", 0))
+    total = max(column + GAP + width["key"], width["title"])
     below_title = MARGIN + height["title"] + GAP
-    left = MARGIN + (total - width["diagram"] - GAP - width["key"]) / 2
+    left = MARGIN + (total - column - GAP - width["key"]) / 2
     place = {
         "title": (MARGIN + (total - width["title"]) / 2, MARGIN),
-        "diagram": (left, below_title),
-        "key": (left + width["diagram"] + GAP, below_title),
+        "diagram": (left + (column - width["diagram"]) / 2, below_title),
+        "key": (left + column + GAP, below_title),
     }
+    left_height = height["diagram"]
+    if below:
+        place["below"] = (left + (column - width["below"]) / 2, below_title + height["diagram"] + 2 * GAP)
+        left_height += 2 * GAP + height["below"]
 
     for child in list(main):
         main.remove(child)
@@ -128,15 +153,19 @@ def arrange(path: str) -> str:
         group.extend(elements)
 
     w = round(total + 2 * MARGIN)
-    h = round(below_title + max(height["diagram"], height["key"]) + MARGIN)
+    h = round(below_title + max(left_height, height["key"]) + MARGIN)
     root.set("width", f"{w}px")
     root.set("height", f"{h}px")
     root.set("viewBox", f"0 0 {w} {h}")
     root.set("style", re.sub(r"width:[^;]*;height:[^;]*;", f"width:{w}px;height:{h}px;", root.get("style", "")))
-    tree.write(path, encoding="utf-8", xml_declaration=False)
-    return f"key table on the right, {w} x {h}"
+    tree.write(out or path, encoding="utf-8", xml_declaration=False)
+    return f"key table on the right{', ' + below + ' below the diagram' if below else ''}, {w} x {h}"
 
 
 if __name__ == "__main__":
-    for svg in sys.argv[1:]:
-        print(f"{svg}: {arrange(svg)}")
+    if sys.argv[1] == "--stack":
+        top, lower, result = sys.argv[2:5]
+        print(f"{result}: {arrange(top, lower, result)}")
+    else:
+        for svg in sys.argv[1:]:
+            print(f"{svg}: {arrange(svg)}")

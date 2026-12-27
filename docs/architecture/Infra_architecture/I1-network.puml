@@ -48,7 +48,7 @@ endlegend
 rectangle "Internet\nIGW 到这里的线：Ⓔ（IBKR）Ⓣ（Fed）" as NET <<net>> {
   rectangle "IBKR 交易服务器\n账户、持仓、行情、订单" as IBKR <<net>>
   rectangle "Federal Reserve Board\n$res("www.federalreserve.gov")\nRSS 和新闻正文" as FED <<net>>
-  rectangle "public DNS\nAWS service 的 $awst("Region") 域名\n（ecr、ssm、logs、s3、bedrock-runtime）\nIBKR 服务器域名" as PUBDNS <<net>>
+  rectangle "public DNS\nAWS service 的 $awst("Region") 域名\n（ecr、ssm、logs、s3、bedrock-runtime）\nIBKR 服务器域名\nⒿ 收 $awst("VPC DNS") 转发来的查询" as PUBDNS <<net>>
 }
 
 rectangle "$awst("AWS Region")：和 $aws("S3") bucket $res("oxs-s3-bucket-1213") 同一个 $awst("Region")：eu-west-2（London，AD-41）" as REGION <<aws>> {
@@ -80,16 +80,16 @@ rectangle "$awst("AWS Region")：和 $aws("S3") bucket $res("oxs-s3-bucket-1213"
         rectangle "<$Fargate{scale=0.4,color=#ED7100}>\n$awst("ECS task")\n$job("oxs-data-update")\n$res("sg-oxs-task")：inbound 无" as DU <<app>>
       }
       rectangle "<b>$awst("ECS Service")</b> $job("ib-gateway")\nDesired count = 1，停了就补启" as GWSVC <<grp>> {
-        rectangle "<$Fargate{scale=0.4,color=#ED7100}>\n$awst("ECS task")\n$job("ib-gateway")（常驻）\n$res("sg-ib-gateway")：inbound 只允许\n$res("sg-oxs-task")，TCP 4002 / 4001" as GW <<app>>
+        rectangle "<$Fargate{scale=0.4,color=#ED7100}>\n$awst("ECS task")\n$job("ib-gateway")（常驻）\n$res("sg-ib-gateway")：inbound 只允许\n$res("sg-oxs-task")，TCP 4004 / 4003" as GW <<app>>
       }
     }
 
     ' 只管排版：left to right 里同一组先声明的排在下面；这个顺序让 IGW、S3 endpoint 在 ECS cluster 上面，出去的线不穿过 ECS cluster
     rectangle "<$VPCEndpoints{scale=0.4,color=#8C4FFF}>\n$awst("S3 gateway endpoint") $res("vpce-s3")\n$aws("S3") 流量不出 AWS 网络" as S3EP <<vpc>>
     rectangle "<$VPCInternetGateway{scale=0.4,color=#8C4FFF}>\n$awst("Internet Gateway") $res("igw-oxs")\n进出 internet 的唯一出口\nⓁ internet 主动连进来：\n经这里进来后被 $awst("security group") 挡住" as IGW <<vpc>>
-    rectangle "<$Route53{scale=0.4,color=#8C4FFF}>\n$aws("Route 53 Resolver")\n$awst("VPC DNS")\nVPC Network Address + 2" as RES <<vpc>>
+    rectangle "<$Route53{scale=0.4,color=#8C4FFF}>\n$aws("Route 53 Resolver")\n$awst("VPC DNS")\nVPC Network Address + 2\nⒿ 外部域名转发到 public DNS" as RES <<vpc>>
 
-    rectangle "<b>$awst("route table") $res("rt-public")</b>（$awst("public subnet") a、b 共用；longest prefix match）\n|= destination |= target |= 用到它的流量 |\n| $awst("VPC CIDR") | local | Ⓖ |\n| $aws("S3") $awst("prefix list")（本 $awst("Region")） | $awst("S3 gateway endpoint") | Ⓑ（image layer）Ⓗ |\n| 0.0.0.0/0 | $awst("Internet Gateway") | Ⓑ（API）Ⓒ Ⓓ Ⓔ Ⓘ Ⓢ Ⓣ |\nDNS 查询（Ⓕ Ⓙ）发给 $awst("VPC DNS")，不经 $awst("route table")，$awst("security group") 也管不到" as RT <<subnet>>
+    rectangle "<b>$awst("route table") $res("rt-public-a")、$res("rt-public-b")</b>（每个 $awst("public subnet") 一张，路由相同；longest prefix match）\n|= destination |= target |= 用到它的流量 |\n| $awst("VPC CIDR") | local | Ⓖ |\n| $aws("S3") $awst("prefix list")（本 $awst("Region")） | $awst("S3 gateway endpoint") | Ⓑ（image layer）Ⓗ |\n| 0.0.0.0/0 | $awst("Internet Gateway") | Ⓑ（API）Ⓒ Ⓓ Ⓔ Ⓘ Ⓢ Ⓣ |\nDNS 查询（Ⓕ Ⓙ）发给 $awst("VPC DNS")，不经 $awst("route table")，$awst("security group") 也管不到" as RT <<subnet>>
 
     rectangle "$awst("AZ") a" as AZA <<az>> {
       rectangle "$awst("public subnet") a\n$res("subnet-public-a")" as SUBA <<subnet>>
@@ -117,7 +117,8 @@ IGW -- SVC
 IGW -- NET : Ⓔ Ⓣ
 ' 只管排版：把 Internet 排在 AWS regional services 下面，IGW 到两边的线都不贴着 VPC、service 的边框走
 SVC -[hidden]- NET
-RES -- PUBDNS : Ⓙ
+' Ⓙ VPC DNS → public DNS 不画线：线会从 Internet 分组的标题穿进去，标号写在两个方框里；隐藏的线只管排版，让 Internet 排在原来的位置
+RES -[hidden]- PUBDNS
 
 ' ---- 虚线：route table 关联（不是流量）；task 落在哪个 subnet 写在 ECS cluster 方框里 ----
 RT .. SUBA
