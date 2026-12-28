@@ -12,7 +12,7 @@ Business Overview 指这个模块替谁做什么、在整个系统的哪一步�
 | --- | --- |
 | 业务目标 | 让上线的策略按时、按规则、不重复地在账户里调仓，并每天给出可核对的表现 |
 | 适用岗位 | Execution / Trader、Operations / Quant Developer（主）、Simulation / Performance（读回测、仿真结果）；Risk Analyst、Portfolio Manager 看它产出的记录 |
-| 职责 | ⑥ 管理 deployment（哪个策略在哪个账户运行）；rebalance（⑦–⑬、⑯–㉔）；performance（㉕–㉗）；唯一连接 IBKR 的地方（⑧、⑯、⑰、㉓、㉕） |
+| 职责 | LC7 管理 deployment（哪个策略在哪个账户运行）；rebalance（RB1–RB5、RB7–RB15）；performance（PF1–PF9）；唯一连接 IBKR 的地方（RB2、RB7、RB8、RB14、PF1–PF4） |
 | 不做的事 | 不跑回测和每日仿真（在 [仿真交易](../simulation/README.md)），只读它们保存的结果 |
 | 什么时候运行 | AWS EventBridge 定时：每个调仓时间点一次 rebalance；每个交易日 16:15（芝加哥时间）一次 performance |
 
@@ -33,21 +33,23 @@ Business Overview 指这个模块替谁做什么、在整个系统的哪一步�
 <!-- component-owners:start（make diagrams 从 workspace.dsl 生成，不要手改） -->
 | C3 分组 | 状态 | 验收岗位 | 协作岗位 | component |
 | --- | --- | --- | --- | --- |
-| ⑥ 命令行入口 | 已实现 | Operations / Quant Developer | Execution / Trader | `__main__.py` |
+| 命令行入口 | 已实现 | Operations / Quant Developer | Execution / Trader | `__main__.py` |
 | 运行流程 | 部分实现 | Operations / Quant Developer | Execution / Trader | `runner.py` |
 | 运行流程 | 已实现 | Simulation / Performance | Strategy / Portfolio Manager | `backtest_returns.py` |
 | 运行流程 | 已实现 | Simulation / Performance | Risk Analyst | `simulation_results.py` |
-| ⑥ deployment 登记 | 已实现 | Operations / Quant Developer | Strategy / Portfolio Manager | `deployments.py` |
-| ⑧、⑯.1-⑯.3、⑰、㉓、㉕.1-㉕.4 券商接口 | 已实现 | Operations / Quant Developer | Execution / Trader | `brokers/__init__.py` |
-| ⑧、⑯.1-⑯.3、⑰、㉓、㉕.1-㉕.4 券商接口 | 已实现 | Execution / Trader | Operations / Quant Developer | `brokers/ibkr.py` |
-| ⑧、⑯.1-⑯.3、⑰、㉓、㉕.1-㉕.4 券商接口 | 计划 | Execution / Trader | Risk Analyst | 订单类型扩展 |
+| deployment 登记 | 已实现 | Operations / Quant Developer | Strategy / Portfolio Manager | `deployments.py` |
+| 券商接口 | 已实现 | Operations / Quant Developer | Execution / Trader | `brokers/__init__.py` |
+| 券商接口 | 已实现 | Execution / Trader | Operations / Quant Developer | `brokers/ibkr.py` |
+| 券商接口 | 计划 | Execution / Trader | Risk Analyst | 订单类型扩展 |
 <!-- component-owners:end -->
 
 ## 02. Business Workflow
 
 Business Workflow 指 deployment 的生命周期、一次调仓和一次表现评估怎么走。
 
-![C3 实盘交易](../../../docs/architecture/System_architecture/live/C3-live.svg)
+**场景和步骤**：本 container 的代码执行 [Workflow_LC](../../../docs/architecture/System_architecture/C2_Container/LC_Lifecycle/Workflow_LC.svg) 的 LC7，[Workflow_RB](../../../docs/architecture/System_architecture/C2_Container/RB_Rebalance/Workflow_RB.svg) 的 RB2、RB7.3、RB8、RB15，[Workflow_PF](../../../docs/architecture/System_architecture/C2_Container/PF_Performance/Workflow_PF.svg) 的 PF3–PF5、PF7；编号和每一步的转移数据见 [step-mapping.csv](../../../docs/architecture/System_architecture/render/step-mapping.csv)。
+
+![C3 实盘交易](../../../docs/architecture/System_architecture/C3_Component/C3-live.svg)
 
 ### deployment：策略在哪个账户上运行
 
@@ -73,7 +75,7 @@ stateDiagram-v2
 
 ### rebalance：一次调仓
 
-![一次 rebalance](../../../docs/architecture/System_architecture/live/C3-live-rebalance.svg)
+![一次 rebalance](../../../docs/architecture/System_architecture/C3_Component/C3-live-rebalance.svg)
 
 - **执行日和信号日**：执行日是正在交易的交易日，收盘了就是下一个；信号日是执行日的前一个交易日。CME 期货的交易日是前一天 17:00 到当天 16:00（芝加哥时间）。
 - **直接结束**：`--submit` 时没有到期的调仓时间点，或信号日不是调仓日。
@@ -188,7 +190,7 @@ Current Status & Roadmap 指已经能用的功能、现在的限制和计划。
 
 ### C4 代码图
 
-![C4 实盘交易](../../../docs/architecture/System_architecture/live/C4-live.svg)
+![C4 实盘交易](../../../docs/architecture/System_architecture/C4_Code/C4-live.svg)
 
 ### 命令
 
@@ -264,12 +266,12 @@ IB Gateway 每天会自动重启，每周需要重新登录，paper 账户一般
 
 IBKR 需要一个 IB Gateway 服务，任务在 VPC 内连它，由它转发到 IBKR；paper 阶段它只在任务前后的时间窗口内运行（基础设施架构 AD-55）。规格、网络、security group、IAM role、密钥和存储配置见 [基础设施架构](../../../docs/architecture/Infra_architecture/README.md)。
 
-![AWS 定时运行：IBKR](../../../docs/architecture/System_architecture/Deployment-ibkr.svg)
+![AWS 定时运行：IBKR](../../../docs/architecture/Infra_architecture/I0-deployment-ibkr.svg)
 
 - **触发**：EventBridge Scheduler 发两种请求，每个请求启动一次 ECS Fargate 任务：
   - **实盘调仓请求**：运行 `rebalance --submit`。config.yaml `rebalance.times` 的每个时间点一条 EventBridge Scheduler schedule（`python -m oxs.live schedule 策略名` 打印 cron 表达式和时区），所以可以一天调仓多次，两个时间点最短相隔 5 分钟（AD-57）。同一个时间点可以重发（例如失败后重试），已发出的订单不会再发。cron 表达不了"每月 / 每周最后一个交易日"（遇到节假日会错开），所以规则每个工作日都触发，由 `rebalance` 按 config.yaml 的 `rebalance.days` 判断：不是调仓日就直接结束
   - **实盘表现评估请求**：运行 `performance`。每个交易日一次，必须在收盘之后：要用收盘价和当天的成交，并记下当天净值和收盘后的持仓
-- **数据**：Fargate 任务的磁盘在任务结束后清空，所以共享数据（bronze、公有 gold）和 `records/` 长期存在 S3：① 任务开始时从 S3 下载 deployment 文件夹的 `records/` 到 container 磁盘（config.yaml 和代码用 image 里的），行情数据直接读写 S3 上的公有 gold，策略文件夹里不保存数据；② runner 像在本机一样运行；③ runner 结束后（无论下单成功、被拦下还是报错）把 `records/` 上传回 S3。在本机跑之前也要先同步一次 `records/`
+- **数据**：Fargate 任务的磁盘在任务结束后清空，所以共享数据（bronze、公有 gold）和 `records/` 长期存在 S3：(1) 任务开始时从 S3 下载 deployment 文件夹的 `records/` 到 container 磁盘（config.yaml 和代码用 image 里的），行情数据直接读写 S3 上的公有 gold，策略文件夹里不保存数据；(2) runner 像在本机一样运行；(3) runner 结束后（无论下单成功、被拦下还是报错）把 `records/` 上传回 S3。在本机跑之前也要先同步一次 `records/`
 - **连接设置和密钥**：作为环境变量注入任务（`IBKR_账户名_ACCOUNT_ID / _HOST / _PORT / _CLIENT_ID`，`_HOST` 是 Gateway 的固定 private DNS name `ib-gateway.oxs.local`）；存在哪里、谁能读见[基础设施架构](../../../docs/architecture/Infra_architecture/README.md) 的 I3
 - **日志**：任务和 Gateway 的输出写进 CloudWatch Logs，要长期留的运行记录、运行审计在 S3；alarm 见[基础设施架构](../../../docs/architecture/Infra_architecture/README.md) 第 5.5 节，日志保留期见第 5.6 节
 - **策略 metric**：`rebalance --submit` 每一轮打印 `RebalanceFailed`，`performance` 打印 `DailyPnl`、`CumulativeReturn`、`Drawdown`，各一行 JSON 日志，变成 dashboard `OXS-Strategy` 的图和回撤 alarm；本机运行时不打印
@@ -293,4 +295,4 @@ IBKR 需要一个 IB Gateway 服务，任务在 VPC 内连它，由它转发到 
 
 ### 策略加载
 
-⑦ 读取并校验策略配置的 `loader.py` 在 [oxs.strategy_loader](../strategy_loader/README.md)，和 [oxs.simulation](../simulation/README.md) 共用一份。
+RB1 读取并校验策略配置的 `loader.py` 在 [oxs.strategy_loader](../strategy_loader/README.md)，和 [oxs.simulation](../simulation/README.md) 共用一份。

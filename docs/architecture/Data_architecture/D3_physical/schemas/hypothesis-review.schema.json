@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:oxs:schema:hypothesis-review:1",
   "title": "HypothesisReview 假设评审",
-  "description": "Quant Researcher 用 python -m oxs.agent_hypothesis review 写回的一次评审（②.7），只追加，以前的不改；同一条假设最新的一条是当前状态，没有评审记录的假设是待看。S3 key: research/hypothesis_review/{hypothesis_id}/{reviewed_at}.json",
+  "description": "Quant Researcher 用 python -m oxs.agent_hypothesis review 写回的一次评审（HY5），只追加，以前的不改；同一条假设最新的一条是当前状态，没有评审记录的假设是待看。S3 key: research/hypothesis_review/{hypothesis_id}/{reviewed_at}.json",
   "type": "object",
   "required": ["hypothesis_id", "reviewed_at", "reviewer", "status"],
   "additionalProperties": false,

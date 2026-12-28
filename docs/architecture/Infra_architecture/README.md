@@ -1,6 +1,6 @@
 # Infra Architecture 基础设施架构
 
-本文件讲 Oxford Street 的程序在 AWS 上**怎么运行**。程序怎么分见 C4（[workspace.dsl](../System_architecture/workspace.dsl)，哪个代码包跑在哪个节点上见 [Deployment-ibkr.svg](../System_architecture/Deployment-ibkr.svg)）；数据怎么流、bucket 里的路径和保留规则见 D4（[D3.1](../Data_architecture/D3_physical/D3-1-storage-layout.svg)）。
+本文件讲 Oxford Street 的程序在 AWS 上**怎么运行**。程序怎么分见 C4（[workspace.dsl](../System_architecture/render/workspace.dsl)，哪个代码包跑在哪个节点上见 [I0 部署总览](I0-deployment-ibkr.svg)）；数据怎么流、bucket 里的路径和保留规则见 D4（[D3.1](../Data_architecture/D3_physical/D3-1-storage-layout.svg)）。
 
 `oxs-storage`、`oxs-network`、`oxs-identity`、`oxs-compute`、`oxs-ops` 五个 stack 都已部署，CDK 代码在 `infra/`；`strategy_example` 的 paper schedule 已启用；部署步骤见第 5.7、5.8 节，还没做的事见 [待办计划](../../next_update/src_update/2026_12_28_plan.md) 第 2、7 部分。
 
@@ -50,9 +50,9 @@
 | AWS Budgets | budget | `oxs-live-budget`（不算 Amazon Bedrock，AD-22、AD-37）、`oxs-research-budget`（只算 Amazon Bedrock，AD-65），都按不扣 credit 的用量算（AD-66） | I5 |
 | Lambda | function | `oxs-cost-stop`（AD-47）、`oxs-research-stop`（AD-65），同一份代码 | I5 |
 
-总览图用 C4 的 Deployment：它画出哪些 task 跑在 AWS 的哪个节点上、各自装着哪些代码包，每个节点写了细看哪张 I 图；箭头只画每个 task 怎么启动（㉘）、怎么结束保存（㉙），另加 ②.4 `oxs-research` 调用 Amazon Bedrock。网络连接（连线标号 Ⓐ–Ⓜ）从 I1 开始看。
+总览图 I0 是 C4 的 Deployment 视图，由 [workspace.dsl](../System_architecture/render/workspace.dsl) 生成（`make diagrams` 写到本文件夹）：它画出哪些 task 跑在 AWS 的哪个节点上、各自装着哪些代码包，每个节点写了细看哪张 I 图；箭头只画每个 task 怎么启动、拿到哪些设置（TK1–TK5）、怎么结束保存（TK6），另加 HY2 `oxs-research` 调用 Amazon Bedrock；业务步骤见 C4 `C2_Container/` 各任务文件夹 的任务流程图。网络连接（连线标号 Ⓐ–Ⓜ）从 I1 开始看。
 
-![Deployment](../System_architecture/Deployment-ibkr.svg)
+![I0 部署总览](I0-deployment-ibkr.svg)
 
 ## 2. 约束和非功能需求
 
@@ -162,7 +162,7 @@
 | AD-57 | 两个调仓时间点最短相隔 5 分钟：`every_minutes` 至少 5，`times` 里相邻两个时间点（含最后一个到第二天第一个）至少隔 5 分钟，`loader` 校验时拒绝更短的 | 每个时间点启动一个新的 `oxs-live` task（AD-1），2026-12-23–24 实测触发到结束中位 58 秒、最长 84 秒，其中约 50 秒是 Fargate 启动 task；同一策略同时只能有一个 task（AD-15 的锁），间隔再短上一轮可能还没结束；用到的 IBKR 日内 K 线最短 5 分钟（`INTRADAY_BAR_SIZES`） | 每分钟调仓：改成常驻进程每分钟循环一次，要改 AD-1、AD-15、AD-24、AD-55 | AD-1、AD-15、AD-24、NFR-1 | 5.6 |
 | AD-58 | `oxs` image 只装 task 用到的依赖：研究用的 scipy、statsmodels、numba 和还没用到的 fastapi、uvicorn 放进 `research` extra，不装进 image；uv 的下载缓存用构建缓存，不留在 image 里；构建时不加 provenance、SBOM 记录（`--provenance=false --sbom=false`），每次 push 在 ECR 只有一条带 tag 的记录；ECR `oxs` 只保留最近 3 个带 tag 的 image（正在运行的和两个可以回滚的），不带 tag 的记录没有规则 | 2026-12-24 实测 image 解压后从 2.52 GB 降到 0.9 GB，压缩后从 0.59 GB 降到约 0.22 GB；每次 task 启动拉 image 原来约 20 秒，是触发到程序开始的最大一段；回滚只需要退回前一两个提交（AD-39）；不带 tag 的记录可能属于保留着的 image index，删了会让它拉不下来 | 保留 30 个 image；多阶段构建去掉 uv（再省约 50 MB） | AD-31、AD-39、AD-57 | I6 |
 | AD-59 | 策略按 deployment 上线：deployment 是一个策略在一个账户上的一段运行（id、账户、mode、资金、开始和结束时间、配置版本、状态 created / active / paused / stopped / closed），登记在 git 里的 `strategy/deployments.yaml`，用 `python -m oxs.live deployment …` 修改，deploy `oxs-compute` 后 schedule 跟着变：占着账户（active、paused、stopped）的 deployment 每个调仓时间点一条 `oxs-rebalance-{deployment}-{HHMM}`（只有 active 是 ENABLED）、一条 `oxs-performance-{deployment}`，命令带 `--deployment`；created、closed 的没有 schedule。mode 是 paper 或 live，必填：一个账户只有一种 mode（registry 和账户 fence 都核对），deployment 的 mode 要等于环境的 `trading_mode`，不等时 `cdk synth` 直接报错，因为 ib-gateway 只用一种账户登录（AD-56）；live 的 deployment 在开放真钱交易前仍被 broker 拒绝。一个账户同一时间只有一个 deployment，切换用 flat switch（第 5.6 节）。并发保护有三层：任务开始时核对 registry 里的状态和时间段；账户锁 `accounts/{账户}/_meta/lock` 让同一账户同时只有一个任务；账户 fence `accounts/{账户}/_meta/deployment.json` 记着占着账户的 deployment，撤单前、下单前各核对一次，所以旧 image 里的任务也下不了单。记录在 `strategy/{策略}/deployments/{id}/`，订单号前缀是 deployment id；这个文件出现之前的 deployment 的 id 是策略名、文件夹是策略文件夹，原有记录、订单号和 schedule 名都不变 | 同一账户换策略、一个策略跑多个账户时，订单、成交、盈亏不混在一起；不加数据库和常驻服务，registry 在 git 里能 review 和回滚，fence 用已有的 S3 条件写；IBKR 撤单原来用 `reqGlobalCancel`，会撤掉 Gateway 登录的所有账户的单，改成只撤本账户的 | DynamoDB 表做 registry 和锁（多一个服务）；registry 放在 S3（不能 review）；同一账户同时跑多个策略（持仓分不开，见 D4 registry R8） | NFR-14、AD-15、AD-24、AD-50 | I2、5.6 |
-| AD-60 | 只保留两个 CloudWatch dashboard：`OXS-Infra`（13 个 section，默认最近 7 天）和 `OXS-Strategy`（11 个 section，默认最近 90 天），取代 AD-40 的 `oxs-infra` 和 AD-54 的 `oxs-strategies`，定义在 `infra/dashboards.py`。两个 dashboard 共用按 C4 步骤编号分的 component（`oxs.runtime.timing.COMPONENTS`）。数据来自 `oxs-live`、`oxs-data-update` 在 S3 上运行时打印的三种 JSON 日志行：每个环节一行 `oxs_step`、每次运行一行 `oxs_run`、业务事件 `oxs_event`，由 Logs Insights 查询；只有 AD-54 的 4 个策略 metric 是 CloudWatch metric，dimension 改成 `Deployment`（历史 deployment 的值仍是策略名）；run id、账户、deployment 只在日志里，不做 dimension。账户、策略、deployment、task 的筛选用 dashboard 的 pattern variable。成本分四种：Actual（AWS/Billing `EstimatedCharges`，在 us-east-1，要先打开 billing alerts）、Estimated（运行秒数 × Fargate 单价）、Allocated（`oxs-live` 的估算按 deployment、账户和 component 归属，component 只算最外层环节）、Shared（ib-gateway、data update、S3、CloudWatch，不分摊）。基础设施启动等待从 ECS 停止事件的 `createdAt`、`startedAt` 算，所以另建一条 rule `oxs-task-stopped` 把 cluster 里每个 task 的停止事件写进 `/aws/events/oxs-task-stopped`，告警的 rule 只发邮件。没有测量的写 N/A，不当成 0 | 一处看全部组件；不加 metric 就不加钱：dashboard 前 3 个免费，Logs Insights 按扫描量收费（每 GB 不到 $0.01），现在的日志每天不到 1 MB；嵌套环节只算最外层，成本不重复计算 | 每个 component、每个 deployment 一个 metric（每个每月 $0.30）；每个策略一个 dashboard；开 Container Insights；Athena 做成本报表 | NFR-14、NFR-15、AD-40、AD-46、AD-54 | I5、I6、5.5 |
+| AD-60 | 只保留两个 CloudWatch dashboard：`OXS-Infra`（13 个 section，默认最近 7 天）和 `OXS-Strategy`（11 个 section，默认最近 90 天），取代 AD-40 的 `oxs-infra` 和 AD-54 的 `oxs-strategies`，定义在 `infra/dashboards.py`。两个 dashboard 共用按 步骤编号分的 component（`oxs.runtime.timing.COMPONENTS`）。数据来自 `oxs-live`、`oxs-data-update` 在 S3 上运行时打印的三种 JSON 日志行：每个环节一行 `oxs_step`、每次运行一行 `oxs_run`、业务事件 `oxs_event`，由 Logs Insights 查询；只有 AD-54 的 4 个策略 metric 是 CloudWatch metric，dimension 改成 `Deployment`（历史 deployment 的值仍是策略名）；run id、账户、deployment 只在日志里，不做 dimension。账户、策略、deployment、task 的筛选用 dashboard 的 pattern variable。成本分四种：Actual（AWS/Billing `EstimatedCharges`，在 us-east-1，要先打开 billing alerts）、Estimated（运行秒数 × Fargate 单价）、Allocated（`oxs-live` 的估算按 deployment、账户和 component 归属，component 只算最外层环节）、Shared（ib-gateway、data update、S3、CloudWatch，不分摊）。基础设施启动等待从 ECS 停止事件的 `createdAt`、`startedAt` 算，所以另建一条 rule `oxs-task-stopped` 把 cluster 里每个 task 的停止事件写进 `/aws/events/oxs-task-stopped`，告警的 rule 只发邮件。没有测量的写 N/A，不当成 0 | 一处看全部组件；不加 metric 就不加钱：dashboard 前 3 个免费，Logs Insights 按扫描量收费（每 GB 不到 $0.01），现在的日志每天不到 1 MB；嵌套环节只算最外层，成本不重复计算 | 每个 component、每个 deployment 一个 metric（每个每月 $0.30）；每个策略一个 dashboard；开 Container Insights；Athena 做成本报表 | NFR-14、NFR-15、AD-40、AD-46、AD-54 | I5、I6、5.5 |
 | AD-61 | LLM 经 Amazon Bedrock 调用 Amazon Nova Micro（`amazon.nova-micro-v1:0`，eu-west-2 直接调用，不经 cross-region inference profile），用 `boto3` 的 `bedrock-runtime` client 的 Converse API，每次调用的输入不超过 100K token；凭证来自 task role `oxs-research`，它有 `bedrock:InvokeModel` 权限（只限这个 foundation model 的 ARN），不存 API key；模型 ID 写在配置里。当天的 token 到上限时 `oxs-research` 在运行审计里标出触顶，正常结束（返回 0），schedule 不停用；当月 Bedrock 的用量到 $3 时由 `oxs-research-budget` 停用 `oxs-research-sg`（NFR-21） | 2026-12-27 AWS 账户的地区改了以后，Bedrock 可以调用 Nova Micro（当天在 eu-west-2 调用成功），所以从 Claude Console 改回 Bedrock；Claude Haiku 5.5 在 Bedrock 上仍对这个账户拒绝；费用进 AWS 账单，由 AWS Budgets 管，不用另开账户、存 API key；Nova Micro 每百万 token 输入 $0.049、输出 $0.196，上下文 128K token | Anthropic API（Claude Console）调用 Claude Haiku 5.5（要存、手动换 API key，费用不进 AWS 账单）；经 cross-region inference profile 调用 | NFR-14、NFR-21 | I1、I3、6 |
 | AD-62 | 新闻只用 Federal Reserve Board 的 RSS（`press_all.xml`、`speeches.xml`），由 `data_update_fed` 每个交易日 16:45 下载，当天正文到 1 MB 就停止，下载记录写 `capped`，并推两个 CloudWatch metric `NewsBytes`、`NewsCapped`（dimension `Provider`，AD-60 只允许策略 metric，这两个是例外）；RSS 里约 6 周的旧新闻用新闻目录去重，同一天再运行只追加新的；全文原样存在 `providers/fed/bronze/news/`，15 天后删除（当前版本变旧版本，旧版本再过 1 天删）；`oxs-data-update-missing` 只数 `data_update_ibkr` 的成功日志；新闻目录和摘要存在 `research/news/`，写入时直接用 Glacier Instant Retrieval，永不删除 | Fed 的网站内容是公有领域，注明来源即可；RSS 只有标题、链接、时间，正文要从网页取；全文 15 天够写摘要和重跑，摘要留下来给以后的 agent 查；文件小于 128 KB，lifecycle 规则默认不转存，所以写入时就指定 storage class | 付费新闻 API；全文永久保存；触顶只写日志不推 metric | NFR-9、NFR-14 | I2、I4 |
 | AD-63 | 新的 ECS task definition `oxs-research`（ARM64，0.5 vCPU / 2 GB，用 image `oxs`），由 schedule group `oxs-research-sg` 里的 `oxs-research` 每个交易日 17:15 启动，不连 ib-gateway；用单独的 task role `oxs-research`，只能读写 S3 的 `research/`、读 `providers/fed/` 和公有 `gold/`（PR 11 起，agent 的 `price_history` 读日线），并有 `bedrock:InvokeModel` 权限（AD-61）；用单独的 security group `sg-oxs-research`，inbound 无，`sg-ib-gateway` 不放行它；log group `/ecs/oxs-research` | 和交易分开停用（NFR-21）；task role 不给 strategy/、accounts/ 的权限，security group 连不到 ib-gateway，LLM 的输出碰不到账本和下单 | 放进 `oxs-live` 或 `oxs-data-update`；共用 task role `oxs`、security group `sg-oxs-task` | NFR-12、NFR-14、NFR-21、AD-26、AD-49 | I1、I2、I3、I4 |
@@ -203,7 +203,7 @@
 
 ## 5. 视图
 
-本节按视角分为 8 部分。前 5 部分各有一张图；后 3 部分写成文字，没有图。总览图用 C4 的 Deployment（见第 1 节）。
+本节按视角分为 8 部分。前 5 部分各有一张图；后 3 部分写成文字，没有图。总览图是 I0（见第 1 节）。
 
 | 部分 | 图 | 回答的问题 | 对应的 infra 代码 |
 |---|---|---|---|
@@ -250,18 +250,18 @@ DNS 查询（Ⓕ Ⓙ）发给 VPC DNS，不经 route table，security group 也�
 
 | 顺序 | 标号 | 步骤 | 从 → 到 | 做什么 |
 |---|---|---|---|---|
-| 1 | Ⓐ | ㉘.1 | EventBridge Scheduler → ECS control plane → task | 启动 task，分配 public IP + private IP |
+| 1 | Ⓐ | TK1 | EventBridge Scheduler → ECS control plane → task | 启动 task，分配 public IP + private IP |
 | 2 | Ⓑ | — | task → ECR | 拉 image `oxs`（linux/arm64） |
-| 3 | Ⓒ | ㉘.2 | task → SSM Parameter Store | 读连接设置 `IBKR_*_ACCOUNT_ID` / `_HOST` / `_PORT` / `_CLIENT_ID` |
-| 4 | Ⓗ | ㉘.5 | task → S3 | 建 `_meta/lock`（被占用就退出，返回 1），取回 `strategy/{name}/records/`；config 用 image 里的 |
+| 3 | Ⓒ | TK2 | task → SSM Parameter Store | 读连接设置 `IBKR_*_ACCOUNT_ID` / `_HOST` / `_PORT` / `_CLIENT_ID` |
+| 4 | Ⓗ | TK5 | task → S3 | 建 `_meta/lock`（被占用就退出，返回 1），取回 `strategy/{name}/records/`；config 用 image 里的 |
 | 5 | Ⓕ | — | task → VPC DNS | 解析 `ib-gateway.oxs.local` |
-| 6 | Ⓖ Ⓔ | ⑧ ⑩ ⑯ ⑰ ㉓ | task → ib-gateway → IBKR | TWS API 请求和订单，Gateway 转发给 IBKR |
-| 7 | Ⓗ | ⑨ ⑪ | task → S3 | 读写共享数据（bronze、公有 gold） |
-| 8 | Ⓗ | ㉙ | task → S3 | 成功、失败都保存 `strategy/{name}/`、写运行审计、删 `_meta/lock`；出错返回 2 |
+| 6 | Ⓖ Ⓔ | RB2 RB3 RB7 RB8 RB14 | task → ib-gateway → IBKR | TWS API 请求和订单，Gateway 转发给 IBKR |
+| 7 | Ⓗ | RB3 RB4 | task → S3 | 读写共享数据（bronze、公有 gold） |
+| 8 | Ⓗ | TK6 | task → S3 | 成功、失败都保存 `strategy/{name}/`、写运行审计、删 `_meta/lock`；出错返回 2 |
 | 9 | — | — | task | task 退出，Fargate 清空磁盘 |
 | 整个运行期间 | Ⓘ | — | task → CloudWatch Logs | 标准输出、错误输出 |
 
-ib-gateway 的 task 由 ECS 启动时（发布、AZ 故障，和 rebalance 无关）：Ⓑ 拉 image `ib-gateway`（linux/amd64），Ⓓ ㉘.3 读 IBKR 用户名、密码，Ⓔ ㉘.4 登录 IBKR 并一直保持连接，Ⓚ ECS 把 `ib-gateway.oxs.local` 改成新的 private IP。每天 16:05 的重启在 container 里进行，只重新登录 Ⓔ（AD-45）。
+ib-gateway 的 task 由 ECS 启动时（发布、AZ 故障，和 rebalance 无关）：Ⓑ 拉 image `ib-gateway`（linux/amd64），Ⓓ TK3 读 IBKR 用户名、密码，Ⓔ TK4 登录 IBKR 并一直保持连接，Ⓚ ECS 把 `ib-gateway.oxs.local` 改成新的 private IP。每天 16:05 的重启在 container 里进行，只重新登录 Ⓔ（AD-45）。
 
 ![I1 网络](I1-network.svg)
 
@@ -405,13 +405,13 @@ dashboard（AD-60）：
 | 02. Cost Control | Actual、Estimated、Allocated、Shared 四种成本：每个 AWS service 的账单、每个 task 和 deployment 的估算、每个 component 的估算、ib-gateway 运行分钟数的估算 | AWS/Billing；`oxs_run`、`oxs_step`；ECS service metric |
 | 03. Runtime & Scheduling | 基础设施等待（拉 image、注入密钥）和 task 运行时间、程序耗时、锁被占用的次数、EventBridge Scheduler 的调用和出错 | ECS 停止事件；`oxs_run`；AWS/Scheduler |
 | 04. Research | `oxs-research` 每一步的耗时、每次运行、当天的 LLM 费用和是否到上限；本机的研究是 N/A | `/ecs/oxs-research`；metric `LlmCost`、`LlmCapped` |
-| 05. Strategy | ⑫⑬ 每一步的耗时 | `oxs_step` |
-| 06. ETL | ⑨⑩⑪ 每一步的耗时、每次 data update 的结果、ETL 错误日志 | `oxs_step`、`oxs_run` |
-| 07. Simulation | ⑭⑮ 每一步的耗时 | `oxs_step` |
-| 08. Live & IBKR Gateway | ib-gateway CPU、内存，⑦⑧ 的耗时，每个 deployment 用的账户，Gateway 登录、断线日志；API 延迟 N/A | ECS service metric；`oxs_step`、`oxs_event` |
-| 09. Pre-trade Risk | ⑯⑰⑱ 的耗时、被挡住的调仓和原因 | `oxs_step`、`oxs_event` |
-| 10. Execution | ⑲–㉔ 的耗时、发出和被拒的订单 | `oxs_step`、`oxs_event` |
-| 11. Post-trade Risk | ㉕㉖㉗ 的耗时、切换结算 | `oxs_step`、`oxs_event` |
+| 05. Strategy | RB4、RB5 每一步的耗时 | `oxs_step` |
+| 06. ETL | RB3、MD1–MD7 每一步的耗时、每次 data update 的结果、ETL 错误日志 | `oxs_step`、`oxs_run` |
+| 07. Simulation | BT1–BT2、DS1–DS2 每一步的耗时 | `oxs_step` |
+| 08. Live & IBKR Gateway | ib-gateway CPU、内存，RB1、RB2 的耗时，每个 deployment 用的账户，Gateway 登录、断线日志；API 延迟 N/A | ECS service metric；`oxs_step`、`oxs_event` |
+| 09. Pre-trade Risk | RB7–RB9 的耗时、被挡住的调仓和原因 | `oxs_step`、`oxs_event` |
+| 10. Execution | RB10–RB15 的耗时、发出和被拒的订单 | `oxs_step`、`oxs_event` |
+| 11. Post-trade Risk | PF1–PF9、RB6 的耗时、切换结算 | `oxs_step`、`oxs_event` |
 | 12. Storage, Network & Security | S3 数据量和文件数、权限和认证错误；网络流量 N/A | AWS/S3；日志 |
 | 13. Alerts & Incidents | 每小时的成功次数、失败的 task 停止事件、所有 log group 的错误日志 | metric filter；`/aws/events/oxs-task-stopped`；日志 |
 
@@ -556,7 +556,7 @@ schedule 没启用时 Gateway 不运行，每月只有固定月费约 $0.6。启
 
 ## 7. 写法约定
 
-- **编号**：图上的步骤编号（例如 ㉘.2、⑩）和 C4 的 [workspace.dsl](../System_architecture/workspace.dsl) 是同一套编号、同一个含义；拉 image、写日志、DNS 查询是 ECS 和 VPC 自己做的事，C4 不画，所以没有编号。用到步骤编号的图，图例里列出这些编号的含义，行在 [common/steps.iuml](common/steps.iuml) 里定义，名字抄 [registry.md](../Data_architecture/registry.md) R4。
+- **编号**：图上的步骤编号（例如 TK2、RB3）和 [step-mapping.csv](../System_architecture/render/step-mapping.csv)、任务流程图（C2_Container/ 的各任务文件夹）和 I0 部署总览是同一套编号、同一个含义；拉 image、写日志、DNS 查询是 ECS 和 VPC 自己做的事，C4 不画，所以没有编号。用到步骤编号的图，图例里列出这些编号的含义，行在 [common/steps.iuml](common/steps.iuml) 里定义，名字抄 [registry.md](../Data_architecture/registry.md) R4。
 - **连线标号**：线上的圈字母（Ⓐ–Ⓜ）是连接的标号，每个标号是一种连接（从谁到谁、走哪个出口、用什么协议），在 [common/links.iuml](common/links.iuml) 里定义一次，本文件夹的图共用。每张图的图例只列这张图用到的行；一条线上写几个标号，就有几种连接走这条线。用圈字母不用圈数字，是为了不和 C4 的步骤编号混用。
 - **未定义**：橙色点线框表示第 3.2 节里"建议"或"待定"的事。决定之后，把它移到第 3.1 节，并在图上改成实线框。
 - **文字颜色**：图上 AWS service（ECS、S3、IAM）不上色，紫底白字是 AWS 资源类型和概念（task、security group、public IP），深灰底白字是 ECS task、ECS service 的名字（`oxs-live`、`ib-gateway`），红底白字是我们的命令和任务（`rebalance`、`performance`），绿底白字是我们给 AWS 资源起的名字（`sg-oxs-task`、`oxs-s3-bucket-1213`）；上色的四类都带底色，在白底和蓝色的 container 框里都看得清。颜色由 `$aws`、`$awst`、`$ecs`、`$cmd`、`$res` 五个函数给出，定义在 [render/text-colors.iuml](../System_architecture/render/text-colors.iuml)，C4、D4 的图用同一套。
@@ -574,4 +574,4 @@ schedule 没启用时 Gateway 不运行，每月只有固定月费约 $0.6。启
 2. 按第 5 节的表改对应的 `.puml`；运维、环境与 stack、发布流程没有图，改第 5.6–5.8 节的文字和待办。
 3. 在仓库根目录运行 `make infra-diagrams`。
 
-`common/style.iuml` 是所有图共用的颜色和 AWS 图标；`common/links.iuml` 是共用的连线标号，新增一种连接时先在这里加一行，再在用到它的图的图例里加上；新建或改名一种 AWS 资源时先改第 1 节的表，再把新名字加进 C4 的 [render/text-colors.py](../System_architecture/render/text-colors.py) 的术语表（C4 的图按这张表上色）。`common/steps.iuml` 是图上用到的 C4 步骤编号，R4 改了步骤名字或编号时同步改这里。container 之间的数据流也变了时，同步改 C4 的 workspace.dsl。
+`common/style.iuml` 是所有图共用的颜色和 AWS 图标；`common/links.iuml` 是共用的连线标号，新增一种连接时先在这里加一行，再在用到它的图的图例里加上；新建或改名一种 AWS 资源时先改第 1 节的表，再把新名字加进 C4 的 [render/text-colors.py](../System_architecture/render/text-colors.py) 的术语表（C4 的图按这张表上色）。`common/steps.iuml` 是图上用到的 步骤编号，R4 改了步骤名字或编号时同步改这里。container 之间的数据流也变了时，同步改 C4 的 workspace.dsl。

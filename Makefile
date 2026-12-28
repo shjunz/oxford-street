@@ -19,6 +19,10 @@ DOT   ?= $(firstword $(wildcard /opt/anaconda3/envs/diagrams/bin/dot $(shell com
 LAYOUT := $(if $(DOT),-graphvizdot $(DOT),-Playout=smetana)
 # Render scripts use only the standard library; uv supplies a real interpreter (python3 is the Store stub on Windows)
 PY    := uv run --no-project python
+# Static views, numbers only on their arrows: C1, the full C2, the C2 of each task workflow and every C3 but the
+# sequence diagram C3-live-rebalance (shell globs: the files exist only once the recipe copied them)
+STATIC_SVGS = $(ARCH)/C1-context.svg $(ARCH)/C2_Container/C2-containers.svg $(ARCH)/C2_Container/*/C2_*.svg \
+	$$(ls $(ARCH)/C3_Component/C3-*.svg | grep -v -- -rebalance)
 STRUCTURIZR_VERSION := 2025.11.09
 PLANTUML_VERSION    := 1.2025.10
 
@@ -62,8 +66,8 @@ diagram-tools:  ## Download Structurizr CLI and PlantUML (pinned versions) into 
 	unzip -qo $(TOOLS)/structurizr-cli.zip -d $(TOOLS)/structurizr-cli
 	curl -fsSL -o $(TOOLS)/plantuml.jar https://github.com/plantuml/plantuml/releases/download/v$(PLANTUML_VERSION)/plantuml-$(PLANTUML_VERSION).jar
 
-diagrams:  ## Render docs/architecture/System_architecture/workspace.dsl to the SVGs in docs/architecture/System_architecture/
-	# The D diagrams and documents must use the C4 step numbers with the same meaning
+diagrams:  ## Render docs/architecture/System_architecture/render/workspace.dsl to the SVGs in docs/architecture/System_architecture/
+	# Every document, diagram and code file must use the step numbers of step-mapping.csv
 	$(PY) $(ARCH)/render/steps.py .
 	# Every C3 component has one business owner; writes the owner table of each module README
 	$(PY) $(ARCH)/render/owners.py .
@@ -71,8 +75,8 @@ diagrams:  ## Render docs/architecture/System_architecture/workspace.dsl to the 
 	# Old outputs first, so a renamed or removed view is not copied back into its old folder
 	rm -f $(PUML)/structurizr-*.puml $(PUML)/structurizr-*.svg $(PUML)/code-*.puml $(PUML)/code-*.svg
 	PATH="$(dir $(JAVA)):$$PATH" bash $(TOOLS)/structurizr-cli/structurizr.sh export \
-		-workspace $(ARCH)/workspace.dsl -format plantuml/structurizr -output $(PUML)
-	# Every view: arrows show only the step number (next to the arrow's start), full text in a key table
+		-workspace $(ARCH)/render/workspace.dsl -format plantuml/structurizr -output $(PUML)
+	# Static views keep a short label on each arrow; dynamic and deployment views show the step number, its text in a key table
 	$(PY) $(ARCH)/render/compact-labels.py $$(ls $(PUML)/structurizr-*.puml | grep -v -- '-key.puml')
 	# Same text colours as the D4 and I diagrams: AWS service, AWS resource type, our task, our AWS resource name
 	$(PY) $(ARCH)/render/text-colors.py c4 $$(ls $(PUML)/structurizr-*.puml | grep -v -- '-key.puml')
@@ -80,22 +84,22 @@ diagrams:  ## Render docs/architecture/System_architecture/workspace.dsl to the 
 	$(PY) $(ARCH)/render/code-diagrams.py . $(PUML)
 	$(JAVA) -Djava.awt.headless=true -jar $(TOOLS)/plantuml.jar -tsvg -charset UTF-8 $(LAYOUT) \
 		$$(ls $(PUML)/structurizr-*.puml | grep -v -- '-key.puml') $(PUML)/code-*.puml
-	# C1 / C2 go in docs/architecture/System_architecture/; each container's C3 and C4 go together in its own folder
-	# (C3-etl, C4-etl -> etl/; C3-live-rebalance -> live/)
+	# Each view goes in the folder render/place.py names: C1 in docs/architecture/System_architecture/, the full C2 in C2_Container/, each task
+	# workflow with its own C2 in C2_Container/<scene folder>/, the C3s in C3_Component/, the C4s in C4_Code/, and the
+	# deployment view in docs/architecture/Infra_architecture/ as I0
 	for f in $(PUML)/structurizr-*.svg $(PUML)/code-*.svg; do \
 		n=$$(basename $$f .svg); case $$n in *-key) continue;; esac; \
 		v=$${n#structurizr-}; v=$${v#code-}; \
-		case $$v in C3-*|C4-*) d=$${v#C?-}; d=$${d%-rebalance}/;; *) d=;; esac; \
+		d=$$($(PY) $(ARCH)/render/place.py $$v) || exit 1; \
 		mkdir -p $(ARCH)/$$d; cp $$f $(ARCH)/$$d$$v.svg; \
 		if grep -q 'layout-elk.puml' $(PUML)/$$n.puml; then \
 			$(PY) $(ARCH)/render/fix-elk-arrowheads.py $(ARCH)/$$d$$v.svg; \
 			$(PY) $(ARCH)/render/aws-icons.py $(ARCH)/$$d$$v.svg; fi; \
 	done
-	# C2 views only: key table to the right of the diagram (last: the scripts above need the original coordinates);
-	# the two C2 container views become one C2-containers.svg, write view on top, read view below, one table
-	$(PY) $(ARCH)/render/side-by-side.py --stack $(ARCH)/C2-containers-write.svg $(ARCH)/C2-containers-read.svg $(ARCH)/C2-containers.svg
-	rm $(ARCH)/C2-containers-write.svg $(ARCH)/C2-containers-read.svg
-	$(PY) $(ARCH)/render/side-by-side.py $(ARCH)/Deployment-ibkr.svg
+	# I0 and the static views: key table to the right of the diagram (last: the scripts above need the original coordinates)
+	$(PY) $(ARCH)/render/side-by-side.py $(INFRA)/I0-deployment-ibkr.svg $(STATIC_SVGS)
+	# Static views: arrow numbers at their natural width, so "13" does not read as "1 3"
+	$(PY) $(ARCH)/render/svg-numbers.py $(STATIC_SVGS)
 
 diagrams-preview: diagrams  ## Also render PNGs into build/diagrams/ for reviewing layouts
 	$(JAVA) -Djava.awt.headless=true -jar $(TOOLS)/plantuml.jar -tpng -charset UTF-8 $(LAYOUT) \

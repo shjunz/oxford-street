@@ -1,6 +1,6 @@
 ' links.iuml - 本文件夹的图共用的连线标号。每条网络连接在这里定义一次，各图的线上只写标号（Ⓐ、Ⓑ…），
 ' 图上方的标号表只列这张图用到的行：legend 里先写 $LINK_HEAD，再写用到的 $LINK_A、$LINK_B…
-' 用圈字母，不用 ①-㉚：圈数字是 C4 的步骤编号（workspace.dsl），两套编号不混用。
+' 用圈字母，不用 TK1、RB5 这类编号：那是业务步骤编号（step-mapping.csv），两套编号不混用。
 ' 出口：IGW = 经 Internet Gateway 走 public endpoint；S3 endpoint = 经 S3 gateway endpoint；VPC local = 同一个 VPC 里直接通；control plane = AWS 自己的网络，不经 VPC。
 
 !$LINK_HEAD = "|= 标号 |= 连接 |= 从 → 到 |= 出口 |= 协议、端口 |"

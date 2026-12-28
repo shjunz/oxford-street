@@ -2,8 +2,8 @@
 previous_round.py - Reconcile the strategy's previous round of orders before
 a new one: latest status, cancel what is still open, then check the result.
 
-risk_previous_round         ⑯ / ㉕.1-㉕.3: status of the earlier orders, cancel the open ones
-risk_previous_round_check   ⑱: no open order left after the cancel (the unfilled ratio is only recorded)
+risk_previous_round         RB7 / PF1–PF3: status of the earlier orders, cancel the open ones
+risk_previous_round_check   RB9: no open order left after the cancel (the unfilled ratio is only recorded)
 """
 
 # %%
@@ -50,9 +50,9 @@ def _round(client_order_id, strategy):
 def risk_previous_round(broker, strategy, before, since, cancel, calendar=CALENDAR, timezone=NY.key):
     """
     Get the latest status of the strategy's orders from rounds before this
-    one (⑯.1), earlier slots of the same session included, cancel the ones
-    still open (⑯.2) and get their status again. The IBKR adapter writes every status it reads into
-    records/ibkr-orders.json (⑯.3).
+    one (RB7.1), earlier slots of the same session included, cancel the ones
+    still open (RB7.2) and get their status again. The IBKR adapter writes every status it reads into
+    records/ibkr-orders.json (RB7.3).
 
     Parameters
     ----------

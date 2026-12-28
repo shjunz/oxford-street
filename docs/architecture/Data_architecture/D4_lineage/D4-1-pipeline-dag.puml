@@ -1,7 +1,7 @@
 @startuml D4-1-pipeline-dag
 ' D4.1 Pipeline DAG - 有哪些任务，每个任务由什么触发、按什么顺序跑哪些步骤。一行 = 一个任务：深色卡片 = 任务名，黄色卡片 = 触发频率，后面的白框 = 步骤，从左到右执行。行按一天里的先后排，手动的放最后。
 ' 任务之间只有一处要等：daily_sim 等 data_update 成功；research_hypothesis 靠时间排在 data_update_fed 之后，不等；其余都读上游最近一次成功的结果，不等（写在步骤框里）。
-' 失败处理、重跑、不定时的操作、每一步的代码见 README「D4 任务规则」；每一步读写什么：data_update、data_update_fed、research_hypothesis、daily_sim、backtest 写在步骤框里，trading_round 见 D4.3；逻辑转换见 D4.2；部署见 Deployment-ibkr。
+' 失败处理、重跑、不定时的操作、每一步的代码见 README「D4 任务规则」；每一步读写什么：data_update、data_update_fed、research_hypothesis、daily_sim、backtest 写在步骤框里，trading_round 见 D4.3；逻辑转换见 D4.2；部署见 I0；每个任务的业务步骤在 container 之间怎么走见 C4 的任务流程图（rebalance：Workflow_RB，performance：Workflow_PF，data_update：Workflow_MD，data_update_fed：Workflow_FN，research_hypothesis：Workflow_HY，backtest：Workflow_BT，daily_sim：Workflow_DS）。
 ' Graphviz 在 left to right 里从下往上排，所以这里的行倒着写，图上才是正的顺序。
 
 !include ../common/style.iuml
@@ -22,7 +22,7 @@ legend top left
   | 任务 → 触发 | 这个任务在什么时候、由什么启动 |
   | 触发 → 步骤 | 启动后做的第一步 |
   | 步骤 → 步骤 | 起点做完，才做终点 |
-  框里的圈数字是 C4 的步骤编号（和 workspace.dsl、registry.md R4 同一套），步骤的名字写在编号后面
+  框里的 RB5 这类编号是业务步骤编号（和 step-mapping.csv、registry.md R4、任务流程图同一套），步骤的名字写在编号后面
 endlegend
 
 skinparam rectangle<<ref>> {
@@ -70,63 +70,63 @@ hide stereotype
 </style>
 
 rectangle " " as E $C_PIPE {
-  rectangle "<size:20><b>backtest_{strategy}</b></size>\n<size:17><b>历史数据回测</b></size>\n独立命令，不是 $awst("ECS task")，不连 IBKR" as E0 <<task>> <<name>>
-  rectangle "<size:20><b>手动</b></size>\n㉘.1.5 Quant Developer 在本机运行" as E1 <<when>> <<freq>>
-  rectangle "<b>⑭ 算权重、回测</b>\n读 <b>REF-1、MKT-1</b> gold/、<b>MKT-2</b> feature/" as E2 <<step>> <<box>>
-  rectangle "<b>⑮ 写报告</b>\n(1) 写 <b>CAT-11</b> 回测报告 PDF\n(2) 写 <b>CAT-11</b> backtest-returns.csv\n(3) 只写本机，不上传 $aws("S3")" as E3 <<step>> <<box>>
+  rectangle "<size:20><b>$cmd("backtest_{strategy}")</b></size>\n<size:17><b>历史数据回测</b></size>\n独立命令，不是 $awst("ECS task")，不连 IBKR" as E0 <<task>> <<name>>
+  rectangle "<size:20><b>手动</b></size>\nTK1 Quant Developer 在本机运行" as E1 <<when>> <<freq>>
+  rectangle "<b>BT1 算权重、回测</b>\n读 <b>REF-1、MKT-1</b> gold/、<b>MKT-2</b> feature/" as E2 <<step>> <<box>>
+  rectangle "<b>BT2 写报告</b>\n(1) 写 <b>CAT-11</b> 回测报告 PDF\n(2) 写 <b>CAT-11</b> backtest-returns.csv\n(3) 只写本机，不上传 $aws("S3")" as E3 <<step>> <<box>>
 }
 rectangle " " as B $C_PIPE {
-  rectangle "<size:20><b>daily_sim_{strategy}</b></size>\n<size:17><b>每日仿真</b></size>\n每个策略一个任务，不连 IBKR" as B0 <<task>> <<name>>
-  rectangle "<size:20><b>每个交易日</b></size>\n<size:20><b>$cmd("data_update") 成功后</b></size>\n<color:#8A5A00>㉘.1.4 触发方式：未定义</color>" as B1 <<when>> <<freq>>
-  rectangle "<b>㉘.5 任务开始</b>\n取回策略文件" as B2 <<step>> <<box>>
-  rectangle "<b>⑭ 算权重、回测</b>\n读 <b>REF-1、MKT-1</b> gold/、<b>MKT-2</b> feature/" as B3 <<step>> <<box>>
-  rectangle "<b>⑮ 只写当天</b>\n(1) 写 <b>STR-5</b> sim-pnl.csv\n(2) 写 <b>STR-6</b> sim-positions.csv" as B4 <<step>> <<box>>
-  rectangle "<b>㉙ 任务结束</b>\n(1) 保存策略文件\n(2) 写 <b>CAT-9、CAT-10</b> 运行审计" as B5 <<step>> <<box>>
+  rectangle "<size:20><b>$cmd("daily_sim_{strategy}")</b></size>\n<size:17><b>每日仿真</b></size>\n每个策略一个任务，不连 IBKR" as B0 <<task>> <<name>>
+  rectangle "<size:20><b>每个交易日</b></size>\n<size:20><b>$cmd("data_update") 成功后</b></size>\n<color:#8A5A00>TK1 触发方式：未定义</color>" as B1 <<when>> <<freq>>
+  rectangle "<b>TK5 任务开始</b>\n取回策略文件" as B2 <<step>> <<box>>
+  rectangle "<b>DS1 算权重、回测</b>\n读 <b>REF-1、MKT-1</b> gold/、<b>MKT-2</b> feature/" as B3 <<step>> <<box>>
+  rectangle "<b>DS2 只写当天</b>\n(1) 写 <b>STR-5</b> sim-pnl.csv\n(2) 写 <b>STR-6</b> sim-positions.csv" as B4 <<step>> <<box>>
+  rectangle "<b>TK6 任务结束</b>\n(1) 保存策略文件\n(2) 写 <b>CAT-9、CAT-10</b> 运行审计" as B5 <<step>> <<box>>
 }
 rectangle " " as H $C_PIPE {
-  rectangle "<size:20><b>research_hypothesis</b></size>\n<size:17><b>经济假设</b></size>\n一个 $awst("ECS task")（$awst("security group") oxs-research-sg），不连 IBKR" as H0 <<task>> <<name>>
-  rectangle "<size:20><b>每个交易日</b></size>\n<size:20><b>17:15</b></size>\n㉘.1.6 $aws("EventBridge")，芝加哥时间，新闻下载后" as H1 <<when>> <<freq>>
-  rectangle "<b>②.3 读输入</b>\n读 <b>RES-1</b> 当天新闻、<b>RES-3、RES-4</b>\n以前提出过的假设和状态" as H2 <<step>> <<box>>
-  rectangle "<b>②.4 调用 LLM</b>\n(1) Amazon Bedrock，Amazon Nova Micro\n(2) 当天的 token 到上限时标出触顶，正常结束" as H3 <<step>> <<box>>
-  rectangle "<b>②.5 写结果</b>\n写 <b>RES-2</b> research/news/、\n<b>RES-3</b> research/hypothesis/" as H4 <<step>> <<box>>
-  rectangle "<b>㉙ 任务结束</b>\n写 <b>CAT-9、CAT-10</b> 运行审计\n（含每次调用的 token 数、费用）" as H5 <<step>> <<box>>
+  rectangle "<size:20><b>$cmd("research_hypothesis")</b></size>\n<size:17><b>经济假设</b></size>\n一个 $awst("ECS task")（$awst("security group") oxs-research-sg），不连 IBKR" as H0 <<task>> <<name>>
+  rectangle "<size:20><b>每个交易日</b></size>\n<size:20><b>17:15</b></size>\nTK1 $aws("EventBridge")，芝加哥时间，新闻下载后" as H1 <<when>> <<freq>>
+  rectangle "<b>HY1 读输入</b>\n读 <b>RES-1</b> 当天新闻、<b>RES-3、RES-4</b>\n以前提出过的假设和状态" as H2 <<step>> <<box>>
+  rectangle "<b>HY2 调用 LLM</b>\n(1) $aws("Amazon Bedrock")，Amazon Nova Micro\n(2) 当天的 token 到上限时标出触顶，正常结束" as H3 <<step>> <<box>>
+  rectangle "<b>HY3 写结果</b>\n写 <b>RES-2</b> research/news/、\n<b>RES-3</b> research/hypothesis/" as H4 <<step>> <<box>>
+  rectangle "<b>TK6 任务结束</b>\n写 <b>CAT-9、CAT-10</b> 运行审计\n（含每次调用的 token 数、费用）" as H5 <<step>> <<box>>
 }
 rectangle " " as F $C_PIPE {
-  rectangle "<size:20><b>data_update_fed</b></size>\n<size:17><b>新闻下载</b></size>\n一个 $awst("ECS task")，不连 ib-gateway" as F0 <<task>> <<name>>
-  rectangle "<size:20><b>每个交易日</b></size>\n<size:20><b>16:45</b></size>\n㉘.1.3 $aws("EventBridge")，芝加哥时间" as F1 <<when>> <<freq>>
-  rectangle "<b>⑨、②.1 下载</b>\n(1) Fed RSS 目录和正文\n(2) 当天正文到 1 MB 就停止" as F2 <<step>> <<box>>
-  rectangle "<b>②.2 写新闻</b>\n(1) 写 <b>RES-1</b> 全文、<b>CAT-6</b> bronze/news/\n(2) 写 <b>RES-1</b> research/news/ 目录" as F3 <<step>> <<box>>
-  rectangle "<b>㉙ 任务结束</b>\n写 <b>CAT-9、CAT-10</b> 运行审计" as F4 <<step>> <<box>>
+  rectangle "<size:20><b>$cmd("data_update_fed")</b></size>\n<size:17><b>新闻下载</b></size>\n一个 $awst("ECS task")，不连 ib-gateway" as F0 <<task>> <<name>>
+  rectangle "<size:20><b>每个交易日</b></size>\n<size:20><b>16:45</b></size>\nTK1 $aws("EventBridge")，芝加哥时间" as F1 <<when>> <<freq>>
+  rectangle "<b>FN1 下载</b>\n(1) Fed RSS 目录和正文\n(2) 当天正文到 1 MB 就停止" as F2 <<step>> <<box>>
+  rectangle "<b>FN2 写新闻</b>\n(1) 写 <b>RES-1</b> 全文、<b>CAT-6</b> bronze/news/\n(2) 写 <b>RES-1</b> research/news/ 目录" as F3 <<step>> <<box>>
+  rectangle "<b>TK6 任务结束</b>\n写 <b>CAT-9、CAT-10</b> 运行审计" as F4 <<step>> <<box>>
 }
 rectangle " " as A $C_PIPE {
-  rectangle "<size:20><b>data_update_{provider}</b></size>\n<size:17><b>数据更新</b></size>\n每个供应商一个 $awst("ECS task")，增量更新（第一次即全量）" as A0 <<task>> <<name>>
-  rectangle "<size:20><b>每个交易日</b></size>\n<size:20><b>16:45</b></size>\n㉘.1.3 $aws("EventBridge")，芝加哥时间，休市后" as A1 <<when>> <<freq>>
-  rectangle "<b>⑨-⑩、⑪.1 采集</b>\n(1) 看 bronze 文件名，从上次接着下\n(2) 各表增量；合约信息全量，每天一次\n(3) 写 <b>CAT-5、CAT-6</b> bronze/" as A2 <<step>> <<box>>
-  rectangle "<b>⑪.2 建证券主表</b>\n写 <b>REF-1、REF-2</b> gold/instrument*/" as A3 <<step>> <<box>>
-  rectangle "<b>⑪.3 标准化</b>\nsilver，不保存" as A4 <<step>> <<box>>
-  rectangle "<b>⑪.4 写公有 gold</b>\n(1) 先加写锁\n(2) 写 <b>MKT-1</b> gold/daily_bar/、<b>MKT-3</b> gold/intraday_bar/\n(3) 只重写有变化的年分区、日分区" as A5 <<step>> <<box>>
-  rectangle "<b>⑪.5 算共享特征</b>\n(1) 特征定义来自各策略 config.yaml\n(2) 写 <b>MKT-2</b> feature/" as A6 <<step>> <<box>>
-  rectangle "<b>㉙ 任务结束</b>\n(1) 供应商目录有变化时\n写 <b>CAT-1 ~ CAT-4</b> metadata/\n(2) 写 <b>CAT-9、CAT-10</b> 运行审计" as A7 <<step>> <<box>>
+  rectangle "<size:20><b>$cmd("data_update_{provider}")</b></size>\n<size:17><b>数据更新</b></size>\n每个供应商一个 $awst("ECS task")，增量更新（第一次即全量）" as A0 <<task>> <<name>>
+  rectangle "<size:20><b>每个交易日</b></size>\n<size:20><b>16:45</b></size>\nTK1 $aws("EventBridge")，芝加哥时间，休市后" as A1 <<when>> <<freq>>
+  rectangle "<b>MD1–MD3 采集</b>\n(1) 看 bronze 文件名，从上次接着下\n(2) 各表增量；合约信息全量，每天一次\n(3) 写 <b>CAT-5、CAT-6</b> bronze/" as A2 <<step>> <<box>>
+  rectangle "<b>MD4 建证券主表</b>\n写 <b>REF-1、REF-2</b> gold/instrument*/" as A3 <<step>> <<box>>
+  rectangle "<b>MD5 标准化</b>\nsilver，不保存" as A4 <<step>> <<box>>
+  rectangle "<b>MD6 写公有 gold</b>\n(1) 先加写锁\n(2) 写 <b>MKT-1</b> gold/daily_bar/、<b>MKT-3</b> gold/intraday_bar/\n(3) 只重写有变化的年分区、日分区" as A5 <<step>> <<box>>
+  rectangle "<b>MD7 算共享特征</b>\n(1) 特征定义来自各策略 config.yaml\n(2) 写 <b>MKT-2</b> feature/" as A6 <<step>> <<box>>
+  rectangle "<b>TK6 任务结束</b>\n(1) 供应商目录有变化时\n写 <b>CAT-1 ~ CAT-4</b> metadata/\n(2) 写 <b>CAT-9、CAT-10</b> 运行审计" as A7 <<step>> <<box>>
 }
 rectangle " " as D $C_PIPE {
-  rectangle "<size:20><b>trading_round_{strategy}</b></size>\n<size:20><b>$cmd("performance")</b></size>\n<size:17><b>实盘表现评估</b></size>\n每个策略一个 $awst("ECS task")\n每一步读写什么见 D4.3" as D0 <<task>> <<name>>
-  rectangle "<size:20><b>每个交易日</b></size>\n<size:20><b>16:15</b></size>\n㉘.1.2 $aws("EventBridge")，芝加哥时间，收盘后" as D1 <<when>> <<freq>>
-  rectangle "<b>㉘.5 任务开始</b>\n取回策略文件" as D2 <<step>> <<box>>
-  rectangle "<b>㉕ 核对上一轮</b>\n撤未成交单，记净值、持仓" as D3 <<step>> <<box>>
-  rectangle "<b>㉖ 盈亏和归因</b>\n读已有的仿真，不等 $cmd("daily_sim")" as D4 <<step>> <<box>>
-  rectangle "<b>㉗ 写报告</b>" as D5 <<step>> <<box>>
-  rectangle "<b>㉙ 任务结束</b>\n保存策略文件、写运行审计" as D6 <<step>> <<box>>
+  rectangle "<size:20><b>$cmd("trading_round_{strategy}")</b></size>\n<size:20><b>$cmd("performance")</b></size>\n<size:17><b>实盘表现评估</b></size>\n每个策略一个 $awst("ECS task")\n每一步读写什么见 D4.3" as D0 <<task>> <<name>>
+  rectangle "<size:20><b>每个交易日</b></size>\n<size:20><b>16:15</b></size>\nTK1 $aws("EventBridge")，芝加哥时间，收盘后" as D1 <<when>> <<freq>>
+  rectangle "<b>TK5 任务开始</b>\n取回策略文件" as D2 <<step>> <<box>>
+  rectangle "<b>PF1–PF4 核对上一轮</b>\n撤未成交单，记净值、持仓" as D3 <<step>> <<box>>
+  rectangle "<b>PF5–PF8 盈亏和归因</b>\n读已有的仿真，不等 $cmd("daily_sim")" as D4 <<step>> <<box>>
+  rectangle "<b>PF9 写报告</b>" as D5 <<step>> <<box>>
+  rectangle "<b>TK6 任务结束</b>\n保存策略文件、写运行审计" as D6 <<step>> <<box>>
 }
 rectangle " " as C $C_PIPE {
-  rectangle "<size:20><b>trading_round_{strategy}</b></size>\n<size:20><b>$cmd("rebalance")</b></size>\n<size:17><b>实盘调仓</b></size>\n每个策略一个 $awst("ECS task")\n每一步读写什么见 D4.3" as C0 <<task>> <<name>>
-  rectangle "<size:20><b>调仓日的</b></size>\n<size:20><b>每个调仓时间点</b></size>\n㉘.1.1 $aws("EventBridge")，每个策略在 config.yaml\n的 $cmd("rebalance") 里定，一天可以多次" as C1 <<when>> <<freq>>
-  rectangle "<b>㉘.5 任务开始</b>\n取回策略文件" as C2 <<step>> <<box>>
-  rectangle "<b>⑦-⑧ 准备</b>\n读策略配置、查交易日历" as C3 <<step>> <<box>>
-  rectangle "<b>⑨-⑪ 补数据</b>\n只补缺的，和 $cmd("data_update")\n共用 gold 写锁" as C4 <<step>> <<box>>
-  rectangle "<b>⑫-⑬ 算权重</b>\n读最近一次成功的 gold，\n不等 $cmd("data_update")" as C5 <<step>> <<box>>
-  rectangle "<b>⑯-⑰ 核对上一轮</b>\n撤未成交单，读账户" as C6 <<step>> <<box>>
-  rectangle "<b>⑱-㉔ 风控、下单</b>\n(1) <b>EXE-5</b> 没更新到信号日时，\n--submit 先跑一次 ㉕-㉗\n(2) 记录这次调仓" as C7 <<step>> <<box>>
-  rectangle "<b>㉙ 任务结束</b>\n保存策略文件、写运行审计" as C8 <<step>> <<box>>
+  rectangle "<size:20><b>$cmd("trading_round_{strategy}")</b></size>\n<size:20><b>$cmd("rebalance")</b></size>\n<size:17><b>实盘调仓</b></size>\n每个策略一个 $awst("ECS task")\n每一步读写什么见 D4.3" as C0 <<task>> <<name>>
+  rectangle "<size:20><b>调仓日的</b></size>\n<size:20><b>每个调仓时间点</b></size>\nTK1 $aws("EventBridge")，每个策略在 config.yaml\n的 $cmd("rebalance") 里定，一天可以多次" as C1 <<when>> <<freq>>
+  rectangle "<b>TK5 任务开始</b>\n取回策略文件" as C2 <<step>> <<box>>
+  rectangle "<b>RB1–RB2 准备</b>\n读策略配置、查交易日历" as C3 <<step>> <<box>>
+  rectangle "<b>RB3 补数据</b>\n只补缺的，和 $cmd("data_update")\n共用 gold 写锁" as C4 <<step>> <<box>>
+  rectangle "<b>RB4–RB6 算权重</b>\n(1) 读最近一次成功的 gold，\n不等 $cmd("data_update")\n(2) 回撤到阈值时缩小权重" as C5 <<step>> <<box>>
+  rectangle "<b>RB7–RB8 核对上一轮</b>\n撤未成交单，读账户" as C6 <<step>> <<box>>
+  rectangle "<b>RB9–RB15 风控、下单</b>\n(1) <b>EXE-5</b> 没更新到信号日时，\n--submit 先跑一次 PF1–PF9\n(2) 记录这次调仓" as C7 <<step>> <<box>>
+  rectangle "<b>TK6 任务结束</b>\n保存策略文件、写运行审计" as C8 <<step>> <<box>>
 }
 
 E0 --> E1

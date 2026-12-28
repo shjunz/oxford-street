@@ -2,7 +2,7 @@
 feature.py - Shared features: computed from the public gold, read by data.py.
 """
 
-# Step ⑪.5, only in the nightly data update, after the gold is written. Each
+# Step MD7, only in the nightly data update, after the gold is written. Each
 # strategy's config.yaml features block names a feature set, its version and
 # the definition of every feature; this module only has the functions. The
 # same set and version in several strategies is computed once. Features are
@@ -429,10 +429,10 @@ def _write_year(rows, feature_set, version, year, values, sources, source_etags,
 
     return written
 
-# ⑪.5 Feature sets from the gold that changed
+# MD7 Feature sets from the gold that changed
 def update_features(strategy_root, rebuild=False):
     """
-    Step ⑪.5: compute the feature sets of every strategy from the current
+    Step MD7: compute the feature sets of every strategy from the current
     gold and write the years that changed. Incrementally, a set is recomputed
     from the first gold year whose file changed since it was saved (every
     year for a new set or new instruments), reading enough earlier bars for

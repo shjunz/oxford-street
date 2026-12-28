@@ -1,16 +1,16 @@
 """
-workflow.py - The oxs_hypothesis workflow (research_hypothesis): steps ②.3-②.5.
+workflow.py - The oxs_hypothesis workflow (research_hypothesis): steps HY1–HY3.
 """
 
-#     ②.3 read     the day's news (news index and bronze text of every
+#     HY1 read     the day's news (news index and bronze text of every
 #                  provider), its summaries so far, the earlier runs of the
 #                  day and the hypotheses of the last lookback_days with
 #                  their latest review
-#     ②.4 ask      Amazon Bedrock, in batches, which articles matter for the
+#     HY2 ask      Amazon Bedrock, in batches, which articles matter for the
 #                  futures traded and a summary of each; then let the
 #                  hypothesis agent (agent.py) propose at most max_hypotheses
 #                  economic hypotheses citing them, in at most max_rounds rounds
-#     ②.5 save     the new summaries into research/news/date={day}/summary.jsonl
+#     HY3 save     the new summaries into research/news/date={day}/summary.jsonl
 #                  and the run into research/hypothesis/date={day}/{run_id}.json
 #
 # The summaries are fixed in code: every article of the day, in batches, so
@@ -148,10 +148,10 @@ def run_id():
 # %%
 # Inputs
 
-# ②.3 The day's articles with their text
+# HY1 The day's articles with their text
 def todays_news(day):
     """
-    ②.3 Articles downloaded on one day, from the news index, with the text
+    HY1 Articles downloaded on one day, from the news index, with the text
     from each provider's bronze; an article whose text is gone is left out.
 
     Parameters
@@ -173,10 +173,10 @@ def todays_news(day):
 
     return [{**r, "body": texts[(r["provider"], r["news_id"])]} for r in index if (r["provider"], r["news_id"]) in texts]
 
-# ②.3 Earlier runs of the day
+# HY1 Earlier runs of the day
 def earlier_runs(day):
     """
-    ②.3 Results of the earlier runs of one trading day.
+    HY1 Results of the earlier runs of one trading day.
 
     Parameters
     ----------
@@ -193,10 +193,10 @@ def earlier_runs(day):
 
     return [json.loads(body) for body, _ in storage.read_many(files) if body]
 
-# ②.3 Hypotheses of the last days and their status
+# HY1 Hypotheses of the last days and their status
 def past_hypotheses(day, lookback_days):
     """
-    ②.3 Hypotheses proposed from day - lookback_days up to day, with the
+    HY1 Hypotheses proposed from day - lookback_days up to day, with the
     status and reason of their latest review (pending without one).
 
     Parameters
@@ -309,10 +309,10 @@ def _summary_message(articles):
     return "\n---\n".join(f"ref: N{i}\ntitle: {a['title']}\npublished_at: {a['published_at']}\n"
                           f"category: {a['category']}\ntext: {a['body']}" for i, a in enumerate(articles, 1))
 
-# ②.4 Relevance and summary of every article
+# HY2 Relevance and summary of every article
 def summarise(llm, articles, run):
     """
-    ②.4 Ask, batch by batch, whether each article matters and its summary;
+    HY2 Ask, batch by batch, whether each article matters and its summary;
     stops when the day's cost limit is reached. An answer for an article not
     in the request, or that does not match the schema, is dropped: the
     article gets a summary in a later run.
@@ -339,7 +339,7 @@ def summarise(llm, articles, run):
         messages = [{"role": "user", "content": [{"text": _summary_message(group)}]}]
         tool = {"toolSpec": {"name": SUMMARY_TOOL_NAME, "description": "Record whether each article is relevant and its summary",
                              "inputSchema": {"json": SUMMARY_TOOL}}}
-        message = llm.turn("②.4 filter and summarise", system, messages, [tool], SUMMARY_TOOL_NAME)
+        message = llm.turn("HY2 filter and summarise", system, messages, [tool], SUMMARY_TOOL_NAME)
         if message is None:
             break
         answer = next(c["toolUse"].get("input") or {} for c in message["content"] if "toolUse" in c)
@@ -354,12 +354,12 @@ def summarise(llm, articles, run):
                    "prompt_version": config["prompt_version"]}
             errors = schema_errors("news-summary", row)
             if errors:
-                print(f"②.4 {article['news_id']}: summary dropped ({'; '.join(errors)})")
+                print(f"HY2 {article['news_id']}: summary dropped ({'; '.join(errors)})")
                 continue
             rows[article["news_id"]] = row
         missing = [a for a in asked.values() if a["news_id"] not in rows]
         if missing:
-            print(f"②.4 {len(missing)} articles without an answer, left for the next run")
+            print(f"HY2 {len(missing)} articles without an answer, left for the next run")
 
     return [rows[a["news_id"]] for a in articles if a["news_id"] in rows]
 
@@ -394,7 +394,7 @@ def _next_number(runs):
 # Nightly hypothesis workflow entry point
 def research_hypothesis(day=None, client=None):
     """
-    The nightly run: steps ②.3-②.5, the hypotheses by the agent, then the day's LLM cost and whether
+    The nightly run: steps HY1–HY3, the hypotheses by the agent, then the day's LLM cost and whether
     it hit the limit as the metrics LlmCost and LlmCapped. The run file is
     written even when a step fails, so its cost counts for the day.
 
@@ -421,7 +421,7 @@ def research_hypothesis(day=None, client=None):
     config = load_config()
     day = day or datetime.now(TIMEZONE).date()
     run = run_id()
-    with timed("②.3 read news and hypotheses"):
+    with timed("HY1 read news and hypotheses"):
         articles = todays_news(day)
         summaries = _read_lines(news_summary_path(day))
         runs = earlier_runs(day)
@@ -429,47 +429,47 @@ def research_hypothesis(day=None, client=None):
     llm = Llm(config, day, sum(r["cost_usd"] for r in runs), client, run)
     done = {s["news_id"] for s in summaries}
     todo = [a for a in articles if a["news_id"] not in done]
-    print(f"②.3 {len(articles)} articles on {day}, {len(todo)} without a summary; {len(runs)} earlier runs, "
+    print(f"HY1 {len(articles)} articles on {day}, {len(todo)} without a summary; {len(runs)} earlier runs, "
           f"${llm.spent_before:.5f} spent today of ${config['daily_limit_usd']:.5f}")
 
     new, hypotheses, proposed, agent = [], [], False, None
     try:
-        with timed("②.4 filter and summarise"):
+        with timed("HY2 filter and summarise"):
             new = summarise(llm, todo, run)
         if new:
-            with timed("②.5 save summaries"):
+            with timed("HY3 save summaries"):
                 storage.save(news_summary_path(day), _lines(summaries + new), PRODUCER)
         relevant = [s for s in summaries + new if s["relevant"]]
-        print(f"②.4 {len(new)} new summaries, {len(relevant)} relevant articles today")
+        print(f"HY2 {len(new)} new summaries, {len(relevant)} relevant articles today")
 
         last = max((r["run_id"] for r in runs if r["proposed"]), default="")
         fresh = [s for s in relevant if s["run_id"] > last]
         if llm.capped:
-            print("②.4 daily LLM cost limit reached; no hypotheses asked")
+            print("HY2 daily LLM cost limit reached; no hypotheses asked")
         elif not fresh:
             proposed = not last
-            print(f"②.4 no relevant news{' since run ' + last if last else ''}; no hypotheses asked")
+            print(f"HY2 no relevant news{' since run ' + last if last else ''}; no hypotheses asked")
         else:
-            with timed("②.4 propose hypotheses"):
+            with timed("HY2 propose hypotheses"):
                 by_id = {a["news_id"]: a for a in articles}
                 agent = Agent(llm, day, fresh, by_id, past, _next_number(runs), run)
                 answer = agent.work()
             if answer is not None:
                 hypotheses, proposed = answer, True
     finally:
-        # ②.5 The run with its cost, also after an error
-        with timed("②.5 save hypotheses"):
+        # HY3 The run with its cost, also after an error
+        with timed("HY3 save hypotheses"):
             document = {"run_id": run, "trading_day": day.isoformat(),
                         "created_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "model": config["model"],
                         "prompt_version": config["prompt_version"], "cost_usd": round(llm.cost, 6), "capped": llm.capped,
                         "proposed": proposed, "rounds": agent.rounds if agent else 0, "hypotheses": hypotheses}
             errors = schema_errors("economic-hypothesis", document)
             if errors:
-                raise ValueError(f"②.5 run file does not match its schema: {'; '.join(errors)}")
+                raise ValueError(f"HY3 run file does not match its schema: {'; '.join(errors)}")
             storage.save(hypothesis_path(day, run), json.dumps(document, indent=2, ensure_ascii=False), PRODUCER)
 
         spent = llm.spent_before + llm.cost
-        print(f"②.3-②.5 {len(hypotheses)} hypotheses, {llm.calls} LLM calls, ${llm.cost:.5f} this run, "
+        print(f"HY1–HY3 {len(hypotheses)} hypotheses, {llm.calls} LLM calls, ${llm.cost:.5f} this run, "
               f"${spent:.5f} today{' (daily limit reached)' if llm.capped else ''}")
         print_research_metric(RESEARCH, "LlmCost", spent)
         print_research_metric(RESEARCH, "LlmCapped", int(llm.capped))

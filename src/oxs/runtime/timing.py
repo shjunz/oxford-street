@@ -1,34 +1,37 @@
 """
-timing.py - Time the steps of one run, for the audit log (㉙).
+timing.py - Time the steps of one run, for the audit log (TK6).
 """
 
 # A run calls start_timing once when it starts (oxs.runtime.task, at the
-# audit log's started_at), wraps each step in `with timed("⑩ ..."):`, and the
+# audit log's started_at), wraps each step in `with timed("MD2 ..."):`, and the
 # audit log keeps timing_steps(). A step inside another step is kept with a
 # larger depth, so a chart can draw it inside its parent. Without
 # start_timing (a local run) the first step starts the clock.
 
 # %%
 # Imports
+import re
 import time
 from contextlib import contextmanager
 
 # %%
 # Components
 
-# C4 container of each step number (workspace.dsl): the first number of a step name picks its
-# component, for the step log lines and the sections of the dashboards OXS-Infra and OXS-Strategy
-STEP_NUMBERS = "①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳㉑㉒㉓㉔㉕㉖㉗㉘㉙㉚"
+# C4 container of each step (docs/architecture/System_architecture/render/step-mapping.csv): the first step
+# number of a step name picks its component, for the step log lines and the sections of the dashboards
+# OXS-Infra and OXS-Strategy. A scene prefix alone ("MD") stands for every step of the scene, "RB3" for
+# RB3 and its sub-steps.
+STEP = re.compile(r"(?<![A-Za-z0-9_])(LC|TK|RB|PF|MD|FN|HY|BT|DS)(\d+)")
 COMPONENTS = {
-    "Research": "①②③④⑤⑥",
-    "Live": "⑦⑧",
-    "ETL": "⑨⑩⑪",
-    "Strategy": "⑫⑬",
-    "Simulation": "⑭⑮",
-    "Pre-trade Risk": "⑯⑰⑱",
-    "Execution": "⑲⑳㉑㉒㉓㉔",
-    "Post-trade Risk": "㉕㉖㉗",
-    "Runtime": "㉘㉙㉚",
+    "Research": ("LC", "FN", "HY"),
+    "Live": ("RB1", "RB2"),
+    "ETL": ("RB3", "MD"),
+    "Strategy": ("RB4", "RB5"),
+    "Simulation": ("BT", "DS"),
+    "Pre-trade Risk": ("RB7", "RB8", "RB9"),
+    "Execution": ("RB10", "RB11", "RB12", "RB13", "RB14", "RB15"),
+    "Post-trade Risk": ("PF", "RB6"),
+    "Runtime": ("TK",),
 }
 
 # Component of one step
@@ -39,7 +42,7 @@ def step_component(step):
     Parameters
     ----------
     step : str
-        Step name, e.g. "⑲–⑳ orders and checks".
+        Step name, e.g. "RB10–RB11 orders and checks".
 
     Returns
     -------
@@ -48,12 +51,13 @@ def step_component(step):
 
     Examples
     --------
-    >>> step_component("⑨–⑫ data"), step_component("㉙ save files"), step_component("warm-up")
+    >>> step_component("RB3–RB4 data"), step_component("TK6 save files"), step_component("warm-up")
     ('ETL', 'Runtime', 'N/A')
     """
 
-    number = next((c for c in step if c in STEP_NUMBERS), None)
-    component = next((name for name, numbers in COMPONENTS.items() if number is not None and number in numbers), "N/A")
+    m = STEP.search(step)
+    component = next((name for name, keys in COMPONENTS.items()
+                      if m is not None and (m.group(1) in keys or m.group(1) + m.group(2) in keys)), "N/A")
 
     return component
 
@@ -85,7 +89,7 @@ def timed(step):
     Parameters
     ----------
     step : str
-        Step name, starting with its C4 step number, e.g. "⑦–⑧ clock and calendar".
+        Step name, starting with its step number, e.g. "RB1–RB2 clock and calendar".
 
     Yields
     ------
@@ -94,11 +98,11 @@ def timed(step):
     Examples
     --------
     >>> start_timing()
-    >>> with timed("⑫–⑬ weights"):
-    ...     with timed("⑨–⑪ download"):
+    >>> with timed("RB4–RB5 weights"):
+    ...     with timed("RB3 download"):
     ...         pass
     >>> [(s["step"], s["depth"]) for s in timing_steps()]
-    [('⑫–⑬ weights', 0), ('⑨–⑪ download', 1)]
+    [('RB4–RB5 weights', 0), ('RB3 download', 1)]
     """
 
     if _RUN["start"] is None:

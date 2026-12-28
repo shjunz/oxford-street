@@ -54,7 +54,7 @@ def main(argv=None):
     if args.command == "backtest":
         return backtest_run.run_backtest(args.strategy)
 
-    # A task on the strategy's files (steps ㉘, ㉙), like the live commands
+    # A task on the strategy's files (steps TK5, TK6), like the live commands
     return run_task(lambda: daily_sim.run_daily_sim(args.strategy, session=args.session),
                     " ".join(["python -m oxs.simulation", *argv]), strategy=args.strategy)
 

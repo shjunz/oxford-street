@@ -9,12 +9,12 @@ that session yet, the last row is earlier and the runner blocks the run as
 stale data.
 
 fetch follows the trading round's data steps:
-    ⑩-⑪ Download and store what is missing with oxs.etl.provider.ibkr for the
+    RB3 Download and store what is missing with oxs.etl.provider.ibkr for the
        universe's products (contract details and continuous futures) through
        IB Gateway, with the paper.account connection settings. Skipped when
        config data.download is false (offline research on the gold already
        there).
-    ⑫.2 Read the universe's DailyBar rows from the public gold as of now
+    RB4.2 Read the universe's DailyBar rows from the public gold as of now
        (data_as_of): open, high, low and close, one column per (field,
        member). weights.py uses data["close"]; the backtest fills orders at
        the open, close or limit price (config paper.order_type). With config
@@ -50,7 +50,7 @@ FIELDS = ["open", "high", "low", "close"]
 # Missing data of the universe downloaded into the public gold
 def _download(config, start):
     """
-    Steps ⑩, ⑪.1-⑪.4 for the universe's products, contract details and
+    Step RB3 (MD2–MD6 of the data update) for the universe's products, contract details and
     continuous futures only, intraday bars too with config.yaml
     data.bar_minutes. The socket stays open for the broker of the same
     run (oxs.live.brokers.ibkr closes it at exit).
@@ -107,11 +107,11 @@ def fetch(config, start, end):
     universe = list(config["universe"])
     start, end = pd.Timestamp(start).date(), pd.Timestamp(end).date()
 
-    # ⑩-⑪ Download what the public gold lacks
+    # RB3 Download what the public gold lacks
     if config["data"].get("download", True):
         _download(config, start)
 
-    # ⑫.2 The universe's rows as of now, one column per member, indexed by session date
+    # RB4.2 The universe's rows as of now, one column per member, indexed by session date
     data_as_of = pd.Timestamp(datetime.now(timezone.utc))
     bars, gold_inputs = read_daily_bars(universe, start, end, data_as_of)
 

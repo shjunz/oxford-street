@@ -54,28 +54,30 @@ KINDS = {
 
 # Chinese names of the steps oxs.runtime.timing records; a step not listed is shown as recorded
 STEP_NAMES = {
-    "㉘.5 download records": "㉘.5 取回上次保存的文件",
-    "⑦–⑧ clock and calendar": "⑦–⑧ 连接 IBKR、时钟和交易日历",
-    "⑨–⑬ data and weights": "⑨–⑬ 取数和算权重",
-    "⑨–⑪.1 download": "⑨–⑪.1 增量下载",
-    "⑪.2–⑪.4 gold": "⑪.2–⑪.4 写公有 gold",
-    "⑱ live drawdown": "⑱ 实盘回撤（必要时先补跑 ㉕–㉗）",
-    "⑯ previous round": "⑯ 核对上一轮订单",
-    "⑰ account snapshot": "⑰ 账户、持仓和最新价",
-    "⑲–⑳ orders and checks": "⑲–⑳ 生成订单和检查",
-    "㉑–㉓ submit orders": "㉑–㉓ 提交订单",
-    "㉔ run record": "㉔ 写运行记录",
-    "㉕.1–㉕.3 previous round": "㉕.1–㉕.3 核对上一轮订单",
-    "㉕.4 close positions": "㉕.4 收盘净值和持仓",
-    "㉖ strategy P&L and attribution": "㉖ 策略盈亏和收益归因",
-    "㉗ report": "㉗ 表现评估报告",
-    "㉘.4 connect IBKR": "㉘.4 连接 IB Gateway",
-    "⑪.5 features": "⑪.5 共享特征",
-    "㉙ save files": "㉙ 保存文件、写运行审计",
+    "TK5 download records": "TK5 取回上次保存的文件",
+    "TK4 connect IBKR": "TK4 连接 IB Gateway",
+    "RB1–RB2 clock and calendar": "RB1–RB2 连接 IBKR、时钟和交易日历",
+    "RB3–RB4 data": "RB3–RB4 补数据和取数",
+    "MD1–MD3 download": "MD1–MD3 增量下载",
+    "MD4–MD6 gold": "MD4–MD6 写公有 gold",
+    "MD7 features": "MD7 共享特征",
+    "RB5 weights": "RB5 算权重",
+    "RB6 live drawdown": "RB6 实盘回撤（必要时先补跑 PF1–PF9）",
+    "RB7 previous round": "RB7 核对上一轮订单",
+    "RB8 account snapshot": "RB8 账户、持仓和最新价",
+    "RB10–RB11 orders and checks": "RB10–RB11 生成订单和检查",
+    "RB12–RB14 submit orders": "RB12–RB14 提交订单",
+    "RB15 run record": "RB15 写运行记录",
+    "PF1–PF3 previous round": "PF1–PF3 核对上一轮订单",
+    "PF4 close positions": "PF4 收盘净值和持仓",
+    "PF5–PF8 strategy P&L and attribution": "PF5–PF8 策略盈亏和收益归因",
+    "PF8 reconciliation": "PF8 和 IBKR 净值对账",
+    "PF9 report": "PF9 表现评估报告",
+    "TK6 save files": "TK6 保存文件、写运行审计",
 }
 
 # Rows that are not steps of the program
-STARTUP_ROW = "㉘.1–㉘.2 EventBridge 启动 task 到程序开始"
+STARTUP_ROW = "TK1–TK2 EventBridge 启动 task 到程序开始"
 UNSTEPPED_ROW = "程序运行（这个版本还没记录分步耗时）"
 TOTAL_ROW = "触发到结束"
 

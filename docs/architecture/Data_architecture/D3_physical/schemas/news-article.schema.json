@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:oxs:schema:news-article:1",
   "title": "NewsArticle 新闻",
-  "description": "一篇新闻，JSON Lines 的一行，由 oxs.etl.provider.fed.news 写入（②.2）。bronze 的行带正文 body：S3 key providers/fed/bronze/news/{YYYYMMDD}_feed={feed}.jsonl，15 天后删掉；新闻目录的行没有 body：research/news/date={YYYY-MM-DD}/index.jsonl，长期保存（Glacier Instant Retrieval）。同一天再运行时只追加新的行",
+  "description": "一篇新闻，JSON Lines 的一行，由 oxs.etl.provider.fed.news 写入（FN2）。bronze 的行带正文 body：S3 key providers/fed/bronze/news/{YYYYMMDD}_feed={feed}.jsonl，15 天后删掉；新闻目录的行没有 body：research/news/date={YYYY-MM-DD}/index.jsonl，长期保存（Glacier Instant Retrieval）。同一天再运行时只追加新的行",
   "type": "object",
   "required": ["provider", "news_id", "feed", "title", "link", "category", "published_at", "body_bytes", "downloaded_at"],
   "additionalProperties": false,

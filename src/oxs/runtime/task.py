@@ -1,12 +1,12 @@
 """
-task.py - Run one command as a task on S3 files: steps ㉘ (start) and ㉙ (end).
+task.py - Run one command as a task on S3 files: steps TK5 (start) and TK6 (end).
 """
 
 # With the local backend the command just runs. With S3 (OXS_S3_BUCKET):
 #
-#     ㉘  take strategy/{name}/_meta/lock, download strategy/{name}/records/
+#     TK5  take strategy/{name}/_meta/lock, download strategy/{name}/records/
 #        (code and config.yaml come from git, never from S3)
-#     ㉙  upload the changed files of strategy/{name}/, write
+#     TK6  upload the changed files of strategy/{name}/, write
 #        _meta/audit/{run_id}.json with the time of each step
 #        (oxs.runtime.timing), remove the lock; also after an error
 #
@@ -15,7 +15,7 @@ task.py - Run one command as a task on S3 files: steps ㉘ (start) and ㉙ (end)
 # task at a time whatever strategy it trades, and saves only the deployment's
 # folder. A data update has no task lock (the public gold has its own). A
 # research task (oxs.agent_hypothesis) has no lock either and saves nothing
-# at ㉙ but its audit log research/_meta/audit/{run_id}.json, which also lists
+# at TK6 but its audit log research/_meta/audit/{run_id}.json, which also lists
 # every LLM call of the run (record_llm_call).
 # Commands that must always work (status, halt, flatten) use run_read_only: no
 # lock, no upload.
@@ -187,7 +187,7 @@ def account_folder(account):
 
     return storage.DATA_DIR.parent / "accounts" / account
 
-# ㉘ Saved records onto the local disk
+# TK5 Saved records onto the local disk
 def _download_records(store, folder):
     """
     Download strategy/{name}/records/ over the local files. A local file with
@@ -228,7 +228,7 @@ def _download_records(store, folder):
     with ThreadPoolExecutor(storage.DOWNLOAD_WORKERS) as pool:
         list(pool.map(download, keys))
 
-# ㉙ Files a task saves at its end
+# TK6 Files a task saves at its end
 def _task_files(store, folder, provider):
     """
     Files saved at the end of a task: the strategy or deployment folder, or
@@ -506,7 +506,7 @@ def _print_steps(store, code, command, owner):
                       "steps_seconds": round(sum(s["seconds"] for s in steps if s["depth"] == 0), 3),
                       "started_at": store.started_at.isoformat(timespec="seconds"), **context}))
 
-# ㉙ Saved files and audit log
+# TK6 Saved files and audit log
 def _finish(store, code, command, strategy, provider, deployment=None, research=None):
     """
     Upload the task's files that are not in the bucket yet, write its audit
@@ -537,7 +537,7 @@ def _finish(store, code, command, strategy, provider, deployment=None, research=
 
     # Upload every changed file, also after one of them failed
     errors, files = [], {}
-    with timed("㉙ save files"):
+    with timed("TK6 save files"):
         try:
             folder = deployment.folder if deployment is not None else (
                 _strategy_folder(strategy) if strategy is not None else None)
@@ -593,7 +593,7 @@ def _finish(store, code, command, strategy, provider, deployment=None, research=
 # One command as a task
 def run_task(run, command, strategy=None, provider=None, deployment=None, research=None):
     """
-    Run a command between steps ㉘ and ㉙; give one of `deployment`,
+    Run a command between steps TK5 and TK6; give one of `deployment`,
     `strategy`, `provider` or `research`.
 
     Parameters
@@ -612,7 +612,7 @@ def run_task(run, command, strategy=None, provider=None, deployment=None, resear
         account's lock is held, only its folder is downloaded and saved.
     research : str or None
         Research task the command runs, e.g. hypothesis: no lock, nothing
-        saved at ㉙ but the audit log, which lists the LLM calls.
+        saved at TK6 but the audit log, which lists the LLM calls.
 
     Returns
     -------
@@ -651,7 +651,7 @@ def run_task(run, command, strategy=None, provider=None, deployment=None, resear
         return run() or 0
 
     with _stop_signals(TASK_TIMEOUT.total_seconds() if folder is not None else 0) as ignore_signals:
-        # ㉘ One task per strategy or account; the step clock starts with the audit log's started_at
+        # TK5 One task per strategy or account; the step clock starts with the audit log's started_at
         store.start_run(storage.storage_key(folder) + "/" if folder is not None else None)
         start_timing()
         _LLM_CALLS.clear()
@@ -664,11 +664,11 @@ def run_task(run, command, strategy=None, provider=None, deployment=None, resear
                 print(f"{holder}: another task is running, lock {exc}")
                 return 1
 
-        # ㉘ Saved records, then the command; whatever happens, go on to ㉙
+        # TK5 Saved records, then the command; whatever happens, go on to TK6
         started = False
         try:
             if folder is not None:
-                with timed("㉘.5 download records"):
+                with timed("TK5 download records"):
                     _download_records(store, folder)
             started = True
             code = run() or 0
@@ -681,7 +681,7 @@ def run_task(run, command, strategy=None, provider=None, deployment=None, resear
             code = ERROR_CODE
         ignore_signals()
 
-        # ㉙ Save what the command wrote, then remove the lock even if saving failed
+        # TK6 Save what the command wrote, then remove the lock even if saving failed
         try:
             if started:
                 code = _finish(store, code, command, None if deployment is not None else strategy, provider,

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:oxs:schema:news-summary:1",
   "title": "NewsSummary 新闻摘要",
-  "description": "research_hypothesis 对一篇新闻的过滤结果和摘要，JSON Lines 的一行，由 oxs.agent_hypothesis 写入（②.5）。S3 key: research/news/date={YYYY-MM-DD}/summary.jsonl（和新闻目录同一个下载日期，Glacier Instant Retrieval，长期保存）。同一天再运行时只追加还没有摘要的新闻",
+  "description": "research_hypothesis 对一篇新闻的过滤结果和摘要，JSON Lines 的一行，由 oxs.agent_hypothesis 写入（HY3）。S3 key: research/news/date={YYYY-MM-DD}/summary.jsonl（和新闻目录同一个下载日期，Glacier Instant Retrieval，长期保存）。同一天再运行时只追加还没有摘要的新闻",
   "type": "object",
   "required": ["provider", "news_id", "run_id", "relevant", "summary", "model", "prompt_version"],
   "additionalProperties": false,

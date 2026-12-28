@@ -12,7 +12,7 @@ Business Overview 指策略包替谁做什么、在整个系统的哪一步。
 | --- | --- |
 | 业务目标 | 把一个研究想法写成"每个调仓时间点、每个品种该持有多少权重"，并让回测、仿真、实盘用完全相同的规则 |
 | 适用岗位 | Strategy / Portfolio Manager（主）、Quant Researcher、Quant Developer |
-| 职责 | ⑦ 策略配置（`config.yaml`）；⑫.1–⑫.2 从公有 gold 读数据（`data.py`）；⑬ 算目标权重（`weights.py`） |
+| 职责 | RB1 策略配置（`config.yaml`）；RB4.1–RB4.2 从公有 gold 读数据（`data.py`）；RB5 算目标权重（`weights.py`） |
 | 不做的事 | 不保存数据、不下单、不做风控、不取整成整数手：这些由 [数据ETL](../src/oxs/etl/README.md)、[实盘交易](../src/oxs/live/README.md)、[Pre-trade 风控](../src/oxs/risk/pre_trade/README.md)、[订单执行](../src/oxs/execution/README.md) 负责 |
 | 什么时候运行 | 策略包自己不运行，由实盘的每次调仓、回测和每日仿真加载 |
 
@@ -23,16 +23,18 @@ Business Overview 指策略包替谁做什么、在整个系统的哪一步。
 <!-- component-owners:start（make diagrams 从 workspace.dsl 生成，不要手改） -->
 | C3 分组 | 状态 | 验收岗位 | 协作岗位 | component |
 | --- | --- | --- | --- | --- |
-| ⑦ 策略配置 | 部分实现 | Strategy / Portfolio Manager | Risk Analyst | `config.yaml` |
-| ⑫.1-⑫.2 数据获取 | 部分实现 | ETL / Researcher | Strategy / Portfolio Manager | `data.py` |
-| ⑬ 权重计算 | 已实现 | Strategy / Portfolio Manager | ETL / Researcher | `weights.py` |
+| 策略配置 | 部分实现 | Strategy / Portfolio Manager | Risk Analyst | `config.yaml` |
+| 数据获取 | 部分实现 | ETL / Researcher | Strategy / Portfolio Manager | `data.py` |
+| 权重计算 | 已实现 | Strategy / Portfolio Manager | ETL / Researcher | `weights.py` |
 <!-- component-owners:end -->
 
 ## 02. Business Workflow
 
 Business Workflow 指一个策略从想法到上线经过哪几步，以及策略每次算权重的四步。
 
-![C3 策略包](../docs/architecture/System_architecture/strategy/C3-strategy.svg)
+**场景和步骤**：本 container 的代码执行 [Workflow_LC](../docs/architecture/System_architecture/C2_Container/LC_Lifecycle/Workflow_LC.svg) 的 LC5，[Workflow_RB](../docs/architecture/System_architecture/C2_Container/RB_Rebalance/Workflow_RB.svg) 的 RB4–RB5；编号和每一步的转移数据见 [step-mapping.csv](../docs/architecture/System_architecture/render/step-mapping.csv)。
+
+![C3 策略包](../docs/architecture/System_architecture/C3_Component/C3-strategy.svg)
 
 ### 策略的上线流程
 
@@ -159,7 +161,7 @@ Current Status & Roadmap 指已经有的策略、现在的限制和计划。
 
 ### C4 代码图
 
-![C4 策略包](../docs/architecture/System_architecture/strategy/C4-strategy.svg)
+![C4 策略包](../docs/architecture/System_architecture/C4_Code/C4-strategy.svg)
 
 ### 规则
 
@@ -172,7 +174,7 @@ Current Status & Roadmap 指已经有的策略、现在的限制和计划。
 
 | 文件 | 步骤 | 内容 |
 | --- | --- | --- |
-| `config.yaml` | ⑦ | 策略的唯一配置文件 |
-| `data.py` | ⑫.1–⑫.2 | 补下载缺的数据，从公有 gold 读日线 |
-| `weights.py` | ⑬ | 算目标权重 |
+| `config.yaml` | RB1 | 策略的唯一配置文件 |
+| `data.py` | RB3、RB4.1–RB4.2 | 补下载缺的数据，从公有 gold 读日线 |
+| `weights.py` | RB5 | 算目标权重 |
 | `README.md` | — | 策略卡片 |

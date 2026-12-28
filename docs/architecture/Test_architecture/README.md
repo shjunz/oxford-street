@@ -5,7 +5,7 @@ C4 图讲程序怎么分，D4 图讲数据怎么流，这里的两张图讲 `tes
 | 层 | 图 | 回答什么 | 文件 |
 |---|---|---|---|
 | T1 | 测试覆盖图 | 每个 C4 container 有哪些测试？ | [svg](T1_coverage/T1-test-coverage-map.svg) · [源](T1_coverage/T1-test-coverage-map.puml) |
-| T2 | 测试追溯矩阵 | 每个 C4 步骤由哪些测试检查？哪些步骤没有测试？ | [svg](T2_traceability/T2-test-traceability-matrix.svg) · [源](T2_traceability/T2-test-traceability-matrix.puml) |
+| T2 | 测试追溯矩阵 | 每个业务步骤由哪些测试检查？哪些步骤没有测试？ | [svg](T2_traceability/T2-test-traceability-matrix.svg) · [源](T2_traceability/T2-test-traceability-matrix.puml) |
 
 ## T1 测试覆盖图
 
@@ -17,7 +17,7 @@ C4 图讲程序怎么分，D4 图讲数据怎么流，这里的两张图讲 `tes
 
 ## 编号
 
-- **步骤 ①-㉚**：和 C4、D4 图是同一套编号、同一个含义，文字直接取自 [workspace.dsl](../System_architecture/workspace.dsl)。
+- **步骤编号**（LC1、RB5 这类）：和 任务流程图、D4 图是同一套编号、同一个含义，文字直接取自 [step-mapping.csv](../System_architecture/render/step-mapping.csv) 的转移数据。
 - **实体（例如 STR-3）**：和 D4 图相同，哪一步写、读取自 [registry.md R6](../Data_architecture/registry.md#r6-追溯矩阵)。
 - **测试组 T-01、T-02…**：一个功能的测试合成一组，两张图用同一个编号。
 - **test 1–N**：pytest 用例按测试组的顺序连续编号，一个参数化测试的每组参数算一个。加了测试，后面的编号会顺延。

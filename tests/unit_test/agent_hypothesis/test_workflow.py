@@ -1,5 +1,5 @@
 """
-test_workflow.py - Unit tests of oxs.agent_hypothesis.workflow: research_hypothesis (②.3-②.5) with the agent.
+test_workflow.py - Unit tests of oxs.agent_hypothesis.workflow: research_hypothesis (HY1–HY3) with the agent.
 """
 
 # %%

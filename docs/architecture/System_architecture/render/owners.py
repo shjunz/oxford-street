@@ -254,7 +254,7 @@ def write_tables(components, root):
 # Command Line
 if __name__ == "__main__":
     repo = Path(sys.argv[1])
-    found = parse_components((repo / "docs/architecture/System_architecture/workspace.dsl").read_text(encoding="utf-8"))
+    found = parse_components((repo / "docs/architecture/System_architecture/render/workspace.dsl").read_text(encoding="utf-8"))
     problems = check(found, repo)
     if problems:
         sys.exit("component 的验收岗位有问题：\n" + "\n".join(problems))

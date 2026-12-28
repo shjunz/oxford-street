@@ -1,6 +1,6 @@
 # 策略加载（oxs.strategy_loader）
 
-实盘交易和仿真交易共用的库：读取并校验一个策略文件夹的 `config.yaml`，导入它的 `data.py` 和 `weights.py`（⑦）。实盘交易和仿真交易都 import 这一个文件，回测接受的配置，实盘也一定接受。
+实盘交易和仿真交易共用的库：读取并校验一个策略文件夹的 `config.yaml`，导入它的 `data.py` 和 `weights.py`（RB1）。实盘交易和仿真交易都 import 这一个文件，回测接受的配置，实盘也一定接受。
 
 本文按从业务到技术的顺序分为 5 部分，技术索引附在文末：01. Business Overview、02. Business Workflow、03. Available Resources、04. Daily Operations、05. Current Status & Roadmap。
 
@@ -12,7 +12,7 @@ Business Overview 指这个模块替谁做什么、在整个系统的哪一步�
 | --- | --- |
 | 业务目标 | 配置写错时，在下单和回测之前就停下；回测和实盘按同一套规则读同一份配置 |
 | 适用岗位 | Operations / Quant Developer（主）、Simulation / Performance、Strategy / Portfolio Manager |
-| 职责 | ⑦ 读取并校验 `config.yaml`，导入 `data.py`、`weights.py`，交给调用方 |
+| 职责 | RB1 读取并校验 `config.yaml`，导入 `data.py`、`weights.py`，交给调用方 |
 | 不做的事 | 不取数、不算权重、不下单；不读写 S3 |
 | 什么时候运行 | 自己不运行，由 `oxs.live` 的 rebalance、performance 和 `oxs.simulation` 的 backtest、daily-sim 在开始时调用 |
 
@@ -23,14 +23,16 @@ Business Overview 指这个模块替谁做什么、在整个系统的哪一步�
 <!-- component-owners:start（make diagrams 从 workspace.dsl 生成，不要手改） -->
 | C3 分组 | 状态 | 验收岗位 | 协作岗位 | component |
 | --- | --- | --- | --- | --- |
-| ⑦ 策略加载 | 已实现 | Operations / Quant Developer | Simulation / Performance | `loader.py` |
+| 策略加载 | 已实现 | Operations / Quant Developer | Simulation / Performance | `loader.py` |
 <!-- component-owners:end -->
 
 ## 02. Business Workflow
 
 Business Workflow 指一个策略文件夹被加载时经过的步骤。
 
-![C3 策略加载](../../../docs/architecture/System_architecture/strategy-loader/C3-strategy-loader.svg)
+**场景和步骤**：本 container 的代码执行 [Workflow_RB](../../../docs/architecture/System_architecture/C2_Container/RB_Rebalance/Workflow_RB.svg) 的 RB1；编号和每一步的转移数据见 [step-mapping.csv](../../../docs/architecture/System_architecture/render/step-mapping.csv)。
+
+![C3 策略加载](../../../docs/architecture/System_architecture/C3_Component/C3-strategy-loader.svg)
 
 ```mermaid
 flowchart LR
@@ -75,7 +77,7 @@ Current Status & Roadmap 指已经能用的功能、现在的限制和计划。
 
 ### C4 代码图
 
-![C4 策略加载](../../../docs/architecture/System_architecture/strategy-loader/C4-strategy-loader.svg)
+![C4 策略加载](../../../docs/architecture/System_architecture/C4_Code/C4-strategy-loader.svg)
 
 ### 运行
 

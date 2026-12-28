@@ -8,7 +8,7 @@
 
 | 改动 | 先读 |
 | --- | --- |
-| 任何代码 | 所在模块的 `README.md`；`docs/architecture/System_architecture/workspace.dsl` 里对应的 container 和步骤 |
+| 任何代码 | 所在模块的 `README.md`；`docs/architecture/System_architecture/render/workspace.dsl` 里对应的 container 和步骤 |
 | 数据、字段、文件路径、任务 | `docs/architecture/Data_architecture/registry.md`，以及它指向的图和 schema |
 | 测试 | `docs/architecture/Test_architecture/README.md` |
 | `infra/`、部署、AWS 资源 | `docs/architecture/Infra_architecture/README.md` 第 2 节的非功能需求、第 3 节的决策，再按第 5 节的表找到对应的 I 图或文字小节 |

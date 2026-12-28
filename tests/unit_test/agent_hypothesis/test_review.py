@@ -1,5 +1,5 @@
 """
-test_review.py - Unit tests of oxs.agent_hypothesis.review and the list and review commands (②.6, ②.7).
+test_review.py - Unit tests of oxs.agent_hypothesis.review and the list and review commands (HY4, HY5).
 """
 
 # %%

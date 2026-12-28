@@ -72,7 +72,7 @@ Available Resources 指你能看的 dashboard、邮件和费用。
 
 | 资源 | 内容 | 位置 |
 | --- | --- | --- |
-| dashboard `OXS-Infra` | 13 个 section：运行、耗时、成本、异常，按 C4 步骤编号分 component，默认最近 7 天 | AWS console → CloudWatch → Dashboards |
+| dashboard `OXS-Infra` | 13 个 section：运行、耗时、成本、异常，按 步骤编号分 component，默认最近 7 天 | AWS console → CloudWatch → Dashboards |
 | dashboard `OXS-Strategy` | 11 个 section：每个 deployment 的收益、风控、执行和对账，默认最近 90 天 | AWS console → CloudWatch → Dashboards |
 | 告警邮件 | task 失败、Gateway 掉线、没有成功运行、回撤、费用；邮件里写了先查什么 | SNS topic `oxs-alerts` 订阅的邮箱 |
 | 任务日志 | `/ecs/oxs-live`、`/ecs/oxs-data-update`、`/ecs/oxs-research`、`/ecs/ib-gateway`、`/aws/events/oxs-task-stopped`，保留 30 天 | CloudWatch Logs |

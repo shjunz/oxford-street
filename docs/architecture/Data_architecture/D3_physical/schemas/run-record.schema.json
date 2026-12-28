@@ -65,10 +65,10 @@
       },
       "additionalProperties": false
     },
-    "data_as_of": {"type": "string", "format": "date-time", "description": "⑫ 读公有 gold 的时间（UTC）：只用 known_from <= data_as_of < known_to 的行，按它可以重现当时读到的数据"},
+    "data_as_of": {"type": "string", "format": "date-time", "description": "RB4 读公有 gold 的时间（UTC）：只用 known_from <= data_as_of < known_to 的行，按它可以重现当时读到的数据"},
     "feature_inputs": {
       "type": "array",
-      "description": "⑫ 读到的共享特征文件；config.yaml 没填 features 时没有这个字段",
+      "description": "RB4 读到的共享特征文件；config.yaml 没填 features 时没有这个字段",
       "items": {
         "type": "object",
         "required": ["key", "version_id"],
@@ -81,7 +81,7 @@
     },
     "gold_inputs": {
       "type": "array",
-      "description": "读到的 gold 文件：⑫ 的日线；⑰ 的证券主表（前面的检查失败时不读，也不列；2026-12-20 以前的记录只有日线）",
+      "description": "读到的 gold 文件：RB4 的日线；RB8 的证券主表（前面的检查失败时不读，也不列；2026-12-20 以前的记录只有日线）",
       "items": {
         "type": "object",
         "required": ["key", "version_id"],
@@ -117,7 +117,7 @@
     },
     "previousRound": {
       "type": "object",
-      "description": "⑯ 上一轮订单核对的结果（oxs.risk.risk_previous_round）；旧记录里回测没通过时没有这个字段",
+      "description": "RB7 上一轮订单核对的结果（oxs.risk.risk_previous_round）；旧记录里回测没通过时没有这个字段",
       "required": ["round", "orders", "unfilled_ratio", "cancelled", "open", "cancel"],
       "properties": {
         "round": {"type": ["string", "null"], "pattern": "^\\d{4}-\\d{2}-\\d{2}(T\\d{4})?$", "description": "上一轮的执行日和调仓时间点 {exec_session}T{HHMM}；没有上一轮为 null"},

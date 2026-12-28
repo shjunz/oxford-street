@@ -12,21 +12,21 @@ Business Overview 指这个模块替谁做什么、在整个系统的哪一步�
 | --- | --- |
 | 业务目标 | 回答三个问题：成交得怎么样（滑点、成交率）、策略赚了多少（每日盈亏、回撤）、实盘为什么和仿真不一样（收益归因） |
 | 适用岗位 | Risk Analyst、Simulation / Performance、Strategy / Portfolio Manager、Execution / Trader（成交质量） |
-| 职责 | ㉖.2 按订单和成交算策略每日盈亏；㉖.4 成交质量和收益归因；㉗ 写表现评估报告 PDF；回撤降仓给 rebalance 用 |
-| 不做的事 | 不下单、不撤单（撤单是 Pre-trade 的 ㉕.2）；不跑回测和仿真，只读已保存的仿真结果 |
+| 职责 | PF6 按订单和成交算策略每日盈亏；PF8 成交质量和收益归因；PF9 写表现评估报告 PDF；RB6 回撤降仓给 rebalance 用 |
+| 不做的事 | 不下单、不撤单（撤单是 Pre-trade 的 PF2）；不跑回测和仿真，只读已保存的仿真结果 |
 | 什么时候运行 | performance 每个交易日 16:15（芝加哥时间）收盘后；回撤降仓在每次 rebalance 的风控检查之前 |
 
 performance 收盘后的流程：
 
 ```mermaid
 flowchart TD
-    A["㉕.1–㉕.3 核对上一轮订单<br/>撤掉没成交的、写订单账本和成交账本"] --> B["㉕.4 取账户净值和收盘价<br/>写净值账本、持仓快照"]
-    B --> C["㉖.1 读调仓请求记录<br/>找上线第一天"]
-    C --> D["㉖.2 订单 + 成交 + 收盘价<br/>→ 策略每日盈亏 strategy-pnl.csv"]
-    D --> E{"㉖.3 当天有<br/>每日仿真结果？"}
-    E -- 有 --> F["㉖.4 收益归因<br/>实盘 − 仿真 拆成 6 项"]
+    A["PF1–PF3 核对上一轮订单<br/>撤掉没成交的、写订单账本和成交账本"] --> B["PF4 取账户净值和收盘价<br/>写净值账本、持仓快照"]
+    B --> C["PF5 读调仓请求记录<br/>找上线第一天"]
+    C --> D["PF6 订单 + 成交 + 收盘价<br/>→ 策略每日盈亏 strategy-pnl.csv"]
+    D --> E{"PF7 当天有<br/>每日仿真结果？"}
+    E -- 有 --> F["PF8 收益归因<br/>实盘 − 仿真 拆成 6 项"]
     E -- 没有 --> G["当天不归因<br/>下一个交易日补上"]
-    F --> H["㉗ 表现评估报告 PDF"]
+    F --> H["PF9 表现评估报告 PDF"]
     G --> H
     D --> R["IBKR 对账表<br/>OXS 盈亏 vs IBKR 净值变化"]
 ```
@@ -38,13 +38,13 @@ flowchart TD
 <!-- component-owners:start（make diagrams 从 workspace.dsl 生成，不要手改） -->
 | C3 分组 | 状态 | 验收岗位 | 协作岗位 | component |
 | --- | --- | --- | --- | --- |
-| ㉖.2、㉖.4 成交核对 | 已实现 | Execution / Trader | Risk Analyst | `fills.py` |
-| ㉖.2、㉖.4 成交核对 | 已实现 | Simulation / Performance | Risk Analyst | `strategy_pnl.py` |
-| ㉖.2、㉖.4 成交核对 | 计划 | Risk Analyst | Operations / Quant Developer | IBKR Flex 结单对账 |
-| ㉖.4 收益归因 | 待确认 | Simulation / Performance | Strategy / Portfolio Manager | `attribution.py` |
-| ㉗ 表现评估报告 | 已实现 | Strategy / Portfolio Manager | Risk Analyst | `live_report.py` |
-| ㉗ 表现评估报告 | 已实现 | Simulation / Performance | Risk Analyst | `performance_metrics.py` |
-| ㉗ 表现评估报告 | 已实现 | Simulation / Performance | — | `report_table.py` |
+| 成交核对 | 已实现 | Execution / Trader | Risk Analyst | `fills.py` |
+| 成交核对 | 已实现 | Simulation / Performance | Risk Analyst | `strategy_pnl.py` |
+| 成交核对 | 计划 | Risk Analyst | Operations / Quant Developer | IBKR Flex 结单对账 |
+| 收益归因 | 待确认 | Simulation / Performance | Strategy / Portfolio Manager | `attribution.py` |
+| 表现评估报告 | 已实现 | Strategy / Portfolio Manager | Risk Analyst | `live_report.py` |
+| 表现评估报告 | 已实现 | Simulation / Performance | Risk Analyst | `performance_metrics.py` |
+| 表现评估报告 | 已实现 | Simulation / Performance | — | `report_table.py` |
 | 回撤降仓（rebalance 调用） | 已实现 | Risk Analyst | Strategy / Portfolio Manager | `drawdown.py` |
 <!-- component-owners:end -->
 
@@ -52,7 +52,9 @@ flowchart TD
 
 Business Workflow 指盈亏、滑点、收益归因和回撤降仓的计算规则。
 
-![C3 Post-trade 风控](../../../../docs/architecture/System_architecture/risk-post-trade/C3-risk-post-trade.svg)
+**场景和步骤**：本 container 的代码执行 [Workflow_RB](../../../../docs/architecture/System_architecture/C2_Container/RB_Rebalance/Workflow_RB.svg) 的 RB6，[Workflow_PF](../../../../docs/architecture/System_architecture/C2_Container/PF_Performance/Workflow_PF.svg) 的 PF6、PF8–PF9；编号和每一步的转移数据见 [step-mapping.csv](../../../../docs/architecture/System_architecture/render/step-mapping.csv)。
+
+![C3 Post-trade 风控](../../../../docs/architecture/System_architecture/C3_Component/C3-risk-post-trade.svg)
 
 ### 策略每日盈亏
 
@@ -187,7 +189,7 @@ Current Status & Roadmap 指已经能用的功能、现在的限制和计划。
 
 ## 技术索引
 
-- **C4 代码图**：![C4 Post-trade 风控](../../../../docs/architecture/System_architecture/risk-post-trade/C4-risk-post-trade.svg)
+- **C4 代码图**：![C4 Post-trade 风控](../../../../docs/architecture/System_architecture/C4_Code/C4-risk-post-trade.svg)
 - **运行**：共享库，自己不运行。由 [oxs.live](../../live/README.md) 的 `performance` 在收盘后调用；只有 `drawdown.py` 由 `rebalance` 在风控检查之前调用（`risk_live_drawdown`）。
-- **文件**：`fills.py`、`strategy_pnl.py`（㉖.2）、`attribution.py`（㉖.4）、`live_report.py`、`performance_metrics.py`、`report_table.py`（㉗）、`drawdown.py`。
+- **文件**：`fills.py`、`strategy_pnl.py`（PF6）、`attribution.py`（PF8）、`live_report.py`、`performance_metrics.py`、`report_table.py`（PF9）、`drawdown.py`。
 - **相同的文件**：`performance_metrics.py`、`report_table.py` 和 [oxs.simulation](../../simulation/README.md) 里的同名文件内容相同，要一起改，`tests/unit_test/test_copies.py` 会检查。

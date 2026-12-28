@@ -1,5 +1,5 @@
 """
-review.py - The Quant Researcher's review of an economic hypothesis: step ②.7.
+review.py - The Quant Researcher's review of an economic hypothesis: step HY5.
 """
 
 # A review appends one HypothesisReview: pending, adopted, or rejected with a
@@ -53,10 +53,10 @@ def find(hypothesis_id):
 
     return None
 
-# ②.7 Append one review
+# HY5 Append one review
 def review(hypothesis_id, status, reason=None, reviewer=None, now=None):
     """
-    ②.7 Append one review of a hypothesis.
+    HY5 Append one review of a hypothesis.
 
     Parameters
     ----------

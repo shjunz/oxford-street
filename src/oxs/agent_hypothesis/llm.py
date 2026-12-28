@@ -1,5 +1,5 @@
 """
-llm.py - Amazon Bedrock calls of oxs_hypothesis: step ②.4, the daily cost limit and the schema checks.
+llm.py - Amazon Bedrock calls of oxs_hypothesis: step HY2, the daily cost limit and the schema checks.
 """
 
 # One call is one summary batch of the workflow or one round of the agent: it
@@ -272,13 +272,13 @@ class Llm:
     # One round: the conversation so far, answered with tool calls
     def turn(self, step, system, messages, tools, final=None):
         """
-        ②.4 Send the conversation with some tools and get the model's
+        HY2 Send the conversation with some tools and get the model's
         tool calls; record the call for the audit log and as a log line.
 
         Parameters
         ----------
         step : str
-            Step name with the round, e.g. "②.4 agent round 3".
+            Step name with the round, e.g. "HY2 agent round 3".
         system : str
             System prompt.
         messages : list of dict

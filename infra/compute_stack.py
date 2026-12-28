@@ -47,7 +47,7 @@ DATA_SIZE = (1024, 4096)
 RESEARCH_SIZE = (512, 2048)
 GATEWAY_SIZE = (512, 2048)
 
-# Seconds between SIGTERM and SIGKILL, the Fargate maximum: time to upload and drop the lock (㉙)
+# Seconds between SIGTERM and SIGKILL, the Fargate maximum: time to upload and drop the lock (step TK6)
 STOP_TIMEOUT = cdk.Duration.seconds(120)
 
 # Daily IBC restart inside the container, in GATEWAY_TIME_ZONE (AD-45)

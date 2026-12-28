@@ -160,7 +160,7 @@ def main(argv=None):
         print(f"{args.strategy}: {exc}")
         return 1
 
-    # rebalance and performance as a task under the account lock (steps ㉘, ㉙); status, halt and
+    # rebalance and performance as a task under the account lock (steps TK5, TK6); status, halt and
     # flatten neither wait for a running task nor save files
     if args.command == "rebalance":
         asof = runner.parse_date(args.asof)

@@ -154,7 +154,7 @@ legend top left
   | 圆圈 + 三叉 | 0 条或多条 |
   例：线 4 的 ProviderDataset 端是圆圈 + 一条短竖线，DataFile 端是圆圈 + 三叉：1 张供应商的表有 0 到多个文件；bronze 文件属于 1 张表，gold、feature 文件不属于任何一张
 
-  <b>连线编号</b>　编号写在连线的起点旁边；只在本图内有效，和步骤编号 ①-㉚ 无关
+  <b>连线编号</b>　编号写在连线的起点旁边；只在本图内有效，和业务步骤编号（LC1、RB5 这类，见 step-mapping.csv）无关
   |= 编号 |= 从 → 到 |= 关系 |= 编号 |= 从 → 到 |= 关系 |
   | 1 | Provider → ProviderDataset | 提供 | 7 | CleanRecord → DataFile | 用到的 bronze（sources） |
   | 2 | ProviderDataset → ProviderField | 字段 | 8 | AuditLog → ObjectEntry | 本次写入 |

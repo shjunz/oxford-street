@@ -12,7 +12,7 @@ Business Overview 指这个模块替谁做什么、在整个系统的哪一步�
 | --- | --- |
 | 业务目标 | 每天把当天的新闻变成几条可以检验的经济假设，Quant Researcher 不用自己读完所有新闻 |
 | 适用岗位 | ETL / Quant Researcher（主）、Strategy / Portfolio Manager、Operations / Quant Developer |
-| 职责 | ②.3 读当天新闻和以前提出过的假设；②.4 过滤、写摘要、提出经济假设；②.5 写出摘要和假设；②.6、②.7 Quant Researcher 查看假设、写回状态 |
+| 职责 | HY1 读当天新闻和以前提出过的假设；HY2 过滤、写摘要、提出经济假设；HY3 写出摘要和假设；HY4、HY5 Quant Researcher 查看假设、写回状态 |
 | 不做的事 | 不写数学公式、不写因子定义、不做统计检验；不写策略包、不进 rebalance、不下单；不读写 `strategy/`、`accounts/` |
 | 什么时候运行 | `run`：ECS task `oxs-research`，每个交易日芝加哥时间 17:15，在新闻下载之后（schedule group `oxs-research-sg`）；`list`、`review`：Quant Researcher 在本机手动运行 |
 
@@ -25,23 +25,25 @@ Business Overview 指这个模块替谁做什么、在整个系统的哪一步�
 | --- | --- | --- | --- | --- |
 | 入口和配置 | 已实现 | Operations / Quant Developer | ETL / Researcher | `__main__.py` |
 | 入口和配置 | 已实现 | ETL / Researcher | Operations / Quant Developer | `config.yaml` |
-| ②.3-②.5 workflow | 已实现 | ETL / Researcher | Strategy / Portfolio Manager | `workflow.py` |
-| ②.4 Bedrock 调用 | 已实现 | Operations / Quant Developer | ETL / Researcher | `llm.py` |
-| ②.6-②.7 评审 | 已实现 | ETL / Researcher | — | `review.py` |
-| ②.4 提出假设的 agent | 已实现 | Strategy / Portfolio Manager | ETL / Researcher | `agent.py` |
+| workflow | 已实现 | ETL / Researcher | Strategy / Portfolio Manager | `workflow.py` |
+| 提出假设的 agent | 已实现 | Strategy / Portfolio Manager | ETL / Researcher | `agent.py` |
+| Bedrock 调用 | 已实现 | Operations / Quant Developer | ETL / Researcher | `llm.py` |
+| 评审 | 已实现 | ETL / Researcher | — | `review.py` |
 <!-- component-owners:end -->
 
 ## 02. Business Workflow
 
 Business Workflow 指一次运行从读新闻到写出假设经过的步骤。
 
-![C3 经济假设](../../../docs/architecture/System_architecture/agent_hypothesis/C3-agent_hypothesis.svg)
+**场景和步骤**：本 container 的代码执行 [Workflow_HY](../../../docs/architecture/System_architecture/C2_Container/HY_Hypothesis/Workflow_HY.svg) 的 HY1–HY5；编号和每一步的转移数据见 [step-mapping.csv](../../../docs/architecture/System_architecture/render/step-mapping.csv)。
+
+![C3 经济假设](../../../docs/architecture/System_architecture/C3_Component/C3-agent_hypothesis.svg)
 
 ```mermaid
 flowchart LR
-    N[新闻目录、bronze 正文<br>research/news/、providers/fed/bronze/news/] --> S[②.4 过滤、写摘要<br>每批最多 10 篇]
+    N[新闻目录、bronze 正文<br>research/news/、providers/fed/bronze/news/] --> S[HY2 过滤、写摘要<br>每批最多 10 篇]
     S --> M[research/news/date=…/summary.jsonl]
-    S --> H[②.4 agent 提出经济假设<br>最多 10 轮、每次最多 3 条]
+    S --> H[HY2 agent 提出经济假设<br>最多 10 轮、每次最多 3 条]
     P[工具：当天正文、以前的摘要、<br>最近 30 天的假设和评审、gold 日线] --> H
     H --> R[research/hypothesis/date=…/run_id.json]
     R --> Q[Quant Researcher<br>list、review]
@@ -50,10 +52,10 @@ flowchart LR
 
 ### 每一步做什么
 
-- **②.3 读输入**：从新闻目录找出当天的新闻，再到各供应商的 bronze 取正文；正文已经被删掉的新闻跳过。同时读当天已有的摘要、当天以前的运行和最近 `lookback_days` 天的假设及最新评审。
-- **②.4 过滤、写摘要**：还没有摘要的新闻分批发给模型，每批最多 10 篇、输入不超过 10 万 token。模型对每篇新闻回答是否和交易的期货有关，有关的写 2 到 4 句摘要。
-- **②.4 提出假设（agent）**：agent 的第一条消息是当天新的有关摘要（编号 N1、N2…）。之后每一轮模型选工具调用，代码执行后把结果放进下一轮：`read_articles` 读这些新闻的正文（每次最多 `max_read_articles` 篇，每篇最多 `max_article_chars` 字符）、`search_news` 查以前几天的有关摘要、`past_hypotheses` 查最近 `lookback_days` 天的假设和最新评审、`price_history` 读公有 gold 里连续合约的日线收盘价（最多 `max_price_days` 天）。模型调用 `record_hypotheses` 就结束，最多 `max_hypotheses` 条假设，每条写明经济逻辑、传导机制、涉及品种、预期方向、预期时间范围和引用的新闻。最多 `max_rounds` 轮，最后一轮只能调用 `record_hypotheses`；对话快超过输入上限时，已经读过的正文从对话里去掉。工具出错（编号不对、品种不在配置里）时把错误作为工具结果交回模型，运行继续。
-- **②.5 写出**：摘要和假设都先按 D3 schema 校验。引用了当天无关新闻、或者品种不在 `config.yaml` 里的假设直接丢掉。每次运行写一份结果，记下 agent 用了几轮（`rounds`）；运行出错也写，这样费用能算进当天。
+- **HY1 读输入**：从新闻目录找出当天的新闻，再到各供应商的 bronze 取正文；正文已经被删掉的新闻跳过。同时读当天已有的摘要、当天以前的运行和最近 `lookback_days` 天的假设及最新评审。
+- **HY2 过滤、写摘要**：还没有摘要的新闻分批发给模型，每批最多 10 篇、输入不超过 10 万 token。模型对每篇新闻回答是否和交易的期货有关，有关的写 2 到 4 句摘要。
+- **HY2 提出假设（agent）**：agent 的第一条消息是当天新的有关摘要（编号 N1、N2…）。之后每一轮模型选工具调用，代码执行后把结果放进下一轮：`read_articles` 读这些新闻的正文（每次最多 `max_read_articles` 篇，每篇最多 `max_article_chars` 字符）、`search_news` 查以前几天的有关摘要、`past_hypotheses` 查最近 `lookback_days` 天的假设和最新评审、`price_history` 读公有 gold 里连续合约的日线收盘价（最多 `max_price_days` 天）。模型调用 `record_hypotheses` 就结束，最多 `max_hypotheses` 条假设，每条写明经济逻辑、传导机制、涉及品种、预期方向、预期时间范围和引用的新闻。最多 `max_rounds` 轮，最后一轮只能调用 `record_hypotheses`；对话快超过输入上限时，已经读过的正文从对话里去掉。工具出错（编号不对、品种不在配置里）时把错误作为工具结果交回模型，运行继续。
+- **HY3 写出**：摘要和假设都先按 D3 schema 校验。引用了当天无关新闻、或者品种不在 `config.yaml` 里的假设直接丢掉。每次运行写一份结果，记下 agent 用了几轮（`rounds`）；运行出错也写，这样费用能算进当天。
 
 ### 为什么摘要不交给 agent
 
@@ -84,7 +86,7 @@ Available Resources 指你能用的命令、配置和数据。
 
 | 资源 | 内容 | 位置 |
 | --- | --- | --- |
-| 命令 | `run`（②.3–②.5）、`list`（②.6）、`review`（②.7） | `__main__.py` |
+| 命令 | `run`（HY1–HY3）、`list`（HY4）、`review`（HY5） | `__main__.py` |
 | 配置 | 模型 ID、Region、模型自己的请求参数（Nova 的 topK）、提示词版本、单价、月预算、每月交易日数、每次调用的 token 上限、品种、每次最多几条假设、去重读几天、agent 的轮数（`max_rounds`）、`read_articles` 和 `price_history` 的上限 | `config.yaml` |
 | 新闻 | 新闻目录 `research/news/date=…/index.jsonl`；正文 `providers/fed/bronze/news/`（15 天后删掉） | 见 [数据ETL](../etl/README.md) |
 | 摘要 | `research/news/date=…/summary.jsonl`，长期保存 | D3 `news-summary.schema.json` |
@@ -119,7 +121,7 @@ Current Status & Roadmap 指已经能用的功能、现在的限制和计划。
 
 ## 技术索引
 
-- **C4 代码图**：![C4 经济假设](../../../docs/architecture/System_architecture/agent_hypothesis/C4-agent_hypothesis.svg)
+- **C4 代码图**：![C4 经济假设](../../../docs/architecture/System_architecture/C4_Code/C4-agent_hypothesis.svg)
 - **依赖**：`boto3`（aws extra）调用 Bedrock；`jsonschema` 校验回答和写出的文件，D3 schema 由 Dockerfile 拷进 image。本机用 `aws login` 的凭证时要装 `botocore[crt]`（dev extra）。
-- **文件**：`__main__.py`（入口）、`config.yaml`、`workflow.py`（②.3–②.5）、`agent.py`（②.4 提出假设）、`llm.py`（②.4 Bedrock 调用）、`review.py`（②.7）。
+- **文件**：`__main__.py`（入口）、`config.yaml`、`workflow.py`（HY1–HY3）、`agent.py`（HY2 提出假设）、`llm.py`（HY2 Bedrock 调用）、`review.py`（HY5）。
 - **测试**：`tests/unit_test/research/hypothesis/`，用 `tests/fakes.py` 的 `FakeBedrock` 代替 Bedrock。

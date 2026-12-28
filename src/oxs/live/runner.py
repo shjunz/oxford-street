@@ -71,7 +71,7 @@ rebalance runs these steps in order; a failure in step 4 or 5 blocks the run
         (records/strategy-pnl.csv, written by `performance`) can scale all
         weights down before the checks. If that file does not reach the
         signal session (e.g. the scheduled performance failed), a --submit
-        run first runs `performance` once (㉕-㉗); the run is blocked if
+        run first runs `performance` once (PF1–PF9); the run is blocked if
         performance fails or the file still does not reach it, and a dry run
         is blocked without running it. With config.yaml paper.reinvest, the
         orders, turnover and margin of the round are sized on the strategy
@@ -337,7 +337,7 @@ def _write_record(strategy, record):
         if json.loads(path.read_text()).get("status") in SENT_STATUSES:
             print(f"record not written: {shown} is a submitted run")
             return None
-    with timed("㉔ run record"):
+    with timed("RB15 run record"):
         storage.save(path, json.dumps(record, indent=2, default=str), "oxs.live.runner")
     print(f"record: {shown}")
     ids = _ids(strategy)
@@ -510,12 +510,12 @@ def _strategy_weights(strategy, sessions, signal, end):
     # Data for the last lookback_sessions sessions up to the signal session, and the execution session so far
     lookback = int(strategy.config["lookback_sessions"])
     start = sessions[max(0, sessions.index(signal) - lookback + 1)]
-    with timed("⑨–⑫ data"):
+    with timed("RB3–RB4 data"):
         data = strategy.data.fetch(strategy.config, start, end)
     if data is None or len(data) == 0:
         return data, None
 
-    with timed("⑬ weights"):
+    with timed("RB5 weights"):
         frame = strategy.weights.compute(data, strategy.config["params"])
 
     return data, frame
@@ -618,7 +618,7 @@ def _live_returns_caught_up(strategy, broker, signal, catch_up, use):
     Live daily returns up to the signal session for the drawdown rule or the
     reinvested capital. If records/strategy-pnl.csv does not reach the
     signal session and `catch_up` is set, `performance` runs once first
-    (㉕-㉗), e.g. after the scheduled one failed.
+    (PF1–PF9), e.g. after the scheduled one failed.
 
     Parameters
     ----------
@@ -1067,7 +1067,7 @@ def _plan(strategy, snapshot, weights, round_key, capital=None):
 # %%
 # Performance Steps
 
-# ㉖.2 Closing prices of the traded contracts, kept between runs
+# PF6 Closing prices of the traded contracts, kept between runs
 def _live_closes(strategy, broker, orders, begin, last):
     """
     Closing prices of every contract the strategy traded, from
@@ -1135,7 +1135,7 @@ def _live_closes(strategy, broker, orders, begin, last):
 
     return closes
 
-# ㉖.3-㉖.4 Live minus simulated return, by cause
+# PF7–PF8 Live minus simulated return, by cause
 def _attribution(strategy, orders, closes, pnl):
     """
     Split the gap between live and the saved daily simulation, and write it
@@ -1226,7 +1226,7 @@ def rebalance(name, submit=False, asof=None, force=False, deployment=None):
     0
     """
 
-    with timed("⑦–⑧ clock and calendar"):
+    with timed("RB1–RB2 clock and calendar"):
         s = _load(name, deployment)
         d = s.deployment
         print_event("deployment", {**_ids(s), "status": d.status, "start": d.start, "end": d.end,
@@ -1286,7 +1286,7 @@ def rebalance(name, submit=False, asof=None, force=False, deployment=None):
     # 4. Pre-trade: reconcile the previous round (cancel only when orders may be sent),
     #    pick the contracts, read the account, then check data, weights, contracts,
     #    account and previous round together
-    with timed("⑱ live drawdown"):
+    with timed("RB6 live drawdown"):
         drawdown, drawdown_failures = _drawdown_scale(s, broker, signal, catch_up=submit)
     if drawdown is not None:
         record["drawdown"] = drawdown
@@ -1298,15 +1298,15 @@ def rebalance(name, submit=False, asof=None, force=False, deployment=None):
         record["signal_session"] = pd.Timestamp(data.index.max()).date().isoformat()
     failures += drawdown_failures
     record["targets"] = {k: round(float(v), 6) for k, v in weights.items()}
-    # ⑱ Capital the orders are sized on: paper.capital, or the equity with paper.reinvest
+    # RB9 Capital the orders are sized on: paper.capital, or the equity with paper.reinvest
     capital, capital_failures = _sizing_capital(s, broker, signal, catch_up=submit)
     record["capital"] = capital
     failures += capital_failures
     since = clock.timestamp - timedelta(days=PREVIOUS_ROUND_DAYS)
-    # ⑯ The account fence before anything is cancelled or sent; a dry run only reads
+    # RB7 The account fence before anything is cancelled or sent; a dry run only reads
     if submit:
         failures += claim_account(d)
-    with timed("⑯ previous round"):
+    with timed("RB7 previous round"):
         previous = risk.risk_previous_round(broker, s.owner, round_key, since,
                                             cancel=submit and bool(s.paper["enabled"]) and not failures,
                                             calendar=s.calendar, timezone=s.timezone)
@@ -1317,10 +1317,10 @@ def rebalance(name, submit=False, asof=None, force=False, deployment=None):
         record["notes"].append("previous round still open (not cancelled in a dry run): "
                                + ", ".join(previous["open"]))
     if not failures:
-        with timed("⑰ account snapshot"):
+        with timed("RB8 account snapshot"):
             snapshot = _account_snapshot(s, broker, weights, exec_session)
             record["gold_inputs"] = record.get("gold_inputs", []) + snapshot["gold_inputs"]
-            # ⑰ Position snapshot before the orders; a dry run writes none
+            # RB8 Position snapshot before the orders; a dry run writes none
             if submit:
                 left_out = broker.record_positions(snapshot["taken_at"], exec_session, slot, snapshot["positions"],
                                                    snapshot["multipliers"], snapshot["prices"])
@@ -1332,7 +1332,7 @@ def rebalance(name, submit=False, asof=None, force=False, deployment=None):
 
     # 5. Execution: account snapshot -> orders; then pre-trade: the orders and their margin
     if not failures:
-        with timed("⑲–⑳ orders and checks"):
+        with timed("RB10–RB11 orders and checks"):
             orders, notes = _plan(s, snapshot, weights, round_key, capital)
             order_type = s.paper.get("order_type") or "market"
             ticks = {c["instrument_id"]: c["min_tick"]
@@ -1373,7 +1373,7 @@ def rebalance(name, submit=False, asof=None, force=False, deployment=None):
         print("NOT SUBMITTED: " + "; ".join(gate))
         _write_record(s, record)
         return 1
-    with timed("㉑–㉓ submit orders"):
+    with timed("RB12–RB14 submit orders"):
         record["submitted"] = execution_submit(broker, orders, f"{s.owner}-{round_key}-",
                                                clock.timestamp - timedelta(days=3), order_type,
                                                int(s.paper.get("submit_retries") or 0),
@@ -1528,7 +1528,7 @@ def _first_exec(strategy):
 
     return day
 
-# ㉕.4 Position snapshot after the close
+# PF4 Position snapshot after the close
 def _record_close_positions(strategy, broker, now):
     """
     Add today's positions at today's closing prices to the position
@@ -1564,7 +1564,7 @@ def _record_close_positions(strategy, broker, now):
     for line in [*missing, *(f"conId {i}: no close or multiplier for {today}" for i in left_out)]:
         print(f"{strategy.name}: WARNING not in the position snapshot: {line}")
 
-# ㉖ OXS P&L beside the IBKR account equity
+# PF5–PF8 OXS P&L beside the IBKR account equity
 def _reconcile(strategy, broker, pnl, first):
     """
     Write records/ibkr-reconciliation.csv: per session the OXS P&L of the
@@ -1734,9 +1734,9 @@ def performance(name, start=None, deployment=None, settle=False):
     for line in fenced:
         print(f"{name}: WARNING {line}; nothing is cancelled")
 
-    # Previous round (㉕.1-㉕.3): latest status of this strategy's orders, cancel the ones still
+    # Previous round (PF1–PF3): latest status of this strategy's orders, cancel the ones still
     # open; while the market is open, today's orders are left alone
-    with timed("㉕.1–㉕.3 previous round"):
+    with timed("PF1–PF3 previous round"):
         after = now.date() if clock.is_open else now.date() + timedelta(days=1)
         previous = risk.risk_previous_round(broker, s.owner, after, clock.timestamp - timedelta(days=PREVIOUS_ROUND_DAYS),
                                             cancel=bool(s.paper["enabled"]) and not fenced, calendar=s.calendar,
@@ -1744,13 +1744,13 @@ def performance(name, start=None, deployment=None, settle=False):
     if previous["cancelled"]:
         print(f"{name}: cancelled previous-round orders: " + ", ".join(previous["cancelled"]))
 
-    # ㉕.4 Before the early returns below, so the first days are recorded too
-    with timed("㉕.4 close positions"):
+    # PF4 Before the early returns below, so the first days are recorded too
+    with timed("PF4 close positions"):
         _record_close_positions(s, broker, now)
 
     # Live period: first trade to the last completed session. The P&L needs every order since the
     # strategy's first one, also with a later --start, to know the positions it already held
-    with timed("㉖ strategy P&L and attribution"):
+    with timed("PF5–PF8 strategy P&L and attribution"):
         first = start or _first_exec(s)
         if first is None:
             print(f"{name}: no submitted rebalance in records/; pass --start YYYY-MM-DD")
@@ -1769,7 +1769,7 @@ def performance(name, start=None, deployment=None, settle=False):
         attribution, attribution_gaps = None, []
         live = pnl["pnl"].iloc[0:0]
         if any(o.filled_qty for o in orders):
-            # ㉖.2 Every session since the first trade, also with a later --start
+            # PF6 Every session since the first trade, also with a later --start
             returns = risk.risk_strategy_returns(pnl["pnl"], capital)
             storage.save(s.records / STRATEGY_PNL, pnl.assign(**{"return": returns}).to_csv(
                 index_label="session", date_format="%Y-%m-%d"), "oxs.live.runner")
@@ -1778,7 +1778,7 @@ def performance(name, start=None, deployment=None, settle=False):
         pnl = pnl[pnl.index >= pd.Timestamp(first)]
 
     # Account level: OXS P&L beside the IBKR equity (cash flows, interest and fees outside OXS stay in the difference)
-    with timed("㉖ reconciliation"):
+    with timed("PF8 reconciliation"):
         _reconcile(s, broker, pnl if len(live) else pnl.iloc[0:0], first)
 
     # Flat switch: can this deployment be closed now?
@@ -1808,7 +1808,7 @@ def performance(name, start=None, deployment=None, settle=False):
         return code
 
     # Paper account: backtest and benchmark returns saved by the last backtest run, NaN after its last session
-    with timed("㉗ report"):
+    with timed("PF9 report"):
         cmp = pd.DataFrame({"live": live, "backtest": float("nan"), "benchmark": float("nan")})
         saved = read_backtest_returns(s.folder / "records") if s.paper.get("mode", "paper") == "paper" else None
         if saved is not None:

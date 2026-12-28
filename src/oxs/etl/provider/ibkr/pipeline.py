@@ -1,20 +1,20 @@
 '''
-pipeline.py - IBKR data update (data_update_ibkr): steps ⑩, ⑪.1-⑪.5 for futures.
+pipeline.py - IBKR data update (data_update_ibkr): steps MD1–MD7 for futures.
 
-    ⑩, ⑪.1 download  contract details, dated contracts' daily bars, continuous
+    MD2, MD3 download  contract details, dated contracts' daily bars, continuous
                    futures' daily bars and, for strategies with data.bar_minutes,
                    continuous futures' intraday bars into providers/ibkr/bronze/
                    (extract.py)
-    ⑪.2 instruments   Instrument and InstrumentIdentifier from contract details
+    MD4 instruments   Instrument and InstrumentIdentifier from contract details
                    (instruments.py)
-    ⑪.3 standardize   bronze bars to DailyBar rows (clean_bars) and IntradayBar
+    MD5 standardize   bronze bars to DailyBar rows (clean_bars) and IntradayBar
                    rows (clean_intraday_bars)
-    ⑪.4 public gold   merge into gold/ under the write lock (oxs.etl.gold)
-    ⑪.5 features      shared features of every strategy's config.yaml into
+    MD6 public gold   merge into gold/ under the write lock (oxs.etl.gold)
+    MD7 features      shared features of every strategy's config.yaml into
                    feature/ (oxs.etl.feature), only in data_update_ibkr
 
 The nightly data update downloads every dataset for the products in all
-strategies' universes; a rebalance (steps ⑩-⑪) downloads only contract details
+strategies' universes; a rebalance (step RB3) downloads only contract details
 and continuous futures of its own universe, intraday bars at its own
 data.bar_minutes.
 
@@ -126,7 +126,7 @@ def strategy_intraday():
     return {product: sorted(minutes) for product, minutes in sorted(wanted.items())}
 
 # %%
-# ⑩, ⑪.1 Download
+# MD2, MD3 Download
 
 # First date to download for one contract or product
 def _download_start(start, last, covered_from):
@@ -209,7 +209,7 @@ def _intraday_start(start, last, today):
 # Download of the products' missing data
 def download(ib, products, start, datasets=ALL_DATASETS, today=None, intraday=None):
     """
-    Steps ⑩, ⑪.1: download what bronze lacks for each product: its contract
+    Steps MD2, MD3: download what bronze lacks for each product: its contract
     details (once per day), daily bars of its dated contracts (live ones and
     those expired within EXPIRED_DAYS and after `start`, an expired one only
     until a download two days after its last trade date), its continuous
@@ -288,12 +288,12 @@ def download(ib, products, start, datasets=ALL_DATASETS, today=None, intraday=No
             path = download_contfut_intraday_bars(ib, symbol, exchange, minutes, _intraday_start(start, last, today))
             if path is not None:
                 paths.append(path)
-        print(f"⑩, ⑪.1 {symbol} {exchange}: {len(contracts)} contracts")
+        print(f"MD2, MD3 {symbol} {exchange}: {len(contracts)} contracts")
 
     return paths
 
 # %%
-# ⑪.3 Standardize
+# MD5 Standardize
 
 # Close timestamps of session dates on each exchange
 def _timestamps(dates, exchanges):
@@ -357,7 +357,7 @@ def _downloads(frames, columns):
 # Standard rows of the bronze bar files
 def clean_bars(paths, exchanges):
     """
-    Step ⑪.3: bronze bar files to DailyBar rows, split into the columns from
+    Step MD5: bronze bar files to DailyBar rows, split into the columns from
     trade prices and the adjusted closes. A row downloaded again is kept once
     per download, so that a rebuild from bronze gives the same versions.
 
@@ -471,7 +471,7 @@ def _daily_bar_rows(trades, adjusted):
 # Standard rows of the bronze intraday bar files
 def clean_intraday_bars(paths):
     """
-    Step ⑪.3: bronze CONTFUT_INTRADAY files to IntradayBar rows. The
+    Step MD5: bronze CONTFUT_INTRADAY files to IntradayBar rows. The
     timestamp is the bar's end (start + bar_minutes), UTC. A row downloaded
     again is kept once per download, so that a rebuild from bronze gives the
     same versions.
@@ -513,7 +513,7 @@ def clean_intraday_bars(paths):
                                 keep="last").reset_index(drop=True)
 
 # %%
-# ⑪.2-⑪.4 Gold
+# MD4–MD6 Gold
 
 # Complete downloads of some datasets
 def _bronze_files(datasets):
@@ -588,7 +588,7 @@ def _new_details(paths):
 # Instruments of some contract details, merged with the stored ones
 def _instrument_rows(detail_paths, incremental):
     """
-    Step ⑪.2: Instrument and InstrumentIdentifier rows. Incrementally, a
+    Step MD4: Instrument and InstrumentIdentifier rows. Incrementally, a
     contract seen before keeps the known_from of its first sighting, read
     from the stored identifiers.
 
@@ -627,7 +627,7 @@ def _instrument_rows(detail_paths, incremental):
 # Instruments and daily bars into the public gold
 def build_gold(paths=None, catch_up=False):
     """
-    Steps ⑪.2-⑪.4: instruments from the CONTRACT_DETAILS downloads, DailyBar
+    Steps MD4–MD6: instruments from the CONTRACT_DETAILS downloads, DailyBar
     rows from the daily bar files and IntradayBar rows from the intraday bar
     files in `paths`, merged into the public gold under its write lock. The bronze files are listed and read under the lock too, so a
     writer that waited for it does not merge an old view of bronze.
@@ -668,13 +668,13 @@ def build_gold(paths=None, catch_up=False):
     with gold_lock(f"data_update_{PROVIDER}"):
         detail_paths, bar_paths, intraday_paths = files()
 
-        # ⑪.2 Instruments from the contract details downloads
+        # MD4 Instruments from the contract details downloads
         instruments, identifiers, exchanges = _instrument_rows(detail_paths, paths is not None)
 
-        # ⑪.3 Standard daily bars from the bar files
+        # MD5 Standard daily bars from the bar files
         trades, adjusted = clean_bars(bar_paths, exchanges)
 
-        # ⑪.4 Merge into the public gold
+        # MD6 Merge into the public gold
         counts = {"instrument": update_table("instrument", instruments, detail_paths),
                   "instrument_identifier": update_table("instrument_identifier", identifiers, detail_paths)}
         bars, stored = _daily_bar_rows(trades, adjusted)
@@ -692,7 +692,7 @@ def build_gold(paths=None, catch_up=False):
 def update(ib, products, start=DEFAULT_START, datasets=ALL_DATASETS, rebuild=False, catch_up=False,
            intraday=None):
     """
-    Steps ⑩, ⑪.1-⑪.4 for some products.
+    Steps MD1–MD6 for some products.
 
     Parameters
     ----------
@@ -719,11 +719,11 @@ def update(ib, products, start=DEFAULT_START, datasets=ALL_DATASETS, rebuild=Fal
         Rows added or changed per gold table.
     """
 
-    with timed("⑨–⑪.1 download"):
+    with timed("MD1–MD3 download"):
         paths = download(ib, products, start, datasets, intraday=intraday)
-    with timed("⑪.2–⑪.4 gold"):
+    with timed("MD4–MD6 gold"):
         counts = build_gold(None if rebuild else paths, catch_up)
-    print(f"⑪.2-⑪.4 gold rows added or changed: {counts}")
+    print(f"MD4–MD6 gold rows added or changed: {counts}")
 
     return counts
 
@@ -734,7 +734,7 @@ def data_update_ibkr(account, products=None, start=DEFAULT_START, rebuild=False)
     strategies' universes, and intraday bars at every strategy's
     data.bar_minutes, loaded into gold incrementally (this download and
     any bronze file the gold has not loaded yet, so every file on the first
-    update), then the shared features (step ⑪.5). An error in the features
+    update), then the shared features (step MD7). An error in the features
     leaves the gold written.
 
     Parameters
@@ -766,13 +766,13 @@ def data_update_ibkr(account, products=None, start=DEFAULT_START, rebuild=False)
     products = products if products is not None else strategy_products()
     if not products:
         raise ValueError("no CONTFUT:{symbol}:{exchange} product in any strategy universe; pass --products")
-    with timed("㉘.4 connect IBKR"):
+    with timed("TK4 connect IBKR"):
         ib = connect(settings(account, "data_update"))
 
     counts = update(ib, products, start, ALL_DATASETS, rebuild, catch_up=True, intraday=strategy_intraday())
-    with timed("⑪.5 features"):
+    with timed("MD7 features"):
         years = update_features(STRATEGY_ROOT, rebuild)
-    print(f"⑪.5 feature years written: {years}" if years else "⑪.5 no strategy has features")
+    print(f"MD7 feature years written: {years}" if years else "MD7 no strategy has features")
 
     return counts
 
@@ -792,7 +792,7 @@ def main(argv=None):
         Process exit code: 0 on success.
     """
 
-    parser = argparse.ArgumentParser(description="IBKR futures data update (steps ⑩, ⑪.1-⑪.5)")
+    parser = argparse.ArgumentParser(description="IBKR futures data update (steps MD1–MD7)")
     parser.add_argument("--account", required=True, help="account name of the IBKR_{ACCOUNT}_* settings")
     parser.add_argument("--products", help="SYMBOL:EXCHANGE,... (default: every strategy universe)")
     parser.add_argument("--start", type=date.fromisoformat, default=DEFAULT_START,

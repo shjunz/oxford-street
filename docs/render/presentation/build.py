@@ -46,7 +46,7 @@ GRAY = "#6B7B8C"
 LIGHT_TEAL = "#9CC9CD"
 
 # Fonts: one family that covers Chinese and Latin text; Hiragino Sans GB has the weights 300 (W3) and 600 (W6)
-FONT_FAMILY = ["Hiragino Sans GB", "Hiragino Sans"]  # Hiragino Sans has the circled numbers ⑪–㉚
+FONT_FAMILY = ["Hiragino Sans GB", "Hiragino Sans"]  # Hiragino Sans for characters Hiragino Sans GB lacks
 FOOTER = "Oxford Street · 系统架构 · 2026-12"
 
 # Line height as a multiple of the font size
@@ -174,6 +174,20 @@ class Slide:
         self.ax.text(x + d / 2, y + d / 2, label, fontproperties=_font(size, bold=True), color=WHITE,
                      ha="center", va="center", parse_math=False)
 
+    def step_tag(self, x, y, label, fill=TEAL, size=13):
+        """
+        Draw a rounded label with a step number such as RB10–RB11; (x, y) is its top-left corner.
+
+        Returns
+        -------
+        w : float
+            Width of the label, which grows with the text.
+        """
+        w = 0.35 + 0.115 * len(label) * size / 13
+        self.box(x, y, w, 0.5, fill, radius=0.1)
+        self.text(label, x, y, w, 0.5, size=size, bold=True, color=WHITE, align="center", valign="middle")
+        return w
+
     def tag(self, x, y, w, label, fill):
         """
         Draw a small rounded label.
@@ -262,41 +276,42 @@ def slide_day(pdf, n):
 
 def slide_research(pdf, n):
     s = Slide(pdf, "一个策略从想法到上线要走 6 步")
-    steps = [("①②", "研究", "Quant Researcher 在 QuantConnect 上研究、回测"),
-             ("③", "移植函数", "通用的因子函数移进 research"),
-             ("④", "买数据", "确定策略需要的数据（现在只有 IBKR）"),
-             ("⑤", "移植策略", "策略写进 strategy/，一个策略一个文件夹"),
-             ("⑭⑮", "回测报告", "上线前必须看过"),
-             ("⑥", "上线", "登记 deployment，先 paper 再真钱")]
+    steps = [("LC1–LC2", "研究", "Quant Researcher 在 QuantConnect 上研究、回测"),
+             ("LC3", "移植函数", "通用的因子函数移进 research"),
+             ("LC4", "买数据", "确定策略需要的数据（现在只有 IBKR）"),
+             ("LC5", "移植策略", "策略写进 strategy/，一个策略一个文件夹"),
+             ("LC6", "回测报告", "上线前必须看过"),
+             ("LC7", "上线", "登记 deployment，先 paper 再真钱")]
     cw, y = (W - 2 * M - 5 * 0.25) / 6, 2.0
     for i, (num, head, body) in enumerate(steps):
         x = M + i * (cw + 0.25)
-        s.badge(x + cw / 2 - 0.35, y, num, d=0.7, fill=AMBER if i == 4 else TEAL)
+        tw = 0.35 + 0.115 * len(num)
+        s.step_tag(x + (cw - tw) / 2, y + 0.1, num, fill=AMBER if i == 4 else TEAL)
         if i < len(steps) - 1:
-            s.arrow(x + cw / 2 + 0.45, y + 0.35, x + cw + 0.25 + cw / 2 - 0.45, y + 0.35)
+            s.arrow(x + cw / 2 + 0.6, y + 0.35, x + cw + 0.25 + cw / 2 - 0.6, y + 0.35)
         s.card(x, y + 1.0, cw, 2.0, head, body)
-    s.text("圈数字是全系统统一的步骤编号 ①–㉚，所有图和文档里的含义相同。", M, 5.3, W - 2 * M, size=14,
+    s.text("LC1–LC7 是全系统统一的步骤编号（step-mapping.csv），所有图和文档里的含义相同。", M, 5.3, W - 2 * M, size=14,
            italic=True, color=GRAY)
     s.save(n)
 
 
 def slide_rebalance(pdf, n):
     s = Slide(pdf, "一次调仓：取数、算权重、两道风控、再下单")
-    steps = [("⑨–⑪", "取数", "只补本策略缺的数据"),
-             ("⑫⑬", "算权重", "策略按品种池读共享数据"),
-             ("⑯", "核对上一轮", "撤掉没成交的订单，记账"),
-             ("⑱", "风控 1", "检查数据、权重和账户；回撤大时先降仓"),
-             ("⑲⑳", "生成订单", "整数手订单；风控 2 再查金额和换手"),
-             ("㉒㉓", "提交", "已发过的订单号跳过"),
-             ("㉔㉙", "记录", "运行记录和审计存回 S3")]
+    steps = [("RB3", "取数", "只补本策略缺的数据"),
+             ("RB4–RB5", "算权重", "策略按品种池读共享数据"),
+             ("RB7", "核对上一轮", "撤掉没成交的订单，记账"),
+             ("RB6、RB9", "风控 1", "回撤大时先降仓；再检查数据、权重和账户"),
+             ("RB10–RB11", "生成订单", "整数手订单；风控 2 再查金额和换手"),
+             ("RB13–RB14", "提交", "已发过的订单号跳过"),
+             ("RB15、TK6", "记录", "运行记录和审计存回 S3")]
     gap, ch = 0.3, 1.75
     cw = (W - 2 * M - 3 * gap) / 4
     for i, (num, head, body) in enumerate(steps):
         row, col = (0, i) if i < 4 else (1, i - 4)
         x, y = M + col * (cw + gap), 1.7 + row * (ch + gap)
         s.box(x, y, cw, ch)
-        s.badge(x + 0.2, y + 0.2, num, d=0.7, size=13, fill=RED if i in (3, 4) else TEAL)
-        s.text(head, x + 1.05, y + 0.2, cw - 1.2, 0.7, size=16, bold=True, color=DARK, valign="middle")
+        tw = s.step_tag(x + 0.2, y + 0.3, num, size=12, fill=RED if i in (3, 4) else TEAL)
+        s.text(head, x + tw + 0.35, y + 0.2, cw - tw - 0.5, 0.7, size=16, bold=True, color=DARK, valign="middle")
         s.text(body, x + 0.2, y + 0.95, cw - 0.4, size=14)
     s.card(M + 3 * (cw + gap), 1.7 + ch + gap, cw, ch, "过时的信号不下单",
            "调仓时间点后 10 分钟内没跑成，就跳过这一轮并发 alarm", fill=DARK, head_color=WHITE, body_color=WHITE)
@@ -306,13 +321,13 @@ def slide_rebalance(pdf, n):
 
 def slide_after_close(pdf, n):
     s = Slide(pdf, "收盘后：核对每一笔成交，算出真实盈亏")
-    flow = [("㉕", "核对", "订单状态、成交、净值、持仓写进账本"),
-            ("㉖", "算盈亏", "按持仓和成交算，不用账户净值；再算实盘减仿真的收益归因"),
-            ("㉗", "出报告", "成交质量、表现评估报告 PDF")]
+    flow = [("PF1–PF4", "核对", "订单状态、成交、净值、持仓写进账本"),
+            ("PF5–PF8", "算盈亏", "按持仓和成交算，不用账户净值；再算实盘减仿真的收益归因"),
+            ("PF9", "出报告", "成交质量、表现评估报告 PDF")]
     cw, gap, y = 2.75, 0.45, 1.6
     for i, (num, head, body) in enumerate(flow):
         x = M + i * (cw + gap)
-        s.badge(x, y, num, d=0.6)
+        s.step_tag(x, y + 0.05, num)
         if i < len(flow) - 1:
             s.arrow(x + cw + 0.05, y + 1.75, x + cw + gap - 0.05, y + 1.75)
         s.card(x, y + 0.8, cw, 1.9, head, body)
@@ -447,7 +462,7 @@ def slide_tests(pdf, n):
     s = Slide(pdf, "测试和文档跟着代码一起变")
     sw = (W - 2 * M - 2 * 0.4) / 3
     s.stat(M, 1.5, sw, "817", "个测试，全部通过")
-    s.stat(M + sw + 0.4, 1.5, sw, "43", "个测试组，对应到步骤 ①–㉚")
+    s.stat(M + sw + 0.4, 1.5, sw, "43", "个测试组，对应到每个业务步骤")
     s.stat(M + 2 * (sw + 0.4), 1.5, sw, "4 组", "架构图：系统、数据、基础设施、测试")
     hw = (W - 2 * M - 0.4) / 2
     s.card(M, 4.0, hw, 1.6, "改代码时的规矩",

@@ -1,5 +1,5 @@
 """
-test_news.py - Unit tests of oxs.etl.provider.fed.news: the Fed news data update (②.1, ②.2).
+test_news.py - Unit tests of oxs.etl.provider.fed.news: the Fed news data update (FN1, FN2).
 """
 
 # %%

@@ -21,14 +21,14 @@ def test_steps_in_start_order_with_depth():
     """
 
     start_timing()
-    with timed("⑦–⑧ clock"):
+    with timed("RB1–RB2 clock"):
         pass
-    with timed("⑨–⑬ weights"):
-        with timed("⑨–⑪.1 download"):
+    with timed("RB3–RB5 weights"):
+        with timed("RB3 download"):
             time.sleep(0.01)
     steps = timing_steps()
-    assert [(s["step"], s["depth"]) for s in steps] == [("⑦–⑧ clock", 0), ("⑨–⑬ weights", 0),
-                                                        ("⑨–⑪.1 download", 1)]
+    assert [(s["step"], s["depth"]) for s in steps] == [("RB1–RB2 clock", 0), ("RB3–RB5 weights", 0),
+                                                        ("RB3 download", 1)]
     parent, child = steps[1], steps[2]
     assert child["offset"] >= parent["offset"] and parent["seconds"] >= child["seconds"] >= 0.01
 
@@ -39,9 +39,9 @@ def test_step_that_raises_is_kept():
 
     start_timing()
     with pytest.raises(ZeroDivisionError):
-        with timed("⑰ snapshot"):
+        with timed("RB8 snapshot"):
             1 / 0
-    assert [s["step"] for s in timing_steps()] == ["⑰ snapshot"]
+    assert [s["step"] for s in timing_steps()] == ["RB8 snapshot"]
 
 def test_start_forgets_the_earlier_run():
     """
@@ -55,12 +55,14 @@ def test_start_forgets_the_earlier_run():
 
 def test_every_step_number_has_one_component():
     """
-    Each C4 step number ①–㉚ belongs to exactly one component of the dashboards; a name without one is N/A.
+    Each scene, and each step of RB (the only scene split over several components), belongs to exactly one
+    component of the dashboards; a sub-step goes with its step; a name without a step number is N/A.
     """
 
-    from oxs.runtime.timing import COMPONENTS, STEP_NUMBERS, step_component
+    from oxs.runtime.timing import COMPONENTS, step_component
 
-    numbers = [n for numbers in COMPONENTS.values() for n in numbers]
-    assert sorted(numbers) == sorted(STEP_NUMBERS) and len(numbers) == len(set(numbers)) == 30
-    assert step_component("⑨–⑫ data") == "ETL" and step_component("㉘.5 download records") == "Runtime"
+    keys = [k for keys in COMPONENTS.values() for k in keys]
+    assert sorted(keys) == sorted(["LC", "TK", "PF", "MD", "FN", "HY", "BT", "DS"] + [f"RB{n}" for n in range(1, 16)])
+    assert step_component("RB3–RB4 data") == "ETL" and step_component("TK5 download records") == "Runtime"
+    assert step_component("RB7.1 previous round") == "Pre-trade Risk" and step_component("RB10 orders") == "Execution"
     assert step_component("save") == "N/A"

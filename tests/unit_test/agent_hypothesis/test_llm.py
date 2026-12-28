@@ -26,7 +26,7 @@ def _llm(client, spent_before=0.0, **config):
 
 # One round with the test tools
 def _turn(model, messages=None, final=None):
-    return model.turn("②.4 agent round 1", "system", messages or [{"role": "user", "content": [{"text": "user"}]}],
+    return model.turn("HY2 agent round 1", "system", messages or [{"role": "user", "content": [{"text": "user"}]}],
                       TOOLS, final)
 
 # %%
@@ -120,7 +120,7 @@ def test_audit_log_keeps_only_the_new_messages(monkeypatch):
     assert [m["role"] for m in second["input"]["messages"]] == ["assistant", "user"]
     assert second["input"]["messages"][1]["content"][0]["toolResult"]["content"] == [{"text": "y"}]
     assert second["output"] == {"tool_uses": [{"name": "record_x", "input": {"x": 2}}]}
-    assert second["step"] == "②.4 agent round 1" and second["trading_day"] == "2026-12-28"
+    assert second["step"] == "HY2 agent round 1" and second["trading_day"] == "2026-12-28"
     task._LLM_CALLS.clear()
 
 def test_model_error_is_sent_again():

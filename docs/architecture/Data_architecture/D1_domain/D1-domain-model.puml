@@ -22,7 +22,7 @@ title
 <size:14><plain>目的：有哪些业务对象，分属哪个域，以谁为准</plain></size>
 end title
 
-package "STR 策略与调仓\n真相来源：策略配置（QuantConnect ⑤ 移植、Quant Developer ⑥ 上线 / 下线）；调仓结果由本系统产生　负责人：未定义" as STR $C_STR {
+package "STR 策略与调仓\n真相来源：策略配置（QuantConnect LC5 移植、Quant Developer LC7 上线 / 下线）；调仓结果由本系统产生　负责人：未定义" as STR $C_STR {
   rectangle "<b>STR-1 Strategy</b> 策略\n参数、调仓频率、品种池\n以策略配置为准" as Strategy
   rectangle "<b>STR-2 UniverseMembership</b> 品种池成员\n某品种的连续合约在某段时间属于某策略\n以策略配置为准" as UniverseMembership
   rectangle "<b>STR-3 Run</b> 调仓运行\n策略在一个交易日的一次调仓\n本系统产生" as Run
@@ -61,21 +61,21 @@ package "CAT 数据目录与运行元数据（关于数据的数据）\n真相�
   rectangle "<b>CAT-12 AccountFence</b> 账户 fence\n现在占着账户的 deployment" as AccountFence
 }
 
-package "RES 研究\n真相来源：新闻以新闻供应商（Federal Reserve Board）为准；摘要、经济假设由本系统经 Amazon Bedrock 写出；评审以 Quant Researcher 为准　写入：②.2、②.5、②.7　负责人：未定义" as RES $C_RES {
+package "RES 研究\n真相来源：新闻以新闻供应商（Federal Reserve Board）为准；摘要、经济假设由本系统经 $aws("Amazon Bedrock") 写出；评审以 Quant Researcher 为准　写入：FN2、HY3、HY5　负责人：未定义" as RES $C_RES {
   rectangle "<b>RES-1 NewsArticle</b> 新闻\n一篇新闻稿、FOMC 声明或讲话\n全文只存 15 天" as NewsArticle
   rectangle "<b>RES-2 NewsSummary</b> 新闻摘要\n一次运行给一篇新闻写的摘要\n本系统写出" as NewsSummary
   rectangle "<b>RES-3 EconomicHypothesis</b> 经济假设\n经济逻辑、传导机制、涉及品种、预期方向和时间\n本系统写出，写下后不改" as EconomicHypothesis
   rectangle "<b>RES-4 HypothesisReview</b> 假设评审\n采纳或否决，和否决原因\n以 Quant Researcher 为准，只追加" as HypothesisReview
 }
 
-package "REF 参考数据\n真相来源：Oxford Street Data Provider（RollSchedule 由本系统算出）　写入：⑪.2　负责人：未定义" as REF $C_REF {
+package "REF 参考数据\n真相来源：Oxford Street Data Provider（RollSchedule 由本系统算出）　写入：MD4　负责人：未定义" as REF $C_REF {
   rectangle "<b>REF-1 Instrument</b> 证券\n一个可交易的合约，ID 不随代码变" as Instrument
   rectangle "<b>REF-2 InstrumentIdentifier</b> 代码有效期\n某个代码在某段时间指向哪个证券" as InstrumentIdentifier
   rectangle "<b>REF-3 TradingSession</b> 交易日历\n品种每个交易日的交易时段" as TradingSession
   rectangle "<b>REF-4 RollSchedule</b> 换月日历\n到期月合约最晚哪天换月、换到哪个合约\n本系统算出" as RollSchedule
 }
 
-package "MKT 市场数据\n真相来源：DailyBar、IntradayBar 是 Oxford Street Data Provider，FeatureValue 是本系统　写入：⑪.4、⑪.5　负责人：未定义" as MKT $C_MKT {
+package "MKT 市场数据\n真相来源：DailyBar、IntradayBar 是 Oxford Street Data Provider，FeatureValue 是本系统　写入：MD6、MD7　负责人：未定义" as MKT $C_MKT {
   rectangle "<b>MKT-1 DailyBar</b> 日线\n证券每个交易日的价格和成交量" as DailyBar
   rectangle "<b>MKT-3 IntradayBar</b> 日内 K 线\n连续期货每根日内 K 线的价格和成交量" as IntradayBar
   rectangle "<b>MKT-2 FeatureValue</b> 共享特征\n多个策略共用的特征值，由日线算出\n本系统算出" as FeatureValue
@@ -150,7 +150,7 @@ legend top left
   | 实体 → 实体 | 起点的对象有、产生或指向终点的对象；具体是哪种关系，按编号看下表 |
   | 实体 → 域 | 起点的对象定义这个域里从供应商来的字段（只有 31） |
 
-  <b>连线编号</b>　编号写在连线的起点旁边（6、8、34 和别的编号挤在一起，写在终点旁边）；只在本图内有效，和步骤编号 ①-㉚ 无关
+  <b>连线编号</b>　编号写在连线的起点旁边（6、8、34 和别的编号挤在一起，写在终点旁边）；只在本图内有效，和业务步骤编号（LC1、RB5 这类，见 step-mapping.csv）无关
   |= 编号 |= 从 → 到 |= 关系 |= 编号 |= 从 → 到 |= 关系 |= 编号 |= 从 → 到 |= 关系 |
   | 1 | Strategy → UniverseMembership | 品种池 | 13 | SimPosition → PerformanceAttribution | 仿真持仓 | 25 | ProviderDataset → DataFile | 每次采集产生 |
   | 2 | Strategy → Run | 每次调仓一次 | 14 | PositionSnapshot → PerformanceAttribution | 下单前的持仓和价格 | 26 | DataFile → DownloadRecord | bronze 文件的记录 |
@@ -172,16 +172,16 @@ legend top left
   | 52 | NewsArticle → NewsSummary | 写摘要 | 53 | NewsArticle → EconomicHypothesis | 被假设引用 | 54 | EconomicHypothesis → HypothesisReview | 评审（只追加） |
   | 55 | Provider → NewsArticle | 提供 | | | | | | |
 
-  <b>步骤编号</b>　域标题里的圈数字是 C4 的步骤编号（和 workspace.dsl、registry.md R4 同一套），不是上面的连线编号
+  <b>步骤编号</b>　域标题里的 MD4 这类编号是业务步骤编号（和 step-mapping.csv、registry.md R4、任务流程图同一套），不是上面的连线编号
   |= 步骤 |= 内容 |
-  | ②.2 | 新闻全文存成 bronze，标题、链接、发布时间存成新闻目录 |
-  | ②.5 | 新闻摘要、经济假设写进共享数据 |
-  | ②.7 | Quant Researcher 写回假设的状态和否决原因 |
-  | ⑤ | 表现好的策略移植到 strategy/ |
-  | ⑥ | 策略实盘交易上线 / 下线 |
-  | ⑪.2 | 期货合约信息写成证券、代码有效期、交易日历，再算出换月日历 |
-  | ⑪.4 | silver 合并进公有 gold |
-  | ⑪.5 | 由 gold 算共享特征 |
+  | LC5 | 表现好的策略移植到 strategy/ |
+  | LC7 | 策略实盘交易上线 / 下线 |
+  | MD4 | 期货合约信息写成证券、代码有效期、交易日历，再算出换月日历 |
+  | MD6 | silver 合并进公有 gold |
+  | MD7 | 由 gold 算共享特征 |
+  | FN2 | 新闻全文存成 bronze，标题、链接、发布时间存成新闻目录 |
+  | HY3 | 新闻摘要、经济假设写进共享数据 |
+  | HY5 | Quant Researcher 写回假设的状态和否决原因 |
 
   <b>真相来源</b>　两个来源冲突时以它为准；来源名字和 C1 的外部系统一致
   <b>负责人</b>　每个域对哪个人负责：未定义（C1 只有角色，没有分配到域）

@@ -109,13 +109,13 @@ def test_audit_log_has_step_timings(s3, demo):
     """
 
     def run():
-        with timed("⑦–⑧ clock and calendar"):
+        with timed("RB1–RB2 clock and calendar"):
             pass
 
     assert task.run_task(run, "cmd", strategy="demo") == 0
     steps = _audit(s3)["steps"]
     assert [(x["step"], x["depth"]) for x in steps] == [
-        ("㉘.5 download records", 0), ("⑦–⑧ clock and calendar", 0), ("㉙ save files", 0)]
+        ("TK5 download records", 0), ("RB1–RB2 clock and calendar", 0), ("TK6 save files", 0)]
     assert all(x["seconds"] >= 0 and x["offset"] >= 0 for x in steps)
 
 def test_code_is_never_taken_from_s3(s3, demo):
@@ -205,7 +205,7 @@ def test_last_line_gives_the_exit_code(s3, demo, capsys):
 @pytest.mark.parametrize("stop", ["sigterm", "time limit"])
 def test_stopped_task_still_finishes(s3, demo, monkeypatch, stop):
     """
-    SIGTERM and the time limit end the command, not ㉙: the audit log is
+    SIGTERM and the time limit end the command, not TK6: the audit log is
     written and the lock removed. The old signal handlers come back.
     """
 
@@ -268,11 +268,11 @@ def test_provider_task_saves_the_metadata(s3):
 
 def test_research_task_audits_its_llm_calls(s3):
     """
-    A research task has no lock, saves nothing at ㉙ but its audit log under
+    A research task has no lock, saves nothing at TK6 but its audit log under
     research/, which lists the LLM calls of this run only.
     """
 
-    call = {"step": "②.4 filter and summarise", "trading_day": "2026-12-28", "model": "amazon.nova-micro-v1:0",
+    call = {"step": "HY2 filter and summarise", "trading_day": "2026-12-28", "model": "amazon.nova-micro-v1:0",
             "started_at": "2026-12-28T23:15:01Z", "seconds": 1.2, "input": {"system": "s", "messages": []},
             "output": {"summaries": []}, "stop_reason": "tool_use", "input_tokens": 1000, "output_tokens": 100,
             "cost_usd": 0.0001}
@@ -392,8 +392,8 @@ def test_step_and_run_lines(s3, d1, capsys):
     """
 
     def run():
-        with timed("⑯ pre-trade checks"):
-            with timed("⑰ margin"):
+        with timed("RB7 pre-trade checks"):
+            with timed("RB8 margin"):
                 pass
         with timed("unnumbered"):
             pass
@@ -401,8 +401,8 @@ def test_step_and_run_lines(s3, d1, capsys):
     assert task.run_task(run, "python -m oxs.live rebalance demo --submit", strategy="demo", deployment=d1) == 0
     lines = [json.loads(x) for x in capsys.readouterr().out.splitlines() if x.startswith("{")]
     steps = {x[task.STEP_KEY]: x for x in lines if task.STEP_KEY in x}
-    assert steps["⑯ pre-trade checks"]["component"] == steps["⑰ margin"]["component"] == "Pre-trade Risk"
-    assert steps["⑰ margin"]["depth"] == 1 and steps["unnumbered"]["component"] == "N/A"
+    assert steps["RB7 pre-trade checks"]["component"] == steps["RB8 margin"]["component"] == "Pre-trade Risk"
+    assert steps["RB8 margin"]["depth"] == 1 and steps["unnumbered"]["component"] == "N/A"
     assert {x["deployment"] for x in steps.values()} == {"d1"} and {x["command"] for x in steps.values()} == {
         "rebalance"}
     run_line, = [x for x in lines if task.RUN_KEY in x]

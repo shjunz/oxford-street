@@ -2,7 +2,7 @@
 dashboards.py - Sections and widgets of the two CloudWatch dashboards OXS-Infra and OXS-Strategy.
 """
 
-# Both dashboards share the component mapping of oxs.runtime.timing.COMPONENTS (C4 step numbers,
+# Both dashboards share the component mapping of oxs.runtime.timing.COMPONENTS (step numbers of step-mapping.csv,
 # AD-60): every step line {"oxs_step": ..., "component": ...} of a run is grouped by it. The widgets
 # read the JSON log lines of oxs.runtime.task (oxs_step, oxs_run, oxs_event) with Logs Insights;
 # only the four strategy metrics and the two success counts are CloudWatch metrics, so run, deployment
@@ -257,7 +257,7 @@ def infra_sections(alarms, counts, stop_events, cost_stop_log, stop_query, error
                                    right=[cloudwatch.Metric(namespace="oxs", metric_name="LlmCapped",
                                                             dimensions_map={"Research": "hypothesis"},
                                                             statistic="Maximum", period=cdk.Duration.days(1))]),
-            _missing("AWS 上只有经济假设：oxs-data-update 的 ②.1–②.2（新闻下载）和 oxs-research 的 ②.3–②.5（AD-63）；"
+            _missing("AWS 上只有经济假设：oxs-data-update 的 FN1–FN2（新闻下载）和 oxs-research 的 HY1–HY3（AD-63）；"
                      "Research 的其他步骤在 Quant Researcher、Quant Developer 本机运行，没有 AWS 耗时和成本日志",
                      width=12, height=6),
         ]),
@@ -286,7 +286,7 @@ def infra_sections(alarms, counts, stop_events, cost_stop_log, stop_query, error
             _logs(f"{GATEWAY} 登录、断线", [GATEWAY_LOG], [
                 "filter @message like /(?i)(login|2fa|disconnect|connection lost|restart)/", *_newest(["@message"])],
                   task=True),
-            _missing("IBKR API 延迟：没有记录每个请求的耗时，只有 ⑦⑧ 连接步骤的耗时（上面）"),
+            _missing("IBKR API 延迟：没有记录每个请求的耗时，只有 RB1–RB2 连接步骤的耗时（上面）"),
         ]),
         ("09. Pre-trade Risk", [
             _steps("Pre-trade Risk"),

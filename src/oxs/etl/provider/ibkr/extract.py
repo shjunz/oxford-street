@@ -1,6 +1,6 @@
 '''
 extract.py - Download IBKR futures contract details and daily bars into the
-bronze layer (steps ⑩, ⑪.1), and read them back.
+bronze layer (steps MD2, MD3), and read them back.
 
 Each download is one CSV under providers/ibkr/bronze/{dataset}/ with a
 DownloadRecord .json of the same name. Only data an account gets without
@@ -183,7 +183,7 @@ def _matching(dataset, identity):
 def last_download(dataset, **identity):
     """
     Date in the file name of the latest download of a dataset whose filters
-    match `identity` (step ⑨ reads this to know what is missing). It is the
+    match `identity` (step MD1 reads this to know what is missing). It is the
     date of the clock that downloaded, which may be a day off the UTC date
     of downloaded_at.
 

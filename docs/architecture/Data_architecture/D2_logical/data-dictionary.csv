@@ -36,7 +36,7 @@ REF,REF-4,RollSchedule,4,last_trade_date,,,date,是,最后交易日，同 Instru
 REF,REF-4,RollSchedule,5,rule,,,first_notice | last_trade | none,是,first_notice = 实物交割品种，按合约月份前一个月的最后一个交易日；last_trade = 按最后交易日；none = 规则还没写的实物交割品种，不交易,last_trade
 REF,REF-4,RollSchedule,6,roll_by,,,date,否,最晚在这一天之前换月；策略再提前 paper.roll_days 个交易日；rule = none 时为空,2026-12-18
 REF,REF-4,RollSchedule,7,next_instrument_id,FK,Instrument,string,否,换到的下一个到期月合约；还没上市时为空,
-REF,REF-4,RollSchedule,8,computed_at,,,datetime,是,⑪.2 算出这一行的时刻,2026-12-24T22:45:12Z
+REF,REF-4,RollSchedule,8,computed_at,,,datetime,是,MD4 算出这一行的时刻,2026-12-24T22:45:12Z
 MKT,MKT-1,DailyBar,1,instrument_id,"PK,FK",Instrument,string,是,IBKR conId,
 MKT,MKT-1,DailyBar,2,timestamp,PK,,timestamp UTC,是,交易日收盘时间，按合约交易所的交易日历，换成 UTC,
 MKT,MKT-1,DailyBar,3,known_from,PK,,datetime,是,第一次下载到这一行的 downloaded_at；IBKR 改了历史价格后（例如 ADJUSTED_LAST 重新复权），新版本取改动后那次下载的 downloaded_at,
@@ -99,9 +99,9 @@ STR,STR-3,Run,12,orders,,,OrderIntent[],是,计划订单,
 STR,STR-3,Run,13,submitted,,,Submission[],是,提交结果；dry run 为空,
 STR,STR-3,Run,14,turnover,,,float,否,单边换手（手数 × 价格 × 合约乘数之和 / 2 / capital）；数据检查失败时没有,0.4766
 STR,STR-3,Run,15,margin,,,object,否,IBKR what-if 订单估算的初始保证金（不会真的下单），美元：init_before（现在的初始保证金）、init_change（每笔订单的变化之和）、equity_with_loan（含贷款净值）；账户基础货币不是美元时按 CME 微型外汇期货换算；没有订单或前面的检查失败时没有,"{""init_before"": 0.0, ""init_change"": 36277.62, ""equity_with_loan"": 1293714.88}"
-STR,STR-3,Run,16,data_as_of,,,datetime,否,读 gold 的截止时刻（⑪ 写完、⑫ 开始读的时刻），只取 known_from ≤ 它的版本,2026-01-02T20:00:05Z
+STR,STR-3,Run,16,data_as_of,,,datetime,否,读 gold 的截止时刻（RB3 写完、RB4 开始读的时刻），只取 known_from ≤ 它的版本,2026-01-02T20:00:05Z
 STR,STR-3,Run,17,gold_inputs,,,GoldInput[],否,读过的 gold 对象（日线、证券主表），key、version_id,
-STR,STR-3,Run,18,previous_round,,,object,否,⑯ 上一轮订单核对的结果：round（上一个调仓时间点 YYYY-MM-DDTHHMM）、orders、unfilled_ratio、cancelled、open、cancel；2026-12-18 以前的记录里，回测没通过时没有,
+STR,STR-3,Run,18,previous_round,,,object,否,RB7 上一轮订单核对的结果：round（上一个调仓时间点 YYYY-MM-DDTHHMM）、orders、unfilled_ratio、cancelled、open、cancel；2026-12-18 以前的记录里，回测没通过时没有,
 STR,STR-3,Run,19,drawdown,,,object,否,到信号日为止的实盘回撤 drawdown 和全部目标权重乘的比例 scale（targets 已经乘过）；config.yaml 没填 drawdown 或回撤算不出来时没有,"{""drawdown"": 0.12, ""scale"": 0.5}"
 STR,STR-3,Run,20,cost_estimate,,,object,否,下单前估算的成本，USD：commission、slippage、cost、cost_bps、orders（每笔订单的成本）；只记录，不拦单；config.yaml 没填 costs 或没有订单时没有,
 STR,STR-3,Run,21,feature_inputs,,,object[],否,读过的共享特征文件，key、version_id；config.yaml 没填 features 时没有,
@@ -364,7 +364,7 @@ CAT,CAT-9,AuditLog,12,objects,,,ObjectEntry[],是,新增或改动的对象,
 CAT,CAT-9,AuditLog,13,deleted,,,string[],是,在 S3 上删掉的 key（例如被替换的旧 gold 文件）,
 CAT,CAT-9,AuditLog,14,research,,,string,三选一,研究任务写,hypothesis
 CAT,CAT-9,AuditLog,15,llm_calls,,,object[],否,研究任务写：每次 LLM 调用一条，记步骤、模型、输入、输出、token 数、费用、耗时,
-CAT,CAT-9,AuditLog,14,steps,,,object[],否,每个环节的耗时：step（以 C4 步骤编号开头）、depth、offset（从 started_at 起的秒数）、seconds,"[{""step"": ""⑨–⑬ data and weights"", ""depth"": 0, ""offset"": 1.2, ""seconds"": 3.4}]"
+CAT,CAT-9,AuditLog,14,steps,,,object[],否,每个环节的耗时：step（以 步骤编号（step-mapping.csv）开头）、depth、offset（从 started_at 起的秒数）、seconds,"[{""step"": ""RB3–RB4 data"", ""depth"": 0, ""offset"": 1.2, ""seconds"": 3.4}]"
 CAT,CAT-9,AuditLog,15,deployment,FK,Deployment,string,否,实盘任务的 deployment id,strategy_example
 CAT,CAT-9,AuditLog,16,account,,,string,否,实盘任务的账户名,STRATEGY_EXAMPLE
 CAT,CAT-9,AuditLog,17,trading_mode,,,string,否,实盘任务的 deployment mode：paper 或 live,paper

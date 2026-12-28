@@ -1,11 +1,11 @@
 '''
-news.py - Federal Reserve Board news data update (data_update_fed): steps ②.1, ②.2.
+news.py - Federal Reserve Board news data update (data_update_fed): steps FN1, FN2.
 
-    ②.1 download  the RSS feeds press_all (every press release, FOMC
+    FN1 download  the RSS feeds press_all (every press release, FOMC
                   statements included) and speeches, then the page of every
                   article not downloaded before, taking the text of its
                   id="article" block; stop for the day at DAILY_LIMIT bytes
-    ②.2 save      the articles with their text into
+    FN2 save      the articles with their text into
                   providers/fed/bronze/news/ (deleted after 15 days, AD-62),
                   one file per feed and download date with its DownloadRecord;
                   every field but the text into the news index
@@ -292,7 +292,7 @@ def bronze_file(download_date, feed):
 # Download the new articles of every feed
 def download(today, get=_get, pause=PAUSE_SECONDS):
     """
-    ②.1 The new articles of every feed with their text, in feed order, until
+    FN1 The new articles of every feed with their text, in feed order, until
     the day's text reaches DAILY_LIMIT, counting the articles already
     downloaded today.
 
@@ -338,7 +338,7 @@ def download(today, get=_get, pause=PAUSE_SECONDS):
             try:
                 text = article_text(get(item["link"]).decode("utf-8", errors="replace"))
             except OSError as error:
-                print(f"②.1 {item['link']}: not read ({error}); left for the next run")
+                print(f"FN1 {item['link']}: not read ({error}); left for the next run")
                 continue
             size = len(text.encode())
             if used + size > DAILY_LIMIT:
@@ -356,7 +356,7 @@ def download(today, get=_get, pause=PAUSE_SECONDS):
 # Save the day's articles
 def save(today, articles, capped):
     """
-    ②.2 Append the new articles to the day's bronze file of each feed, with
+    FN2 Append the new articles to the day's bronze file of each feed, with
     its DownloadRecord, and to the day's news index.
 
     Parameters
@@ -402,7 +402,7 @@ def save(today, articles, capped):
 # Nightly news data update entry point
 def data_update_fed(today=None, get=_get, pause=PAUSE_SECONDS):
     """
-    The nightly Fed news update: steps ②.1, ②.2, then the day's text size and
+    The nightly Fed news update: steps FN1, FN2, then the day's text size and
     whether it hit the limit as the metrics NewsBytes and NewsCapped.
 
     Parameters
@@ -426,11 +426,11 @@ def data_update_fed(today=None, get=_get, pause=PAUSE_SECONDS):
     """
 
     today = today or datetime.now(TIMEZONE).date()
-    with timed("②.1 download"):
+    with timed("FN1 download"):
         articles, used, capped = download(today, get, pause)
-    with timed("②.2 save"):
+    with timed("FN2 save"):
         count = save(today, articles, capped)
-    print(f"②.1-②.2 {count} new articles, {used} bytes of text today{' (daily limit reached)' if capped else ''}")
+    print(f"FN1–FN2 {count} new articles, {used} bytes of text today{' (daily limit reached)' if capped else ''}")
 
     print_provider_metric(PROVIDER, "NewsBytes", used)
     print_provider_metric(PROVIDER, "NewsCapped", int(capped))
@@ -456,7 +456,7 @@ def main(argv=None):
         Process exit code: 0 on success.
     """
 
-    parser = argparse.ArgumentParser(description="Federal Reserve Board news data update (steps ②.1, ②.2)")
+    parser = argparse.ArgumentParser(description="Federal Reserve Board news data update (steps FN1, FN2)")
     argv = sys.argv[1:] if argv is None else argv
     parser.parse_args(argv)
 

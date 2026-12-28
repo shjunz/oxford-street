@@ -1,5 +1,5 @@
 """
-test_agent.py - Unit tests of oxs.agent_hypothesis.agent: the hypothesis agent of ②.4 and its tools.
+test_agent.py - Unit tests of oxs.agent_hypothesis.agent: the hypothesis agent of HY2 and its tools.
 """
 
 # %%

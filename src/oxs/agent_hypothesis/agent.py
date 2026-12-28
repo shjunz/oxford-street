@@ -1,5 +1,5 @@
 """
-agent.py - The hypothesis agent of oxs_hypothesis: step ②.4, economic hypotheses from the day's relevant news with read-only tools.
+agent.py - The hypothesis agent of oxs_hypothesis: step HY2, economic hypotheses from the day's relevant news with read-only tools.
 """
 
 # The workflow (workflow.py) summarises every article of the day in fixed
@@ -84,10 +84,10 @@ def _read_lines(path):
 
     return [json.loads(line) for line in (body or b"").decode().splitlines() if line.strip()]
 
-# ②.3 Relevant summaries of the days before
+# HY1 Relevant summaries of the days before
 def earlier_news(day, days, keyword=None):
     """
-    ②.3 Relevant summaries of the articles downloaded in the `days` calendar
+    HY1 Relevant summaries of the articles downloaded in the `days` calendar
     days before `day`, newest first, with the title and time from the news
     index.
 
@@ -124,10 +124,10 @@ def earlier_news(day, days, keyword=None):
 
     return found[:MAX_SEARCH_RESULTS]
 
-# ②.3 Daily closes of one instrument's continuous contract
+# HY1 Daily closes of one instrument's continuous contract
 def closes(day, instrument, days):
     """
-    ②.3 Daily closes of the continuous contract of one instrument in the
+    HY1 Daily closes of the continuous contract of one instrument in the
     public gold, up to `day`.
 
     Parameters
@@ -243,7 +243,7 @@ def tools(config):
 # One agent run and its tools
 class Agent:
     """
-    ②.4 The hypothesis agent of one run: today's relevant articles by ref,
+    HY2 The hypothesis agent of one run: today's relevant articles by ref,
     the conversation and the tool calls.
 
     Parameters
@@ -447,7 +447,7 @@ class Agent:
                         "proposed": True, "hypotheses": [hypothesis]}
             problems += schema_errors("economic-hypothesis", document)
             if problems:
-                print(f"②.4 hypothesis dropped: {'; '.join(problems)}")
+                print(f"HY2 hypothesis dropped: {'; '.join(problems)}")
                 dropped.append("; ".join(problems))
                 continue
             kept.append(hypothesis)
@@ -491,7 +491,7 @@ class Agent:
             self._reads.append(content)
         print_event("agent_tool", {"run_id": self.run, "round": self.rounds, "tool": name, "ok": ok,
                                    "input": json.dumps(given, ensure_ascii=False)[:500]})
-        print(f"②.4 round {self.rounds}: {name} {'ok' if ok else content['text']}")
+        print(f"HY2 round {self.rounds}: {name} {'ok' if ok else content['text']}")
 
         return {"toolResult": {"toolUseId": use.get("toolUseId"), "content": [content],
                                **({} if ok else {"status": "error"})}}
@@ -499,7 +499,7 @@ class Agent:
     # The rounds
     def work(self):
         """
-        ②.4 Run the rounds until the model records the hypotheses, the day's
+        HY2 Run the rounds until the model records the hypotheses, the day's
         cost limit is reached or max_rounds is used; the last round may only
         call record_hypotheses.
 
@@ -532,7 +532,7 @@ class Agent:
                     for article in content["json"]["articles"]:
                         article["text"] = DROPPED
                 self._reads = []
-            message = self.llm.turn(f"②.4 agent round {self.rounds}", system, self.messages,
+            message = self.llm.turn(f"HY2 agent round {self.rounds}", system, self.messages,
                                     final if last else specs, FINAL_TOOL if last else None)
             if message is None:
                 break

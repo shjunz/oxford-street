@@ -12,7 +12,7 @@ Business Overview 指这个模块替谁做什么、在整个系统的哪一步�
 | --- | --- |
 | 业务目标 | 给所有策略、回测、仿真提供同一份可追溯的历史行情：同一个日期、同一个 `data_as_of` 读到的永远是同一个值 |
 | 适用岗位 | ETL / Quant Researcher（主）、Strategy / Portfolio Manager、Simulation / Performance |
-| 职责 | ⑨–⑪.1 从 IBKR 下载原始数据进 bronze；⑪.2–⑪.4 清洗、统一格式、按版本合并进公有 gold；⑪.5 算共享特征 |
+| 职责 | MD1–MD3 从 IBKR 下载原始数据进 bronze；MD4–MD6 清洗、统一格式、按版本合并进公有 gold；MD7 算共享特征 |
 | 不做的事 | 不下单、不读账户；不按策略保存数据（策略文件夹里不放数据）；不修补供应商的数据 |
 | 什么时候运行 | 每个工作日芝加哥时间 16:45（CME 休市后）自动运行一次 data_update；每次调仓前策略的 `data.py` 只补本策略缺的部分 |
 
@@ -23,30 +23,32 @@ Business Overview 指这个模块替谁做什么、在整个系统的哪一步�
 <!-- component-owners:start（make diagrams 从 workspace.dsl 生成，不要手改） -->
 | C3 分组 | 状态 | 验收岗位 | 协作岗位 | component |
 | --- | --- | --- | --- | --- |
-| ⑨-⑪.1 原始数据下载 | 已实现 | ETL / Researcher | Operations / Quant Developer | `provider/ibkr/extract.py` |
-| ⑪.2-⑪.4 数据清洗 | 部分实现 | ETL / Researcher | Operations / Quant Developer | `provider/ibkr/pipeline.py` |
-| ⑪.2-⑪.4 数据清洗 | 已实现 | ETL / Researcher | Execution / Trader | `provider/ibkr/instruments.py` |
-| ⑪.2-⑪.4 数据清洗 | 已实现 | ETL / Researcher | — | `unify.py` |
-| ⑪.2-⑪.4 数据清洗 | 已实现 | ETL / Researcher | Simulation / Performance | `gold.py` |
-| ⑪.2-⑪.4 数据清洗 | 计划 | ETL / Researcher | Execution / Trader | 交易日历、换月日历 |
-| ⑪.5 共享特征 | 部分实现 | ETL / Researcher | Strategy / Portfolio Manager | `feature.py` |
+| 行情下载 | 已实现 | ETL / Researcher | Operations / Quant Developer | `provider/ibkr/extract.py` |
+| 数据清洗 | 部分实现 | ETL / Researcher | Operations / Quant Developer | `provider/ibkr/pipeline.py` |
+| 数据清洗 | 已实现 | ETL / Researcher | Execution / Trader | `provider/ibkr/instruments.py` |
+| 数据清洗 | 已实现 | ETL / Researcher | — | `unify.py` |
+| 数据清洗 | 已实现 | ETL / Researcher | Simulation / Performance | `gold.py` |
+| 数据清洗 | 计划 | ETL / Researcher | Execution / Trader | 交易日历、换月日历 |
+| 共享特征 | 部分实现 | ETL / Researcher | Strategy / Portfolio Manager | `feature.py` |
+| 新闻下载 | 已实现 | ETL / Researcher | Strategy / Portfolio Manager | `provider/fed/news.py` |
 | 文件布局 | 已实现 | ETL / Researcher | Operations / Quant Developer | `paths.py` |
-| ②.1-②.2 新闻下载 | 已实现 | ETL / Researcher | Strategy / Portfolio Manager | `provider/fed/news.py` |
 <!-- component-owners:end -->
 
 ## 02. Business Workflow
 
 Business Workflow 指数据从供应商到策略经过的几层、每层保存什么、谁什么时候写。
 
-![C3 数据ETL](../../../docs/architecture/System_architecture/etl/C3-etl.svg)
+**场景和步骤**：本 container 的代码执行 [Workflow_RB](../../../docs/architecture/System_architecture/C2_Container/RB_Rebalance/Workflow_RB.svg) 的 RB3，[Workflow_MD](../../../docs/architecture/System_architecture/C2_Container/MD_DataUpdate/Workflow_MD.svg) 的 MD1–MD7，[Workflow_FN](../../../docs/architecture/System_architecture/C2_Container/FN_FedNews/Workflow_FN.svg) 的 FN1–FN2；编号和每一步的转移数据见 [step-mapping.csv](../../../docs/architecture/System_architecture/render/step-mapping.csv)。
+
+![C3 数据ETL](../../../docs/architecture/System_architecture/C3_Component/C3-etl.svg)
 
 ### 数据分层
 
 ```mermaid
 flowchart LR
-    IB[IBKR<br>TWS / IB Gateway] -->|⑨-⑪.1 下载| B[bronze<br>原样保存的 CSV<br>每个文件一份下载记录]
-    B -->|⑪.2-⑪.4 清洗、统一格式| G[公有 gold<br>证券主表、日线、日内 K 线<br>值变了加新版本]
-    G -->|⑪.5 共享特征| F[feature<br>return、volatility、mean]
+    IB[IBKR<br>TWS / IB Gateway] -->|MD1–MD3 下载| B[bronze<br>原样保存的 CSV<br>每个文件一份下载记录]
+    B -->|MD4–MD6 清洗、统一格式| G[公有 gold<br>证券主表、日线、日内 K 线<br>值变了加新版本]
+    G -->|MD7 共享特征| F[feature<br>return、volatility、mean]
     G --> S[策略 data.py<br>回测、每日仿真]
     F --> S
 ```
@@ -67,7 +69,7 @@ flowchart LR
 | 策略的 `data.py` | 每次调仓前 | 本策略品种池的合约信息和连续合约日线，只补缺的部分 |
 | `data_update_ibkr` | 每天休市后 | 所有策略品种池的全部数据集，增量写公有 gold，再算共享特征 |
 
-Fed 新闻由另一个任务 `data_update_fed` 下载（②.1-②.2），不写 gold、不用写锁，见技术索引的规则。
+Fed 新闻由另一个任务 `data_update_fed` 下载（FN1–FN2），不写 gold、不用写锁，见技术索引的规则。
 
 ### 日线版本：为什么能复现"当时看到的数据"
 
@@ -169,7 +171,7 @@ Current Status & Roadmap 指已经能用的功能、现在的限制和计划。
 
 ### C4 代码图
 
-![C4 数据ETL](../../../docs/architecture/System_architecture/etl/C4-etl.svg)
+![C4 数据ETL](../../../docs/architecture/System_architecture/C4_Code/C4-etl.svg)
 
 ### 命令
 

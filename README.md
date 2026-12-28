@@ -16,12 +16,12 @@
 
 ```mermaid
 flowchart LR
-    R["① – ⑤ 研究和移植<br/>QuantConnect 上研究、回测<br/>好的策略移植进 OXS"] --> B["⑭ – ⑮ 回测<br/>上线前必须看回测报告"]
-    B --> G["⑥ 上线<br/>登记 deployment<br/>启用定时任务"]
-    G --> RB["⑦ – ㉔ rebalance 调仓<br/>取数 → 算权重 → 风控 → 下单"]
-    RB --> P["㉕ – ㉗ performance 收盘后<br/>核对成交 → 盈亏 → 归因 → 报告"]
-    D["⑨ – ⑪ data_update 休市后<br/>下载行情、写公有 gold"] --> RB
-    D --> S["⑭ – ⑮ daily_sim 每日仿真<br/>同一个策略的理论表现"]
+    R["LC1–LC5 研究和移植<br/>QuantConnect 上研究、回测<br/>好的策略移植进 OXS"] --> B["LC6、BT1–BT2 回测<br/>上线前必须看回测报告"]
+    B --> G["LC7 上线<br/>登记 deployment<br/>启用定时任务"]
+    G --> RB["RB1–RB15 rebalance 调仓<br/>取数 → 算权重 → 风控 → 下单"]
+    RB --> P["PF1–PF9 performance 收盘后<br/>核对成交 → 盈亏 → 归因 → 报告"]
+    D["MD1–MD7 data_update 休市后<br/>下载行情、写公有 gold"] --> RB
+    D --> S["DS1–DS2 daily_sim 每日仿真<br/>同一个策略的理论表现"]
     S --> P
 ```
 
@@ -33,7 +33,7 @@ flowchart LR
 | 每个交易日 16:45（芝加哥时间） | data_update：下载当天行情 | AWS EventBridge 定时 | 已部署 |
 | 每个交易日 data_update 之后 | daily_sim：算策略的理论表现，给收益归因用 | 计划自动运行 | 代码有，只能手动运行 |
 
-步骤编号 ①–㉚ 在所有图和文档里含义相同，全表见 [registry.md](docs/architecture/Data_architecture/registry.md) R4。
+步骤编号（LC1、RB5 这类场景前缀加序号）在所有图和文档里含义相同，全表见 [step-mapping.csv](docs/architecture/System_architecture/render/step-mapping.csv) 和 [registry.md](docs/architecture/Data_architecture/registry.md) R4。
 
 ## 2. 怎么读图
 
@@ -42,8 +42,8 @@ flowchart LR
 | 图 | 回答什么 | 在哪 |
 | --- | --- | --- |
 | C1 | OXS 和哪些人、哪些外部系统打交道 | [C1-context.svg](docs/architecture/System_architecture/C1-context.svg) |
-| C2 | OXS 分成哪几个模块、模块之间传什么数据 | [C2-containers.svg](docs/architecture/System_architecture/C2-containers.svg) |
-| C1–C2 的文字说明 | 每个任务的步骤 ①–㉚ 逐步说明、基础设施和测试图在哪 | [C4 系统架构](docs/architecture/System_architecture/README.md) |
+| C2 | OXS 分成哪几个模块、模块之间传什么数据 | [C2-containers.svg](docs/architecture/System_architecture/C2_Container/C2-containers.svg) |
+| C1–C2 的文字说明 | 每个任务流程图（LC、RB、PF、MD、FN、HY、BT、DS）和部署总览 I0 怎么读、基础设施和测试图在哪 | [C4 系统架构](docs/architecture/System_architecture/README.md) |
 | C3 | 一个模块里每一步由哪个文件做、按什么顺序 | 每份模块 README 的第 02 节 |
 | D1–D4 | 有哪些数据、存在哪、怎么流动 | [D4 数据架构](docs/architecture/Data_architecture/README.md) |
 
@@ -74,7 +74,7 @@ flowchart LR
 
 怎么提出改进指你认为某条业务规则不合理时，怎样把它变成一条能验收的改动。OXS 的待办和决定都记在 [docs/next_update/src_update/](docs/next_update/src_update/)，改进建议也按那里的格式写：
 
-1. **写清楚现状**：引用 README 第 02 节的规则或 C3 图上的步骤编号，例如"⑳ 单笔名义金额超过 `max_order_notional` 就整次不下单"。
+1. **写清楚现状**：引用 README 第 02 节的规则或 C3 图上的步骤编号，例如"RB11 单笔名义金额超过 `max_order_notional` 就整次不下单"。
 2. **写清楚问题**：用一个真实或示例的数字说明哪里不合理，例如某天的调仓请求记录。
 3. **写清楚建议**：要改成什么规则，影响哪个步骤。
 4. **写验收标准**：改完以后用什么检查它对了，例如"用 2026-12-14 的数据干跑，`failures` 为空、订单手数为 X"；能写成测试的，开发会把它写进测试。

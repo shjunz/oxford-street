@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:oxs:schema:economic-hypothesis:1",
   "title": "EconomicHypothesis 经济假设",
-  "description": "research_hypothesis 一次运行的结果，由 oxs.agent_hypothesis 写入（②.5），每次运行写一份（没有提出假设、到了费用上限也写），写下后不改。S3 key: research/hypothesis/date={YYYY-MM-DD}/{run_id}.json。状态不写在这里，由 hypothesis-review 追加",
+  "description": "research_hypothesis 一次运行的结果，由 oxs.agent_hypothesis 写入（HY3），每次运行写一份（没有提出假设、到了费用上限也写），写下后不改。S3 key: research/hypothesis/date={YYYY-MM-DD}/{run_id}.json。状态不写在这里，由 hypothesis-review 追加",
   "type": "object",
   "required": ["run_id", "trading_day", "created_at", "model", "prompt_version", "cost_usd", "capped", "proposed", "hypotheses"],
   "additionalProperties": false,

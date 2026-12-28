@@ -38,4 +38,4 @@ uv run --no-project python docs/architecture/Infra_architecture/Strategy_runtime
 图从上到下分为触发时间和每类任务的耗时两块：
 
 - **每天几点触发**：横轴是 schedule 的时区（CME 策略为芝加哥时间）。灰色长条是 ib-gateway 的运行窗口，每个蓝色块是一次触发，宽度是触发到结束的中位耗时。右边写每天触发几次、第一次到最后一次的时间和最短相隔几分钟。调仓间隔最短 5 分钟（AD-57）。
-- **每类任务的耗时**：rebalance 调仓、rebalance 空跑（不是调仓时间点或调仓日）、performance、data_update 各一张瀑布图。横轴是从 EventBridge 触发起算的秒数。灰色是等待 Fargate 启动 task，蓝色是程序里的环节，深色是中位耗时，浅色是最长的一次。细条是在上一个粗条的环节里面运行的环节，例如 ⑨–⑪.1 增量下载在 ⑨–⑬ 取数和算权重里面。最后一行是触发到结束的总时间。
+- **每类任务的耗时**：rebalance 调仓、rebalance 空跑（不是调仓时间点或调仓日）、performance、data_update 各一张瀑布图。横轴是从 EventBridge 触发起算的秒数。灰色是等待 Fargate 启动 task，蓝色是程序里的环节，深色是中位耗时，浅色是最长的一次。细条是在上一个粗条的环节里面运行的环节，例如 MD1–MD3 增量下载在 RB3–RB4 取数里面。最后一行是触发到结束的总时间。

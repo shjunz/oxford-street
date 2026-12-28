@@ -14,7 +14,7 @@ Business Overview 指这个模块替谁做什么、在整个系统的哪一步�
 | --- | --- |
 | 业务目标 | 在写成策略之前，用统一的指标回答"这个因子有没有用、能用多久、风险多大" |
 | 适用岗位 | Quant Researcher（主）、Strategy / Portfolio Manager |
-| 职责 | ③ 从 QuantConnect 移植的策略通用函数：因子算子、前向收益、因子评价指标、因子组合 |
+| 职责 | LC3 从 QuantConnect 移植的策略通用函数：因子算子、前向收益、因子评价指标、因子组合 |
 | 不做的事 | 不下载数据、不下单；不在 AWS 上运行；策略包和定时任务不能导入本模块 |
 | 什么时候运行 | 自己不运行，研究员在本机的研究代码里导入使用 |
 
@@ -25,9 +25,9 @@ Business Overview 指这个模块替谁做什么、在整个系统的哪一步�
 <!-- component-owners:start（make diagrams 从 workspace.dsl 生成，不要手改） -->
 | C3 分组 | 状态 | 验收岗位 | 协作岗位 | component |
 | --- | --- | --- | --- | --- |
-| ③ 因子算子 | 已实现 | ETL / Researcher | — | `factor/operators.py` |
-| ③ 样本收益 | 已实现 | ETL / Researcher | — | `sample/returns.py` |
-| ③ 因子评价 | 已实现 | ETL / Researcher | Strategy / Portfolio Manager | `eval/cs/metrics.py` |
+| 因子算子 | 已实现 | ETL / Researcher | — | `factor/operators.py` |
+| 样本收益 | 已实现 | ETL / Researcher | — | `sample/returns.py` |
+| 因子评价 | 已实现 | ETL / Researcher | Strategy / Portfolio Manager | `eval/cs/metrics.py` |
 | 因子组合 | 已实现 | ETL / Researcher | Strategy / Portfolio Manager | `combination_factor/combine.py` |
 <!-- component-owners:end -->
 
@@ -35,7 +35,9 @@ Business Overview 指这个模块替谁做什么、在整个系统的哪一步�
 
 Business Workflow 指一个因子从公式到结论经过的四步。
 
-![C3 策略研究](../../../docs/architecture/System_architecture/research/C3-research.svg)
+**场景和步骤**：本 container 的代码执行 [Workflow_LC](../../../docs/architecture/System_architecture/C2_Container/LC_Lifecycle/Workflow_LC.svg) 的 LC3；编号和每一步的转移数据见 [step-mapping.csv](../../../docs/architecture/System_architecture/render/step-mapping.csv)。
+
+![C3 策略研究](../../../docs/architecture/System_architecture/C3_Component/C3-research.svg)
 
 ```mermaid
 flowchart LR
@@ -113,7 +115,7 @@ Current Status & Roadmap 指已经能用的功能、现在的限制和计划。
 
 ## 技术索引
 
-- **C4 代码图**：![C4 策略研究](../../../docs/architecture/System_architecture/research/C4-research.svg)
+- **C4 代码图**：![C4 策略研究](../../../docs/architecture/System_architecture/C4_Code/C4-research.svg)
 - **依赖**：scipy、statsmodels、numba 在 `research` extra 里（`make install` 会装），不装进 `oxs` image（AD-58），所以策略包和 task 的代码不能导入本模块。
 - **因子评价**：全部函数在 `eval/cs/metrics.py`（cs = 横截面），见 [eval/README.md](eval/README.md)。
-- **文件**：`factor/operators.py`、`sample/returns.py`、`eval/cs/metrics.py`、`combination_factor/combine.py`，都对应步骤 ③。
+- **文件**：`factor/operators.py`、`sample/returns.py`、`eval/cs/metrics.py`、`combination_factor/combine.py`，都对应步骤 LC3。

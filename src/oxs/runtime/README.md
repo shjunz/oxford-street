@@ -1,6 +1,6 @@
 # 任务运行与存储（oxs.runtime）
 
-所有 container 共用的库：读写本机或 S3 上的文件，管理写锁，并在每个任务开始时取回文件（㉘.5）、结束时保存文件和运行审计（㉙）。AWS 资源（S3 bucket）的定义在 [infra/](../../../infra/README.md)，不在这里。
+所有 container 共用的库：读写本机或 S3 上的文件，管理写锁，并在每个任务开始时取回文件（TK5）、结束时保存文件和运行审计（TK6）。AWS 资源（S3 bucket）的定义在 [infra/](../../../infra/README.md)，不在这里。
 
 本文按从业务到技术的顺序分为 5 部分，技术索引附在文末：01. Business Overview、02. Business Workflow、03. Available Resources、04. Daily Operations、05. Current Status & Roadmap。
 
@@ -12,7 +12,7 @@ Business Overview 指这个模块替谁做什么、在整个系统的哪一步�
 | --- | --- |
 | 业务目标 | 保证每个任务：同一账户同时只有一个在运行；出错或被停止也留下记录；每一步花了多长时间、多少钱都能查 |
 | 适用岗位 | Operations / Quant Developer（主）、Execution / Trader、Risk Analyst |
-| 职责 | ㉘.5 任务开始：拿锁、从 S3 取回文件；㉙ 任务结束：保存文件、写运行审计、删锁；全程记录每个环节的耗时 |
+| 职责 | TK5 任务开始：拿锁、从 S3 取回文件；TK6 任务结束：保存文件、写运行审计、删锁；全程记录每个环节的耗时 |
 | 不做的事 | 不算权重、不下单、不检查风控；不定义 AWS 资源 |
 | 什么时候运行 | 自己不运行，由 `oxs.live`、`oxs.simulation`、`oxs.etl` 的每个命令在开始和结束时调用 |
 
@@ -23,7 +23,7 @@ Business Overview 指这个模块替谁做什么、在整个系统的哪一步�
 <!-- component-owners:start（make diagrams 从 workspace.dsl 生成，不要手改） -->
 | C3 分组 | 状态 | 验收岗位 | 协作岗位 | component |
 | --- | --- | --- | --- | --- |
-| ㉘.5、㉙ 任务开始和结束 | 已实现 | Operations / Quant Developer | Execution / Trader | `task.py` |
+| 任务开始和结束 | 已实现 | Operations / Quant Developer | Execution / Trader | `task.py` |
 | 文件读写和写锁 | 已实现 | Operations / Quant Developer | ETL / Researcher | `storage.py` |
 <!-- component-owners:end -->
 
@@ -31,15 +31,17 @@ Business Overview 指这个模块替谁做什么、在整个系统的哪一步�
 
 Business Workflow 指一个任务从开始到结束经过的步骤，以及锁怎么防止重复下单。
 
-![C3 任务运行与存储](../../../docs/architecture/System_architecture/runtime/C3-runtime.svg)
+**场景和步骤**：本 container 的代码执行 [I0](../../../docs/architecture/Infra_architecture/I0-deployment-ibkr.svg) 的 TK5–TK6；编号和每一步的转移数据见 [step-mapping.csv](../../../docs/architecture/System_architecture/render/step-mapping.csv)。
+
+![C3 任务运行与存储](../../../docs/architecture/System_architecture/C3_Component/C3-runtime.svg)
 
 ```mermaid
 flowchart LR
-    S[㉘.5 任务开始] --> L{拿得到锁？}
+    S[TK5 任务开始] --> L{拿得到锁？}
     L -->|拿不到| X[退出码 1<br>不运行]
     L -->|拿到| D[从 S3 取回文件]
     D --> R[命令本身<br>rebalance、performance、data_update…]
-    R -->|成功、出错或被停止| E[㉙ 保存文件<br>写运行审计<br>删锁]
+    R -->|成功、出错或被停止| E[TK6 保存文件<br>写运行审计<br>删锁]
     E --> C[打印 task finished<br>退出码 0 / 1 / 2 / 143]
 ```
 
@@ -71,7 +73,7 @@ Available Resources 指你能查的记录和工具。
 | 运行审计 | 每次任务一份：命令、退出码、每个环节的开始时间和耗时 `steps` | S3，和策略或 deployment 的记录放在一起 |
 | 任务日志 | 标准输出、错误输出，最后一行是 `task finished: {命令} exit_code={退出码}` | CloudWatch Logs `/ecs/oxs-live`、`/ecs/oxs-data-update`，保留 30 天 |
 | 策略 metric | `RebalanceFailed`、`DailyPnl`、`CumulativeReturn`、`Drawdown` | dashboard `OXS-Strategy` |
-| 耗时和估算成本 | 按 C4 步骤编号归到 component | dashboard `OXS-Infra` |
+| 耗时和估算成本 | 按 步骤编号归到 component | dashboard `OXS-Infra` |
 | 运行时间图 | 每个已部署策略每天几点触发、每个环节多长时间 | [docs/architecture/Infra_architecture/Strategy_runtime/](../../../docs/architecture/Infra_architecture/Strategy_runtime/README.md) |
 
 ## 04. Daily Operations
@@ -104,7 +106,7 @@ Current Status & Roadmap 指已经能用的功能、现在的限制和计划。
 
 ### C4 代码图
 
-![C4 任务运行与存储](../../../docs/architecture/System_architecture/runtime/C4-runtime.svg)
+![C4 任务运行与存储](../../../docs/architecture/System_architecture/C4_Code/C4-runtime.svg)
 
 ### 运行
 
@@ -117,7 +119,7 @@ Current Status & Roadmap 指已经能用的功能、现在的限制和计划。
 - **防覆盖**：`gold/` 和 `strategy/` 的文件只有在 S3 上还是自己读过的版本时才能覆盖。
 - **任务锁**：deployment 的任务先拿账户的锁 `accounts/{账户}/_meta/lock`，同一账户同时只有一个任务；没有 deployment 的策略任务拿 `strategy/{name}/_meta/lock`。拿不到就退出；data_update 没有任务锁，只用公有 gold 的写锁。任务锁的有效期是 `task.LOCK_TTL`（60 分钟），gold 写锁是 `oxs.etl.gold.LOCK_TTL`（30 分钟）。
 - **任务结束**：[task.py](task.py) 在命令出错或被停止时也保存文件、写运行审计、删除锁。
-- **每个环节的耗时**：命令用 [timing.py](timing.py) 的 `with timed("⑩ …"):` 包住每个环节，task.py 在 ㉘.5 开始计时，把各环节的开始时间和耗时写进运行审计的 `steps`，并在日志里打印一行 `step timings: …`。在别的环节里面的环节 depth 更大。在 S3 上运行时，每个环节还打印一行 JSON `{"oxs_step": 环节, "component": …, "depth": …, "seconds": …, "run_id": …}`，按 C4 步骤编号归到 component（`timing.COMPONENTS`，没有编号的是 N/A），整个任务一行 `{"oxs_run": 命令, "seconds": …, "steps_seconds": …}`，`steps_seconds` 只加最外层的环节，嵌套的不重复算；dashboard `OXS-Infra` 用 Logs Insights 读这些行算耗时和估算成本。[docs/architecture/Infra_architecture/Strategy_runtime/](../../../docs/architecture/Infra_architecture/Strategy_runtime/README.md) 的运行时间图读的就是它。
+- **每个环节的耗时**：命令用 [timing.py](timing.py) 的 `with timed("MD2 …"):` 包住每个环节，task.py 在 TK5 开始计时，把各环节的开始时间和耗时写进运行审计的 `steps`，并在日志里打印一行 `step timings: …`。在别的环节里面的环节 depth 更大。在 S3 上运行时，每个环节还打印一行 JSON `{"oxs_step": 环节, "component": …, "depth": …, "seconds": …, "run_id": …}`，按 步骤编号归到 component（`timing.COMPONENTS`，没有编号的是 N/A），整个任务一行 `{"oxs_run": 命令, "seconds": …, "steps_seconds": …}`，`steps_seconds` 只加最外层的环节，嵌套的不重复算；dashboard `OXS-Infra` 用 Logs Insights 读这些行算耗时和估算成本。[docs/architecture/Infra_architecture/Strategy_runtime/](../../../docs/architecture/Infra_architecture/Strategy_runtime/README.md) 的运行时间图读的就是它。
 - **策略 metric**：`print_metric` 在 S3 上运行时打印一行 `{"oxs_metric": 名字, "strategy": 策略, "deployment": deployment, "account": 账户, "value": 值}`，CloudWatch 的 metric filter 按它生成 dashboard `OXS-Strategy` 的 metric，dimension 只有 `Deployment`；本机不打印。名字和含义见 [task.py](task.py) 的 `STRATEGY_METRICS`。
 - **事件**：`print_event` 在 S3 上运行时打印一行 `{"oxs_event": 种类, …}`（rebalance、performance、deployment、reconciliation、settlement），缺的值写 null，dashboard 显示为 N/A，不当成 0；run id、账户、deployment 这些高基数的 id 只在日志里，不做 metric dimension。
 - **只读命令**：`status`、`halt`、`flatten` 不拿锁、不上传，S3 不通时用本机的记录。

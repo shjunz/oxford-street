@@ -1,6 +1,6 @@
 @startuml I2-compute-scheduling
 ' I2 Compute & Scheduling - 谁在什么时间启动哪个 ECS task；哪个是长时间运行的 ECS service、paper 阶段什么时候开关；每个 service、task 的运行配置（规格、架构、image、命令、超时、重试）
-' container 里跑哪些代码包、执行哪些步骤见 C4 的 Deployment-ibkr；这里只画运行配置和生命周期。
+' container 里跑哪些代码包、执行哪些步骤见 I0 部署总览；这里只画运行配置和生命周期。
 ' 布局：从左往右 = 调度（5 种 schedule）→ ECS cluster（定时启动的临时 task；ib-gateway service）→ 公共依赖。
 ' 方框里只写名称、职责、关键运行方式；运行配置的细节在 README 第 5.2 节，待决事项在图下方。
 
@@ -28,7 +28,7 @@ end title
 
 legend top left
   <b>怎么看</b>　从左往右：$aws("EventBridge Scheduler") 的 schedule → 它启动的 $awst("ECS task")；第 5 种在 $res("oxs-research-sg") 里，启动 $ecs("oxs-research")（AD-63）；$ecs("ib-gateway") 是 $awst("ECS service")，paper 阶段由第 4 种 schedule 在时间窗口开始、结束时改 $awst("desired count")（AD-55）
-  <b>箭头怎么看</b>　实线箭头 = 启动 task（Ⓐ）或改 $awst("desired count")（Ⓠ）；虚线箭头 = 拉 image（Ⓑ）、写日志（Ⓘ），整个 cluster 共用一条；橙色点线框 = 未定义；圈数字 ㉘.1 = C4 步骤「启动请求」
+  <b>箭头怎么看</b>　实线箭头 = 启动 task（Ⓐ）或改 $awst("desired count")（Ⓠ）；虚线箭头 = 拉 image（Ⓑ）、写日志（Ⓘ），整个 cluster 共用一条；橙色点线框 = 未定义；TK1 = 步骤「启动请求」（step-mapping.csv），箭头上写明启动哪个任务
   运行配置见 README 第 5.2 节；连线标号表、待决事项见图下方
   $COLOR_KEY
 endlegend
@@ -67,12 +67,12 @@ rectangle "公共依赖（所有 service、task 共用）" as DEPS <<grp>> {
 }
 
 ' 主流程：schedule → task
-S_REB --> LIVE : Ⓐ ㉘.1.1
-S_PERF --> LIVE : Ⓐ ㉘.1.2
-S_DATA --> DATA : Ⓐ ㉘.1.3
-S_RES --> RES : Ⓐ ㉘.1.6
+S_REB --> LIVE : Ⓐ TK1[rebalance]
+S_PERF --> LIVE : Ⓐ TK1[performance]
+S_DATA --> DATA : Ⓐ TK1[data_update]
+S_RES --> RES : Ⓐ TK1[research_hypothesis]
 S_GW --> GW : Ⓠ
-DATA ...> SIM : ㉘.1.4（未定义）
+DATA ...> SIM : TK1[daily_sim]（未定义）
 
 ' 公共依赖：整个 cluster 一条线，不按 task 重复画
 CLUSTER ..> ECR
@@ -91,9 +91,9 @@ caption
   $LINK_B
   $LINK_I
   $LINK_Q
-  <b>C4 步骤编号</b>（和 workspace.dsl 同一套）
+  <b>步骤编号</b>（和 step-mapping.csv、任务流程图、I0 部署总览同一套）
   $STEP_HEAD
-  $STEP_28_1
+  $STEP_TK1
 endcaption
 
 @enduml

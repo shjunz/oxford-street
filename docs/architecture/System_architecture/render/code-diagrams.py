@@ -21,7 +21,7 @@ import re
 import sys
 from pathlib import Path
 
-from steps import STEPS, dsl_steps, step_refs, sub_key
+from steps import MAPPING, load_steps, step_key, step_refs
 
 # %%
 # Diagrams
@@ -71,9 +71,8 @@ LEGEND = [
     "灰色方框 = 其他 container 的代码",
     "说明文字摘自代码的 docstring（英文）",
 ]
-# Step numbers quoted in the docstrings: one row each, named as the arrow in workspace.dsl (text before ">>")
-WORKSPACE = Path(__file__).resolve().parent.parent / "workspace.dsl"
-STEP_HEAD = ["**步骤编号**　说明文字里的圈数字是 C4 的步骤编号，和 C1-C3 同一套", "|= 编号 |= 转移数据 |"]
+# Step codes quoted in the docstrings: one row each, named as in step-mapping.csv
+STEP_HEAD = ["**步骤编号**　说明文字里的 RB5 这类编号是业务步骤，和任务流程图同一套（见 step-mapping.csv）", "|= 编号 |= 转移数据 |"]
 # Below LEGEND: one row per kind of line the view draws
 ARROW_RULE = ("**箭头怎么看**　箭头 = 代码依赖：起点的代码用到终点的代码，箭头上写用到的名字；"
               "不是数据流，方向常和 C3 相反（C3 画数据从哪来、到哪去）")
@@ -267,9 +266,10 @@ ERRORS = []
 
 
 # C3 groups and files of each container, read from the "!element {container} {" blocks of workspace.dsl, so C3 and C4
-# always show the same files. Boxes tagged "Planned" (not written yet) have no file and are left out
+# always show the same files. Boxes tagged "Planned" (not written yet) and boxes named by what they will do (no file
+# name, tag "TBD") have no file and are left out
 def c3_files(repo):
-    dsl = (repo / "docs/architecture/System_architecture/workspace.dsl").read_text(encoding="utf-8")
+    dsl = (repo / "docs/architecture/System_architecture/render/workspace.dsl").read_text(encoding="utf-8")
     ids = {name: i for i, name in re.findall(r'^\s*(\w+) = container "([^"]+)"', dsl, re.M)}
     files = {}
     for key, (name, _, src, _, _) in DIAGRAMS.items():
@@ -279,7 +279,9 @@ def c3_files(repo):
             if m := re.match(r'\s*group "([^"]+)"', line):
                 group = m.group(1)
             elif m := re.match(r'\s*\w+ = component "([^"]+)"', line):
-                if line.rstrip().endswith('"Planned"'):
+                args = re.findall(r'"((?:[^"\\]|\\.)*)"', line)
+                tags = {t.strip() for t in args[3].split(",")} if len(args) > 3 else set()
+                if "Planned" in tags or not re.search(r"\.\w+$", m.group(1)):
                     continue
                 groups.setdefault(group, []).append(m.group(1))
                 if not (repo / src / m.group(1)).is_file():
@@ -312,14 +314,11 @@ def step_table(boxes):
     refs = step_refs("\n".join(x for block in boxes.values() for x in block))
     if not refs:
         return []
-    names = {}
-    for (step, _), text in dsl_steps(WORKSPACE).items():
-        names.setdefault(step, text.split(">>")[0].strip())
-    missing = sorted(refs - set(names))
+    steps = load_steps()
+    missing = sorted(refs - set(steps), key=step_key)
     if missing:
-        sys.exit(f"code-diagrams: workspace.dsl 里没有这些步骤：{'、'.join(missing)}")
-    order = sorted(refs, key=lambda r: (STEPS.index(r[0]), sub_key(r)))
-    return [" "] + STEP_HEAD + [f"| {r} | {names[r]} |" for r in order]
+        sys.exit(f"code-diagrams: {MAPPING} 里没有这些步骤：{'、'.join(missing)}")
+    return [" "] + STEP_HEAD + [f"| {r} | {steps[r]['转移数据']} |" for r in sorted(refs, key=step_key)]
 
 
 def build(key, repo, files):

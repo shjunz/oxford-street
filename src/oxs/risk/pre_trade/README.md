@@ -12,21 +12,21 @@ Business Overview 指这个模块替谁做什么、在整个系统的哪一步�
 | --- | --- |
 | 业务目标 | 不让有问题的调仓下单：数据过期、权重超限、账户异常、订单过大、保证金不够时一律拦下 |
 | 适用岗位 | Risk Analyst（主）、Trader、Quant Developer |
-| 职责 | ⑯ 核对上一轮订单并撤掉没成交的本策略订单；⑱ 检查数据、权重、账户；⑳ 检查整数手订单和保证金 |
+| 职责 | RB7 核对上一轮订单并撤掉没成交的本策略订单；RB9 检查数据、权重、账户；RB11 检查整数手订单和保证金 |
 | 不做的事 | 不改目标权重、不提交订单；超限一律整次拦下，不自动缩减 |
-| 什么时候运行 | 每次 rebalance 调仓，在算出目标权重之后、下单之前；收盘后的 performance 也调用 ⑯ 的上一轮订单核对 |
+| 什么时候运行 | 每次 rebalance 调仓，在算出目标权重之后、下单之前；收盘后的 performance 也调用同一个上一轮订单核对（PF1–PF3） |
 
 在一次调仓里的位置：
 
 ```mermaid
 flowchart LR
-    W["⑬ 策略算出<br/>目标权重"] --> DD["回撤降仓<br/>（填了 drawdown 才有）"]
-    DD --> P16["⑯ 上一轮订单核对<br/>撤掉没成交的本策略订单"]
-    P16 --> P17["⑰ 取撤单后的<br/>账户、持仓、最新价"]
-    P17 --> P18{"⑱ 数据、权重、<br/>账户检查"}
-    P18 -- 通过 --> P19["⑲ 算整数手订单<br/>（订单生成）"]
-    P19 --> P20{"⑳ 订单数、金额、<br/>换手、保证金检查"}
-    P20 -- 通过 --> P21["㉑ 能否提交<br/>→ ㉒ 去重 → ㉓ 下单"]
+    W["RB5 策略算出<br/>目标权重"] --> DD["RB6 回撤降仓<br/>（填了 drawdown 才有）"]
+    DD --> P16["RB7 上一轮订单核对<br/>撤掉没成交的本策略订单"]
+    P16 --> P17["RB8 取撤单后的<br/>账户、持仓、最新价"]
+    P17 --> P18{"RB9 数据、权重、<br/>账户检查"}
+    P18 -- 通过 --> P19["RB10 算整数手订单<br/>（订单生成）"]
+    P19 --> P20{"RB11 订单数、金额、<br/>换手、保证金检查"}
+    P20 -- 通过 --> P21["RB12 能否提交<br/>→ RB13 去重 → RB14 下单"]
     P18 -- 不通过 --> X["整次不下单<br/>原因写进 failures"]
     P20 -- 不通过 --> X
 ```
@@ -38,21 +38,23 @@ flowchart LR
 <!-- component-owners:start（make diagrams 从 workspace.dsl 生成，不要手改） -->
 | C3 分组 | 状态 | 验收岗位 | 协作岗位 | component |
 | --- | --- | --- | --- | --- |
-| ⑯.1-⑯.3 上一轮订单核对 | 已实现 | Execution / Trader | Risk Analyst | `previous_round.py` |
-| ⑱ 调仓权重检查 | 已实现 | Risk Analyst | ETL / Researcher | `data_freshness.py` |
-| ⑱ 调仓权重检查 | 已实现 | Risk Analyst | Strategy / Portfolio Manager | `weight_limits.py` |
-| ⑱ 调仓权重检查 | 已实现 | Risk Analyst | Execution / Trader | `account_status.py` |
-| ⑳ 整数手订单检查 | 已实现 | Risk Analyst | Execution / Trader | `order_limits.py` |
-| ⑳ 整数手订单检查 | 已实现 | Risk Analyst | Execution / Trader | `margin_limits.py` |
+| 上一轮订单核对 | 已实现 | Execution / Trader | Risk Analyst | `previous_round.py` |
+| 调仓权重检查 | 已实现 | Risk Analyst | ETL / Researcher | `data_freshness.py` |
+| 调仓权重检查 | 已实现 | Risk Analyst | Strategy / Portfolio Manager | `weight_limits.py` |
+| 调仓权重检查 | 已实现 | Risk Analyst | Execution / Trader | `account_status.py` |
+| 整数手订单检查 | 已实现 | Risk Analyst | Execution / Trader | `order_limits.py` |
+| 整数手订单检查 | 已实现 | Risk Analyst | Execution / Trader | `margin_limits.py` |
 <!-- component-owners:end -->
 
 ## 02. Business Workflow
 
 Business Workflow 指每一项检查的规则、判断条件和计算方法。
 
-![C3 Pre-trade 风控](../../../../docs/architecture/System_architecture/risk-pre-trade/C3-risk-pre-trade.svg)
+**场景和步骤**：本 container 的代码执行 [Workflow_RB](../../../../docs/architecture/System_architecture/C2_Container/RB_Rebalance/Workflow_RB.svg) 的 RB7.1、RB7.2、RB9、RB11，[Workflow_PF](../../../../docs/architecture/System_architecture/C2_Container/PF_Performance/Workflow_PF.svg) 的 PF1–PF2；编号和每一步的转移数据见 [step-mapping.csv](../../../../docs/architecture/System_architecture/render/step-mapping.csv)。
 
-### ⑯ 上一轮订单核对
+![C3 Pre-trade 风控](../../../../docs/architecture/System_architecture/C3_Component/C3-risk-pre-trade.svg)
+
+### RB7 上一轮订单核对
 
 - **找上一轮**：按实际时间先后找上一个调仓时间点。CME 交易日从前一天 17:00 开始，所以同一执行日里 18:00 的时间点排在 09:00 前面。
 - **撤单**：上一轮仍没成交的本策略订单全部撤掉。只撤 `client_order_id` 前缀是本 deployment 的订单，Trader 在 TWS 里手动下的单不动。
@@ -60,7 +62,7 @@ Business Workflow 指每一项检查的规则、判断条件和计算方法。
 - **只记录、不拦下**：上一轮的未成交比例只写进运行记录。
 - **干跑**：只报告挂单，不撤单，也不算失败。
 
-### ⑱、⑳ 检查和上限
+### RB9、RB11 检查和上限
 
 上限都来自策略 `config.yaml` 的 `paper` 块，任何一条失败就整次不下单：
 
@@ -115,7 +117,7 @@ Available Resources 指你查看检查结果、调整上限时能用的数据、
 | --- | --- | --- |
 | 调仓请求记录 JSON | 每次调仓一份：`status`（`blocked` = 被拦下）、`failures`（没通过的检查）、`notes`、`margin`、`turnover`、计划订单 | S3 `strategy/{策略}/deployments/{id}/records/{执行日}T{时间点}-rebalance.json`，找 Quant Developer 取 |
 | dashboard `OXS-Strategy` 第 07 节 Pre-trade Risk | 回撤、降仓比例、保证金、上一轮未成交比例、被挡住的原因 | AWS console → CloudWatch → Dashboards |
-| dashboard `OXS-Infra` 第 09 节 Pre-trade Risk | ⑯⑰⑱ 的耗时、被挡住的调仓和原因 | 同上 |
+| dashboard `OXS-Infra` 第 09 节 Pre-trade Risk | RB7–RB9 的耗时、被挡住的调仓和原因 | 同上 |
 | 策略的风控上限 | 第 02 节表里的配置项 | `strategy/{策略}/config.yaml` 的 `paper.limits`，在 git 里 |
 | 当前账户、持仓、最近的订单 | — | Quant Developer 运行 `python -m oxs.live status {策略}` |
 | IBKR TWS | 实时账户、持仓、保证金 | 只读用户名登录 TWS |
@@ -163,8 +165,8 @@ Current Status & Roadmap 指已经能用的检查、现在的限制和计划。
 
 ## 技术索引
 
-- **C4 代码图**：![C4 Pre-trade 风控](../../../../docs/architecture/System_architecture/risk-pre-trade/C4-risk-pre-trade.svg)
+- **C4 代码图**：![C4 Pre-trade 风控](../../../../docs/architecture/System_architecture/C4_Code/C4-risk-pre-trade.svg)
 - **运行**：共享库，自己不运行。[oxs.live](../../live/README.md) 的 `rebalance` 调用全部检查，`performance` 只调用上一轮订单核对。
 - **失败原因**：每个检查返回失败原因列表，写进运行记录 JSON 的 `failures`。
-- **文件**：`previous_round.py`（⑯）、`data_freshness.py`、`weight_limits.py`、`account_status.py`（⑱）、`order_limits.py`、`margin_limits.py`（⑳）。
+- **文件**：`previous_round.py`（RB7）、`data_freshness.py`、`weight_limits.py`、`account_status.py`（RB9）、`order_limits.py`、`margin_limits.py`（RB11）。
 - **测试**：[T2 测试架构](../../../../docs/architecture/Test_architecture/README.md)。

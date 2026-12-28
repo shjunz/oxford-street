@@ -43,6 +43,7 @@ TERMS = {
         "oxs-live", "oxs-data-update", "oxs-research", "ib-gateway", "daily_sim_{strategy}",
     ],
     "cmd": [
+        "trading_round_{strategy}", "backtest_{strategy}", "daily_sim_{strategy}",
         "daily_sim", "rebalance", "performance", "data_update_{provider}", "data_update_fed", "data_update",
         "research_hypothesis", "backtest",
     ],

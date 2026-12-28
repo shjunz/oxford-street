@@ -117,7 +117,7 @@ COLUMN_EXAMPLES = {
     "owner": "strategy_example",
     "oxs_pnl": 1855.0,
     "oxs_run": "rebalance",
-    "oxs_step": "⑰ account snapshot",
+    "oxs_step": "RB8 account snapshot",
     "pnl": 1855.0,
     "previous_unfilled": 0,
     "provider": "ibkr",
@@ -186,7 +186,7 @@ EXAMPLE = "#D98E2B"
 ALARM_STATES = {"OK": "#0F766E", "ALARM": "#A23B3B", "INSUFFICIENT_DATA": "#6B7B8C"}
 
 # Fonts: one family that covers Chinese and Latin text
-FONT_FAMILY = ["Hiragino Sans GB", "Hiragino Sans"]  # Hiragino Sans has the circled numbers ⑪–㉚
+FONT_FAMILY = ["Hiragino Sans GB", "Hiragino Sans"]  # Hiragino Sans GB for the Chinese text, Hiragino Sans for the rest
 
 # Table rows drawn per widget, and Latin characters of 6-point text per grid unit
 TABLE_ROWS = 8

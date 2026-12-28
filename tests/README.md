@@ -10,7 +10,7 @@
 
 ![T2 测试追溯矩阵](../docs/architecture/Test_architecture/T2_traceability/T2-test-traceability-matrix.svg)
 
-图上的步骤编号 ①-㉚ 和 C4、D4 图相同，编号规则见 [docs/architecture/Test_architecture](../docs/architecture/Test_architecture/README.md)。
+图上的步骤编号（LC1、RB5 这类）和 任务流程图、D4 图相同，编号规则见 [docs/architecture/Test_architecture](../docs/architecture/Test_architecture/README.md)。
 
 ## 文件夹
 

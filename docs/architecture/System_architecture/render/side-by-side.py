@@ -1,11 +1,11 @@
 """
-side-by-side.py - Put the key table of a C2 SVG to the right of the diagram.
+side-by-side.py - Put the key table of an SVG (I0, C1, C2) to the right of the diagram.
 
 PlantUML stacks title, key table (legend) and diagram on top of each other and has no option to put them next
 to each other. This splits the SVG by position (above the table's frame = title, inside = table, below = diagram)
 and moves the parts: title centred at the top, diagram on the left, table on the right, both starting at the same
 height. With --stack, a second SVG without a table (the C2 read view) goes under the diagram of the first (the C2 write
-view, whose table lists the rows of both) and the result is written to a new file. Run by `make diagrams` on the C2
+view, whose table lists the rows of both) and the result is written to a new file. Run by `make diagrams` on the I0, C1 and C2
 views, after fix-elk-arrowheads.py and aws-icons.py, which need the original coordinates; an SVG without a key table,
 or one already arranged, is left unchanged.
 

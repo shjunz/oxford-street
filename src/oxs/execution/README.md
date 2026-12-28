@@ -12,8 +12,8 @@ Business Overview 指这个模块替谁做什么、在整个系统的哪一步�
 | --- | --- |
 | 业务目标 | 把"持有多少比例"变成"买卖哪个合约多少手"，按规则换月，不重复下单 |
 | 适用岗位 | Execution / Trader（主）、Risk Analyst、Strategy / Portfolio Manager（调仓日）、Operations / Quant Developer（调仓时间点） |
-| 职责 | 判断今天、现在是不是调仓时间；选当前交易的到期月合约，到期前换月；⑲ 目标权重 → 整数手订单；估算成本；㉒ 去重；㉓ 逐笔提交 |
-| 不做的事 | 不改目标权重；风控检查在 Pre-trade（⑱、⑳）；撤上一轮的单在 Pre-trade（⑯） |
+| 职责 | 判断今天、现在是不是调仓时间；选当前交易的到期月合约，到期前换月；RB10 目标权重 → 整数手订单；估算成本；RB13 去重；RB14 逐笔提交 |
+| 不做的事 | 不改目标权重；风控检查在 Pre-trade（RB9、RB11）；撤上一轮的单在 Pre-trade（RB7） |
 | 什么时候运行 | 每次 rebalance 调仓的最后一段；调仓日历也给回测用，保证回测和实盘在同一天调仓 |
 
 ### 谁验收哪个 component
@@ -25,20 +25,22 @@ Business Overview 指这个模块替谁做什么、在整个系统的哪一步�
 | --- | --- | --- | --- | --- |
 | 调仓日历 | 已实现 | Strategy / Portfolio Manager | Execution / Trader | `rebalance_sessions.py` |
 | 调仓日历 | 已实现 | Operations / Quant Developer | Execution / Trader | `rebalance_schedule.py` |
-| ⑲ 订单生成 | 已实现 | Execution / Trader | ETL / Researcher | `futures_contracts.py` |
-| ⑲ 订单生成 | 已实现 | Execution / Trader | Risk Analyst | `tradable_assets.py` |
-| ⑲ 订单生成 | 已实现 | Execution / Trader | Risk Analyst | `order_plan.py` |
-| ⑲ 订单生成 | 待确认 | Execution / Trader | Risk Analyst | 跨轮保护性订单管理 |
-| ⑲ 订单生成 | 待确认 | Execution / Trader | Risk Analyst | Combo 换月 |
+| 订单生成 | 已实现 | Execution / Trader | ETL / Researcher | `futures_contracts.py` |
+| 订单生成 | 已实现 | Execution / Trader | Risk Analyst | `tradable_assets.py` |
+| 订单生成 | 已实现 | Execution / Trader | Risk Analyst | `order_plan.py` |
+| 订单生成 | 待确认 | Execution / Trader | Risk Analyst | 跨轮保护性订单管理 |
+| 订单生成 | 待确认 | Execution / Trader | Risk Analyst | Combo 换月 |
 | 成本估算 | 已实现 | Execution / Trader | Simulation / Performance | `cost_estimate.py` |
-| ㉒-㉓ 订单提交 | 已实现 | Execution / Trader | Operations / Quant Developer | `order_submit.py` |
+| 订单提交 | 已实现 | Execution / Trader | Operations / Quant Developer | `order_submit.py` |
 <!-- component-owners:end -->
 
 ## 02. Business Workflow
 
 Business Workflow 指调仓时间、选合约和换月、从权重到订单、订单类型和提交的规则。
 
-![C3 订单生成与提交](../../../docs/architecture/System_architecture/execution/C3-execution.svg)
+**场景和步骤**：本 container 的代码执行 [Workflow_RB](../../../docs/architecture/System_architecture/C2_Container/RB_Rebalance/Workflow_RB.svg) 的 RB10、RB12–RB14；编号和每一步的转移数据见 [step-mapping.csv](../../../docs/architecture/System_architecture/render/step-mapping.csv)。
+
+![C3 订单生成与提交](../../../docs/architecture/System_architecture/C3_Component/C3-execution.svg)
 
 ### 调仓时间
 
@@ -120,7 +122,7 @@ Available Resources 指你查看订单、成交和手动操作时能用的数据
 | 订单账本 | 每笔订单的最新状态：`status`、`filled_qty`、`filled_avg_price`、`reason` | `ibkr-orders.json`，同一文件夹 |
 | 成交账本 | 每笔成交的价格、手数、手续费 | `ibkr-fills.json` |
 | dashboard `OXS-Strategy` 第 08 节 Execution | 订单数、发出、被拒、换手率、估算成本、滑点、没成交 | AWS console → CloudWatch → Dashboards |
-| dashboard `OXS-Infra` 第 10 节 Execution | ⑲–㉔ 的耗时、发出和被拒的订单 | 同上 |
+| dashboard `OXS-Infra` 第 10 节 Execution | RB10–RB15 的耗时、发出和被拒的订单 | 同上 |
 | IBKR TWS | 实时订单、成交；手动交易用户名可以手动调仓、撤单 | TWS |
 | `status`、`halt`、`flatten` | 看账户和最近订单；撤掉全部挂单；撤单并平掉全部持仓 | Quant Developer 运行，见 [实盘交易](../live/README.md) |
 | 合约信息 | 乘数、最小价格变动、最后交易日 | 公有 gold `gold/instrument/`，见 [数据ETL](../etl/README.md) |
@@ -165,7 +167,7 @@ Current Status & Roadmap 指已经能用的功能、现在的限制和计划。
 
 ## 技术索引
 
-- **C4 代码图**：![C4 订单生成与提交](../../../docs/architecture/System_architecture/execution/C4-execution.svg)
+- **C4 代码图**：![C4 订单生成与提交](../../../docs/architecture/System_architecture/C4_Code/C4-execution.svg)
 - **运行**：共享库，自己不运行。由 [oxs.live](../live/README.md) 调用；[oxs.simulation](../simulation/README.md) 也用其中的调仓日历。
-- **文件**：`rebalance_sessions.py`、`rebalance_schedule.py`（调仓日历）、`futures_contracts.py`、`tradable_assets.py`、`order_plan.py`（⑲）、`cost_estimate.py`、`order_submit.py`（㉒、㉓）。
+- **文件**：`rebalance_sessions.py`、`rebalance_schedule.py`（调仓日历）、`futures_contracts.py`、`tradable_assets.py`、`order_plan.py`（RB10）、`cost_estimate.py`、`order_submit.py`（RB13、RB14）。
 - **常量**：实物交割、用第一通知日换月的品种在 `FIRST_NOTICE_PRODUCTS`；规则还没写的品种在 `NO_ROLL_RULE_PRODUCTS`。

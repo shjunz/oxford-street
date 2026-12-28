@@ -27,7 +27,7 @@ COPY pyproject.toml uv.lock ./
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --locked --no-dev --extra live --extra aws --no-install-project
 
-# Code and strategy configs; records/ in the image are replaced by the S3 version at task start (㉘.5)
+# Code and strategy configs; records/ in the image are replaced by the S3 version at task start (step TK5)
 COPY src ./src
 COPY strategy ./strategy
 # D3 schemas: src/oxs/agent_hypothesis checks the LLM answers and its records against them
