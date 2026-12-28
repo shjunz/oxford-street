@@ -1,0 +1,60 @@
+@startuml I1-2-security-groups
+' I1-2 Security groups - 三个 security group 挂在哪些 task 上，谁能连谁；internet 主动连进来被挡住。
+' 第 3 级细节图，属于 I1 网络；subnet 和路由见 I1-1，DNS 见 I1-3。
+' 布局：从左往右 = internet → 三个 security group（各自框住挂在上面的 task）；sg-oxs-task 到 sg-ib-gateway 是唯一放行的 inbound。
+
+!include ../common/style.iuml
+!include ../../Core_Entity/links.iuml
+left to right direction
+skinparam nodesep 50
+skinparam ranksep 130
+skinparam rectangle<<sg>> {
+  BackgroundColor #FFFFFF
+  BorderColor #DD344C
+  BorderStyle dashed
+  BorderThickness 2
+}
+
+title
+<size:22><b>I1-2 security group</b></size>
+<size:14><plain>目的：每个 $awst("security group") 挂在哪些 task 上，inbound 放行谁；没有放行的连接都被挡住</plain></size>
+end title
+
+legend top left
+  <b>线怎么看</b>　实线 = 放行的连接；红色虚线 = 被 $awst("security group") 挡住的连接；起点的圈字母是连线标号（Infra_architecture 的图共用）
+  红色虚线框 = 一个 $awst("security group")，框里是挂着它的 task；规则的来源写 security group，不写 IP 段
+  三个 security group 的 outbound 都全部放行；DNS 查询（Ⓕ Ⓙ）发给 $awst("VPC DNS")，security group 管不到
+  $COLOR_KEY
+  <b>security group 规则</b>
+  |= security group |= 挂在 |= inbound |= outbound |
+  | $res("sg-ib-gateway") | $ecs("ib-gateway") | 只允许来源 = $res("sg-oxs-task")，TCP 4004（paper）、4003（live） | 全部放行 |
+  | $res("sg-oxs-task") | $ecs("oxs-live")、$ecs("oxs-data-update") | 无 | 全部放行 |
+  | $res("sg-oxs-research") | $ecs("oxs-research") | 无；$res("sg-ib-gateway") 不放行它 | 全部放行 |
+  <b>连线标号</b>（Infra_architecture 的图共用）
+  $LINK_HEAD
+  $LINK_G
+  $LINK_L
+endlegend
+
+rectangle "<$Internet{scale=0.4,color=#232F3E}>\ninternet\n任何地址主动连进来" as NET <<net>>
+
+rectangle "$aws("VPC") $res("oxs")" as VPC <<vpc>> {
+  rectangle "$res("sg-oxs-research")　inbound：无" as SGR <<sg>> {
+    rectangle "<$Fargate{scale=0.4,color=#ED7100}>\n$awst("ECS task") $ecs("oxs-research")" as RESEARCH <<app>>
+  }
+  rectangle "$res("sg-oxs-task")　inbound：无" as SGT <<sg>> {
+    rectangle "<$Fargate{scale=0.4,color=#ED7100}>\n$awst("ECS task") $ecs("oxs-live")" as LIVE <<app>>
+    rectangle "<$Fargate{scale=0.4,color=#ED7100}>\n$awst("ECS task") $ecs("oxs-data-update")" as DU <<app>>
+  }
+  rectangle "$res("sg-ib-gateway")　inbound：$res("sg-oxs-task")，TCP 4003 / 4004" as SGG <<sg>> {
+    rectangle "<$Fargate{scale=0.4,color=#ED7100}>\n$awst("ECS task") $ecs("ib-gateway")\n$res("ib-gateway.oxs.local")" as GW <<app>>
+  }
+}
+
+SGT "Ⓖ" --> SGG
+RESEARCH "Ⓖ" -[#DD344C,dashed]-> SGG
+NET "Ⓛ" -[#DD344C,dashed]-> SGT
+NET "Ⓛ" -[#DD344C,dashed]-> SGG
+NET "Ⓛ" -[#DD344C,dashed]-> SGR
+
+@enduml

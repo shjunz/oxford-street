@@ -45,7 +45,7 @@ Business Overview 指这个模块替谁做什么、在整个系统的哪一步�
 
 Business Workflow 指仿真的成交假设、收益计算、样本划分和与实盘的差别。
 
-**场景和步骤**：本 container 的代码执行 [Workflow_LC](../../../docs/architecture/System_architecture/C2_Container/LC_Lifecycle/Workflow_LC.svg) 的 LC6，[Workflow_BT](../../../docs/architecture/System_architecture/C2_Container/BT_Backtest/Workflow_BT.svg) 的 BT1–BT2，[Workflow_DS](../../../docs/architecture/System_architecture/C2_Container/DS_DailySim/Workflow_DS.svg) 的 DS1–DS2；编号和每一步的转移数据见 [step-mapping.csv](../../../docs/architecture/System_architecture/render/step-mapping.csv)。
+**场景和步骤**：本 container 的代码执行 [Workflow_LC](../../../docs/architecture/System_architecture/C2_Container/LC_Lifecycle/Workflow_LC.svg) 的 LC6，[Workflow_BT](../../../docs/architecture/System_architecture/C2_Container/BT_Backtest/Workflow_BT.svg) 的 BT1–BT2，[Workflow_DS](../../../docs/architecture/System_architecture/C2_Container/DS_DailySim/Workflow_DS.svg) 的 DS1–DS2；编号和每一步的转移数据见 [step-mapping.csv](../../../docs/architecture/Core_Entity/step-mapping.csv)。
 
 ![C3 仿真交易](../../../docs/architecture/System_architecture/C3_Component/C3-simulation.svg)
 
@@ -112,7 +112,7 @@ strategy_example：IS 到 2025-06-30，Embargo 21 个交易日，之后是 OOS�
 
 ## 03. Available Resources
 
-Available Resources 指你能用的报告、数据和工具。样例见 [报告样例](../../../docs/report_example/README.md)。
+Available Resources 指你能用的报告、数据和工具。样例见 [报告样例](../../../docs/Deployed_Strategy/report_example/README.md)。
 
 | 资源 | 内容 | 文件或位置 |
 | --- | --- | --- |

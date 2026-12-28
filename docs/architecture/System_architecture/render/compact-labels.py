@@ -1,6 +1,6 @@
 """Finish a Structurizr-exported PlantUML view: labels, key table, boundary titles, badges.
 
-Three kinds of view, told apart by their title:
+Two kinds of view, told apart by their title:
 
 - Static views (C1 System Context, C2 Container, C3 Component): no arrow carries a step number (steps.py checks
   workspace.dsl). In C1 and C2 every arrow shows only a number 1, 2, 3… in the order of workspace.dsl, valid in that
@@ -10,11 +10,8 @@ Three kinds of view, told apart by their title:
 - Dynamic views (sequence diagrams, one per scene; their exported first title line "Dynamic View: …" is dropped): each message shows its step number ("RB5"); the key table takes the
   step's text from step-mapping.csv (steps.py), adds the message's own "｜<detail>", and says in which C3 the code is and
   in which D4 diagram the data. One colour per scene: the message arrows are drawn in it.
-- The deployment view: numbered arrows (the TK steps) show their number next to the arrow's start, unnumbered ones a
-  letter; the key table above the diagram (side-by-side.py moves it to the right) has one row per number.
 
-All views: arrows tagged "Undirected" are drawn without an arrowhead, "HeadLabel" carry their number at the arrow's end,
-"NoKey" are plain lines without label; "{steps}" in a view title becomes the list of steps the view draws; container
+All views: arrows tagged "NoKey" are plain lines without label; "{steps}" in a view title becomes the list of steps the view draws; container
 and component views get titled boundaries (Oxford Street and each container with its code path). Run by
 `make diagrams` after the Structurizr export and before PlantUML renders the .puml.
 
@@ -45,7 +42,6 @@ KEY_SIZE = 22  # key table text
 # Dynamic (sequence) views: "a -> b <<style>> : 3: RB5｜detail"
 SEQ = re.compile(r'^(\S+) (-+>) (\S+) <<(Relationship-[A-Za-z0-9+/=]+)>> : (\d+): (.*)$')
 SEQ_ALIGN = "direction"  # message number sits at the sending end of the arrow
-OTHER_PHASE = "其他（无编号）"
 PHASE_BG = "#EEEEEE"
 # One colour per scene: arrows of a dynamic view, numbers in the deployment view's key table
 SCENE_COLOURS = {
@@ -75,7 +71,7 @@ CONTAINER_PATHS = {
     "策略加载": "/src/oxs/strategy_loader",
     "券商接口定义": "/src/oxs/broker_interface",
 }
-# Container boxes in the C2 container and deployment views also show their folder under the name
+# Container boxes in the C2 container view also show their folder under the name
 STORE_PATHS = {
     "策略数据": "/strategy/{name}",
     "共享数据": "/providers、/gold、/feature、/research",
@@ -88,7 +84,7 @@ STEPS_PLACEHOLDER = "{steps}"
 
 
 def path_containers(puml: str) -> str:
-    """Container and deployment views: add each container's folder under its name ('==策略包\\n/strategy/{name}')."""
+    """Container views: add each container's folder under its name ('==策略包\\n/strategy/{name}')."""
     for name, path in {**CONTAINER_PATHS, **STORE_PATHS}.items():
         puml = re.sub(rf'(rectangle|database) "=={re.escape(name)}\\n(<size:16>\[Container)',
                       lambda m: f'{m.group(1)} "=={name}\\n<size:20>{path}</size>\\n{m.group(2)}', puml)
@@ -140,42 +136,6 @@ def step_text(step: str, details: list[str]) -> tuple[str, list[str]]:
     return row["转移数据"], list(dict.fromkeys(items + [d for d in details if d]))
 
 
-# Deployment views: AWS service icons from PlantUML's bundled awslib14, in AWS category colours,
-# written above the title of each node whose title starts with the key; aws-icons.py then moves
-# them to the box's top-left corner
-AWS_INCLUDES = [
-    "!include <awslib14/AWSCommon>",
-    "!include <awslib14/ApplicationIntegration/EventBridge>",
-    "!include <awslib14/SecurityIdentityCompliance/SecretsManager>",
-    "!include <awslib14/ManagementGovernance/SystemsManagerParameterStore>",
-    "!include <awslib14/Storage/SimpleStorageService>",
-    "!include <awslib14/Containers/Fargate>",
-    "!include <awslib14/MachineLearning/MachineLearning>",
-]
-AWS_ICONS = {
-    "==EventBridge Scheduler": "<$EventBridge{scale=0.35,color=#E7157B}>",
-    "==Secrets Manager": "<$SecretsManager{scale=0.35,color=#DD344C}>",
-    "==SSM Parameter Store": "<$SystemsManagerParameterStore{scale=0.35,color=#E7157B}>",
-    "Amazon S3\\n": "<$SimpleStorageService{scale=0.35,color=#7AA116}>",
-    "ECS task: ": "<$Fargate{scale=0.35,color=#ED7100}>",
-    "ECS service: ": "<$Fargate{scale=0.35,color=#ED7100}>",
-    # awslib14 predates Amazon Bedrock: the Machine Learning category icon stands in for it
-    "==Amazon Bedrock": "<$MachineLearning{scale=0.35,color=#01A88D}>",
-}
-# Deployment nodes tagged "Unwrapped" in workspace.dsl: their box is dropped, their contents stay
-UNWRAPPED = re.compile(r'^rectangle "[^"]*" <<DeploymentNode-([A-Za-z0-9+/=]+)>> as \S+ \{$')
-
-
-def add_aws_icons(puml: str) -> str:
-    """Deployment views: put the AWS service icon above the title of each AWS node."""
-    if "Deployment View:" not in puml:
-        return puml
-    for title, icon in AWS_ICONS.items():
-        puml = re.sub(rf'^(\s*rectangle "){re.escape(title)}',
-                      lambda m: f"{m.group(1)}{icon}\\n{title}", puml, flags=re.M)
-    return puml.replace("@startuml", "@startuml\n" + "\n".join(AWS_INCLUDES), 1)
-
-
 # C3 boxes: deployment status tag of workspace.dsl -> badge under the technology line (legend text in arrows.py)
 OWNER_COLOUR = "#1F4E79"
 DEPLOY_BADGES = {
@@ -206,51 +166,10 @@ def no_auto_wrap(puml: str) -> str:
     """All views: no box wraps its text by width (lines break only at \\n in workspace.dsl), as in the D4 and I diagrams."""
     puml = re.sub(r"^\s*MaximumWidth: \d+;\n", "", puml, flags=re.M)
     lines = puml.split("\n")
-    # After the awslib14 includes, whose AWSCommon turns wrapping on
-    at = max((i for i, line in enumerate(lines) if line.startswith(("@startuml", "!include <awslib"))), default=0)
+    # Right after @startuml
+    at = next((i for i, line in enumerate(lines) if line.startswith("@startuml")), 0)
     lines[at + 1:at + 1] = ["skinparam wrapWidth 0", "skinparam maxMessageSize 0"]
     return "\n".join(lines)
-
-
-def node_notes(puml: str) -> str:
-    """Deployment views: a node technology 'X｜note' shows the note on its own line under '[Deployment Node: X]' (#C00001: aws-icons.py centres it and turns it red)."""
-    return re.sub(r'(<size:22>\[Deployment Node: [^\]｜]*)｜([^\]]*)\]</size>',
-                  r'\1]</size>\\n<size:26><color:#C00001>\2</color></size>', puml)
-
-
-def unwrap_nodes(puml: str) -> str:
-    """Deployment views: drop the box of each node tagged Unwrapped, keeping what is inside; its arrows go to the box inside."""
-    lines = puml.split("\n")
-    out = []
-    depth = None  # brace depth of the node being dropped
-    level = 0
-    dropped = {}  # alias of a dropped node -> alias of the first box inside it
-    node = None
-    for line in lines:
-        m = UNWRAPPED.match(line.strip())
-        if depth is None and m and "Unwrapped" in tags_of(m.group(1)):
-            depth = level
-            level += 1
-            node = line.strip().split()[-2]
-            continue
-        if depth is not None and node not in dropped:
-            inner = re.search(r" as (\S+)", line)
-            if inner:
-                dropped[node] = inner.group(1).rstrip("{").strip()
-        if line.strip().endswith("{"):
-            level += 1
-        elif line.strip() == "}":
-            level -= 1
-            if depth is not None and level == depth:
-                depth = None
-                continue
-        out.append(line[2:] if depth is not None and line.startswith("  ") else line)
-    puml = "\n".join(out)
-    for alias, inner in dropped.items():
-        puml = re.sub(rf"(?m)^({re.escape(alias)})( \S*-\S*> )", rf"{inner}\2", puml)
-        # only the dropped node itself: the boxes inside it have aliases that start with its alias and a dot
-        puml = re.sub(rf"(?m)^(\S+ \S*-\S*> ){re.escape(alias)}(?![\w.])", rf"\1{inner}", puml)
-    return puml
 
 
 def title_boundaries(puml: str) -> str:
@@ -285,14 +204,11 @@ def check_table(view: str, shown: set[str], listed: set[str]) -> None:
 
 def finish(puml: str) -> str:
     """The changes every view gets, before its arrows are rewritten."""
-    puml = unwrap_nodes(puml)
-    puml = add_aws_icons(puml)
     puml = no_auto_wrap(puml)
-    puml = node_notes(puml)
     puml = title_boundaries(puml)
     puml = escape_names(puml)
     puml = deploy_badges(puml)
-    if "Container View:" in puml or "Deployment View:" in puml:
+    if "Container View:" in puml:
         puml = path_containers(puml)
     return puml
 
@@ -304,7 +220,7 @@ def view_title(puml: str) -> str:
 
 def legend(view: str, lines: list[str], body: list[str], sequence: bool = False, numbered_view: bool = True) -> list[str]:
     """Legend at the top left: what the arrows and boxes mean, then the key table."""
-    # Left: the AWS icon library of the deployment view centres all text by default
+    # Every line of the legend starts at its left edge
     return [f"skinparam legendFontSize {KEY_SIZE}", "<style>", "legend {", "  HorizontalAlignment left", "}",
             "</style>", "legend top left", *arrow_guide(view, lines, sequence=sequence, numbered=numbered_view),
             *body, "endlegend"]
@@ -411,7 +327,7 @@ def static(puml: str, folder: Path | None = None, scene: str | None = None) -> s
             out.append(line)
             continue
         _, src, dst, style, tags, text, tech, _ = arrow_at[i]
-        arrow = "--" if "Undirected" in tags else "-->"
+        arrow = "-->"
         label = REL.match(line).group(5)
         if numbering and numbers[i] is not None:
             # Same colour as the number in the table: the scene's in a workflow's C2 and in the full C2's parts
@@ -423,7 +339,7 @@ def static(puml: str, folder: Path | None = None, scene: str | None = None) -> s
         if "NoKey" in tags and not numbering or not label:
             out.append(f"{src} {arrow} {dst} <<{style}>>")
             continue
-        # The number sits at the arrow's start, like I0 and the task workflows; C3 without numbers keeps its label
+        # The number sits at the arrow's start, like the task workflows; C3 without numbers keeps its label
         out.append(f'{src} "{label}" {arrow} {dst} <<{style}>>' if numbering else f'{src} {arrow} {dst} <<{style}>> : "{label}"')
     end = out.index("@enduml")
     out = out[:end] + legend(view, out, table if numbering else [], numbered_view=numbering) + out[end:]
@@ -484,68 +400,6 @@ def scene_views(puml: str, folder: Path) -> dict[str, str]:
                       "\n".join(lines), count=1)
         views[scene] = static(text, folder, scene)
     return views
-
-
-def deployment(puml: str) -> str:
-    """Deployment view: numbers (TK) or letters on the arrows, their text in a key table."""
-    view = view_title(puml)
-    rows = {}  # key -> [data, effects, technology, tasks]
-    shown = set()
-    letters = iter("ABCDEFGHIJKLMNOPQRSTUVWXYZ")
-    lines = []
-    for line in puml.split("\n"):
-        m = REL.match(line)
-        if not m:
-            lines.append(line)
-            if BOX.match(line):
-                shown |= step_refs(line)
-            continue
-        src, dst, style, encoded, label = m.groups()
-        label = label or ""
-        tech = ""
-        t = TECH.search(label)
-        if t:
-            tech, label = t.group(1), label[: t.start()]
-        tags = tags_of(encoded)
-        arrow = "--" if "Undirected" in tags else "-->"
-        if "NoKey" in tags:
-            lines.append(f"{src} {arrow} {dst} <<{style}>>")
-            continue
-        keys = []
-        for step, tasks, text in split_steps(label):
-            key = step or next(letters)
-            keys.append(key)
-            if step:
-                data, effects = step_text(step, [x.strip() for x in text.split("｜") if x.strip()])
-            else:
-                text = re.sub(r"^\[[\w,]+\]\s*", "", text)
-                data, effects = text.partition(EFFECT_SEP)[0].strip(), effects_of(text)
-            row = rows.setdefault(key, [data, [], tech, []])
-            row[1] += [e for e in effects if e not in row[1]]
-            row[2] = row[2] or tech
-            row[3] += [x for x in tasks if x not in row[3]]
-        shown |= {k for k in keys if STEP_RE.fullmatch(k)}
-        number = f'"<size:{LABEL_SIZE}>**{" ".join(join_steps(keys))}**</size>"'
-        if "HeadLabel" in tags:
-            lines.append(f"{src} {arrow} {number} {dst} <<{style}>>")
-        else:
-            lines.append(f"{src} {number} {arrow} {dst} <<{style}>>")
-
-    table = ["|= 编号 |= 任务 |= 转移数据 |= 作用 |= 协议 |"]
-    current = 0
-    for key in sorted(rows, key=lambda k: (0, step_key(k), "") if STEP_RE.fullmatch(k) else (1, (), k)):
-        scene = scene_of(key) if STEP_RE.fullmatch(key) else None
-        if scene != current:
-            current = scene
-            heading = f"{scene} {SCENES[scene][0]}（{SCENES[scene][1]}）" if scene else OTHER_PHASE
-            table.append(f"|<{PHASE_BG}> |<{PHASE_BG}> |<{PHASE_BG}> **{heading}** |<{PHASE_BG}> |<{PHASE_BG}> |")
-        data, effects, tech, tasks = rows[key]
-        colour = SCENE_COLOURS.get(scene, "#444444")
-        table.append(f"| <color:{colour}>**{key}**</color> | {'、'.join(tasks) or '—'} | {data} | {numbered(effects)} | {tech} |")
-    check_table(view, shown, set(rows))
-    end = lines.index("@enduml")
-    out = lines[:end] + legend(view, lines, table) + lines[end:]
-    return fill_title("\n".join(out), list(rows))
 
 
 def d4_cell(row: dict[str, str]) -> str:
@@ -615,8 +469,6 @@ def rewrite(puml: str, folder: Path | None = None) -> str:
     if any(SEQ.match(line) for line in puml.split("\n")):
         return compact_sequence(puml)
     puml = finish(puml)
-    if "Deployment View:" in puml:
-        return deployment(puml)
     if any(kind in puml for kind in STATIC_VIEWS):
         return static(puml, folder)
     sys.exit(f"compact-labels: 认不出视图类型：{view_title(puml)}")

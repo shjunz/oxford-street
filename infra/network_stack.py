@@ -2,7 +2,7 @@
 network_stack.py - The VPC, its two public subnets, the S3 gateway endpoint, the security groups and the oxs.local namespace.
 """
 
-# The design is I1 (docs/architecture/Infra_architecture/I1-network.svg): no private subnet and no NAT
+# The design is I1 (docs/architecture/Infra_architecture/I1_Network/I1-network.svg): no private subnet and no NAT
 # Gateway (AD-4); S3 through the free gateway endpoint (AD-5); inbound blocked by security
 # groups whose sources are security groups (AD-7); the gateway found by name (AD-6).
 

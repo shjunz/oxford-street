@@ -6,9 +6,11 @@ infra/dashboards.py as deployed. Every Logs Insights table runs its own query an
 metrics over the time range the dashboard opens with; a widget with no data there is filled with the example
 values of this file and marked 示例数字 on the page. Per dashboard it writes
 
-    docs/report_example/2_cloudwatch_dashboard/{dashboard}.json   what was read (no AWS account ids, ARNs or IBKR accounts, AD-42)
-    docs/report_example/2_cloudwatch_dashboard/{dashboard}.pdf    the sample, drawn from the .json only
+    docs/Deployed_Strategy/report_example/2_cloudwatch_dashboard/{dashboard}.json   what was read (no AWS account ids, ARNs or IBKR accounts, AD-42)
+    docs/Deployed_Strategy/report_example/2_cloudwatch_dashboard/{dashboard}.pdf    the sample, drawn from the .json only
 
+After each section comes a reading page («怎么看») with the text of reading-guide.md next to this file, for each
+dashboard that has a # part there; a section or titled widget that is only in one of the two stops the script.
 A table column or a metric line without an example value, or an example value no widget uses, stops the script:
 add or remove the example here when a dashboard changes (tests/unit_test/infra/test_dashboard_example.py checks
 the same against infra/dashboards.py). Run from the repository root with an AWS login by `make dashboard-examples`,
@@ -44,10 +46,15 @@ from matplotlib.patches import FancyBboxPatch
 DASHBOARDS = ["OXS-Infra", "OXS-Strategy"]
 REGION = "eu-west-2"
 
-# Output folder, and the strategy_example replay whose daily P&L stands in for the strategy metrics, relative to
-# the repository root
-OUT_DIR = Path("docs/report_example/2_cloudwatch_dashboard")
-REPLAY_PNL = Path("docs/report_example/3_Task_report/live/strategy-pnl.csv")
+# Output folder, the strategy_example replay whose daily P&L stands in for the strategy metrics, and the text of
+# the reading page after each section, relative to the repository root
+OUT_DIR = Path("docs/Deployed_Strategy/report_example/2_cloudwatch_dashboard")
+REPLAY_PNL = Path("docs/Deployed_Strategy/report_example/3_Task_report/live/strategy-pnl.csv")
+GUIDE = Path("docs/render/dashboard_example/reading-guide.md")
+
+# The ### headings of every section of the reading guide, in order, and the key of a dashboard's cover text
+GUIDE_HEADINGS = ["这一节回答什么问题", "每个 widget 怎么看", "异常时做什么"]
+COVER = ""
 
 # Filter tokens of the dashboard variables (infra/dashboards.py TOKEN): a sample shows everything
 TOKEN = re.compile(r"__oxs_[a-z]+__")
@@ -192,6 +199,13 @@ FONT_FAMILY = ["Hiragino Sans GB", "Hiragino Sans"]  # Hiragino Sans GB for the 
 TABLE_ROWS = 8
 CHARS_PER_UNIT = 9
 
+# Reading page: font size, colour and indent (inches) per block kind, width of the text column (inches), and the
+# width of one Latin character as a share of the font size
+GUIDE_STYLE = {"h3": (10.5, SERIES[0], 0.0), "h4": (8.5, TEXT, 0.15), "bullet": (8, TEXT, 0.3),
+               "sub": (7.5, TEXT, 0.55), "text": (8, TEXT, 0.15)}
+GUIDE_WIDTH = 11.0
+CHAR_EM = 0.6
+
 # %%
 # Dashboard Body
 
@@ -239,8 +253,9 @@ def query_parts(query):
 # Columns of the rows a query returns
 def query_columns(lines):
     """
-    Columns of a Logs Insights query result: the group-by fields and the
-    aggregates of its last stats line, or the fields of its fields lines.
+    Columns of a Logs Insights query result: the fields of its display line,
+    or the group-by fields and the aggregates of its last stats line, or the
+    fields of its fields lines.
 
     Parameters
     ----------
@@ -263,7 +278,13 @@ def query_columns(lines):
     ['task', 'owner', 'runs', 'max_s']
     >>> query_columns(["fields @timestamp, exit_code", "sort @timestamp desc"])
     ['@timestamp', 'exit_code']
+    >>> query_columns(["stats latest(@timestamp) as t_ms by p", "fields fromMillis(t_ms) as t", "display p, t"])
+    ['p', 't']
     """
+
+    display = [line[8:] for line in lines if line.startswith("display ")]
+    if display:
+        return [_name(x) for x in _items(display[-1])]
 
     stats = [line[6:] for line in lines if line.startswith("stats ")]
     if stats:
@@ -391,6 +412,138 @@ def check(bodies):
     if errors:
         raise ValueError("the dashboards changed, update docs/render/dashboard_example/build.py:\n  "
                          + "\n  ".join(errors))
+
+# %%
+# Reading Guide
+
+# Blocks of the reading guide, per dashboard and section
+def reading_guide(text):
+    """
+    Read the reading guide: the text before the first dashboard is about the
+    file itself and is skipped.
+
+    Parameters
+    ----------
+    text : str
+        reading-guide.md: "# {dashboard}", "## {section}", "### {heading}",
+        "#### {widget title}", "- " bullets, "  - " sub-bullets and lines of text.
+
+    Returns
+    -------
+    guide : dict of str to dict of str to list of (str, str)
+        Per dashboard, per section title: (kind, text) blocks in order, kind
+        one of h3, h4, bullet, sub, text. The blocks between the dashboard's
+        # heading and its first section are the cover text, under COVER.
+
+    Raises
+    ------
+    ValueError
+        If a # heading after the first is not a dashboard of DASHBOARDS.
+
+    Examples
+    --------
+    >>> reading_guide("# About\\nskipped\\n# OXS-Strategy\\ncover\\n## 01. Overview\\n### 异常时做什么\\n- look\\n  further\\n  - `a`：b")
+    {'OXS-Strategy': {'': [('text', 'cover')], '01. Overview': [('h3', '异常时做什么'), ('bullet', 'look further'), ('sub', '`a`：b')]}}
+    """
+
+    guide, dashboard, section, blocks, first = {}, None, None, None, True
+    for line in text.splitlines():
+        stripped = line.strip()
+        if line.startswith("# "):
+            if not first and stripped[2:] not in DASHBOARDS:
+                raise ValueError(f"reading guide: # {stripped[2:]} is not one of {DASHBOARDS}")
+            dashboard, section, first = (None if first else stripped[2:]), COVER, False
+            if dashboard:
+                blocks = []
+                guide[dashboard] = {COVER: blocks}
+        elif dashboard is None:
+            continue
+        elif line.startswith("## "):
+            section, blocks = stripped[3:], []
+            guide[dashboard][section] = blocks
+        elif not stripped:
+            continue
+        elif line.startswith("#### "):
+            blocks.append(("h4", stripped[5:]))
+        elif line.startswith("### "):
+            blocks.append(("h3", stripped[4:]))
+        elif line.startswith("- "):
+            blocks.append(("bullet", stripped[2:]))
+        elif line.startswith(" ") and stripped.startswith("- "):
+            blocks.append(("sub", stripped[2:]))
+        elif blocks and blocks[-1][0] in ("bullet", "sub", "text") and line.startswith(" "):
+            blocks[-1] = (blocks[-1][0], f"{blocks[-1][1]} {stripped}")
+        else:
+            blocks.append(("text", stripped))
+
+    return guide
+
+# Columns a sub-bullet explains: the `names` before its first ：
+def _explained(text):
+    return re.findall(r"`([^`]+)`", text.split("：")[0])
+
+# Sections, widget titles and table columns the reading guide has and the dashboard lacks, and the other way round
+def check_guide(name, guide, titles):
+    """
+    Compare the reading guide of one dashboard with its sections, widgets and
+    table columns. A column is explained by a sub-bullet under its widget that
+    starts with the column name in backticks, e.g. "  - `runs`：次数".
+
+    Parameters
+    ----------
+    name : str
+        Dashboard name.
+    guide : dict of str to list of (str, str)
+        reading_guide()[name].
+    titles : list of (str, list of (str, list of str))
+        Section title and per widget its title and table columns (empty for
+        a graph or alarm widget); widgets without a title (the N/A texts) are
+        left out.
+
+    Raises
+    ------
+    ValueError
+        If a section or a widget is in only one of the two.
+        If a table column has no sub-bullet, or a sub-bullet names a column the table does not have.
+        If a section's ### headings are not GUIDE_HEADINGS.
+        If a #### widget is outside the ### 每个 widget 怎么看 part.
+    """
+
+    errors, sections = [], {s: dict(widgets) for s, widgets in titles}
+    errors += [f"section {s}: not in the reading guide" for s in sections if s not in guide]
+    errors += [f"section {s}: in the reading guide, not on the dashboard" for s in guide
+               if s not in sections and s != COVER]
+    for section, blocks in guide.items():
+        if section == COVER:
+            continue
+        headings = [t for kind, t in blocks if kind == "h3"]
+        if headings != GUIDE_HEADINGS:
+            errors.append(f"section {section}: ### headings are {headings}, not {GUIDE_HEADINGS}")
+        part, written = None, {}
+        for kind, text in blocks:
+            if kind == "h3":
+                part, widget = text, None
+            elif kind == "h4":
+                if part != GUIDE_HEADINGS[1]:
+                    errors.append(f"section {section}: #### {text} is not under ### {GUIDE_HEADINGS[1]}")
+                widget = text
+                written[widget] = []
+            elif kind == "sub" and widget is not None:
+                written[widget] += _explained(text)
+        if section not in sections:
+            continue
+        widgets = sections[section]
+        errors += [f"section {section}, widget {w}: not in the reading guide" for w in widgets if w not in written]
+        errors += [f"section {section}, widget {w}: in the reading guide, not on the dashboard"
+                   for w in written if w not in widgets]
+        for w, columns in widgets.items():
+            if w in written:
+                errors += [f"section {section}, widget {w}, column {c}: no `{c}`： sub-bullet"
+                           for c in columns if c not in written[w]]
+                errors += [f"section {section}, widget {w}, column {c}: explained, not in the table"
+                           for c in written[w] if columns and c not in columns]
+    if errors:
+        raise ValueError(f"{name} and {GUIDE} differ:\n  " + "\n  ".join(errors))
 
 # %%
 # Examples
@@ -702,11 +855,11 @@ def _cut(text, width):
 
     return out + "…"
 
-# Text broken into lines of a width
+# Text broken into lines of a width; closing punctuation stays at the end of its line
 def _wrap(text, width):
     lines, line = [], ""
     for word in re.findall(r"[A-Za-z0-9_./$:·+\-–()=%]+|\s|.", text):
-        if _width(line + word) > width and line:
+        if _width(line + word) > width and line and word not in "、，。；：）」":
             lines.append(line.rstrip())
             line = word.lstrip()
         else:
@@ -858,9 +1011,43 @@ def _draw_section(pdf, doc, section, preview):
             draw[widget["type"]](fig, inner, widget)
     _save(pdf, fig, preview, section["title"][:2])
 
-# First page: what the sample is and where its numbers come from
-def _draw_cover(pdf, doc, preview):
-    fig = plt.figure(figsize=(MARGIN * 2 + COLUMNS * UNIT_W, 6))
+# Lines of the reading page: (indent, size, colour, bold, space above, text), all sizes in inches but the font
+def _guide_lines(blocks):
+    out = []
+    for kind, text in blocks:
+        size, colour, indent = GUIDE_STYLE[kind]
+        text = re.sub(r"\*\*|`", "", text)
+        mark, hang = {"bullet": ("• ", 0.12), "sub": ("– ", 0.12)}.get(kind, ("", 0.0))
+        width = int((GUIDE_WIDTH - indent - hang) / (size * CHAR_EM / 72))
+        above = {"h3": 0.22, "h4": 0.12, "sub": 0.01}.get(kind, 0.03)
+        for i, line in enumerate(_wrap(text, width).split("\n")):
+            out.append((indent + (hang if i else 0.0), size, colour, kind in ("h3", "h4"),
+                        above if i == 0 else 0.0, (mark if i == 0 else "") + line))
+
+    return out
+
+# Reading page of one section: what it answers, how to read each widget, what to do when a value is off
+def _draw_guide(pdf, doc, section, blocks, preview):
+    head = 0.9
+    lines = _guide_lines(blocks)
+    body = sum(above + size * 1.7 / 72 for _, size, _, _, above, _ in lines)
+    page_w, page_h = MARGIN * 2 + COLUMNS * UNIT_W, head + body + MARGIN
+    fig = plt.figure(figsize=(page_w, page_h))
+    fig.text(MARGIN / page_w, 1 - 0.35 / page_h, f"{section['title']} · 怎么看", fontsize=14, fontweight="bold",
+             color=TEXT, va="top")
+    fig.text(1 - MARGIN / page_w, 1 - 0.4 / page_h, f"{doc['dashboard']} 样例 · 文字在 {GUIDE}", fontsize=7.5,
+             color=MUTED, va="top", ha="right")
+    y = head - 0.1
+    for indent, size, colour, bold, above, text in lines:
+        y += above
+        fig.text((MARGIN + indent) / page_w, 1 - y / page_h, text, fontsize=size, color=colour, va="top",
+                 fontweight="bold" if bold else "normal")
+        y += size * 1.7 / 72
+    _save(pdf, fig, preview, f"{section['title'][:2]}-guide")
+
+# First page: what the sample is, where its numbers come from, whether reading pages follow the sections, and
+# the cover text of the reading guide (e.g. what to type in the filters)
+def _draw_cover(pdf, doc, preview, guided, cover):
     data = [w for s in doc["sections"] for w in s["widgets"] if w["type"] in ("log", "metric")]
     examples = sum(1 for w in data if w["example"])
     lines = [
@@ -870,21 +1057,35 @@ def _draw_cover(pdf, doc, preview):
         f"每个表格运行它自己的 Logs Insights 查询，每张图读它自己的 metric。{len(data)} 个表格和图里有 {examples} 个"
         "在这段时间没有数据，标了「示例数字」，",
         "数字是 docs/render/dashboard_example/build.py 里的示例值，策略的累计收益、回撤和每日 PnL 用 strategy_example "
-        "的本机重放（docs/report_example/3_Task_report/live/）。",
+        "的本机重放（docs/Deployed_Strategy/report_example/3_Task_report/live/）。",
         "AWS 账号 ID、ARN、IBKR 账户号和邮箱已去掉。版式和 CloudWatch 上不完全一样，每个 metric、每个表格的每一列都画出来了。",
+        *([f"每节后面一页「怎么看」：这一节回答什么问题、每个 widget 怎么看、异常时做什么；只在样例 PDF 里，文字在 {GUIDE}。"]
+          if guided else []),
         *_wrap("Section：" + "、".join(s["title"] for s in doc["sections"]), 190).split("\n"),
     ]
-    y = 0.86
+    # Heights in inches: the title, then 0.42 per line, then the cover text of the reading guide
+    extra = _guide_lines(cover)
+    page_w = MARGIN * 2 + COLUMNS * UNIT_W
+    page_h = max(6.0, 0.84 + 0.84 + 0.42 * (len(lines) - 1) + sum(a + s * 1.7 / 72 for _, s, _, _, a, _ in extra)
+                 + MARGIN)
+    fig = plt.figure(figsize=(page_w, page_h))
+    y = 0.84
     for i, line in enumerate(lines):
-        fig.text(MARGIN / fig.get_figwidth(), y, line, fontsize=20 if i == 0 else 9,
+        fig.text(MARGIN / page_w, 1 - y / page_h, line, fontsize=20 if i == 0 else 9,
                  fontweight="bold" if i == 0 else "normal", color=TEXT, va="top")
-        y -= 0.14 if i == 0 else 0.07
+        y += 0.84 if i == 0 else 0.42
+    for indent, size, colour, bold, above, text in extra:
+        y += above
+        fig.text((MARGIN + indent) / page_w, 1 - y / page_h, text, fontsize=size, color=colour, va="top",
+                 fontweight="bold" if bold else "normal")
+        y += size * 1.7 / 72
     _save(pdf, fig, preview, "00")
 
 # PDF of one dashboard
-def draw(doc, path, preview=None):
+def draw(doc, path, preview=None, guide=None):
     """
-    Draw the sample PDF of a dashboard: a cover page, then one page per section.
+    Draw the sample PDF of a dashboard: a cover page, then one page per section,
+    each followed by its reading page when there is a reading guide.
 
     Parameters
     ----------
@@ -894,6 +1095,8 @@ def draw(doc, path, preview=None):
         PDF to write.
     preview : Path or None
         Folder to also write each page into as PNG, for checking the layout.
+    guide : dict of str to list of (str, str) or None
+        reading_guide()[dashboard], checked by check_guide; None for no reading pages.
     """
 
     plt.rcParams["font.family"] = FONT_FAMILY
@@ -902,9 +1105,11 @@ def draw(doc, path, preview=None):
     with PdfPages(path, metadata={"Title": f"{doc['dashboard']} sample", "CreationDate": None}) as pdf:
         if preview:
             preview.mkdir(parents=True, exist_ok=True)
-        _draw_cover(pdf, doc, preview)
+        _draw_cover(pdf, doc, preview, guide is not None, (guide or {}).get(COVER, []))
         for section in doc["sections"]:
             _draw_section(pdf, doc, section, preview)
+            if guide is not None:
+                _draw_guide(pdf, doc, section, guide[section["title"]], preview)
 
 # %%
 # Main
@@ -932,9 +1137,13 @@ def main():
             doc = redact(read_dashboard(name, body, session, now, args.root))
             (out / f"{name}.json").write_text(json.dumps(doc, ensure_ascii=False, indent=1) + "\n")
 
+    guide = reading_guide((args.root / GUIDE).read_text())
     for name in DASHBOARDS:
-        draw(json.loads((out / f"{name}.json").read_text()), out / f"{name}.pdf",
-             args.preview / name if args.preview else None)
+        doc = json.loads((out / f"{name}.json").read_text())
+        if name in guide:
+            check_guide(name, guide[name], [(s["title"], [(w["title"], w.get("columns", [])) for w in s["widgets"]
+                                                          if w["title"]]) for s in doc["sections"]])
+        draw(doc, out / f"{name}.pdf", args.preview / name if args.preview else None, guide.get(name))
         print(f"wrote {OUT_DIR / name}.pdf")
 
 

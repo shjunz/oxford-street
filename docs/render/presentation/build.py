@@ -11,6 +11,7 @@ with matplotlib; positions are in inches from the top-left corner of the slide. 
 # %%
 # Imports
 import argparse
+import csv
 import re
 from pathlib import Path
 
@@ -29,6 +30,9 @@ from matplotlib.textpath import TextToPath
 
 # Output file, relative to the repository root
 OUT_PATH = Path("docs/presentation/oxs-architecture.pdf")
+
+# Folder of the classification tables (registry.md, step-mapping.csv, data-dictionary.csv…), relative to the repository root
+CORE_DIR = Path("docs/architecture/Core_Entity")
 
 # Slide size in inches (16:9) and the side margin
 W, H, M = 13.333, 7.5, 0.6
@@ -105,6 +109,8 @@ class Slide:
 
     # Folder for PNG previews of every slide; None writes only the PDF
     preview_dir = None
+    # Repository root, for slides that read their numbers from the repository
+    root = Path(".")
 
     def __init__(self, pdf, title=None, dark=False):
         self.pdf = pdf
@@ -222,6 +228,40 @@ class Slide:
             page = self.pdf.get_pagecount()
             self.fig.savefig(Slide.preview_dir / f"slide-{page:02d}.png", dpi=80, facecolor=self.fig.get_facecolor())
         plt.close(self.fig)
+
+
+# %%
+# Core Entity Counts
+
+def core_counts(root):
+    """
+    Size of each level of the two classification hierarchies in docs/architecture/Core_Entity/.
+
+    Parameters
+    ----------
+    root : Path
+        Repository root.
+
+    Returns
+    -------
+    counts : dict
+        Domain IDs, entity, dataset and dataset layer counts from registry.md; field count from data-dictionary.csv;
+        scene prefixes, step and sub-step counts from step-mapping.csv.
+    """
+    registry = (root / CORE_DIR / "registry.md").read_text(encoding="utf-8")
+    section = {m.group(1): m.group(2) for m in re.finditer(r"^## (R\d) [^\n]*\n(.*?)(?=^## |\Z)", registry, re.M | re.S)}
+    # R1: the domain table comes before the table of external systems
+    domains = re.findall(r"^\| [^|]+ \| `([A-Z]+)` \|", section["R1"].split("外部系统的 ID")[0], re.M)
+    entities = re.findall(r"^\| [A-Z]+-\d+ \|", section["R2"], re.M)
+    datasets = re.findall(r"^\| `[^`]+` \| ([^|]+) \|", section["R3"], re.M)
+    with open(root / CORE_DIR / "step-mapping.csv", encoding="utf-8") as f:
+        steps = [row["编号"] for row in csv.DictReader(f)]
+    with open(root / CORE_DIR / "data-dictionary.csv", encoding="utf-8-sig") as f:
+        fields = sum(1 for _ in csv.DictReader(f))
+    return {"domains": domains, "entities": len(entities), "fields": fields, "datasets": len(datasets),
+            "layers": len({layer.strip() for layer in datasets}),
+            "scenes": list(dict.fromkeys(step[:2] for step in steps)),
+            "steps": sum("." not in step for step in steps), "substeps": sum("." in step for step in steps)}
 
 
 # %%
@@ -380,8 +420,47 @@ def slide_data(pdf, n):
     rx = M + lw + 0.4
     rw = W - M - rx
     s.card(rx, 3.5, rw, 2.2, "每份数据都能追溯")
-    s.bullets(["5 个数据域：参考、行情、策略、交易执行、数据目录", "每个实体有固定编号，搜编号就找到定义、文件和读写它的步骤",
+    s.bullets(["6 个数据域：参考、行情、策略、交易执行、研究、数据目录", "每个实体有固定编号，搜编号就找到定义、文件和读写它的步骤",
                "每次运行写运行审计：谁在什么时候写了什么"], rx + 0.2, 4.1, rw - 0.4)
+    s.save(n)
+
+
+def slide_core_entity(pdf, n):
+    s = Slide(pdf, "所有名字和编号来自 Core_Entity 的归类表")
+    c = core_counts(Slide.root)
+    cw, gap = (W - 2 * M - 0.5) / 2, 0.5
+    rh, rg, y0 = 0.82, 0.2, 2.0
+    columns = [
+        ("数据怎么归类 · registry.md", BLUE, [
+            (f"{len(c['domains'])} 个", "域（R1）", "、".join(c["domains"])),
+            (f"{c['entities']} 个", "实体（R2）", f"编号 = 域-序号，例如 STR-3；字段 {c['fields']} 个，见 data-dictionary"),
+            (f"{c['datasets']} 个", "数据集（R3）", f"ID = 层.名字，共 {c['layers']} 层，例如 gold.daily_bar"),
+            ("S3 key", "存放对象（R6）", "每个数据集存在哪，见 D3.1")]),
+        ("步骤怎么归类 · step-mapping.csv", TEAL, [
+            (f"{len(c['scenes'])} 个", "场景", "、".join(c["scenes"])),
+            (f"{c['steps']} 个", "步骤", "场景前缀 + 序号，例如 RB7"),
+            (f"{c['substeps']} 个", "子步骤", "再加小数点，例如 RB7.1、RB7.1.1")])]
+    for i, (head, color, rows) in enumerate(columns):
+        x = M + i * (cw + gap)
+        s.text(head, x, 1.45, cw, size=16, bold=True, color=color)
+        for j, (count, name, body) in enumerate(rows):
+            y = y0 + j * (rh + rg)
+            s.box(x, y, cw, rh)
+            s.box(x + 0.15, y + 0.16, 1.25, rh - 0.32, color, radius=0.08)
+            s.text(count, x + 0.15, y + 0.16, 1.25, rh - 0.32, size=15, bold=True, color=WHITE, align="center",
+                   valign="middle")
+            s.text(name, x + 1.6, y, 1.65, rh, size=15, bold=True, color=DARK, valign="middle")
+            s.text(body, x + 3.25, y, cw - 3.4, rh, size=13, valign="middle")
+            if j < len(rows) - 1:
+                s.arrow(x + 0.775, y + rh + 0.01, x + 0.775, y + rh + rg - 0.01)
+    # The empty fourth row of the step column says how the tables are kept right
+    x, y = M + cw + gap, y0 + 3 * (rh + rg)
+    s.card(x, y, cw, rh, "生成图之前自动核对",
+           "编号不在表里、R4 和 CSV 不一致就报错", fill=DARK, head_color=WHITE, body_color=WHITE, head_size=14,
+           body_size=12)
+    s.card(M, 6.0, W - 2 * M, 0.85, "两条层级怎么连起来",
+           "任务（R5）按顺序跑步骤，例如 rebalance 跑 TK1–TK5、RB1–RB15、TK6；追溯矩阵（R6）写明每个实体存进哪个数据集、由哪一步写。",
+           head_size=14, body_size=13)
     s.save(n)
 
 
@@ -517,7 +596,7 @@ def slide_decisions(pdf):
 
 # Content slides in order; each takes (pdf, page number)
 CONTENT_SLIDES = [slide_one_page, slide_day, slide_research, slide_rebalance, slide_after_close, slide_modules,
-                  slide_data, slide_aws, slide_guardrails, slide_cost, slide_tests, slide_status, slide_roadmap]
+                  slide_data, slide_core_entity, slide_aws, slide_guardrails, slide_cost, slide_tests, slide_status, slide_roadmap]
 
 
 # %%
@@ -542,6 +621,7 @@ def build(root, preview_dir=None):
     if preview_dir:
         preview_dir.mkdir(parents=True, exist_ok=True)
         Slide.preview_dir = preview_dir
+    Slide.root = Path(root)
     out = Path(root) / OUT_PATH
     out.parent.mkdir(parents=True, exist_ok=True)
     with PdfPages(out, metadata={"Title": "Oxford Street 系统架构", "Author": "Oxford Street"}) as pdf:

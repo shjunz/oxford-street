@@ -4,7 +4,7 @@ gold.py - Public gold: write lock, versioned merge and point-in-time reads.
 Step MD6 writes the public gold under gold_lock(); strategies read it with
 read_daily_bars() and read_intraday_bars() as of data_as_of (step RB4.2). Tables
 and their keys follow the data dictionary
-(docs/architecture/Data_architecture/D2_logical/data-dictionary.csv):
+(docs/architecture/Core_Entity/data-dictionary.csv):
     instrument             one row per instrument, overwritten
     instrument_identifier  one row per code validity, overwritten
     daily_bar              versioned with known_from / known_to, one file per year

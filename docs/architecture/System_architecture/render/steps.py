@@ -2,13 +2,14 @@
 steps.py - The step numbers of the dynamic views, and the check that every file uses them the same way.
 
 Every step has one number: a two-letter scene prefix and a number inside the scene, RB7.1 for a sub-step
-(SCENES). docs/architecture/System_architecture/render/step-mapping.csv is the only place that defines a step and its
+(SCENES). docs/architecture/Core_Entity/step-mapping.csv is the only place that defines a step and its
 text; the dynamic views of workspace.dsl name the steps they draw ("RB5" or "RB5｜<what happens on this arrow>"),
 compact-labels.py builds their key tables from the CSV. Run as a script (by `make diagrams` and
 `make data-diagrams`) it stops with an error when:
     1. step-mapping.csv has a malformed, repeated or unsorted number, or a sub-step without its step
     2. workspace.dsl names a number the CSV does not define, an arrow of a static view (C1, C2, C3) carries a
-       number, or a step of the CSV is drawn in no dynamic view (the TK steps: in the deployment view)
+       number, or a step of the CSV is drawn in no dynamic view and on no line of an Infra I diagram (the TK steps:
+       on the lines of I2-compute)
     3. a document, diagram, code file or test uses a number the CSV does not define, or an old step number
        (circled numbers), or a Roman numeral
     4. registry.md R4 does not list every step exactly once with the CSV text (its "转移数据" column)
@@ -79,7 +80,7 @@ LABEL = re.compile(rf"({STEP})?(?:{_TASK_LIST})?\s*")
 RANGE = re.compile(rf"{_START}({STEP})(?:\s*[-–]\s*({STEP}))?(?![\d.]*\d)")
 
 ROOT = Path(__file__).resolve().parents[4]
-MAPPING = "docs/architecture/System_architecture/render/step-mapping.csv"
+MAPPING = "docs/architecture/Core_Entity/step-mapping.csv"
 WORKSPACE = "docs/architecture/System_architecture/render/workspace.dsl"
 ARCH_README = "docs/architecture/System_architecture/README.md"
 D4_FILES = {
@@ -201,8 +202,8 @@ def step_ranges(keys) -> str:
 # %%
 # Steps drawn in workspace.dsl
 
-# Views that may number their arrows: dynamic views, and the deployment view (TK steps)
-_NUMBERED_VIEW = re.compile(r"^\s*(dynamic|deployment) ")
+# Views that may number their arrows: the dynamic views (the TK steps are drawn in the Infra I diagrams)
+_NUMBERED_VIEW = re.compile(r"^\s*dynamic ")
 _ARROW = re.compile(r'^\s*(\S+) -> (\S+) "((?:[^"\\]|\\.)*)"')
 
 
@@ -213,7 +214,7 @@ def dsl_steps(dsl: Path) -> tuple[dict[str, list[int]], list[str]]:
     Returns
     -------
     drawn : dict[str, list[int]]
-        number -> lines of the dynamic and deployment views (and deployment environment) that draw it.
+        number -> lines of the dynamic views that draw it.
     errors : list[str]
         Arrows of the model (static views) that carry a number.
     """
@@ -221,7 +222,7 @@ def dsl_steps(dsl: Path) -> tuple[dict[str, list[int]], list[str]]:
     depth, numbered_at = 0, None
     for n, line in enumerate(dsl.read_text(encoding="utf-8").split("\n"), 1):
         code = "" if line.strip().startswith("#") else line
-        if numbered_at is None and (_NUMBERED_VIEW.match(code) or code.strip().startswith("deploymentEnvironment ")):
+        if numbered_at is None and _NUMBERED_VIEW.match(code):
             numbered_at = depth
         m = _ARROW.match(code)
         if m:
@@ -239,11 +240,38 @@ def dsl_steps(dsl: Path) -> tuple[dict[str, list[int]], list[str]]:
 
 
 # %%
+# Steps drawn in the Infra I diagrams
+
+# Folder of the I diagrams, and a PlantUML line between two boxes: 'A "label" --> B', 'A <-- B : "label"'
+INFRA = "docs/architecture/Infra_architecture"
+_LINE = re.compile(r'^\s*\w+\s+(?:"[^"]*"\s+)?[<]?[-.]+(?:\[[^\]]*\])?[-.]*[>]?\s+(?:"[^"]*"\s+)?\w+(?:\s*:.*)?$')
+
+
+def infra_steps(root: Path) -> dict[str, list[str]]:
+    """
+    Step numbers written on the lines of the Infra I diagrams.
+
+    Returns
+    -------
+    drawn : dict[str, list[str]]
+        number -> 'file:line' of every I-diagram line that carries it.
+    """
+    drawn = {}
+    for path in sorted((root / INFRA).rglob("*.puml")):
+        for n, line in enumerate(path.read_text(encoding="utf-8").split("\n"), 1):
+            if line.lstrip().startswith("'") or not _LINE.match(line):
+                continue
+            for step in step_refs(line, root):
+                drawn.setdefault(step, []).append(f"{path.relative_to(root).as_posix()}:{n}")
+    return drawn
+
+
+# %%
 # Check
 
 # Files that may keep the old numbers: the mapping table (its 旧编号 column), registry.md (the 旧编号 column of R4,
 # checked below), this script; generated files are checked through their sources
-OLD_ALLOWED = {MAPPING, "docs/architecture/Data_architecture/registry.md", "docs/architecture/System_architecture/render/steps.py"}
+OLD_ALLOWED = {MAPPING, "docs/architecture/Core_Entity/registry.md", "docs/architecture/System_architecture/render/steps.py"}
 SCAN = ["docs/architecture", "src", "tests", "strategy", "infra", "docs/render", "README.md", "Makefile", "Dockerfile"]
 SKIP_PARTS = {"__pycache__", "cdk.out", "node_modules", ".venv", "oxs.egg-info"}
 SUFFIXES = {".puml", ".iuml", ".md", ".csv", ".json", ".py", ".dsl", ".yaml", ".yml", ".txt", ""}
@@ -283,11 +311,13 @@ def check(root: Path) -> list[str]:
             errors.append(f"{MAPPING}: {step} 没有上一级编号 {step.rpartition('.')[0]}")
         previous = step
 
-    # 2. workspace.dsl: numbers only in the dynamic and deployment views, every step drawn somewhere
+    # 2. workspace.dsl: numbers only in the dynamic views; every step drawn there or on a line of an I diagram
     drawn, static = dsl_steps(root / WORKSPACE)
+    on_lines = infra_steps(root)
     errors += static
     errors += [f"{WORKSPACE}:{lines[0]}: {s} 在 step-mapping.csv 里没有定义" for s, lines in drawn.items() if s not in known]
-    errors += [f"{WORKSPACE}: {s} 没有画在任何任务流程图或 I0 上" for s in steps if s not in drawn and s not in parents(root)]
+    errors += [f"{WORKSPACE}: {s} 没有画在任何任务流程图或 I 图（例如 I2-compute）的线上" for s in steps
+               if s not in drawn and s not in on_lines and s not in parents(root)]
 
     # 3. Every file: no old numbers, no Roman numerals, only defined numbers
     for path in scanned_files(root):
@@ -320,7 +350,7 @@ def check(root: Path) -> list[str]:
                 errors.append(f"{path.relative_to(root)}: 图例里没有「箭头怎么看」")
 
     # 4. registry.md R4: one row per step, with the CSV text
-    registry = (root / "docs/architecture/Data_architecture/registry.md").read_text(encoding="utf-8")
+    registry = (root / "docs/architecture/Core_Entity/registry.md").read_text(encoding="utf-8")
     r4 = registry.split("## R4 ")[1].split("\n## ")[0]
     rows = {}
     for line in r4.split("\n"):

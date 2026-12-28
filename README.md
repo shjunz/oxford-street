@@ -33,7 +33,7 @@ flowchart LR
 | 每个交易日 16:45（芝加哥时间） | data_update：下载当天行情 | AWS EventBridge 定时 | 已部署 |
 | 每个交易日 data_update 之后 | daily_sim：算策略的理论表现，给收益归因用 | 计划自动运行 | 代码有，只能手动运行 |
 
-步骤编号（LC1、RB5 这类场景前缀加序号）在所有图和文档里含义相同，全表见 [step-mapping.csv](docs/architecture/System_architecture/render/step-mapping.csv) 和 [registry.md](docs/architecture/Data_architecture/registry.md) R4。
+步骤编号（LC1、RB5 这类场景前缀加序号）在所有图和文档里含义相同，全表见 [step-mapping.csv](docs/architecture/Core_Entity/step-mapping.csv) 和 [registry.md](docs/architecture/Core_Entity/registry.md) R4。
 
 ## 2. 怎么读图
 
@@ -43,7 +43,7 @@ flowchart LR
 | --- | --- | --- |
 | C1 | OXS 和哪些人、哪些外部系统打交道 | [C1-context.svg](docs/architecture/System_architecture/C1-context.svg) |
 | C2 | OXS 分成哪几个模块、模块之间传什么数据 | [C2-containers.svg](docs/architecture/System_architecture/C2_Container/C2-containers.svg) |
-| C1–C2 的文字说明 | 每个任务流程图（LC、RB、PF、MD、FN、HY、BT、DS）和部署总览 I0 怎么读、基础设施和测试图在哪 | [C4 系统架构](docs/architecture/System_architecture/README.md) |
+| C1–C2 的文字说明 | 每个任务流程图（LC、RB、PF、MD、FN、HY、BT、DS）怎么读、基础设施和测试图在哪 | [C4 系统架构](docs/architecture/System_architecture/README.md) |
 | C3 | 一个模块里每一步由哪个文件做、按什么顺序 | 每份模块 README 的第 02 节 |
 | D1–D4 | 有哪些数据、存在哪、怎么流动 | [D4 数据架构](docs/architecture/Data_architecture/README.md) |
 
@@ -68,7 +68,7 @@ flowchart LR
 | **Simulation / Performance** | 回测、每日仿真、盈亏和收益归因 | 回测和每日仿真、业绩指标、策略每日盈亏、收益归因（待确认）、实盘读取回测和仿真结果 | [仿真交易](src/oxs/simulation/README.md) | [Post-trade 风控](src/oxs/risk/post_trade/README.md)<br>[实盘交易](src/oxs/live/README.md)（读回测、仿真结果）<br>[策略包](strategy/README.md) | 回测报告<br>每日仿真结果<br>收益归因 | ETL / Researcher<br>Strategy / Portfolio Manager<br>Risk Analyst<br>Operations / Quant Developer |
 | **Operations / Quant Developer** | 命令、定时运行、deployment、任务运行 | 实盘的命令和运行流程、deployment 登记、券商连接、调仓时间点、任务锁和文件读写、AWS 资源 | [实盘交易](src/oxs/live/README.md) | [任务运行与存储](src/oxs/runtime/README.md)<br>[订单生成与提交](src/oxs/execution/README.md)（调仓时间点）<br>[AWS 资源](infra/README.md) | dashboard `OXS-Infra`<br>告警邮件<br>CloudWatch Logs | ETL / Researcher<br>Strategy / Portfolio Manager<br>Execution / Trader |
 
-报告长什么样见 [报告样例](docs/report_example/README.md)。
+报告长什么样见 [报告样例](docs/Deployed_Strategy/report_example/README.md)。
 
 ## 4. 怎么提出改进
 

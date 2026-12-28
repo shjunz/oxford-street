@@ -76,11 +76,11 @@ Available Resources 指你能看的 dashboard、邮件和费用。
 | dashboard `OXS-Strategy` | 11 个 section：每个 deployment 的收益、风控、执行和对账，默认最近 90 天 | AWS console → CloudWatch → Dashboards |
 | 告警邮件 | task 失败、Gateway 掉线、没有成功运行、回撤、费用；邮件里写了先查什么 | SNS topic `oxs-alerts` 订阅的邮箱 |
 | 任务日志 | `/ecs/oxs-live`、`/ecs/oxs-data-update`、`/ecs/oxs-research`、`/ecs/ib-gateway`、`/aws/events/oxs-task-stopped`，保留 30 天 | CloudWatch Logs |
-| 费用 | paper 阶段每月约 $9.7，最大的一项是 ib-gateway（约 $7.9）；明细见 [I 文档第 6 节](../docs/architecture/Infra_architecture/README.md#6-费用) | budget `oxs-live-budget` |
+| 费用 | paper 阶段每月约 $9.7，最大的一项是 ib-gateway（约 $7.9）；明细见 [I7 费用](../docs/architecture/Infra_architecture/I7_Cost/README.md#1-费用) | budget `oxs-live-budget` |
 
 ## 04. Daily Operations
 
-Daily Operations 指 Operations 平时要做的事。完整步骤见 [I 文档第 5.6 节](../docs/architecture/Infra_architecture/README.md#56-运维)。
+Daily Operations 指 Operations 平时要做的事。完整步骤见 [I6 监控第 2 节](../docs/architecture/Infra_architecture/I6_Monitoring/README.md#2-运维)。
 
 **每天：**
 
@@ -117,13 +117,13 @@ Current Status & Roadmap 指已经部署的资源、现在的限制和计划。
 | CDK 入口：创建 5 个 stack，把 network、identity 传给 compute | [app.py](app.py) | — |
 | 每个环境的桶名、开关、Gateway 版本 | [cdk.json](cdk.json) | — |
 | 共用的名字（cluster、端口、SSM 路径），读 `cdk.json` 和 `.env` | [deploy_config.py](deploy_config.py) | — |
-| `oxs-storage`：S3 bucket | [storage_stack.py](storage_stack.py) | I4 |
+| `oxs-storage`：S3 bucket | [storage_stack.py](storage_stack.py) | I3 |
 | `oxs-network`：VPC、subnet、security group、`oxs.local` | [network_stack.py](network_stack.py) | I1 |
-| `oxs-identity`：IAM role（含 `oxs-research` 的 S3 和 Bedrock 权限）、SSM 参数 | [identity_stack.py](identity_stack.py) | I3 |
+| `oxs-identity`：IAM role（含 `oxs-research` 的 S3 和 Bedrock 权限）、SSM 参数 | [identity_stack.py](identity_stack.py) | I4、I5 |
 | `oxs-compute`：ECS cluster、task definition、ib-gateway service、ECR、schedule | [compute_stack.py](compute_stack.py) | I2 |
-| `oxs-ops`：告警、task 停止事件的 log group、dashboard `OXS-Infra`、`OXS-Strategy` 和每个上线 deployment 的回撤 alarm、budget `oxs-live-budget`、`oxs-research-budget`，$10 和 Amazon Bedrock $3 的自动停用 | [ops_stack.py](ops_stack.py) | I5 |
-| 两个 dashboard 的 section 和 widget、估算成本的单价 | [dashboards.py](dashboards.py) | I5 |
-| Lambda `oxs-cost-stop`、`oxs-research-stop` 共用的代码 | [cost_stop.py](cost_stop.py) | I5 |
+| `oxs-ops`：告警、task 停止事件的 log group、dashboard `OXS-Infra`、`OXS-Strategy` 和每个上线 deployment 的回撤 alarm、budget `oxs-live-budget`、`oxs-research-budget`，$10 和 Amazon Bedrock $3 的自动停用 | [ops_stack.py](ops_stack.py) | I6、I7 |
+| 两个 dashboard 的 section 和 widget、估算成本的单价 | [dashboards.py](dashboards.py) | I6 |
+| Lambda `oxs-cost-stop`、`oxs-research-stop` 共用的代码 | [cost_stop.py](cost_stop.py) | I6 |
 | 所有告警邮件的文字（AD-48） | [alert_messages.py](alert_messages.py) | I5 |
 
 按表格从上到下读；每个 stack 的测试在 [tests/unit_test/infra/](../tests/unit_test/infra/)，测试的 docstring 写了这个 stack 必须保证什么。

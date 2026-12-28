@@ -1,11 +1,32 @@
-' steps.iuml - I 图线上用到的步骤编号，含义和 step-mapping.csv、registry.md R4 相同，这里只抄 R4 的「转移数据」。
-' 图上方的步骤表只列这张图用到的行：legend 里先写 $STEP_HEAD，再写用到的 $STEP_TK1…
+' steps.iuml - I 图线上用到的步骤编号；编号、转移数据和 Core_Entity/step-mapping.csv、Core_Entity/registry.md R4 相同。
+' 图上方的步骤表只列这张图用到的行：legend 里先写 $STEP_HEAD，再调用用到的 $STEP_TK1()…（每个是一个 procedure，一个任务输出一行）；第 3、4 列写每个任务这一步具体怎么做，一个任务一行，同一步的后几行前两列留空。
 ' step-mapping.csv 改了步骤的名字或编号时，同步改这里。
 
-!$STEP_HEAD = "|= 步骤 |= 转移数据（见 step-mapping.csv、registry.md R4） |"
-!$STEP_TK1 = "| TK1 | 启动请求 |"
-!$STEP_TK2 = "| TK2 | 连接设置（账户 ID、Gateway 地址） |"
-!$STEP_TK3 = "| TK3 | IBKR 用户名、密码 |"
-!$STEP_TK4 = "| TK4 | 登录信息、请求、订单 |"
-!$STEP_TK5 = "| TK5 | 本策略上次保存的文件 |"
-!$STEP_TK6 = "| TK6 | 本策略的文件、运行审计 |"
+!$STEP_HEAD = "|= 步骤 |= 转移数据 |= 任务 |= 怎么做 |"
+!procedure $STEP_TK1()
+| TK1 | 启动请求 | $cmd("rebalance") | EventBridge 按调仓频率定时启动 |
+|   |   | $cmd("performance") | EventBridge 每个交易日收盘后启动 |
+|   |   | $cmd("data_update")、$cmd("data_update_fed") | EventBridge 每日休市后启动；每个数据供应商一条 schedule |
+|   |   | $cmd("research_hypothesis") | EventBridge 每个交易日 17:15 启动；Amazon Bedrock 当月到 $3 时 $res("oxs-research-stop") 停用这条 schedule |
+|   |   | $cmd("daily_sim") | $cmd("data_update") 成功后启动；怎么触发：未定义 |
+|   |   | $cmd("backtest") | Quant Developer 在本机手动运行，不在 AWS |
+!endprocedure
+!procedure $STEP_TK2()
+| TK2 | 连接设置（账户 ID、Gateway 地址） | $cmd("rebalance")、$cmd("performance")、$cmd("data_update") | 作为环境变量 IBKR_*_ACCOUNT_ID / _HOST / _PORT 注入 task；下单和下载数据共用；变量名见 provider.yaml 的 connection_env；IBKR 没有 API key |
+!endprocedure
+!procedure $STEP_TK3()
+| TK3 | IBKR 用户名、密码 | $cmd("rebalance")、$cmd("performance")、$cmd("data_update") | 注入 $ecs("ib-gateway")，IBC 自动登录 |
+!endprocedure
+!procedure $STEP_TK4()
+| TK4 | 登录信息、请求、订单 | $cmd("rebalance")、$cmd("performance")、$cmd("data_update") | $ecs("ib-gateway") 登录 IBKR，一直保持登录；转发请求和订单，取回账户、行情、成交；IBKR 专有协议 |
+!endprocedure
+!procedure $STEP_TK5()
+| TK5 | 本策略上次保存的文件 | $cmd("rebalance")、$cmd("performance") | 取回前先建 _meta/lock；只取 strategy/{name}/records/（含账本）；config 用 image 里的 |
+|   |   | $cmd("daily_sim") | 取回本策略的文件 |
+!endprocedure
+!procedure $STEP_TK6()
+| TK6 | 本策略的文件、运行审计 | $cmd("rebalance")、$cmd("performance") | 保存 strategy/{name}/（成功和失败都保存）；写 strategy/{name}/_meta/audit/；删除 _meta/lock |
+|   |   | $cmd("data_update")、$cmd("data_update_fed") | 供应商目录有变化时写进 providers/{provider}/metadata/；运行审计写进 providers/{provider}/_meta/audit/ |
+|   |   | $cmd("research_hypothesis") | 只写运行审计 research/_meta/audit/，带每次 LLM 调用 |
+|   |   | $cmd("daily_sim") | 保存本策略的文件 |
+!endprocedure

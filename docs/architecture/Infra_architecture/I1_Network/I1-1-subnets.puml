@@ -1,0 +1,72 @@
+@startuml I1-1-subnets
+' I1-1 Subnets - VPC、两个 AZ 里的 public subnet、每个 subnet 的 route table 和路由，task 落在哪里，流量从哪个出口出去。
+' 第 3 级细节图，属于 I1 网络；security group 见 I1-2，DNS 和 S3 endpoint 的用法见 I1-3。
+' 布局：从左往右 = ECS cluster（task 可以落的位置）→ 两个 AZ 的 subnet → route table → 出口（S3 gateway endpoint、Internet Gateway）→ 目的地。
+
+!include ../common/style.iuml
+!include ../../Core_Entity/links.iuml
+left to right direction
+skinparam nodesep 50
+skinparam ranksep 120
+skinparam rectangle<<grp>> {
+  BackgroundColor #FFFFFF
+  BorderColor #888888
+}
+
+title
+<size:22><b>I1-1 subnet 和路由</b></size>
+<size:14><plain>目的：$aws("VPC") 里有哪些 $awst("subnet")，task 落在哪里，每条路由把流量送到哪个出口</plain></size>
+end title
+
+legend top left
+  <b>线怎么看</b>　实线 = 网络流量，起点的圈字母是连线标号（Infra_architecture 的图共用）；虚线 = 关联，不是流量：$awst("ECS cluster") → $awst("subnet") 是 task 可以落的位置，$awst("route table") → $awst("subnet") 是 subnet 用哪张表
+  每个 task 每次只落在一个 $awst("subnet")，新 ENI 的 $awst("private IP") 由 subnet 分配；一个 $awst("AZ") 故障时 ECS 在另一个 AZ 补启（NFR-4）
+  没有 $awst("private subnet") 和 $awst("NAT Gateway")；task 都有 $awst("public IP")
+  $COLOR_KEY
+  <b>路由</b>（两张 $awst("route table") 相同）
+  |= 路由 destination |= target |= 用到它的连线 |
+  | $awst("VPC CIDR") 10.0.0.0/16 | local | Ⓖ |
+  | $aws("S3") $awst("prefix list")（本 $awst("Region")） | $awst("S3 gateway endpoint") $res("vpce-s3") | Ⓑ（image layer）Ⓗ |
+  | 0.0.0.0/0 | $awst("Internet Gateway") $res("igw-oxs") | Ⓑ（API）Ⓒ Ⓓ Ⓔ Ⓘ Ⓢ Ⓣ |
+  <b>连线标号</b>（Infra_architecture 的图共用）
+  $LINK_HEAD
+  $LINK_B
+  $LINK_C
+  $LINK_D
+  $LINK_E
+  $LINK_G
+  $LINK_H
+  $LINK_I
+  $LINK_S
+  $LINK_T
+endlegend
+
+rectangle "<$ElasticContainerService{scale=0.4,color=#ED7100}>\n$awst("ECS cluster") $res("oxs")（只用 $aws("Fargate")）\n$ecs("oxs-live")、$ecs("oxs-data-update")、$ecs("oxs-research")、$ecs("ib-gateway")\nawsvpc，$awst("public IP") 开启；Ⓖ 在 $aws("VPC") 里直接通（local）" as ECS <<grp>>
+
+rectangle "$aws("VPC") $res("oxs")　10.0.0.0/16　DNS 解析、DNS 主机名：开启" as VPC <<vpc>> {
+  rectangle "$awst("AZ") eu-west-2a" as AZA <<az>> {
+    rectangle "$awst("public subnet") $res("subnet-public-a")\n10.0.0.0/24" as SUBA <<subnet>>
+  }
+  rectangle "$awst("AZ") eu-west-2b" as AZB <<az>> {
+    rectangle "$awst("public subnet") $res("subnet-public-b")\n10.0.1.0/24" as SUBB <<subnet>>
+  }
+  rectangle "$awst("route table") 两张，每个 subnet 一张，路由相同\n$awst("Name") tag 和 subnet 相同：$res("subnet-public-a")、$res("subnet-public-b")\nlongest prefix match，路由见图例里的表" as RT <<subnet>>
+  rectangle "<$VPCEndpoints{scale=0.4,color=#8C4FFF}>\n$awst("S3 gateway endpoint") $res("vpce-s3")\n$aws("S3") 流量不出 AWS 网络" as S3EP <<vpc>>
+  rectangle "<$VPCInternetGateway{scale=0.4,color=#8C4FFF}>\n$awst("Internet Gateway") $res("igw-oxs")\n进出 internet 的唯一出口" as IGW <<vpc>>
+}
+
+rectangle "<$SimpleStorageService{scale=0.4,color=#7AA116}>\n$aws("S3")" as S3 <<aws>>
+rectangle "AWS regional services 和 internet\n$aws("ECR")、$aws("SSM")、$aws("CloudWatch Logs")、$aws("Bedrock")\nIBKR、Federal Reserve Board" as OUT <<net>>
+
+ECS .. SUBA
+ECS .. SUBB
+SUBA .. RT
+SUBB .. RT
+RT "Ⓑ Ⓗ" --> S3EP
+RT "Ⓑ Ⓒ Ⓓ Ⓔ Ⓘ Ⓢ Ⓣ" --> IGW
+S3EP "Ⓑ Ⓗ" --> S3
+IGW "Ⓑ Ⓒ Ⓓ Ⓔ Ⓘ Ⓢ Ⓣ" --> OUT
+' 只管排版：left to right 时 X -[hidden]r- Y 把 Y 放在 X 正下方
+AZA -[hidden]r- AZB
+
+@enduml

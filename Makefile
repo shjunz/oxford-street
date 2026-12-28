@@ -10,6 +10,8 @@ ARCH  := docs/architecture/System_architecture
 DATA  := docs/architecture/Data_architecture
 TEST  := docs/architecture/Test_architecture
 INFRA := docs/architecture/Infra_architecture
+# I0 at the top, one folder per domain (I1_Network ... I7_Cost) with its own diagrams
+INFRA_PUML = $(wildcard $(INFRA)/I*.puml $(INFRA)/I*_*/I*.puml)
 PUML  := build/diagrams
 TOOLS ?= $(HOME)/.local/share/oxs-diagram-tools
 JAVA  ?= $(firstword $(wildcard /opt/homebrew/opt/openjdk/bin/java) java)
@@ -37,7 +39,7 @@ GIT_SHA     := $(shell git rev-parse HEAD)
 OXS_IMAGE   := oxs
 IB_GATEWAY_SOURCE  := ghcr.io/gnzsnz/ib-gateway
 IB_GATEWAY_VERSION ?= $(shell $(PY) -c "import json; print(json.load(open('infra/cdk.json'))['context']['environments']['prod']['ib_gateway_version'])")
-.PHONY: help install lock upgrade env clean clean-bronze diagram-tools diagrams diagrams-preview data-diagrams test-diagrams infra-diagrams strategy-diagrams presentation dashboard-examples docs-copy docs-copy-watch gitnexus alert-preview image push-image ib-gateway-image
+.PHONY: help install lock upgrade env clean clean-bronze diagram-tools diagrams diagrams-preview data-diagrams test-diagrams infra-resources infra-diagrams strategy-diagrams presentation dashboard-examples docs-copy docs-copy-watch gitnexus alert-preview image push-image ib-gateway-image
 
 help:  ## List available commands
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-13s %s\n", $$1, $$2}'
@@ -85,19 +87,17 @@ diagrams:  ## Render docs/architecture/System_architecture/render/workspace.dsl 
 	$(JAVA) -Djava.awt.headless=true -jar $(TOOLS)/plantuml.jar -tsvg -charset UTF-8 $(LAYOUT) \
 		$$(ls $(PUML)/structurizr-*.puml | grep -v -- '-key.puml') $(PUML)/code-*.puml
 	# Each view goes in the folder render/place.py names: C1 in docs/architecture/System_architecture/, the full C2 in C2_Container/, each task
-	# workflow with its own C2 in C2_Container/<scene folder>/, the C3s in C3_Component/, the C4s in C4_Code/, and the
-	# deployment view in docs/architecture/Infra_architecture/ as I0
+	# workflow with its own C2 in C2_Container/<scene folder>/, the C3s in C3_Component/, the C4s in C4_Code/
 	for f in $(PUML)/structurizr-*.svg $(PUML)/code-*.svg; do \
 		n=$$(basename $$f .svg); case $$n in *-key) continue;; esac; \
 		v=$${n#structurizr-}; v=$${v#code-}; \
 		d=$$($(PY) $(ARCH)/render/place.py $$v) || exit 1; \
 		mkdir -p $(ARCH)/$$d; cp $$f $(ARCH)/$$d$$v.svg; \
 		if grep -q 'layout-elk.puml' $(PUML)/$$n.puml; then \
-			$(PY) $(ARCH)/render/fix-elk-arrowheads.py $(ARCH)/$$d$$v.svg; \
-			$(PY) $(ARCH)/render/aws-icons.py $(ARCH)/$$d$$v.svg; fi; \
+			$(PY) $(ARCH)/render/fix-elk-arrowheads.py $(ARCH)/$$d$$v.svg; fi; \
 	done
-	# I0 and the static views: key table to the right of the diagram (last: the scripts above need the original coordinates)
-	$(PY) $(ARCH)/render/side-by-side.py $(INFRA)/I0-deployment-ibkr.svg $(STATIC_SVGS)
+	# Static views: key table to the right (last: the scripts above need the original coordinates)
+	$(PY) $(ARCH)/render/side-by-side.py $(STATIC_SVGS)
 	# Static views: arrow numbers at their natural width, so "13" does not read as "1 3"
 	$(PY) $(ARCH)/render/svg-numbers.py $(STATIC_SVGS)
 
@@ -115,13 +115,14 @@ test-diagrams:  ## Count the tests and render the test diagrams in docs/architec
 	$(JAVA) -Djava.awt.headless=true -jar $(TOOLS)/plantuml.jar -tsvg -charset UTF-8 $(LAYOUT) \
 		$(TEST)/T1_coverage/*.puml $(TEST)/T2_traceability/*.puml
 
-strategy-diagrams:  ## Draw docs/architecture/Infra_architecture/Strategy_runtime/{name}/run-timeline.svg for every deployed strategy from AWS (ENV=prod, DAYS=10; needs an AWS login)
-	$(PY) docs/architecture/Infra_architecture/Strategy_runtime/render/run-timeline.py . --env $(or $(ENV),prod) --days $(or $(DAYS),10)
+strategy-diagrams:  ## Draw docs/Deployed_Strategy/{name}/1-daily-schedule.svg, 2-run-duration.svg for every deployed strategy from AWS (ENV=prod, DAYS=10; needs an AWS login)
+	$(PY) docs/Deployed_Strategy/render/deployed-strategy.py . --env $(or $(ENV),prod) --days $(or $(DAYS),10)
 
-presentation:  ## Write docs/presentation/oxs-architecture.pdf from docs/render/presentation/build.py (PREVIEW=1 also writes PNGs to its .preview/)
+presentation:  ## Write docs/presentation/{oxs-architecture,core-entity}.pdf from docs/render/presentation/{build,core_entity}.py (PREVIEW=1 also writes PNGs to its .preview/)
 	MPLCONFIGDIR=$(CURDIR)/docs/render/presentation/.mplconfig $(PY) docs/render/presentation/build.py . $(if $(PREVIEW),--preview docs/render/presentation/.preview)
+	MPLCONFIGDIR=$(CURDIR)/docs/render/presentation/.mplconfig $(PY) docs/render/presentation/core_entity.py . $(if $(PREVIEW),--preview docs/render/presentation/.preview/core-entity)
 
-dashboard-examples:  ## Write docs/report_example/2_cloudwatch_dashboard/{OXS-Infra,OXS-Strategy}.{json,pdf} from the dashboards in prod (needs an AWS login; FROM_JSON=1 redraws the PDFs only, PREVIEW=1 also writes PNGs to its .preview/)
+dashboard-examples:  ## Write docs/Deployed_Strategy/report_example/2_cloudwatch_dashboard/{OXS-Infra,OXS-Strategy}.{json,pdf} from the dashboards in prod (needs an AWS login; FROM_JSON=1 redraws the PDFs only, PREVIEW=1 also writes PNGs to its .preview/)
 	MPLCONFIGDIR=$(CURDIR)/docs/render/dashboard_example/.mplconfig $(PY) docs/render/dashboard_example/build.py . $(if $(FROM_JSON),--from-json) $(if $(PREVIEW),--preview docs/render/dashboard_example/.preview)
 
 docs-copy:  ## Copy every hand-written file in docs/ (no SVG, script, README or other generated file) flat into docs/copy/ (git-ignored)
@@ -156,10 +157,16 @@ ib-gateway-image:  ## Copy gnzsnz/ib-gateway:$(IB_GATEWAY_VERSION) (linux/amd64)
 alert-preview:  ## Print every alert e-mail with a sample ECS event; EVENT=file.json for a saved one
 	$(PY) infra/alert_messages.py $(EVENT)
 
-infra-diagrams:  ## Render the PlantUML infra diagrams in docs/architecture/Infra_architecture/ (I1-I6) to SVG
+infra-resources:  ## Run cdk synth and write the resource table of each domain README in docs/architecture/Infra_architecture/ (account settings as for cdk deploy, AD-42)
+	cd infra && npx aws-cdk synth -c env=prod --quiet > /dev/null
+	$(PY) $(INFRA)/render/resources.py .
+
+infra-diagrams: infra-resources  ## Render the infra diagrams (I0 AWS overview, I1-I7 and their detail diagrams) to SVG, after the resource tables
 	$(PY) $(ARCH)/render/steps.py .
-	$(JAVA) -Djava.awt.headless=true -jar $(TOOLS)/plantuml.jar -tsvg -charset UTF-8 $(LAYOUT) \
-		$(wildcard $(INFRA)/I*.puml)
+	$(JAVA) -Djava.awt.headless=true -jar $(TOOLS)/plantuml.jar -tsvg -charset UTF-8 $(LAYOUT) $(INFRA_PUML)
+	# Key table to the right of the diagram or above it, whichever is closer to a 16:9 page; arrow numbers at their natural width
+	$(PY) $(ARCH)/render/side-by-side.py --auto $(INFRA_PUML:.puml=.svg)
+	$(PY) $(ARCH)/render/svg-numbers.py $(INFRA_PUML:.puml=.svg)
 
 clean-bronze:  ## Delete all downloaded data in data/bronze
 	@read -p "Delete everything in data/bronze? [y/N] " ans && [ "$$ans" = y ]

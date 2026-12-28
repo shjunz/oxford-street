@@ -21,8 +21,8 @@ from deploy_config import CLUSTER, DATA_TASK, GATEWAY, LIVE_TASK, RESEARCH_TASK,
 # %%
 # Constants
 
-# Fargate prices of eu-west-2 in USD per vCPU-hour and GB-hour (docs/architecture/Infra_architecture/README.md
-# section 6), and the public IPv4 address every task has
+# Fargate prices of eu-west-2 in USD per vCPU-hour and GB-hour (docs/architecture/Infra_architecture/I7_Cost/README.md
+# section 1), and the public IPv4 address every task has
 ARM_RATES = (0.03725, 0.00409)
 X86_RATES = (0.04656, 0.00511)
 IPV4_HOURLY = 0.005
@@ -76,6 +76,11 @@ def _logs(title, groups, lines, width=12, height=6, task=False):
     lines = [lines[0], f"filter {TASK_FILTER if task else FILTER}", *lines[1:]]
     return cloudwatch.LogQueryWidget(title=title, log_group_names=list(groups), query_lines=lines,
                                      width=width, height=height, view=cloudwatch.LogQueryVisualizationType.TABLE)
+
+# Last lines of a stats query whose @timestamp aggregates are named {name}_ms: Logs Insights gives them as epoch
+# milliseconds, fromMillis turns each into a time named {name}, and display shows only the columns
+def _times(names, columns):
+    return [f"fields {', '.join(f'fromMillis({n}_ms) as {n}' for n in names)}", f"display {', '.join(columns)}"]
 
 # Newest lines of a query, LIMIT of them
 def _newest(fields):
@@ -195,7 +200,8 @@ def infra_sections(alarms, counts, stop_events, cost_stop_log, stop_query, error
             _logs("在运行的 deployment（最近一次运行时的状态）", [LIVE_LOG], [
                 'filter oxs_event = "deployment"',
                 "stats latest(status) as last_status, latest(account) as last_account, latest(strategy) as last_strategy,"
-                " latest(@timestamp) as last_run by deployment",
+                " latest(@timestamp) as last_run_ms by deployment",
+                *_times(["last_run"], ["deployment", "last_status", "last_account", "last_strategy", "last_run"]),
             ], width=8),
             _logs("task 运行结果（次数）", TASK_LOGS, [
                 "filter ispresent(oxs_run)",
@@ -281,7 +287,8 @@ def infra_sections(alarms, counts, stop_events, cost_stop_log, stop_query, error
             _steps("Live"),
             _logs("账户路由：每个 deployment 用的账户", [LIVE_LOG], [
                 'filter oxs_event = "deployment"',
-                "stats count(*) as runs, latest(@timestamp) as last_run by account, deployment, strategy",
+                "stats count(*) as runs, latest(@timestamp) as last_run_ms by account, deployment, strategy",
+                *_times(["last_run"], ["account", "deployment", "strategy", "runs", "last_run"]),
             ]),
             _logs(f"{GATEWAY} 登录、断线", [GATEWAY_LOG], [
                 "filter @message like /(?i)(login|2fa|disconnect|connection lost|restart)/", *_newest(["@message"])],
@@ -367,9 +374,11 @@ def strategy_sections(drawdowns, metric):
             ]),
             _logs("deployment 时间线（第一次、最后一次运行）", [LIVE_LOG], [
                 'filter oxs_event = "deployment"',
-                "stats min(@timestamp) as first_run, max(@timestamp) as last_run, latest(status) as last_status,"
+                "stats min(@timestamp) as first_run_ms, max(@timestamp) as last_run_ms, latest(status) as last_status,"
                 " latest(`start`) as start_at, latest(`end`) as end_at by deployment, account, strategy",
-                "sort first_run asc",
+                "sort first_run_ms asc",
+                *_times(["first_run", "last_run"], ["deployment", "account", "strategy", "first_run", "last_run",
+                                                    "last_status", "start_at", "end_at"]),
             ]),
         ]),
         ("02. Research", [
@@ -382,7 +391,8 @@ def strategy_sections(drawdowns, metric):
         ("04. ETL & Data Quality", [
             _logs("数据新鲜度：最近一次成功的 data update", [DATA_LOG], [
                 "filter ispresent(oxs_run) and exit_code = 0",
-                "stats latest(@timestamp) as last_success, count(*) as runs by provider",
+                "stats latest(@timestamp) as last_success_ms, count(*) as runs by provider",
+                *_times(["last_success"], ["provider", "last_success", "runs"]),
             ], task=True),
             _missing("数据完整性、覆盖率：ETL 出错就停下（退出码 2），没有逐项的质量指标", width=12, height=6),
         ]),

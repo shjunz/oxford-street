@@ -38,7 +38,7 @@ Business Overview 指这个模块替谁做什么、在整个系统的哪一步�
 
 Business Workflow 指数据从供应商到策略经过的几层、每层保存什么、谁什么时候写。
 
-**场景和步骤**：本 container 的代码执行 [Workflow_RB](../../../docs/architecture/System_architecture/C2_Container/RB_Rebalance/Workflow_RB.svg) 的 RB3，[Workflow_MD](../../../docs/architecture/System_architecture/C2_Container/MD_DataUpdate/Workflow_MD.svg) 的 MD1–MD7，[Workflow_FN](../../../docs/architecture/System_architecture/C2_Container/FN_FedNews/Workflow_FN.svg) 的 FN1–FN2；编号和每一步的转移数据见 [step-mapping.csv](../../../docs/architecture/System_architecture/render/step-mapping.csv)。
+**场景和步骤**：本 container 的代码执行 [Workflow_RB](../../../docs/architecture/System_architecture/C2_Container/RB_Rebalance/Workflow_RB.svg) 的 RB3，[Workflow_MD](../../../docs/architecture/System_architecture/C2_Container/MD_DataUpdate/Workflow_MD.svg) 的 MD1–MD7，[Workflow_FN](../../../docs/architecture/System_architecture/C2_Container/FN_FedNews/Workflow_FN.svg) 的 FN1–FN2；编号和每一步的转移数据见 [step-mapping.csv](../../../docs/architecture/Core_Entity/step-mapping.csv)。
 
 ![C3 数据ETL](../../../docs/architecture/System_architecture/C3_Component/C3-etl.svg)
 
@@ -122,8 +122,8 @@ Available Resources 指你能用的数据、字段、文件和工具。
 | 公有 gold | 证券主表、日线、日内 K 线 | S3 `gold/`；本机 `data/gold/` |
 | 共享特征 | 按特征集、版本、年份分文件 | S3 `feature/` |
 | 记录文件 | 每个 bronze、gold、feature 文件旁边的同名 `.json`：下载、清洗、特征记录 | 和数据文件放在一起 |
-| 数据字典 | 每张表、每个字段的含义 | [data-dictionary.csv](../../../docs/architecture/Data_architecture/D2_logical/data-dictionary.csv) |
-| 数据登记表 | 实体、数据集、存储路径、任务 | [registry.md](../../../docs/architecture/Data_architecture/registry.md) |
+| 数据字典 | 每张表、每个字段的含义 | [data-dictionary.csv](../../../docs/architecture/Core_Entity/data-dictionary.csv) |
+| 数据登记表 | 实体、数据集、存储路径、任务 | [registry.md](../../../docs/architecture/Core_Entity/registry.md) |
 | dashboard `OXS-Infra` 第 06 节 ETL | 每次运行的秒数、退出码、错误日志 | AWS console → CloudWatch → Dashboards |
 | dashboard `OXS-Strategy` 第 04 节 ETL & Data Quality | 最近一次成功的 data update（数据新鲜度） | AWS console → CloudWatch → Dashboards |
 | 提醒邮件 | data_update 失败；24 小时内没有成功运行（alarm `oxs-data-update-missing`） | 订阅的邮箱 |

@@ -1,0 +1,74 @@
+@startuml I3-storage
+' I3 Storage - S3 bucket 这个资源本身：怎么配置、谁从哪条路读写、哪些文件丢了不能重建、怎么恢复
+' bucket 里的路径和文件格式以 D4 的 D3.1 为准，每个 prefix 的保留规则也以 D3.1 为准，谁读写哪个 prefix 以 registry.md R4 为准；六个顶层 prefix 和 D3.1 的六张卡片一一对应。
+' 布局：从左往右 = 谁读写（VPC 里的 task 经 S3 gateway endpoint；本机经 internet）→ bucket 和六个顶层 prefix；bucket 配置、丢了不能重建的文件、备份和恢复在本文件夹的 README。
+
+!include ../common/style.iuml
+!include ../../Core_Entity/links.iuml
+left to right direction
+skinparam nodesep 30
+skinparam ranksep 90
+' bucket 分组：外框绿色 = S3 的颜色
+skinparam rectangle<<s3>> {
+  BackgroundColor $C_AWS
+  BorderColor #7AA116
+  BorderThickness 2
+}
+
+title
+<size:22><b>I3 存储</b></size>
+<size:14><plain>目的：$aws("S3") bucket 怎么配置，谁从哪条路读写，哪些文件丢了不能重建、怎么恢复</plain></size>
+end title
+
+legend top left
+  <b>怎么看</b>　从左往右：谁读写 → 走哪条路 → bucket 里的六个顶层 prefix（和 D3.1 的卡片相同）
+  <b>箭头怎么看</b>　实线箭头 = 读写，从发起请求的一方指向 bucket；进 bucket 的两条线的标号写在 S3 endpoint、本机方框里；橙色点线框 = 未定义
+  bucket 配置、丢了不能重建的文件、备份和恢复见本文件夹的 README；连线标号写在线的起点，含义见下面的表
+  $COLOR_KEY
+  每个 prefix 里的文件和保留规则见 D4 的 D3.1；谁在哪一步读写哪个 prefix 见 D4.1、registry.md R4
+
+  <b>待决事项</b>（见主 README 第 3.2 节）
+  PD-21：恢复步骤
+
+  <b>连线标号</b>（Infra_architecture 的图共用）
+  $LINK_HEAD
+  $LINK_H
+  $LINK_M
+endlegend
+
+rectangle "$aws("VPC") $res("oxs") · $awst("public subnet") a、b" as VPC <<vpc>> {
+  rectangle "<$Fargate{scale=0.4,color=#ED7100}>\n<b>$awst("ECS task") $ecs("oxs-live")</b>\n$cmd("rebalance")、$cmd("performance")\n读写 strategy/{name}/\n$cmd("rebalance") 还读写 providers/、gold/，读 feature/" as LIVE <<app>>
+  rectangle "<$Fargate{scale=0.4,color=#ED7100}>\n<b>$awst("ECS task") $ecs("oxs-data-update")</b>\n读写 providers/、gold/、feature/\n$cmd("data_update_fed") 写 research/news/" as DATA <<app>>
+  rectangle "<$Fargate{scale=0.4,color=#ED7100}>\n<b>$awst("ECS task") $ecs("oxs-research")</b>\n读 providers/fed/、gold/；读写 research/\n每个交易日一次" as RES <<app>>
+  rectangle "$awst("ECS task") $cmd("daily_sim")\n读 gold/、feature/；读写 strategy/{name}/\n$awst("task definition") 未定义（PD-22）" as SIM <<unknown>>
+  rectangle "<$VPCEndpoints{scale=0.4,color=#8C4FFF}>\n$awst("S3 gateway endpoint")\n$res("vpce-s3")\nⒽ 转发到 bucket" as S3EP <<vpc>>
+}
+
+rectangle "Quant Developer 本机\n回测只读公有 gold\n同步 strategy/{name}/records/\nⓂ 经 internet 读写 bucket" as LOCAL <<net>>
+
+rectangle "<$SimpleStorageService{scale=0.4,color=#7AA116}>\n<b>$aws("S3") bucket $res("oxs-s3-bucket-1213")</b>\n$awst("versioning")、$awst("SSE-S3")、禁止公开访问、只接受 HTTPS\n删 $awst("stack") 时保留；research/news/ 用 Glacier Instant Retrieval，其他 Standard" as S3 <<s3>> {
+  rectangle "<b>strategy/{name}/</b>　每个策略一份\nconfig.yaml、records/、_meta/\ndeployments/{id}/records/\n<b>永不删除</b>，records/ 旧版本也保留\nrecords/ 里 4 个账本丢了不能重建" as P_STR <<aws>>
+  rectangle "<b>feature/</b>　共享特征，所有策略只读\n{feature_set}/v{n}/year={YYYY}/\n当前版本永不删除；旧版本 30 天后删除" as P_FEAT <<aws>>
+  rectangle "<b>gold/</b>　公有 gold，所有策略只读\ninstrument/、daily_bar/ 等、_meta/lock\n当前版本永不删除；旧版本 30 天后删除" as P_GOLD <<aws>>
+  rectangle "<b>research/</b>　新闻和经济假设，所有策略只读\nnews/、hypothesis/、hypothesis_review/、_meta/audit/\n永不删除；news/ 写入时用 Glacier Instant Retrieval" as P_RES <<aws>>
+  rectangle "<b>providers/{provider}/</b>　所有策略共享\nmetadata/、bronze/、_meta/audit/\n永不删除；providers/fed/bronze/news/ 15 天后删除" as P_PROV <<aws>>
+  rectangle "<b>accounts/{account}/_meta/</b>　每个 IBKR 账户一份\ndeployment.json（账户归哪个 deployment）、lock\n永不删除" as P_ACC <<aws>>
+}
+
+LIVE "Ⓗ" --> S3EP
+DATA "Ⓗ" --> S3EP
+SIM "Ⓗ" --> S3EP
+RES "Ⓗ" --> S3EP
+S3EP --> S3
+LOCAL --> S3
+' 只管排版：把本机排在 S3 endpoint 和 bucket 之间，Ⓜ 不贴着 VPC 的边框走
+S3EP -[hidden]down- LOCAL
+' 六个 prefix 用隐藏的线串起来：research、providers、gold、feature、strategy、accounts
+P_RES -[hidden]- P_PROV
+P_PROV -[hidden]- P_GOLD
+P_GOLD -[hidden]- P_FEAT
+P_FEAT -[hidden]- P_STR
+P_STR -[hidden]- P_ACC
+
+
+@enduml

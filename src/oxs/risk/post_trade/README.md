@@ -52,7 +52,7 @@ flowchart TD
 
 Business Workflow 指盈亏、滑点、收益归因和回撤降仓的计算规则。
 
-**场景和步骤**：本 container 的代码执行 [Workflow_RB](../../../../docs/architecture/System_architecture/C2_Container/RB_Rebalance/Workflow_RB.svg) 的 RB6，[Workflow_PF](../../../../docs/architecture/System_architecture/C2_Container/PF_Performance/Workflow_PF.svg) 的 PF6、PF8–PF9；编号和每一步的转移数据见 [step-mapping.csv](../../../../docs/architecture/System_architecture/render/step-mapping.csv)。
+**场景和步骤**：本 container 的代码执行 [Workflow_RB](../../../../docs/architecture/System_architecture/C2_Container/RB_Rebalance/Workflow_RB.svg) 的 RB6，[Workflow_PF](../../../../docs/architecture/System_architecture/C2_Container/PF_Performance/Workflow_PF.svg) 的 PF6、PF8–PF9；编号和每一步的转移数据见 [step-mapping.csv](../../../../docs/architecture/Core_Entity/step-mapping.csv)。
 
 ![C3 Post-trade 风控](../../../../docs/architecture/System_architecture/C3_Component/C3-risk-post-trade.svg)
 
@@ -131,7 +131,7 @@ flowchart LR
 
 ## 03. Available Resources
 
-Available Resources 指你分析表现、调查差异时能用的数据、报告和工具。文件都在 S3 `strategy/{策略}/deployments/{id}/records/`，找 Quant Developer 取；样例见 [报告样例](../../../../docs/report_example/README.md)。
+Available Resources 指你分析表现、调查差异时能用的数据、报告和工具。文件都在 S3 `strategy/{策略}/deployments/{id}/records/`，找 Quant Developer 取；样例见 [报告样例](../../../../docs/Deployed_Strategy/report_example/README.md)。
 
 | 资源 | 内容 | 文件或位置 |
 | --- | --- | --- |
@@ -144,7 +144,7 @@ Available Resources 指你分析表现、调查差异时能用的数据、报告
 | 策略全部历史 | 每个 deployment 在自己时间段内的盈亏连起来 | `records/lifetime-pnl.csv`（`history` 命令） |
 | dashboard `OXS-Strategy` | 第 01 节累计收益、回撤；第 05 节 tracking error；第 09 节收益、波动、Sharpe、归因；第 10 节 IBKR 对账 | AWS console → CloudWatch → Dashboards |
 | 回撤告警邮件 | `Drawdown` ≥ 阈值时 performance 运行后发出 | 邮件 |
-| 字段含义 | 每一列的定义 | [数据字典](../../../../docs/architecture/Data_architecture/D2_logical/data-dictionary.csv) |
+| 字段含义 | 每一列的定义 | [数据字典](../../../../docs/architecture/Core_Entity/data-dictionary.csv) |
 
 ## 04. Daily Operations
 

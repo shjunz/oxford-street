@@ -382,7 +382,7 @@ def entities_by_step():
         step -> {"写": entity IDs, "读": entity IDs}.
     """
 
-    registry = (ROOT / "docs/architecture/Data_architecture/registry.md").read_text(encoding="utf-8")
+    registry = (ROOT / "docs/architecture/Core_Entity/registry.md").read_text(encoding="utf-8")
     entities = {}
     for line in registry.split("## R6 ")[1].split("\n## ")[0].split("\n"):
         cells = [c.strip() for c in line.strip("|").split("|")]

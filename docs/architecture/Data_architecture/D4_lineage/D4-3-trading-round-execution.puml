@@ -1,7 +1,7 @@
 @startuml D4-3-trading-round-execution
 ' D4.3 Task Execution - trading_round_{strategy} 内部执行流程：一张卡片 = 一个请求（一次 ECS task），从上往下执行；左 = 步骤，右 = 读写的对象
 ' 右边框的颜色：黄 = 连外部系统（IBKR、供应商），灰 = S3 或 AWS，白 = 只在 container 里。「本地」= container 磁盘，任务结束清空，由 TK6 保存到 S3。
-' 账本写法、可复现、写锁的规则见 README「D3 物理规则」；编号和 I0 一致。
+' 账本写法、可复现、写锁的规则见 README「D3 物理规则」；编号和 I2 一致。
 
 !include ../common/style.iuml
 top to bottom direction

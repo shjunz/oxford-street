@@ -3,12 +3,13 @@ copy-sources.py - Keep docs/copy/ a flat copy of every hand-written file in docs
 
 docs/copy/ has no subfolders, so the whole folder can be dropped into a chat at once, and is git-ignored.
 Each file is named after its path in docs/ with "__" between the folders, e.g.
-architecture/Data_architecture/D2_logical/data-dictionary.csv -> architecture__Data_architecture__D2_logical__data-dictionary.csv.
+architecture/Core_Entity/data-dictionary.csv -> architecture__Core_Entity__data-dictionary.csv.
 
 Every file keeps its own format. A file is left out if a make command writes it (every .svg, the .puml in
-docs/architecture/Test_architecture/ written by test-diagrams.py, the run-timeline.json written by run-timeline.py), if
+docs/architecture/Test_architecture/ written by test-diagrams.py, the run-timeline.json written by deployed-strategy.py), if
 it is a report output or presentation (.pdf), a slide deck (.pptx), a Python script (.py: render scripts, provider checks
-and the presentation generator), a README.md, a .csv other than data-dictionary.csv (report examples, provider checks),
+and the presentation generator), a README.md other than the one of architecture/Core_Entity/, a .csv other than the
+classification tables of architecture/Core_Entity/ (KEEP_CSV_NAMES; report examples, provider checks),
 the presentation previews (.preview/) or a cache (__pycache__/, .mplconfig/, .pyc, .DS_Store). Anything else in docs/copy/ is removed.
 
 Run once by `make docs-copy`, or keep running by `make docs-copy-watch` (checks every second):
@@ -39,8 +40,11 @@ SKIP_DIRS = {"__pycache__", ".mplconfig", ".preview"}
 SKIP_SUFFIXES = {".svg", ".pdf", ".py", ".pyc", ".pptx"}
 SKIP_NAMES = {".DS_Store", "run-timeline.json", "README.md"}
 
-# The only .csv files copied
-KEEP_CSV_NAMES = {"data-dictionary.csv"}
+# The only .csv files copied: the classification tables of architecture/Core_Entity/
+KEEP_CSV_NAMES = {"data-dictionary.csv", "step-mapping.csv", "roles.csv"}
+
+# Files, relative to docs/, copied although their name is skipped above
+KEEP_FILES = {Path("architecture/Core_Entity/README.md")}
 
 # Folders, relative to docs/, whose .puml files are generated (test-diagrams.py)
 GENERATED_PUML_DIRS = [Path("architecture/Test_architecture")]
@@ -56,6 +60,8 @@ SEPARATOR = "__"
 def _is_source(rel):
     if any(part in SKIP_DIRS for part in rel.parts):
         return False
+    if rel in KEEP_FILES:
+        return True
     if rel.suffix in SKIP_SUFFIXES or rel.name in SKIP_NAMES:
         return False
     if rel.suffix == ".csv" and rel.name not in KEEP_CSV_NAMES:

@@ -3,7 +3,7 @@ place.py - Folder of a rendered view, relative to docs/architecture/System_archi
 
 C1 sits in System_architecture/ itself, the full C2 in C2_Container/, each task workflow (Workflow_<scene>) and its
 own C2 (C2_<scene>) together in C2_Container/<scene folder>/ (steps.py SCENE_FOLDERS), every C3 in C3_Component/, every
-C4 in C4_Code/, and the deployment view in docs/architecture/Infra_architecture/ as I0. Run by `make diagrams` for each SVG it copies.
+C4 in C4_Code/. Run by `make diagrams` for each SVG it copies.
 
     uv run --no-project python docs/architecture/System_architecture/render/place.py <view>
 """
@@ -26,7 +26,7 @@ def folder_of(view: str) -> str:
     Parameters
     ----------
     view : str
-        View key, e.g. "C1-context", "C2_RB", "Workflow_RB", "C3-etl", "C4-live", "I0-deployment-ibkr".
+        View key, e.g. "C1-context", "C2_RB", "Workflow_RB", "C3-etl", "C4-live".
 
     Returns
     -------
@@ -49,8 +49,6 @@ def folder_of(view: str) -> str:
         return "C3_Component/"
     if view.startswith("C4-"):
         return "C4_Code/"
-    if view.startswith("I0-"):
-        return "../Infra_architecture/"
     sys.exit(f"place.py: 不知道 {view} 放在哪个文件夹")
 
 

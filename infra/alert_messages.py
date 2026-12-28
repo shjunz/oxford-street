@@ -103,7 +103,7 @@ def drawdown_alarm(deployment, threshold):
     return (f"deployment {deployment} 的实盘回撤到了 {threshold:.0%}（performance 收盘后算，按 deployment 的 capital）。"
             f"config.yaml 有 drawdown 规则时，下一轮 rebalance 会按它降仓。"
             f"先看这个 deployment 最新的 records/*-live-trading.pdf 和 {STRATEGY_DASHBOARD_URL}；"
-            f"要停下这个 deployment，按 docs/architecture/Infra_architecture/README.md 第 5.6 节「切换 deployment」做。")
+            f"要停下这个 deployment，按 docs/architecture/Infra_architecture/I6_Monitoring/README.md 第 2 节「切换 deployment」做。")
 
 # E-mail of Lambda oxs-cost-stop after it stopped everything (AD-47); it fills in {schedules}
 COST_STOPPED = "\n".join([
@@ -113,7 +113,7 @@ COST_STOPPED = "\n".join([
     "先在 Cost Explorer 找出花钱的 service 并处理",
     f"恢复：aws ecs update-service --cluster oxs --service ib-gateway --desired-count 1 --region {REGION}，"
     "再在 infra/ 下运行 npx aws-cdk deploy oxs-compute -c env=prod，schedule 按 cdk.json 重新启用",
-    "处理见 docs/architecture/Infra_architecture/README.md 第 5.5 节",
+    "处理见 docs/architecture/Infra_architecture/I6_Monitoring/README.md 第 1 节",
 ])
 
 # E-mail of Lambda oxs-research-stop after it stopped the research schedules (AD-65); it fills in {schedules}
@@ -124,7 +124,7 @@ RESEARCH_STOPPED = "\n".join([
     "先在 Cost Explorer 看 Amazon Bedrock 的用量，再看 /ecs/oxs-research 日志里每次调用的 token 数",
     "当月不要恢复：budget 的每条线一个月只通知一次，当月恢复后到线不会再停；"
     "下个月 1 日后在 infra/ 下运行 npx aws-cdk deploy oxs-compute -c env=prod，schedule 按 cdk.json 重新启用",
-    "处理见 docs/architecture/Infra_architecture/README.md 第 5.5 节",
+    "处理见 docs/architecture/Infra_architecture/I6_Monitoring/README.md 第 1 节",
 ])
 
 # Console page of a task's log group, newest log stream first

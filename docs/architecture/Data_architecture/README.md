@@ -13,7 +13,7 @@ C4 图（`docs/architecture/System_architecture/`）讲**程序**怎么分；这
 | **D3 物理数据架构** | 存在哪、放多久 | 存储布局、物理 schema、保留规则 | 转换、任务 |
 | **D4 数据血缘** | 数据怎么流动、由哪个任务跑 | 数据集血缘、任务 DAG、执行流程 | 字段定义 |
 
-技术名词（S3、Parquet、ECS、EventBridge、模块名）只出现在 D3、D4。部署不在这里另画：哪个代码包跑在哪个节点上见 [I0 部署总览](../Infra_architecture/I0-deployment-ibkr.svg)；ECS、网络、安全、S3 bucket 的配置见 [docs/architecture/Infra_architecture/](../Infra_architecture/README.md)。
+技术名词（S3、Parquet、ECS、EventBridge、模块名）只出现在 D3、D4。部署不在这里另画：每个 task 怎么启动、读写哪些文件见 [I2 计算与调度](../Infra_architecture/I2_Compute/I2-compute.svg)，哪个代码包跑在哪个任务里见 C2；ECS、网络、安全、S3 bucket 的配置见 [docs/architecture/Infra_architecture/](../Infra_architecture/README.md)。
 
 ## 2. 图清单（建议阅读顺序）
 
@@ -22,18 +22,18 @@ C4 图（`docs/architecture/System_architecture/`）讲**程序**怎么分；这
 | D1 | 领域模型 | 概念实体 | 有哪些业务对象，分属哪个域，以谁为准？ | [C1-context](../System_architecture/C1-context.svg) | [svg](D1_domain/D1-domain-model.svg) · [源](D1_domain/D1-domain-model.puml) |
 | D2.1 | 逻辑数据模型：业务实体 | ERD | 每个业务实体的主键、字段、基数，怎么按时点取数？ | D1 REF、MKT、STR、EXE、RES | [svg](D2_logical/D2-1-logical-model-business.svg) · [源](D2_logical/D2-1-logical-model-business.puml) |
 | D2.2 | 逻辑数据模型：数据目录与运行元数据 | ERD | 每份数据从哪来、哪次任务写的？ | D1 CAT | [svg](D2_logical/D2-2-logical-model-metadata.svg) · [源](D2_logical/D2-2-logical-model-metadata.puml) |
-| — | 数据字典 | 字段契约 | 每个实体的字段、类型、必填、时间语义 | D2.1、D2.2 | [data-dictionary.csv](D2_logical/data-dictionary.csv) |
+| — | 数据字典 | 字段契约 | 每个实体的字段、类型、必填、时间语义 | D2.1、D2.2 | [data-dictionary.csv](../Core_Entity/data-dictionary.csv) |
 | D3.1 | 目标存储布局和保留规则 | 存储、生命周期 | 每个实体存在哪个文件，放多久、什么时候删？ | D2.1、D2.2、D4.2 | [svg](D3_physical/D3-1-storage-layout.svg) · [源](D3_physical/D3-1-storage-layout.puml) |
 | — | JSON Schema | 物理 schema | 每类元数据 JSON 的结构（机器可校验） | D2.2 | [schemas/](D3_physical/schemas/) |
-| D4.1 | 任务 DAG | 流水线 DAG | 有哪些任务，多久触发一次，按什么顺序跑哪些步骤？ | [I0](../Infra_architecture/I0-deployment-ibkr.svg) | [svg](D4_lineage/D4-1-pipeline-dag.svg) · [源](D4_lineage/D4-1-pipeline-dag.puml) |
+| D4.1 | 任务 DAG | 流水线 DAG | 有哪些任务，多久触发一次，按什么顺序跑哪些步骤？ | [I2](../Infra_architecture/I2_Compute/I2-compute.svg) | [svg](D4_lineage/D4-1-pipeline-dag.svg) · [源](D4_lineage/D4-1-pipeline-dag.puml) |
 | D4.2 | 数据集血缘 | 血缘 | 每个数据集由谁经过什么转换得到？ | D4.1；实现 D2.1、D2.2 的实体 | [svg](D4_lineage/D4-2-dataset-lineage.svg) · [源](D4_lineage/D4-2-dataset-lineage.puml) |
 | D4.3 | 实盘交易轮执行流程 | 任务内部流程 | 一轮里每一步读写哪个对象？ | D4.1 | [svg](D4_lineage/D4-3-trading-round-execution.svg) · [源](D4_lineage/D4-3-trading-round-execution.puml) |
 
-**ERD、DAG、血缘、部署各自分开**：ERD 是 D2.1、D2.2；DAG 是 D4.1、D4.3；血缘是 D4.2；部署是 I0。
+**ERD、DAG、血缘、部署各自分开**：ERD 是 D2.1、D2.2；DAG 是 D4.1、D4.3；血缘是 D4.2；部署是 I2。
 
 另有三个不是图的文件：
 
-- [registry.md](registry.md)：规范登记表。所有图用的域、实体、数据集、步骤、任务、基础设施的名字和 ID，以及实体 → 数据集 → 物理对象 → 步骤的追溯矩阵（R6）、术语统一（R7）、未定义的信息（R8）。
+- [registry.md](../Core_Entity/registry.md)：规范登记表。所有图用的域、实体、数据集、步骤、任务、基础设施的名字和 ID，以及实体 → 数据集 → 物理对象 → 步骤的追溯矩阵（R6）、术语统一（R7）、未定义的信息（R8）。
 - [common/](common/)：所有图共用的样式（`style.iuml`）和数据平台步骤说明（`steps.iuml`）。
 - [provider/IBKR/futures-data-catalog.md](provider/IBKR/futures-data-catalog.md)：IBKR 期货数据能力目录。IBKR 能给的每项期货数据按"Schema 支持 / IBKR 可提供 / 实际采集 / 生产启用"四级标出；只有决定采集的才进 registry 和 D2。
 
@@ -46,8 +46,8 @@ C4 图（`docs/architecture/System_architecture/`）讲**程序**怎么分；这
 | D3.1 目标存储布局 | [C2-containers](../System_architecture/C2_Container/C2-containers.svg) 的 Store "共享数据"；写它的步骤 MD3–MD7、TK6（data_update），读它的步骤 MD1、RB3–RB4、BT1、DS1 和使用者本机 | "共享数据" = D3.1 的 `providers/`、`gold/` 和 `feature/` |
 | D4.1、D4.2 | [Workflow_MD](../System_architecture/C2_Container/MD_DataUpdate/Workflow_MD.svg) 的步骤 MD1–MD7；[C3-etl](../System_architecture/C3_Component/C3-etl.svg) 的四个分组：原始数据下载、数据清洗、共享特征、文件布局（框里是代码文件） | 原始数据下载 = MD1–MD3；数据清洗 = MD4–MD6；共享特征 = MD7；文件布局 = D3.1 的路径规则 |
 | D4.2 | [C3-live-rebalance](../System_architecture/C3_Component/C3-live-rebalance.svg) 的 `config.yaml` → `data.py`；步骤 RB4.1 | RB4.1 由策略包的数据获取在 rebalance 里执行 |
-| D4.1、D4.3 | [I0](../Infra_architecture/I0-deployment-ibkr.svg) 的 EventBridge、ECS Fargate（oxs-live、oxs-data-update）、S3、SSM Parameter Store、IB Gateway；步骤 TK1–TK6 | 部署不另画；D4.1 的 data_update = ECS task oxs-data-update；D4.3 的 TK 编号和 I0 相同，RB、PF 编号和 [Workflow_RB](../System_architecture/C2_Container/RB_Rebalance/Workflow_RB.svg)、[Workflow_PF](../System_architecture/C2_Container/PF_Performance/Workflow_PF.svg) 相同 |
-| 全部 | 步骤编号（[step-mapping.csv](../System_architecture/render/step-mapping.csv)） | 同一个编号在 任务流程图（C2_Container/ 的各任务文件夹）、I0 部署总览和数据图里是同一步、同一个含义；每一步的转移数据、出现在哪张 C4 图见 registry.md R4 |
+| D4.1、D4.3 | [I2](../Infra_architecture/I2_Compute/I2-compute.svg) 的 EventBridge、ECS Fargate（oxs-live、oxs-data-update）、S3、SSM Parameter Store、IB Gateway；步骤 TK1–TK6 | 部署不另画；D4.1 的 data_update = ECS task oxs-data-update；D4.3 的 TK 编号和 I2 相同，RB、PF 编号和 [Workflow_RB](../System_architecture/C2_Container/RB_Rebalance/Workflow_RB.svg)、[Workflow_PF](../System_architecture/C2_Container/PF_Performance/Workflow_PF.svg) 相同 |
+| 全部 | 步骤编号（[step-mapping.csv](../Core_Entity/step-mapping.csv)） | 同一个编号在 任务流程图（C2_Container/ 的各任务文件夹）、I2 计算与调度图和数据图里是同一步、同一个含义；每一步的转移数据、出现在哪张 C4 图见 registry.md R4 |
 
 ## 4. 读图约定
 
@@ -59,7 +59,7 @@ C4 图（`docs/architecture/System_architecture/`）讲**程序**怎么分；这
 - **文字颜色**：和 C4、I 图用同一套：AWS service（S3、EventBridge）不上色，紫底白字 = AWS 资源类型和概念（ECS task、versioning），深灰底白字 = ECS task、ECS service 的名字（`oxs-live`、`oxs-data-update`），红底白字 = 我们的命令和任务（`rebalance`、`data_update`），绿底白字 = 我们给 AWS 资源起的名字（`oxs-s3-bucket-1213`）。`.puml` 里写成 `$aws("S3")`、`$awst("ECS task")`、`$ecs("oxs-live")`、`$cmd("rebalance")`、`$res("oxs-s3-bucket-1213")`，函数在 C4 的 [render/text-colors.iuml](../System_architecture/render/text-colors.iuml)。
 - **换行**：方框文字不按宽度自动换行（`common/style.iuml` 设了 `wrapWidth 0`，C4 和 I 图也一样），每行在意思完整的地方手动写 `\n`，一行不超过约 28 个汉字。
 - **边框**：实线黑框 = 已经决定的设计；橙色点线框 = 未定义。图上只画已经决定的设计，代码还没做到的地方列在 [docs/next_update/src_update/](../../next_update/src_update/)。
-- **编号**：步骤编号只有一套，定义在 [step-mapping.csv](../System_architecture/render/step-mapping.csv)，任务流程图（C2_Container/ 的各任务文件夹）、I0 部署总览和数据图直接用。编号由场景前缀和序号组成：LC 策略生命周期、TK 任务启动和文件存取、RB rebalance、PF performance、MD data_update、FN data_update_fed、HY research_hypothesis、BT backtest、DS daily_sim；带小数点的是子步骤，例如 RB7.2 是 RB7 的第 2 步。全表见 registry.md R4。生成图之前脚本会检查：D 图用了 step-mapping.csv 没有的编号，或 R4 的文字和 step-mapping.csv 不一样，就报错。
+- **编号**：步骤编号只有一套，定义在 [step-mapping.csv](../Core_Entity/step-mapping.csv)，任务流程图（C2_Container/ 的各任务文件夹）、I2 计算与调度图和数据图直接用。编号由场景前缀和序号组成：LC 策略生命周期、TK 任务启动和文件存取、RB rebalance、PF performance、MD data_update、FN data_update_fed、HY research_hypothesis、BT backtest、DS daily_sim；带小数点的是子步骤，例如 RB7.2 是 RB7 的第 2 步。全表见 registry.md R4。生成图之前脚本会检查：D 图用了 step-mapping.csv 没有的编号，或 R4 的文字和 step-mapping.csv 不一样，就报错。
 - **一步有多个作用**：按执行顺序写成 (1)、(2)、(3)，每个占一行，不用"｜"连成一句；C4 图里的表格也一样。
 - **箭头**：每张图的图例写明本图每种箭头的含义。各图的箭头意思不同：D1 = 业务关系，D2 = 记录怎么对应，D3 = 存在哪个文件、按什么规则保留，D4.1 = 先后顺序，D4.2 = 数据流，D4.3 = 向下是先后顺序、向右是这一步读写什么。C1–C3 = 数据流，C4 = 代码依赖。图例缺箭头说明，生成图时会报错。
 - **连线编号**：D1、D2.1、D2.2 的连线上只写 1、2、3…，每个编号的含义写在图顶部的编号表里。这些编号只在本图内有效，和上面的步骤编号无关。改连线时，同步改 `.puml` 里的编号表。
@@ -68,7 +68,7 @@ C4 图（`docs/architecture/System_architecture/`）讲**程序**怎么分；这
 
 这些规则是 D3.1、D4.1、D4.3 共用的做法，完整说明在这里。
 
-**每个实体的文件格式**：存在哪个文件见 D3.1，由哪一步写、哪一步读见 [registry.md R6](registry.md#r6-追溯矩阵)。
+**每个实体的文件格式**：存在哪个文件见 D3.1，由哪一步写、哪一步读见 [registry.md R6](../Core_Entity/registry.md#r6-追溯矩阵)。
 
 | 实体 | 格式 | 分区 | 文件内排序 | 写入方式 |
 |---|---|---|---|---|
@@ -96,7 +96,7 @@ C4 图（`docs/architecture/System_architecture/`）讲**程序**怎么分；这
 | CAT-11 Report | PDF；每日回测收益是 CSV | 策略 | — | PDF 一次运行一个文件；backtest-returns.csv 每次回测覆盖 |
 | CAT-9 AuditLog + CAT-10 ObjectEntry | JSON | 供应商 / 策略 | — | 每个任务一个文件 |
 
-**账本怎么写**：账本只存在 S3（和 I0 一致）。
+**账本怎么写**：账本只存在 S3（和 I2 一致）。
 
 - 写完立刻上传：RB2 写上一交易日的净值、RB7.3 写状态、RB14 写 pending_new、RB8 写下单前的持仓和保证金、PF3 写状态、PF4 写净值、收盘后的持仓和保证金之后（RB7.3、RB14、PF3 写状态时同时追加订单状态变化事件），马上把这一个文件 PUT 到 S3，不等任务结束（TK6）。RB14 发单直接失败 = IBKR 没收到，从账本删掉这条。发单后 container 死掉也不会丢记录；当天重跑还有 RB13 查 IBKR orderRef 兜底。
 - 加锁：任务开始时用条件写（`If-None-Match: *`）建 `_meta/lock`，已存在就退出；任务结束删除。锁里写 `started_at` 和 `expires`，过期的锁视为崩溃留下的，用 `If-Match` 覆盖；任务在锁过期之前自己停下。同一策略同一时间只有一个任务在跑，整文件上传不会互相覆盖。
@@ -195,7 +195,7 @@ gold 的格式和引擎都不用改。新供应商能给哪些数据，照 [IBKR
 
 ## 8. 修改和重新生成
 
-- **改名或加实体、数据集、步骤**：先改 [registry.md](registry.md)，再改用到它的图。实体或关系变了，同步 D1、D2.1 / D2.2 和数据字典；数据集或转换变了，同步 D4.2；存放位置变了，同步 D3.1 和 registry R6。
+- **改名或加实体、数据集、步骤**：先改 [registry.md](../Core_Entity/registry.md)，再改用到它的图。实体或关系变了，同步 D1、D2.1 / D2.2 和数据字典；数据集或转换变了，同步 D4.2；存放位置变了，同步 D3.1 和 registry R6。
 - **改图**：编辑 `*.puml`，然后在仓库根目录运行 `make data-diagrams` 生成 SVG（用和 C4 图同一个 PlantUML jar，没有就先 `make diagram-tools`）。
 - **改字段**：JSON 文件先改 `D3_physical/schemas/*.schema.json`，再同步数据字典。数据字典是一个 CSV（UTF-8 带 BOM，Excel 可以直接打开），每个字段一行。用 Excel 看可以，改的时候用文本编辑器，因为 Excel 保存会改写日期、长数字这类示例值。
 - **校验已有文件是否符合 schema**：

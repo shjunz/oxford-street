@@ -1,0 +1,87 @@
+@startuml I4-identity
+' I4 Identity - 谁用哪个 IAM role，每个 role 能访问哪些资源；人用什么身份进 AWS。
+' 密钥和连接设置存在哪里、怎么注入、静态数据怎么加密见 I5 安全；谁用哪个 IBKR 用户名见 I4-1。
+' 布局：从左往右 = 谁（container、AWS service、人）→ 它用的 IAM role 或 IAM 用户 → role 能访问的资源；权限明细在本文件夹的 README。
+
+!include ../common/style.iuml
+!include ../../Core_Entity/links.iuml
+left to right direction
+skinparam nodesep 40
+skinparam ranksep 110
+skinparam rectangle<<grp>> {
+  BackgroundColor #FFFFFF
+  BorderColor #888888
+}
+
+title
+<size:22><b>I4 身份</b></size>
+<size:14><plain>目的：谁用哪个 $awst("IAM role")，每个 role 能访问什么；人用什么身份进 AWS</plain></size>
+end title
+
+legend top left
+  <b>怎么看</b>　从左往右：谁 → 它用的 $awst("IAM role") 或 $aws("IAM") 用户 → role 能访问的资源；权限明细见本文件夹的 README
+  <b>箭头怎么看</b>　灰色点线 = 这个 container、service 或人用这个 role；实线箭头 = role 有权限访问这个资源（箭头指向资源），起点的圈字母是连线标号；没有标号的实线箭头 = AWS API 调用，不经 $aws("VPC")
+  $COLOR_KEY
+  <b>待决事项</b>（见主 README 第 3.2 节）
+  PD-4：Quant Developer 的 $aws("IAM") 用户的权限范围
+  <b>连线标号</b>（Infra_architecture 的图共用）
+  $LINK_HEAD
+  $LINK_C
+  $LINK_D
+  $LINK_H
+  $LINK_M
+  $LINK_S
+endlegend
+
+' ---- 谁：container、AWS service、人 ----
+rectangle "谁用 role" as WHO <<grp>> {
+  rectangle "Quant Developer\ncdk deploy、本机回测" as DEVP <<net>>
+  rectangle "<$Lambda{scale=0.4,color=#ED7100}>\n$aws("Lambda") $res("oxs-cost-stop")、$res("oxs-research-stop")\n费用到线时停用 schedule（I6）" as LAMBDA <<aws>>
+  rectangle "<$EventBridge{scale=0.4,color=#E7157B}>\n$aws("EventBridge Scheduler")\n启动 task" as SCHED <<aws>>
+  rectangle "<$Fargate{scale=0.4,color=#ED7100}>\n$aws("Fargate")\n启动 container" as FARGATE <<aws>>
+  rectangle "<$Fargate{scale=0.4,color=#ED7100}>\n$awst("ECS task") $ecs("ib-gateway")" as GW <<app>>
+  rectangle "<$Fargate{scale=0.4,color=#ED7100}>\n$awst("ECS task") $ecs("oxs-research")" as RESEARCH <<app>>
+  rectangle "<$Fargate{scale=0.4,color=#ED7100}>\n$awst("ECS task") $ecs("oxs-data-update")" as DU <<app>>
+  rectangle "<$Fargate{scale=0.4,color=#ED7100}>\n$awst("ECS task") $ecs("oxs-live")" as LIVE <<app>>
+}
+
+' ---- IAM role 和 IAM 用户 ----
+rectangle "$aws("IAM")：每个 role 只能访问列出的资源" as IAM <<grp>> {
+  rectangle "<$IdentityandAccessManagement{scale=0.4,color=#DD344C}>\n<b>$aws("IAM") 用户</b>（必须开 MFA）\n权限范围未定义（PD-4）" as USER <<unknown>>
+  rectangle "<$IdentityandAccessManagement{scale=0.4,color=#DD344C}>\n<b>$res("oxs-cost-stop")、$res("oxs-research-stop")</b>\n只能停用自己的 $awst("schedule group")\n$res("oxs-cost-stop") 还能把 $ecs("ib-gateway") 的 $awst("desired count") 改成 0" as ROLEL <<aws>>
+  rectangle "<$IdentityandAccessManagement{scale=0.4,color=#DD344C}>\n<b>$res("oxs-scheduler")</b>\n只有 $awst("ecs:RunTask")、$awst("iam:PassRole")" as ROLES <<aws>>
+  rectangle "<$IdentityandAccessManagement{scale=0.4,color=#DD344C}>\n<b>$awst("task execution role") $res("oxs-task-execution")</b>\n拉 image、读连接设置和密钥、写日志" as ROLEX <<aws>>
+  rectangle "<$IdentityandAccessManagement{scale=0.4,color=#DD344C}>\n<b>$awst("task role") $res("ib-gateway")</b>\n无（不访问任何 AWS 资源）" as ROLEG <<aws>>
+  rectangle "<$IdentityandAccessManagement{scale=0.4,color=#DD344C}>\n<b>$awst("task role") $res("oxs-research")</b>\n读写 research/，读 providers/fed/、gold/\n调用 Amazon Nova Micro" as ROLER <<aws>>
+  rectangle "<$IdentityandAccessManagement{scale=0.4,color=#DD344C}>\n<b>$awst("task role") $res("oxs-data-update")</b>\n读写 providers/、gold/、feature/、research/news/" as ROLED <<aws>>
+  rectangle "<$IdentityandAccessManagement{scale=0.4,color=#DD344C}>\n<b>$awst("task role") $res("oxs")</b>\n读写 providers/、gold/、strategy/、accounts/，读 feature/" as ROLET <<aws>>
+}
+
+' ---- role 能访问的资源 ----
+rectangle "role 能访问的资源" as RES <<grp>> {
+  rectangle "<$ElasticContainerService{scale=0.4,color=#ED7100}>\n$aws("EventBridge Scheduler")、$awst("ECS control plane")\n停用 schedule、改 $awst("desired count")" as CTRL <<aws>>
+  rectangle "<$ElasticContainerService{scale=0.4,color=#ED7100}>\n$awst("ECS control plane")\n$awst("RunTask")" as ECSCP <<aws>>
+  rectangle "<$SystemsManagerParameterStore{scale=0.4,color=#E7157B}>\n$aws("SSM Parameter Store")\n$res("/oxs/ibkr/")（I5）" as SSM <<aws>>
+  rectangle "$aws("Amazon Bedrock")\nAmazon Nova Micro" as BR <<aws>>
+  rectangle "<$SimpleStorageService{scale=0.4,color=#7AA116}>\n$aws("S3") bucket $res("oxs-s3-bucket-1213")\n每个 role 只能用列出的 prefix" as S3 <<aws>>
+}
+
+LIVE .[#999999]. ROLET
+DU .[#999999]. ROLED
+RESEARCH .[#999999]. ROLER
+GW .[#999999]. ROLEG
+FARGATE .[#999999]. ROLEX
+SCHED .[#999999]. ROLES
+LAMBDA .[#999999]. ROLEL
+DEVP .[#999999]. USER
+
+ROLET "Ⓗ" --> S3
+ROLED "Ⓗ" --> S3
+ROLER "Ⓗ" --> S3
+ROLER "Ⓢ" --> BR
+ROLEX "Ⓒ Ⓓ" --> SSM
+ROLES --> ECSCP
+ROLEL --> CTRL
+USER "Ⓜ" --> S3
+
+@enduml

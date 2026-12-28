@@ -1,20 +1,23 @@
 """
-side-by-side.py - Put the key table of an SVG (I0, C1, C2) to the right of the diagram.
+side-by-side.py - Put the key table of an SVG (C1, C2 and the I diagrams) to the right of the diagram, or above it.
 
 PlantUML stacks title, key table (legend) and diagram on top of each other and has no option to put them next
 to each other. This splits the SVG by position (above the table's frame = title, inside = table, below = diagram)
 and moves the parts: title centred at the top, diagram on the left, table on the right, both starting at the same
-height. With --stack, a second SVG without a table (the C2 read view) goes under the diagram of the first (the C2 write
-view, whose table lists the rows of both) and the result is written to a new file. Run by `make diagrams` on the I0, C1 and C2
-views, after fix-elk-arrowheads.py and aws-icons.py, which need the original coordinates; an SVG without a key table,
+height. With --auto (the I diagrams), each SVG gets whichever of two layouts is closer to a 16:9 page: the table to the
+right, or the table above the diagram (title, table, diagram, each centred); a wide, flat diagram gets its table above. With --stack, a second SVG without a table (the C2 read view) goes under the diagram of the first (the C2 write
+view, whose table lists the rows of both) and the result is written to a new file. Run by `make diagrams` on the C1 and C2
+views and by `make infra-diagrams` on every I diagram, after fix-elk-arrowheads.py, which needs the original coordinates; an SVG without a key table,
 or one already arranged, is left unchanged.
 
     uv run --no-project python docs/architecture/System_architecture/render/side-by-side.py <file.svg> [...]
+    uv run --no-project python docs/architecture/System_architecture/render/side-by-side.py --auto <file.svg> [...]
     uv run --no-project python docs/architecture/System_architecture/render/side-by-side.py --stack <top.svg> <below.svg> <out.svg>
 """
 
 # %%
 # Imports
+import math
 import re
 import sys
 import xml.etree.ElementTree as ET
@@ -28,6 +31,7 @@ ET.register_namespace("", SVG)
 ET.register_namespace("xlink", XLINK)
 MARGIN = 12
 GAP = 40  # between the diagram and the table, and between the title and both
+SHAPE = 16 / 9  # width : height --auto aims at
 LEGEND_RADIUS = "7.5"  # corner radius PlantUML gives only the table's frame
 DONE = "side-by-side"
 
@@ -82,9 +86,9 @@ def union(elements: list[ET.Element]) -> tuple[float, float, float, float]:
 # %%
 # Arrange
 
-def arrange(path: str, below: str | None = None, out: str | None = None) -> str:
+def arrange(path: str, below: str | None = None, out: str | None = None, auto: bool = False) -> str:
     """
-    Rewrite one SVG with the key table on the right.
+    Rewrite one SVG with the key table on the right, or with --auto above the diagram when that is closer to SHAPE.
 
     Parameters
     ----------
@@ -94,6 +98,8 @@ def arrange(path: str, below: str | None = None, out: str | None = None) -> str:
         SVG without a key table, drawn under the diagram of `path`.
     out : str | None
         Where to write the result; None to rewrite `path`.
+    auto : bool
+        True to put the table above the diagram when the picture is then closer to SHAPE (not with `below`).
 
     Returns
     -------
@@ -145,18 +151,42 @@ def arrange(path: str, below: str | None = None, out: str | None = None) -> str:
     width = {name: b[2] - b[0] for name, b in size.items()}
     height = {name: b[3] - b[1] for name, b in size.items()}
     column = max(width["diagram"], width.get("below", 0))
-    total = max(column + GAP + width["key"], width["title"])
     below_title = MARGIN + height["title"] + GAP
-    left = MARGIN + (total - column - GAP - width["key"]) / 2
-    place = {
-        "title": (MARGIN + (total - width["title"]) / 2, MARGIN),
-        "diagram": (left + (column - width["diagram"]) / 2, below_title),
-        "key": (left + column + GAP, below_title),
-    }
-    left_height = height["diagram"]
-    if below:
-        place["below"] = (left + (column - width["below"]) / 2, below_title + height["diagram"] + 2 * GAP)
-        left_height += 2 * GAP + height["below"]
+
+    # Size of the two layouts: table on the right, or table above the diagram; the one whose width : height is
+    # nearer SHAPE (by ratio, so 2x too wide and 2x too tall count the same)
+    right = (max(column + GAP + width["key"], width["title"]), max(height["diagram"], height["key"]))
+    above = (max(width["diagram"], width["key"], width["title"]), height["key"] + GAP + height["diagram"])
+
+    def off(size):
+        return abs(math.log(size[0] / size[1] / SHAPE))
+
+    on_top = auto and not below and off(above) < off(right)
+
+    # Table above: title, table and diagram stacked, each centred
+    if on_top:
+        total = above[0]
+        place = {
+            "title": (MARGIN + (total - width["title"]) / 2, MARGIN),
+            "key": (MARGIN + (total - width["key"]) / 2, below_title),
+            "diagram": (MARGIN + (total - width["diagram"]) / 2, below_title + height["key"] + GAP),
+        }
+        content = above[1]
+
+    # Table on the right: diagram and table side by side under the title
+    else:
+        total = right[0]
+        left = MARGIN + (total - column - GAP - width["key"]) / 2
+        place = {
+            "title": (MARGIN + (total - width["title"]) / 2, MARGIN),
+            "diagram": (left + (column - width["diagram"]) / 2, below_title),
+            "key": (left + column + GAP, below_title),
+        }
+        left_height = height["diagram"]
+        if below:
+            place["below"] = (left + (column - width["below"]) / 2, below_title + height["diagram"] + 2 * GAP)
+            left_height += 2 * GAP + height["below"]
+        content = max(left_height, height["key"])
 
     for child in list(main):
         main.remove(child)
@@ -167,13 +197,14 @@ def arrange(path: str, below: str | None = None, out: str | None = None) -> str:
         group.extend(elements)
 
     w = round(total + 2 * MARGIN)
-    h = round(below_title + max(left_height, height["key"]) + MARGIN)
+    h = round(below_title + content + MARGIN)
     root.set("width", f"{w}px")
     root.set("height", f"{h}px")
     root.set("viewBox", f"0 0 {w} {h}")
     root.set("style", re.sub(r"width:[^;]*;height:[^;]*;", f"width:{w}px;height:{h}px;", root.get("style", "")))
     tree.write(out or path, encoding="utf-8", xml_declaration=False)
-    return f"key table on the right{', ' + below + ' below the diagram' if below else ''}, {w} x {h}"
+    where = "above the diagram" if on_top else "on the right"
+    return f"key table {where}{', ' + below + ' below the diagram' if below else ''}, {w} x {h}"
 
 
 if __name__ == "__main__":
@@ -181,5 +212,6 @@ if __name__ == "__main__":
         top, lower, result = sys.argv[2:5]
         print(f"{result}: {arrange(top, lower, result)}")
     else:
-        for svg in sys.argv[1:]:
-            print(f"{svg}: {arrange(svg)}")
+        auto = sys.argv[1] == "--auto"
+        for svg in sys.argv[1 + auto:]:
+            print(f"{svg}: {arrange(svg, auto=auto)}")

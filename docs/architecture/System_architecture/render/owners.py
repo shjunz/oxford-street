@@ -5,13 +5,14 @@ workspace.dsl tags each component with one "Owner-<role>" (the role that signs o
 number of "Collab-<role>" (roles that use its results). compact-labels.py draws the owner on the C3 box;
 this script writes, between the markers below, one table per module README. Run as a script (by
 `make diagrams`) it stops with an error when a component has no owner or two, a tag names an unknown role,
-or a README has lost its markers.
+or a README has lost its markers. The roles are listed in docs/architecture/Core_Entity/roles.csv, one row each.
 
     uv run --no-project python docs/architecture/System_architecture/render/owners.py <repo root>
 """
 
 # %%
 # Imports
+import csv
 import re
 import sys
 from pathlib import Path
@@ -19,16 +20,11 @@ from pathlib import Path
 # %%
 # Roles
 
-# Role key in the tags -> (name in the READMEs, short name on the C3 box)
-ROLES = {
-    "ETL": ("ETL / Researcher", "ETL·研究"),
-    "Strategy": ("Strategy / Portfolio Manager", "策略·PM"),
-    "Risk": ("Risk Analyst", "风控"),
-    "Trader": ("Execution / Trader", "交易"),
-    "Sim": ("Simulation / Performance", "仿真·业绩"),
-    "Ops": ("Operations / Quant Developer", "运维·QD"),
-    "TBD": ("待确认", "待确认"),
-}
+# Role table: one row per role, in the order the READMEs list them
+ROLES_CSV = Path(__file__).resolve().parents[2] / "Core_Entity" / "roles.csv"
+with open(ROLES_CSV, encoding="utf-8") as f:
+    # Role key in the tags -> (name in the READMEs, short name on the C3 box)
+    ROLES = {row["tag 代码"]: (row["岗位"], row["C3 简称"]) for row in csv.DictReader(f)}
 OWNER = "Owner-"
 COLLAB = "Collab-"
 
@@ -165,7 +161,7 @@ def check(components, root):
             errors.append(f"workspace.dsl: {cid}（{c['name']}）要有且只有一个 {OWNER}<岗位> tag，现在是 {owners}")
         for key in owners + collaborators_of(c["tags"]):
             if key not in ROLES:
-                errors.append(f"workspace.dsl: {cid} 的岗位 {key} 不在 owners.py 的 ROLES 里")
+                errors.append(f"workspace.dsl: {cid} 的岗位 {key} 不在 Core_Entity/roles.csv 里")
         if c["container"] not in READMES:
             errors.append(f"workspace.dsl: {cid} 所在的 {c['container']} 没有 README（owners.py 的 READMES）")
     for path in READMES.values():

@@ -3,7 +3,7 @@ svg-numbers.py - Draw the arrow numbers of C1 and C2 at their natural width.
 
 PlantUML gives every text a fixed width (textLength) measured with its own font; a viewer whose bold digits are
 narrower spreads the digits apart, so "13" reads like "1 3". Texts made only of digits lose that fixed width. Run by
-`make diagrams` on C1-context.svg and C2-containers.svg.
+`make diagrams` on the static C views and by `make infra-diagrams` on every I diagram.
 
     uv run --no-project python docs/architecture/System_architecture/render/svg-numbers.py <file.svg> [...]
 """

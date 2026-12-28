@@ -7,8 +7,8 @@
  *
  * Views (file name = view key), placed by render/place.py: C1 in System_architecture/, the full C2 in C2_Container/, each
  * task workflow next to its own C2 (C2_<scene>, cut from the full C2 by render/compact-labels.py) in
- * C2_Container/<scene folder>/, the C3s in C3_Component/, the C4s in C4_Code/, and the deployment view in
- * Infra_architecture/ as I0 (I0-deployment-ibkr.svg):
+ * C2_Container/<scene folder>/, the C3s in C3_Component/, the C4s in C4_Code/. Where each task runs on AWS and how it
+ * starts and ends (TK steps) is drawn in Infra_architecture/I2_Compute/I2-compute.puml, not here:
  *   C1-context            people, this system, external systems
  *   C2-containers         runnable parts, shared libraries, data stores
  *   Workflow_<scene>      one sequence diagram per scene (task workflow): LC, RB, PF, MD, FN, HY, BT, DS (render/steps.py
@@ -17,10 +17,9 @@
  *   C3-<container>        one per container: one box = one code file, grouped by responsibility; fill = code status,
  *                         badge = deployment status (tags in the component declaration, legend in render/arrows.py)
  *   C3-live-rebalance     one `oxs.live rebalance` run, file by file, as a sequence diagram
- *   I0-deployment-ibkr    AWS and IBKR: how each ECS task starts and ends (TK steps), paper.broker: ibkr; first of the I diagrams
  *   C4-<container>        not in this workspace: render/code-diagrams.py draws one per C3 from the .py files
- *   Note: a C4 "container" (box inside a deployment node) is a Python package, not a Docker container;
- *   the Docker containers are the "ECS task ..." deployment nodes, one container each.
+ *   Note: a C4 "container" is a Python package, not a Docker container; the Docker containers are the ECS tasks of
+ *   I2-compute, one container each.
  *
  * Conventions:
  *   Arrows are data flows: the start gives the data, the end receives it; one arrow per pair and direction.
@@ -28,9 +27,8 @@
  *   number every arrow 1, 2, 3… (compact-labels.py, valid in that view only).
  *   Steps: one number per step, a scene prefix and a number inside the scene (RB5, RB7.1). The numbers and their
  *   text are defined in step-mapping.csv only. A dynamic view writes "RB5" or "RB5｜<what happens on this arrow>" on
- *   each message, in step order; compact-labels.py takes the rest from the CSV. The deployment view writes the TK steps
- *   as "TK1[rebalance]｜<detail>"; its unnumbered arrows name their tasks ("[data_update] <data> >> <effect>") and get a
- *   letter. render/steps.py checks every file against the CSV; Data_architecture/registry.md R4 lists the same steps.
+ *   each message, in step order; compact-labels.py takes the rest from the CSV. The TK steps are drawn on the lines of
+ *   I2-compute.puml. render/steps.py checks every file against the CSV; Core_Entity/registry.md R4 lists the same steps.
  *   C1 / C2 boxes are named by what they do, never by file name. A C3 box is named by its file's path in the
  *   container's folder; function names are in C4 only.
  *   Tag "Library" = shared code, never run on its own (dashed border).
@@ -39,8 +37,8 @@
  *   Only C3 marks the code status: no tag = implemented, "Partial" = in use, part of the design not done yet (yellow),
  *   "Planned" = decided, no code file yet (grey dashed), "TBD" = how to do it is not confirmed (orange dotted); and the
  *   deployment status: "Deployed" [prod·paper], "NotDeployed" [未部署], "LocalOnly" [只在本机]; and the business
- *   owner: "Owner-<role>" (one, drawn on the box) and "Collab-<role>" (roles in render/owners.py ROLES, which also
- *   writes the owner table of each module README; "Owner-TBD" = owner not confirmed yet).
+ *   owner: "Owner-<role>" (one, drawn on the box) and "Collab-<role>" (roles in Core_Entity/roles.csv; render/owners.py
+ *   writes the owner table of each module README from them; "Owner-TBD" = owner not confirmed yet).
  *   Container arrows are declared before the component arrows, so Structurizr adds no implied arrow next to them.
  */
 workspace "Oxford Street" "因子策略研究与实盘平台" {
@@ -507,129 +505,6 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
         brokerBase -> strategyPnl "订单号规则"
         brokerBase -> attribution "订单号规则、交易日历"
 
-        # Every relationship above is a business data flow (tag "Flow"); the deployment view leaves them out and draws
-        # only the arrows of the deployment environment below (task start and end, network links)
-        !relationships "*->*" {
-            tags "Flow"
-        }
-
-        # --------------------------------------------- deployment (AWS, paper.broker: ibkr)
-        # IBKR = TWS API socket to a logged-in IB Gateway: the Gateway is a second, always-on service,
-        # and the order / equity ledgers in records/ must round-trip through S3 on every run.
-        deploymentEnvironment "AWS-IBKR" {
-            # One group per task, so a container instance is linked only to the instances of its own task
-            ibkrLiveGroup = deploymentGroup "live"
-            ibkrDataGroup = deploymentGroup "data-update"
-            ibkrBacktestGroup = deploymentGroup "backtest"
-            ibkrSimulationGroup = deploymentGroup "daily-sim"
-            ibkrResearchGroup = deploymentGroup "research"
-
-            ibkrAws = deploymentNode "Amazon Web Services" "" "AWS" {
-                ibkrScheduler = infrastructureNode "EventBridge Scheduler" "每个策略的 schedule：\nrebalance 每个调仓时间点一条；\nperformance 一条，每个交易日收盘后\n（回测没有 schedule，在本机手动运行）\n上线、下线步骤见 基础设施 README 5.6" "Amazon EventBridge"
-                ibkrParams = infrastructureNode "SSM Parameter Store" "standard parameter（免费）：IBKR 账户 ID、\nGateway 地址和端口、client ID（String）；\nGateway 登录的 IBKR 用户名、密码（SecureString，\nIBKR 没有 API key）" "AWS Systems Manager Parameter Store"
-
-                # The tasks run in the public subnets of VPC oxs (no private subnet, no NAT Gateway, I1);
-                # S3 and the AWS services stay outside the VPC, reached through the gateway endpoint / IGW
-                ibkrVpc = deploymentNode "VPC oxs" "一个 VPC，两个 AZ 各一个 public subnet；没有 private subnet 和 NAT Gateway｜网络见 I1" "Amazon VPC" {
-                    ibkrSubnet = deploymentNode "public subnet: subnet-public-a / subnet-public-b" "每个 task 每次只落在其中一个 subnet，有 public IP；inbound 由 security group 挡住｜见 I1" "public subnet（2 个 AZ）" {
-                        ibkrLiveTask = deploymentNode "ECS task: oxs-live" "临时任务，EventBridge 的每个请求启动一次，每次独立运行。下面的方框是同一个 Python 进程里的包，不是多个 container｜规格、生命周期见 I2" "Fargate ARM64, image: oxs" {
-                            instances 1
-                            ibkrLive = containerInstance live ibkrLiveGroup
-                            containerInstance strategy ibkrLiveGroup
-                            containerInstance strategyLoader ibkrLiveGroup
-                            containerInstance etl ibkrLiveGroup
-                            containerInstance preTradeRisk ibkrLiveGroup
-                            containerInstance postTradeRisk ibkrLiveGroup
-                            containerInstance execution ibkrLiveGroup
-                            containerInstance brokerInterface ibkrLiveGroup
-                            containerInstance runtime ibkrLiveGroup
-                        }
-
-                        # The service keeps one task running (restarts it when it stops); the task is what runs the Gateway.
-                        # Drawn without its box ("Unwrapped"): the only ECS service, its facts are in the task's text
-                        deploymentNode "ECS service: ib-gateway" "desired count 最多 1：task 停了就自动起一个新的｜paper 阶段只在时间窗口内为 1｜每天收盘后重启，时间见 I2" "ECS service" "Unwrapped" {
-                            deploymentNode "ECS task: ib-gateway" "常驻 task，由 ECS service ib-gateway 维持：desired count 最多 1，task 停了就自动起一个新的（其他 task 都由 schedule 临时启动，没有 service）｜运行时一直保持登录（live 全天，paper 阶段时间窗口内）；每天收盘后重启｜规格、时间见 I2" "Fargate x86_64, IB Gateway" {
-                                instances 1
-                                gateway = infrastructureNode "IB Gateway" "IBKR 的无界面登录程序，IBC 自动登录\nprivate DNS name ib-gateway.oxs.local（见 I1）\nsecurity group sg-ib-gateway：inbound 只允许 sg-oxs-task 的 oxs task 连 4003 / 4004" "IB Gateway, IBC"
-                            }
-                        }
-
-                        # The nightly incremental update, one task per data provider: same image and 数据ETL code as
-                        # oxs-live, another command (data_update_{provider})
-                        ibkrDataTask = deploymentNode "ECS task: oxs-data-update" "image oxs，命令 data_update_{provider}；每个数据供应商一条 EventBridge schedule，每个交易日休市后增量更新｜规格、生命周期见 I2" "Fargate ARM64, image: oxs｜每日休市执行" {
-                            containerInstance etl ibkrDataGroup
-                            containerInstance runtime ibkrDataGroup
-                        }
-
-                        ibkrResearchTask = deploymentNode "ECS task: oxs-research" "image oxs，命令 python -m oxs.agent_hypothesis run；schedule group oxs-research-sg 里的一条 schedule，每个交易日 17:15（芝加哥时间），在新闻下载之后；不连 ib-gateway｜规格、权限见 I2、I3" "Fargate ARM64, image: oxs｜每个交易日" {
-                            containerInstance hypothesis ibkrResearchGroup
-                            containerInstance runtime ibkrResearchGroup
-                        }
-                    }
-                }
-
-                ibkrS3 = deploymentNode "Amazon S3" "策略数据和共享数据的长期副本；IBKR 账本只存在这里｜桶的配置、恢复见 I4" "s3://oxs-s3-bucket-1213/" {
-                    containerInstance records ibkrLiveGroup,ibkrSimulationGroup
-                    containerInstance sharedData ibkrLiveGroup,ibkrBacktestGroup,ibkrSimulationGroup
-                }
-
-                # Bedrock is an AWS regional service, outside the VPC (reached through the IGW, I1)
-                ibkrBedrock = infrastructureNode "Amazon Bedrock" "Amazon Nova Micro（amazon.nova-micro-v1:0）\neu-west-2，Converse API；凭证来自 task role oxs-research" "Amazon Bedrock"
-
-                # The daily Daily Sim: what is decided is when it runs and what it writes; trigger and task definition are open (registry.md R8)
-                ibkrSimulationTask = deploymentNode "daily_sim_{strategy}" "每日仿真：用当天的代码和公有 gold 跑一遍回测，只追加当天的行；不连 IBKR｜触发方式、ECS task：未定义" "ECS task：未定义｜每个交易日自动运行" "Planned" {
-                    instances 1
-                    containerInstance strategy ibkrSimulationGroup
-                    containerInstance strategyLoader ibkrSimulationGroup
-                    containerInstance simulation ibkrSimulationGroup
-                    containerInstance brokerInterface ibkrSimulationGroup
-                    containerInstance runtime ibkrSimulationGroup
-                }
-            }
-            deploymentNode "Interactive Brokers" "" "外部服务" {
-                ibkrServers = infrastructureNode "IBKR 交易服务器" "账户、持仓、行情、订单\n真钱账户每周要在 IBKR Mobile 批准一次登录（2FA，见 基础设施 README 5.6）" "IBKR"
-            }
-            # The backtest runs on the Quant Developer's machine, outside AWS: no ECS task, no IBKR connection, no secrets
-            ibkrBacktestLocal = deploymentNode "Quant Developer 本机" "运行 python -m oxs.simulation backtest {name}；只读 S3 上的公有 gold，不连 IBKR；结果写在本机，不上传 S3" "本机 Python（uv）｜手动运行" {
-                containerInstance strategy ibkrBacktestGroup
-                containerInstance strategyLoader ibkrBacktestGroup
-                containerInstance simulation ibkrBacktestGroup
-                containerInstance brokerInterface ibkrBacktestGroup
-                containerInstance runtime ibkrBacktestGroup
-            }
-            # The person who runs the backtest: deployment views cannot draw people, so a box without a node box
-            ibkrQdNode = deploymentNode "Quant Developer" "" "人" "Unwrapped" {
-                ibkrQd = infrastructureNode "Quant Developer" "手动运行回测" "Person"
-            }
-            # Drawn without its node box: the data provider is one box on its own (compact-labels.py, "Unwrapped")
-            ibkrDpNode = deploymentNode "Oxford Street Data Provider" "" "外部服务" "Unwrapped" {
-                softwareSystemInstance dp ibkrLiveGroup
-            }
-
-            # TK1 start, TK2 / TK3 settings, TK4 Gateway login, TK5 files fetched at the start, TK6 files saved at the end
-            ibkrScheduler -> ibkrLive "TK1[rebalance]｜EventBridge 按调仓频率定时启动 / TK1[performance]｜EventBridge 每个交易日收盘后启动" "" "Infra"
-            ibkrParams -> ibkrLive "TK2[rebalance,performance]｜作为环境变量 IBKR_*_ACCOUNT_ID / _HOST / _PORT 注入 oxs-live 任务；下单和下载数据共用；变量名见 provider.yaml 的 connection_env" "" "Infra"
-            ibkrS3 -> ibkrLiveTask "TK5[rebalance,performance]｜取回前先建 _meta/lock；只取 strategy/{name}/records/（含账本）；config 用 image 里的" "" "Infra"
-            ibkrLiveTask -> ibkrS3 "TK6[rebalance,performance]｜保存 strategy/{name}/（成功和失败都保存）；写 strategy/{name}/_meta/audit/；删除 _meta/lock" "" "Infra"
-            ibkrScheduler -> ibkrDataTask "TK1[data_update,data_update_fed]｜EventBridge 每日休市后启动；每个数据供应商一条 schedule" "" "Infra"
-            ibkrParams -> ibkrDataTask "TK2[data_update]｜作为环境变量注入数据更新任务；变量名见 provider.yaml 的 connection_env" "" "Infra"
-            ibkrS3 -> ibkrDataTask "[data_update] 已有数据、下载记录 >> 看下载记录；每张表从上次下载到的那天接着下"
-            ibkrDataTask -> ibkrS3 "TK6[data_update,data_update_fed]｜供应商目录有变化时写进 providers/{provider}/metadata/；运行审计写进 providers/{provider}/_meta/audit/" "" "Infra"
-            ibkrDataTask -> ibkrSimulationTask "TK1[daily_sim]｜data_update 成功后启动；怎么触发：未定义" "" "Infra"
-            ibkrS3 -> ibkrSimulationTask "TK5[daily_sim]" "" "Infra"
-            ibkrSimulationTask -> ibkrS3 "TK6[daily_sim]" "" "Infra"
-            ibkrQd -> ibkrBacktestLocal "TK1[backtest]｜Quant Developer 在本机手动运行" "" "Infra"
-            ibkrScheduler -> ibkrResearchTask "TK1[research_hypothesis]｜EventBridge 每个交易日 17:15 启动；Amazon Bedrock 当月到 $3 时 oxs-research-stop 停用这条 schedule" "" "Infra"
-            ibkrS3 -> ibkrResearchTask "[research_hypothesis] 当天的新闻、以前的假设 >> 读 providers/fed/bronze/news/、research/、gold/（agent 的 price_history 读日线）"
-            ibkrResearchTask -> ibkrBedrock "HY2.4[research_hypothesis]｜凭证来自 task role oxs-research" "HTTPS（Bedrock Converse API）"
-            ibkrResearchTask -> ibkrS3 "TK6[research_hypothesis]｜只写运行审计 research/_meta/audit/，带每次 LLM 调用" "" "Infra"
-            ibkrParams -> gateway "TK3[rebalance,performance,data_update]" "" "Infra"
-            gateway -> ibkrServers "TK4[rebalance,performance,data_update]" "IBKR 专有协议，outbound TLS" "Infra,Undirected"
-            # Network links to the Gateway (tag Network, unnumbered); ports from infra/deploy_config.py GATEWAY_PORTS; Ⓖ in I1
-            ibkrLiveTask -> gateway "[rebalance,performance] TWS API 连接 >> 读时钟、账户、订单，提交和撤销订单｜live 4003 / paper 4004 · ib-gateway.oxs.local" "TCP（VPC 内，ib_async）" "Network"
-            ibkrDataTask -> gateway "[data_update] TWS API 连接 >> 下载期货合约信息和日线｜live 4003 / paper 4004 · ib-gateway.oxs.local" "TCP（VPC 内，ib_async）" "Network"
-            ibkrDpNode -> gateway "[rebalance,data_update] 期货合约信息和日线 >> 经 IB Gateway 下载" "TWS API socket（ib_async）"
-        }
     }
 
     views {
@@ -948,16 +823,6 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
             }
         }
 
-        deployment oxs "AWS-IBKR" "I0-deployment-ibkr" "I0 Deployment：AWS 定时运行，券商 IBKR（Docker container：schedule 临时启动的 task + 常驻的 ib-gateway task，只有它由 ECS service 维持）｜{steps}｜箭头只画每个 task 怎么启动、拿到哪些设置（TK1–TK4）、开始时取回和结束时保存的文件（TK5、TK6），另加 oxs-research 调用 Amazon Bedrock（HY2）和 task 到 ib-gateway 的网络连接（虚线，无编号）；业务步骤见 System_architecture/C2_Container/ 的各任务文件夹 的任务流程图｜各 task 里跑的场景：rebalance（RB）、performance（PF）、data_update（MD）、data_update_fed（FN）、research_hypothesis（HY）由 EventBridge 定时启动，daily_sim（DS）每个交易日自动（部署未定义），backtest（BT）在 Quant Developer 本机手动运行" {
-            include *
-            # the business data flows are in the dynamic and C3 views
-            exclude "relationship.tag==Flow"
-            autoLayout lr
-            properties {
-                "plantuml.includes" "../../docs/architecture/System_architecture/render/layout-elk.puml"
-            }
-        }
-
         styles {
             element "Element" {
                 color #ffffff
@@ -1040,18 +905,6 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
                 shape Cylinder
             }
             # Exported only when a tag has a style; compact-labels.py drops this node's box
-            element "Unwrapped" {
-                opacity 100
-            }
-            element "Infrastructure Node" {
-                background #ffffff
-                color #000000
-            }
-            element "Deployment Node" {
-                color #c00000
-                stroke #c00000
-                fontSize 32
-            }
             relationship "Relationship" {
                 style solid
                 thickness 2
@@ -1072,23 +925,6 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
             relationship "Planned" {
                 color #999999
                 style dashed
-            }
-            # deployment view: task start, settings, files fetched and saved (TK steps)
-            relationship "Infra" {
-                color #3182bd
-            }
-            # task -> ib-gateway network link in the deployment view: no number, dashed
-            relationship "Network" {
-                color #7f7f7f
-                style dashed
-            }
-            # drawn without an arrowhead by compact-labels.py; the style only makes the tag show up in the .puml
-            relationship "Undirected" {
-                style solid
-            }
-            # number drawn at the arrow's end by compact-labels.py; the style only makes the tag show up in the .puml
-            relationship "HeadLabel" {
-                style solid
             }
         }
     }

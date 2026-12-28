@@ -1,0 +1,123 @@
+@startuml I6-monitoring
+' I6 Monitoring - 告警与自动停用：哪些信号会通知 Quant Developer，费用到哪条线自动停用，通知怎么送到人，停用后还剩什么，dashboard 看什么
+' 信号有三类：ECS task 停止事件（AD-36、AD-46）、日志里的成功记录（AD-46）、当月花费（AD-22、AD-65）；都发到 SNS topic oxs-alerts。
+' oxs-live-budget（不算 Amazon Bedrock）到 $10 时另发到 oxs-cost-stop，触发 Lambda 停用两个 schedule group 和 Gateway（AD-47）；
+' oxs-research-budget（只算 Bedrock）到 $3 时另发到 oxs-research-stop，Lambda 只停用 oxs-research-sg（AD-65）。两个 budget 按不扣 credit 的用量算（AD-66）。处理步骤在本文件夹的 README。
+' 另一条 rule 把 cluster 里每个 task 的停止事件写进 /aws/events/oxs-task-stopped；dashboard OXS-Infra、OXS-Strategy 汇总 alarm、日志和停止事件，只用来看（AD-60）。
+' oxs-live 打印的策略 metric 行经 metric filter 变成每个 deployment 的 metric，给回撤 alarm 和 dashboard OXS-Strategy 用（AD-54、AD-60）。
+' 布局：从左往右 = 信号来源 → 判断规则 → 两个 SNS topic → 邮件 / Lambda → 停用后的状态。
+
+!include ../common/style.iuml
+!include ../../Core_Entity/links.iuml
+left to right direction
+skinparam nodesep 60
+skinparam ranksep 110
+' 「还在收费」的四个方框统一宽度
+<style>
+.left {
+  MinimumWidth 170
+}
+</style>
+skinparam rectangle<<grp>> {
+  BackgroundColor #FFFFFF
+  BorderColor #888888
+}
+
+title
+<size:22><b>I6 监控：告警与自动停用</b></size>
+<size:14><plain>目的：哪些情况会通知 Quant Developer，费用到哪条线自动停用，通知怎么送到人，在哪里看现在的状态</plain></size>
+end title
+
+legend top left
+  <b>箭头怎么看</b>　没有标号的实线箭头 = 判断规则或 dashboard 从哪里取数据；有圈字母的实线箭头 = 消息或调用的方向，从一组画出时表示组里每一项都这样发；圈字母是连线标号（Infra_architecture 的图共用），含义见下面的表，标号写在线的起点
+  费用的数字是测试阶段的，正式上线前重新定；收到通知后怎么处理见本文件夹的 README
+  $COLOR_KEY
+  $LINK_HEAD
+  $LINK_N
+  $LINK_O
+  $LINK_P
+  $LINK_R
+endlegend
+
+rectangle "AWS（一个 prod 账号）" as AWS <<aws>> {
+  rectangle "AWS 账单\n所有资源的花费\n一天更新几次，有几个小时的延迟" as BILL <<aws>>
+  rectangle "<$Budgets{scale=0.3,color=#7AA116}> <b>$aws("AWS Budgets") $awst("budget") $res("oxs-live-budget")</b>\n不算 $aws("Amazon Bedrock")，不扣 credit；每月 1 号重新算，每条线每月只通知一次" as BUD <<grp>> {
+    rectangle "<b>预测</b>当月超过 <b>$10</b>\n通知" as T1 <<aws>>
+    rectangle "<b>实际</b>当月超过 <b>$7</b>\n通知" as T2 <<aws>>
+    rectangle "<b>实际</b>当月到 <b>$10</b>\n通知 + 自动停用" as T3 <<aws>>
+  }
+  rectangle "<$Budgets{scale=0.3,color=#7AA116}> <b>$aws("AWS Budgets") $awst("budget") $res("oxs-research-budget")</b>\n只算 $aws("Amazon Bedrock")，不扣 credit；workflow 和 agent 共用；每月 1 号重新算" as BUDR <<grp>> {
+    rectangle "<b>实际</b>当月超过 <b>$2</b>\n通知" as RT1 <<aws>>
+    rectangle "<b>实际</b>当月到 <b>$3</b>\n通知 + 只停研究" as RT2 <<aws>>
+  }
+  rectangle "<$CloudWatchLogs{scale=0.4,color=#E7157B}>\n$aws("CloudWatch Logs")\n$res("/ecs/oxs-live")、$res("/ecs/oxs-data-update")\n里的成功日志、策略 metric 行\n$res("oxs_step")、$res("oxs_run")、$res("oxs_event") 行" as LOGS <<aws>>
+  rectangle "<$CloudWatchAlarm{scale=0.3,color=#E7157B}> <b>$aws("CloudWatch") alarm</b>\n日志过滤器数成功日志\n邮件写先查什么" as ALARMS <<grp>> {
+    rectangle "<b>data_update 没跑完</b>\n24 小时内没有成功日志" as A1 <<aws>>
+    rectangle "<b>调仓没有运行审计</b>\n每天检查一次：有调仓的日子\n没有成功日志" as A2 <<aws>>
+    rectangle "<b>deployment 回撤</b>\n每个上线的 deployment 一个\n$awst("metric") Drawdown ≥ drawdown.threshold" as A3 <<aws>>
+  }
+  rectangle "<$ElasticContainerService{scale=0.4,color=#ED7100}>\n$awst("ECS control plane")\ntask 停止时发出事件\n（含退出码、停止原因）" as ECS <<aws>>
+  rectangle "<$EventBridgeRule{scale=0.3,color=#E7157B}> <b>$aws("EventBridge") rule</b>（默认 event bus）\n告警每个 task 一条，事件一到马上通知\n邮件由 input transformer 改写\n另一条只记录停止事件" as RULES <<grp>> {
+    rectangle "<b>task 失败</b>\n$ecs("oxs-live")、$ecs("oxs-data-update")\n退出码不是 0，或没启动起来\n\n<b>退出码</b>（$res("oxs.runtime.task")）\n|= 码 |= 含义 |\n| 0 | 成功，不通知 |\n| 1 | 没完成或被挡住（例如另一个 task 占着锁） |\n| 2 | 出错或文件没保存 |\n| 143 | 被 ECS 停止或超时 |" as R1 <<aws>>
+    rectangle "<b>Gateway 掉线</b>\n$ecs("ib-gateway") 的 task 停止\n按计划的停止不算" as R2 <<aws>>
+    rectangle "<b>记录停止</b>\n$res("oxs-task-stopped")\ncluster 里每个 task 停止，不发邮件" as R3 <<aws>>
+  }
+  rectangle "<$CloudWatchLogs{scale=0.4,color=#E7157B}>\n$aws("CloudWatch Logs") $awst("log group")\n$res("/aws/events/oxs-task-stopped")\ncluster 里每个 task 的整条停止事件\n保留 30 天" as STOPLOG <<aws>>
+  rectangle "<$CloudWatch{scale=0.4,color=#E7157B}>\n<b>$aws("CloudWatch") $awst("dashboard") $res("OXS-Infra")</b>\n13 个 section：按 C4 component 看\n运行、启动等待、耗时、成本、异常\n\n<b>$awst("dashboard") $res("OXS-Strategy")</b>\n11 个 section：每个 deployment 的\n收益、风控、执行、IBKR 对账、切换\n\n按账户、策略、deployment、task 筛选\n没有测量的写 N/A\nQuant Developer 在 console 里看\n只用来看，通知不依赖它" as DASH <<aws>>
+  rectangle "<$SimpleNotificationService{scale=0.4,color=#E7157B}>\n<b>$aws("SNS") $awst("topic") $res("oxs-cost-stop")</b>\n只有 $10 这一档发到这里\n订阅：$aws("Lambda") $res("oxs-cost-stop")" as STOPT <<aws>>
+  rectangle "<$SimpleNotificationService{scale=0.4,color=#E7157B}>\n<b>$aws("SNS") $awst("topic") $res("oxs-research-stop")</b>\n只有 Bedrock 的 $3 这一档发到这里\n订阅：$aws("Lambda") $res("oxs-research-stop")" as STOPR <<aws>>
+  rectangle "<$SimpleNotificationService{scale=0.4,color=#E7157B}>\n<b>$aws("SNS") $awst("topic") $res("oxs-alerts")</b>\n所有通知都发到这里\n订阅：Quant Developer 的邮箱" as ALERTS <<aws>>
+
+
+
+
+
+  rectangle "<$Lambda{scale=0.4,color=#ED7100}>\n<b>$aws("Lambda") $res("oxs-cost-stop")</b>\n停用 $awst("schedule group") $res("oxs-live-sg")、$res("oxs-research-sg")\n里的所有 schedule\n把 $ecs("ib-gateway") 的 $awst("desired count") 改成 0\n不删任何资源和数据" as LAMBDA <<app>>
+  rectangle "<$Lambda{scale=0.4,color=#ED7100}>\n<b>$aws("Lambda") $res("oxs-research-stop")</b>\n和 $res("oxs-cost-stop") 同一份代码\n只停用 $res("oxs-research-sg") 里的所有 schedule\n不动交易和 $ecs("ib-gateway")" as LAMBDAR <<app>>
+
+  rectangle "自动停用后" as STOPPED <<grp>> {
+    rectangle "被停用（Ⓞ）" as OFF <<grp>> {
+      rectangle "<$EventBridge{scale=0.4,color=#E7157B}>\n$aws("EventBridge Scheduler") $res("oxs-live-sg")\n所有 schedule：DISABLED\n不再调仓、不再下载数据" as EB <<aws>>
+      rectangle "<$EventBridge{scale=0.4,color=#E7157B}>\n$aws("EventBridge Scheduler") $res("oxs-research-sg")\n所有 schedule：DISABLED\n当月不再提出经济假设" as EBR <<aws>>
+      rectangle "<$Fargate{scale=0.4,color=#ED7100}>\n$awst("ECS service") $ecs("ib-gateway")\n$awst("desired count") = 0\nGateway 停止，IBKR 上的挂单和持仓不变" as GW <<app>>
+    }
+    rectangle "还在收费（每月几美分到几美元）" as LEFT <<grp>> {
+      rectangle "<$SimpleStorageService{scale=0.4,color=#7AA116}>\n$aws("S3")\n存储" as L1 <<aws>><<left>>
+      rectangle "<$ElasticContainerRegistry{scale=0.4,color=#ED7100}>\n$aws("ECR")\nimage 存储" as L2 <<aws>><<left>>
+      rectangle "<$CloudWatchLogs{scale=0.4,color=#E7157B}>\n$aws("CloudWatch Logs")\n日志存储" as L3 <<aws>><<left>>
+    }
+  }
+}
+
+rectangle "Quant Developer 的邮箱\n邮件 App 推送到手机" as MAIL <<net>>
+
+ECS --> R1
+ECS --> R2
+LOGS --> A1
+LOGS --> A2
+LOGS --> A3
+BILL --> BUD
+BILL --> BUDR
+' 每组只画一条 Ⓝ：组里的每一项都发到 oxs-alerts
+RULES "Ⓝ" --> ALERTS
+R3 "Ⓟ" --> STOPLOG
+ALARMS --> DASH
+STOPLOG --> DASH
+LOGS --> DASH
+ALARMS "Ⓝ" --> ALERTS
+BUD "Ⓝ" --> ALERTS
+RT1 "Ⓝ" --> ALERTS
+T3 "Ⓞ" --> STOPT
+RT2 "Ⓡ" --> STOPR
+ALERTS "Ⓝ" --> MAIL
+STOPT "Ⓞ" --> LAMBDA
+STOPR "Ⓡ" --> LAMBDAR
+' oxs-cost-stop 停用分组里的三项，只画一条 Ⓞ；oxs-research-stop 只停 oxs-research-sg
+LAMBDA --> OFF
+LAMBDAR --> EBR
+' 只管排版：「还在收费」和「被停用」放在同一列；三个图标排成一列
+LAMBDA -[hidden]-> LEFT
+L1 -[hidden]left- L2
+L2 -[hidden]left- L3
+
+@enduml

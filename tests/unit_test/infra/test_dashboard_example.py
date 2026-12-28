@@ -44,6 +44,21 @@ def bodies(synth, make_env, resources):
         out.append(json.loads("".join(x if isinstance(x, str) else "REF" for x in parts)))
     return out
 
+# Dashboard bodies by dashboard name
+@pytest.fixture
+def named_bodies(synth, make_env, resources):
+    """
+    Bodies of OXS-Infra and OXS-Strategy as infra/dashboards.py builds them, by DashboardName.
+    """
+
+    ops = synth(make_env())["ops"]
+    out = {}
+    for b in resources(ops, "AWS::CloudWatch::Dashboard").values():
+        body = b["Properties"]["DashboardBody"]
+        parts = body["Fn::Join"][1] if isinstance(body, dict) else [body]
+        out[b["Properties"]["DashboardName"]] = json.loads("".join(x if isinstance(x, str) else "REF" for x in parts))
+    return out
+
 # %%
 # Examples
 
@@ -60,7 +75,8 @@ def test_a_new_column_stops_the_script(build, bodies):
     A column the examples do not know is named in the error.
     """
 
-    widget = next(w for w in bodies[0]["widgets"] if w["type"] == "log")
+    # A table without a display line: there the last stats line gives the columns
+    widget = next(w for w in bodies[0]["widgets"] if w["type"] == "log" and "display " not in w["properties"]["query"])
     widget["properties"]["query"] += "\n| stats count(*) as brand_new_column"
     with pytest.raises(ValueError, match="column brand_new_column: no example"):
         build.check(bodies)
@@ -77,6 +93,67 @@ def test_every_section_has_its_widgets(build, bodies):
         assert len(sections) == len(titles)
         assert sum(len(widgets) for _, widgets in sections) == len(body["widgets"]) - len(titles)
         assert all(w["y"] >= 0 for _, widgets in sections for w in widgets)
+
+# %%
+# Reading Guide
+
+def test_reading_guide_follows_the_dashboards(build, named_bodies):
+    """
+    Every dashboard written in reading-guide.md has a reading part for each of its sections, each titled
+    widget and each table column, and none for a section, widget or column the dashboard does not have.
+    """
+
+    def columns(widget):
+        if widget["type"] != "log":
+            return []
+        return build.query_columns(build.query_parts(widget["properties"]["query"])[1])
+
+    guide = build.reading_guide((ROOT / build.GUIDE).read_text())
+    assert set(guide) == set(build.DASHBOARDS)
+    for name in guide:
+        titles = [(title, [(w["properties"]["title"], columns(w)) for w in widgets if w["properties"].get("title")])
+                  for title, widgets in build.sections(named_bodies[name])]
+        build.check_guide(name, guide[name], titles)
+
+# Titles and explained columns of the reading guide of OXS-Strategy, as check_guide takes them
+def _guide_titles(build):
+    guide = build.reading_guide((ROOT / build.GUIDE).read_text())["OXS-Strategy"]
+    titles = []
+    for section, blocks in guide.items():
+        if section == build.COVER:
+            continue
+        widgets = []
+        for kind, text in blocks:
+            if kind == "h4":
+                widgets.append((text, []))
+            elif kind == "sub" and widgets:
+                widgets[-1][1].extend(build._explained(text))
+        titles.append((section, widgets))
+    return guide, titles
+
+def test_a_renamed_widget_stops_the_reading_guide(build):
+    """
+    A widget title the reading guide does not have is named in the error.
+    """
+
+    guide, titles = _guide_titles(build)
+    titles[0][1][0] = ("brand new widget", [])
+    with pytest.raises(ValueError, match="widget brand new widget: not in the reading guide"):
+        build.check_guide("OXS-Strategy", guide, titles)
+
+def test_an_unexplained_column_stops_the_reading_guide(build):
+    """
+    A table column without a sub-bullet is named in the error.
+    """
+
+    guide, titles = _guide_titles(build)
+    table = next(w for _, widgets in titles for w in widgets if w[1])
+    table[1].append("brand_new_column")
+    with pytest.raises(ValueError, match="column brand_new_column: no `brand_new_column`： sub-bullet"):
+        build.check_guide("OXS-Strategy", guide, titles)
+
+# %%
+# Redaction
 
 def test_redact_removes_accounts(build):
     """
