@@ -14,7 +14,7 @@ from owners import OWNER, ROLES
 from steps import STEPS, expand_steps, join_steps, sub_key
 
 _BOX = re.compile(r'^\s*(?:rectangle|database|person|component|participant|actor|node) "(.*)" (.*)$')
-_ARROW = re.compile(r'^(\S+) (?:"[^"]*" )?(-+)(>?) (?:"[^"]*" )?(\S+) <<Relationship-[\w+/=]+>>')
+_ARROW = re.compile(r'^(\S+) (?:"[^"]*" )?(-+)(>?) (?:"[^"]*" )?(\S+) <<Relationship-([\w+/=]+)>>')
 _NUMBER = re.compile(r"\*\*(.*?)\*\*")
 _TAGS = re.compile(r"<<(?:Element|DeploymentNode)-([\w+/=]+)>>")
 _ALIAS = re.compile(r"\bas (\S+)")
@@ -69,6 +69,7 @@ MEANINGS = {
     (AWS, CONTAINER): DEPLOY + "（task 从这个 container 开始运行）",
     (AWS, GATEWAY): "把 IBKR 用户名、密码交给 IB Gateway",
     (TASK, TASK): "起点任务成功后，启动终点任务",
+    (TASK, GATEWAY): "任务连到 IB Gateway 的 TWS API（虚线，无编号）：取数据、查账户、下单都经这条连接",
     (TASK, S3): "任务把文件存进 S3",
     (TASK, AWS): "任务调用 AWS 托管的服务，凭证来自 task role",
     (S3, TASK): "任务开始时从 S3 取回文件",
@@ -80,7 +81,7 @@ MEANINGS = {
 # order shown in the legend; a view lists only the ones it draws
 CODE_STATUS = {
     "Component": "蓝底 = 已实现：代码已经写好，按图上的设计运行",
-    "Partial": "黄底 = 部分实现：代码在用，但图上的设计还有一部分没做到，缺什么见 docs/src_next_update/",
+    "Partial": "黄底 = 部分实现：代码在用，但图上的设计还有一部分没做到，缺什么见 docs/next_update/src_update/",
     "Planned": "灰色虚线框 = 计划：已经决定、还没写的代码，箭头含义和代码文件相同",
     "TBD": "橙色点线框 = 待确认：做法还没有最终确认；没有代码的确认后才写，已有代码的是第一版，确认后可能要改",
 }
@@ -88,6 +89,18 @@ DEPLOY_STATUS = {
     "Deployed": "[prod·paper] = 已部署到 AWS prod，用 paper 账户定时运行",
     "NotDeployed": "[未部署] = 代码能手动运行，还没有部署成定时任务",
     "LocalOnly": "[只在本机] = 只在 Quant Developer、Quant Researcher 的电脑上手动运行，不部署",
+}
+
+# Arrows with these tags in workspace.dsl are not data flows: tag -> (sign, note, {(start, end): meaning})
+TAGGED = {
+    "Call": ("⇢", "（调用）", {
+        (CONTAINER, CONTAINER): "调用（深灰点线，无编号）：起点 container 的代码调用终点 container 的函数，先后顺序看编号的箭头；"
+                                "Pre-trade 风控和订单生成与提交之间没有调用，两者都由实盘交易调用",
+    }),
+    "Definition": ("⇢", "（定义）", {
+        (CONTAINER, CONTAINER): "共用的定义（浅灰虚线，无编号）：终点 container 的代码 import 起点 container 的数据结构和规则，"
+                                "不是数据流；券商接口定义不 import 实盘交易",
+    }),
 }
 
 # Lines without arrowhead
@@ -156,12 +169,15 @@ def arrow_guide(view: str, lines: list[str], sequence: bool = False) -> list[str
             if "<<Relationship-" in line:
                 sys.exit(f"{view}: 读不出这根箭头：{line}")
             continue
-        src, _, head, dst = m.groups()
+        src, _, head, dst, rel_tags = m.groups()
         pair = (boxes.get(src), boxes.get(dst))
-        if pair not in (MEANINGS if head else LINES):
+        tagged = [t for t in base64.b64decode(rel_tags).decode("utf-8").split(",") if t in TAGGED]
+        kind = tagged[0] if tagged else bool(head)
+        table = TAGGED[kind][2] if tagged else MEANINGS if head else LINES
+        if pair not in table:
             sys.exit(f"{view}: arrows.py 没有解释这种箭头：{pair[0]} {'→' if head else '—'} {pair[1]}（{src} → {dst}）")
         number = _NUMBER.search(line)
-        numbers = found.setdefault((*pair, bool(head)), [])
+        numbers = found.setdefault((*pair, kind), [])
         shown = number.group(1).split() if number else []
         for text in shown:
             if "/" in text:
@@ -174,11 +190,11 @@ def arrow_guide(view: str, lines: list[str], sequence: bool = False) -> list[str
     else:
         rule = "箭头 = 数据流：起点给出数据，终点收到后处理；例外写在下表里"
     out = [f"**箭头怎么看**　{rule}", f"|= 箭头 |= 含义 |= 本图{'序号' if sequence else '编号'} |"]
-    for table, head, sign in ((MEANINGS, True, "→"), (LINES, False, "—")):
+    tables = [(MEANINGS, True, "→", "")] + [(t, k, sign, note) for k, (sign, note, t) in TAGGED.items()]
+    for table, kind, sign, note in tables + [(LINES, False, "—", "（无箭头）")]:
         for pair, meaning in table.items():
-            if (*pair, head) in found:
-                numbers = "、".join(join_steps(sorted(found[(*pair, head)], key=_order))) or "无编号"
-                note = "" if head else "（无箭头）"
+            if (*pair, kind) in found:
+                numbers = "、".join(join_steps(sorted(found[(*pair, kind)], key=_order))) or "无编号"
                 out.append(f"| {pair[0]} {sign} {pair[1]}{note} | {meaning} | {numbers} |")
     out += status_guide(statuses)
     if short:

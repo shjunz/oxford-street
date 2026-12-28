@@ -15,7 +15,7 @@ import pytest
 pytest.importorskip("matplotlib")
 
 from oxs.live import runner  # noqa: E402
-from oxs.live.brokers.base import OrderRecord  # noqa: E402
+from oxs.broker_interface.base import OrderRecord  # noqa: E402
 from oxs.simulation.backtest_returns import write_backtest_returns  # noqa: E402
 from tests.fakes import CT, FakeBroker, deployed  # noqa: E402
 

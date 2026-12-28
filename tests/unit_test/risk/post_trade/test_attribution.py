@@ -7,7 +7,7 @@ test_attribution.py - Unit tests of oxs.risk.post_trade.attribution.
 import pandas as pd
 import pytest
 
-from oxs.live.brokers.base import OrderRecord
+from oxs.broker_interface.base import OrderRecord
 from oxs.risk import risk_attribution, risk_strategy_pnl
 from oxs.risk.post_trade.attribution import PARTS
 

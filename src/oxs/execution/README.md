@@ -158,7 +158,7 @@ Current Status & Roadmap 指已经能用的功能、现在的限制和计划。
 | --- | --- |
 | 已实现 | 调仓日历、选合约和换月、整数手订单、市价单和限价单、去重和重发、成本估算；已部署在 AWS prod，paper 账户 |
 | 现有限制 | 只支持 paper 账户；收盘市价单 CME 期货不接受；换月是旧合约平仓、新合约开仓两笔，有腿间价差风险；还没订阅实时行情，没有报价的合约用历史日线的最近收盘价，只用于 paper 阶段 |
-| 计划 | 订单类型扩展：Stop、Stop Limit、Trailing、MIT、LIT、TIF、改单；Bracket、OCA、Combo 只到接口和测试；现有策略的行为不变（[PR 安排](../../../docs/src_next_update/2026_12_25_futures_onboarding_plan.md) PR 8） |
+| 计划 | 订单类型扩展：Stop、Stop Limit、Trailing、MIT、LIT、TIF、改单；Bracket、OCA、Combo 只到接口和测试；现有策略的行为不变（[待办计划](../../../docs/next_update/src_update/2026_12_28_plan.md) 期货 PR 8） |
 | 待确认 | 跨轮保护性订单管理（Stop、Bracket 等挂单跨调仓轮保留，和"每轮先撤掉上一轮挂单"的规则怎么并存）；Combo 换月（用日历价差一单换月）。两项先交设计草案（PR 9），确认后再决定是否启用 |
 
 提出改进的方法见 [新员工阅读导航](../../../README.md) 第 4 部分。

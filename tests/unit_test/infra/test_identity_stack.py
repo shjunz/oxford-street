@@ -43,19 +43,49 @@ def test_logins_are_not_in_the_template(identity, resources):
     names = [p["Properties"]["Name"] for p in resources(identity, "AWS::SSM::Parameter").values()]
     assert not [n for n in names if "TWS_" in n]
 
-def test_task_role_reaches_only_the_bucket(identity, resources):
+def test_task_roles_reach_only_the_bucket(identity, resources):
     """
-    The oxs task role has S3 actions on the one bucket and nothing else (AD-10).
+    The oxs and oxs-data-update task roles have S3 actions on the one bucket and nothing else (AD-10).
     """
 
     roles = {r["Properties"]["RoleName"]: k for k, r in resources(identity, "AWS::IAM::Role").items()}
-    assert set(roles) == {"oxs-task-execution", "oxs", "ib-gateway", "oxs-research"}
+    assert set(roles) == {"oxs-task-execution", "oxs", "oxs-data-update", "ib-gateway", "oxs-research"}
     policies = {p["Properties"]["Roles"][0]["Ref"]: p["Properties"]["PolicyDocument"]["Statement"]
                 for p in resources(identity, "AWS::IAM::Policy").values()}
     assert roles["ib-gateway"] not in policies
-    actions = {a for s in policies[roles["oxs"]] for a in s["Action"]}
-    assert all(a.startswith("s3:") for a in actions) and "s3:DeleteObject*" in actions
-    assert "oxs-test-bucket" in json.dumps(policies[roles["oxs"]])
+    for name in ("oxs", "oxs-data-update"):
+        actions = {a for s in policies[roles[name]] for a in s["Action"]}
+        assert all(a.startswith("s3:") for a in actions) and "s3:DeleteObject*" in actions
+        assert "oxs-test-bucket" in json.dumps(policies[roles[name]])
+
+def _writes(identity, resources, name):
+    """
+    S3 object prefixes the role may write.
+    """
+
+    roles = {r["Properties"]["RoleName"]: k for k, r in resources(identity, "AWS::IAM::Role").items()}
+    statements = [s for p in resources(identity, "AWS::IAM::Policy").values()
+                  if p["Properties"]["Roles"][0]["Ref"] == roles[name]
+                  for s in p["Properties"]["PolicyDocument"]["Statement"] if "s3:PutObject" in s["Action"]]
+    return json.dumps(statements)
+
+def test_live_role_writes_its_prefixes_only(identity, resources):
+    """
+    oxs (oxs-live) writes providers/, gold/, strategy/, accounts/, never feature/ or research/ (AD-10).
+    """
+
+    text = _writes(identity, resources, "oxs")
+    assert all(f"/{p}/*" in text for p in ("providers", "gold", "strategy", "accounts"))
+    assert "/feature/" not in text and "/research/" not in text
+
+def test_data_role_never_writes_strategy_or_accounts(identity, resources):
+    """
+    oxs-data-update writes providers/, gold/, feature/, research/news/, never strategy/ or accounts/ (AD-10).
+    """
+
+    text = _writes(identity, resources, "oxs-data-update")
+    assert all(f"/{p}/*" in text for p in ("providers", "gold", "feature", "research/news"))
+    assert "/strategy/" not in text and "/accounts/" not in text
 
 def test_research_role_reaches_three_prefixes_and_one_model(identity, resources):
     """

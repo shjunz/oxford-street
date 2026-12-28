@@ -41,9 +41,13 @@ DIAGRAMS = {
     "C4-strategy": ("策略包", "/strategy/{name}（示例：strategy_example）", "strategy/strategy_example",
                     "", "C3-strategy"),
     "C4-research": ("策略研究", "/src/oxs/research", "src/oxs/research", "oxs.research", "C3-research"),
-    "C4-hypothesis": ("经济假设", "/src/oxs/research/hypothesis", "src/oxs/research/hypothesis",
-                      "oxs.research.hypothesis", "C3-hypothesis"),
+    "C4-agent_hypothesis": ("经济假设", "/src/oxs/agent_hypothesis", "src/oxs/agent_hypothesis",
+                      "oxs.agent_hypothesis", "C3-agent_hypothesis"),
     "C4-runtime": ("任务运行与存储", "/src/oxs/runtime", "src/oxs/runtime", "oxs.runtime", "C3-runtime"),
+    "C4-strategy-loader": ("策略加载", "/src/oxs/strategy_loader", "src/oxs/strategy_loader", "oxs.strategy_loader",
+                           "C3-strategy-loader"),
+    "C4-broker-interface": ("券商接口定义", "/src/oxs/broker_interface", "src/oxs/broker_interface", "oxs.broker_interface",
+                            "C3-broker-interface"),
 }
 # Argument defaults longer than this are shown as "…"
 MAX_DEFAULT = 14
@@ -322,7 +326,7 @@ def build(key, repo, files):
     name, shown_path, src, prefix, parent = DIAGRAMS[key]
     root = repo / src
     modules = {}  # module -> (path, tree)
-    # A folder inside this one that has its own C4 diagram (src/oxs/research/hypothesis) is drawn there only
+    # A folder inside this one that has its own C4 diagram is drawn there only
     nested = [repo / d[2] for k, d in DIAGRAMS.items() if k != key and (repo / d[2]).is_relative_to(root)
               and repo / d[2] != root]
     for path in sorted(root.rglob("*.py")):

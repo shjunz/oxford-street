@@ -139,18 +139,18 @@ from oxs.execution import (execution_contract_info, execution_estimate_costs, ex
                            execution_remove_invalid_assets, execution_schedule, execution_session_slots,
                            execution_submit, execution_submit_gate, execution_trade_contracts,
                            execution_turnover)
-from oxs.live import loader
 from oxs.live.backtest_returns import read_backtest_returns
 from oxs.live.brokers import make_broker
-from oxs.live.brokers.base import is_strategy_order, order_id_parts, session_closed, session_hours
+from oxs.broker_interface.base import is_strategy_order, order_id_parts, session_closed, session_hours
 from oxs.live.deployments import (HOLDING, SCHEDULED, SETTLEMENT, bind_deployment, claim_account, config_version,
                                   fence_failures, load_registry, release_account, trading_failures)
-from oxs.live.loader import load_strategy
 from oxs.live.simulation_results import read_simulation
 from oxs.risk.post_trade.performance_metrics import BARS_PER_YEAR
 from oxs.runtime import storage
 from oxs.runtime.task import print_event, print_metric
 from oxs.runtime.timing import timed
+from oxs.strategy_loader import loader
+from oxs.strategy_loader.loader import load_strategy
 
 # %%
 # Constants

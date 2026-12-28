@@ -29,8 +29,8 @@ from pathlib import Path
 
 import yaml
 
-from oxs.live import loader
 from oxs.runtime import storage, task
+from oxs.strategy_loader import loader
 
 # %%
 # Constants

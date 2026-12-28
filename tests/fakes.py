@@ -5,8 +5,8 @@ shared by the unit, integration and functional tests.
 
 # Nothing here talks to the network: FakeIB answers the ib_async calls that
 # oxs.etl.provider.ibkr.extract makes, FakeBroker implements
-# oxs.live.brokers.base.Broker, FakeBedrock answers the Converse requests of
-# oxs.research.hypothesis. All prices are synthetic.
+# oxs.broker_interface.base.Broker, FakeBedrock answers the Converse requests of
+# oxs.agent_hypothesis. All prices are synthetic.
 
 # %%
 # Imports
@@ -20,7 +20,7 @@ import exchange_calendars as xcals
 import numpy as np
 import pandas as pd
 
-from oxs.live.brokers.base import ORDER_TYPES, AccountState, AssetInfo, MarginImpact, MarketClock
+from oxs.broker_interface.base import ORDER_TYPES, AccountState, AssetInfo, MarginImpact, MarketClock
 from oxs.live.deployments import Deployment
 
 # %%

@@ -98,7 +98,7 @@ def _live_returns_page(pdf, strategy, info, cmp):
     --------
     >>> import tempfile
     >>> from pathlib import Path
-    >>> from oxs.live.loader import load_strategy
+    >>> from oxs.strategy_loader.loader import load_strategy
     >>> strategy = load_strategy("strategy_example")
     >>> rng = np.random.default_rng(0)
     >>> cmp = pd.DataFrame(rng.normal(0.0005, 0.01, (20, 3)),
@@ -322,7 +322,7 @@ def write_live_report(path, strategy, info, cmp, ex, attribution=None):
     --------
     >>> import tempfile
     >>> from pathlib import Path
-    >>> from oxs.live.loader import load_strategy
+    >>> from oxs.strategy_loader.loader import load_strategy
     >>> strategy = load_strategy("strategy_example")
     >>> rng = np.random.default_rng(0)
     >>> cmp = pd.DataFrame(rng.normal(0.0005, 0.01, (20, 3)),

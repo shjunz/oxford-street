@@ -30,7 +30,7 @@ def risk_orders(orders, prices, turnover, limits):
 
     Examples
     --------
-    >>> from oxs.live.brokers import OrderIntent
+    >>> from oxs.broker_interface import OrderIntent
     >>> orders = [OrderIntent("1", "MGCG7", "sell", 2, "demo-2026-12-14T1445-MGCG7-close", 0.0, "close", 10.0),
     ...           OrderIntent("2", "MESH7", "buy", 5, "demo-2026-12-14T1445-MESH7-open", 0.6, "open", 5.0)]
     >>> prices = {"1": 3750.0, "2": 7050.0}

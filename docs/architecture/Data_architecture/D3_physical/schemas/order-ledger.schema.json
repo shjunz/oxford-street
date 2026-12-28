@@ -12,7 +12,7 @@
   "$defs": {
     "orderRecord": {
       "type": "object",
-      "description": "一笔发给 IBKR 的订单（oxs.live.brokers.base.OrderRecord），任何状态",
+      "description": "一笔发给 IBKR 的订单（oxs.broker_interface.base.OrderRecord），任何状态",
       "required": ["client_order_id", "symbol", "side", "qty", "filled_qty", "filled_avg_price", "status", "submitted_at"],
       "properties": {
         "client_order_id": {"type": "string", "description": "和外层 key 相同；作为 orderRef 发给 IBKR"},

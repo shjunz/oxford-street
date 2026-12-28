@@ -30,7 +30,7 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 # Code and strategy configs; records/ in the image are replaced by the S3 version at task start (㉘.5)
 COPY src ./src
 COPY strategy ./strategy
-# D3 schemas: src/oxs/research/hypothesis checks the LLM answers and its records against them
+# D3 schemas: src/oxs/agent_hypothesis checks the LLM answers and its records against them
 COPY docs/architecture/Data_architecture/D3_physical/schemas ./docs/architecture/Data_architecture/D3_physical/schemas
 
 # Non-root user; data/, strategy/ and accounts/ are written during a run and emptied when the task ends

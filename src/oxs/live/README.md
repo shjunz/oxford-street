@@ -37,10 +37,8 @@ Business Overview 指这个模块替谁做什么、在整个系统的哪一步�
 | 运行流程 | 部分实现 | Operations / Quant Developer | Execution / Trader | `runner.py` |
 | 运行流程 | 已实现 | Simulation / Performance | Strategy / Portfolio Manager | `backtest_returns.py` |
 | 运行流程 | 已实现 | Simulation / Performance | Risk Analyst | `simulation_results.py` |
-| ⑥-⑦ 策略加载 | 已实现 | Operations / Quant Developer | Strategy / Portfolio Manager | `loader.py` |
-| ⑥-⑦ 策略加载 | 已实现 | Operations / Quant Developer | Strategy / Portfolio Manager | `deployments.py` |
+| ⑥ deployment 登记 | 已实现 | Operations / Quant Developer | Strategy / Portfolio Manager | `deployments.py` |
 | ⑧、⑯.1-⑯.3、⑰、㉓、㉕.1-㉕.4 券商接口 | 已实现 | Operations / Quant Developer | Execution / Trader | `brokers/__init__.py` |
-| ⑧、⑯.1-⑯.3、⑰、㉓、㉕.1-㉕.4 券商接口 | 已实现 | Execution / Trader | Operations / Quant Developer | `brokers/base.py` |
 | ⑧、⑯.1-⑯.3、⑰、㉓、㉕.1-㉕.4 券商接口 | 已实现 | Execution / Trader | Operations / Quant Developer | `brokers/ibkr.py` |
 | ⑧、⑯.1-⑯.3、⑰、㉓、㉕.1-㉕.4 券商接口 | 计划 | Execution / Trader | Risk Analyst | 订单类型扩展 |
 <!-- component-owners:end -->
@@ -181,7 +179,7 @@ Current Status & Roadmap 指已经能用的功能、现在的限制和计划。
 | --- | --- |
 | 已实现 | deployment 生命周期、rebalance、performance、IBKR 账本、对账、紧急命令；2026-12-23 起 strategy_example 在 AWS prod 用 paper 账户定时运行 |
 | 现有限制 | 只支持 IBKR paper 账户；没有报价的合约用历史日线的最近收盘价，用真实资金前改成取不到就不下单；performance 还和回测收益对比；每月费用超过 $3 的停用线时，schedule 会被自动停用（[Infra README](../../../docs/architecture/Infra_architecture/README.md) AD-47） |
-| 计划 | 每个调仓时间点也跑一次表现评估（[日内设计草案](../../../docs/src_next_update/2026_12_24_intraday.md)）；账户保证金和流动性字段、IBKR realizedPNL、订单状态变化事件、Flex 结单对账、订单类型扩展（[PR 安排](../../../docs/src_next_update/2026_12_25_futures_onboarding_plan.md)） |
+| 计划 | 每个调仓时间点也跑一次表现评估（[待办计划](../../../docs/next_update/src_update/2026_12_28_plan.md) 第 5 部分）；账户保证金和流动性字段、IBKR realizedPNL、订单状态变化事件、Flex 结单对账、订单类型扩展（[待办计划](../../../docs/next_update/src_update/2026_12_28_plan.md) 第 3 部分） |
 | 待确认 | 一个 IBKR 账户跑多个策略时持仓怎么分（registry R8）；$3 停用线是否提高 |
 
 提出改进的方法见 [新员工阅读导航](../../../README.md) 第 4 部分。
@@ -230,7 +228,7 @@ IB Gateway 每天会自动重启，每周需要重新登录，paper 账户一般
 | 每日净值 | 收盘后、重新开盘前（CME 周一到周四是 16:00–17:00 芝加哥时间）连接再记当天的 `NetLiquidation`；每个交易日都有定时任务连接，所以不缺天 |
 | 持仓快照 | `ibkr-positions.csv` 只增不改，写完立刻上传 S3：`rebalance --submit` 下单前写一组，`slot` = 调仓时间点；`performance` 在当天收盘后写一组，`slot` 留空，还没上线也写，当天没收盘不写。品种池里没有持仓的品种写 `qty` = 0；没有价格的合约不写，在运行记录的 `notes` 或终端里说明 |
 | 能否做空 | 期货都能做空；合约没到期且 IBKR 认得就算可交易 |
-| 新增券商 | 在 `brokers/` 下加一个实现 [Broker 接口](brokers/base.py)的文件，再在 `make_broker` 和 `BROKERS` 里登记，其他代码不用改 |
+| 新增券商 | 在 `brokers/` 下加一个实现 [Broker 接口](../broker_interface/base.py)的文件，再在 `make_broker` 和 [oxs.broker_interface](../broker_interface/README.md) 的 `BROKERS` 里登记，其他代码不用改 |
 
 ### 调仓请求记录的格式
 
@@ -266,7 +264,7 @@ IB Gateway 每天会自动重启，每周需要重新登录，paper 账户一般
 
 IBKR 需要一个 IB Gateway 服务，任务在 VPC 内连它，由它转发到 IBKR；paper 阶段它只在任务前后的时间窗口内运行（基础设施架构 AD-55）。规格、网络、security group、IAM role、密钥和存储配置见 [基础设施架构](../../../docs/architecture/Infra_architecture/README.md)。
 
-![AWS 定时运行：IBKR](../../../docs/architecture/System_architecture/C2-deployment-ibkr.svg)
+![AWS 定时运行：IBKR](../../../docs/architecture/System_architecture/Deployment-ibkr.svg)
 
 - **触发**：EventBridge Scheduler 发两种请求，每个请求启动一次 ECS Fargate 任务：
   - **实盘调仓请求**：运行 `rebalance --submit`。config.yaml `rebalance.times` 的每个时间点一条 EventBridge Scheduler schedule（`python -m oxs.live schedule 策略名` 打印 cron 表达式和时区），所以可以一天调仓多次，两个时间点最短相隔 5 分钟（AD-57）。同一个时间点可以重发（例如失败后重试），已发出的订单不会再发。cron 表达不了"每月 / 每周最后一个交易日"（遇到节假日会错开），所以规则每个工作日都触发，由 `rebalance` 按 config.yaml 的 `rebalance.days` 判断：不是调仓日就直接结束
@@ -293,6 +291,6 @@ IBKR 需要一个 IB Gateway 服务，任务在 VPC 内连它，由它转发到 
 - **切换的部署步骤**：`deployment stop` 后和 `deployment activate` 后都要 deploy `oxs-compute`，完整步骤见 [基础设施架构](../../../docs/architecture/Infra_architecture/README.md) 第 5.6 节。
 - **策略全部历史**：`history` 只取每个 deployment 自己时间段内的盈亏，同一账户上其他策略的时间段不算进来。
 
-### 相同的文件
+### 策略加载
 
-`loader.py` 和 [oxs.simulation](../simulation/README.md) 里的同名文件内容相同，要一起改，`tests/unit_test/test_copies.py` 会检查。
+⑦ 读取并校验策略配置的 `loader.py` 在 [oxs.strategy_loader](../strategy_loader/README.md)，和 [oxs.simulation](../simulation/README.md) 共用一份。

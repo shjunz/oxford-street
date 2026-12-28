@@ -37,7 +37,7 @@ def execution_remove_invalid_assets(weights, assets, allow_shorts):
     Examples
     --------
     >>> import pandas as pd
-    >>> from oxs.live.brokers import AssetInfo
+    >>> from oxs.broker_interface import AssetInfo
     >>> ok, expired = AssetInfo(True, True, True), AssetInfo(False, False, False)
     >>> assets = {"CONTFUT:MES:CME": ok, "CONTFUT:MNQ:CME": expired, "CONTFUT:MGC:COMEX": ok}
     >>> weights = pd.Series({"CONTFUT:MES:CME": 0.6, "CONTFUT:MNQ:CME": 0.2,

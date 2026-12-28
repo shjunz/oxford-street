@@ -13,7 +13,7 @@ import pandas as pd
 import pytest
 
 from oxs.live import runner
-from oxs.live.brokers.base import NY, MarketClock
+from oxs.broker_interface.base import NY, MarketClock
 from tests.fakes import deployed
 
 # %%
@@ -256,7 +256,7 @@ def test_status_lists_only_this_strategys_orders(strategy, monkeypatch, capsys):
     this one's (demo-x for demo).
     """
 
-    from oxs.live.brokers.base import AccountState, OrderRecord
+    from oxs.broker_interface.base import AccountState, OrderRecord
 
     orders = [OrderRecord(cid, "MESH7", "buy", 1.0, 1.0, 100.0, "filled", None)
               for cid in ("demo-2026-12-14T1445-MESH7-open", "demo-x-2026-12-14T1445-MESH7-open")]

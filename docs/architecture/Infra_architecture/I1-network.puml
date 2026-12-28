@@ -56,7 +56,7 @@ rectangle "$awst("AWS Region")：和 $aws("S3") bucket $res("oxs-s3-bucket-1213"
   ' AWS 管理，在 VPC 外，走 control plane，不经 public endpoint：启动、维护 task；Cloud Map 管 ib-gateway 的域名
   rectangle "启动 task、管理域名（AWS 管理，在 $aws("VPC") 外）" as CTRL <<aws>> {
     rectangle "<$EventBridge{scale=0.4,color=#E7157B}>\n$aws("EventBridge Scheduler")\n$awst("schedule group") $res("oxs-live-sg")\n定时发起 $awst("RunTask")" as EB <<aws>>
-    rectangle "<$CloudMap{scale=0.4,color=#8C4FFF}>\n$aws("AWS Cloud Map")\n<b>$res("oxs.local")</b>：我们的内部域名（$awst("private DNS namespace")），\n只有 $aws("VPC") $res("oxs") 里的 task 能查\n<b>$res("ib-gateway.oxs.local")</b>：$job("ib-gateway") 的域名，\n$job("oxs-live") 按这个名字连 Gateway\n它的 $awst("A record") 指向 Gateway 当前的 $awst("private IP")，\nGateway 换了 IP，ECS 就改这条记录（Ⓚ）\nTTL 10 秒：查到的 IP 最多缓存 10 秒，\n换 IP 后最晚 10 秒查到新的" as ZONE <<aws>>
+    rectangle "<$CloudMap{scale=0.4,color=#8C4FFF}>\n$aws("AWS Cloud Map")\n<b>$res("oxs.local")</b>：我们的内部域名（$awst("private DNS namespace")），\n只有 $aws("VPC") $res("oxs") 里的 task 能查\n<b>$res("ib-gateway.oxs.local")</b>：$ecs("ib-gateway") 的域名，\n$ecs("oxs-live") 按这个名字连 Gateway\n它的 $awst("A record") 指向 Gateway 当前的 $awst("private IP")，\nGateway 换了 IP，ECS 就改这条记录（Ⓚ）\nTTL 10 秒：查到的 IP 最多缓存 10 秒，\n换 IP 后最晚 10 秒查到新的" as ZONE <<aws>>
     rectangle "<$ElasticContainerService{scale=0.4,color=#ED7100}>\n$awst("ECS control plane")\n启动 task、维护 $awst("ECS Service")\nGateway 换了 IP 就更新域名" as ECSCP <<aws>>
   }
 
@@ -65,7 +65,7 @@ rectangle "$awst("AWS Region")：和 $aws("S3") bucket $res("oxs-s3-bucket-1213"
   rectangle "AWS regional services（在 $aws("VPC") 外，经 public endpoint 访问）\nIGW 到这里的线：Ⓑ（API）Ⓒ Ⓓ Ⓘ Ⓢ" as SVC <<aws>> {
     rectangle "<$ElasticContainerRegistry{scale=0.4,color=#ED7100}>\n$aws("ECR")\nimage $res("oxs")、$res("ib-gateway")" as ECR <<aws>>
     rectangle "<$SystemsManagerParameterStore{scale=0.4,color=#E7157B}>\n$aws("SSM Parameter Store")\n$res("/oxs/ibkr/")：连接设置、IBKR 登录（SecureString）" as SSM <<aws>>
-    rectangle "$aws("Amazon Bedrock")\n$res("bedrock-runtime")：Amazon Nova Micro\n$job("oxs-research") 经 Converse API 调用" as BR <<aws>>
+    rectangle "$aws("Amazon Bedrock")\n$res("bedrock-runtime")：Amazon Nova Micro\n$ecs("oxs-research") 经 Converse API 调用" as BR <<aws>>
     rectangle "<$CloudWatch{scale=0.4,color=#E7157B}>\n$aws("CloudWatch Logs")\n保留 30 天" as CWL <<aws>>
   }
 
@@ -74,13 +74,13 @@ rectangle "$awst("AWS Region")：和 $aws("S3") bucket $res("oxs-s3-bucket-1213"
     ' ECS cluster oxs: one logical group. Left = standalone tasks started by RunTask; right = the service that keeps one ib-gateway task alive
     ' 公共网络配置写在分组标题下：所有 task 相同，不在每个 task 里重复
     rectangle "<$ElasticContainerService{scale=0.4,color=#ED7100}> <b>$awst("ECS cluster") $res("oxs")</b>（只用 $aws("Fargate")）\n<size:12><color:#555555>Cluster: Region 级的逻辑分组，不在 VPC 里 | 画在 VPC 里是因为 task 的 ENI 落在这里的 subnet</color></size>\n<size:12><color:#555555>Network: awsvpc | Public IP: Enabled | Subnets: public-a / public-b | Dynamic Private IP</color></size>\n<size:12><color:#555555>Placement: 每个 task 每次只落在一个 subnet | 跨 AZ 恢复（NFR-4）</color></size>" as ECS <<ecs>> {
-      rectangle "<b>Scheduled Tasks</b>（$awst("RunTask")）\n每次触发启动 1 个 Task\n$job("oxs-live")、$job("oxs-data-update") 都用 Ⓕ Ⓖ（Ⓕ 只从 $job("oxs-live") 画出）" as SCHED <<grp>> {
-        rectangle "<$Fargate{scale=0.4,color=#ED7100}>\n$awst("ECS task")\n$job("oxs-research")\n$res("sg-oxs-research")：inbound 无\n$res("sg-ib-gateway") 不放行它（AD-63）" as RSCH <<app>>
-        rectangle "<$Fargate{scale=0.4,color=#ED7100}>\n$awst("ECS task")\n$job("oxs-live")\n$res("sg-oxs-task")：inbound 无" as LIVE <<app>>
-        rectangle "<$Fargate{scale=0.4,color=#ED7100}>\n$awst("ECS task")\n$job("oxs-data-update")\n$res("sg-oxs-task")：inbound 无" as DU <<app>>
+      rectangle "<b>Scheduled Tasks</b>（$awst("RunTask")）\n每次触发启动 1 个 Task\n$ecs("oxs-live")、$ecs("oxs-data-update") 都用 Ⓕ Ⓖ（Ⓕ 只从 $ecs("oxs-live") 画出）" as SCHED <<grp>> {
+        rectangle "<$Fargate{scale=0.4,color=#ED7100}>\n$awst("ECS task")\n$ecs("oxs-research")\n$res("sg-oxs-research")：inbound 无\n$res("sg-ib-gateway") 不放行它（AD-63）" as RSCH <<app>>
+        rectangle "<$Fargate{scale=0.4,color=#ED7100}>\n$awst("ECS task")\n$ecs("oxs-live")\n$res("sg-oxs-task")：inbound 无" as LIVE <<app>>
+        rectangle "<$Fargate{scale=0.4,color=#ED7100}>\n$awst("ECS task")\n$ecs("oxs-data-update")\n$res("sg-oxs-task")：inbound 无" as DU <<app>>
       }
-      rectangle "<b>$awst("ECS Service")</b> $job("ib-gateway")\nDesired count = 1，停了就补启" as GWSVC <<grp>> {
-        rectangle "<$Fargate{scale=0.4,color=#ED7100}>\n$awst("ECS task")\n$job("ib-gateway")（常驻）\n$res("sg-ib-gateway")：inbound 只允许\n$res("sg-oxs-task")，TCP 4004 / 4003" as GW <<app>>
+      rectangle "<b>$awst("ECS Service")</b> $ecs("ib-gateway")\nDesired count = 1，停了就补启" as GWSVC <<grp>> {
+        rectangle "<$Fargate{scale=0.4,color=#ED7100}>\n$awst("ECS task")\n$ecs("ib-gateway")（常驻）\n$res("sg-ib-gateway")：inbound 只允许\n$res("sg-oxs-task")，TCP 4004 / 4003" as GW <<app>>
       }
     }
 

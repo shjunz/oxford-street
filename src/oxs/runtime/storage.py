@@ -31,8 +31,6 @@ from fnmatch import fnmatchcase
 from functools import lru_cache
 from pathlib import Path
 
-from oxs.etl import paths
-
 try:
     import fcntl
 except ImportError:   # Windows
@@ -40,6 +38,10 @@ except ImportError:   # Windows
 
 # %%
 # Constants
+
+# Root of the local data folder: <repo>/data, with the same layout as the S3 bucket. Defined here, not in
+# oxs.etl.paths, so that oxs.runtime does not import oxs.etl (oxs.etl.paths reads it from here)
+DATA_DIR = Path(__file__).resolve().parents[3] / "data"
 
 # S3 storage class by key prefix; every other object is Standard. The news index and summaries are written
 # straight to Glacier Instant Retrieval: they are small, and S3 lifecycle rules do not move objects under
@@ -112,14 +114,14 @@ def storage_key(path):
 
     Examples
     --------
-    >>> storage_key(paths.GOLD_DIR / "instrument" / "instrument.parquet")
+    >>> storage_key(DATA_DIR / "gold" / "instrument" / "instrument.parquet")
     'gold/instrument/instrument.parquet'
-    >>> storage_key(paths.DATA_DIR.parent / "strategy" / "demo" / "config.yaml")
+    >>> storage_key(DATA_DIR.parent / "strategy" / "demo" / "config.yaml")
     'strategy/demo/config.yaml'
     """
 
     path = Path(path)
-    root = paths.DATA_DIR if path.is_relative_to(paths.DATA_DIR) else paths.DATA_DIR.parent
+    root = DATA_DIR if path.is_relative_to(DATA_DIR) else DATA_DIR.parent
 
     return path.relative_to(root).as_posix()
 

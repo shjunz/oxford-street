@@ -16,7 +16,7 @@ import pytest
 pytest.importorskip("ib_async")
 
 from oxs.live.brokers import ibkr
-from oxs.live.brokers.base import NY, OrderIntent, OrderRecord, calendar_clock
+from oxs.broker_interface.base import NY, OrderIntent, OrderRecord, calendar_clock
 from oxs.runtime import storage
 
 # %%

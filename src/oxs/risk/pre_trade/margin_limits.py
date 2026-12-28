@@ -31,7 +31,7 @@ def risk_margin(impact, capital, limits):
 
     Examples
     --------
-    >>> from oxs.live.brokers import MarginImpact
+    >>> from oxs.broker_interface import MarginImpact
     >>> ok = MarginImpact(init_before=0.0, init_change=14_800.0, equity_with_loan=1_000_000.0)
     >>> risk_margin(ok, 300_000, {"max_margin": 0.3})
     []

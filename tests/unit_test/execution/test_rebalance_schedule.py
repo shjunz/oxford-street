@@ -13,7 +13,7 @@ import pytest
 from oxs.execution import (execution_pick_slot, execution_rebalance_label, execution_rebalance_times,
                            execution_schedule, execution_session_slots)
 from oxs.execution.rebalance_schedule import _time
-from oxs.live.brokers.base import session_hours
+from oxs.broker_interface.base import session_hours
 from tests.fakes import CT
 
 # %%

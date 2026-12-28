@@ -1,19 +1,25 @@
 ' text-colors.iuml - 所有架构图共用的文字颜色（C4、D4、I 用同一套）。
-' 红 = AWS service（S3、ECS、IAM…）；紫 = AWS 资源类型和概念（task、subnet、security group、public IP…）；
-' 蓝 = 我们的任务、服务、命令（oxs-live、rebalance…）；绿 = 我们给 AWS 资源起的名字（sg-oxs-task、oxs-s3-bucket-1213…）。
-' D4、I 的 .puml 在标签里写 $aws("ECS")、$awst("ECS task")、$job("oxs-live")、$res("sg-oxs-task")；
+' AWS service（S3、ECS、IAM…）不上色，用所在位置的默认字色；紫底白字 = AWS 资源类型和概念（task、subnet、security group、public IP…）；
+' 深灰底白字 = ECS task、ECS service 的名字（oxs-live、ib-gateway…）；红底白字 = 我们的命令和任务（rebalance、data_update…）；
+' 绿底白字 = 我们给 AWS 资源起的名字（sg-oxs-task、oxs-s3-bucket-1213…）。
+' 上色的四类都用带底色的样式，不用蓝色、也不用只改字色：container 的底色是蓝色，彩色字在框里看不清；带底色的字在白底和蓝框里都看得清。
+' $aws 仍然保留：标签里照样写 $aws("S3")，以后要给 AWS service 上色只改这里。
+' D4、I 的 .puml 在标签里写 $aws("ECS")、$awst("ECS task")、$ecs("oxs-live")、$cmd("rebalance")、$res("sg-oxs-task")；
 ' 在 !$变量 = "..." 里要用 + 拼接："| " + $aws("S3") + " |"。
-' C4 的图由 render/text-colors.py 在生成的 .puml 上按术语表上色，颜色从这个文件读，术语表在 text-colors.py。
+' C4 的图由 render/text-colors.py 在生成的 .puml 上按术语表上色，样式从这个文件读，术语表在 text-colors.py。
 !function $aws($t)
-!return "<color:#C62828>" + $t + "</color>"
+!return "" + $t + ""
 !endfunction
 !function $awst($t)
-!return "<color:#7B1FA2>" + $t + "</color>"
+!return "<back:#7B1FA2><color:#FFFFFF>" + $t + "</color></back>"
 !endfunction
-!function $job($t)
-!return "<color:#1565C0>" + $t + "</color>"
+!function $ecs($t)
+!return "<back:#37474F><color:#FFFFFF>" + $t + "</color></back>"
+!endfunction
+!function $cmd($t)
+!return "<back:#C62828><color:#FFFFFF>" + $t + "</color></back>"
 !endfunction
 !function $res($t)
-!return "<color:#2E7D32>" + $t + "</color>"
+!return "<back:#2E7D32><color:#FFFFFF>" + $t + "</color></back>"
 !endfunction
-!$COLOR_KEY = "<b>文字颜色</b>　" + $aws("红") + " = AWS service；" + $awst("紫") + " = AWS 资源类型和概念；" + $job("蓝") + " = 我们的任务、服务、命令；" + $res("绿") + " = 我们给 AWS 资源起的名字"
+!$COLOR_KEY = "<b>文字颜色</b>　" + $awst("紫底") + " = AWS 资源类型和概念；" + $ecs("深灰底") + " = ECS task、ECS service 的名字；" + $cmd("红底") + " = 我们的命令和任务；" + $res("绿底") + " = 我们给 AWS 资源起的名字"

@@ -68,7 +68,8 @@ diagrams:  ## Render docs/architecture/System_architecture/workspace.dsl to the 
 	# Every C3 component has one business owner; writes the owner table of each module README
 	$(PY) $(ARCH)/render/owners.py .
 	mkdir -p $(PUML)
-	rm -f $(PUML)/structurizr-*.puml $(PUML)/structurizr-*.svg
+	# Old outputs first, so a renamed or removed view is not copied back into its old folder
+	rm -f $(PUML)/structurizr-*.puml $(PUML)/structurizr-*.svg $(PUML)/code-*.puml $(PUML)/code-*.svg
 	PATH="$(dir $(JAVA)):$$PATH" bash $(TOOLS)/structurizr-cli/structurizr.sh export \
 		-workspace $(ARCH)/workspace.dsl -format plantuml/structurizr -output $(PUML)
 	# Every view: arrows show only the step number (next to the arrow's start), full text in a key table
@@ -94,7 +95,7 @@ diagrams:  ## Render docs/architecture/System_architecture/workspace.dsl to the 
 	# the two C2 container views become one C2-containers.svg, write view on top, read view below, one table
 	$(PY) $(ARCH)/render/side-by-side.py --stack $(ARCH)/C2-containers-write.svg $(ARCH)/C2-containers-read.svg $(ARCH)/C2-containers.svg
 	rm $(ARCH)/C2-containers-write.svg $(ARCH)/C2-containers-read.svg
-	$(PY) $(ARCH)/render/side-by-side.py $(ARCH)/C2-deployment-ibkr.svg
+	$(PY) $(ARCH)/render/side-by-side.py $(ARCH)/Deployment-ibkr.svg
 
 diagrams-preview: diagrams  ## Also render PNGs into build/diagrams/ for reviewing layouts
 	$(JAVA) -Djava.awt.headless=true -jar $(TOOLS)/plantuml.jar -tpng -charset UTF-8 $(LAYOUT) \

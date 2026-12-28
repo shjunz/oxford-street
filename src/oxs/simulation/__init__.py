@@ -9,7 +9,6 @@ Usage (from the repo root):
 Files:
     __main__.py             command line
     daily_sim.py            run_daily_sim          one session appended to sim-pnl.csv, sim-positions.csv
-    loader.py               load_strategy          read and check a strategy folder (same file in oxs/live)
     backtest_returns.py     write_backtest_returns daily returns for live performance
     performance_metrics.py  metrics                annual return / vol / Sharpe / max drawdown
     report_table.py         pdf_table              tables of the report PDF

@@ -11,7 +11,7 @@ strategy_pnl.py - Daily P&L and returns of one strategy from its own fills and p
 import numpy as np
 import pandas as pd
 
-from oxs.live.brokers.base import order_id_parts
+from oxs.broker_interface.base import order_id_parts
 
 # %%
 # Constants

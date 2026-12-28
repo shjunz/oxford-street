@@ -113,6 +113,7 @@ Current Status & Roadmap 指已经能用的功能、现在的限制和计划。
 ### 规则
 
 - **路径**：调用方只写本机路径，S3 的 key 由 [storage.py](storage.py) 换算。
+- **数据文件夹**：本机数据文件夹 `DATA_DIR`（`<repo>/data`，和 S3 bucket 同一结构）定义在 [storage.py](storage.py)，`oxs.etl.paths` 从这里读；`oxs.runtime` 不 import `oxs.etl`，两个包不互相依赖。
 - **防覆盖**：`gold/` 和 `strategy/` 的文件只有在 S3 上还是自己读过的版本时才能覆盖。
 - **任务锁**：deployment 的任务先拿账户的锁 `accounts/{账户}/_meta/lock`，同一账户同时只有一个任务；没有 deployment 的策略任务拿 `strategy/{name}/_meta/lock`。拿不到就退出；data_update 没有任务锁，只用公有 gold 的写锁。任务锁的有效期是 `task.LOCK_TTL`（60 分钟），gold 写锁是 `oxs.etl.gold.LOCK_TTL`（30 分钟）。
 - **任务结束**：[task.py](task.py) 在命令出错或被停止时也保存文件、写运行审计、删除锁。

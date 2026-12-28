@@ -193,7 +193,7 @@ def write_backtest_report(path, strategy, bt):
     --------
     >>> import tempfile
     >>> from pathlib import Path
-    >>> from oxs.simulation.loader import load_strategy
+    >>> from oxs.strategy_loader.loader import load_strategy
     >>> strategy = load_strategy("strategy_example")
     >>> rng = np.random.default_rng(0)
     >>> bt = pd.DataFrame({"strategy": rng.normal(0.0005, 0.01, 60),

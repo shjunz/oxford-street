@@ -11,7 +11,7 @@ attribution.py - Split each session's live minus simulated return into causes.
 import numpy as np
 import pandas as pd
 
-from oxs.live.brokers.base import CALENDAR, NY, order_round, round_sort_key
+from oxs.broker_interface.base import CALENDAR, NY, order_round, round_sort_key
 
 # %%
 # Constants

@@ -13,7 +13,7 @@ import pandas as pd
 import pytest
 
 from oxs.live import runner
-from oxs.live.brokers.base import OrderRecord
+from oxs.broker_interface.base import OrderRecord
 from tests.fakes import CT
 from tests.integration_test.conftest import make_strategy
 from tests.schema_check import schema_errors

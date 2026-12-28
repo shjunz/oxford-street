@@ -13,8 +13,8 @@ import exchange_calendars as xcals
 import pandas as pd
 import pytest
 
-from oxs.live.loader import load_strategy
 from oxs.live import runner
+from oxs.strategy_loader.loader import load_strategy
 from tests.fakes import CT, FakeBroker, deployed
 
 # %%

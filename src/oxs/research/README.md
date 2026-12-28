@@ -2,7 +2,7 @@
 
 研究因子用的函数库：构造因子、算前向收益、评价因子、组合因子。实盘交易不调用。
 
-子文件夹 `hypothesis/` 是另一个 container「经济假设」：它在 `oxs` image 里运行（ECS task `oxs-research`），本文所说的只在本机运行、不进 image 不适用于它，见 [hypothesis/README.md](hypothesis/README.md)。
+经济假设是另一个 container，代码在 `src/oxs/agent_hypothesis/`，在 `oxs` image 里运行（ECS task `oxs-research`），见 [agent_hypothesis/README.md](../agent_hypothesis/README.md)。
 
 本文按从业务到技术的顺序分为 5 部分，技术索引附在文末：01. Business Overview、02. Business Workflow、03. Available Resources、04. Daily Operations、05. Current Status & Roadmap。
 

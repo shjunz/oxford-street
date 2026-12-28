@@ -32,7 +32,6 @@ Business Overview 指这个模块替谁做什么、在整个系统的哪一步�
 | --- | --- | --- | --- | --- |
 | ⑭-⑮ Backtest 运行流程 | 已实现 | Simulation / Performance | Operations / Quant Developer | `__main__.py` |
 | ⑭-⑮ Backtest 运行流程 | 已实现 | Simulation / Performance | Strategy / Portfolio Manager | `backtest_run.py` |
-| ⑭-⑮ Backtest 运行流程 | 已实现 | Simulation / Performance | Operations / Quant Developer | `loader.py` |
 | ⑭-⑮ Backtest 运行流程 | 已实现 | Simulation / Performance | Strategy / Portfolio Manager | `backtest_returns.py` |
 | ⑭-⑮ Daily Sim 运行流程 | 已实现 | Simulation / Performance | Risk Analyst | `daily_sim.py` |
 | ⑭ 仿真引擎 | 部分实现 | Simulation / Performance | Strategy / Portfolio Manager | `simulation_engine.py` |
@@ -157,7 +156,7 @@ Current Status & Roadmap 指已经能用的功能、现在的限制和计划。
 | --- | --- |
 | 已实现 | 回测和回测报告、每日仿真、成本假设、IS / Embargo / OOS；回测只在本机运行 |
 | 现有限制 | 每日仿真没有部署，只能手动运行；只用日线，不模拟日内调仓时间点；IBKR 连续合约的日线历史很短（strategy_example 的品种从 2022-12 到 2023-12 不等），只适合演示，不能用于真实研究；回测结果不在 S3，paper 账户的报告要对比时手动上传 `backtest-returns.csv` |
-| 计划 | 每日仿真在 data_update 成功后自动运行；回测和 Pre-trade 共用同一套权重调整规则（按上限调整、回撤降仓）；回测报告改用 [策略研究](../research/README.md) 的评价指标；回测和每日仿真按调仓时间点运行（[日内设计草案](../../../docs/src_next_update/2026_12_24_intraday.md)） |
+| 计划 | 每日仿真在 data_update 成功后自动运行；回测和 Pre-trade 共用同一套权重调整规则（按上限调整、回撤降仓）；回测报告改用 [策略研究](../research/README.md) 的评价指标；回测和每日仿真按调仓时间点运行（[待办计划](../../../docs/next_update/src_update/2026_12_28_plan.md) 第 5 部分） |
 | 待确认 | 每日仿真的触发方式和 ECS task definition（registry R8）；日内回测能用多长的 IBKR 日内历史 |
 
 提出改进的方法见 [新员工阅读导航](../../../README.md) 第 4 部分。
@@ -167,5 +166,6 @@ Current Status & Roadmap 指已经能用的功能、现在的限制和计划。
 - **C4 代码图**：![C4 仿真交易](../../../docs/architecture/System_architecture/simulation/C4-simulation.svg)
 - **回测命令**：`python -m oxs.simulation backtest strategy_example`。从 `backtest_start`（没有就取最近 `lookback_sessions` 个交易日）回测到最近一个已收盘的交易日；只读公有 gold，不连 IBKR、不下载。
 - **每日仿真命令**：`python -m oxs.simulation daily-sim strategy_example`；补跑漏掉的一天加 `--session 2026-12-14`。每次只往 `records/` 的 `sim-pnl.csv`、`sim-positions.csv` 追加一个交易日；还没上线时什么都不写，返回 0；gold 没有这一天时返回 1。
-- **文件**：`__main__.py`（命令行）、`backtest_run.py`、`loader.py`、`backtest_returns.py`（⑭–⑮ Backtest）、`daily_sim.py`（⑭–⑮ Daily Sim）、`simulation_engine.py`（⑭）、`simulation_report.py`、`sample_split.py`、`performance_metrics.py`、`report_table.py`（⑮）。
-- **相同的文件**：`loader.py` 和 [oxs.live](../live/README.md) 里的同名文件内容相同；`performance_metrics.py`、`report_table.py` 和 [oxs.risk.post_trade](../risk/post_trade/README.md) 里的同名文件内容相同。改一份就要改另一份，`tests/unit_test/test_copies.py` 会检查。
+- **文件**：`__main__.py`（命令行）、`backtest_run.py`、`backtest_returns.py`（⑭–⑮ Backtest）、`daily_sim.py`（⑭–⑮ Daily Sim）、`simulation_engine.py`（⑭）、`simulation_report.py`、`sample_split.py`、`performance_metrics.py`、`report_table.py`（⑮）。
+- **策略加载**：读取并校验策略配置用 [oxs.strategy_loader](../strategy_loader/README.md) 的 `loader.py`，和 oxs.live 共用一份。
+- **相同的文件**：`performance_metrics.py`、`report_table.py` 和 [oxs.risk.post_trade](../risk/post_trade/README.md) 里的同名文件内容相同。改一份就要改另一份，`tests/unit_test/test_copies.py` 会检查。

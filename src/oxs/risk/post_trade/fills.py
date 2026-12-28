@@ -14,7 +14,7 @@ risk_fill_summary  order counts, fill rate, notional-weighted slippage
 import numpy as np
 import pandas as pd
 
-from oxs.live.brokers.base import order_id_parts
+from oxs.broker_interface.base import order_id_parts
 
 # %%
 # Fills

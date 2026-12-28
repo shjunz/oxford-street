@@ -27,8 +27,8 @@ import pandas as pd
 
 from oxs.etl.gold import read_table
 from oxs.simulation.backtest_returns import write_backtest_returns
-from oxs.simulation.loader import load_strategy
 from oxs.simulation.simulation_engine import simulate, simulation_costs
+from oxs.strategy_loader.loader import load_strategy
 
 # %%
 # Constants

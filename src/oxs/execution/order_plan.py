@@ -13,7 +13,7 @@ weight * capital / (price * multiplier), rounded to a whole contract.
 import math
 from dataclasses import replace
 
-from oxs.live.brokers import OrderIntent
+from oxs.broker_interface import OrderIntent
 
 # %%
 # Orders

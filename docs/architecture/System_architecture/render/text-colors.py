@@ -1,10 +1,14 @@
 """
-text-colors.py - Colour the terms in architecture diagrams, with the same four colours everywhere.
+text-colors.py - Colour the terms in architecture diagrams, with the same five styles everywhere.
 
-The colours are in text-colors.iuml (next to this file); the terms are listed here:
-    aws  = AWS service (red)            awst = AWS resource type or concept (purple)
-    job  = our task, service, command (blue)
-    res  = a name we gave an AWS resource (green)
+The styles are in text-colors.iuml (next to this file); the terms are listed here:
+    aws  = AWS service (not coloured: the default text colour of where it stands)
+    awst = AWS resource type or concept (white on purple)
+    ecs  = name of an ECS task or ECS service (white on dark grey)
+    cmd  = our command or task (white on red)
+    res  = a name we gave an AWS resource (white on green)
+Every coloured style carries its own background, so it reads on white and inside the blue container boxes
+alike; the script stops if a text and its background are below a 4.5:1 contrast (WCAG AA).
 
 Two modes:
     text-colors.py c4 FILE.puml ...      the .puml files structurizr generates (build/diagrams/): wrap each term
@@ -35,9 +39,12 @@ TERMS = {
         "storage class", "lifecycle rules", "lifecycle rule", "multipart upload", "SSE-S3", "KMS key",
         "AWS Region", "Region", "AZ", "VPC DNS", "VPC CIDR", "prefix list", "RunTask", "dashboard", "resource policy",
     ],
-    "job": [
-        "oxs-live", "oxs-data-update", "oxs-research", "ib-gateway", "daily_sim", "rebalance", "performance",
-        "data_update_{provider}", "data_update_fed", "data_update", "research_hypothesis", "backtest",
+    "ecs": [
+        "oxs-live", "oxs-data-update", "oxs-research", "ib-gateway", "daily_sim_{strategy}",
+    ],
+    "cmd": [
+        "daily_sim", "rebalance", "performance", "data_update_{provider}", "data_update_fed", "data_update",
+        "research_hypothesis", "backtest",
     ],
     "res": [
         "oxs-s3-bucket-1213", "ib-gateway.oxs.local", "oxs.local", "sg-ib-gateway", "sg-oxs-task", "rt-public",
@@ -53,13 +60,39 @@ KIND = {term: kind for kind, terms in TERMS.items() for term in terms}
 ALTERNATION = "|".join(re.escape(t) for t in sorted(KIND, key=len, reverse=True))
 TERM = re.compile(rf"(?<![A-Za-z0-9_./\-])({ALTERNATION})(?![A-Za-z0-9_\-/]|\.[A-Za-z0-9])")
 # Text that must not be touched: <tags> (incl. sprites), $func("...") calls, literal \n
-PROTECTED = re.compile(r'<[^<>]*>|\$(?:aws|awst|job|res)\("[^"]*"\)|\\n')
+PROTECTED = re.compile(r'<[^<>]*>|\$(?:aws|awst|ecs|cmd|res)\("[^"]*"\)|\\n')
 
+# Opening and closing markup of each style, as text-colors.iuml returns it around $t
 COLOR_FILE = Path(__file__).with_name("text-colors.iuml")
-COLOR = dict(re.findall(r'!function \$(\w+)\(\$t\)\n!return "<color:(#[0-9A-Fa-f]{6})>"', COLOR_FILE.read_text()))
-KEY_C4 = "<b>文字颜色</b>　" + "；".join(f"<color:{COLOR[k]}>{c}</color> = {t}" for k, c, t in [
-    ("aws", "红", "AWS service"), ("awst", "紫", "AWS 资源类型和概念"),
-    ("job", "蓝", "我们的任务、服务、命令"), ("res", "绿", "我们给 AWS 资源起的名字")])
+STYLE = {kind: (opening, closing) for kind, opening, closing in re.findall(
+    r'!function \$(\w+)\(\$t\)\n!return "([^"]*)" \+ \$t \+ "([^"]*)"', COLOR_FILE.read_text())}
+KEY_C4 = "<b>文字颜色</b>　" + "；".join(f"{STYLE[k][0]}{c}{STYLE[k][1]} = {t}" for k, c, t in [
+    ("awst", "紫底", "AWS 资源类型和概念"),
+    ("ecs", "深灰底", "ECS task、ECS service 的名字"), ("cmd", "红底", "我们的命令和任务"),
+    ("res", "绿底", "我们给 AWS 资源起的名字")])
+
+
+# %%
+# Contrast check
+
+# Relative luminance of a #RRGGBB colour (WCAG 2)
+def _luminance(hex_colour):
+    channels = [int(hex_colour[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+    r, g, b = [c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4 for c in channels]
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
+# Stop if a style with its own background has text below 4.5:1 against it
+def check_contrast():
+    for kind, (opening, _) in STYLE.items():
+        back = re.search(r"<back:(#[0-9A-Fa-f]{6})>", opening)
+        text = re.search(r"<color:(#[0-9A-Fa-f]{6})>", opening)
+        if not (back and text):
+            continue
+        light, dark = sorted([_luminance(back.group(1)), _luminance(text.group(1))], reverse=True)
+        ratio = (light + 0.05) / (dark + 0.05)
+        if ratio < 4.5:
+            sys.exit(f"text-colors.iuml: ${kind} has a contrast of {ratio:.1f}:1, below 4.5:1")
 
 LABEL = re.compile(r'^(\s*(?:rectangle|database|node|person|actor|queue|component|cloud|folder|frame|package|'
                    r'entity|participant|card|file|storage|artifact|agent|collections|usecase|class|state)\s+")'
@@ -80,7 +113,8 @@ def colour(text: str, wrap) -> str:
 
 
 def c4_wrap(term: str) -> str:
-    return f"<color:{COLOR[KIND[term]]}>{term}</color>"
+    opening, closing = STYLE[KIND[term]]
+    return f"{opening}{term}{closing}"
 
 
 def source_wrap(term: str) -> str:
@@ -126,6 +160,7 @@ def process(path: Path, wrap, add_key: bool) -> None:
 def main() -> None:
     if len(sys.argv) < 2 or sys.argv[1] not in ("c4", "source"):
         sys.exit("usage: text-colors.py c4|source FILE.puml ...")
+    check_contrast()
     wrap = c4_wrap if sys.argv[1] == "c4" else source_wrap
     for name in sys.argv[2:]:
         process(Path(name), wrap, add_key=sys.argv[1] == "c4")

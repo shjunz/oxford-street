@@ -45,8 +45,10 @@ READMES = {
     "postTradeRisk": "src/oxs/risk/post_trade/README.md",
     "execution": "src/oxs/execution/README.md",
     "research": "src/oxs/research/README.md",
-    "hypothesis": "src/oxs/research/hypothesis/README.md",
+    "hypothesis": "src/oxs/agent_hypothesis/README.md",
     "runtime": "src/oxs/runtime/README.md",
+    "strategyLoader": "src/oxs/strategy_loader/README.md",
+    "brokerInterface": "src/oxs/broker_interface/README.md",
 }
 START = "<!-- component-owners:start（make diagrams 从 workspace.dsl 生成，不要手改） -->"
 END = "<!-- component-owners:end -->"

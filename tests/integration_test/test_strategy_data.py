@@ -16,8 +16,8 @@ import yaml
 pytest.importorskip("ib_async")
 
 from oxs.etl.feature import update_features
-from oxs.live import loader
-from oxs.live.loader import load_strategy
+from oxs.strategy_loader import loader
+from oxs.strategy_loader.loader import load_strategy
 from tests.fakes import TODAY, FakeIB
 
 # %%

@@ -13,7 +13,7 @@ import pytest
 
 from oxs.execution import ROLL_DAYS, execution_contract_info, execution_trade_contracts
 from oxs.execution.futures_contracts import _roll_by
-from oxs.live.loader import load_strategy
+from oxs.strategy_loader.loader import load_strategy
 
 # %%
 # Constants

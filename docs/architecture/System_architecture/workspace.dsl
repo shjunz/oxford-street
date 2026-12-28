@@ -12,7 +12,7 @@
  *   C2-containers         runnable parts, shared libraries, data stores; drawn as two views in one SVG (side-by-side.py):
  *                         C2-containers-write (every arrow except reads from the stores) above C2-containers-read
  *                         (the arrows that read from the two stores), one key table on the right
- *   C2-deployment-ibkr    same, paper.broker: ibkr (Docker containers: oxs-live task + always-on ib-gateway task kept running by an ECS service; the backtest runs on the Quant Developer's machine)
+ *   Deployment-ibkr    same, paper.broker: ibkr (Docker containers: oxs-live task + always-on ib-gateway task kept running by an ECS service; the backtest runs on the Quant Developer's machine)
  *   Note: a C4 "container" (box inside a deployment node) is a Python package, not a Docker container;
  *   the Docker containers are the "ECS ..." deployment nodes, one container each.
  *   C3-<container>        one per container: one box = one code file (what it does, in what order), grouped by
@@ -27,7 +27,7 @@
  *   container's folder; function names are in C4 only.
  *   Tag "Library" = shared code, never run on its own (dashed border).
  *   Tag "Aside" = unnumbered link between containers, left out of C1 / C2 and the busier C3 views.
- *   Every box and arrow is the decided design; what the code does not do yet is listed in docs/src_next_update/.
+ *   Every box and arrow is the decided design; what the code does not do yet is listed in docs/next_update/src_update/.
  *   Only C3 marks the code status: no tag = implemented, "Partial" = in use, part of the design not done yet (yellow),
  *   "Planned" = decided, no code file yet (grey dashed), "TBD" = how to do it is not confirmed (orange dotted); and the
  *   deployment status: "Deployed" [prod·paper], "NotDeployed" [未部署], "LocalOnly" [只在本机].
@@ -60,7 +60,7 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
         # QuantConnect: research and backtests of rule / factor strategies; IBKR TWS: trading, and the only data source so far (box dp)
         qc = softwareSystem "QuantConnect" "量化研究平台\n研究、回测策略（规则策略、因子策略）" "External"
         qcDp = softwareSystem "QuantConnect Data Provider API" "QuantConnect 的行情与基本面数据" "External"
-        dp = softwareSystem "Oxford Street Data Provider" "(1) IBKR TWS" "External"
+        dp = softwareSystem "Oxford Street Data Provider" "(1) IBKR" "External"
         broker = softwareSystem "IBKR TWS" "盈透证券（IBKR）平台\n交易：经 TWS / IB Gateway 下单\npaper trading 和 live 账户" "External"
 
         # IBKR usernames: prod and dev are two IBKR accounts of two people, each with its own master username and its only
@@ -139,10 +139,11 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
         # Numbers = order of the steps, shared with the C2 container view. No file names at C1 / C2.
         # Arrows show data flow: GET points from the API to the reader, POST from the sender to the API.
         qr -> qc "②.8 研究和回测代码 >> 在 QuantConnect 研究、回测策略（规则策略、因子策略）" "" "Step02"
-        qc -> oxs "③ 策略通用函数 >> 移植到 src/oxs/research/" "" "Step03"
+        # ③ and ⑤ start at the Quant Researcher, who ports the code by hand in the development phase (QuantConnect sends nothing)
+        qr -> oxs "③ 策略通用函数 >> 移植到 src/oxs/research/" "" "Step03"
         qcDp -> qc "① 行情与基本面数据 >> 在 QuantConnect 上研究、回测" "" "Step01"
         qc -> dp "④ 表现好的策略需要的数据清单 >> 确定并购买这些数据" "" "Step04"
-        qc -> oxs "⑤ 表现好的策略 >> 移植到 strategy/" "" "Step05"
+        qr -> oxs "⑤ 表现好的策略 >> 移植到 strategy/" "" "Step05"
         qd -> oxs "⑥ 上线 / 下线指令 >> 策略实盘交易上线 / 下线" "" "Step06"
         # usernames: unlabelled lines (NoKey), role -> username -> IBKR TWS; master creates the other usernames
         owner -> masterUser "" "" "NoKey"
@@ -162,10 +163,9 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
 
         # ------------------------------------------------- C2 relationships
         # Arrows show data flow, numbered in order.
-        qc -> research "③ 策略通用函数 >> 移植到 src/oxs/research/" "" "Step03"
-        qc -> strategy "⑤ 表现好的策略 >> 移植到 strategy/" "" "Step05"
+        qr -> research "③ 策略通用函数 >> 移植到 src/oxs/research/" "" "Step03"
+        qr -> strategy "⑤ 表现好的策略 >> 移植到 strategy/" "" "Step05"
         qd -> live "⑥ 上线 / 下线指令 >> 策略实盘交易上线 / 下线｜上线前先看 ⑮ 的回测报告" "" "Step06"
-        strategy -> live "⑦ 策略配置、取数和算权重的代码 >> 加载并校验这个策略" "" "Step07"
         sharedData -> etl "⑨ 已有数据、下载记录 >> 看下载记录；识别出本次交易策略缺失的数据 / ⑨[data_update] 已有数据、下载记录 >> 看下载记录；找出每张表上次下载到哪天，从那里接着下" "" "Step09"
         dp -> etl "⑩ GET 期货合约信息和日线 >> 增量下载缺的原始数据 bronze；通过 ETL 管道生成清洗数据 gold｜只下本策略缺的数据，日内调仓也可以 / ⑩[data_update] GET 期货合约信息和日线 >> 按表增量下载，重下最近 3 天以补上供应商的修订；只把这次下载和还没写进 gold 的 bronze 合并进 gold（第一次运行即全量）" "TWS API socket（ib_async）" "Step10"
         etl -> sharedData "⑪.1 原始数据（bronze）、下载记录 >> 原样保存｜写进 providers/{provider}/bronze/ / ⑪.2 期货合约信息 >> 建证券主表｜写进 gold/instrument、gold/instrument_identifier / ⑪.4 公有 gold >> 先加写锁；按主键合并，值变了加新版本｜供策略读取 / ⑪.5 共享特征 >> 由公有 gold 按时点算出，多个策略共用｜只在 data_update 里算；写进 feature/" "" "Step11"
@@ -183,18 +183,24 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
         preTradeRisk -> execution "㉑ 通过检查的整数手订单 >> 判断能否提交（enabled、开盘、下单截止前）" "" "Step21"
         execution -> broker "㉓ 整数手订单 >> 提交订单（只在 --submit 时，干跑跳过）；由 order_submit.py 经 brokers/ 发出" "TWS API socket（ib_async）" "Step23"
         live -> records "㉔ 调仓请求记录 JSON >> 存进运行记录；performance 从中找策略上线第一天" "" "Step24"
-        # ㉔ as 订单生成与提交 -> 运行记录 is only shown in C2-deployment-ibkr (in code runner.py writes the JSON);
+        # ㉔ as 订单生成与提交 -> 运行记录 is only shown in Deployment-ibkr (in code runner.py writes the JSON);
         # deployment views cannot draw instance -> instance arrows, so it is defined here and excluded from the other views
         execution -> records "㉔ 调仓请求记录 JSON >> 存进运行记录；performance 从中找策略上线第一天" "" "Step24"
         broker -> preTradeRisk "⑯.1 GET 上一轮本策略订单的最新状态 >> 核对上一轮：哪些已成交、哪些仍未成交 / ⑯.2 撤单请求 >> 撤掉上一轮仍未成交的本策略订单；只撤 client_order_id 前缀是本策略的单，不动人工下的单 / ⑯.3 上一轮订单的最新状态、成交 >> 追加写进 IBKR 订单账本、成交账本 / ㉕.1 GET 上一轮本策略订单的最新状态 >> 核对上一轮：哪些已成交、哪些仍未成交 / ㉕.2 撤单请求 >> 撤掉上一轮仍未成交的本策略订单；只撤 client_order_id 前缀是本策略的单，不动人工下的单 / ㉕.3 上一轮订单的最新状态、成交 >> 追加写进 IBKR 订单账本、成交账本" "TWS API socket（ib_async）" "Step16"
-        # ㉖.4 is shown in C2-containers and C2-deployment-ibkr (ledger history reaches post-trade through the live runner);
+        # ㉖.4 is shown in C2-containers and Deployment-ibkr (ledger history reaches post-trade through the live runner);
         # deployment views cannot draw instance -> instance arrows, so it is defined here
         live -> postTradeRisk "㉖.4 上线以来的订单成交、手续费、收盘价、持仓快照、仿真盈亏、仿真持仓 >> 从运行记录读持仓快照；Post-trade 风控核对成交质量；按持仓和成交算策略每日盈亏；做收益归因（实盘减仿真）" "" "Step26"
         postTradeRisk -> records "㉖.2 IBKR 订单账本、成交账本 >> 得到上线以来的订单成交和手续费｜算出策略每日盈亏；存进运行记录，每次重算覆盖 / ㉖.4 上线以来的订单成交、手续费、收盘价、持仓快照、仿真盈亏、仿真持仓 >> 从运行记录读持仓快照；Post-trade 风控核对成交质量；按持仓和成交算策略每日盈亏；做收益归因（实盘减仿真）｜收益归因存进运行记录，每次重算覆盖 / ㉗ 表现评估报告 PDF >> 存进运行记录" "" "Step27"
         records -> execution "㉒ IBKR 订单账本 + IBKR 当前订单 >> 下单前去重：已在其中的 client_order_id 跳过不发" "" "Step22"
         records -> live "㉖.1 调仓请求记录 JSON >> 找策略上线第一天（最早一次真正下单的 exec_session）；成交核对、每日仿真、收益归因都从这天开始 / ㉖.2 IBKR 订单账本、成交账本 >> 得到上线以来的订单成交和手续费 / ㉖.3 仿真盈亏、仿真持仓 >> 和同一天的实盘对比；做收益归因（当天的仿真一般下一个交易日才有）；performance 自己不跑回测和仿真 / ㉖.4 上线以来的订单成交、手续费、收盘价、持仓快照、仿真盈亏、仿真持仓 >> 从运行记录读持仓快照；Post-trade 风控核对成交质量；按持仓和成交算策略每日盈亏；做收益归因（实盘减仿真）" "" "Step26"
-        simulation -> preTradeRisk "权重调整规则 >> 回测和 Pre-trade 用同一套" "" "Aside"
-        research -> simulation "评价指标 >> 回测复用研究的评价指标" "" "Aside"
+        # calls, not data flows (tag "Call", dark grey dotted, unnumbered): 实盘交易 drives the three libraries;
+        # Pre-trade 风控 and 订单生成与提交 never call each other (the numbered ⑲-㉑ arrows are data handed over by live)
+        live -> preTradeRisk "[rebalance] 调用 >> 算单前检查、算出订单后检查" "Python 调用" "Call"
+        live -> execution "[rebalance] 调用 >> 算整数手订单、去重后提交" "Python 调用" "Call"
+        live -> postTradeRisk "[performance] 调用 >> 算成交质量、策略每日盈亏、收益归因，写表现评估报告" "Python 调用" "Call"
+        # planned, no code yet (src/oxs/simulation/README.md 05. Current Status & Roadmap): grey dashed
+        simulation -> preTradeRisk "权重调整规则 >> 回测和 Pre-trade 用同一套（计划，还没有代码）" "" "Aside,Planned"
+        research -> simulation "评价指标 >> 回测复用研究的评价指标（计划，还没有代码）" "" "Aside,Planned"
 
         # ------------------------------------------------- C3 files
         # One component = one code file: its name is the file's path inside the container's folder, its text one
@@ -235,7 +241,6 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
             group "⑭-⑮ Backtest 运行流程" {
                 simCli = component "__main__.py" "命令行入口：python -m oxs.simulation backtest / daily-sim {name}" "Python"
                 backtestRun = component "backtest_run.py" "一次回测的步骤：\n读到最近一个已收盘交易日的公有 gold（不下载、不连 IBKR），\n算每日权重，交给仿真引擎，写报告和每日回测收益" "Python"
-                simLoader = component "loader.py" "读取并校验策略配置，导入取数和算权重的代码" "Python"
                 simReturns = component "backtest_returns.py" "把每日回测收益写成 backtest-returns.csv" "Python"
             }
             group "⑭-⑮ Daily Sim 运行流程" {
@@ -260,13 +265,11 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
                 liveReturns = component "backtest_returns.py" "读回测保存的每日收益（backtest-returns.csv），\n给 performance 对比；每日仿真做好后删掉" "Python"
                 simResults = component "simulation_results.py" "读每日仿真保存的仿真盈亏、仿真持仓\n（sim-pnl.csv、sim-positions.csv），给收益归因" "Python"
             }
-            group "⑥-⑦ 策略加载" {
-                loader = component "loader.py" "读取并校验策略配置，导入取数和算权重的代码" "Python"
+            group "⑥ deployment 登记" {
                 deploymentsPy = component "deployments.py" "⑥ deployment 登记 strategy/deployments.yaml：\n创建、激活、暂停、恢复、停止、关闭；\n一个账户同一时间一个 deployment；\n每次任务开始核对状态和账户 fence" "Python"
             }
             group "⑧、⑯.1-⑯.3、⑰、㉓、㉕.1-㉕.4 券商接口" {
                 brokerInit = component "brokers/__init__.py" "按 paper.broker 选券商并连接；支持的券商和订单类型" "Python"
-                brokerBase = component "brokers/base.py" "券商接口的定义和数据结构（账户、订单、成交）；\n订单号规则、交易日历和时钟" "Python"
                 brokerPy = component "brokers/ibkr.py" "唯一连接 IBKR 的地方（经 IB Gateway）：\n账户、持仓、价格、下单、撤单；\n同时读写 IBKR 订单账本、成交账本、净值账本、持仓快照" "Python, ib_async"
             }
         }
@@ -338,9 +341,9 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
         # "<C2 step text>｜<what happens inside>". Unnumbered arrows are flows inside a container (A, B, ... in the key).
 
         # strategy package: ⑦ load, ⑨-⑫ data, ⑬ weights
-        config -> loader "⑦ 策略配置、取数和算权重的代码 >> 加载并校验这个策略｜读取并校验策略配置" "" "Step07"
-        dataPy -> loader "⑦ 策略配置、取数和算权重的代码 >> 加载并校验这个策略｜导入取数代码" "" "Step07"
-        weightsPy -> loader "⑦ 策略配置、取数和算权重的代码 >> 加载并校验这个策略｜导入算权重代码" "" "Step07"
+        # C2 arrow, declared before the component arrows so they add no implied strategy -> etl:
+        # strategy_example/data.py imports oxs.etl.provider.ibkr.pipeline.update and opens its own IBKR connection
+        strategy -> etl "[rebalance] 本策略要用的数据（品种池、数据字段）、IBKR 连接 >> data.py 调用数据ETL 的 update()，调仓前增量更新" "Python 调用"
         config -> dataPy "资产集、数据字段 >> 决定取哪些数据"
         config -> weightsPy "策略参数 >> 算每日权重"
         config -> features "共享特征的定义 >> 决定算哪些特征"
@@ -352,9 +355,9 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
         download -> sharedData "⑪.1 原始数据（bronze）、下载记录 >> 原样保存｜写进 providers/{provider}/bronze/" "" "Step11"
         sharedData -> dataPy "⑫.2 公有 gold（价格表）、共享特征 >> 直接读公有 gold；按品种池和 data_as_of 过滤；作为策略包算每日权重的输入" "" "Step12"
         dataPy -> weightsPy "价格表 >> 算每日权重"
-        weightsPy -> runner "⑬ 每日权重 >> 交给实盘交易，用来调仓" "" "Step13"
-        # ⑦ already gives C3-strategy its weights.py -> 实盘交易 arrow, so ⑬ needs its own line to show there
+        # declared before weightsPy -> runner, so C3-strategy shows ⑬ as its own weights.py -> 实盘交易 arrow
         weightsPy -> live "⑬ 每日权重 >> 交给实盘交易，用来调仓" "" "Step13"
+        weightsPy -> runner "⑬ 每日权重 >> 交给实盘交易，用来调仓" "" "Step13"
 
         # etl: ⑩ download, then ⑪.1-⑪.4 save, clean, write gold, ⑪.5 shared features (data_update only)
         dp -> download "⑩ GET 期货合约信息和日线 >> 增量下载缺的原始数据 bronze；通过 ETL 管道生成清洗数据 gold｜按表和过滤条件下载 / ⑩[data_update] GET 期货合约信息和日线 >> 按表增量下载，重下最近 3 天以补上供应商的修订；只把这次下载和还没写进 gold 的 bronze 合并进 gold（第一次运行即全量）" "TWS API socket（ib_async）" "Step10"
@@ -379,7 +382,6 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
         cli -> runner "⑥ 上线 / 下线指令 >> 策略实盘交易上线 / 下线｜命令交给对应的运行流程" "" "Step06"
         cli -> deploymentsPy "⑥ 上线 / 下线指令 >> 策略实盘交易上线 / 下线｜deployment create / activate / pause / resume / stop / close" "" "Step06"
         deploymentsPy -> runner "⑥ 上线 / 下线指令 >> 策略实盘交易上线 / 下线｜任务开始时绑定 deployment 的账户、资金和文件夹；不是 active 不下单，账户 fence 不是自己不撤单、不下单" "" "Step06"
-        runner -> loader "⑦ 策略配置、取数和算权重的代码 >> 加载并校验这个策略" "" "Step07"
         broker -> brokerPy "⑧ GET 时钟和交易日历 >> 判断今天是不是调仓日，不是就结束｜经 IB Gateway；连接后同时 GET 上一交易日的收盘净值 / ⑯.1 GET 上一轮本策略订单的最新状态 >> 核对上一轮：哪些已成交、哪些仍未成交 / ⑯.2 撤单请求 >> 撤掉上一轮仍未成交的本策略订单；只撤 client_order_id 前缀是本策略的单，不动人工下的单 / ⑰ GET 账户、持仓、最新价、可借券 >> 取撤单之后的账户快照；交给 Pre-trade 检查账户；交给订单生成算订单 / ㉕.1 GET 上一轮本策略订单的最新状态 >> 核对上一轮：哪些已成交、哪些仍未成交 / ㉕.2 撤单请求 >> 撤掉上一轮仍未成交的本策略订单；只撤 client_order_id 前缀是本策略的单，不动人工下的单 / ㉕.4 GET 账户净值和收盘价 >> 净值追加写进 IBKR 净值账本" "TWS API socket（ib_async）" "Step08"
         brokerPy -> runner "⑧ GET 时钟和交易日历 >> 判断今天是不是调仓日，不是就结束｜时钟和交易日历 → 信号日和执行日" "" "Step08"
         brokerPy -> records "⑧ GET 时钟和交易日历 >> 判断今天是不是调仓日，不是就结束｜连接后把上一交易日的收盘净值追加写进 IBKR 净值账本 / ⑯.3 上一轮订单的最新状态、成交 >> 追加写进 IBKR 订单账本、成交账本 / ㉕.3 上一轮订单的最新状态、成交 >> 追加写进 IBKR 订单账本、成交账本 / ㉕.4 GET 账户净值和收盘价 >> 净值追加写进 IBKR 净值账本" "" "Step16"
@@ -388,9 +390,6 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
         rebalanceTimes -> runner "当天的调仓时间点 >> 现在不在任何时间点内就结束"
         runner -> brokerInit "券商名、账户名 >> 连接券商"
         brokerInit -> brokerPy "账户名 >> 建立 IBKR 连接"
-        brokerInit -> loader "支持的券商、订单类型 >> 校验策略配置"
-        brokerBase -> brokerPy "接口定义、数据结构 >> 按它实现 IBKR"
-        brokerBase -> runner "订单号规则、交易时段 >> 认出本策略的订单，判断是否收盘"
         records -> liveReturns "每日回测收益 >> 读回上次回测的结果"
         liveReturns -> runner "每日回测收益 >> performance 和实盘收益对比"
         simResults -> runner "仿真盈亏、仿真持仓 >> 交给收益归因"
@@ -404,10 +403,7 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
         # simulation: Backtest started by hand, Daily Sim every trading day; ⑭ gold and weights in, ⑮ report and daily returns out
         qd -> simCli "手动触发 >> 手动运行回测命令，随时可跑"
         simCli -> backtestRun "策略名 >> 运行回测"
-        config -> simLoader "⑭[backtest] 全部历史价格（gold）、每日权重（策略包） >> 加载策略包，校验策略配置；用策略包的取数代码只读公有 gold，算每日权重；跑全部历史（从 backtest_start 到最近一个已收盘交易日）；算每日回测收益" "" "Step14"
-        simLoader -> backtestRun "校验过的策略配置、取数和算权重的代码 >> 取数、算每日权重"
         simCli -> dailySimRun "策略名 >> 运行每日仿真"
-        simLoader -> dailySimRun "校验过的策略配置、取数和算权重的代码 >> 取数、算每日权重"
         weightsPy -> backtestRun "⑭[backtest] 全部历史价格（gold）、每日权重（策略包） >> 加载策略包，校验策略配置；用策略包的取数代码只读公有 gold，算每日权重；跑全部历史（从 backtest_start 到最近一个已收盘交易日）；算每日回测收益" "" "Step14"
         weightsPy -> dailySimRun "⑭[daily_sim] 更新到当天的历史价格（gold）、用当天代码算的每日权重（策略包） >> 从策略上线日起，用当天代码只读公有 gold，算每日权重；和 Backtest 同一个引擎跑一遍；只取当天的结果" "" "Step14"
         sharedData -> backtestRun "⑭[backtest] 全部历史价格（gold）、每日权重（策略包） >> 加载策略包，校验策略配置；用策略包的取数代码只读公有 gold，算每日权重；跑全部历史（从 backtest_start 到最近一个已收盘交易日）；算每日回测收益" "" "Step14"
@@ -462,9 +458,9 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
         liveReport -> records "㉗ 表现评估报告 PDF >> 存进运行记录" "" "Step27"
 
         # research: ③ port from QuantConnect; operators build factors, sample returns are the labels, eval scores them
-        qc -> factorOps "③ 策略通用函数 >> 移植到 src/oxs/research/｜构造因子的算子" "" "Step03"
-        qc -> sampleReturns "③ 策略通用函数 >> 移植到 src/oxs/research/｜前向收益" "" "Step03"
-        qc -> factorEval "③ 策略通用函数 >> 移植到 src/oxs/research/｜因子评价指标" "" "Step03"
+        qr -> factorOps "③ 策略通用函数 >> 移植到 src/oxs/research/｜构造因子的算子" "" "Step03"
+        qr -> sampleReturns "③ 策略通用函数 >> 移植到 src/oxs/research/｜前向收益" "" "Step03"
+        qr -> factorEval "③ 策略通用函数 >> 移植到 src/oxs/research/｜因子评价指标" "" "Step03"
         factorOps -> factorEval "因子值 >> 评价因子"
         sampleReturns -> factorEval "前向收益（标签） >> 评价因子"
         qr -> factorCombo "多个因子 >> combination_factor 组合成一个信号" "Python" "Aside"
@@ -486,7 +482,7 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
 
         # ------------------------------------------------- task run and storage (added 2026-12-20)
         # Declared after every other container and relationship, so the existing ones keep their numbers.
-        # Tag "Runtime" = the C2 arrows of this container; C2-deployment draws ㉘.5 / ㉙ between the node boxes instead.
+        # Tag "Runtime" = the C2 arrows of this container; Deployment-ibkr draws ㉘.5 / ㉙ between the node boxes instead.
         !element oxs {
             group "/src/oxs" {
                 runtime = container "任务运行与存储" "每个任务都经过它\n1：任务开始取回文件、任务结束保存文件\n2：读写本机或 S3 的文件，管理写锁\n3：写运行审计" "Python library" "Library"
@@ -530,23 +526,36 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
                 ibkrScheduler = infrastructureNode "EventBridge Scheduler" "每个策略的 schedule：\nrebalance 每个调仓时间点一条；\nperformance 一条，每个交易日收盘后\n（回测没有 schedule，在本机手动运行）\n上线、下线步骤见 基础设施 README 5.6" "Amazon EventBridge"
                 ibkrParams = infrastructureNode "SSM Parameter Store" "standard parameter（免费）：IBKR 账户 ID、\nGateway 地址和端口、client ID（String）；\nGateway 登录的 IBKR 用户名、密码（SecureString，\nIBKR 没有 API key）" "AWS Systems Manager Parameter Store"
 
-                ibkrLiveTask = deploymentNode "ECS task: oxs-live" "临时任务，EventBridge 的每个请求启动一次，每次独立运行。下面 7 个方框是同一个 Python 进程里的包，不是 7 个 container｜规格、生命周期见 I2" "Fargate ARM64, image: oxs" {
-                    instances 1
-                    ibkrLive = containerInstance live ibkrLiveGroup
-                    containerInstance strategy ibkrLiveGroup
-                    containerInstance etl ibkrLiveGroup
-                    containerInstance preTradeRisk ibkrLiveGroup
-                    containerInstance postTradeRisk ibkrLiveGroup
-                    ibkrExecution = containerInstance execution ibkrLiveGroup
-                    containerInstance runtime ibkrLiveGroup
-                }
+                # The tasks run in the public subnets of VPC oxs (no private subnet, no NAT Gateway, I1);
+                # S3 and the AWS services stay outside the VPC, reached through the gateway endpoint / IGW
+                ibkrVpc = deploymentNode "VPC oxs" "一个 VPC，两个 AZ 各一个 public subnet；没有 private subnet 和 NAT Gateway｜网络见 I1" "Amazon VPC" {
+                    ibkrSubnet = deploymentNode "public subnet: subnet-public-a / subnet-public-b" "每个 task 每次只落在其中一个 subnet，有 public IP；inbound 由 security group 挡住｜见 I1" "public subnet（2 个 AZ）" {
+                        ibkrLiveTask = deploymentNode "ECS task: oxs-live" "临时任务，EventBridge 的每个请求启动一次，每次独立运行。下面 8 个方框是同一个 Python 进程里的包，不是 8 个 container｜规格、生命周期见 I2" "Fargate ARM64, image: oxs" {
+                            instances 1
+                            ibkrLive = containerInstance live ibkrLiveGroup
+                            containerInstance strategy ibkrLiveGroup
+                            containerInstance etl ibkrLiveGroup
+                            containerInstance preTradeRisk ibkrLiveGroup
+                            containerInstance postTradeRisk ibkrLiveGroup
+                            ibkrExecution = containerInstance execution ibkrLiveGroup
+                            containerInstance runtime ibkrLiveGroup
+                        }
 
-                # The service keeps one task running (restarts it when it stops); the task is what runs the Gateway.
-                # Drawn without its box ("Unwrapped"): the only ECS service, its facts are in the task's text
-                deploymentNode "ECS service: ib-gateway" "desired count 最多 1：task 停了就自动起一个新的｜paper 阶段只在时间窗口内为 1｜每天收盘后重启，时间见 I2" "ECS service" "Unwrapped" {
-                    deploymentNode "ECS task: ib-gateway" "常驻 task，由 ECS service ib-gateway 维持：desired count 最多 1，task 停了就自动起一个新的（其他 task 都由 schedule 临时启动，没有 service）｜运行时一直保持登录（live 全天，paper 阶段时间窗口内）；每天收盘后重启｜规格、时间见 I2" "Fargate x86_64, IB Gateway" {
-                        instances 1
-                        gateway = infrastructureNode "IB Gateway" "IBKR 的无界面登录程序，IBC 自动登录\nprivate DNS name ib-gateway.oxs.local（见 I1）" "IB Gateway, IBC"
+                        # The service keeps one task running (restarts it when it stops); the task is what runs the Gateway.
+                        # Drawn without its box ("Unwrapped"): the only ECS service, its facts are in the task's text
+                        deploymentNode "ECS service: ib-gateway" "desired count 最多 1：task 停了就自动起一个新的｜paper 阶段只在时间窗口内为 1｜每天收盘后重启，时间见 I2" "ECS service" "Unwrapped" {
+                            deploymentNode "ECS task: ib-gateway" "常驻 task，由 ECS service ib-gateway 维持：desired count 最多 1，task 停了就自动起一个新的（其他 task 都由 schedule 临时启动，没有 service）｜运行时一直保持登录（live 全天，paper 阶段时间窗口内）；每天收盘后重启｜规格、时间见 I2" "Fargate x86_64, IB Gateway" {
+                                instances 1
+                                gateway = infrastructureNode "IB Gateway" "IBKR 的无界面登录程序，IBC 自动登录\nprivate DNS name ib-gateway.oxs.local（见 I1）\nsecurity group sg-ib-gateway：inbound 只允许 sg-oxs-task 的 oxs task 连 4003 / 4004" "IB Gateway, IBC"
+                            }
+                        }
+
+                        # The nightly incremental update (⑨ → ⑩ → ⑪.1 → ... → ⑪.5), one task per data provider: same image and 数据ETL code as oxs-live, another command;
+                        # oxs-live runs the same steps incrementally before ⑫ (⑨-⑪)
+                        ibkrDataTask = deploymentNode "ECS task: oxs-data-update" "image oxs，命令 data_update_{provider}；每个数据供应商一条 EventBridge schedule，每个交易日休市后增量更新｜规格、生命周期见 I2" "Fargate ARM64, image: oxs｜每日休市执行" {
+                            dataUpdate = containerInstance etl ibkrDataGroup
+                            containerInstance runtime ibkrDataGroup
+                        }
                     }
                 }
 
@@ -556,19 +565,13 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
                 }
 
                 # The daily Daily Sim: what is decided is when it runs and what it writes; trigger and task definition are open (registry.md R8)
-                ibkrSimulationTask = deploymentNode "daily_sim_{strategy}" "每日仿真：用当天的代码和公有 gold 跑一遍回测，只追加当天的行；不连 IBKR｜触发方式、ECS task：未定义" "ECS task：未定义｜每个交易日自动运行" {
+                ibkrSimulationTask = deploymentNode "daily_sim_{strategy}" "每日仿真：用当天的代码和公有 gold 跑一遍回测，只追加当天的行；不连 IBKR｜触发方式、ECS task：未定义" "ECS task：未定义｜每个交易日自动运行" "Planned" {
                     instances 1
                     containerInstance strategy ibkrSimulationGroup
                     containerInstance simulation ibkrSimulationGroup
                     containerInstance runtime ibkrSimulationGroup
                 }
 
-                # The nightly incremental update (⑨ → ⑩ → ⑪.1 → ... → ⑪.5), one task per data provider: same image and 数据ETL code as oxs-live, another command;
-                # oxs-live runs the same steps incrementally before ⑫ (⑨-⑪)
-                ibkrDataTask = deploymentNode "ECS task: oxs-data-update" "image oxs，命令 data_update_{provider}；每个数据供应商一条 EventBridge schedule，每个交易日休市后增量更新｜规格、生命周期见 I2" "Fargate ARM64, image: oxs｜每日休市执行" {
-                    dataUpdate = containerInstance etl ibkrDataGroup
-                    containerInstance runtime ibkrDataGroup
-                }
             }
             deploymentNode "Interactive Brokers" "" "外部服务" {
                 ibkrServers = infrastructureNode "IBKR 交易服务器" "账户、持仓、行情、订单\n真钱账户每周要在 IBKR Mobile 批准一次登录（2FA，见 基础设施 README 5.6）" "IBKR"
@@ -632,10 +635,14 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
         qd -> devUser "" "" "NoKey"
         devUser -> broker "" "" "NoKey"
 
+        # C1 without the IBKR usernames (drawn in I3): Account Owner and Trader work in IBKR directly. Declared last, so the IDs above stay
+        owner -> broker "" "" "NoKey"
+        trader -> broker "" "" "NoKey"
+
         # ------------------------------------------------- C3 status (added 2026-12-25)
         # Declared last, so every element and arrow above keeps its ID and C1 / C2 keep their layout.
         # Code status (fill): no tag = implemented, "Partial" = in use but part of the design not done yet
-        # (docs/src_next_update/), "Planned" = decided, not written, "TBD" = how to do it is not confirmed yet.
+        # (docs/next_update/src_update/), "Planned" = decided, not written, "TBD" = how to do it is not confirmed yet.
         # Deployment status (badge drawn by render/compact-labels.py): "Deployed" = AWS prod, paper account, on a
         # schedule; "NotDeployed" = runs by hand only; "LocalOnly" = on a person's machine, never deployed.
         !element config {
@@ -680,16 +687,10 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
         !element simResults {
             tags "Deployed"
         }
-        !element loader {
-            tags "Deployed"
-        }
         !element deploymentsPy {
             tags "Deployed"
         }
         !element brokerInit {
-            tags "Deployed"
-        }
-        !element brokerBase {
             tags "Deployed"
         }
         !element brokerPy {
@@ -767,9 +768,6 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
         !element backtestRun {
             tags "LocalOnly"
         }
-        !element simLoader {
-            tags "LocalOnly"
-        }
         !element simReturns {
             tags "LocalOnly"
         }
@@ -804,7 +802,7 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
             tags "NotDeployed"
         }
 
-        # Decided in docs/src_next_update/2026_12_25_futures_onboarding_plan.md; arrows stay inside their container,
+        # Decided in docs/next_update/src_update/2026_12_25_futures_onboarding_plan.md; arrows stay inside their container,
         # so C2 gets no new implied arrow
         !element etl {
             group "⑪.2-⑪.4 数据清洗" {
@@ -828,7 +826,6 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
             }
         }
         instruments -> tradingCalendar "合约信息（交易时段、到期日） >> 算交易日历、换月日历"
-        brokerBase -> orderTypes "订单接口定义、数据结构 >> 扩展订单类型"
         fills -> flexRecon "本系统的成交、手续费 >> 和 IBKR 结单核对"
         orderPlan -> protectiveOrders "整数手订单 >> 决定哪些挂单跨调仓轮保留"
         futures -> comboRoll "要换月的合约 >> 组成日历价差"
@@ -876,9 +873,6 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
         !element backtestRun {
             tags "Owner-Sim" "Collab-Strategy"
         }
-        !element simLoader {
-            tags "Owner-Sim" "Collab-Ops"
-        }
         !element simReturns {
             tags "Owner-Sim" "Collab-Strategy"
         }
@@ -906,9 +900,6 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
         !element runner {
             tags "Owner-Ops" "Collab-Trader"
         }
-        !element loader {
-            tags "Owner-Ops" "Collab-Strategy"
-        }
         !element deploymentsPy {
             tags "Owner-Ops" "Collab-Strategy"
         }
@@ -920,9 +911,6 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
         }
         !element brokerInit {
             tags "Owner-Ops" "Collab-Trader"
-        }
-        !element brokerBase {
-            tags "Owner-Trader" "Collab-Ops"
         }
         !element brokerPy {
             tags "Owner-Trader" "Collab-Ops"
@@ -1023,7 +1011,7 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
         fed = softwareSystem "Federal Reserve Board" "美联储\n新闻稿、FOMC 声明、讲话的 RSS 和网页\n公有领域，注明来源是 Board" "External"
         bedrock = softwareSystem "Amazon Bedrock" "AWS 托管的 LLM 服务\nAmazon Nova Micro\n过滤新闻、写摘要、提出经济假设" "External"
         !element oxs {
-            group "/src/oxs/research/hypothesis" {
+            group "/src/oxs" {
                 hypothesis = container "经济假设" "命令行，ECS task oxs-research\n1：读当天新闻，过滤、写摘要\n2：提出经济假设，交给 Quant Researcher\n3：review 记下假设的状态和否决原因\n不写数学公式、不写策略包、不下单" "Python CLI"
             }
         }
@@ -1088,12 +1076,15 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
         hypMain -> hypReview "review 命令 >> 校验后追加一条评审"
         hypReview -> sharedData "②.7 假设的状态和否决原因 >> review 命令追加写进共享数据，以前的不改｜写进 research/hypothesis_review/{hypothesis_id}/" "" "Step02"
 
-        # oxs-research in C2-deployment-ibkr (added 2026-12-27, PR 9): declared last, so the IDs above and the layout stay
-        !element ibkrAws {
-            ibkrResearchTask = deploymentNode "ECS task: oxs-research" "image oxs，命令 python -m oxs.research.hypothesis run；schedule group oxs-research-sg 里的一条 schedule，每个交易日 17:15（芝加哥时间），在新闻下载之后；不连 ib-gateway｜规格、权限见 I2、I3" "Fargate ARM64, image: oxs｜每个交易日" {
+        # oxs-research in Deployment-ibkr (added 2026-12-27, PR 9): declared last, so the IDs above and the layout stay
+        !element ibkrSubnet {
+            ibkrResearchTask = deploymentNode "ECS task: oxs-research" "image oxs，命令 python -m oxs.agent_hypothesis run；schedule group oxs-research-sg 里的一条 schedule，每个交易日 17:15（芝加哥时间），在新闻下载之后；不连 ib-gateway｜规格、权限见 I2、I3" "Fargate ARM64, image: oxs｜每个交易日" {
                 containerInstance hypothesis ibkrResearchGroup
                 containerInstance runtime ibkrResearchGroup
             }
+        }
+        # Bedrock is an AWS regional service, outside the VPC (reached through the IGW, I1)
+        !element ibkrAws {
             ibkrBedrock = infrastructureNode "Amazon Bedrock" "Amazon Nova Micro（amazon.nova-micro-v1:0）\neu-west-2，Converse API；凭证来自 task role oxs-research" "Amazon Bedrock"
         }
         ibkrScheduler -> ibkrResearchTask "㉘.1.6[research_hypothesis] 启动请求 >> EventBridge 每个交易日 17:15 启动；Amazon Bedrock 当月到 $3 时 oxs-research-stop 停用这条 schedule" "" "Infra"
@@ -1113,14 +1104,101 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
         hypWorkflow -> hypAgent "当天新的有关摘要、最近的假设和状态 >> 交给 agent 提出假设，拿回校验过的假设和轮数"
         hypAgent -> hypLlm "agent 每一轮的请求 >> 对话加 5 个工具；最后一轮只能调用 record_hypotheses"
         sharedData -> hypAgent "②.3 当天的新闻、以前提出过的假设和状态 >> 作为过滤、写摘要、提出假设的输入；用以前提出过的假设去重｜工具读：当天有关新闻的正文、以前几天的有关摘要（research/news/）、公有 gold 里连续合约的日线收盘价（gold/）" "" "Step02"
+
+        # Network links to the Gateway in Deployment-ibkr (added 2026-12-28): the numbered ⑧ / ⑩ / ⑯ / ⑰ / ㉓ / ㉕
+        # arrows to the Gateway are left out of the deployment view (its exclude "relationship.tag==StepNN"), so without
+        # these the view showed no task connecting to it. Unnumbered (tag Network); ports from infra/deploy_config.py
+        # GATEWAY_PORTS; the same link is Ⓖ in I1. Declared last, so every element and arrow above keeps its ID.
+        ibkrLiveTask -> gateway "[rebalance,performance] TWS API 连接 >> 读时钟、账户、订单，提交和撤销订单｜live 4003 / paper 4004 · ib-gateway.oxs.local" "TCP（VPC 内，ib_async）" "Network"
+        ibkrDataTask -> gateway "[data_update] TWS API 连接 >> 下载期货合约信息和日线｜live 4003 / paper 4004 · ib-gateway.oxs.local" "TCP（VPC 内，ib_async）" "Network"
+
+        # ------------------------------------------------- strategy loading (added 2026-12-28)
+        # One loader for oxs.live and oxs.simulation: src/oxs/strategy_loader/loader.py replaces the two identical copies
+        # live/loader.py and simulation/loader.py. Declared last, so the elements above keep their IDs; the C2 arrows are
+        # declared before the component arrows, so Structurizr adds no implied arrow between the same containers.
+        !element oxs {
+            group "/src/oxs" {
+                strategyLoader = container "策略加载" "读取并校验策略配置（config.yaml），\n导入取数和算权重的代码（data.py、weights.py）；\n实盘交易和仿真交易共用一份" "Python library" "Library"
+            }
+        }
+        !element strategyLoader {
+            group "⑦ 策略加载" {
+                strategyLoad = component "loader.py" "读取并校验策略配置，导入取数和算权重的代码；\n实盘交易、仿真交易都经它加载策略" "Python"
+            }
+        }
+        !element strategyLoad {
+            tags "Deployed" "Owner-Ops" "Collab-Sim"
+        }
+        strategy -> strategyLoader "⑦ 策略配置、取数和算权重的代码 >> 加载并校验这个策略｜读取并校验策略配置，导入取数和算权重的代码" "" "Step07"
+        strategyLoader -> live "⑦ 策略配置、取数和算权重的代码 >> 加载并校验这个策略｜校验过的策略交给实盘交易" "" "Step07"
+        strategyLoader -> simulation "[backtest,daily_sim] 校验过的策略配置、取数和算权重的代码 >> 回测和每日仿真用同一份加载代码，和实盘交易一样"
+        config -> strategyLoad "⑦ 策略配置、取数和算权重的代码 >> 加载并校验这个策略｜读取并校验策略配置" "" "Step07"
+        dataPy -> strategyLoad "⑦ 策略配置、取数和算权重的代码 >> 加载并校验这个策略｜导入取数代码" "" "Step07"
+        weightsPy -> strategyLoad "⑦ 策略配置、取数和算权重的代码 >> 加载并校验这个策略｜导入算权重代码" "" "Step07"
+        strategyLoad -> runner "⑦ 策略配置、取数和算权重的代码 >> 加载并校验这个策略｜校验过的策略交给运行流程" "" "Step07"
+        config -> strategyLoad "⑭[backtest] 全部历史价格（gold）、每日权重（策略包） >> 加载策略包，校验策略配置；用策略包的取数代码只读公有 gold，算每日权重；跑全部历史（从 backtest_start 到最近一个已收盘交易日）；算每日回测收益" "" "Step14"
+        strategyLoad -> backtestRun "校验过的策略配置、取数和算权重的代码 >> 取数、算每日权重"
+        strategyLoad -> dailySimRun "校验过的策略配置、取数和算权重的代码 >> 取数、算每日权重"
+        !element ibkrLiveTask {
+            containerInstance strategyLoader ibkrLiveGroup
+        }
+        !element ibkrSimulationTask {
+            containerInstance strategyLoader ibkrSimulationGroup
+        }
+        !element ibkrBacktestLocal {
+            containerInstance strategyLoader ibkrBacktestGroup
+        }
+
+        # Broker interface (2026-12-28): live/brokers/base.py moved to src/oxs/broker_interface/, so the libraries read the
+        # record types, order-id rules and trading calendar without importing oxs.live. Declared last, like 策略加载;
+        # the C2 arrows (tag "Definition", unnumbered) are declared before the component arrows, so none is implied twice.
+        !element oxs {
+            group "/src/oxs" {
+                brokerInterface = container "券商接口定义" "券商接口和它交换的数据结构；订单号规则、交易日历" "Python library" "Library"
+            }
+        }
+        !element brokerInterface {
+            group "券商接口定义" {
+                brokerBase = component "base.py" "券商接口的定义和数据结构（账户、订单、成交）；\n订单号规则、交易日历和时钟；\n实盘交易、订单生成、风控、策略加载共用" "Python"
+            }
+        }
+        !element brokerBase {
+            tags "Deployed" "Owner-Trader" "Collab-Ops"
+        }
+        brokerInterface -> live "[rebalance,performance] 券商接口、数据结构 >> 按它实现 IBKR；认出本策略的订单，判断是否收盘" "Python import" "Definition"
+        brokerInterface -> execution "[rebalance] 订单数据结构、订单状态 >> 算整数手订单，判断订单是否还在途" "Python import" "Definition"
+        brokerInterface -> preTradeRisk "[rebalance,performance] 订单号规则、交易日历 >> 核对上一轮订单" "Python import" "Definition"
+        brokerInterface -> postTradeRisk "[performance] 订单号规则、交易日历 >> 按订单号把成交归到每一轮" "Python import" "Definition"
+        brokerInterface -> strategyLoader "[rebalance,performance,backtest,daily_sim] 支持的券商、订单类型 >> 校验策略配置" "Python import" "Definition"
+        brokerBase -> brokerPy "接口定义、数据结构 >> 按它实现 IBKR"
+        brokerBase -> runner "订单号规则、交易时段 >> 认出本策略的订单，判断是否收盘"
+        brokerBase -> orderTypes "订单接口定义、数据结构 >> 扩展订单类型"
+        brokerBase -> strategyLoad "支持的券商、订单类型 >> 校验策略配置"
+        brokerBase -> orderPlan "订单数据结构 >> 算整数手订单"
+        brokerBase -> orderSubmit "订单状态 >> 判断订单是否还在途、是否失败"
+        brokerBase -> prevOrders "订单号规则、交易日历 >> 认出本策略上一轮的订单"
+        brokerBase -> fills "订单号规则 >> 从订单号读出交易日和调仓原因"
+        brokerBase -> strategyPnl "订单号规则 >> 从订单号读出交易日"
+        brokerBase -> attribution "订单号规则、交易日历 >> 按调仓轮次排序"
+        !element ibkrLiveTask {
+            containerInstance brokerInterface ibkrLiveGroup
+        }
+        !element ibkrSimulationTask {
+            containerInstance brokerInterface ibkrSimulationGroup
+        }
+        !element ibkrBacktestLocal {
+            containerInstance brokerInterface ibkrBacktestGroup
+        }
     }
 
     views {
 
         systemContext oxs "C1-context" "C1 System Context｜{steps}｜②.2、②.3、②.5、⑦、⑨、⑪-⑮、⑱-㉒、㉔、㉖-㉗ 在系统内部，见 C2-containers" {
             include *
-            include qcDp
-            include owner trader masterUser apiUser tradingUser readUser prodPaperUser devMasterUser devUser
+            # QuantConnect has no arrow to Oxford Street since ③ ⑤ start at the Quant Researcher
+            include qc qcDp
+            # the IBKR usernames are drawn in I3 (Infra_architecture), not here
+            include owner trader
             exclude "relationship.tag==Aside"
             # ㉚ (共享数据 -> Quant Researcher / Developer) would add an implied arrow; C1 does not draw it
             exclude "oxs -> qr"
@@ -1138,7 +1216,7 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
             exclude "execution -> records"
             exclude "relationship.tag==Aside"
             # implied by component-level calls; C2 shows the numbered data flow instead
-            exclude "live -> execution"
+            # (live -> execution is kept: it is the explicit "Call" line, declared before the component arrows)
             exclude "execution -> live"
             exclude "simulation -> execution"
             exclude "execution -> simulation"
@@ -1147,9 +1225,9 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
             exclude "live -> broker"
             exclude "strategy -> sharedData"
             exclude "etl -> strategy"
-            exclude "strategy -> etl"
             # who starts the backtest / the Daily Sim is in the key heading of ⑭-⑮
             exclude "qd -> simulation"
+            exclude "live -> strategyLoader"
             # reads from the two stores are drawn in C2-containers-read, under this view in the same SVG, so their arrows do not loop around it
             exclude "relationship.source==records"
             exclude "relationship.source==sharedData"
@@ -1181,6 +1259,8 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
             exclude "relationship.source==postTradeRisk"
             exclude "relationship.source==execution"
             exclude "relationship.source==research"
+            exclude "relationship.source==strategyLoader"
+            exclude "relationship.source==brokerInterface"
             autoLayout tb
             properties {
                 # path is relative to build/diagrams/, where the .puml files are rendered
@@ -1199,6 +1279,8 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
             exclude "execution -> simulation"
             exclude "postTradeRisk -> simulation"
             exclude "simulation -> postTradeRisk"
+            # the "Definition" container arrows are drawn in C2-containers; C3 shows the file-level ones
+            exclude "relationship.tag==Definition"
             autoLayout tb
             properties {
                 # path is relative to build/diagrams/, where the .puml files are rendered
@@ -1213,6 +1295,8 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
             exclude "simulation -> execution"
             exclude "execution -> simulation"
             exclude "execution -> live"
+            # the "Definition" container arrows are drawn in C2-containers; C3 shows the file-level ones
+            exclude "relationship.tag==Definition"
             autoLayout lr
             properties {
                 # path is relative to build/diagrams/, where the .puml files are rendered
@@ -1228,6 +1312,8 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
             exclude "live -> records"
             exclude "postTradeRisk -> simulation"
             exclude "simulation -> postTradeRisk"
+            # the "Definition" container arrows are drawn in C2-containers; C3 shows the file-level ones
+            exclude "relationship.tag==Definition"
             autoLayout lr
             properties {
                 # path is relative to build/diagrams/, where the .puml files are rendered
@@ -1243,6 +1329,10 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
             exclude "simulation -> records"
             exclude "live -> records"
             exclude "records -> live"
+            # call lines (tag "Call") are drawn in C2-containers only
+            exclude "relationship.tag==Call"
+            # the "Definition" container arrows are drawn in C2-containers; C3 shows the file-level ones
+            exclude "relationship.tag==Definition"
             autoLayout lr
             properties {
                 # path is relative to build/diagrams/, where the .puml files are rendered
@@ -1271,6 +1361,8 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
             exclude "postTradeRisk -> records"
             exclude "records -> live"
             exclude "records -> execution"
+            # the "Definition" container arrows are drawn in C2-containers; C3 shows the file-level ones
+            exclude "relationship.tag==Definition"
             autoLayout lr
             properties {
                 # path is relative to build/diagrams/, where the .puml files are rendered
@@ -1280,6 +1372,8 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
 
         component etl "C3-etl" "C3 Component：数据ETL /src/oxs/etl｜{steps}｜oxs-live 调仓前增量运行，oxs-data-update 每日休市后增量更新（第一次即全量），⑨-⑪.4 相同，⑪.5 只在 data_update 里" {
             include *
+            # the "Definition" container arrows are drawn in C2-containers; C3 shows the file-level ones
+            exclude "relationship.tag==Definition"
             autoLayout lr
             properties {
                 # path is relative to build/diagrams/, where the .puml files are rendered
@@ -1290,6 +1384,8 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
         component strategy "C3-strategy" "C3 Component：策略包 /strategy/{name}｜{steps}｜⑩-⑪ 见 C3-etl" {
             include *
             exclude "etl -> sharedData"
+            # the "Definition" container arrows are drawn in C2-containers; C3 shows the file-level ones
+            exclude "relationship.tag==Definition"
             autoLayout lr
             properties {
                 # path is relative to build/diagrams/, where the .puml files are rendered
@@ -1299,6 +1395,8 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
 
         component research "C3-research" "C3 Component：策略研究 /src/oxs/research｜{steps}｜① 数据、④ 购买数据、⑤ 移植策略见 C1-context、C2-containers" {
             include *
+            # the "Definition" container arrows are drawn in C2-containers; C3 shows the file-level ones
+            exclude "relationship.tag==Definition"
             autoLayout lr
             properties {
                 # path is relative to build/diagrams/, where the .puml files are rendered
@@ -1306,8 +1404,33 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
             }
         }
 
-        component hypothesis "C3-hypothesis" "C3 Component：经济假设 /src/oxs/research/hypothesis｜{steps}｜②.1、②.2 新闻下载见 C3-etl" {
+        component hypothesis "C3-agent_hypothesis" "C3 Component：经济假设 /src/oxs/agent_hypothesis｜{steps}｜②.1、②.2 新闻下载见 C3-etl" {
             include *
+            # the "Definition" container arrows are drawn in C2-containers; C3 shows the file-level ones
+            exclude "relationship.tag==Definition"
+            autoLayout lr
+            properties {
+                # path is relative to build/diagrams/, where the .puml files are rendered
+                "plantuml.includes" "../../docs/architecture/System_architecture/render/layout-elk.puml"
+            }
+        }
+
+        component strategyLoader "C3-strategy-loader" "C3 Component：策略加载 /src/oxs/strategy_loader｜{steps}｜rebalance、performance 由实盘交易调用，backtest、daily_sim 由仿真交易调用，用的是同一个文件" {
+            include *
+            exclude "live -> strategyLoader"
+            # the "Definition" container arrows are drawn in C2-containers; C3 shows the file-level ones
+            exclude "relationship.tag==Definition"
+            autoLayout lr
+            properties {
+                # path is relative to build/diagrams/, where the .puml files are rendered
+                "plantuml.includes" "../../docs/architecture/System_architecture/render/layout-elk.puml"
+            }
+        }
+
+        component brokerInterface "C3-broker-interface" "C3 Component：券商接口定义 /src/oxs/broker_interface｜{steps}｜实盘交易、订单生成与提交、Pre-trade 风控、Post-trade 风控、策略加载都 import 这一个文件，不 import 实盘交易" {
+            include *
+            # the "Definition" container arrows are drawn in C2-containers; C3 shows the file-level ones
+            exclude "relationship.tag==Definition"
             autoLayout lr
             properties {
                 # path is relative to build/diagrams/, where the .puml files are rendered
@@ -1323,6 +1446,8 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
             exclude "etl -> sharedData"
             exclude "sharedData -> etl"
             exclude "sharedData -> simulation"
+            # the "Definition" container arrows are drawn in C2-containers; C3 shows the file-level ones
+            exclude "relationship.tag==Definition"
             autoLayout lr
             properties {
                 # path is relative to build/diagrams/, where the .puml files are rendered
@@ -1333,7 +1458,7 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
         dynamic live "C3-live-rebalance" "C3 Dynamic：一次 python -m oxs.live rebalance {name} --submit｜{steps}｜收盘后单独运行的 performance（㉕-㉗）见 C3-risk-post-trade" {
             qd -> cli "⑥ 上线 / 下线指令 >> 策略实盘交易上线 / 下线｜定时任务启动 rebalance {name} --submit"
             cli -> runner "⑥ 上线 / 下线指令 >> 策略实盘交易上线 / 下线｜交给调仓流程"
-            runner -> loader "⑦ 策略配置、取数和算权重的代码 >> 加载并校验这个策略｜加载策略配置、取数和算权重的代码"
+            strategyLoader -> runner "⑦ 策略配置、取数和算权重的代码 >> 加载并校验这个策略｜加载策略配置、取数和算权重的代码"
             broker -> brokerPy "⑧ GET 时钟和交易日历 >> 判断今天是不是调仓日，不是就结束｜经 IB Gateway"
             brokerPy -> runner "⑧ GET 时钟和交易日历 >> 判断今天是不是调仓日，不是就结束｜信号日 t、执行日 t+1"
             execution -> runner "调仓日历 >> 今天不是调仓日就结束"
@@ -1358,7 +1483,7 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
             }
         }
 
-        deployment oxs "AWS-IBKR" "C2-deployment-ibkr" "C2 Deployment：AWS 定时运行，券商 IBKR（Docker container：schedule 临时启动的 task + 常驻的 ib-gateway task，只有它由 ECS service 维持）｜{steps}｜箭头只画每个 task 怎么启动（㉘）、怎么结束保存（㉙），另加 ②.4 oxs-research 调用 Amazon Bedrock；其他业务步骤的箭头见 C2-containers 和各 C3｜各 task 里跑的步骤：rebalance ⑦-⑬、⑯-㉔ EventBridge 按调仓频率定时触发，performance ㉕-㉗ 每个交易日收盘后，backtest ⑭-⑮ 在 Quant Developer 本机手动运行，Daily Sim ⑭-⑮ 每个交易日自动（部署未定义），data_update ⑨-⑪ 每日休市后，research_hypothesis ②.3-②.5 每个交易日 17:15；①-⑥ 见 C2-containers" {
+        deployment oxs "AWS-IBKR" "Deployment-ibkr" "Deployment：AWS 定时运行，券商 IBKR（Docker container：schedule 临时启动的 task + 常驻的 ib-gateway task，只有它由 ECS service 维持）｜{steps}｜箭头只画每个 task 怎么启动（㉘）、怎么结束保存（㉙），另加 ②.4 oxs-research 调用 Amazon Bedrock，和 task 到 ib-gateway 的网络连接（虚线，无编号）；其他业务步骤的箭头见 C2-containers 和各 C3｜各 task 里跑的步骤：rebalance ⑦-⑬、⑯-㉔ EventBridge 按调仓频率定时触发，performance ㉕-㉗ 每个交易日收盘后，backtest ⑭-⑮ 在 Quant Developer 本机手动运行，Daily Sim ⑭-⑮ 每个交易日自动（部署未定义），data_update ⑨-⑪ 每日休市后，research_hypothesis ②.3-②.5 每个交易日 17:15；①-⑥ 见 C2-containers" {
             include *
             exclude "preTradeRisk -> live"
             exclude "relationship.tag==Aside"
@@ -1373,6 +1498,7 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
             exclude "execution -> simulation"
             exclude "postTradeRisk -> simulation"
             exclude "simulation -> postTradeRisk"
+            exclude "live -> strategyLoader"
             # ⑩ reaches this view through the Gateway line
             exclude "dp -> etl"
             exclude "live -> broker"
@@ -1380,7 +1506,8 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
             exclude "etl -> strategy"
             exclude "strategy -> etl"
             # Only ㉘ (tags Infra, Step28) and ㉙ (Step29): the business steps are in C2-containers and the C3 views;
-            # one exception, ②.4 oxs-research -> Amazon Bedrock, so the Bedrock box shows which task calls it
+            # two exceptions: ②.4 oxs-research -> Amazon Bedrock, so the Bedrock box shows which task calls it, and the
+            # unnumbered Network links task -> ib-gateway (no StepNN tag, so nothing below excludes them)
             exclude "ibkrS3 -> ibkrResearchTask"
             exclude "relationship.tag==Step07"
             exclude "relationship.tag==Step08"
@@ -1403,6 +1530,10 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
             exclude "relationship.tag==Step25"
             exclude "relationship.tag==Step26"
             exclude "relationship.tag==Step27"
+            # call lines (tag "Call") are drawn in C2-containers only
+            exclude "relationship.tag==Call"
+            # the "Definition" container arrows are drawn in C2-containers; C3 shows the file-level ones
+            exclude "relationship.tag==Definition"
             autoLayout lr
             properties {
                 # path is relative to build/diagrams/, where the .puml files are rendered
@@ -1508,6 +1639,22 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
                 stroke #c00000
                 fontSize 32
             }
+            # shared definitions a container imports (arrows.py TAGGED)
+            relationship "Definition" {
+                color #9e9e9e
+                style dashed
+                thickness 1
+            }
+            # a call, not a data flow (arrows.py CALLS)
+            relationship "Call" {
+                color #424242
+                style dotted
+            }
+            # decided, no code yet: grey dashed, like the "Planned" boxes
+            relationship "Planned" {
+                color #999999
+                style dashed
+            }
             relationship "Relationship" {
                 style solid
                 thickness 2
@@ -1600,6 +1747,11 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
             }
             relationship "Infra" {
                 color #7f7f7f
+            }
+            # task -> ib-gateway network link in the deployment view: no number, dashed
+            relationship "Network" {
+                color #7f7f7f
+                style dashed
             }
             # drawn without an arrowhead by compact-labels.py; the style only makes the tag show up in the .puml
             relationship "Undirected" {

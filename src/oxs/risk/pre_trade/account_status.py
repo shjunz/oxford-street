@@ -25,7 +25,7 @@ def risk_account(account, capital):
 
     Examples
     --------
-    >>> from oxs.live.brokers import AccountState
+    >>> from oxs.broker_interface import AccountState
     >>> ok = AccountState(equity=100_000, buying_power=200_000, active=True,
     ...                   trading_blocked=False, account_blocked=False, status="ACTIVE")
     >>> risk_account(ok, capital=50_000)

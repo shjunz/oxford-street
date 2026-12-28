@@ -79,7 +79,7 @@ NEWS_UPDATE_MODULES = {"fed": "oxs.etl.provider.fed.news"}
 
 # oxs-research: every weekday after the Fed news update, Chicago time (AD-63)
 RESEARCH_CRON = "cron(15 17 ? * MON-FRI *)"
-RESEARCH_COMMAND = ["python", "-m", "oxs.research.hypothesis", "run"]
+RESEARCH_COMMAND = ["python", "-m", "oxs.agent_hypothesis", "run"]
 
 # %%
 # Stack
@@ -145,6 +145,7 @@ class ComputeStack(cdk.Stack):
             return iam.Role.from_role_arn(self, name, r.role_arn, mutable=False)
         execution_role = role("ExecutionRole", identity.execution_role)
         task_role = role("TaskRole", identity.task_role)
+        data_role = role("DataRole", identity.data_role)
         research_role = role("ResearchRole", identity.research_role)
         gateway_role = role("GatewayRole", identity.gateway_role)
 
@@ -192,7 +193,7 @@ class ComputeStack(cdk.Stack):
             return task
 
         self.live_task = oxs_task(LIVE_TASK, LIVE_SIZE, accounts.values(), task_role)
-        self.data_task = oxs_task(DATA_TASK, DATA_SIZE, data_accounts.values(), task_role)
+        self.data_task = oxs_task(DATA_TASK, DATA_SIZE, data_accounts.values(), data_role)
         # oxs-research: no IBKR settings, its own role (AD-63)
         self.research_task = oxs_task(RESEARCH_TASK, RESEARCH_SIZE, [], research_role)
 
@@ -280,7 +281,7 @@ class ComputeStack(cdk.Stack):
             conditions={"ArnEquals": {"ecs:cluster": self.cluster.cluster_arn}}))
         role.add_to_policy(iam.PolicyStatement(
             actions=["iam:PassRole"], resources=[identity.execution_role.role_arn, identity.task_role.role_arn,
-                                                 identity.research_role.role_arn]))
+                                                 identity.data_role.role_arn, identity.research_role.role_arn]))
         role.add_to_policy(iam.PolicyStatement(
             actions=["ecs:UpdateService"], resources=[self.gateway.service_arn]))
 

@@ -1,0 +1,57 @@
+@startuml I3-ibkr-usernames
+' I3 IBKR 用户名 - 谁用哪个 IBKR 用户名登录 IBKR（2026-12-28 从 C1 移来，C1 只画这些人和 IBKR TWS）。
+' 用户名在 IBKR 里管理，不是 AWS 身份；IB Gateway 用的两个用户名，密码存在 I3-identity-secrets 的 SSM SecureString 里。
+' 布局：从上往下 = 人 → 用户名；虚线箭头 = master 用户名创建这个用户名。
+
+!include common/style.iuml
+top to bottom direction
+skinparam nodesep 40
+skinparam ranksep 60
+skinparam rectangle<<grp>> {
+  BackgroundColor #FFFFFF
+  BorderColor #888888
+}
+
+title
+<size:22><b>I3 IBKR 用户名</b></size>
+<size:14><plain>目的：谁用哪个 IBKR 用户名；同一用户名同时只能登录一处（AD-3、AD-56）</plain></size>
+end title
+
+legend top left
+  <b>怎么看</b>　上面是人，下面是两个 IBKR 账户里的用户名；prod 和 dev 是两个人的两个 IBKR 账户，各有自己的 master 用户名和唯一的 paper 账户
+  <b>线怎么看</b>　灰色点线 = 这个人用这个用户名；虚线箭头 = master 用户名创建这个用户名，并分配权限
+  IB Gateway 用的两个用户名，密码存在哪个 $aws("SSM") SecureString 写在框里（见 I3-identity-secrets、README 第 5.3 节）
+  $COLOR_KEY
+endlegend
+
+rectangle "<b>Account Owner</b>\n资金账户持有人" as P_OWNER
+rectangle "<b>Trader</b>\n交易员" as P_TRADER
+rectangle "<b>Quant Researcher</b>" as P_QR
+rectangle "<b>Quant Developer</b>\n部署 $ecs("ib-gateway")" as P_QD
+
+rectangle "prod：Account Owner 的 IBKR 账户" as PRODU <<grp>> {
+  rectangle "<b>prod master 用户名</b>\n出入金、创建其他用户名并分配权限、账户设置" as UMASTER
+  rectangle "<b>自动交易用户名</b>\n$ecs("ib-gateway") 专用，live 账户自动下单\n密码在 $res("/oxs/ibkr/LIVE_TWS_*")" as UAPI
+  rectangle "<b>手动交易用户名</b>\nTWS 手动调仓、撤单" as UTRADE
+  rectangle "<b>只读用户名</b>\nTWS 盯盘，不能下单" as UREAD
+  rectangle "<b>prod paper 用户名</b>\n登录 prod 的 paper 账户，用真实资金前试运行\n$ecs("ib-gateway") 在 paper 阶段用它，密码在 $res("/oxs/ibkr/PAPER_TWS_*")" as UPAPER
+}
+rectangle "dev：Quant Developer 的 IBKR 账户" as DEVU <<grp>> {
+  rectangle "<b>dev master 用户名</b>\n账户设置、申请 paper 账户" as UDEVM
+  rectangle "<b>dev paper 用户名</b>\n开发时测试下单，不动真实资金" as UDEV
+}
+
+P_OWNER .[#999999]. UMASTER
+P_TRADER .[#999999]. UTRADE
+P_QR .[#999999]. UREAD
+P_QD .[#999999]. UAPI
+P_QD .[#999999]. UPAPER
+P_QD .[#999999]. UDEVM
+P_QD .[#999999]. UDEV
+UMASTER -[dashed]-> UAPI
+UMASTER -[dashed]-> UTRADE
+UMASTER -[dashed]-> UREAD
+UMASTER -[dashed]-> UPAPER
+UDEVM -[dashed]-> UDEV
+
+@enduml

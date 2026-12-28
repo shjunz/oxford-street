@@ -8,7 +8,7 @@ risk_previous_round_check   ⑱: no open order left after the cancel (the unfill
 
 # %%
 # Imports
-from oxs.live.brokers.base import CALENDAR, NY, OPEN_STATUSES, is_strategy_order, order_round, round_sort_key
+from oxs.broker_interface.base import CALENDAR, NY, OPEN_STATUSES, is_strategy_order, order_round, round_sort_key
 
 # %%
 # Previous Round
@@ -93,7 +93,7 @@ def risk_previous_round(broker, strategy, before, since, cancel, calendar=CALEND
     --------
     >>> from datetime import datetime
     >>> from types import SimpleNamespace as Broker
-    >>> from oxs.live.brokers import OrderRecord
+    >>> from oxs.broker_interface import OrderRecord
     >>> rows = {"demo-2026-12-11T1445-MESZ6-adjust": ("filled", 10.0),
     ...         "demo-2026-12-14T0900-MESH7-roll": ("filled", 10.0),
     ...         "demo-2026-12-14T0900-MGCG7-open": ("partially_filled", 4.0),

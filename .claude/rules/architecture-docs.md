@@ -28,7 +28,7 @@
 | 新增、删除测试 | `test-diagrams.py` 的 `GROUPS` | `make test-diagrams` |
 | `infra/` 的资源、环境、网络、权限、密钥、存储配置、alarm 或发布流程变了 | `docs/architecture/Infra_architecture/` README 第 3 节的决策，再改对应的 I 图，没有图的运维、环境与 stack、发布流程改 README 第 5.6–5.8 节；和第 2 节的非功能需求冲突时先停下问用户；新增连接先改 `common/links.iuml` | `make infra-diagrams` |
 | 命令、配置项、规则变了 | 所在模块的 `README.md`；策略配置还要改 `strategy_template` | — |
-| `docs/src_next_update/` 里的待办做完了 | 删掉对应条目 | — |
+| `docs/next_update/src_update/`（代码）或 `docs/next_update/architecture_update/`（架构图）里的待办做完了 | 删掉对应条目 | — |
 
 - 不手改生成的文件：所有 `.svg`，`docs/architecture/Test_architecture/` 里的 `.puml`，以及模块 README 里 `component-owners` 标记之间的表。
 - 生成命令报错时，修正文档或代码，不绕过检查。缺少画图工具时先运行 `make diagram-tools`；仍然无法生成，就在回复里写明哪些图还没更新。

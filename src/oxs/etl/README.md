@@ -160,7 +160,7 @@ Current Status & Roadmap 指已经能用的功能、现在的限制和计划。
 | --- | --- |
 | 已实现 | IBKR 合约信息、到期月合约日线、复权日线、连续合约日线、连续合约日内 K 线；增量下载、增量写 gold、按版本保存；共享特征；data_update 已部署，每个工作日自动运行；Fed 新闻稿和讲话的全文、新闻目录（data_update_fed） |
 | 现有限制 | 只有 IBKR 免费数据，历史很短；没有逐项的数据完整性、覆盖率指标（出错就停下）；没有交易日历和换月日历 |
-| 计划 | 合约信息补充字段、交易日历、换月日历（[期货扩展计划](../../../docs/src_next_update/2026_12_25_futures_onboarding_plan.md) PR 4）；持仓量、结算价（PR 7，先在 paper 账户验证）；以后接 Tushare、BaoStock 等供应商，沿用同样的 bronze / gold / feature 分层 |
+| 计划 | 合约信息补充字段、交易日历、换月日历（[待办计划](../../../docs/next_update/src_update/2026_12_28_plan.md) 期货 PR 4）；持仓量、结算价（PR 7，先在 paper 账户验证）；以后接 Tushare、BaoStock 等供应商，沿用同样的 bronze / gold / feature 分层 |
 | 待确认 | 持仓量、结算价能不能免费取到（PR 7）；IBKR 其余数据按四级记在 [IBKR 期货数据能力目录](../../../docs/architecture/Data_architecture/provider/IBKR/futures-data-catalog.md)，不采集 |
 
 提出改进的方法见 [新员工阅读导航](../../../README.md) 第 4 部分。

@@ -151,7 +151,7 @@
 
 步骤编号是 D4.2 的线、D4.1 的步骤、D4.3 的每一步共用的 ID。编号只有一套，定义在 C4 的 [workspace.dsl](../System_architecture/workspace.dsl)，D 图直接用，同一个编号在两边是同一步。带小数点的是子步骤；只写 ⑪ 时指 ⑪.1-⑪.5 全部。
 
-**C4 转移数据**列和 C4 图里表格的同名列逐字相同，`make diagrams`、`make data-diagrams` 会检查，不一样就报错。**C4 视图**列出画了或在表格里写了这一步的 C4 图（C2 = C2-containers，C2-deployment = C2-deployment-ibkr）。数据平台步骤的详细说明在 [common/steps.iuml](common/steps.iuml)。
+**C4 转移数据**列和 C4 图里表格的同名列逐字相同，`make diagrams`、`make data-diagrams` 会检查，不一样就报错。**C4 视图**列出画了或在表格里写了这一步的 C4 图（C2 = C2-containers，Deployment-ibkr = Deployment-ibkr）。数据平台步骤的详细说明在 [common/steps.iuml](common/steps.iuml)。
 
 | 编号 | C4 转移数据 | 逻辑转换（D4.2） | 任务 · 请求（D4.1） | C4 视图 |
 |---|---|---|---|---|
@@ -169,60 +169,60 @@
 | ④ | 表现好的策略需要的数据清单 | 不涉及数据集 | 人工 | C1、C2 |
 | ⑤ | 表现好的策略 | 移植策略 → src.strategy_config | 人工 | C1、C2 |
 | ⑥ | 上线 / 下线指令 | 启用 / 停用策略的 EventBridge schedule（不是每轮的定时触发，定时触发是 ㉘.1） | 人工 | C1、C2、C3-live |
-| ⑦ | 策略配置、取数和算权重的代码 | 读 src.strategy_config | rebalance | C2、C2-deployment、C3-strategy、C3-live |
-| ⑧ | GET 时钟和交易日历 | (1) 读 src.ibkr 的时钟、交易日历<br>(2) src.ibkr → equity_snapshot（上一交易日的收盘净值） | rebalance | C1、C2、C2-deployment、C3-live |
-| ⑨ | 已有数据、下载记录 | 读 bronze 的文件名（有同名 `.json` 的才算下载完，不读文件内容）：rebalance 找出本策略缺的数据，data_update 找出每张表上次下载到哪天 | (1) rebalance<br>(2) data_update | C2、C2-deployment、C3-etl、C3-strategy |
-| ⑩ | GET 期货合约信息和日线 | src.provider_api → 内存 | (1) rebalance 增量<br>(2) data_update 增量，另合并还没写进 gold 的 bronze；第一次即全量 | C1、C2、C2-deployment、C3-etl、C3-strategy |
+| ⑦ | 策略配置、取数和算权重的代码 | 读 src.strategy_config | rebalance | C2、Deployment-ibkr、C3-strategy、C3-live |
+| ⑧ | GET 时钟和交易日历 | (1) 读 src.ibkr 的时钟、交易日历<br>(2) src.ibkr → equity_snapshot（上一交易日的收盘净值） | rebalance | C1、C2、Deployment-ibkr、C3-live |
+| ⑨ | 已有数据、下载记录 | 读 bronze 的文件名（有同名 `.json` 的才算下载完，不读文件内容）：rebalance 找出本策略缺的数据，data_update 找出每张表上次下载到哪天 | (1) rebalance<br>(2) data_update | C2、Deployment-ibkr、C3-etl、C3-strategy |
+| ⑩ | GET 期货合约信息和日线 | src.provider_api → 内存 | (1) rebalance 增量<br>(2) data_update 增量，另合并还没写进 gold 的 bronze；第一次即全量 | C1、C2、Deployment-ibkr、C3-etl、C3-strategy |
 | ⑪ | 下载到的原始数据 | ⑪.1-⑪.5 的合称 | (1) rebalance（到 ⑪.4）<br>(2) data_update | 不单独画，写成子步骤 |
-| ⑪.1 | 原始数据（bronze）、下载记录 | src.provider_api → bronze | (1) rebalance<br>(2) data_update | C2、C2-deployment、C3-etl、C3-strategy |
-| ⑪.2 | 期货合约信息 | bronze 合约信息 → gold.instrument、gold.instrument_identifier、gold.trading_session、gold.roll_schedule | (1) rebalance 只补新出现、有变化的证券<br>(2) data_update 同上；`--rebuild` 全量重建 | C2、C2-deployment、C3-etl、C3-strategy |
-| ⑪.3 | 原始数据（bronze） | bronze → silver | (1) rebalance<br>(2) data_update | C2、C2-deployment、C3-etl、C3-strategy |
-| ⑪.4 | 公有 gold | silver → gold 事实（先加写锁，按主键合并、加版本） | (1) rebalance<br>(2) data_update | C2、C2-deployment、C3-etl、C3-strategy |
-| ⑪.5 | 共享特征 | gold 事实 → feature（按时点算共享特征） | data_update（⑪.4 之后），只从 gold 变了的年份起重算 | C2、C2-deployment、C3-etl、C3-strategy |
+| ⑪.1 | 原始数据（bronze）、下载记录 | src.provider_api → bronze | (1) rebalance<br>(2) data_update | C2、Deployment-ibkr、C3-etl、C3-strategy |
+| ⑪.2 | 期货合约信息 | bronze 合约信息 → gold.instrument、gold.instrument_identifier、gold.trading_session、gold.roll_schedule | (1) rebalance 只补新出现、有变化的证券<br>(2) data_update 同上；`--rebuild` 全量重建 | C2、Deployment-ibkr、C3-etl、C3-strategy |
+| ⑪.3 | 原始数据（bronze） | bronze → silver | (1) rebalance<br>(2) data_update | C2、Deployment-ibkr、C3-etl、C3-strategy |
+| ⑪.4 | 公有 gold | silver → gold 事实（先加写锁，按主键合并、加版本） | (1) rebalance<br>(2) data_update | C2、Deployment-ibkr、C3-etl、C3-strategy |
+| ⑪.5 | 共享特征 | gold 事实 → feature（按时点算共享特征） | data_update（⑪.4 之后），只从 gold 变了的年份起重算 | C2、Deployment-ibkr、C3-etl、C3-strategy |
 | ⑫ | 公有 gold（价格表）、共享特征 | ⑫.1-⑫.2 的合称 | rebalance | 不单独画 |
 | ⑫.1 | 品种池有效期 | src.strategy_config → universe_membership | rebalance（策略包的数据获取） | C3-strategy |
-| ⑫.2 | 公有 gold（价格表）、共享特征 | gold、feature → signal_panel（按时点取数） | rebalance | C2、C2-deployment、C3-etl、C3-strategy |
-| ⑬ | 每日权重 | signal_panel → target_weight | rebalance | C2、C2-deployment、C3-strategy、C3-live |
-| ⑭（backtest） | 全部历史价格（gold）、每日权重（策略包） | 读 gold、算权重、回测 | backtest（独立命令，手动） | C2、C2-deployment、C3-strategy、C3-simulation |
-| ⑭（daily_sim） | 更新到当天的历史价格（gold）、用当天代码算的每日权重（策略包） | 读 gold、算权重、回测，只取当天 | daily_sim（每个交易日自动） | C2、C2-deployment、C3-strategy、C3-simulation |
-| ⑮（backtest） | 回测报告 PDF、每日回测收益 | signal_panel → report（回测报告、每日回测收益） | backtest | C2、C2-deployment、C3-simulation |
-| ⑮（daily_sim） | 当天的仿真盈亏、仿真持仓 | signal_panel → sim_pnl、sim_position（只写当天） | daily_sim | C2、C2-deployment、C3-simulation |
+| ⑫.2 | 公有 gold（价格表）、共享特征 | gold、feature → signal_panel（按时点取数） | rebalance | C2、Deployment-ibkr、C3-etl、C3-strategy |
+| ⑬ | 每日权重 | signal_panel → target_weight | rebalance | C2、Deployment-ibkr、C3-strategy、C3-live |
+| ⑭（backtest） | 全部历史价格（gold）、每日权重（策略包） | 读 gold、算权重、回测 | backtest（独立命令，手动） | C2、Deployment-ibkr、C3-strategy、C3-simulation |
+| ⑭（daily_sim） | 更新到当天的历史价格（gold）、用当天代码算的每日权重（策略包） | 读 gold、算权重、回测，只取当天 | daily_sim（每个交易日自动） | C2、Deployment-ibkr、C3-strategy、C3-simulation |
+| ⑮（backtest） | 回测报告 PDF、每日回测收益 | signal_panel → report（回测报告、每日回测收益） | backtest | C2、Deployment-ibkr、C3-simulation |
+| ⑮（daily_sim） | 当天的仿真盈亏、仿真持仓 | signal_panel → sim_pnl、sim_position（只写当天） | daily_sim | C2、Deployment-ibkr、C3-simulation |
 | ⑯ | 上一轮本策略订单 | ⑯.1-⑯.3 的合称 | rebalance | 不单独画，写成子步骤 |
-| ⑯.1 | GET 上一轮本策略订单的最新状态 | 读 src.ibkr 的订单状态、成交 | rebalance | C1、C2、C2-deployment、C3-live、C3-risk-pre-trade |
-| ⑯.2 | 撤单请求 | 撤单，不写数据集 | rebalance | C1、C2、C2-deployment、C3-live、C3-risk-pre-trade |
-| ⑯.3 | 上一轮订单的最新状态、成交 | src.ibkr → order、fill、order_event | rebalance | C1、C2、C2-deployment、C3-live、C3-risk-pre-trade |
-| ⑰ | GET 账户、持仓、最新价、可借券 | (1) 读账户、持仓、最新价<br>(2) src.ibkr → position_snapshot、margin_snapshot（下单前） | rebalance | C1、C2、C2-deployment、C3-live、C3-risk-pre-trade、C3-execution |
-| ⑱ | 数据、信号日调仓权重、账户、上一轮核对结果（未成交订单已撤） | 风控，不写数据集 | rebalance | C2、C2-deployment、C3-live、C3-risk-pre-trade、C3-execution |
-| ⑲ | 通过检查的调仓权重 | target_weight → 整数手订单（内存） | rebalance | C2、C2-deployment、C3-live、C3-risk-pre-trade、C3-execution |
-| ⑳ | 整数手订单 | 风控，不写数据集 | rebalance | C2、C2-deployment、C3-live、C3-risk-pre-trade、C3-execution |
-| ㉑ | 通过检查的整数手订单 | 风控，不写数据集 | rebalance | C2、C2-deployment、C3-live、C3-risk-pre-trade、C3-execution |
-| ㉒ | IBKR 订单账本 + IBKR 当前订单 | 读 order，去重 | rebalance | C2、C2-deployment、C3-live、C3-execution |
-| ㉓ | 整数手订单 | run → order、order_event（先记再发） | rebalance | C1、C2、C2-deployment、C3-live、C3-execution |
-| ㉔ | 调仓请求记录 JSON | 写 run、target_weight | rebalance | C2、C2-deployment、C3-live |
+| ⑯.1 | GET 上一轮本策略订单的最新状态 | 读 src.ibkr 的订单状态、成交 | rebalance | C1、C2、Deployment-ibkr、C3-live、C3-risk-pre-trade |
+| ⑯.2 | 撤单请求 | 撤单，不写数据集 | rebalance | C1、C2、Deployment-ibkr、C3-live、C3-risk-pre-trade |
+| ⑯.3 | 上一轮订单的最新状态、成交 | src.ibkr → order、fill、order_event | rebalance | C1、C2、Deployment-ibkr、C3-live、C3-risk-pre-trade |
+| ⑰ | GET 账户、持仓、最新价、可借券 | (1) 读账户、持仓、最新价<br>(2) src.ibkr → position_snapshot、margin_snapshot（下单前） | rebalance | C1、C2、Deployment-ibkr、C3-live、C3-risk-pre-trade、C3-execution |
+| ⑱ | 数据、信号日调仓权重、账户、上一轮核对结果（未成交订单已撤） | 风控，不写数据集 | rebalance | C2、Deployment-ibkr、C3-live、C3-risk-pre-trade、C3-execution |
+| ⑲ | 通过检查的调仓权重 | target_weight → 整数手订单（内存） | rebalance | C2、Deployment-ibkr、C3-live、C3-risk-pre-trade、C3-execution |
+| ⑳ | 整数手订单 | 风控，不写数据集 | rebalance | C2、Deployment-ibkr、C3-live、C3-risk-pre-trade、C3-execution |
+| ㉑ | 通过检查的整数手订单 | 风控，不写数据集 | rebalance | C2、Deployment-ibkr、C3-live、C3-risk-pre-trade、C3-execution |
+| ㉒ | IBKR 订单账本 + IBKR 当前订单 | 读 order，去重 | rebalance | C2、Deployment-ibkr、C3-live、C3-execution |
+| ㉓ | 整数手订单 | run → order、order_event（先记再发） | rebalance | C1、C2、Deployment-ibkr、C3-live、C3-execution |
+| ㉔ | 调仓请求记录 JSON | 写 run、target_weight | rebalance | C2、Deployment-ibkr、C3-live |
 | ㉕ | 上一轮本策略订单、账户净值和收盘价 | ㉕.1-㉕.4 的合称 | (1) performance<br>(2) rebalance：`strategy-pnl.csv` 没更新到信号日时先跑一次（只限 `--submit`） | 不单独画，写成子步骤 |
-| ㉕.1 | GET 上一轮本策略订单的最新状态 | 读 src.ibkr 的订单状态、成交 | (1) performance<br>(2) rebalance：`strategy-pnl.csv` 没更新到信号日时先跑一次（只限 `--submit`） | C1、C2、C2-deployment、C3-live、C3-risk-pre-trade |
-| ㉕.2 | 撤单请求 | 撤单，不写数据集 | (1) performance<br>(2) rebalance：`strategy-pnl.csv` 没更新到信号日时先跑一次（只限 `--submit`） | C1、C2、C2-deployment、C3-live、C3-risk-pre-trade |
-| ㉕.3 | 上一轮订单的最新状态、成交 | src.ibkr → order、fill、order_event | (1) performance<br>(2) rebalance：`strategy-pnl.csv` 没更新到信号日时先跑一次（只限 `--submit`） | C1、C2、C2-deployment、C3-live、C3-risk-pre-trade |
-| ㉕.4 | GET 账户净值和收盘价 | src.ibkr → equity_snapshot、position_snapshot、margin_snapshot（收盘后） | (1) performance<br>(2) rebalance：`strategy-pnl.csv` 没更新到信号日时先跑一次（只限 `--submit`） | C1、C2、C2-deployment、C3-live、C3-risk-pre-trade |
+| ㉕.1 | GET 上一轮本策略订单的最新状态 | 读 src.ibkr 的订单状态、成交 | (1) performance<br>(2) rebalance：`strategy-pnl.csv` 没更新到信号日时先跑一次（只限 `--submit`） | C1、C2、Deployment-ibkr、C3-live、C3-risk-pre-trade |
+| ㉕.2 | 撤单请求 | 撤单，不写数据集 | (1) performance<br>(2) rebalance：`strategy-pnl.csv` 没更新到信号日时先跑一次（只限 `--submit`） | C1、C2、Deployment-ibkr、C3-live、C3-risk-pre-trade |
+| ㉕.3 | 上一轮订单的最新状态、成交 | src.ibkr → order、fill、order_event | (1) performance<br>(2) rebalance：`strategy-pnl.csv` 没更新到信号日时先跑一次（只限 `--submit`） | C1、C2、Deployment-ibkr、C3-live、C3-risk-pre-trade |
+| ㉕.4 | GET 账户净值和收盘价 | src.ibkr → equity_snapshot、position_snapshot、margin_snapshot（收盘后） | (1) performance<br>(2) rebalance：`strategy-pnl.csv` 没更新到信号日时先跑一次（只限 `--submit`） | C1、C2、Deployment-ibkr、C3-live、C3-risk-pre-trade |
 | ㉖ | 上线以来的运行记录 | ㉖.1-㉖.4 的合称 | (1) performance<br>(2) rebalance：`strategy-pnl.csv` 没更新到信号日时先跑一次（只限 `--submit`） | 不单独画，写成子步骤 |
-| ㉖.1 | 调仓请求记录 JSON | 读 run，找上线日 | (1) performance<br>(2) rebalance：`strategy-pnl.csv` 没更新到信号日时先跑一次（只限 `--submit`） | C2、C2-deployment、C3-live、C3-risk-post-trade |
-| ㉖.2 | IBKR 订单账本、成交账本 | order、fill、close_price → strategy_pnl | (1) performance<br>(2) rebalance：`strategy-pnl.csv` 没更新到信号日时先跑一次（只限 `--submit`） | C2、C2-deployment、C3-live、C3-risk-post-trade |
-| ㉖.3 | 仿真盈亏、仿真持仓 | 读 sim_pnl、sim_position | (1) performance<br>(2) rebalance：`strategy-pnl.csv` 没更新到信号日时先跑一次（只限 `--submit`） | C2、C2-deployment、C3-live、C3-risk-post-trade |
-| ㉖.4 | 上线以来的订单成交、手续费、收盘价、持仓快照、仿真盈亏、仿真持仓 | strategy_pnl、sim_pnl、sim_position、position_snapshot、order、fill → performance_attribution | (1) performance<br>(2) rebalance：`strategy-pnl.csv` 没更新到信号日时先跑一次（只限 `--submit`） | C2、C2-deployment、C3-live、C3-risk-post-trade |
-| ㉗ | 表现评估报告 PDF | order、fill、strategy_pnl、performance_attribution → report | (1) performance<br>(2) rebalance：`strategy-pnl.csv` 没更新到信号日时先跑一次（只限 `--submit`） | C2、C2-deployment、C3-live、C3-risk-post-trade |
+| ㉖.1 | 调仓请求记录 JSON | 读 run，找上线日 | (1) performance<br>(2) rebalance：`strategy-pnl.csv` 没更新到信号日时先跑一次（只限 `--submit`） | C2、Deployment-ibkr、C3-live、C3-risk-post-trade |
+| ㉖.2 | IBKR 订单账本、成交账本 | order、fill、close_price → strategy_pnl | (1) performance<br>(2) rebalance：`strategy-pnl.csv` 没更新到信号日时先跑一次（只限 `--submit`） | C2、Deployment-ibkr、C3-live、C3-risk-post-trade |
+| ㉖.3 | 仿真盈亏、仿真持仓 | 读 sim_pnl、sim_position | (1) performance<br>(2) rebalance：`strategy-pnl.csv` 没更新到信号日时先跑一次（只限 `--submit`） | C2、Deployment-ibkr、C3-live、C3-risk-post-trade |
+| ㉖.4 | 上线以来的订单成交、手续费、收盘价、持仓快照、仿真盈亏、仿真持仓 | strategy_pnl、sim_pnl、sim_position、position_snapshot、order、fill → performance_attribution | (1) performance<br>(2) rebalance：`strategy-pnl.csv` 没更新到信号日时先跑一次（只限 `--submit`） | C2、Deployment-ibkr、C3-live、C3-risk-post-trade |
+| ㉗ | 表现评估报告 PDF | order、fill、strategy_pnl、performance_attribution → report | (1) performance<br>(2) rebalance：`strategy-pnl.csv` 没更新到信号日时先跑一次（只限 `--submit`） | C2、Deployment-ibkr、C3-live、C3-risk-post-trade |
 | ㉘ | 启动请求、连接设置、本策略上次保存的文件 | ㉘.1-㉘.5 的合称 | 全部任务 | 不单独画，写成子步骤 |
 | ㉘.1 | 启动请求 | ㉘.1.1-㉘.1.6 的合称，每个任务一个子编号 | 全部任务 | 不单独画，写成子步骤 |
-| ㉘.1.1 | 启动请求 | 不涉及数据集 | rebalance：EventBridge 按调仓频率定时 | C2-deployment |
-| ㉘.1.2 | 启动请求 | 不涉及数据集 | performance：EventBridge 每个交易日收盘后 | C2-deployment |
-| ㉘.1.3 | 启动请求 | 不涉及数据集 | data_update（含 data_update_fed）：EventBridge 每日休市后，每个数据供应商一条 schedule | C2-deployment |
-| ㉘.1.4 | 启动请求 | 不涉及数据集 | daily_sim：data_update 成功后（怎么触发：未定义） | C2-deployment |
-| ㉘.1.5 | 启动请求 | 不涉及数据集 | backtest：Quant Developer 在本机手动 | C2-deployment |
-| ㉘.1.6 | 启动请求 | 不涉及数据集 | research_hypothesis：EventBridge 每个交易日 17:15 | C2-deployment |
-| ㉘.2 | 连接设置（账户 ID、Gateway 地址） | 不涉及数据集 | (1) rebalance<br>(2) performance<br>(3) data_update | C2-deployment |
-| ㉘.3 | IBKR 用户名、密码 | 不涉及数据集 | (1) rebalance<br>(2) performance<br>(3) data_update | C2-deployment |
-| ㉘.4 | 登录信息、请求、订单 | 不涉及数据集 | (1) rebalance<br>(2) performance<br>(3) data_update | C2-deployment |
-| ㉘.5 | 本策略上次保存的文件 | 取回策略文件 | (1) trading_round 两个请求<br>(2) daily_sim | C2、C2-deployment、C3-runtime |
-| ㉙ | 本策略的文件、运行审计 | 任务结束保存策略文件（data_update：有变化的供应商目录）、写 AuditLog | (1) trading_round 两个请求<br>(2) data_update<br>(3) daily_sim | C2、C2-deployment、C3-runtime |
+| ㉘.1.1 | 启动请求 | 不涉及数据集 | rebalance：EventBridge 按调仓频率定时 | Deployment-ibkr |
+| ㉘.1.2 | 启动请求 | 不涉及数据集 | performance：EventBridge 每个交易日收盘后 | Deployment-ibkr |
+| ㉘.1.3 | 启动请求 | 不涉及数据集 | data_update（含 data_update_fed）：EventBridge 每日休市后，每个数据供应商一条 schedule | Deployment-ibkr |
+| ㉘.1.4 | 启动请求 | 不涉及数据集 | daily_sim：data_update 成功后（怎么触发：未定义） | Deployment-ibkr |
+| ㉘.1.5 | 启动请求 | 不涉及数据集 | backtest：Quant Developer 在本机手动 | Deployment-ibkr |
+| ㉘.1.6 | 启动请求 | 不涉及数据集 | research_hypothesis：EventBridge 每个交易日 17:15 | Deployment-ibkr |
+| ㉘.2 | 连接设置（账户 ID、Gateway 地址） | 不涉及数据集 | (1) rebalance<br>(2) performance<br>(3) data_update | Deployment-ibkr |
+| ㉘.3 | IBKR 用户名、密码 | 不涉及数据集 | (1) rebalance<br>(2) performance<br>(3) data_update | Deployment-ibkr |
+| ㉘.4 | 登录信息、请求、订单 | 不涉及数据集 | (1) rebalance<br>(2) performance<br>(3) data_update | Deployment-ibkr |
+| ㉘.5 | 本策略上次保存的文件 | 取回策略文件 | (1) trading_round 两个请求<br>(2) daily_sim | C2、Deployment-ibkr、C3-runtime |
+| ㉙ | 本策略的文件、运行审计 | 任务结束保存策略文件（data_update：有变化的供应商目录）、写 AuditLog | (1) trading_round 两个请求<br>(2) data_update<br>(3) daily_sim | C2、Deployment-ibkr、C3-runtime |
 | ㉚ | gold、bronze | gold、bronze → 使用者本机 | 不是任务 | C2 |
 
 ## R5 任务和基础设施
@@ -246,13 +246,13 @@
 | 组件 | 用途 | 出处 |
 |---|---|---|
 | Git 仓库 | 策略配置、供应商目录的真相来源 | D3.1 |
-| Amazon S3 bucket `oxs-s3-bucket-1213` | 全部数据 | D3.1、C2-deployment-ibkr、I4 |
-| ECS Fargate | 运行 data_update、trading_round、research_hypothesis 的 task | C2-deployment-ibkr、I2 |
-| ECS task（data_update） | 运行 data_update，task definition `oxs-data-update` | D4.1、C2-deployment-ibkr、I2 |
+| Amazon S3 bucket `oxs-s3-bucket-1213` | 全部数据 | D3.1、Deployment-ibkr、I4 |
+| ECS Fargate | 运行 data_update、trading_round、research_hypothesis 的 task | Deployment-ibkr、I2 |
+| ECS task（data_update） | 运行 data_update，task definition `oxs-data-update` | D4.1、Deployment-ibkr、I2 |
 | ECS task（research_hypothesis） | 运行 research_hypothesis，task definition `oxs-research` | I2 |
-| EventBridge | 定时触发任务 | D4.1、C2-deployment-ibkr、I2 |
-| SSM Parameter Store | IBKR 用户名、密码（SecureString）和连接设置（String） | C2-deployment-ibkr、I3 |
-| IB Gateway | 连接 IBKR | C2-deployment-ibkr、I1 |
+| EventBridge | 定时触发任务 | D4.1、Deployment-ibkr、I2 |
+| SSM Parameter Store | IBKR 用户名、密码（SecureString）和连接设置（String） | Deployment-ibkr、I3 |
+| IB Gateway | 连接 IBKR | Deployment-ibkr、I1 |
 | VPC | ECS task 的网络 | I1 |
 | CloudWatch Logs | task 的标准输出、错误输出，只用来排查问题 | I2、基础设施 README 5.6 |
 | container 磁盘 `/tmp/` | 任务内的临时文件，任务结束清空 | D4.3 |
@@ -346,7 +346,7 @@ C4 图上的"调仓请求记录 JSON""IBKR 订单账本""IBKR 成交账本""IBKR
 | 供应商目录的维护人 | D1 | 谁维护数据字典、字段映射、provider.yaml |
 | 第一个特征集的内容 | R2 FeatureValue、D4.2 | 先放哪些共享特征。定义写在策略 config.yaml 的 `features`（特征集、版本、每个特征的函数、价格字段、窗口） |
 | 多个供应商时 ⑪.5 放在哪 | D4.1、R5 | 特征用到多个供应商的 gold 时，⑪.5 在哪个任务里跑、等哪些 data_update |
-| daily_sim 的部署 | D4.1、R5 | 触发方式和 ECS task definition（I 文档 PD-22，待办见 `src_next_update/2026_12_08.md`） |
+| daily_sim 的部署 | D4.1、R5 | 触发方式和 ECS task definition（I 文档 PD-22，待办见 `next_update/src_update/2026_12_28_plan.md` 第 6 部分） |
 | 收益归因各部分的算式 | PerformanceAttribution | 代码里是第一版（`oxs.risk.post_trade.attribution`，算式见 `src/oxs/risk/post_trade/README.md`），要确认 |
 | 一个 IBKR 账户跑多个策略时的持仓 | PositionSnapshot | IBKR 只给整个账户的持仓，怎么分到每个策略 |
 | 交易日历、换月日历的使用方 | TradingSession、RollSchedule | 调仓时间点、换月改成读这两张表的步骤和时间；现在调仓时间点用 `exchange_calendars`，换月日期由 `oxs.execution.futures_contracts` 当场算出 |

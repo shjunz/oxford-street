@@ -31,7 +31,7 @@ def make_env():
 
     return make
 
-# Strategy objects as oxs.live.loader returns them, with only what the stacks read
+# Strategy objects as oxs.strategy_loader.loader returns them, with only what the stacks read
 @pytest.fixture
 def strategies():
     """

@@ -277,7 +277,7 @@ def test_research_task_audits_its_llm_calls(s3):
             "output": {"summaries": []}, "stop_reason": "tool_use", "input_tokens": 1000, "output_tokens": 100,
             "cost_usd": 0.0001}
     task._LLM_CALLS.append(dict(call, step="left from an earlier run"))
-    assert task.run_task(lambda: task.record_llm_call(call), "python -m oxs.research.hypothesis run",
+    assert task.run_task(lambda: task.record_llm_call(call), "python -m oxs.agent_hypothesis run",
                          research="hypothesis") == 0
     audit = _audit(s3, "research")
     assert audit["research"] == "hypothesis" and audit["llm_calls"] == [call] and audit["objects"] == []

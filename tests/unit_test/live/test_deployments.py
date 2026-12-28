@@ -11,11 +11,12 @@ from datetime import datetime, timezone
 import pandas as pd
 import pytest
 
-from oxs.live import deployments, loader, runner
+from oxs.live import deployments, runner
 from oxs.live.brokers import make_broker
 from oxs.live.deployments import (Deployment, bind_deployment, change_status, check_registry, claim_account,
                                   create_deployment, fence_failures, find_deployment, load_registry, read_fence,
                                   release_account, trading_failures)
+from oxs.strategy_loader import loader
 
 # %%
 # Helpers

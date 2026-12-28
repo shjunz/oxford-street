@@ -1,18 +1,13 @@
 '''
-oxs.live.brokers - Broker adapters. config.yaml paper.broker picks one;
-everything else in the repo only sees the records and methods in base.py.
+oxs.live.brokers - Broker adapters. config.yaml paper.broker picks one; everything
+else in the repo only sees the records and methods of oxs.broker_interface.
 
 Files:
-    base.py    records (OrderIntent, AccountState, MarginImpact, AssetInfo,
-               MarketClock, OrderRecord) and the Broker interface
     ibkr.py    IBKRBroker: Interactive Brokers paper futures, via TWS / IB Gateway and ib_async
 '''
 
-from oxs.live.brokers.base import (ORDER_TYPES, AccountState, AssetInfo, Broker, MarginImpact, MarketClock,
-                                   OrderIntent, OrderRecord, is_strategy_order)
-
-# config.yaml paper.broker values
-BROKERS = ("ibkr",)
+from oxs.broker_interface import (BROKERS, ORDER_TYPES, AccountState, AssetInfo, Broker, MarginImpact, MarketClock,
+                                  OrderIntent, OrderRecord, is_strategy_order)
 
 # Broker of one strategy
 def make_broker(strategy, command="rebalance"):

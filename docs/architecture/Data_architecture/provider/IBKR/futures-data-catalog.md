@@ -30,7 +30,7 @@
 | 实际采集 | 代码已经下载，写进 gold 或 records | 是 / 计划（PR n）/ 否 |
 | 生产启用 | prod 的 data_update 或 trading_round 已经在写 | 是 / 否 |
 
-- **PR 编号**：计划一栏的 PR 编号是[期货扩展计划](../../../../src_next_update/2026_12_25_futures_onboarding_plan.md)第 2 部分的编号。
+- **PR 编号**：计划一栏的 PR 编号是[待办计划](../../../../next_update/src_update/2026_12_28_plan.md)第 3 部分的期货 PR 编号（PR 1–3 已做完，记录在 `2026_12_25_futures_onboarding_plan.md`）。
 - **实体编号**："Schema 支持 = 是"的项在"实体"一列写实体编号，和 registry R2 相同。
 
 ## 3. 参考数据

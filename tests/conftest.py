@@ -50,7 +50,8 @@ def data_dir(tmp_path, monkeypatch):
     from oxs.etl import gold, paths
     from oxs.etl.provider.fed import news
     from oxs.etl.provider.ibkr import extract, pipeline
-    from oxs.research.hypothesis import review, workflow
+    from oxs.agent_hypothesis import review, workflow
+    from oxs.runtime import storage
 
     root = tmp_path / "data"
     providers, gold_dir = root / "providers", root / "gold"
@@ -63,6 +64,7 @@ def data_dir(tmp_path, monkeypatch):
                            (news, {"NEWS_DIR": root / "research" / "news"}),
                            (workflow, {"HYPOTHESIS_DIR": hypothesis_dir, "HYPOTHESIS_REVIEW_DIR": review_dir}),
                            (review, {"HYPOTHESIS_DIR": hypothesis_dir}),
+                           (storage, {"DATA_DIR": root}),
                            (gold, {"DATA_DIR": root, "GOLD_DIR": gold_dir, "GOLD_LOCK": lock}),
                            (extract, {"PROVIDERS_DIR": providers}),
                            (pipeline, {"PROVIDERS_DIR": providers, "STRATEGY_ROOT": tmp_path / "strategy"})):

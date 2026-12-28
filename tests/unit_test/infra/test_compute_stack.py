@@ -66,6 +66,15 @@ def test_research_task_has_its_own_role_and_no_ibkr_settings(tasks):
     role = json.dumps(tasks["oxs-research"]["TaskRoleArn"])
     assert "ResearchRole" in role and "ResearchRole" not in json.dumps(tasks["oxs-live"]["TaskRoleArn"])
 
+def test_live_and_data_update_have_their_own_roles(tasks):
+    """
+    oxs-live runs with task role oxs, oxs-data-update with task role oxs-data-update (AD-10).
+    """
+
+    live, data = json.dumps(tasks["oxs-live"]["TaskRoleArn"]), json.dumps(tasks["oxs-data-update"]["TaskRoleArn"])
+    assert "TaskRole" in live and "DataRole" not in live
+    assert "DataRole" in data and "TaskRole" not in data
+
 def test_gateway_logs_in_and_restarts_after_the_close(tasks):
     """
     The gateway gets the IBKR login of its trading mode from SSM (AD-56) and restarts at
@@ -225,12 +234,12 @@ def test_run_task_pins_the_revision_and_command(schedules):
     assert '\\"Command\\":[\\"python\\",\\"-m\\",\\"oxs.etl.provider.fed.news\\"]' in news
     assert '{"Ref": "oxsdataupdateTask' in news and "--account" not in news
     research = json.dumps(schedules["oxs-research"]["Target"]["Input"])
-    assert '\\"Command\\":[\\"python\\",\\"-m\\",\\"oxs.research.hypothesis\\",\\"run\\"]' in research
+    assert '\\"Command\\":[\\"python\\",\\"-m\\",\\"oxs.agent_hypothesis\\",\\"run\\"]' in research
     assert '{"Ref": "oxsresearchTask' in research and "ResearchSg" in research and "TaskSg" not in research
 
 def test_scheduler_role_starts_only_the_three_tasks(compute, resources):
     """
-    oxs-scheduler: RunTask on oxs-live, oxs-data-update and oxs-research, PassRole on their roles (AD-26),
+    oxs-scheduler: RunTask on oxs-live, oxs-data-update and oxs-research, PassRole on their four roles (AD-26),
     UpdateService on ib-gateway only (AD-55).
     """
 
@@ -239,7 +248,7 @@ def test_scheduler_role_starts_only_the_three_tasks(compute, resources):
     policy, = resources(compute, "AWS::IAM::Policy").values()
     run, pass_role, update = policy["Properties"]["PolicyDocument"]["Statement"]
     assert run["Action"] == "ecs:RunTask" and len(run["Resource"]) == 3
-    assert pass_role["Action"] == "iam:PassRole" and len(pass_role["Resource"]) == 3
+    assert pass_role["Action"] == "iam:PassRole" and len(pass_role["Resource"]) == 4
     assert update["Action"] == "ecs:UpdateService" and "GatewayService" in json.dumps(update["Resource"])
 
 def test_paper_gateway_runs_in_windows(schedules, compute, resources):

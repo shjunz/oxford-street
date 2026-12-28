@@ -16,13 +16,14 @@ local path relative to it is the S3 key:
 # Imports
 import re
 from datetime import date
-from pathlib import Path
+
+from oxs.runtime.storage import DATA_DIR
 
 # %%
 # Data Directory
 
-# Root of the local data folder: <repo>/data
-DATA_DIR = Path(__file__).resolve().parents[3] / "data"
+# Root of the local data folder: <repo>/data (DATA_DIR, defined in oxs.runtime.storage so that the
+# two packages do not import each other)
 
 # Provider folders (bronze), the public gold, the shared features and the research data (news, hypotheses)
 PROVIDERS_DIR = DATA_DIR / "providers"

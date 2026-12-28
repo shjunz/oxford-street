@@ -15,7 +15,7 @@ passed in, so it works with any adapter in oxs.live.brokers.
 # Imports
 import time
 
-from oxs.live.brokers.base import FAILED_STATUSES, OPEN_STATUSES
+from oxs.broker_interface.base import FAILED_STATUSES, OPEN_STATUSES
 
 # %%
 # Constants
@@ -127,7 +127,7 @@ def _sent_before(order, existing):
 
     Examples
     --------
-    >>> from oxs.live.brokers import OrderIntent, OrderRecord
+    >>> from oxs.broker_interface import OrderIntent, OrderRecord
     >>> sent = OrderRecord("demo-2026-12-14T1445-MESH7-open", "MESH7", "buy", 5.0, 2.0, 7000.0,
     ...                    "partially_filled", None, instrument_id="2")
     >>> rest = OrderIntent("2", "MESH7", "buy", 3, "demo-2026-12-14T1445-MESH7-adjust", 0.6, "adjust", 5.0)
@@ -179,7 +179,7 @@ def execution_submit(broker, orders, prefix, since, order_type="market", retries
     --------
     >>> from datetime import datetime
     >>> from types import SimpleNamespace as Broker
-    >>> from oxs.live.brokers import OrderIntent
+    >>> from oxs.broker_interface import OrderIntent
     >>> broker = Broker(
     ...     orders_with_prefix=lambda prefix, since: [
     ...         Broker(client_order_id="demo-2024-12-31-SPY-adjust")],
@@ -251,7 +251,7 @@ def _submit_one(broker, order, prefix, since, order_type, retries, retry_seconds
     --------
     >>> from datetime import datetime
     >>> from types import SimpleNamespace as Broker
-    >>> from oxs.live.brokers import OrderIntent
+    >>> from oxs.broker_interface import OrderIntent
     >>> calls = []
     >>> def submit(order, order_type):
     ...     calls.append(1)

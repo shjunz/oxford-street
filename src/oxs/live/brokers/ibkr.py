@@ -45,7 +45,7 @@ from datetime import datetime, time, timedelta, timezone
 
 from dotenv import load_dotenv
 
-from oxs.live.brokers.base import (CALENDAR, FAILED_STATUSES, NY, AccountState, AssetInfo, MarginImpact, OrderIntent,
+from oxs.broker_interface.base import (CALENDAR, FAILED_STATUSES, NY, AccountState, AssetInfo, MarginImpact, OrderIntent,
                                    OrderRecord,
                                    calendar_clock, calendar_sessions, order_id_parts, session_closed)
 from oxs.runtime import storage
@@ -1292,7 +1292,7 @@ class IBKRBroker:
 
         Examples
         --------
-        >>> from oxs.live.brokers.base import OrderIntent
+        >>> from oxs.broker_interface.base import OrderIntent
         >>> broker = IBKRBroker("STRATEGY_EXAMPLE")  # doctest: +SKIP
         >>> intent = OrderIntent("815824257", "MESZ6", "buy", 2,
         ...                      "strategy_example-2026-12-14T1445-MESZ6-open", 0.3, "open", 5.0)

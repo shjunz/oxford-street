@@ -173,7 +173,7 @@ def execution_session_slots(rebalance, session, open_, close, tz):
     Examples
     --------
     >>> from datetime import date
-    >>> from oxs.live.brokers.base import session_hours
+    >>> from oxs.broker_interface.base import session_hours
     >>> o, c = session_hours(date(2026, 12, 24), "CMES")   # closes 12:00 Chicago time
     >>> [(k, m.isoformat()) for k, m in execution_session_slots(
     ...     {"times": ["09:00", "14:45", "18:00"]}, date(2026, 12, 24), o, c, "America/Chicago")]

@@ -20,10 +20,10 @@ pytest.importorskip("matplotlib")
 from oxs.etl.gold import read_table
 from oxs.etl.provider.ibkr import pipeline
 from oxs.live import __main__ as cli
-from oxs.live import loader, runner
+from oxs.live import runner
 from oxs.live.backtest_returns import read_backtest_returns
 from oxs.simulation import __main__ as backtest_cli
-from oxs.simulation import loader as backtest_loader
+from oxs.strategy_loader import loader
 from tests.fakes import CATALOG, CT, FIRST_BAR, FakeBroker, FakeIB
 from tests.schema_check import schema_errors
 
@@ -73,9 +73,8 @@ def round_env(tmp_path, data_dir, monkeypatch):
     data = {k: v for k, v in content["data"].items() if k != "bar_minutes"}  # daily bars: 14:45 is off a 30-minute bar
     (folder / "config.yaml").write_text(yaml.safe_dump({**content, "features": None, "rebalance": REBALANCE,
                                                         "data": data}))
-    for module in (loader, backtest_loader):
-        monkeypatch.setattr(module, "STRATEGY_ROOT", tmp_path / "strategy")
-        monkeypatch.setattr(module, "REPO_ROOT", tmp_path)
+    monkeypatch.setattr(loader, "STRATEGY_ROOT", tmp_path / "strategy")
+    monkeypatch.setattr(loader, "REPO_ROOT", tmp_path)
     monkeypatch.setattr(ibkr, "settings", lambda account, command="rebalance": {"account": account, "command": command})
     monkeypatch.setattr(ibkr, "connect", lambda s: FakeIB())
     brokers = []

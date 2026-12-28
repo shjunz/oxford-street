@@ -150,7 +150,7 @@ Current Status & Roadmap 指已经有的策略、现在的限制和计划。
 | --- | --- |
 | 已实现 | 策略模板、strategy_example（已上线 paper 账户 STRATEGY_EXAMPLE，每个交易日 08:30–15:00 每 30 分钟调仓）；回测、干跑、paper trading 用同一份代码 |
 | 现有限制 | weights.py 只用日线（`data.bar_minutes` 下载的日内 K 线还没有用到）；strategy_example 没有用到共享特征，只演示写法；IBKR 免费数据历史很短，strategy_example 只是格式演示；`qullamaggie_breakout` 只有策略卡片，还没有配置和代码 |
-| 计划 | 按调仓时间点用日内 K 线算权重（[日内设计草案](../docs/src_next_update/2026_12_24_intraday.md)） |
+| 计划 | 按调仓时间点用日内 K 线算权重（[待办计划](../docs/next_update/src_update/2026_12_28_plan.md) 第 5 部分） |
 | 待确认 | 没有 |
 
 提出改进的方法见 [新员工阅读导航](../README.md) 第 4 部分。

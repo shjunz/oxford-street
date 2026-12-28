@@ -53,7 +53,7 @@ TASKS = {
     ]),
     "oxs-research": ("经济假设（读当天新闻，调用 Amazon Nova Micro）", [
         OXS_EXIT_CODES,
-        "交易不受影响；当天可以手动重跑 python -m oxs.research.hypothesis run，只补没有摘要的新闻（AD-63）",
+        "交易不受影响；当天可以手动重跑 python -m oxs.agent_hypothesis run，只补没有摘要的新闻（AD-63）",
         "刚收到 Amazon Bedrock 到 $3 停用的邮件时，当月不再运行，是预期的（AD-65）",
     ]),
     "ib-gateway": ("IB Gateway（连接 IBKR）", [

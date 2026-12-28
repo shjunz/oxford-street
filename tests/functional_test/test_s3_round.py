@@ -89,7 +89,7 @@ def test_restart_does_not_send_orders_twice(s3, round_env, monkeypatch):  # noqa
 
     from oxs.live import runner
     from oxs.live.brokers import ibkr
-    from oxs.live.brokers.base import OrderRecord
+    from oxs.broker_interface.base import OrderRecord
 
     make, sent = runner.make_broker, []
 

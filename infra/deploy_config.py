@@ -434,19 +434,19 @@ def deployed_strategies(root=STRATEGY_ROOT):
     Returns
     -------
     strategies : list of Strategy
-        oxs.live.loader.Strategy bound to its deployment (account, capital,
+        oxs.strategy_loader.loader.Strategy bound to its deployment (account, capital,
         records, owner), sorted by deployment id; strategy_template and strategies
         without such a deployment are left out.
 
     Raises
     ------
     ValueError
-        If a config.yaml is not valid (oxs.live.loader.load_strategy).
+        If a config.yaml is not valid (oxs.strategy_loader.loader.load_strategy).
         If deployments.yaml is not valid (oxs.live.deployments.check_registry).
     """
 
     from oxs.live.deployments import REGISTRY, SCHEDULED, bind_deployment, load_registry
-    from oxs.live.loader import load_strategy
+    from oxs.strategy_loader.loader import load_strategy
 
     names = {p.parent.name for p in root.glob("*/config.yaml") if p.parent.name not in SKIPPED_STRATEGIES}
     registry = load_registry(root / REGISTRY)

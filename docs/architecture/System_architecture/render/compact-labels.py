@@ -50,7 +50,7 @@ CONTAINER_PATHS = {
     "Post-trade 风控": "/src/oxs/risk/post_trade",
     "订单生成与提交": "/src/oxs/execution",
     "策略研究": "/src/oxs/research",
-    "经济假设": "/src/oxs/research/hypothesis",
+    "经济假设": "/src/oxs/agent_hypothesis",
     "任务运行与存储": "/src/oxs/runtime",
 }
 # Container boxes in the C2 container and deployment views also show their folder under the name
@@ -60,7 +60,7 @@ STORE_PATHS = {
 }
 # Deployment view: alias part of the boxes in the oxs-live task, and the requests it runs
 LIVE_TASK = ".ECStaskoxslive."
-# Deployment view: steps drawn only there (README: ㉘.1–㉘.4 只画在 C2-deployment-ibkr 上), the only rows of its table
+# Deployment view: steps drawn only there (README: ㉘.1–㉘.4 只画在 Deployment-ibkr 上), the only rows of its table
 DEPLOY_ONLY = ("㉘.1", "㉘.2", "㉘.3", "㉘.4")
 LIVE_REQUESTS = {"rebalance", "performance"}
 # C2 container views drawn in one SVG (write view on top, read view below): text in the view title -> 读写 column value;

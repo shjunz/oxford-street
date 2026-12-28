@@ -119,12 +119,26 @@ def arrange(path: str, below: str | None = None, out: str | None = None) -> str:
         middle = (box[1] + box[3]) / 2
         parts["title" if middle < top else "key" if middle <= bottom else "diagram"].append(child)
 
-    # The second SVG, title and diagram together; its ids get a prefix so the two do not share one
+    # The second SVG, title and diagram together; its ids get a prefix so the two do not share one, the
+    # references to them (url(#...), href="#...") follow, and its <defs> (the filters behind the coloured
+    # backgrounds of the text) move into this SVG's <defs>
     if below:
-        lower = ET.parse(below).getroot().find(f"{{{SVG}}}g")
-        for element in lower.iter():
+        lower_root = ET.parse(below).getroot()
+        for element in lower_root.iter():
             if "id" in element.attrib:
                 element.set("id", "below-" + element.get("id"))
+            for key, value in element.attrib.items():
+                if "url(#" in value:
+                    element.set(key, value.replace("url(#", "url(#below-"))
+                elif key.endswith("href") and value.startswith("#"):
+                    element.set(key, "#below-" + value[1:])
+        defs = root.find(f"{{{SVG}}}defs")
+        if defs is None:
+            defs = ET.Element(f"{{{SVG}}}defs")
+            root.insert(0, defs)
+        for lower_defs in lower_root.findall(f"{{{SVG}}}defs"):
+            defs.extend(list(lower_defs))
+        lower = lower_root.find(f"{{{SVG}}}g")
         parts["below"] = [child for child in lower if bounds(child)]
 
     size = {name: union(elements) for name, elements in parts.items()}

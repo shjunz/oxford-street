@@ -1,7 +1,7 @@
 @startuml D4-1-pipeline-dag
 ' D4.1 Pipeline DAG - 有哪些任务，每个任务由什么触发、按什么顺序跑哪些步骤。一行 = 一个任务：深色卡片 = 任务名，黄色卡片 = 触发频率，后面的白框 = 步骤，从左到右执行。行按一天里的先后排，手动的放最后。
 ' 任务之间只有一处要等：daily_sim 等 data_update 成功；research_hypothesis 靠时间排在 data_update_fed 之后，不等；其余都读上游最近一次成功的结果，不等（写在步骤框里）。
-' 失败处理、重跑、不定时的操作、每一步的代码见 README「D4 任务规则」；每一步读写什么：data_update、data_update_fed、research_hypothesis、daily_sim、backtest 写在步骤框里，trading_round 见 D4.3；逻辑转换见 D4.2；部署见 C2-deployment-ibkr。
+' 失败处理、重跑、不定时的操作、每一步的代码见 README「D4 任务规则」；每一步读写什么：data_update、data_update_fed、research_hypothesis、daily_sim、backtest 写在步骤框里，trading_round 见 D4.3；逻辑转换见 D4.2；部署见 Deployment-ibkr。
 ' Graphviz 在 left to right 里从下往上排，所以这里的行倒着写，图上才是正的顺序。
 
 !include ../common/style.iuml
@@ -77,7 +77,7 @@ rectangle " " as E $C_PIPE {
 }
 rectangle " " as B $C_PIPE {
   rectangle "<size:20><b>daily_sim_{strategy}</b></size>\n<size:17><b>每日仿真</b></size>\n每个策略一个任务，不连 IBKR" as B0 <<task>> <<name>>
-  rectangle "<size:20><b>每个交易日</b></size>\n<size:20><b>$job("data_update") 成功后</b></size>\n<color:#8A5A00>㉘.1.4 触发方式：未定义</color>" as B1 <<when>> <<freq>>
+  rectangle "<size:20><b>每个交易日</b></size>\n<size:20><b>$cmd("data_update") 成功后</b></size>\n<color:#8A5A00>㉘.1.4 触发方式：未定义</color>" as B1 <<when>> <<freq>>
   rectangle "<b>㉘.5 任务开始</b>\n取回策略文件" as B2 <<step>> <<box>>
   rectangle "<b>⑭ 算权重、回测</b>\n读 <b>REF-1、MKT-1</b> gold/、<b>MKT-2</b> feature/" as B3 <<step>> <<box>>
   rectangle "<b>⑮ 只写当天</b>\n(1) 写 <b>STR-5</b> sim-pnl.csv\n(2) 写 <b>STR-6</b> sim-positions.csv" as B4 <<step>> <<box>>
@@ -109,21 +109,21 @@ rectangle " " as A $C_PIPE {
   rectangle "<b>㉙ 任务结束</b>\n(1) 供应商目录有变化时\n写 <b>CAT-1 ~ CAT-4</b> metadata/\n(2) 写 <b>CAT-9、CAT-10</b> 运行审计" as A7 <<step>> <<box>>
 }
 rectangle " " as D $C_PIPE {
-  rectangle "<size:20><b>trading_round_{strategy}</b></size>\n<size:20><b>$job("performance")</b></size>\n<size:17><b>实盘表现评估</b></size>\n每个策略一个 $awst("ECS task")\n每一步读写什么见 D4.3" as D0 <<task>> <<name>>
+  rectangle "<size:20><b>trading_round_{strategy}</b></size>\n<size:20><b>$cmd("performance")</b></size>\n<size:17><b>实盘表现评估</b></size>\n每个策略一个 $awst("ECS task")\n每一步读写什么见 D4.3" as D0 <<task>> <<name>>
   rectangle "<size:20><b>每个交易日</b></size>\n<size:20><b>16:15</b></size>\n㉘.1.2 $aws("EventBridge")，芝加哥时间，收盘后" as D1 <<when>> <<freq>>
   rectangle "<b>㉘.5 任务开始</b>\n取回策略文件" as D2 <<step>> <<box>>
   rectangle "<b>㉕ 核对上一轮</b>\n撤未成交单，记净值、持仓" as D3 <<step>> <<box>>
-  rectangle "<b>㉖ 盈亏和归因</b>\n读已有的仿真，不等 $job("daily_sim")" as D4 <<step>> <<box>>
+  rectangle "<b>㉖ 盈亏和归因</b>\n读已有的仿真，不等 $cmd("daily_sim")" as D4 <<step>> <<box>>
   rectangle "<b>㉗ 写报告</b>" as D5 <<step>> <<box>>
   rectangle "<b>㉙ 任务结束</b>\n保存策略文件、写运行审计" as D6 <<step>> <<box>>
 }
 rectangle " " as C $C_PIPE {
-  rectangle "<size:20><b>trading_round_{strategy}</b></size>\n<size:20><b>$job("rebalance")</b></size>\n<size:17><b>实盘调仓</b></size>\n每个策略一个 $awst("ECS task")\n每一步读写什么见 D4.3" as C0 <<task>> <<name>>
-  rectangle "<size:20><b>调仓日的</b></size>\n<size:20><b>每个调仓时间点</b></size>\n㉘.1.1 $aws("EventBridge")，每个策略在 config.yaml\n的 $job("rebalance") 里定，一天可以多次" as C1 <<when>> <<freq>>
+  rectangle "<size:20><b>trading_round_{strategy}</b></size>\n<size:20><b>$cmd("rebalance")</b></size>\n<size:17><b>实盘调仓</b></size>\n每个策略一个 $awst("ECS task")\n每一步读写什么见 D4.3" as C0 <<task>> <<name>>
+  rectangle "<size:20><b>调仓日的</b></size>\n<size:20><b>每个调仓时间点</b></size>\n㉘.1.1 $aws("EventBridge")，每个策略在 config.yaml\n的 $cmd("rebalance") 里定，一天可以多次" as C1 <<when>> <<freq>>
   rectangle "<b>㉘.5 任务开始</b>\n取回策略文件" as C2 <<step>> <<box>>
   rectangle "<b>⑦-⑧ 准备</b>\n读策略配置、查交易日历" as C3 <<step>> <<box>>
-  rectangle "<b>⑨-⑪ 补数据</b>\n只补缺的，和 $job("data_update")\n共用 gold 写锁" as C4 <<step>> <<box>>
-  rectangle "<b>⑫-⑬ 算权重</b>\n读最近一次成功的 gold，\n不等 $job("data_update")" as C5 <<step>> <<box>>
+  rectangle "<b>⑨-⑪ 补数据</b>\n只补缺的，和 $cmd("data_update")\n共用 gold 写锁" as C4 <<step>> <<box>>
+  rectangle "<b>⑫-⑬ 算权重</b>\n读最近一次成功的 gold，\n不等 $cmd("data_update")" as C5 <<step>> <<box>>
   rectangle "<b>⑯-⑰ 核对上一轮</b>\n撤未成交单，读账户" as C6 <<step>> <<box>>
   rectangle "<b>⑱-㉔ 风控、下单</b>\n(1) <b>EXE-5</b> 没更新到信号日时，\n--submit 先跑一次 ㉕-㉗\n(2) 记录这次调仓" as C7 <<step>> <<box>>
   rectangle "<b>㉙ 任务结束</b>\n保存策略文件、写运行审计" as C8 <<step>> <<box>>

@@ -52,7 +52,7 @@ paths:
   import pandas as pd
 
   from oxs.live.brokers import make_broker
-  from oxs.live.loader import load_strategy
+  from oxs.strategy_loader.loader import load_strategy
   ```
 
 - 特殊格式的导入按以下规定写：

@@ -54,7 +54,7 @@ def execution_estimate_costs(orders, prices, min_ticks, commission_per_contract,
 
     Examples
     --------
-    >>> from oxs.live.brokers import OrderIntent
+    >>> from oxs.broker_interface import OrderIntent
     >>> orders = [OrderIntent("2", "MESH7", "buy", 4, "demo-2026-12-11T1445-MESH7-open", 0.6, "open", 5.0)]
     >>> costs = execution_estimate_costs(orders, {"2": 7000.0}, {"2": 0.25}, 0.62, 1)
     >>> costs[["notional", "commission", "slippage", "cost"]].iloc[0].tolist()

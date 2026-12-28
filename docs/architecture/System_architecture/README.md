@@ -4,7 +4,7 @@
 
 ![C1 System Context](C1-context.svg)
 
-本系统每个交易日从 Federal Reserve Board 下载新闻稿、FOMC 声明和讲话，经 Amazon Bedrock 调用 Amazon Nova Micro 过滤新闻、写摘要、提出经济假设，交给 Quant Researcher 挑选；Quant Researcher 用 review 命令写回每条假设的状态和否决原因。Quant Researcher 在 QuantConnect 上用 QuantConnect Data Provider API 的数据研究、回测策略（规则策略、因子策略），把策略通用函数移植到本系统的 `src/oxs/research/`；表现好的策略确定并购买它需要的数据（Oxford Street Data Provider，目前只有 IBKR TWS），再移植到 `strategy/`。Quant Developer 负责手动运行本系统的回测（只用历史数据，不需要账户）和实盘交易上线 / 下线。IBKR TWS 既用于交易，也是本系统目前唯一的数据源：本系统经 TWS API（IB Gateway）读账户、下单，也经它下载期货合约信息和日线（图上的 Oxford Street Data Provider）；IBKR 上有两个独立的账户，各有自己的 master 用户名和 paper 账户。prod 环境用 Account Owner 的账户，按用途分五个用户名：Account Owner 用 prod master 用户名，Quant Developer 部署的 IB Gateway 用自动交易用户名，Trader 用手动交易用户名手动调仓、撤单，Quant Researcher 用只读用户名盯盘，prod paper 用户名登录 paper 账户，在用真实资金前试运行。dev 环境用 Quant Developer 的账户：Quant Developer 用 dev master 用户名管理账户，用 dev paper 用户名登录 paper 账户测试下单。
+本系统每个交易日从 Federal Reserve Board 下载新闻稿、FOMC 声明和讲话，经 Amazon Bedrock 调用 Amazon Nova Micro 过滤新闻、写摘要、提出经济假设，交给 Quant Researcher 挑选；Quant Researcher 用 review 命令写回每条假设的状态和否决原因。Quant Researcher 在 QuantConnect 上用 QuantConnect Data Provider API 的数据研究、回测策略（规则策略、因子策略），把策略通用函数移植到本系统的 `src/oxs/research/`；表现好的策略确定并购买它需要的数据（Oxford Street Data Provider，目前只有 IBKR），再移植到 `strategy/`。Quant Developer 负责手动运行本系统的回测（只用历史数据，不需要账户）和实盘交易上线 / 下线。IBKR TWS 既用于交易，也是本系统目前唯一的数据源：本系统经 TWS API（IB Gateway）读账户、下单，也经它下载期货合约信息和日线（图上的 Oxford Street Data Provider）；IBKR 上有两个独立的账户，各有自己的 master 用户名和 paper 账户。prod 环境用 Account Owner 的账户，按用途分五个用户名：Account Owner 用 prod master 用户名，Quant Developer 部署的 IB Gateway 用自动交易用户名，Trader 用手动交易用户名手动调仓、撤单，Quant Researcher 用只读用户名盯盘，prod paper 用户名登录 paper 账户，在用真实资金前试运行。dev 环境用 Quant Developer 的账户：Quant Developer 用 dev master 用户名管理账户，用 dev paper 用户名登录 paper 账户测试下单。谁用哪个用户名画在 [I3 IBKR 用户名](../Infra_architecture/I3-ibkr-usernames.svg)，C1 只画这些人和 IBKR TWS。
 
 ## C2 Container
 
@@ -19,7 +19,7 @@ Oxford Street 框里分两块："/src/oxs" 是代码 container；"AWS S3 · Oxfo
 - **performance 实盘表现评估（㉘、㉕–㉗、㉙，每个交易日收盘后，`python -m oxs.live performance {name}`）**：performance 不跑回测和仿真；当天的仿真一般还没算，当天的收益归因在下一个交易日补上。
 - **data_update 数据更新（㉘、⑨–⑪、㉙，oxs-data-update 每日休市后增量更新，第一次运行即全量，每个数据供应商一个任务）**：⑪.4 写公有 gold 前先加写锁，所有策略读同一份；`--rebuild` 手动全量重建。
 - **data_update_fed 新闻下载（㉘.1.3、⑨、②.1–②.2、㉙，每个交易日 16:45（芝加哥时间），不连 ib-gateway）**：当天的正文到 1 MB 就停止；全文 bronze 15 天后删掉，新闻目录长期保存。
-- **research_hypothesis 经济假设（㉘.1.6、②.3–②.5、㉙，`oxs-research`，每个交易日 17:15（芝加哥时间），在新闻下载之后）**：当天的 token 到上限时不再调用，任务标出触顶后正常结束；当月 Bedrock 的费用到 $2 时由 `oxs-research-budget` 停用 schedule。
+- **research_hypothesis 经济假设（㉘.1.6、②.3–②.5、㉙，`oxs-research`，每个交易日 17:15（芝加哥时间），在新闻下载之后）**：当天的 token 到上限时不再调用，任务标出触顶后正常结束；当月 Bedrock 的用量超过 $2 时发邮件通知，到 $3 时由 `oxs-research-budget` 停用 schedule（[基础设施架构](../Infra_architecture/README.md) AD-65）。
 - **daily_sim 每日仿真（㉘、⑭–⑮、㉙，`daily_sim_{strategy}`，代码已有，还没部署）**：从策略上线日起，每个交易日数据更新成功后自动运行，paper 和真实账户都跑，不连 IBKR。触发方式和 ECS task 未定义，见 [registry.md](../Data_architecture/registry.md) R8。
 - **backtest 历史数据回测（㉘、⑭–⑮，独立命令，`python -m oxs.simulation backtest {name}`）**：由 Quant Developer 在本机手动运行（不是 ECS task），随时可跑，只用历史数据，不需要 paper 或真实账户；实盘交易和仿真交易互不调用。回测报告 PDF、每日回测收益写入本机的运行记录，不上传 S3。策略上线（⑥，先 paper 账户，再真实账户）前必须看过回测报告。
 
@@ -33,13 +33,13 @@ rebalance 和 performance 都按 deployment 运行：deployment 是一个策略�
 
 C1–C3 的箭头起点是数据源，终点是处理这一步的代码所在的 container；写进存储（运行记录、共享数据）或提交给外部系统时，代码在起点。例如 ⑰ 的数据从 IBKR TWS 来，代码在实盘交易（券商接口，唯一连接 IBKR 的地方），⑰ 再把账户快照交给 Pre-trade 风控；⑯ 的核对代码在 Pre-trade 风控，箭头直接指向 Pre-trade 风控（代码里同样经过券商接口）。图右边的表格每步分两列：转移数据、作用；代码位置一列是代码所在的 container。
 
-㉘.1–㉘.4 的箭头只画在 C2-deployment-ibkr 上，启动请求按任务分成 ㉘.1.1 rebalance、㉘.1.2 performance、㉘.1.3 data_update、㉘.1.4 daily_sim、㉘.1.5 backtest、㉘.1.6 research_hypothesis；㉘.5、㉙ 由「任务运行与存储」执行，也画在 C2 和 C3-runtime 上。C2-deployment-ibkr 只画 ㉘、㉙ 的箭头，也就是每个 task 怎么启动、怎么结束保存，另加 ②.4 oxs-research 调用 Amazon Bedrock 这一条；各 task 里的业务步骤（②.3–②.5、⑦–㉗ 等）的箭头看 C2-containers 和各 C3，图题写明每个 task 跑哪些步骤（2026-12-27 起）。
+㉘.1–㉘.4 的箭头只画在 Deployment-ibkr 上，启动请求按任务分成 ㉘.1.1 rebalance、㉘.1.2 performance、㉘.1.3 data_update、㉘.1.4 daily_sim、㉘.1.5 backtest、㉘.1.6 research_hypothesis；㉘.5、㉙ 由「任务运行与存储」执行，也画在 C2 和 C3-runtime 上。Deployment-ibkr 只画 ㉘、㉙ 的箭头，也就是每个 task 怎么启动、怎么结束保存，另加 ②.4 oxs-research 调用 Amazon Bedrock 这一条，和 oxs-live、oxs-data-update 到 ib-gateway 的 TWS API 连接（灰色虚线，无编号，端口 live 4003 / paper 4004，和 I1 的 Ⓖ 是同一条连接）；各 task 里的业务步骤（②.3–②.5、⑦–㉗ 等）的箭头看 C2-containers 和各 C3，图题写明每个 task 跑哪些步骤（2026-12-27 起）。
 
 [docs/architecture/Data_architecture/](../Data_architecture/README.md) 的数据图用同一套编号、同一个含义，全表见 [registry.md](../Data_architecture/registry.md) R4；生成图的脚本会检查两边是否一致，以及图上每个编号是否都在表格里。API 箭头：GET 从 API 指向读取方，POST 从发送方指向 API。
 
 ## 基础设施（I1–I6）
 
-[docs/architecture/Infra_architecture/](../Infra_architecture/README.md) 讲这些程序在 AWS 上怎么运行。先看资源表和总览图（C4 的 C2 Deployment），再看非功能需求、关键决策（已决定和待定的都列在一张表里）和故障模式表；然后看 6 张图：I1 网络、I2 计算与调度、I3 身份与密钥、I4 存储、I5 告警与自动停用、I6 费用。运维、环境与 stack、发布流程写成 README 里的文字，没有画图。
+[docs/architecture/Infra_architecture/](../Infra_architecture/README.md) 讲这些程序在 AWS 上怎么运行。先看资源表和总览图（C4 的 Deployment），再看非功能需求、关键决策（已决定和待定的都列在一张表里）和故障模式表；然后看 6 张图：I1 网络、I2 计算与调度、I3 身份与密钥、I4 存储、I5 告警与自动停用、I6 费用。运维、环境与 stack、发布流程写成 README 里的文字，没有画图。
 
 ## 测试（T1、T2）
 
@@ -65,7 +65,10 @@ C1–C3 的箭头起点是数据源，终点是处理这一步的代码所在的
 | 实盘交易 | 命令行，AWS 上定时运行 | `src/oxs/live/` | [src/oxs/live/README.md](../../../src/oxs/live/README.md)（含一次 rebalance 的流程图和 AWS 部署图） |
 | 风控 | 共享库 | `src/oxs/risk/` | [pre_trade/README.md](../../../src/oxs/risk/pre_trade/README.md)、[post_trade/README.md](../../../src/oxs/risk/post_trade/README.md) |
 | 订单生成与提交 | 共享库 | `src/oxs/execution/` | [src/oxs/execution/README.md](../../../src/oxs/execution/README.md) |
+| 策略加载 | 共享库，读取并校验策略配置，被 live 和仿真交易共用 | `src/oxs/strategy_loader/` | [src/oxs/strategy_loader/README.md](../../../src/oxs/strategy_loader/README.md) |
+| 券商接口定义 | 共享库，券商接口和账户、订单、成交的数据结构，被实盘交易、订单生成、风控和策略加载共用 | `src/oxs/broker_interface/` | [src/oxs/broker_interface/README.md](../../../src/oxs/broker_interface/README.md) |
 | 任务运行与存储 | 共享库 | `src/oxs/runtime/` | [src/oxs/runtime/README.md](../../../src/oxs/runtime/README.md) |
 | 策略研究 | 研究用的函数库 | `src/oxs/research/` | [src/oxs/research/README.md](../../../src/oxs/research/README.md) |
+| 经济假设 | 命令行（research_hypothesis，AWS 上每个交易日定时运行） | `src/oxs/agent_hypothesis/` | [src/oxs/agent_hypothesis/README.md](../../../src/oxs/agent_hypothesis/README.md) |
 
-C3 图上一个小块 = 一个代码文件，C4 图画出同一个文件里的函数和类。C3 小块的底色是代码状态：蓝底已实现、黄底部分实现、灰色虚线框计划、橙色点线框待确认；框里的方括号是部署状态：[prod·paper]、[未部署]、[只在本机]。每张 C3 图的图例"框怎么看"列出本图用到的状态。图上画的都是已经决定的设计；代码还没做到的地方列在 [docs/src_next_update/](../../src_next_update/)。
+C3 图上一个小块 = 一个代码文件，C4 图画出同一个文件里的函数和类。C3 小块的底色是代码状态：蓝底已实现、黄底部分实现、灰色虚线框计划、橙色点线框待确认；框里的方括号是部署状态：[prod·paper]、[未部署]、[只在本机]。每张 C3 图的图例"框怎么看"列出本图用到的状态。图上画的都是已经决定的设计；代码还没做到的地方列在 [docs/next_update/src_update/](../../next_update/src_update/)。

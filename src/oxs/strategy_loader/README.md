@@ -1,0 +1,88 @@
+# 策略加载（oxs.strategy_loader）
+
+实盘交易和仿真交易共用的库：读取并校验一个策略文件夹的 `config.yaml`，导入它的 `data.py` 和 `weights.py`（⑦）。实盘交易和仿真交易都 import 这一个文件，回测接受的配置，实盘也一定接受。
+
+本文按从业务到技术的顺序分为 5 部分，技术索引附在文末：01. Business Overview、02. Business Workflow、03. Available Resources、04. Daily Operations、05. Current Status & Roadmap。
+
+## 01. Business Overview
+
+Business Overview 指这个模块替谁做什么、在整个系统的哪一步。
+
+| 项目 | 内容 |
+| --- | --- |
+| 业务目标 | 配置写错时，在下单和回测之前就停下；回测和实盘按同一套规则读同一份配置 |
+| 适用岗位 | Operations / Quant Developer（主）、Simulation / Performance、Strategy / Portfolio Manager |
+| 职责 | ⑦ 读取并校验 `config.yaml`，导入 `data.py`、`weights.py`，交给调用方 |
+| 不做的事 | 不取数、不算权重、不下单；不读写 S3 |
+| 什么时候运行 | 自己不运行，由 `oxs.live` 的 rebalance、performance 和 `oxs.simulation` 的 backtest、daily-sim 在开始时调用 |
+
+### 谁验收哪个 component
+
+下表列出本模块 C3 图上每个 component 的验收岗位（审查它的业务规则、确认结果对不对）和协作岗位（用到它的结果），C3 图上每个框也标着验收岗位。各岗位的职责范围见 [根目录 README](../../../README.md) 第 3 部分。
+
+<!-- component-owners:start（make diagrams 从 workspace.dsl 生成，不要手改） -->
+| C3 分组 | 状态 | 验收岗位 | 协作岗位 | component |
+| --- | --- | --- | --- | --- |
+| ⑦ 策略加载 | 已实现 | Operations / Quant Developer | Simulation / Performance | `loader.py` |
+<!-- component-owners:end -->
+
+## 02. Business Workflow
+
+Business Workflow 指一个策略文件夹被加载时经过的步骤。
+
+![C3 策略加载](../../../docs/architecture/System_architecture/strategy-loader/C3-strategy-loader.svg)
+
+```mermaid
+flowchart LR
+    C["strategy/{name}/config.yaml"] --> V{必填项齐全、取值合法？}
+    V -->|否| X[报错，命令不运行]
+    V -->|是| I[导入 data.py、weights.py]
+    I --> S[Strategy 对象]
+    S --> L[实盘交易：rebalance、performance]
+    S --> B[仿真交易：backtest、daily-sim]
+```
+
+## 03. Available Resources
+
+Available Resources 指你能查的文件和模板。
+
+| 资源 | 内容 | 位置 |
+| --- | --- | --- |
+| 策略配置模板 | 每个配置项的含义、取值范围 | [strategy/strategy_template/config.yaml](../../../strategy/strategy_template/config.yaml) |
+| 示例策略 | 已上线 paper 账户的完整配置 | [strategy/strategy_example/](../../../strategy/strategy_example/) |
+| 单元测试 | 每条校验规则的通过和报错例子 | `tests/unit_test/strategy_loader/test_loader.py` |
+
+## 04. Daily Operations
+
+Daily Operations 指配置报错时怎么处理。
+
+| 现象 | 先查什么 |
+| --- | --- |
+| 命令一开始就报 `ValueError` | 报错信息写着哪一项缺了或取值不对，对照策略配置模板改 `config.yaml` |
+| 回测能跑、实盘报错 | 两边用同一份校验，先确认实盘 image 里的代码和策略文件夹是不是最新的 |
+
+## 05. Current Status & Roadmap
+
+Current Status & Roadmap 指已经能用的功能、现在的限制和计划。
+
+| 类别 | 内容 |
+| --- | --- |
+| 已实现 | 读取并校验策略配置；导入取数和算权重的代码；实盘交易、仿真交易共用一份 |
+| 现有限制 | 校验券商和订单类型时 import 了 `oxs.live.brokers`，所以仿真交易仍间接依赖实盘交易的代码 |
+| 计划 | 券商接口里的领域定义抽到共享包以后，不再 import `oxs.live`（[architecture_update](../../../docs/next_update/architecture_update/2026_12_28_architecture_plan.md) 第 6 部分） |
+
+## 技术索引
+
+### C4 代码图
+
+![C4 策略加载](../../../docs/architecture/System_architecture/strategy-loader/C4-strategy-loader.svg)
+
+### 运行
+
+没有自己的命令。调用方式是 `from oxs.strategy_loader.loader import load_strategy`，`load_strategy("strategy_example")` 返回一个 `Strategy`。
+
+### 规则
+
+- **策略文件夹**：`loader.STRATEGY_ROOT` 是仓库根目录下的 `strategy/`，测试用 monkeypatch 改这个值。
+- **必填项**：`config.yaml` 的必填项见 [loader.py](loader.py) 的 `REQUIRED_CONFIG`、`REQUIRED_PAPER`、`REQUIRED_LIMITS`；drawdown、costs、attribution 三个可选块不填就不启用，填了就按各自的键校验。
+- **只有一份**：实盘交易和仿真交易都 import 这一个文件，不要在别的包里再放副本。

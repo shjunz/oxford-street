@@ -14,7 +14,7 @@ task.py - Run one command as a task on S3 files: steps ㉘ (start) and ㉙ (end)
 # account lock accounts/{ACCOUNT}/_meta/lock instead, so one account runs one
 # task at a time whatever strategy it trades, and saves only the deployment's
 # folder. A data update has no task lock (the public gold has its own). A
-# research task (oxs.research.hypothesis) has no lock either and saves nothing
+# research task (oxs.agent_hypothesis) has no lock either and saves nothing
 # at ㉙ but its audit log research/_meta/audit/{run_id}.json, which also lists
 # every LLM call of the run (record_llm_call).
 # Commands that must always work (status, halt, flatten) use run_read_only: no
@@ -39,12 +39,15 @@ from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from oxs.etl import paths
 from oxs.runtime import storage
 from oxs.runtime.timing import start_timing, step_component, timed, timing_steps
 
 # %%
 # Constants
+
+# Provider folders in the code (src/oxs/etl/provider/{provider}/metadata/ is copied to S3 at the end of a
+# data update): a path inside the oxs package, so that oxs.runtime does not import oxs.etl
+PROVIDER_CODE_DIR = Path(__file__).resolve().parents[1] / "etl" / "provider"
 
 # A strategy task stops itself after TASK_TIMEOUT, so a lock older than
 # LOCK_TTL always belongs to a task that is gone
@@ -164,7 +167,7 @@ def _strategy_folder(name):
         strategy/{name}.
     """
 
-    return paths.DATA_DIR.parent / "strategy" / name
+    return storage.DATA_DIR.parent / "strategy" / name
 
 # Account folder on the local disk
 def account_folder(account):
@@ -182,7 +185,7 @@ def account_folder(account):
         accounts/{ACCOUNT}.
     """
 
-    return paths.DATA_DIR.parent / "accounts" / account
+    return storage.DATA_DIR.parent / "accounts" / account
 
 # ㉘ Saved records onto the local disk
 def _download_records(store, folder):
@@ -255,7 +258,7 @@ def _task_files(store, folder, provider):
 
     prefix = f"providers/{provider}/metadata/"
     store.etags.update(store.list_etags(prefix))
-    folder = Path(paths.__file__).parent / "provider" / provider / "metadata"
+    folder = PROVIDER_CODE_DIR / provider / "metadata"
 
     return {prefix + p.name: p for p in folder.iterdir() if p.is_file() and not p.name.startswith(".")}
 
@@ -459,15 +462,15 @@ def _command_kind(command):
     'rebalance'
     >>> _command_kind("python -m oxs.etl.provider.ibkr.pipeline --account STRATEGY_EXAMPLE")
     'data_update'
-    >>> _command_kind("python -m oxs.research.hypothesis run")
+    >>> _command_kind("python -m oxs.agent_hypothesis run")
     'research_hypothesis'
     """
 
     words = command.split()
     if len(words) > 3 and words[2] in ("oxs.live", "oxs.simulation"):
         return words[3]
-    if len(words) > 2 and words[2].startswith("oxs.research."):
-        return "research_" + words[2].rsplit(".", 1)[-1]
+    if len(words) > 2 and words[2].startswith("oxs.agent_"):
+        return "research_" + words[2].removeprefix("oxs.agent_")
 
     return "data_update" if len(words) > 2 and words[2].startswith("oxs.etl") else command
 

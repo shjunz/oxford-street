@@ -1,8 +1,8 @@
 # Infra Architecture 基础设施架构
 
-本文件讲 Oxford Street 的程序在 AWS 上**怎么运行**。程序怎么分见 C4（[workspace.dsl](../System_architecture/workspace.dsl)，哪个代码包跑在哪个节点上见 [C2-deployment-ibkr.svg](../System_architecture/C2-deployment-ibkr.svg)）；数据怎么流、bucket 里的路径和保留规则见 D4（[D3.1](../Data_architecture/D3_physical/D3-1-storage-layout.svg)）。
+本文件讲 Oxford Street 的程序在 AWS 上**怎么运行**。程序怎么分见 C4（[workspace.dsl](../System_architecture/workspace.dsl)，哪个代码包跑在哪个节点上见 [Deployment-ibkr.svg](../System_architecture/Deployment-ibkr.svg)）；数据怎么流、bucket 里的路径和保留规则见 D4（[D3.1](../Data_architecture/D3_physical/D3-1-storage-layout.svg)）。
 
-`oxs-storage`、`oxs-network`、`oxs-identity`、`oxs-compute`、`oxs-ops` 五个 stack 都已部署，CDK 代码在 `infra/`；`strategy_example` 的 paper schedule 已启用；部署步骤见第 5.7、5.8 节，还没做的事见 [2026_12_26 的 PR 安排](../../src_next_update/2026_12_26_architecture_folder_hypothesis_agent_fund_scorecard_plan.md) 第 5.4、6 部分。
+`oxs-storage`、`oxs-network`、`oxs-identity`、`oxs-compute`、`oxs-ops` 五个 stack 都已部署，CDK 代码在 `infra/`；`strategy_example` 的 paper schedule 已启用；部署步骤见第 5.7、5.8 节，还没做的事见 [待办计划](../../next_update/src_update/2026_12_28_plan.md) 第 2、7 部分。
 
 本文件分为 8 节，第一次读按顺序读前 5 节：
 
@@ -50,9 +50,9 @@
 | AWS Budgets | budget | `oxs-live-budget`（不算 Amazon Bedrock，AD-22、AD-37）、`oxs-research-budget`（只算 Amazon Bedrock，AD-65），都按不扣 credit 的用量算（AD-66） | I5 |
 | Lambda | function | `oxs-cost-stop`（AD-47）、`oxs-research-stop`（AD-65），同一份代码 | I5 |
 
-总览图用 C4 的 C2 Deployment：它画出哪些 task 跑在 AWS 的哪个节点上、各自装着哪些代码包，每个节点写了细看哪张 I 图；箭头只画每个 task 怎么启动（㉘）、怎么结束保存（㉙），另加 ②.4 `oxs-research` 调用 Amazon Bedrock。网络连接（连线标号 Ⓐ–Ⓜ）从 I1 开始看。
+总览图用 C4 的 Deployment：它画出哪些 task 跑在 AWS 的哪个节点上、各自装着哪些代码包，每个节点写了细看哪张 I 图；箭头只画每个 task 怎么启动（㉘）、怎么结束保存（㉙），另加 ②.4 `oxs-research` 调用 Amazon Bedrock。网络连接（连线标号 Ⓐ–Ⓜ）从 I1 开始看。
 
-![C2 Deployment](../System_architecture/C2-deployment-ibkr.svg)
+![Deployment](../System_architecture/Deployment-ibkr.svg)
 
 ## 2. 约束和非功能需求
 
@@ -89,7 +89,7 @@
 | NFR-18 | 规模 | 一年内同时上线的策略不超过 5 个 |
 | NFR-19 | 规模 | 一年内数据供应商不超过 3 个 |
 | NFR-20 | 规模 | dev 暂时不部署到 AWS；以后部署时和 prod 分账号 |
-| NFR-21 | 成本 | 测试阶段：LLM（Amazon Bedrock）每月最多 $3，workflow 和 agent 共用，由 AWS Budgets 的 `oxs-research-budget` 管，只算 Bedrock 的用量（不扣 credit）；到线后经济假设当月停止，交易不受影响 |
+| NFR-21 | 成本 | 测试阶段：LLM（Amazon Bedrock）每月最多 $3，写摘要和 agent 提出假设共用，由 AWS Budgets 的 `oxs-research-budget` 管，只算 Bedrock 的用量（不扣 credit）；到线后经济假设当月停止，交易不受影响 |
 
 ## 3. 关键决策
 
@@ -112,7 +112,7 @@
 | AD-7 | security group rules 的来源写 security group，不写 IP 段；sg-ib-gateway 只放行 sg-oxs-task 的 4003（live）/ 4004（paper） | task IP 每次都变；gnzsnz 的 container 里 IB Gateway 自己的 4001 / 4002 只接受 container 内部的连接，由 socat 转到 4003 / 4004 对外 | 按 subnet 网段放行 | AD-44 | I1 |
 | AD-8 | ECS service 和 task 都设 `assignPublicIp = ENABLED` | 没有 NAT，不开就拉不到 image | — | AD-4 | I1、I2 |
 | AD-9 | 机密（IBKR 用户名、密码）放 SSM Parameter Store 的 SecureString standard parameter，用 AWS managed KMS key `aws/ssm` 加密，只注入用它的 container；不是机密的连接设置放 String standard parameter。2026-12-27 从 Secrets Manager 改过来；以后要自动 rotation（例如接入 RDS）、跨账户共享或跨 Region 复制时，再把那个机密换成 Secrets Manager | standard parameter 免费，SecureString 也是加密的；Secrets Manager 每个 secret 每月 $0.40，多出来的自动 rotation、跨账户、跨 Region 复制现在都用不到（IBKR 的密码只能手动换，AD-35）；代码运行时拿不到密码 | 机密放 Secrets Manager（每个每月 $0.40）；把几个机密合进一个 secret（换一个机密要重写全部，权限也分不开） | 成本 | I3 |
-| AD-10 | task execution role 只在启动 container 时用；task role oxs 只能读写这一个 bucket；ib-gateway 的 task role 没有权限 | 最小权限 | 一个 role 给所有权限 | — | I3 |
+| AD-10 | task execution role 只在启动 container 时用；oxs-live 的 task role `oxs` 和 oxs-data-update 的 task role `oxs-data-update` 只能读写这一个 bucket 里各自用到的前缀（2026-12-28 从共用一个、读写整个 bucket 收窄）；ib-gateway 的 task role 没有权限 | 最小权限：一个任务的 bug 只会写坏自己的目录，例如 data_update 改不到订单账本和账户锁 | 两个任务共用一个 role、读写整个 bucket（少维护一份前缀清单） | — | I3 |
 | AD-11 | S3 用 SSE-S3，不用 KMS | `oxs.runtime.storage` 把对象的 ETag 当 MD5 用，KMS 加密后 ETag 不是 MD5 | SSE-KMS | — | I3、I4 |
 | AD-12 | 一个 bucket `oxs-s3-bucket-1213`：versioning、禁止公开访问、只接受 HTTPS、删 stack 时保留、stack 开启 termination protection | 账本只存在这里（NFR-6）；versioning 让误删、误写可以按版本恢复 | 每个策略一个 bucket | NFR-6 | I4 |
 | AD-13 | gold、feature 的旧版本 30 天后删除；strategy、providers 的旧版本永久保留 | gold、feature 能重建；账本不能 | 全部永久保留 | NFR-9 | I4 |
@@ -203,13 +203,13 @@
 
 ## 5. 视图
 
-本节按视角分为 8 部分。前 5 部分各有一张图；后 3 部分写成文字，没有图。总览图用 C4 的 C2 Deployment（见第 1 节）。
+本节按视角分为 8 部分。前 5 部分各有一张图；后 3 部分写成文字，没有图。总览图用 C4 的 Deployment（见第 1 节）。
 
 | 部分 | 图 | 回答的问题 | 对应的 infra 代码 |
 |---|---|---|---|
 | 5.1 网络 | I1 | 有哪些网络、subnet 和出口，名字怎么解析，谁能连谁，每段连接是否加密？ | `infra/network_stack.py` |
 | 5.2 计算与调度 | I2 | 每个 ECS service、task 用什么规格和 image 运行，谁在什么时间启动它？ | `infra/compute_stack.py` |
-| 5.3 身份与密钥 | I3 | 每个 role 能访问什么，密钥存在哪里、怎么交给 container，存下来的数据怎么加密？ | `infra/identity_stack.py` |
+| 5.3 身份与密钥 | I3 | 每个 role 能访问什么，密钥存在哪里、怎么交给 container，存下来的数据怎么加密？谁用哪个 IBKR 用户名？ | `infra/identity_stack.py` |
 | 5.4 存储 | I4 | S3 bucket 怎么配置，谁从哪条路读写，哪些文件丢了不能重建？ | `infra/storage_stack.py` |
 | 5.5 告警与自动停用 | I5 | 哪些情况会通知人，费用到哪条线自动停用，收到通知后怎么处理？ | `infra/ops_stack.py`、`infra/cost_stop.py`、`infra/alert_messages.py` |
 | 5.6 运维 | — | 日志看哪里，人平时要做哪些操作？ | `infra/ops_stack.py` |
@@ -294,10 +294,11 @@ ib-gateway 的 task 由 ECS 启动时（发布、AZ 故障，和 rebalance 无�
 | IAM role | 谁用 | 能做什么 | 不能做什么 |
 |---|---|---|---|
 | task execution role `oxs-task-execution` | Fargate 启动 container 时用（oxs-live、oxs-data-update、ib-gateway） | (1) 从 ECR 拉 `oxs`、`ib-gateway` image<br>(2) 读 SSM 里的 IBKR 连接设置（Ⓒ）<br>(3) 读 SSM SecureString 里的 IBKR 用户名、密码，只给 ib-gateway（Ⓓ）<br>(4) 往 CloudWatch Logs 写日志 | — |
-| task role `oxs` | oxs-live、oxs-data-update 的代码运行时用 | 读写 S3 bucket `oxs-s3-bucket-1213`（Ⓗ） | 不能读 SSM |
+| task role `oxs` | oxs-live 的代码运行时用 | 读写 S3 的 `providers/`、`gold/`（调仓前增量更新数据）、`strategy/`、`accounts/`，读 `feature/`；能列出桶里的文件名（Ⓗ，AD-10） | 不能写 `feature/`、`research/`；不能读 SSM |
+| task role `oxs-data-update` | oxs-data-update 的代码运行时用 | 读写 S3 的 `providers/`、`gold/`、`feature/`、`research/news/`；能列出桶里的文件名（Ⓗ，AD-10） | 不能读写 `strategy/`、`accounts/`；不能读 SSM |
 | task role `oxs-research` | oxs-research 的代码运行时用 | (1) 读写 S3 的 `research/`，读 `providers/fed/` 和 `gold/`（只读，PR 11）；能列出桶里的文件名，这样没有的文件读成没有，不是没权限（Ⓗ，AD-63）<br>(2) 调用 Bedrock 的 Amazon Nova Micro（`bedrock:InvokeModel`，只限 `amazon.nova-micro-v1:0` 的 foundation model ARN，Ⓢ，AD-61） | 不能读写 `strategy/`、`accounts/`；不能读 SSM |
 | task role `ib-gateway` | ib-gateway | 无（不访问任何 AWS 资源） | — |
-| EventBridge Scheduler 的 IAM role `oxs-scheduler` | EventBridge Scheduler | 只有 `ecs:RunTask`、`iam:PassRole`，限定在 oxs-live、oxs-data-update（AD-26） | — |
+| EventBridge Scheduler 的 IAM role `oxs-scheduler` | EventBridge Scheduler | 只有 `ecs:RunTask`、`iam:PassRole`，限定在 oxs-live、oxs-data-update、oxs-research 和它们的 role（AD-26） | — |
 | Lambda 的 IAM role `oxs-cost-stop` | Lambda `oxs-cost-stop`（AD-47） | (1) 列出、停用 schedule group `oxs-live-sg`、`oxs-research-sg` 里的 schedule；停用时要把 `oxs-scheduler` 交回给 schedule（`iam:PassRole`）<br>(2) 把 ib-gateway 的 desired count 改成 0（`ecs:UpdateService`）<br>(3) 往 CloudWatch Logs 写自己的日志 | 不能删除任何资源 |
 | Lambda 的 IAM role `oxs-research-stop` | Lambda `oxs-research-stop`（AD-65） | (1) 列出、停用 schedule group `oxs-research-sg` 里的 schedule；停用时要把 `oxs-scheduler` 交回给 schedule（`iam:PassRole`）<br>(2) 往 CloudWatch Logs 写自己的日志 | 不能删除任何资源；不能改 `oxs-live-sg` 和 ib-gateway |
 
@@ -319,6 +320,10 @@ ib-gateway 的 task 由 ECS 启动时（发布、AZ 故障，和 rebalance 无�
 | root 账号 | 不用于日常操作 | 开 MFA（AD-19） |
 
 ![I3 身份与密钥](I3-identity-secrets.svg)
+
+IBKR 用户名在 IBKR 里管理，不是 AWS 身份。prod 是 Account Owner 的 IBKR 账户，按用途分五个用户名；dev 是 Quant Developer 的 IBKR 账户，有两个用户名。同一用户名同时只能登录一处（AD-3、AD-56）。IB Gateway 用的自动交易用户名、prod paper 用户名，密码存在上表的 SSM SecureString 里。谁用哪个用户名见下图（2026-12-28 从 C1 移来）。
+
+![I3 IBKR 用户名](I3-ibkr-usernames.svg)
 
 ### 5.4 存储
 
@@ -488,7 +493,7 @@ Quant Developer 在本机 `infra/` 下运行 `npx aws-cdk deploy <stack> -c env=
 |---|---|---|---|
 | `oxs-storage` | 已部署（`infra/storage_stack.py`） | S3 bucket `oxs-s3-bucket-1213`；termination protection 开启，删 stack 时不删 bucket | — |
 | `oxs-network` | 已部署（`infra/network_stack.py`） | VPC、2 个 public subnet、Internet Gateway、S3 gateway endpoint、route table、security group、private DNS namespace `oxs.local` | — |
-| `oxs-identity` | 已部署（`infra/identity_stack.py`） | IAM task execution role、task role、SSM 连接设置（`ACCOUNT_ID` 和登录参数除外，AD-52） | — |
+| `oxs-identity` | 已部署（`infra/identity_stack.py`） | IAM task execution role、task role（`oxs`、`oxs-data-update`、`oxs-research`、`ib-gateway`）、SSM 连接设置（`ACCOUNT_ID` 和登录参数除外，AD-52） | — |
 | `oxs-compute` | 已部署（`infra/compute_stack.py`） | ECS cluster、task definition `oxs-live`、`oxs-data-update`、`oxs-research`、`ib-gateway`、ECS service `ib-gateway`、ECR repository、log group、schedule group `oxs-live-sg` 和 schedule（从 `strategy/*/config.yaml` 生成）、schedule group `oxs-research-sg` 和 schedule `oxs-research`（AD-63、AD-65）、role `oxs-scheduler` | `oxs-network`、`oxs-identity` |
 | `oxs-ops` | 已部署（`infra/ops_stack.py`） | EventBridge rule、task 停止事件的 log group、alarm 和 metric filter（含每个上线策略的回撤 alarm）、dashboard `OXS-Infra`、`OXS-Strategy`、SNS topic `oxs-alerts`、`oxs-cost-stop`、`oxs-research-stop`，budget `oxs-live-budget`、`oxs-research-budget`，Lambda `oxs-cost-stop`、`oxs-research-stop` 和它们的 role | `oxs-compute`（metric filter 挂在它建的 log group 上）；读 `strategy/deployments.yaml` 和 `strategy/*/config.yaml` |
 
@@ -508,7 +513,7 @@ Quant Developer 在本机 `infra/` 下运行 `npx aws-cdk deploy <stack> -c env=
 
 1. **测试**：make 里哪些检查要先通过：未定义（PD-20）。
 2. **构建**：在 Quant Developer 本机构建、准备两个 image（AD-30）。
-   - `oxs`：仓库根目录的 `Dockerfile`，`make image` 构建 linux/arm64（Graviton）；image 里设 `OXS_GIT_SHA` = 当前提交，工作区有没提交的改动时拒绝构建。只装 task 用到的依赖，不加 provenance、SBOM 记录，ECR 只保留最近 3 个（AD-58）。image 里只有 `src/`、`strategy/` 和 `docs/architecture/Data_architecture/D3_physical/schemas/`：`oxs.research.hypothesis` 用这些 D3 schema 校验模型的回答和写出的文件。task 运行时只写 `data/`、`strategy/`、`accounts/`，这三个文件夹归非 root 用户 `oxs`，其他地方不可写；代码新增写本地的文件夹时要同时改 `Dockerfile`，`tests/unit_test/runtime/test_task.py` 会检查。
+   - `oxs`：仓库根目录的 `Dockerfile`，`make image` 构建 linux/arm64（Graviton）；image 里设 `OXS_GIT_SHA` = 当前提交，工作区有没提交的改动时拒绝构建。只装 task 用到的依赖，不加 provenance、SBOM 记录，ECR 只保留最近 3 个（AD-58）。image 里只有 `src/`、`strategy/` 和 `docs/architecture/Data_architecture/D3_physical/schemas/`：`oxs.agent_hypothesis` 用这些 D3 schema 校验模型的回答和写出的文件。task 运行时只写 `data/`、`strategy/`、`accounts/`，这三个文件夹归非 root 用户 `oxs`，其他地方不可写；代码新增写本地的文件夹时要同时改 `Dockerfile`，`tests/unit_test/runtime/test_task.py` 会检查。
    - `ib-gateway`：linux/amd64（IBKR 只有 x64 安装包）；社区 image `gnzsnz/ib-gateway` 的 stable 系列（AD-44），版本写在 `cdk.json` 的 `ib_gateway_version`，`make ib-gateway-image` 原样复制到我们的 ECR，打印 digest 写进 `ib_gateway_digest`，task definition 按 digest 引用（AD-43）。
    - image tag 用 git sha 或 IB Gateway 版本号，不用 `latest`；ECR 的 tag 不能覆盖（AD-31）。
 3. **推送**：`make push-image` 把 `oxs` 推到 ECR，经 internet，HTTPS。
@@ -536,7 +541,7 @@ Quant Developer 在本机 `infra/` 下运行 `npx aws-cdk deploy <stack> -c env=
 | `oxs-data-update`（ARM64，1 vCPU / 4 GB，含 public IPv4）：IBKR 每月约 5.5 小时，Fed 新闻每次约 1 分钟 | 按次运行 | IBKR 约 $0.32，Fed 新闻约 $0.02 |
 | Cloud Map private DNS namespace `oxs.local`（Route 53 private hosted zone $0.50，注册的 Gateway $0.10） | 固定月费 | $0.60 |
 | `oxs-research`（ARM64，0.5 vCPU / 2 GB，含 public IPv4，AD-63）：每个交易日一次，每次约 5 分钟 | 按次运行 | 约 $0.06 |
-| Amazon Bedrock 的 Amazon Nova Micro（输入 $0.049、输出 $0.196 / 百万 token，AD-61）：workflow 阶段 2026-12-27 在本机试过一天 $0.0065；workflow 和 agent 阶段每月约 1254 万输入、110 万输出 | 按 token | 约 $0.83，不算进合计（最多 $3，NFR-21） |
+| Amazon Bedrock 的 Amazon Nova Micro（输入 $0.049、输出 $0.196 / 百万 token，AD-61）：摘要由代码分批写、假设由 agent 提出（PR 11），2026-12-27 在本机对 35 篇新闻试跑一次 $0.004；每月约 594 万输入、33 万输出 | 按 token | 约 $0.36，不算进合计（最多 $3，NFR-21） |
 | S3（$0.024 / GB·月；现在是空的，假设 5 GB） | 按存储量 | 约 $0.12 |
 | ECR（$0.10 / GB·月；`oxs` 最多 3 个 image，每个约 0.22 GB，`ib-gateway` 约 0.57 GB，共约 1.3 GB，AD-58） | 按存储量 | 约 $0.13 |
 | CloudWatch：metric 2 + 每个上线的 deployment 4 个、alarm 2 + 每个 deployment 1 个、dashboard 2 个（AD-60）、Logs 5 GB 以内、Logs Insights 查询（打开 dashboard 时按扫描量，每月不到 $0.01） | 免费额度内 | $0；第 3 个 deployment 起 metric 每个 deployment +$1.20 |
@@ -554,7 +559,7 @@ schedule 没启用时 Gateway 不运行，每月只有固定月费约 $0.6。启
 - **编号**：图上的步骤编号（例如 ㉘.2、⑩）和 C4 的 [workspace.dsl](../System_architecture/workspace.dsl) 是同一套编号、同一个含义；拉 image、写日志、DNS 查询是 ECS 和 VPC 自己做的事，C4 不画，所以没有编号。用到步骤编号的图，图例里列出这些编号的含义，行在 [common/steps.iuml](common/steps.iuml) 里定义，名字抄 [registry.md](../Data_architecture/registry.md) R4。
 - **连线标号**：线上的圈字母（Ⓐ–Ⓜ）是连接的标号，每个标号是一种连接（从谁到谁、走哪个出口、用什么协议），在 [common/links.iuml](common/links.iuml) 里定义一次，本文件夹的图共用。每张图的图例只列这张图用到的行；一条线上写几个标号，就有几种连接走这条线。用圈字母不用圈数字，是为了不和 C4 的步骤编号混用。
 - **未定义**：橙色点线框表示第 3.2 节里"建议"或"待定"的事。决定之后，把它移到第 3.1 节，并在图上改成实线框。
-- **文字颜色**：图上红色是 AWS service（ECS、S3、IAM），紫色是 AWS 资源类型和概念（task、security group、public IP），蓝色是我们的任务、服务、命令（`oxs-live`、`performance`），绿色是我们给 AWS 资源起的名字（`sg-oxs-task`、`oxs-s3-bucket-1213`）。颜色由 `$aws`、`$awst`、`$job`、`$res` 四个函数给出，定义在 [render/text-colors.iuml](../System_architecture/render/text-colors.iuml)，C4、D4 的图用同一套。
+- **文字颜色**：图上 AWS service（ECS、S3、IAM）不上色，紫底白字是 AWS 资源类型和概念（task、security group、public IP），深灰底白字是 ECS task、ECS service 的名字（`oxs-live`、`ib-gateway`），红底白字是我们的命令和任务（`rebalance`、`performance`），绿底白字是我们给 AWS 资源起的名字（`sg-oxs-task`、`oxs-s3-bucket-1213`）；上色的四类都带底色，在白底和蓝色的 container 框里都看得清。颜色由 `$aws`、`$awst`、`$ecs`、`$cmd`、`$res` 五个函数给出，定义在 [render/text-colors.iuml](../System_architecture/render/text-colors.iuml)，C4、D4 的图用同一套。
 - **换行**：方框里的文字不自动换行（`common/style.iuml` 关掉了 awslib14 的自动换行），每行在意思完整的地方手动写 `\n`，一行不超过约 28 个汉字。
 - **标号都有解释**：图上出现的每个连线标号、步骤编号，都要在这张图上方的图例表里找得到。
 - **资源清单**：我们创建的 AWS 资源只列在第 1 节的表里，图上不重复列；I6 按费用列出收费的资源，是唯一的例外。

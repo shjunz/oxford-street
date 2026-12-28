@@ -20,7 +20,7 @@ from aws_cdk import aws_iam as iam
 from aws_cdk import aws_s3 as s3
 from aws_cdk import aws_ssm as ssm
 
-from deploy_config import GATEWAY, GATEWAY_HOST, RESEARCH_TASK, SSM_PREFIX, ssm_name
+from deploy_config import DATA_TASK, GATEWAY, GATEWAY_HOST, RESEARCH_TASK, SSM_PREFIX, ssm_name
 
 # %%
 # Constants
@@ -29,6 +29,15 @@ from deploy_config import GATEWAY, GATEWAY_HOST, RESEARCH_TASK, SSM_PREFIX, ssm_
 # and reads and writes research/
 RESEARCH_READS = ["providers/fed/*", "gold/*"]
 RESEARCH_WRITES = "research/*"
+
+# S3 prefixes of oxs-live (AD-10): rebalance updates the data before it trades (providers/, gold/), reads the
+# shared features through the strategy's data.py, and owns strategy/ (records, deployments) and accounts/
+LIVE_READS = ["feature/*"]
+LIVE_WRITES = ["providers/*", "gold/*", "strategy/*", "accounts/*"]
+
+# S3 prefixes of oxs-data-update (AD-10): data_update writes bronze, gold and the shared features,
+# data_update_fed writes the Fed news and its index; it never touches strategy/ or accounts/
+DATA_WRITES = ["providers/*", "gold/*", "feature/*", "research/news/*"]
 
 # %%
 # Stack
@@ -52,7 +61,9 @@ class IdentityStack(cdk.Stack):
     execution_role : iam.Role
         oxs-task-execution: pulls images, writes logs, reads /oxs/ibkr/* (logins included).
     task_role : iam.Role
-        oxs: reads and writes the one bucket.
+        oxs (oxs-live): reads and writes providers/, gold/, strategy/, accounts/; reads feature/.
+    data_role : iam.Role
+        oxs-data-update: reads and writes providers/, gold/, feature/, research/news/.
     research_role : iam.Role
         oxs-research: reads providers/fed/ and gold/, reads and writes research/, calls the
         Bedrock model of the hypothesis config (AD-61, AD-63).
@@ -82,11 +93,19 @@ class IdentityStack(cdk.Stack):
             resources=[self.format_arn(service="ssm", resource="parameter",
                                        resource_name=SSM_PREFIX.strip("/") + "/*")]))
 
-        # Task role of oxs-live and oxs-data-update: the bucket and nothing else (AD-10)
+        # Task roles of oxs-live and oxs-data-update: only the prefixes each one uses (AD-10);
+        # listing the bucket is allowed so that a missing file reads as missing, not as denied
+        bucket = s3.Bucket.from_bucket_name(self, "Bucket", env_config.bucket_name)
         self.task_role = iam.Role(self, "TaskRole", role_name="oxs",
                                   assumed_by=iam.ServicePrincipal("ecs-tasks.amazonaws.com"))
-        bucket = s3.Bucket.from_bucket_name(self, "Bucket", env_config.bucket_name)
-        bucket.grant_read_write(self.task_role)
+        for prefix in LIVE_READS:
+            bucket.grant_read(self.task_role, prefix)
+        for prefix in LIVE_WRITES:
+            bucket.grant_read_write(self.task_role, prefix)
+        self.data_role = iam.Role(self, "DataRole", role_name=DATA_TASK,
+                                  assumed_by=iam.ServicePrincipal("ecs-tasks.amazonaws.com"))
+        for prefix in DATA_WRITES:
+            bucket.grant_read_write(self.data_role, prefix)
 
         # Task role of oxs-research: three prefixes of the bucket and one Bedrock model (AD-61, AD-63);
         # listing the bucket is allowed so that a missing file reads as missing, not as denied
@@ -106,7 +125,7 @@ class IdentityStack(cdk.Stack):
 # Bedrock model of oxs-research
 def research_model_arn(stack):
     """
-    ARN of the foundation model in src/oxs/research/hypothesis/config.yaml.
+    ARN of the foundation model in src/oxs/agent_hypothesis/config.yaml.
 
     Parameters
     ----------
@@ -119,7 +138,7 @@ def research_model_arn(stack):
         arn:aws:bedrock:{region}::foundation-model/{model}.
     """
 
-    from oxs.research.hypothesis.llm import load_config
+    from oxs.agent_hypothesis.llm import load_config
 
     config = load_config()
 

@@ -13,7 +13,7 @@ C4 图（`docs/architecture/System_architecture/`）讲**程序**怎么分；这
 | **D3 物理数据架构** | 存在哪、放多久 | 存储布局、物理 schema、保留规则 | 转换、任务 |
 | **D4 数据血缘** | 数据怎么流动、由哪个任务跑 | 数据集血缘、任务 DAG、执行流程 | 字段定义 |
 
-技术名词（S3、Parquet、ECS、EventBridge、模块名）只出现在 D3、D4。部署不在这里另画：哪个代码包跑在哪个节点上见 C4 的 [C2-deployment-ibkr.svg](../System_architecture/C2-deployment-ibkr.svg)；ECS、网络、安全、S3 bucket 的配置见 [docs/architecture/Infra_architecture/](../Infra_architecture/README.md)。
+技术名词（S3、Parquet、ECS、EventBridge、模块名）只出现在 D3、D4。部署不在这里另画：哪个代码包跑在哪个节点上见 C4 的 [Deployment-ibkr.svg](../System_architecture/Deployment-ibkr.svg)；ECS、网络、安全、S3 bucket 的配置见 [docs/architecture/Infra_architecture/](../Infra_architecture/README.md)。
 
 ## 2. 图清单（建议阅读顺序）
 
@@ -25,11 +25,11 @@ C4 图（`docs/architecture/System_architecture/`）讲**程序**怎么分；这
 | — | 数据字典 | 字段契约 | 每个实体的字段、类型、必填、时间语义 | D2.1、D2.2 | [data-dictionary.csv](D2_logical/data-dictionary.csv) |
 | D3.1 | 目标存储布局和保留规则 | 存储、生命周期 | 每个实体存在哪个文件，放多久、什么时候删？ | D2.1、D2.2、D4.2 | [svg](D3_physical/D3-1-storage-layout.svg) · [源](D3_physical/D3-1-storage-layout.puml) |
 | — | JSON Schema | 物理 schema | 每类元数据 JSON 的结构（机器可校验） | D2.2 | [schemas/](D3_physical/schemas/) |
-| D4.1 | 任务 DAG | 流水线 DAG | 有哪些任务，多久触发一次，按什么顺序跑哪些步骤？ | [C2-deployment-ibkr](../System_architecture/C2-deployment-ibkr.svg) | [svg](D4_lineage/D4-1-pipeline-dag.svg) · [源](D4_lineage/D4-1-pipeline-dag.puml) |
+| D4.1 | 任务 DAG | 流水线 DAG | 有哪些任务，多久触发一次，按什么顺序跑哪些步骤？ | [Deployment-ibkr](../System_architecture/Deployment-ibkr.svg) | [svg](D4_lineage/D4-1-pipeline-dag.svg) · [源](D4_lineage/D4-1-pipeline-dag.puml) |
 | D4.2 | 数据集血缘 | 血缘 | 每个数据集由谁经过什么转换得到？ | D4.1；实现 D2.1、D2.2 的实体 | [svg](D4_lineage/D4-2-dataset-lineage.svg) · [源](D4_lineage/D4-2-dataset-lineage.puml) |
 | D4.3 | 实盘交易轮执行流程 | 任务内部流程 | 一轮里每一步读写哪个对象？ | D4.1 | [svg](D4_lineage/D4-3-trading-round-execution.svg) · [源](D4_lineage/D4-3-trading-round-execution.puml) |
 
-**ERD、DAG、血缘、部署各自分开**：ERD 是 D2.1、D2.2；DAG 是 D4.1、D4.3；血缘是 D4.2；部署是 C2-deployment-ibkr。
+**ERD、DAG、血缘、部署各自分开**：ERD 是 D2.1、D2.2；DAG 是 D4.1、D4.3；血缘是 D4.2；部署是 Deployment-ibkr。
 
 另有三个不是图的文件：
 
@@ -46,7 +46,7 @@ C4 图（`docs/architecture/System_architecture/`）讲**程序**怎么分；这
 | D3.1 目标存储布局 | [C2-containers](../System_architecture/C2-containers.svg) 的 Store "共享数据"；箭头 ⑪（⑪.1、⑪.2、⑪.4、⑪.5）、㉙（data_update）（写），⑨、⑫.2、⑭、㉚（读） | "共享数据" = D3.1 的 `providers/`、`gold/` 和 `feature/` |
 | D4.1、D4.2 | [C3-etl](../System_architecture/etl/C3-etl.svg) 的四个分组：⑨-⑪.1 原始数据下载、⑪.2-⑪.4 数据清洗、⑪.5 共享特征、文件布局（框里是代码文件）；箭头 ⑨、⑩、⑪.1-⑪.5 | 原始数据下载 = ⑨、⑩、⑪.1；数据清洗 = ⑪.2、⑪.3、⑪.4；共享特征 = ⑪.5；文件布局 = D3.1 的路径规则 |
 | D4.2 | [C3-strategy](../System_architecture/strategy/C3-strategy.svg) 的 `config.yaml` → `data.py`；箭头 ⑫.1 | ⑫.1 由策略包的数据获取在 rebalance 里执行 |
-| D4.1、D4.3 | [C2-deployment-ibkr](../System_architecture/C2-deployment-ibkr.svg) 的 EventBridge、ECS Fargate（oxs-live、oxs-data-update）、S3、SSM Parameter Store、IB Gateway；步骤 ⑦-㉙ | 部署不另画；D4.1 的 data_update = ECS task oxs-data-update；D4.3 的每一步编号和 C2-deployment-ibkr 相同 |
+| D4.1、D4.3 | [Deployment-ibkr](../System_architecture/Deployment-ibkr.svg) 的 EventBridge、ECS Fargate（oxs-live、oxs-data-update）、S3、SSM Parameter Store、IB Gateway；步骤 ⑦-㉙ | 部署不另画；D4.1 的 data_update = ECS task oxs-data-update；D4.3 的每一步编号和 Deployment-ibkr 相同 |
 | 全部 | C4 的 ①-㉚ 编号 | 同一个编号在 C4 和数据图里是同一步、同一个含义；每一步的 C4 文字、出现在哪张 C4 图见 registry.md R4 |
 
 ## 4. 读图约定
@@ -56,9 +56,9 @@ C4 图（`docs/architecture/System_architecture/`）讲**程序**怎么分；这
 - **ID**：域（`REF`、`MKT`、`STR`、`EXE`、`RES`、`CAT`）、实体（PascalCase）、数据集（`层.名字`）、步骤（①-㉚）、任务（`data_update_{provider}`、`data_update_fed`、`research_hypothesis`、`trading_round_{strategy}`、`backtest_{strategy}`、`daily_sim_{strategy}`）在所有图里写法一致，定义见 registry.md。
 - **实体编号**：每个实体有一个固定编号 `域-序号`，例如 `STR-3` = Run，全表见 registry.md R2。D1、D2 标在实体名前，D3、D4 标在实体名和它的文件名前，数据字典是"实体编号"列；搜同一个编号就能找到这个实体的定义、文件和读写它的步骤。
 - **底色只表示域**：绿 = REF，蓝 = MKT，橙 = STR，粉 = EXE，米黄 = RES，紫 = CAT，黄 = 系统外部，灰 = 数据层或基础设施。D1、D2.1、D2.2、D3.1、D4.2 用同一套颜色，所以同一个实体在各级图上颜色相同。例外是 D4.1：深蓝卡片 = 任务名，黄色卡片 = 触发频率。
-- **文字颜色**：和 C4、I 图用同一套：红 = AWS service（S3、EventBridge），紫 = AWS 资源类型和概念（ECS task、versioning），蓝 = 我们的任务、服务、命令（`rebalance`、`data_update`），绿 = 我们给 AWS 资源起的名字（`oxs-s3-bucket-1213`）。`.puml` 里写成 `$aws("S3")`、`$awst("ECS task")`、`$job("rebalance")`、`$res("oxs-s3-bucket-1213")`，函数在 C4 的 [render/text-colors.iuml](../System_architecture/render/text-colors.iuml)。
+- **文字颜色**：和 C4、I 图用同一套：AWS service（S3、EventBridge）不上色，紫底白字 = AWS 资源类型和概念（ECS task、versioning），深灰底白字 = ECS task、ECS service 的名字（`oxs-live`、`oxs-data-update`），红底白字 = 我们的命令和任务（`rebalance`、`data_update`），绿底白字 = 我们给 AWS 资源起的名字（`oxs-s3-bucket-1213`）。`.puml` 里写成 `$aws("S3")`、`$awst("ECS task")`、`$ecs("oxs-live")`、`$cmd("rebalance")`、`$res("oxs-s3-bucket-1213")`，函数在 C4 的 [render/text-colors.iuml](../System_architecture/render/text-colors.iuml)。
 - **换行**：方框文字不按宽度自动换行（`common/style.iuml` 设了 `wrapWidth 0`，C4 和 I 图也一样），每行在意思完整的地方手动写 `\n`，一行不超过约 28 个汉字。
-- **边框**：实线黑框 = 已经决定的设计；橙色点线框 = 未定义。图上只画已经决定的设计，代码还没做到的地方列在 [docs/src_next_update/](../../src_next_update/)。
+- **边框**：实线黑框 = 已经决定的设计；橙色点线框 = 未定义。图上只画已经决定的设计，代码还没做到的地方列在 [docs/next_update/src_update/](../../next_update/src_update/)。
 - **编号**：步骤编号 ①-㉚ 只有一套，定义在 C4 的 [workspace.dsl](../System_architecture/workspace.dsl)，数据图直接用；带小数点的是子步骤，例如 ⑪.2 是 ⑪ 的第 2 步。全表见 registry.md R4。生成图之前脚本会检查：D 图用了 C4 没有的编号，或 R4 的文字和 C4 不一样，就报错。
 - **一步有多个作用**：按执行顺序写成 (1)、(2)、(3)，每个占一行，不用"｜"连成一句；C4 图里的表格也一样。
 - **箭头**：每张图的图例写明本图每种箭头的含义。各图的箭头意思不同：D1 = 业务关系，D2 = 记录怎么对应，D3 = 存在哪个文件、按什么规则保留，D4.1 = 先后顺序，D4.2 = 数据流，D4.3 = 向下是先后顺序、向右是这一步读写什么。C1–C3 = 数据流，C4 = 代码依赖。图例缺箭头说明，生成图时会报错。
@@ -96,7 +96,7 @@ C4 图（`docs/architecture/System_architecture/`）讲**程序**怎么分；这
 | CAT-11 Report | PDF；每日回测收益是 CSV | 策略 | — | PDF 一次运行一个文件；backtest-returns.csv 每次回测覆盖 |
 | CAT-9 AuditLog + CAT-10 ObjectEntry | JSON | 供应商 / 策略 | — | 每个任务一个文件 |
 
-**账本怎么写**：账本只存在 S3（和 C2-deployment-ibkr 一致）。
+**账本怎么写**：账本只存在 S3（和 Deployment-ibkr 一致）。
 
 - 写完立刻上传：⑧ 写上一交易日的净值、⑯.3 写状态、㉓ 写 pending_new、⑰ 写下单前的持仓和保证金、㉕.3 写状态、㉕.4 写净值、收盘后的持仓和保证金之后（⑯.3、㉓、㉕.3 写状态时同时追加订单状态变化事件），马上把这一个文件 PUT 到 S3，不等任务结束（㉙）。㉓ 发单直接失败 = IBKR 没收到，从账本删掉这条。发单后 container 死掉也不会丢记录；当天重跑还有 ㉒ 查 IBKR orderRef 兜底。
 - 加锁：任务开始时用条件写（`If-None-Match: *`）建 `_meta/lock`，已存在就退出；任务结束删除。锁里写 `started_at` 和 `expires`，过期的锁视为崩溃留下的，用 `If-Match` 覆盖；任务在锁过期之前自己停下。同一策略同一时间只有一个任务在跑，整文件上传不会互相覆盖。
@@ -159,8 +159,8 @@ C4 图（`docs/architecture/System_architecture/`）讲**程序**怎么分；这
 
 **不定时的操作**（不需要单独的任务）：
 
-- 回补历史（命令还没有，见[待更新清单](../../src_next_update/2026_12_08.md)）：手动运行 data_update，带起止日期。⑩、⑪.1 写成新的 bronze 文件，⑪.4 只重写涉及的年分区；写进来的行 `known_from` = 这次的下载时间，所以过去某一时刻的按时点结果不变。
-- 新加字段或新表（命令还没有，见[待更新清单](../../src_next_update/2026_12_08.md)）：data_update 跳过 ⑩ 和 ⑪.1，从已有 bronze 重放 ⑪.3、⑪.4。
+- 回补历史（命令还没有，见[待更新清单](../../next_update/src_update/2026_12_28_plan.md)）：手动运行 data_update，带起止日期。⑩、⑪.1 写成新的 bronze 文件，⑪.4 只重写涉及的年分区；写进来的行 `known_from` = 这次的下载时间，所以过去某一时刻的按时点结果不变。
+- 新加字段或新表（命令还没有，见[待更新清单](../../next_update/src_update/2026_12_28_plan.md)）：data_update 跳过 ⑩ 和 ⑪.1，从已有 bronze 重放 ⑪.3、⑪.4。
 - 新特征或改特征定义：改策略 config.yaml 的 `features`、`version` 加 1，下一次 data_update 的 ⑪.5 从 gold 全量算，写新的 `v{n}`；旧版本不动。之后每次只从 gold 变了的年份起重算。
 - 特征只按最新 gold 算：gold 修订后，同一版本里受影响的年份重算并覆盖，不保留修订前的值。
 - 使用者本机下载（㉚）：Quant Researcher / Developer 自己从 S3 拉，不经过 ECS。

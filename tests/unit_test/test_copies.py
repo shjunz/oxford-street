@@ -1,6 +1,6 @@
 """
-test_copies.py - The files kept twice, so that oxs.live and oxs.simulation
-never import each other, and the backtest returns file they exchange.
+test_copies.py - The files kept twice (oxs.simulation and oxs.risk.post_trade),
+and the backtest returns file that oxs.simulation writes and oxs.live reads.
 """
 
 # %%
@@ -16,7 +16,6 @@ from tests.schema_check import ROOT
 # Copies
 
 @pytest.mark.parametrize("first, second", [
-    ("live/loader.py", "simulation/loader.py"),
     ("simulation/performance_metrics.py", "risk/post_trade/performance_metrics.py"),
     ("simulation/report_table.py", "risk/post_trade/report_table.py")])
 def test_copies_are_identical(first, second):
