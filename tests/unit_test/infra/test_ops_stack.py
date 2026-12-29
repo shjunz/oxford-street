@@ -28,7 +28,7 @@ def ops(synth, make_env):
 SECTIONS = {
     "OXS-Infra": ["Overview", "Cost Control", "Runtime & Scheduling", "Research", "Strategy", "ETL", "Simulation",
                   "Live & IBKR Gateway", "Pre-trade Risk", "Execution", "Post-trade Risk",
-                  "Storage, Network & Security", "Alerts & Incidents"],
+                  "Storage, Network & Security", "Alerts & Incidents", "Engineering Metrics"],
     "OXS-Strategy": ["Overview", "Research", "Strategy", "ETL & Data Quality", "Simulation", "Live Portfolio",
                      "Pre-trade Risk", "Execution", "Post-trade Risk & Attribution", "IBKR Reconciliation",
                      "Rebalance & Deployment History"],
@@ -194,7 +194,7 @@ def test_only_two_dashboards(ops, resources):
 
     assert set(_boards(ops, resources)) == {DASHBOARD, STRATEGY_DASHBOARD} == {"OXS-Infra", "OXS-Strategy"}
 
-@pytest.mark.parametrize("name, count", [("OXS-Infra", 13), ("OXS-Strategy", 11)])
+@pytest.mark.parametrize("name, count", [("OXS-Infra", 14), ("OXS-Strategy", 11)])
 def test_dashboard_sections_and_filters(ops, resources, name, count):
     """
     Each dashboard has its numbered sections in order, and the account, strategy, deployment and task
@@ -240,6 +240,18 @@ def test_infra_dashboard_reads_the_logs_and_metrics(ops, resources):
     assert "/aws/events/oxs-task-stopped" in body and "toMillis(detail.startedAt)" in body
     assert all(f"/ecs/{task}" in body for task in TASKS) and "/aws/lambda/oxs-cost-stop" in body
     assert "ispresent(oxs_step) and depth = 0" in body and "ispresent(oxs_run)" in body
+
+def test_engineering_metrics_section(ops, resources):
+    """
+    Section 14 of OXS-Infra sums up the engineering metrics: P95 run time, task success rate from the exit
+    codes, the AI evaluation of oxs-research, the LLM calls, the news downloaded, and N/A for what is not measured.
+    """
+
+    body = _boards(ops, resources)["OXS-Infra"]
+    assert "pct(seconds, 95) as p95_s" in body and "1 - least(abs(exit_code), 1)" in body
+    assert "success_pct" in body and 'oxs_event = \\"hypothesis\\"' in body and "adoption_pct" in body
+    assert "summary_invalid_pct" in body and "hypothesis_invalid_pct" in body and 'oxs_event = \\"llm_call\\"' in body
+    assert "NewsBytes" in body and "Scalability" in body and "Productivity" in body
 
 def test_dashboard_without_alarms(synth, make_env, resources):
     """

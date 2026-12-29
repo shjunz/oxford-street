@@ -20,7 +20,7 @@
 | [3_Task_report/daily_sim/](3_Task_report/daily_sim/) | 每日仿真结果 CSV（没有 PDF） | 上线后每个交易日追加一天 | `python -m oxs.simulation daily-sim {name}` |
 | [3_Task_report/live/](3_Task_report/live/) | 实盘报告 PDF | 上线后每个交易日收盘后 | `python -m oxs.live performance {name}` |
 
-每日仿真本身不出 PDF，它和实盘的对比在实盘报告的第 3 页。
+每日仿真本身不出 PDF，它和实盘的对比在实盘报告的第 4 页。
 
 真实运行写出的报告不在这里，在下面这些地方（prod 的 bucket 是 `oxs-s3-bucket-1213`）：
 
@@ -36,7 +36,7 @@
 | `3_Task_report/backtest/backtest-returns.csv` | 每日回测收益和等权基准收益，实盘报告拿它做对比 |
 | `3_Task_report/daily_sim/sim-pnl.csv` | 每个交易日一行：仿真盈亏、手续费、滑点、用到的成本假设、代码版本 |
 | `3_Task_report/daily_sim/sim-positions.csv` | 每个交易日每个品种一行：收盘时的仿真持仓 |
-| `3_Task_report/live/{最后交易日}-live-trading.pdf` | 第 1 页实盘收益和回撤，第 2 页成交和滑点，第 3 页实盘减仿真的归因 |
+| `3_Task_report/live/{最后交易日}-live-trading.pdf` | 第 1 页实盘收益和回撤，第 2 页持仓和成本，第 3 页成交和滑点，第 4 页实盘减仿真的归因（样例是加持仓页之前生成的，还没有第 2 页） |
 | `3_Task_report/live/strategy-pnl.csv` | 策略每日盈亏；启用回撤降仓时，`rebalance` 用它算回撤 |
 | `3_Task_report/live/performance-attribution.csv` | 每个交易日的实盘收益减仿真收益，以及拆出的各项 |
 
@@ -65,4 +65,4 @@ dashboard 样例指 `OXS-Infra`、`OXS-Strategy` 两个 CloudWatch dashboard 按
 
 - **示例数字**：这段时间没有数据的 widget 用 `build.py` 里的示例值，页面上标「示例数字」；策略的累计收益、回撤和每日 PnL 用 [3_Task_report/live/strategy-pnl.csv](3_Task_report/live/strategy-pnl.csv) 的本机重放。
 - **dashboard 改了**：表格多了列、少了列或者 metric 变了，`build.py` 和它的测试会报错，按报错补上或删掉示例值，deploy `oxs-ops` 后重新生成。
-- **怎么看**：每个 section 后面那页写这一节回答什么问题、每个 widget 怎么看、异常时做什么，只在 PDF 里，不在 CloudWatch 上。文字在 [reading-guide.md](../../render/dashboard_example/reading-guide.md)，一个 `##` 对应一个 section、一个 `####` 对应一个 widget；改完运行 `make dashboard-examples FROM_JSON=1`。现在只写了 `OXS-Strategy`；dashboard 加减 section 或改 widget 标题时，`build.py` 和它的测试会报出 reading-guide.md 缺的或多的。
+- **怎么看**：每个 section 后面那页写这一节回答什么问题、每个 widget 怎么看、异常时做什么，只在 PDF 里，不在 CloudWatch 上。文字在 [reading-guide.md](../../render/dashboard_example/reading-guide.md)，一个 `##` 对应一个 section、一个 `####` 对应一个 widget；改完运行 `make dashboard-examples FROM_JSON=1`。`OXS-Infra`、`OXS-Strategy` 都写了；dashboard 加减 section 或改 widget 标题时，`build.py` 和它的测试会报出 reading-guide.md 缺的或多的。

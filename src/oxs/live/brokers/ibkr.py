@@ -331,7 +331,9 @@ def _save_orders(path, orders):
 def _merge(ledger, live):
     """
     The ledger with each order IBKR still knows replaced by IBKR's view; the
-    ledger's submission time is kept.
+    ledger's submission time is kept. IBKR reports an order quantity of 0
+    for an order completed before this connection, so then the ledger's
+    quantity is kept, or the filled quantity for an order not in the ledger.
 
     Parameters
     ----------
@@ -353,12 +355,18 @@ def _merge(ledger, live):
     >>> m = _merge({sent.client_order_id: sent}, {now.client_order_id: now})
     >>> m[sent.client_order_id].status, m[sent.client_order_id].submitted_at.hour
     ('filled', 15)
+    >>> done = replace(now, qty=0.0)
+    >>> _merge({sent.client_order_id: sent}, {done.client_order_id: done})[sent.client_order_id].qty
+    10.0
+    >>> _merge({}, {done.client_order_id: done})[done.client_order_id].qty
+    10.0
     """
 
     merged = dict(ledger)
     for cid, r in live.items():
         old = ledger.get(cid)
-        merged[cid] = replace(r, submitted_at=(old.submitted_at if old else None) or r.submitted_at)
+        qty = r.qty or (old.qty if old else 0.0) or r.filled_qty
+        merged[cid] = replace(r, qty=qty, submitted_at=(old.submitted_at if old else None) or r.submitted_at)
 
     return merged
 

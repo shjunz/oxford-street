@@ -10,7 +10,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from oxs.risk import risk_pnl_gaps, risk_strategy_pnl, risk_strategy_returns
+from oxs.risk import risk_pnl_gaps, risk_strategy_pnl, risk_strategy_positions, risk_strategy_returns
 
 # %%
 # Helpers
@@ -42,6 +42,49 @@ def test_total_equals_cash_plus_open_value():
     cash = (-2 * 100.0 + 5 * 104.0) * 5
     assert pnl["pnl"].sum() == pytest.approx(cash - 3 * 99.0 * 5 - 3.0)
     assert pnl["pnl"].tolist() == pytest.approx([8.5, 43.5, 60.0])
+
+def test_positions_match_the_pnl_and_flip_resets_the_entry():
+    """
+    Buy 2 at 100, then sell 5 at 104: short 3 entered at 104, valued at the
+    last close 99. The open P&L plus what was realized equals the P&L before
+    commissions, and the commissions of both orders belong to the contract.
+    """
+
+    orders = [_order("2026-12-14", "buy", 2, 100.0), _order("2026-12-15", "sell", 5, 104.0, reason="adjust")]
+    fills = [{"client_order_id": o.client_order_id, "qty": o.filled_qty, "commission": 1.5} for o in orders]
+    closes = pd.DataFrame({"1": [101.0, 103.0, 99.0]}, index=DAYS)
+    p = risk_strategy_positions(orders, fills, closes, 10000.0).iloc[0]
+    assert (p["qty"], p["avg_price"], p["close"], p["close_session"]) == (-3.0, 104.0, 99.0, DAYS[-1])
+    assert (p["notional"], p["weight"], p["open_pnl"], p["commission"]) == (-1485.0, -0.1485, 75.0, 3.0)
+    pnl = risk_strategy_pnl(orders, fills, closes, SESSIONS)
+    realized = 2 * (104.0 - 100.0) * 5
+    assert p["open_pnl"] + realized - p["commission"] == pytest.approx(pnl["pnl"].sum())
+
+def test_positions_average_cost_and_closed_contracts():
+    """
+    Adding to a position moves the average price, reducing it does not; a
+    contract traded back to flat is not listed; the largest notional comes
+    first; a contract without a close is valued at its last fill.
+    """
+
+    orders = [_order("2026-12-14", "buy", 1, 100.0), _order("2026-12-15", "buy", 3, 108.0, reason="adjust"),
+              _order("2026-12-16", "sell", 2, 120.0, reason="adjust"),
+              _order("2026-12-14", "buy", 4, 50.0, key="2"), _order("2026-12-15", "sell", 4, 55.0, key="2"),
+              _order("2026-12-16", "buy", 1, 3000.0, key="3")]
+    closes = pd.DataFrame({"1": [101.0, 109.0, 118.0], "2": [51.0, 54.0, 56.0]}, index=DAYS)
+    p = risk_strategy_positions(orders, [], closes, 10000.0)
+    assert p["symbol"].tolist() == ["C3", "C1"]
+    assert p.loc[1, ["qty", "avg_price", "close"]].tolist() == [2.0, 106.0, 118.0]
+    assert p.loc[0, "close"] == 3000.0 and pd.isna(p.loc[0, "close_session"])
+    assert p["commission"].tolist() == [0.0, 0.0]
+
+def test_no_positions_gives_empty_table():
+    """
+    Without a fill there is nothing held: an empty table with all columns.
+    """
+
+    p = risk_strategy_positions([], [], pd.DataFrame(), 10000.0)
+    assert p.empty and "open_pnl" in p.columns
 
 def test_roll_uses_each_contracts_own_prices():
     """

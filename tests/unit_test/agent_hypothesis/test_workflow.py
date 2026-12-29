@@ -198,6 +198,29 @@ def test_failed_call_still_records_the_cost(downloaded):
     run, = _runs()
     assert not run["proposed"] and run["cost_usd"] > 0 and len(_summary_rows()) == 2
 
+def test_run_event_counts_checks_and_reviews(downloaded, monkeypatch):
+    """
+    The run's hypothesis event counts the model's answers checked and dropped (a summary with a ref not in the
+    request, hypotheses that fail their checks) and the reviews of the earlier hypotheses read in HY1.
+    """
+
+    news.save(EARLIER, {"press_all": [A1], "speeches": []}, False)
+    earlier, = workflow.research_hypothesis(EARLIER, _client())
+    review.review(earlier["hypothesis_id"], "adopted", None, "qr", datetime(2026, 12, 24, 9, tzinfo=timezone.utc))
+    events = []
+    monkeypatch.setattr(workflow, "print_event", lambda kind, fields: events.append((kind, fields)))
+
+    def summaries(request):
+        answer = _summaries(request)
+        return {"summaries": [*answer["summaries"], {"ref": "N9", "relevant": True, "summary": "Not asked."}]}
+
+    workflow.research_hypothesis(TODAY, _client([_hypothesis(cited=["S2"]), _hypothesis()], summaries))
+    (kind, event), = events
+    assert kind == workflow.RESEARCH
+    assert (event["summaries_checked"], event["summaries_invalid"]) == (3, 1)
+    assert (event["hypotheses_checked"], event["hypotheses_invalid"]) == (2, 1)
+    assert (event["adopted"], event["rejected"], event["pending"]) == (1, 0, 0)
+
 def test_earlier_hypotheses_and_reviews_are_shown(downloaded):
     """
     The agent's past_hypotheses tool gives the earlier hypotheses with their

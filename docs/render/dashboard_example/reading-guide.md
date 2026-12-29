@@ -167,7 +167,7 @@
 - 每种运行一行，按程序自己记的秒数算。
   - `oxs_run`：运行的命令。
   - `runs`：次数。
-  - `avg_s`、`max_s`：每次运行的平均、最长秒数。
+  - `avg_s`、`p95_s`、`max_s`：每次运行的平均、95% 分位（95% 的运行不超过它）、最长秒数。
   - `steps_s`：每次运行里最外层步骤的平均秒数之和。
 - 正常：rebalance 约 1–2 秒，performance 几秒，data_update 约 3 分钟。
 - 异常：`max_s` 比 `avg_s` 大很多；rebalance 接近 10 分钟的调仓窗口。
@@ -208,7 +208,7 @@ AWS 上的经济假设任务跑了多久、花了多少 LLM 费用。
   - `oxs_step`：步骤名，前面是步骤编号。
   - `command`：运行的命令。
   - `runs`：这一步跑了几次。
-  - `avg_s`、`max_s`：这一步的平均、最长秒数。
+  - `avg_s`、`p95_s`、`max_s`：这一步的平均、95% 分位（95% 的运行不超过它）、最长秒数。
 - 正常：每一步每次差不多。
 - 异常：某一步的 `max_s` 突然变大。
 
@@ -249,7 +249,7 @@ AWS 上的经济假设任务跑了多久、花了多少 LLM 费用。
   - `oxs_step`：步骤名，前面是步骤编号。
   - `command`：运行的命令。
   - `runs`：这一步跑了几次。
-  - `avg_s`、`max_s`：这一步的平均、最长秒数。
+  - `avg_s`、`p95_s`、`max_s`：这一步的平均、95% 分位（95% 的运行不超过它）、最长秒数。
 - 正常：每次不到一秒到几秒，每次差不多。
 - 异常：`max_s` 突然变大。
 
@@ -271,7 +271,7 @@ AWS 上的经济假设任务跑了多久、花了多少 LLM 费用。
   - `oxs_step`：步骤名，前面是步骤编号。
   - `command`：运行的命令。
   - `runs`：这一步跑了几次。
-  - `avg_s`、`max_s`：这一步的平均、最长秒数。
+  - `avg_s`、`p95_s`、`max_s`：这一步的平均、95% 分位（95% 的运行不超过它）、最长秒数。
 - 正常：下载占大部分时间（约 2–3 分钟），写 gold、算特征几秒。
 - 异常：下载明显变长（IBKR 限速或连接慢）。
 
@@ -313,7 +313,7 @@ AWS 上的每日仿真跑了多久。
   - `oxs_step`：步骤名，前面是步骤编号。
   - `command`：运行的命令。
   - `runs`：这一步跑了几次。
-  - `avg_s`、`max_s`：这一步的平均、最长秒数。
+  - `avg_s`、`p95_s`、`max_s`：这一步的平均、95% 分位（95% 的运行不超过它）、最长秒数。
 - 正常：每日仿真部署之前表是空的。
 - 异常：部署之后某一步的 `max_s` 突然变大。
 
@@ -343,7 +343,7 @@ IB Gateway 有没有在该运行的时候运行、连 IBKR 用了多久、每个
   - `oxs_step`：步骤名，前面是步骤编号。
   - `command`：运行的命令。
   - `runs`：这一步跑了几次。
-  - `avg_s`、`max_s`：这一步的平均、最长秒数。
+  - `avg_s`、`p95_s`、`max_s`：这一步的平均、95% 分位（95% 的运行不超过它）、最长秒数。
 - 正常：每次约 1 秒。
 - 异常：`max_s` 变大，说明连 Gateway 慢；IBKR API 每个请求的耗时没有记录，只能看这一步。
 
@@ -386,7 +386,7 @@ IB Gateway 有没有在该运行的时候运行、连 IBKR 用了多久、每个
   - `oxs_step`：步骤名，前面是步骤编号。
   - `command`：运行的命令。
   - `runs`：这一步跑了几次。
-  - `avg_s`、`max_s`：这一步的平均、最长秒数。
+  - `avg_s`、`p95_s`、`max_s`：这一步的平均、95% 分位（95% 的运行不超过它）、最长秒数。
 - 正常：每次一两秒以内。
 - 异常：`max_s` 突然变大。
 
@@ -418,7 +418,7 @@ IB Gateway 有没有在该运行的时候运行、连 IBKR 用了多久、每个
   - `oxs_step`：步骤名，前面是步骤编号。
   - `command`：运行的命令。
   - `runs`：这一步跑了几次。
-  - `avg_s`、`max_s`：这一步的平均、最长秒数。
+  - `avg_s`、`p95_s`、`max_s`：这一步的平均、95% 分位（95% 的运行不超过它）、最长秒数。
 - 正常：每次几秒以内；提交订单的步骤只在换仓时出现。
 - 异常：提交订单的 `max_s` 很大，说明在重试（每次最多重试 2 次，每次等 5 秒）。
 
@@ -452,7 +452,7 @@ IB Gateway 有没有在该运行的时候运行、连 IBKR 用了多久、每个
   - `oxs_step`：步骤名，前面是步骤编号。
   - `command`：运行的命令。
   - `runs`：这一步跑了几次。
-  - `avg_s`、`max_s`：这一步的平均、最长秒数。
+  - `avg_s`、`p95_s`、`max_s`：这一步的平均、95% 分位（95% 的运行不超过它）、最长秒数。
 - 正常：每一步每次差不多。
 - 异常：某一步的 `max_s` 突然变大（例如向 IBKR 要收盘价、成交慢）。
 
@@ -541,6 +541,70 @@ S3 里的数据有多少、有没有权限或保存出错。
 
 - 按 `detail.group` 和退出码在 `docs/architecture/Infra_architecture/README.md` 第 4 节找到对应的故障，按「怎么恢复」做。
 - 完整日志：`aws logs tail /ecs/oxs-live --since 24h`（换成对应的 log group）。
+
+## 14. Engineering Metrics
+
+### 这一节回答什么问题
+
+系统的 7 个工程指标（Latency、Throughput、Scalability、Reliability、Cost、AI Evaluation、Productivity）现在各是多少，哪些还没有测量。
+
+### 每个 widget 怎么看
+
+#### Latency：每种运行的耗时（秒，P95）
+
+- 每种运行一行，读 oxs-live、oxs-data-update、oxs-research 的 `oxs_run` 行，P95 最大的在上面。
+  - `oxs_run`：运行的命令，含义同 01 节。
+  - `runs`：所选时间范围里的次数。
+  - `avg_s`、`p95_s`、`max_s`：每次运行的平均、95% 分位（95% 的运行不超过它）、最长秒数。
+- 正常：`p95_s` 和 `avg_s` 差不多；rebalance 的 `p95_s` 远小于 10 分钟的调仓窗口。
+- 异常：`p95_s` 比 `avg_s` 大很多，说明有一部分运行明显变慢，到 03 节和对应 component 的那一节看是哪一步。
+
+#### Reliability：task 成功率（%，退出码 0 的次数 ÷ 运行次数）
+
+- 每种运行一行，成功率最低的在上面；没能启动的 task 没有 `oxs_run` 行，不算在里面，见 13 节的 task 停止事件。
+  - `oxs_run`：运行的命令。
+  - `runs`：运行次数。
+  - `succeeded`：退出码是 0 的次数。
+  - `success_pct`：`succeeded` 占 `runs` 的百分比。
+- 正常：100；rebalance 被风控挡住时退出码是 1，也会让成功率低于 100。
+- 异常：低于 100 时，到 01 节的 task 运行结果看是哪个退出码。
+
+#### AI Evaluation：LLM 回答的校验失败率、假设采纳率（%）
+
+- 一行，读 oxs-research 每次运行最后的 `hypothesis` 事件。
+  - `runs`：oxs-research 的运行次数。
+  - `summary_checks`：模型给出的新闻摘要条数，每条都按 D3 `news-summary.schema.json` 校验，也检查 ref 是不是请求里的文章。
+  - `summary_invalid_pct`：摘要校验没通过、被丢掉的百分比；被丢掉的文章下一次运行再问。
+  - `hypothesis_checks`：模型交给 `record_hypotheses` 的假设条数，每条按 D3 `economic-hypothesis.schema.json` 校验，也检查引用的新闻和品种。
+  - `hypothesis_invalid_pct`：假设校验没通过、被丢掉的百分比。
+  - `adopted_now`、`rejected_now`、`pending_now`：最近一次运行读到的最近 30 天的假设里，最新评审是采纳、否决、待看的条数。
+  - `adoption_pct`：`adopted_now` 占已评审（采纳加否决）的百分比；还没有评审时是空的。
+- 正常：两个校验失败率接近 0；`pending_now` 不一直增加。
+- 异常：校验失败率变高，多半是改了 prompt 或换了模型；`pending_now` 一直增加，说明假设没人看；`adoption_pct` 一直很低，说明 prompt 要改。
+
+#### Cost：LLM 调用（次数、耗时秒、token、USD）
+
+- 每个模型一行，读每次 Amazon Bedrock 调用的 `llm_call` 事件。
+  - `model`：模型 ID，见 `src/oxs/agent_hypothesis/config.yaml`。
+  - `calls`：调用次数。
+  - `p95_s`：一次调用耗时的 95% 分位（秒）。
+  - `input_total`、`output_total`：输入、输出 token 的总数。
+  - `usd`：这些调用的费用（USD），按 config.yaml 的单价算。
+- 正常：`usd` 除以交易日数在每天的上限以下（约 $0.136）。
+- 异常：`usd` 接近上限，或 `input_total` 突然变大；AWS 的其他费用在 02 节。
+
+#### Throughput：每天下载的新闻（bytes，每个数据源）
+
+- 每个数据源一条线，每天一个点，是 data_update 当天下载的新闻正文字节数（`NewsBytes`）。
+  - `NewsBytes`：当天下载的 UTF-8 字节数，最多到每天的上限。
+- 正常：工作日有点，周末和假日可以是 0。
+- 异常：连续几个工作日是 0，看 06 节的 ETL 错误日志。
+
+### 异常时做什么
+
+- 成功率低：按 01 节的退出码和 13 节的停止事件，在 `docs/architecture/Infra_architecture/README.md` 第 4 节找到对应的故障。
+- 校验失败率高：在 `/ecs/oxs-research` 的日志里搜 `dropped`，看被丢掉的原因。
+- 采纳率的评审写法见 `src/oxs/agent_hypothesis/README.md` 的 Daily Operations。
 
 # OXS-Strategy
 
@@ -703,7 +767,7 @@ Research 在本机运行，结果不进 CloudWatch，这一节只有一行 N/A�
 ### 异常时做什么
 
 - `tracking_error` 空：运行 `python -m oxs.simulation backtest {策略}` 延长回测。
-- 归因差额大：打开最新的 `records/*-live-trading.pdf` 第 3 页和 `performance-attribution.csv`，看哪一项贡献最大；各项的含义见 `src/oxs/risk/post_trade/README.md`「收益归因」。
+- 归因差额大：打开最新的 `records/*-live-trading.pdf` 第 4 页和 `performance-attribution.csv`，看哪一项贡献最大；各项的含义见 `src/oxs/risk/post_trade/README.md`「收益归因」。
 
 ## 06. Live Portfolio
 
@@ -805,7 +869,7 @@ Research 在本机运行，结果不进 CloudWatch，这一节只有一行 N/A�
 ### 异常时做什么
 
 - 被拒的订单：拒绝原因在这一轮 `rebalance.json` 的 `submitted`，以及 `ibkr-orders.json`。
-- 没成交、滑点大：打开最新 `records/*-live-trading.pdf` 第 2 页看每笔成交；限价单要看限价是否太紧。没成交的订单会在下一轮 rebalance 开始时撤掉（07 节的 `previous_unfilled`）。
+- 没成交、滑点大：打开最新 `records/*-live-trading.pdf` 第 3 页看每笔成交；限价单要看限价是否太紧。没成交的订单会在下一轮 rebalance 开始时撤掉（07 节的 `previous_unfilled`）。
 
 ## 09. Post-trade Risk & Attribution
 
@@ -841,7 +905,7 @@ Research 在本机运行，结果不进 CloudWatch，这一节只有一行 N/A�
 
 ### 异常时做什么
 
-- 打开最新 `records/*-live-trading.pdf`：第 1 页收益和回撤，第 3 页归因；逐日数字在 `performance-attribution.csv`。
+- 打开最新 `records/*-live-trading.pdf`：第 1 页收益和回撤，第 2 页持仓，第 4 页归因；逐日数字在 `performance-attribution.csv`。
 - 哪一项大怎么查，见 `src/oxs/risk/post_trade/README.md` 的处理表（例如 `unfilled` 大时看限价和上一轮的未成交比例）。
 - 回撤接近阈值：同 01 节。
 

@@ -310,7 +310,7 @@ def _summary_message(articles):
                           f"category: {a['category']}\ntext: {a['body']}" for i, a in enumerate(articles, 1))
 
 # HY2 Relevance and summary of every article
-def summarise(llm, articles, run):
+def summarise(llm, articles, run, checks=None):
     """
     HY2 Ask, batch by batch, whether each article matters and its summary;
     stops when the day's cost limit is reached. An answer for an article not
@@ -325,6 +325,9 @@ def summarise(llm, articles, run):
         Articles with body and no summary yet.
     run : str
         Run id.
+    checks : dict or None
+        Counts of the answers checked and dropped, added to its keys checked
+        and invalid; not counted if None.
 
     Returns
     -------
@@ -335,6 +338,7 @@ def summarise(llm, articles, run):
     config = llm.config
     system = SUMMARY_SYSTEM.format(instruments=", ".join(config["instruments"]))
     rows = {}
+    checks = {"checked": 0, "invalid": 0} if checks is None else checks
     for group in batches(articles, config):
         messages = [{"role": "user", "content": [{"text": _summary_message(group)}]}]
         tool = {"toolSpec": {"name": SUMMARY_TOOL_NAME, "description": "Record whether each article is relevant and its summary",
@@ -345,8 +349,11 @@ def summarise(llm, articles, run):
         answer = next(c["toolUse"].get("input") or {} for c in message["content"] if "toolUse" in c)
         asked = {f"N{i}": a for i, a in enumerate(group, 1)}
         for item in answer.get("summaries", []):
+            # Every answer is checked: an unknown or repeated ref is dropped like one off its schema
+            checks["checked"] += 1
             article = asked.get(str(item.get("ref", "")).strip())
             if article is None or article["news_id"] in rows:
+                checks["invalid"] += 1
                 continue
             relevant = item.get("relevant") is True
             row = {"provider": article["provider"], "news_id": article["news_id"], "run_id": run, "relevant": relevant,
@@ -354,6 +361,7 @@ def summarise(llm, articles, run):
                    "prompt_version": config["prompt_version"]}
             errors = schema_errors("news-summary", row)
             if errors:
+                checks["invalid"] += 1
                 print(f"HY2 {article['news_id']}: summary dropped ({'; '.join(errors)})")
                 continue
             rows[article["news_id"]] = row
@@ -395,8 +403,9 @@ def _next_number(runs):
 def research_hypothesis(day=None, client=None):
     """
     The nightly run: steps HY1–HY3, the hypotheses by the agent, then the day's LLM cost and whether
-    it hit the limit as the metrics LlmCost and LlmCapped. The run file is
-    written even when a step fails, so its cost counts for the day.
+    it hit the limit as the metrics LlmCost and LlmCapped, and the answers that failed their checks and the
+    review counts in the run's hypothesis event. The run file is written even when a step fails, so its
+    cost counts for the day.
 
     Parameters
     ----------
@@ -433,9 +442,10 @@ def research_hypothesis(day=None, client=None):
           f"${llm.spent_before:.5f} spent today of ${config['daily_limit_usd']:.5f}")
 
     new, hypotheses, proposed, agent = [], [], False, None
+    checks = {"checked": 0, "invalid": 0}
     try:
         with timed("HY2 filter and summarise"):
-            new = summarise(llm, todo, run)
+            new = summarise(llm, todo, run, checks)
         if new:
             with timed("HY3 save summaries"):
                 storage.save(news_summary_path(day), _lines(summaries + new), PRODUCER)
@@ -473,10 +483,17 @@ def research_hypothesis(day=None, client=None):
               f"${spent:.5f} today{' (daily limit reached)' if llm.capped else ''}")
         print_research_metric(RESEARCH, "LlmCost", spent)
         print_research_metric(RESEARCH, "LlmCapped", int(llm.capped))
+        # AI evaluation of the run: the model's answers checked and dropped, and the reviews of the hypotheses
+        # of the last lookback_days as read in HY1
+        statuses = [h["status"] for h in past]
         print_event(RESEARCH, {"run_id": run, "trading_day": day.isoformat(), "articles": len(articles),
                                "new_summaries": len(new), "hypotheses": len(hypotheses), "llm_calls": llm.calls,
                                "cost_usd": round(llm.cost, 6), "day_cost_usd": round(spent, 6), "capped": llm.capped,
                                "proposed": proposed, "rounds": agent.rounds if agent else 0,
-                               "tool_calls": agent.tool_calls if agent else 0})
+                               "tool_calls": agent.tool_calls if agent else 0,
+                               "summaries_checked": checks["checked"], "summaries_invalid": checks["invalid"],
+                               "hypotheses_checked": agent.checked if agent else 0,
+                               "hypotheses_invalid": agent.invalid if agent else 0,
+                               **{s: statuses.count(s) for s in ("adopted", "rejected", "pending")}})
 
     return hypotheses

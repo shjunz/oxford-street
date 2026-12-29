@@ -50,7 +50,7 @@ SNS 邮件的标题固定是 "AWS Notification Message"，所以第一行写摘�
 
 dashboard（AD-60）：
 
-两个 dashboard 在 console 的 CloudWatch → Dashboards 里，每个 section 是一行标题加它的 widget。最上面的四个输入框是账户、策略、deployment、task 的筛选，填正则表达式，默认 `.*` 是全部；它们替换 Logs Insights 查询里的 `__oxs_account__` 这类占位符，metric 图不受影响（筛选在 console 里的效果部署后要确认）。日志里没有的值显示为空，表格的列名或 N/A 文字说明原因，不当成 0。
+两个 dashboard 在 console 的 CloudWatch → Dashboards 里，每个 section 是一行标题加它的 widget。最上面的四个输入框是账户、策略、deployment、task 的筛选，填正则表达式，默认 `.*` 是全部；它们替换 Logs Insights 查询里的 `__oxs_account__` 这类占位符，metric 图不受影响（筛选在 console 里的效果部署后要确认）。日志里没有的值显示为空，表格的列名或 N/A 文字说明原因，不当成 0。每一步的耗时表都有平均、P95（`pct(seconds, 95)`）和最长秒数。
 
 `OXS-Infra` 默认显示最近 7 天：
 
@@ -69,6 +69,7 @@ dashboard（AD-60）：
 | 11. Post-trade Risk | PF1–PF9、RB6 的耗时、切换结算 | `oxs_step`、`oxs_event` |
 | 12. Storage, Network & Security | S3 数据量和文件数、权限和认证错误；网络流量 N/A | AWS/S3；日志 |
 | 13. Alerts & Incidents | 每小时的成功次数、失败的 task 停止事件、所有 log group 的错误日志 | metric filter；`/aws/events/oxs-task-stopped`；日志 |
+| 14. Engineering Metrics | 7 个工程指标的汇总：每种运行的 P95 耗时（Latency）、退出码 0 的比例（Reliability）、LLM 调用的次数、P95 耗时、token 和费用（Cost）、摘要和假设的校验失败率、假设采纳率（AI Evaluation）、每天下载的新闻（Throughput）；Scalability、Productivity 是 N/A | `oxs_run`；`oxs_event`（hypothesis、llm_call）；metric `NewsBytes` |
 
 `OXS-Strategy` 默认显示最近 90 天：
 

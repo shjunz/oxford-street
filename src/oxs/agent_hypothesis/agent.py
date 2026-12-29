@@ -276,6 +276,9 @@ class Agent:
         self.hypotheses = None
         self.rounds = 0
         self.tool_calls = 0
+        # Hypotheses the model gave that were checked, and those dropped by the checks
+        self.checked = 0
+        self.invalid = 0
         self.messages = []
         # read_articles results, for dropping their text when the conversation gets too long
         self._reads = []
@@ -418,7 +421,7 @@ class Agent:
         """
         Keep at most max_hypotheses hypotheses that match the D3 schema, cite
         only today's relevant articles and name only configured instruments;
-        ends the agent.
+        ends the agent. Counts the hypotheses checked and dropped.
 
         Parameters
         ----------
@@ -446,7 +449,9 @@ class Agent:
                         "prompt_version": self.config["prompt_version"], "cost_usd": 0.0, "capped": False,
                         "proposed": True, "hypotheses": [hypothesis]}
             problems += schema_errors("economic-hypothesis", document)
+            self.checked += 1
             if problems:
+                self.invalid += 1
                 print(f"HY2 hypothesis dropped: {'; '.join(problems)}")
                 dropped.append("; ".join(problems))
                 continue

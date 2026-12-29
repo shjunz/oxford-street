@@ -77,10 +77,13 @@ def perform(tmp_path, monkeypatch):
                                    pd.DataFrame({"strategy": 0.01, "benchmark": 0.0, "turnover": 0.0}, index=index))
         seen = {}
 
-        def write_live_report(path, s, info, cmp, ex, attribution=None):
-            seen.update(cmp=cmp, info=info, attribution=attribution)
+        def write_live_report(path, s, info, cmp, ex, attribution=None, positions=None, pnl=None, equity=None):
+            seen.update(cmp=cmp, info=info, ex=ex, attribution=attribution, positions=positions, pnl=pnl,
+                        equity=equity)
             path.write_bytes(b"%PDF-")
             return path
+
+        run.seen = seen
 
         monkeypatch.setattr(runner, "load_strategy", lambda name: strategy)
         monkeypatch.setattr(runner, "make_broker", lambda s, command="rebalance": broker)
@@ -152,6 +155,44 @@ def test_later_start_keeps_earlier_positions(perform):
 
     _, cmp, _ = perform(start=date(2026, 12, 10))
     assert cmp["live"].round(6).tolist() == [-0.002994, 0.006006]
+
+def test_report_gets_positions_and_commissions(perform):
+    """
+    The live report receives what the strategy holds (2 MESH7 bought at 7000,
+    valued at the last close 7050), the equity after all P&L, the daily P&L
+    with its returns, and each order's commission.
+    """
+
+    _, cmp, _ = perform()
+    seen = perform.seen
+    p = seen["positions"].iloc[0]
+    assert (p["symbol"], p["qty"], p["avg_price"], p["close"], p["commission"]) == ("MESH7", 2.0, 7000.0, 7050.0, 1.0)
+    assert p["open_pnl"] == pytest.approx(500.0)
+    assert seen["equity"] == pytest.approx(100499.0)
+    assert p["weight"] == pytest.approx(70500.0 / 100499.0)
+    assert seen["pnl"]["return"].tolist() == pytest.approx(cmp["live"].tolist())
+    assert seen["ex"]["commission"].tolist() == [1.0]
+
+def test_rebalance_schedule_has_its_own_header_line(perform):
+    """
+    The rebalance schedule is a header line of its own, so the account line
+    stays within the page width.
+    """
+
+    _, _, info = perform()
+    account = next(line for line in info if line.startswith("Deployment "))
+    assert "Rebalance" not in account
+    assert any(line.startswith("Rebalance ") for line in info)
+
+def test_later_start_keeps_the_equity_of_earlier_sessions(perform):
+    """
+    With a later --start the equity on the positions page still includes the
+    P&L before it.
+    """
+
+    perform(start=date(2026, 12, 10))
+    assert perform.seen["equity"] == pytest.approx(100499.0)
+    assert len(perform.seen["pnl"]) == 2
 
 def test_warns_when_the_account_holds_something_else(perform, capsys):
     """

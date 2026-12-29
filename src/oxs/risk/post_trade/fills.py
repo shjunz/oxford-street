@@ -20,10 +20,10 @@ from oxs.broker_interface.base import order_id_parts
 # Fills
 
 # Fill quality of each order
-def risk_fills(orders, closes, name):
+def risk_fills(orders, closes, name, fills=None):
     """
-    One row per order: what was asked, what was filled, and the fill price
-    against the session close.
+    One row per order: what was asked, what was filled, the fill price
+    against the session close, and the commission paid.
 
     Parameters
     ----------
@@ -33,13 +33,17 @@ def risk_fills(orders, closes, name):
         Output of broker.daily_closes: Columns = instrument_ids.
     name : str
         Strategy name, the client_order_id prefix.
+    fills : list of dict or None
+        Fill ledger rows with client_order_id and commission. None leaves
+        the commission column NaN.
 
     Returns
     -------
     ex : pd.DataFrame
-        Columns = session, symbol, side, qty, filled_qty, fill, close,
-        notional (filled * fill * multiplier), slippage_bps, status.
-        slippage_bps > 0 means the fill was worse than the close.
+        Index = row number, Columns = session, symbol, side, qty,
+        filled_qty, fill, close, notional (filled * fill * multiplier),
+        slippage_bps, commission, status. slippage_bps > 0 means the fill
+        was worse than the close; commission is in USD.
 
     Examples
     --------
@@ -57,7 +61,17 @@ def risk_fills(orders, closes, name):
       symbol  side    fill    close  notional  slippage_bps    status
     0  MESH7   buy  7071.5  7068.75  176787.5          3.89    filled
     1  MGCG7  sell     NaN  3743.70       0.0           NaN  canceled
+    >>> fills = [{"client_order_id": "demo-2026-12-14T1445-MESH7-open", "commission": 3.1}]
+    >>> risk_fills(orders, closes, "demo", fills)["commission"].tolist()
+    [3.1, 0.0]
     """
+
+    # Commission per order, over all of its fills
+    paid = None
+    if fills is not None:
+        paid = {}
+        for f in fills:
+            paid[f["client_order_id"]] = paid.get(f["client_order_id"], 0.0) + float(f.get("commission") or 0.0)
 
     rows = []
     for o in orders:
@@ -74,10 +88,11 @@ def risk_fills(orders, closes, name):
             "qty": float(o.qty or 0), "filled_qty": filled, "fill": fill, "close": close,
             "notional": filled * fill * multiplier if filled else 0.0,
             "slippage_bps": sign * (fill / close - 1) * 1e4,
+            "commission": paid.get(o.client_order_id, 0.0) if paid is not None else np.nan,
             "status": str(o.status),
         })
     ex = pd.DataFrame(rows, columns=["session", "symbol", "side", "qty", "filled_qty", "fill", "close",
-                                     "notional", "slippage_bps", "status"])
+                                     "notional", "slippage_bps", "commission", "status"])
 
     return ex
 
@@ -94,7 +109,8 @@ def risk_fill_summary(ex):
     Returns
     -------
     s : dict
-        orders, filled, not_filled, fill_rate, slippage_bps, slippage_usd.
+        orders, filled, not_filled, fill_rate, slippage_bps, slippage_usd,
+        commission (USD, NaN if risk_fills had no fills).
 
     Examples
     --------
@@ -109,7 +125,7 @@ def risk_fill_summary(ex):
     ...                       index=pd.to_datetime(["2026-12-14"]))
     >>> s = risk_fill_summary(risk_fills(orders, closes, "demo"))
     >>> {k: round(float(v), 2) for k, v in s.items()}
-    {'orders': 2.0, 'filled': 1.0, 'not_filled': 1.0, 'fill_rate': 0.71, 'slippage_bps': 3.89, 'slippage_usd': 68.78}
+    {'orders': 2.0, 'filled': 1.0, 'not_filled': 1.0, 'fill_rate': 0.71, 'slippage_bps': 3.89, 'slippage_usd': 68.78, 'commission': nan}
     """
 
     priced = ex[ex["filled_qty"] > 0].dropna(subset=["slippage_bps"])
@@ -121,6 +137,7 @@ def risk_fill_summary(ex):
         "fill_rate": ex["filled_qty"].sum() / ex["qty"].sum() if ex["qty"].sum() else np.nan,
         "slippage_bps": (priced["slippage_bps"] * priced["notional"]).sum() / weight if weight else np.nan,
         "slippage_usd": (priced["slippage_bps"] / 1e4 * priced["notional"]).sum(),
+        "commission": ex["commission"].sum() if ex["commission"].notna().any() else np.nan,
     }
 
     return s

@@ -120,7 +120,7 @@ Available Resources 指你能用的报告、数据和工具。样例见 [报告�
 | 每日回测收益 | 每个交易日一行：`strategy`、`benchmark`（等权基准）、`turnover` | 本机 `records/backtest-returns.csv`，每次覆盖 |
 | 仿真盈亏 | 每个交易日一行：`position_pnl`、`trade_pnl`、`commission`、`pnl`、`return`、成本假设、`git_sha`、`data_as_of`、`run_at` | S3 `strategy/{策略}/records/sim-pnl.csv` |
 | 仿真持仓 | 每个交易日每个品种一行：收盘时的仿真持仓 | S3 `strategy/{策略}/records/sim-positions.csv` |
-| 实盘对照 | 表现评估报告第 3 页、收益归因 | 见 [Post-trade 风控](../risk/post_trade/README.md) |
+| 实盘对照 | 表现评估报告第 4 页、收益归因 | 见 [Post-trade 风控](../risk/post_trade/README.md) |
 | dashboard `OXS-Strategy` 第 05 节 Simulation | tracking error、实盘减仿真的差额和剩余项；回测 N/A | AWS console → CloudWatch → Dashboards |
 | 历史行情 | 公有 gold 的连续合约日线 | 见 [数据ETL](../etl/README.md) |
 
@@ -137,7 +137,7 @@ Daily Operations 指上线前、上线后各要做什么，结果怎么看，异
 **上线后每天：**
 
 1. 确认当天的仿真结果已经写进 `sim-pnl.csv`（每日仿真还没部署，现在要手动运行，漏掉的日子用 `--session` 补跑）。
-2. 和实盘对照：看表现评估报告第 3 页的归因。
+2. 和实盘对照：看表现评估报告第 4 页的归因。
 
 **异常怎么查：**
 

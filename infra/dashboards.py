@@ -60,6 +60,12 @@ LIMIT = 50
 # Text of a section or widget whose numbers are not measured
 NOT_MEASURED = "**N/A**：{}"
 
+# Where each engineering metric of section 14 is, and the sections with more detail
+ENGINEERING_TEXT = (
+    "**Latency**：P95 耗时表（每一步的 P95 在 04–11 节）。**Reliability**：成功率表（alarm 在 01 节，失败在 13 节）。"
+    "**Cost**：LLM 调用表（AWS 费用在 02 节）。**AI Evaluation**：校验失败率、采纳率表（采纳率用最近一次运行读到的"
+    "最近 30 天的评审）。**Throughput**：新闻下载量图（S3 数据量在 12 节）。**Scalability**、**Productivity**：N/A，见最下面。")
+
 # %%
 # Widgets
 
@@ -90,7 +96,8 @@ def _newest(fields):
 def _steps(component, width=12):
     return _logs(f"{component}：每一步的耗时（秒）", TASK_LOGS, [
         f'filter ispresent(oxs_step) and component = "{component}"',
-        "stats count(*) as runs, avg(seconds) as avg_s, max(seconds) as max_s by oxs_step, command",
+        "stats count(*) as runs, avg(seconds) as avg_s, pct(seconds, 95) as p95_s, max(seconds) as max_s"
+        " by oxs_step, command",
         "sort max_s desc",
     ], width=width)
 
@@ -141,7 +148,7 @@ def variables():
 # %%
 # OXS-Infra
 
-# The 13 sections of OXS-Infra
+# The 14 sections of OXS-Infra
 def infra_sections(alarms, counts, stop_events, cost_stop_log, stop_query, errors_query, bucket):
     """
     Widgets of OXS-Infra, section by section.
@@ -240,7 +247,7 @@ def infra_sections(alarms, counts, stop_events, cost_stop_log, stop_query, error
                   ], task=True),
             _logs("程序耗时（秒，oxs_run；steps_s 是最外层步骤之和）", TASK_LOGS, [
                 "filter ispresent(oxs_run)",
-                "stats count(*) as runs, avg(seconds) as avg_s, max(seconds) as max_s,"
+                "stats count(*) as runs, avg(seconds) as avg_s, pct(seconds, 95) as p95_s, max(seconds) as max_s,"
                 " avg(steps_seconds) as steps_s by oxs_run",
             ]),
             _logs("锁：被另一个 task 占着（次数）", TASK_LOGS, [
@@ -324,6 +331,61 @@ def infra_sections(alarms, counts, stop_events, cost_stop_log, stop_query, error
             cloudwatch.LogQueryWidget(title="最近的错误日志", log_group_names=every_log,
                                       query_lines=errors_query, width=24, height=8),
         ]),
+        ("14. Engineering Metrics", engineering_widgets()),
+    ]
+
+# %%
+# Engineering metrics summary of OXS-Infra
+def engineering_widgets():
+    """
+    Widgets of the engineering metrics: latency (P95), reliability (task success rate), AI evaluation
+    (answers that failed their checks, hypotheses adopted), LLM calls and throughput, and what is not
+    measured. The success flag of a run is 1 - least(abs(exit_code), 1): 1 for exit code 0, 0 otherwise.
+
+    Returns
+    -------
+    widgets : list of cloudwatch.IWidget
+        In the order they are laid out.
+    """
+
+    news = cloudwatch.MathExpression(
+        expression="SEARCH('{oxs,Provider} MetricName=\"NewsBytes\"', 'Maximum', 86400)", label="",
+        period=cdk.Duration.days(1))
+
+    return [
+        cloudwatch.TextWidget(width=24, height=2, markdown=ENGINEERING_TEXT),
+        _logs("Latency：每种运行的耗时（秒，P95）", TASK_LOGS, [
+            "filter ispresent(oxs_run)",
+            "stats count(*) as runs, avg(seconds) as avg_s, pct(seconds, 95) as p95_s, max(seconds) as max_s by oxs_run",
+            "sort p95_s desc",
+        ]),
+        _logs("Reliability：task 成功率（%，退出码 0 的次数 ÷ 运行次数）", TASK_LOGS, [
+            "filter ispresent(oxs_run)",
+            "fields 1 - least(abs(exit_code), 1) as succeeded_run",
+            "stats count(*) as runs, sum(succeeded_run) as succeeded by oxs_run",
+            "fields succeeded / runs * 100 as success_pct",
+            "sort success_pct asc",
+            "display oxs_run, runs, succeeded, success_pct",
+        ]),
+        _logs("AI Evaluation：LLM 回答的校验失败率、假设采纳率（%）", [RESEARCH_LOG], [
+            'filter oxs_event = "hypothesis"',
+            "stats count(*) as runs, sum(summaries_checked) as summary_checks, sum(summaries_invalid) as summary_drops,"
+            " sum(hypotheses_checked) as hypothesis_checks, sum(hypotheses_invalid) as hypothesis_drops,"
+            " latest(adopted) as adopted_now, latest(rejected) as rejected_now, latest(pending) as pending_now",
+            "fields summary_drops / summary_checks * 100 as summary_invalid_pct,"
+            " hypothesis_drops / hypothesis_checks * 100 as hypothesis_invalid_pct,"
+            " adopted_now / (adopted_now + rejected_now) * 100 as adoption_pct",
+            "display runs, summary_checks, summary_invalid_pct, hypothesis_checks, hypothesis_invalid_pct,"
+            " adopted_now, rejected_now, pending_now, adoption_pct",
+        ], width=24),
+        _logs("Cost：LLM 调用（次数、耗时秒、token、USD）", [RESEARCH_LOG], [
+            'filter oxs_event = "llm_call"',
+            "stats count(*) as calls, pct(seconds, 95) as p95_s, sum(input_tokens) as input_total,"
+            " sum(output_tokens) as output_total, sum(cost_usd) as usd by model",
+        ]),
+        cloudwatch.GraphWidget(title="Throughput：每天下载的新闻（bytes，每个数据源）", width=12, height=6, left=[news]),
+        _missing("Scalability：没有压测，只有设计上限（NFR-18 最多 5 个策略、NFR-19 最多 3 个数据供应商）；"
+                 "Productivity：没有记录人工处理的时间，省下的时间没法算"),
     ]
 
 # %%

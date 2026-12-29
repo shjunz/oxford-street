@@ -94,6 +94,7 @@ Available Resources 指你能用的命令、配置和数据。
 | 评审 | `research/hypothesis_review/{hypothesis_id}/{reviewed_at}.json`，只追加 | D3 `hypothesis-review.schema.json` |
 | 行情 | 公有 gold 的 `instrument`、`daily_bar`（`price_history` 只读） | 见 [数据ETL](../etl/README.md) |
 | 每次调用的记录 | 在 S3 上运行时写进运行审计 `research/_meta/audit/{run_id}.json` 的 `llm_calls`：输入（agent 只记每轮新增的消息）、输出（工具调用）、token 数、费用、耗时；日志里每次调用一行 `oxs_event` `llm_call`，agent 每次工具调用一行 `agent_tool`、每轮一行 `agent_round` | D3 `audit-log.schema.json` |
+| 每次运行的评估 | 日志里每次运行最后一行 `oxs_event` `hypothesis`：摘要和假设各校验了几条、丢掉几条（`summaries_checked`、`summaries_invalid`、`hypotheses_checked`、`hypotheses_invalid`），HY1 读到的最近 `lookback_days` 天的假设里采纳、否决、待看各几条（`adopted`、`rejected`、`pending`）；dashboard `OXS-Infra` 第 14 节算成校验失败率和采纳率 | — |
 
 ## 04. Daily Operations
 

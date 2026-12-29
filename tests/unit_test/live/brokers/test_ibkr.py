@@ -322,6 +322,33 @@ def test_merge_keeps_ledger_only_orders_and_live_times():
     assert merged[old.client_order_id] == old
     assert merged[live.client_order_id].submitted_at == live.submitted_at
 
+def test_merge_keeps_ledger_qty_of_a_completed_order():
+    """
+    IBKR reports an order quantity of 0 for an order filled before this
+    connection: the ledger's quantity stays, and an order only IBKR knows
+    gets its filled quantity.
+    """
+
+    sent = _record("demo-2026-12-23T1400-MCLH7-open", qty=11.0)
+    done = _record(sent.client_order_id, qty=0.0, filled_qty=11.0, status="filled")
+    other = _record("demo-2026-12-23T1400-MESH7-open", qty=0.0, filled_qty=2.0, status="filled")
+    merged = ibkr._merge({sent.client_order_id: sent}, {done.client_order_id: done, other.client_order_id: other})
+    assert merged[sent.client_order_id].qty == 11.0
+    assert merged[sent.client_order_id].status == "filled"
+    assert merged[other.client_order_id].qty == 2.0
+
+def test_reconnect_keeps_ledger_qty(broker):
+    """
+    A new connection (the performance run) that sees the filled order with
+    totalQuantity 0 does not overwrite the quantity that was sent.
+    """
+
+    ref = "demo-2026-12-23T1400-MESH7-open"
+    ibkr._save_orders(broker._orders_path, {ref: _record(ref, qty=2.0)})
+    broker._ib.trade_list = [_trade(ref, 1003, qty=0, status="Filled", filled=2.0, avg=7427.0)]
+    ledger = broker._sync_orders(None)
+    assert (ledger[ref].qty, ledger[ref].filled_qty, ledger[ref].status) == (2.0, 2.0, "filled")
+
 # %%
 # Equity History
 

@@ -1775,6 +1775,8 @@ def performance(name, start=None, deployment=None, settle=False):
                 index_label="session", date_format="%Y-%m-%d"), "oxs.live.runner")
             attribution, attribution_gaps = _attribution(s, orders, closes, pnl)
             live = returns[returns.index >= pd.Timestamp(first)]
+        # Strategy equity now: capital plus all P&L since the first trade, also before a later --start
+        equity_usd = capital + float(pnl["pnl"].sum())
         pnl = pnl[pnl.index >= pd.Timestamp(first)]
 
     # Account level: OXS P&L beside the IBKR equity (cash flows, interest and fees outside OXS stay in the difference)
@@ -1817,7 +1819,9 @@ def performance(name, start=None, deployment=None, settle=False):
 
         # Post-trade: fills against the close
         ex = risk.risk_fills([o for o in orders if parse_date(order_id_parts(o.client_order_id)[0]) >= first],
-                             closes, s.owner)
+                             closes, s.owner, fills)
+        # What the strategy holds now, for researchers who do not log in to IBKR
+        positions = risk.risk_strategy_positions(orders, fills, closes, equity_usd)
         summary = risk.risk_fill_summary(ex)
         event.update(slippage_bps=summary["slippage_bps"], not_filled=summary["not_filled"], orders=summary["orders"])
 
@@ -1826,8 +1830,8 @@ def performance(name, start=None, deployment=None, settle=False):
         total = pnl.sum()
         info = [
             f"Live since: {first}    Through: {cmp.index[-1].date()}    Sessions: {len(cmp)}",
-            f"Deployment {s.owner}    Account {s.paper['account']}    Equity {acct.equity:,.0f} USD    Capital {capital:,.0f} USD"
-            f"    Rebalance {execution_rebalance_label(s.config['rebalance'], s.timezone)}",
+            f"Deployment {s.owner}    Account {s.paper['account']}    Equity {acct.equity:,.0f} USD    Capital {capital:,.0f} USD",
+            f"Rebalance {execution_rebalance_label(s.config['rebalance'], s.timezone)}",
             f"Run at: {now.isoformat()[:19]}",
             f"P&L {total['pnl']:,.0f} USD = positions {total['position_pnl']:,.0f} + trades {total['trade_pnl']:,.0f}"
             f" - commissions {total['commission']:,.2f}",
@@ -1863,7 +1867,8 @@ def performance(name, start=None, deployment=None, settle=False):
         # PDF
         folder = s.records
         folder.mkdir(parents=True, exist_ok=True)
-        path = write_live_report(folder / f"{cmp.index[-1].date()}-live-trading.pdf", s, info, cmp, ex, attribution)
+        path = write_live_report(folder / f"{cmp.index[-1].date()}-live-trading.pdf", s, info, cmp, ex, attribution,
+                                 positions=positions, pnl=pnl.assign(**{"return": live}), equity=equity_usd)
         print(f"report: {path.relative_to(s.folder.parents[1])}")
     print_event("performance", event)
 

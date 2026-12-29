@@ -137,6 +137,104 @@ def risk_strategy_pnl(orders, fills, closes, sessions):
     return pnl
 
 # %%
+# Strategy Positions
+
+# Contracts the strategy holds now, from its own fills
+def risk_strategy_positions(orders, fills, closes, equity):
+    """
+    The strategy's open positions after its last fill, valued at the last
+    close, with the average entry price and the commissions paid on each
+    contract. Built from the strategy's own fills like the P&L, so other
+    strategies or manual trades in the account are not in it.
+
+        avg_price  average cost: a fill that adds to the position moves it,
+                   one that reduces it leaves it, one that flips it starts
+                   again at that fill's price
+        notional   qty x close x multiplier, negative for a short
+        weight     notional / equity
+        open_pnl   qty x (close - avg_price) x multiplier
+
+    Parameters
+    ----------
+    orders : list of OrderRecord
+        All of the strategy's orders since its first trade.
+    fills : list of dict
+        Fill ledger rows with client_order_id and commission.
+    closes : pd.DataFrame
+        Closing prices. Index = session, Columns = instrument_id.
+    equity : float
+        Strategy equity in USD: capital plus all P&L so far.
+
+    Returns
+    -------
+    positions : pd.DataFrame
+        Open positions, largest absolute notional first. Index = row number,
+        Columns = symbol, key, qty, avg_price, close, close_session,
+        multiplier, notional, weight, open_pnl, commission. close is the
+        last fill price (close_session NaT) if the contract has no close.
+
+    Examples
+    --------
+    Buy 3 MES at 7000, sell 1 at 7020, then the close is 7030:
+
+    >>> from types import SimpleNamespace as Order
+    >>> orders = [Order(client_order_id="demo-2026-12-14T1445-MESH7-open", side="buy", symbol="MESH7",
+    ...                 instrument_id="2", multiplier=5.0, filled_qty=3, filled_avg_price=7000.0),
+    ...           Order(client_order_id="demo-2026-12-15T1445-MESH7-adjust", side="sell", symbol="MESH7",
+    ...                 instrument_id="2", multiplier=5.0, filled_qty=1, filled_avg_price=7020.0)]
+    >>> fills = [{"client_order_id": o.client_order_id, "commission": 0.62 * n} for o, n in zip(orders, [3, 1])]
+    >>> closes = pd.DataFrame({"2": [7010.0, 7030.0]}, index=pd.to_datetime(["2026-12-14", "2026-12-15"]))
+    >>> p = risk_strategy_positions(orders, fills, closes, 100000.0)
+    >>> p[["symbol", "qty", "avg_price", "close", "notional", "weight", "open_pnl", "commission"]].round(4)
+      symbol  qty  avg_price   close  notional  weight  open_pnl  commission
+    0  MESH7  2.0     7000.0  7030.0   70300.0   0.703     300.0        2.48
+    """
+
+    columns = ["symbol", "key", "qty", "avg_price", "close", "close_session", "multiplier", "notional",
+               "weight", "open_pnl", "commission"]
+    trades = _trades(orders)
+    symbols = {getattr(o, "instrument_id", None) or o.symbol: o.symbol for o in orders}
+
+    # Commissions per contract, over all of its fills
+    key_of = dict(zip(trades["client_order_id"], trades["key"]))
+    paid = {}
+    for f in fills:
+        key = key_of.get(f["client_order_id"])
+        if key is not None:
+            paid[key] = paid.get(key, 0.0) + float(f.get("commission") or 0.0)
+
+    rows = []
+    for key, own in trades.sort_values("session", kind="stable").groupby("key", sort=False):
+        # Average cost of what is still held
+        held, avg = 0.0, np.nan
+        for qty, price in zip(own["qty"], own["price"]):
+            if not held or np.sign(qty) == np.sign(held):
+                avg = price if not held else (held * avg + qty * price) / (held + qty)
+            elif abs(qty) > abs(held):
+                avg = price
+            held += qty
+        if abs(held) < 1e-9:
+            continue
+
+        # Last close, else the last fill price
+        series = closes[key].dropna() if key in closes else pd.Series(dtype=float)
+        if len(series):
+            close, session = float(series.iloc[-1]), series.index[-1]
+        else:
+            close, session = float(own["price"].iloc[-1]), pd.NaT
+        multiplier = float(own["multiplier"].iloc[-1])
+        notional = held * close * multiplier
+        rows.append({"symbol": symbols.get(key, key), "key": key, "qty": held, "avg_price": avg, "close": close,
+                     "close_session": session, "multiplier": multiplier, "notional": notional,
+                     "weight": notional / equity if equity else np.nan,
+                     "open_pnl": held * (close - avg) * multiplier, "commission": paid.get(key, 0.0)})
+    positions = pd.DataFrame(rows, columns=columns)
+    order = positions["notional"].abs().sort_values(ascending=False, kind="stable").index
+    positions = positions.loc[order].reset_index(drop=True)
+
+    return positions
+
+# %%
 # Checks
 
 # What makes the P&L incomplete

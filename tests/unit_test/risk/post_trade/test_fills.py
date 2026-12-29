@@ -102,3 +102,20 @@ def test_summary_nothing_filled():
 
     s = risk_fill_summary(risk_fills([_order("demo-2026-12-14T1445-MESZ6-open", "buy", 4, 0, None)], CLOSES, "demo"))
     assert s["fill_rate"] == 0.0 and math.isnan(s["slippage_bps"]) and s["slippage_usd"] == 0.0
+
+def test_commission_per_order_sums_its_fills():
+    """
+    An order filled in two parts has both commissions; an order without a
+    fill has 0, and the summary adds them up. Without the fill ledger the
+    commission is unknown (NaN), not 0.
+    """
+
+    orders = [_order("demo-2026-12-14T1445-MESZ6-open", "buy", 3, 3, 6001.0),
+              _order("demo-2026-12-14T1445-SPY-open", "buy", 2, 0, None, instrument_id="SPY", symbol="SPY")]
+    fills = [{"client_order_id": orders[0].client_order_id, "commission": 1.24},
+             {"client_order_id": orders[0].client_order_id, "commission": 0.62},
+             {"client_order_id": "other-2026-12-14T1445-MESZ6-open", "commission": 9.0}]
+    ex = risk_fills(orders, CLOSES, "demo", fills)
+    assert ex["commission"].tolist() == pytest.approx([1.86, 0.0])
+    assert risk_fill_summary(ex)["commission"] == pytest.approx(1.86)
+    assert math.isnan(risk_fill_summary(risk_fills(orders, CLOSES, "demo"))["commission"])
