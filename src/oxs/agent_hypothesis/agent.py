@@ -2,7 +2,7 @@
 agent.py - The hypothesis agent of oxs_hypothesis: step HY2, economic hypotheses from the day's relevant news with read-only tools.
 """
 
-# The workflow (workflow.py) summarises every article of the day in fixed
+# The workflow (workflow_hy.py) summarises every article of the day in fixed
 # batches; this agent then proposes the hypotheses. It starts from the day's
 # relevant summaries and decides, round by round, which read-only tools to
 # call: the full text of those articles, relevant summaries of the days

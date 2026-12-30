@@ -52,9 +52,9 @@ flowchart TD
 
 Business Workflow 指盈亏、滑点、收益归因和回撤降仓的计算规则。
 
-**场景和步骤**：本 container 的代码执行 [Workflow_RB](../../../../docs/architecture/System_architecture/C2_Container/RB_Rebalance/Workflow_RB.svg) 的 RB6，[Workflow_PF](../../../../docs/architecture/System_architecture/C2_Container/PF_Performance/Workflow_PF.svg) 的 PF6、PF8–PF9；编号和每一步的转移数据见 [step-mapping.csv](../../../../docs/architecture/Core_Entity/step-mapping.csv)。
+**场景和步骤**：本 container 的代码执行 [Workflow_RB](../../../../docs/3_architecture/System_architecture/C2_Container/RB_Rebalance/Workflow_RB.svg) 的 RB6，[Workflow_PF](../../../../docs/3_architecture/System_architecture/C2_Container/PF_Performance/Workflow_PF.svg) 的 PF6、PF8–PF9；编号和每一步的转移数据见 [step-mapping.csv](../../../../docs/2_Core_Entity/step-mapping.csv)。
 
-![C3 Post-trade 风控](../../../../docs/architecture/System_architecture/C3_Component/C3-risk-post-trade.svg)
+![C3 Post-trade 风控](../../../../docs/3_architecture/System_architecture/C3_Component/C3-risk-post-trade.svg)
 
 ### 策略每日盈亏
 
@@ -131,7 +131,7 @@ flowchart LR
 
 ## 03. Available Resources
 
-Available Resources 指你分析表现、调查差异时能用的数据、报告和工具。文件都在 S3 `strategy/{策略}/deployments/{id}/records/`，找 Quant Developer 取；样例见 [报告样例](../../../../docs/Deployed_Strategy/report_example/README.md)。
+Available Resources 指你分析表现、调查差异时能用的数据、报告和工具。文件都在 S3 `strategy/{策略}/deployments/{id}/records/`，找 Quant Developer 取；样例见 [报告样例](../../../../docs/4_Deployed_Strategy/report_example/README.md)。
 
 | 资源 | 内容 | 文件或位置 |
 | --- | --- | --- |
@@ -144,7 +144,7 @@ Available Resources 指你分析表现、调查差异时能用的数据、报告
 | 策略全部历史 | 每个 deployment 在自己时间段内的盈亏连起来 | `records/lifetime-pnl.csv`（`history` 命令） |
 | dashboard `OXS-Strategy` | 第 01 节累计收益、回撤；第 05 节 tracking error；第 09 节收益、波动、Sharpe、归因；第 10 节 IBKR 对账 | AWS console → CloudWatch → Dashboards |
 | 回撤告警邮件 | `Drawdown` ≥ 阈值时 performance 运行后发出 | 邮件 |
-| 字段含义 | 每一列的定义 | [数据字典](../../../../docs/architecture/Core_Entity/data-dictionary.csv) |
+| 字段含义 | 每一列的定义 | [数据字典](../../../../docs/2_Core_Entity/data-dictionary.csv) |
 
 - **持仓和成本页**：报告第 2 页列出策略收盘后持有的每个合约：手数、平均开仓价、收盘价、名义金额、占策略权益的比例、浮动盈亏和累计手续费，下面是最近每天的盈亏和手续费。持仓按策略自己的成交算，不含账户里其他策略或人工交易的仓位，所以不用登录 IBKR 就能看到策略现在的仓位。
 - **手续费**：第 3 页每笔订单后面写它所有成交的手续费合计；成交账本里还没有手续费的订单写 0，等 IBKR 回报后下一次 performance 补上。
@@ -185,14 +185,14 @@ Current Status & Roadmap 指已经能用的功能、现在的限制和计划。
 | --- | --- |
 | 已实现 | 策略每日盈亏、成交质量、收益归因（第一版）、回撤降仓、IBKR 对账表、表现评估报告；已部署在 AWS prod，paper 账户 |
 | 现有限制 | 每日仿真还没部署，所以归因只有手动补跑过仿真的日子才有；paper 账户的报告还和回测收益对比，每日仿真部署好以后删掉这项对比；盈亏只按每日收盘价算，不按调仓时间点算 |
-| 计划 | IBKR Flex 结单对账：下载 IBKR 官方结单，和订单账本、成交账本、净值账本逐项核对（[待办计划](../../../../docs/next_update/src_update/2026_12_28_plan.md) 期货 PR 6）；表现评估按调仓时间点算收益（[待办计划](../../../../docs/next_update/src_update/2026_12_28_plan.md) 第 5 部分） |
+| 计划 | IBKR Flex 结单对账：下载 IBKR 官方结单，和订单账本、成交账本、净值账本逐项核对（[待办计划](../../../../docs/5_next_update/src_update/2026_12_28_plan.md) 期货 PR 6）；表现评估按调仓时间点算收益（[待办计划](../../../../docs/5_next_update/src_update/2026_12_28_plan.md) 第 5 部分） |
 | 待确认 | 收益归因各部分的算式（registry R8）；报告的读者是谁 |
 
 提出改进的方法见 [新员工阅读导航](../../../../README.md) 第 4 部分。
 
 ## 技术索引
 
-- **C4 代码图**：![C4 Post-trade 风控](../../../../docs/architecture/System_architecture/C4_Code/C4-risk-post-trade.svg)
+- **C4 代码图**：![C4 Post-trade 风控](../../../../docs/3_architecture/System_architecture/C4_Code/C4-risk-post-trade.svg)
 - **运行**：共享库，自己不运行。由 [oxs.live](../../live/README.md) 的 `performance` 在收盘后调用；只有 `drawdown.py` 由 `rebalance` 在风控检查之前调用（`risk_live_drawdown`）。
 - **文件**：`fills.py`、`strategy_pnl.py`（PF6）、`attribution.py`（PF8）、`live_report.py`、`performance_metrics.py`、`report_table.py`（PF9）、`drawdown.py`。
 - **相同的文件**：`performance_metrics.py`、`report_table.py` 和 [oxs.simulation](../../simulation/README.md) 里的同名文件内容相同，要一起改，`tests/unit_test/test_copies.py` 会检查。

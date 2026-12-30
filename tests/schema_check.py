@@ -1,6 +1,6 @@
 """
 schema_check.py - Check JSON documents against the schemas in
-docs/architecture/Data_architecture/D3_physical/schemas.
+docs/3_architecture/Data_architecture/D3_physical/schemas.
 """
 
 # %%
@@ -15,7 +15,7 @@ from jsonschema import Draft202012Validator, FormatChecker
 
 # Repository root and schema folder
 ROOT = Path(__file__).resolve().parents[1]
-SCHEMA_DIR = ROOT / "docs" / "architecture" / "Data_architecture" / "D3_physical" / "schemas"
+SCHEMA_DIR = ROOT / "docs" / "3_architecture" / "Data_architecture" / "D3_physical" / "schemas"
 
 # %%
 # Schema errors

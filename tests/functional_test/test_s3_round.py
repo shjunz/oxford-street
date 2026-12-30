@@ -14,7 +14,7 @@ pytest.importorskip("ib_async")
 pytest.importorskip("matplotlib")
 
 from oxs.etl import paths
-from oxs.etl.provider.ibkr import pipeline
+from oxs.etl.workflow import workflow_md
 from oxs.live import __main__ as cli
 from oxs.runtime import storage
 from tests.functional_test.test_trading_round import round_env  # noqa: F401 (fixture)
@@ -55,7 +55,7 @@ def test_data_update_then_round(s3, round_env):  # noqa: F811
     """
 
     update = ["--account", "demo", "--products", "MES:CME,MGC:COMEX", "--start", "2026-11-02"]
-    assert pipeline.main(update) == 0
+    assert workflow_md.main(update) == 0
     assert not paths.GOLD_DIR.exists()
     gold = storage.s3_store().list_etags("gold/")
     assert "gold/daily_bar/year=2026/daily_bar.parquet" in gold and "gold/_meta/lock" not in gold
@@ -64,7 +64,7 @@ def test_data_update_then_round(s3, round_env):  # noqa: F811
 
     # Nothing new: the same gold objects
     _new_container(round_env["folder"])
-    assert pipeline.main(update) == 0
+    assert workflow_md.main(update) == 0
     assert storage.s3_store().list_etags("gold/") == gold
 
     # The round
@@ -87,11 +87,12 @@ def test_restart_does_not_send_orders_twice(s3, round_env, monkeypatch):  # noqa
     nothing but the ledger, sends no order.
     """
 
-    from oxs.live import runner
+    from oxs.live import operations
+    from oxs.live.workflow import workflow_pf, workflow_rb
     from oxs.live.brokers import ibkr
     from oxs.broker_interface.base import OrderRecord
 
-    make, sent = runner.make_broker, []
+    make, sent = workflow_rb.make_broker, []
 
     def ledger_broker(strategy, command="rebalance"):
         broker, path = make(strategy, command), strategy.folder / "records" / ibkr.ORDERS_FILE
@@ -110,7 +111,8 @@ def test_restart_does_not_send_orders_twice(s3, round_env, monkeypatch):  # noqa
             r for c, r in ibkr._load_orders(path).items() if c.startswith(prefix)]
         return broker
 
-    monkeypatch.setattr(runner, "make_broker", ledger_broker)
+    for module in (workflow_rb, workflow_pf, operations):
+        monkeypatch.setattr(module, "make_broker", ledger_broker)
     round_env["set_config"](paper={"enabled": True})
     command = ["rebalance", "strategy_example", "--submit", "--force"]
     assert cli.main(command) == 0

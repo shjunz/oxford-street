@@ -15,8 +15,8 @@ dependencies = [   # what the ECS tasks need: the oxs image installs only these 
     "pyarrow",
     "exchange-calendars",
     "python-dotenv",
-    "pyyaml",       # src/oxs/etl/provider/{provider}/metadata/provider.yaml, strategy config.yaml
-    "jsonschema",   # src/oxs/agent_hypothesis checks the LLM answers and written records against docs/architecture/Data_architecture/D3_physical/schemas; tests/integration_test/test_record_schemas.py too
+    "pyyaml",       # src/oxs/etl/extraction/{kind}/{provider}/metadata/provider.yaml, strategy config.yaml
+    "jsonschema",   # src/oxs/agent_hypothesis checks the LLM answers and written records against docs/3_architecture/Data_architecture/D3_physical/schemas; tests/integration_test/test_record_schemas.py too
 ]
 
 [project.optional-dependencies]
@@ -49,7 +49,7 @@ where = ["src"]
 
 # Ship each data provider's metadata (field_map.csv, vendor dictionary, provider.yaml) with the package
 [tool.setuptools.package-data]
-"oxs.etl" = ["provider/*/metadata/*.csv", "provider/*/metadata/*.yaml"]
+"oxs.etl" = ["extraction/*/*/metadata/*.csv", "extraction/*/*/metadata/*.yaml"]
 
 # Import oxs from src/ directly, so tests run even when the editable install's
 # .pth file is skipped (macOS can mark it hidden, and Python then ignores it)

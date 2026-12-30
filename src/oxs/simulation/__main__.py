@@ -10,7 +10,7 @@ import sys
 from datetime import date
 
 from oxs.runtime.task import run_task
-from oxs.simulation import backtest_run, daily_sim
+from oxs.simulation.workflow import workflow_bt, workflow_ds
 
 # %%
 # Command Line
@@ -52,10 +52,10 @@ def main(argv=None):
     args = parser.parse_args(argv)
 
     if args.command == "backtest":
-        return backtest_run.run_backtest(args.strategy)
+        return workflow_bt.run_backtest(args.strategy)
 
     # A task on the strategy's files (steps TK5, TK6), like the live commands
-    return run_task(lambda: daily_sim.run_daily_sim(args.strategy, session=args.session),
+    return run_task(lambda: workflow_ds.run_daily_sim(args.strategy, session=args.session),
                     " ".join(["python -m oxs.simulation", *argv]), strategy=args.strategy)
 
 

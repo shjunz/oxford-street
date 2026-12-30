@@ -45,9 +45,9 @@ from oxs.runtime.timing import start_timing, step_component, timed, timing_steps
 # %%
 # Constants
 
-# Provider folders in the code (src/oxs/etl/provider/{provider}/metadata/ is copied to S3 at the end of a
-# data update): a path inside the oxs package, so that oxs.runtime does not import oxs.etl
-PROVIDER_CODE_DIR = Path(__file__).resolve().parents[1] / "etl" / "provider"
+# Provider folders in the code (src/oxs/etl/extraction/{kind}/{provider}/metadata/ is copied to S3 at the end
+# of a data update): a path inside the oxs package, so that oxs.runtime does not import oxs.etl
+PROVIDER_CODE_DIR = Path(__file__).resolve().parents[1] / "etl" / "extraction"
 
 # A strategy task stops itself after TASK_TIMEOUT, so a lock older than
 # LOCK_TTL always belongs to a task that is gone
@@ -258,7 +258,7 @@ def _task_files(store, folder, provider):
 
     prefix = f"providers/{provider}/metadata/"
     store.etags.update(store.list_etags(prefix))
-    folder = PROVIDER_CODE_DIR / provider / "metadata"
+    folder = next(PROVIDER_CODE_DIR.glob(f"*/{provider}"), PROVIDER_CODE_DIR / provider) / "metadata"
 
     return {prefix + p.name: p for p in folder.iterdir() if p.is_file() and not p.name.startswith(".")}
 
@@ -460,7 +460,7 @@ def _command_kind(command):
     --------
     >>> _command_kind("python -m oxs.live rebalance strategy_example --deployment d1 --submit")
     'rebalance'
-    >>> _command_kind("python -m oxs.etl.provider.ibkr.pipeline --account STRATEGY_EXAMPLE")
+    >>> _command_kind("python -m oxs.etl.workflow.workflow_md --account STRATEGY_EXAMPLE")
     'data_update'
     >>> _command_kind("python -m oxs.agent_hypothesis run")
     'research_hypothesis'

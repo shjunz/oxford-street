@@ -48,9 +48,11 @@ def data_dir(tmp_path, monkeypatch):
     """
 
     from oxs.etl import gold, paths
-    from oxs.etl.provider.fed import news
-    from oxs.etl.provider.ibkr import extract, pipeline
-    from oxs.agent_hypothesis import review, workflow
+    from oxs.etl.extraction.market import extract_market
+    from oxs.etl.extraction.market.ibkr import extract_ibkr
+    from oxs.etl.extraction.news import extract_news
+    from oxs.etl.transform.market import transform_market
+    from oxs.agent_hypothesis import review, workflow_hy
     from oxs.runtime import storage
 
     root = tmp_path / "data"
@@ -61,13 +63,14 @@ def data_dir(tmp_path, monkeypatch):
                                     "GOLD_LOCK": lock, "FEATURE_DIR": root / "feature",
                                     "RESEARCH_DIR": root / "research", "NEWS_DIR": root / "research" / "news",
                                     "HYPOTHESIS_DIR": hypothesis_dir, "HYPOTHESIS_REVIEW_DIR": review_dir}),
-                           (news, {"NEWS_DIR": root / "research" / "news"}),
-                           (workflow, {"HYPOTHESIS_DIR": hypothesis_dir, "HYPOTHESIS_REVIEW_DIR": review_dir}),
+                           (extract_news, {"NEWS_DIR": root / "research" / "news"}),
+                           (workflow_hy, {"HYPOTHESIS_DIR": hypothesis_dir, "HYPOTHESIS_REVIEW_DIR": review_dir}),
                            (review, {"HYPOTHESIS_DIR": hypothesis_dir}),
                            (storage, {"DATA_DIR": root}),
                            (gold, {"DATA_DIR": root, "GOLD_DIR": gold_dir, "GOLD_LOCK": lock}),
-                           (extract, {"PROVIDERS_DIR": providers}),
-                           (pipeline, {"PROVIDERS_DIR": providers, "STRATEGY_ROOT": tmp_path / "strategy"})):
+                           (extract_ibkr, {"PROVIDERS_DIR": providers}),
+                           (transform_market, {"PROVIDERS_DIR": providers}),
+                           (extract_market, {"STRATEGY_ROOT": tmp_path / "strategy"})):
         for name, value in values.items():
             monkeypatch.setattr(module, name, value)
 
@@ -114,7 +117,7 @@ def s3(data_dir, monkeypatch):
 @pytest.fixture
 def download_clock(monkeypatch):
     """
-    Fix the downloaded_at time extract.py writes into each DownloadRecord.
+    Fix the downloaded_at time extract_ibkr.py writes into each DownloadRecord.
 
     Returns
     -------
@@ -123,7 +126,7 @@ def download_clock(monkeypatch):
         time zone aware datetime.
     """
 
-    from oxs.etl.provider.ibkr import extract
+    from oxs.etl.extraction.market.ibkr import extract_ibkr
 
     class Frozen(datetime):
         moment = None
@@ -135,6 +138,6 @@ def download_clock(monkeypatch):
     def set_time(moment):
         Frozen.moment = moment
 
-    monkeypatch.setattr(extract, "datetime", Frozen)
+    monkeypatch.setattr(extract_ibkr, "datetime", Frozen)
 
     return set_time

@@ -10,7 +10,7 @@
 项目规则指 `.claude/rules/` 里的规则，每次会话自动加载，和下面 GitNexus 的要求同时适用：
 
 - **架构文档**（`architecture-docs.md`）：改 `src/`、`strategy/`、`infra/`、`tests/` 前先读对应的架构文档，改完按表同步文档、重新生成图。
-- **代码风格**（`code-style.md`）：命名、导入顺序、docstring、注释和 `# %%` 单元的写法。
+- **代码风格**（`docs/code-style.md`，`.claude/rules/code-style.md` 是指向它的链接）：命名、导入顺序、docstring、注释、`# %%` 单元、编程范式和每个包里的固定文件。
 - **文档风格**（`doc-style.md`）：中文文档的结构和用词。
 
 ## 2. GitNexus 代码图谱

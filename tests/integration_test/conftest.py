@@ -13,7 +13,8 @@ import exchange_calendars as xcals
 import pandas as pd
 import pytest
 
-from oxs.live import runner
+from oxs.live import operations, shared
+from oxs.live.workflow import workflow_pf, workflow_rb
 from oxs.strategy_loader.loader import load_strategy
 from tests.fakes import CT, FakeBroker, deployed
 
@@ -141,11 +142,12 @@ class Runner:
         hour, minute = at or (14, 50)
         self.broker = FakeBroker(datetime(2026, 12, 14, hour, minute, tzinfo=CT), previous, **(broker or {}))
         self.folder = strategy.folder
-        self.monkeypatch.setattr(runner, "load_strategy", lambda name: strategy)
-        self.monkeypatch.setattr(runner, "make_broker", lambda s, command="rebalance": self.broker)
-        self.monkeypatch.setattr(runner, "_instruments", lambda: (INSTRUMENTS, []))
+        self.monkeypatch.setattr(shared, "load_strategy", lambda name: strategy)
+        for module in (workflow_rb, workflow_pf, operations):
+            self.monkeypatch.setattr(module, "make_broker", lambda s, command="rebalance": self.broker)
+        self.monkeypatch.setattr(shared, "gold_instruments", lambda: (INSTRUMENTS, []))
 
-        self.code = runner.rebalance("demo", **kwargs)
+        self.code = workflow_rb.rebalance("demo", **kwargs)
         paths = sorted(strategy.records.glob("*-rebalance.json"))
         return json.loads(paths[-1].read_text()) if paths else None
 

@@ -1,0 +1,4 @@
+' Included by every C1-C3 view, not by the Workflow sequence diagrams ("plantuml.includes" in
+' workspace.dsl) and by the C4 code diagrams (code-diagrams.py): straight, right-angled arrows.
+' ELK layout also keeps edge labels off boxes, which Graphviz cannot do with nested deployment nodes.
+!pragma layout elk

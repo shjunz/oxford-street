@@ -50,9 +50,9 @@ flowchart LR
 
 Business Workflow 指每一项检查的规则、判断条件和计算方法。
 
-**场景和步骤**：本 container 的代码执行 [Workflow_RB](../../../../docs/architecture/System_architecture/C2_Container/RB_Rebalance/Workflow_RB.svg) 的 RB7.1、RB7.2、RB9、RB11，[Workflow_PF](../../../../docs/architecture/System_architecture/C2_Container/PF_Performance/Workflow_PF.svg) 的 PF1–PF2；编号和每一步的转移数据见 [step-mapping.csv](../../../../docs/architecture/Core_Entity/step-mapping.csv)。
+**场景和步骤**：本 container 的代码执行 [Workflow_RB](../../../../docs/3_architecture/System_architecture/C2_Container/RB_Rebalance/Workflow_RB.svg) 的 RB7.1、RB7.2、RB9、RB11，[Workflow_PF](../../../../docs/3_architecture/System_architecture/C2_Container/PF_Performance/Workflow_PF.svg) 的 PF1–PF2；编号和每一步的转移数据见 [step-mapping.csv](../../../../docs/2_Core_Entity/step-mapping.csv)。
 
-![C3 Pre-trade 风控](../../../../docs/architecture/System_architecture/C3_Component/C3-risk-pre-trade.svg)
+![C3 Pre-trade 风控](../../../../docs/3_architecture/System_architecture/C3_Component/C3-risk-pre-trade.svg)
 
 ### RB7 上一轮订单核对
 
@@ -159,14 +159,14 @@ Current Status & Roadmap 指已经能用的检查、现在的限制和计划。
 | 现有限制 | 只支持 paper 账户；IBKR API 没有账户冻结之类的状态字段，连上 paper 账户即视为正常；取不到最新价时用历史日线的最近收盘价，用真实资金前改成取不到就不下单 |
 | 计划 | 按上限调整权重（`risk_adjust_weights`）：开启后 `max_weight` 超限只裁到上限，`max_gross` 超限按比例缩小，其他上限仍然整次拦下；回测和 Pre-trade 共用同一套权重调整规则 |
 | 待确认 | 一个 IBKR 账户跑多个策略时，账户持仓怎么分到每个策略（registry R8）；IBKR Risk Navigator 怎么用于日常审查 |
-| 新订单类型 | Stop、Bracket 等订单的检查规则（按触发价算金额和保证金）随订单类型扩展一起设计，见 [待办计划](../../../../docs/next_update/src_update/2026_12_28_plan.md) 第 3 部分 |
+| 新订单类型 | Stop、Bracket 等订单的检查规则（按触发价算金额和保证金）随订单类型扩展一起设计，见 [待办计划](../../../../docs/5_next_update/src_update/2026_12_28_plan.md) 第 3 部分 |
 
 提出改进的方法见 [新员工阅读导航](../../../../README.md) 第 4 部分。
 
 ## 技术索引
 
-- **C4 代码图**：![C4 Pre-trade 风控](../../../../docs/architecture/System_architecture/C4_Code/C4-risk-pre-trade.svg)
+- **C4 代码图**：![C4 Pre-trade 风控](../../../../docs/3_architecture/System_architecture/C4_Code/C4-risk-pre-trade.svg)
 - **运行**：共享库，自己不运行。[oxs.live](../../live/README.md) 的 `rebalance` 调用全部检查，`performance` 只调用上一轮订单核对。
 - **失败原因**：每个检查返回失败原因列表，写进运行记录 JSON 的 `failures`。
 - **文件**：`previous_round.py`（RB7）、`data_freshness.py`、`weight_limits.py`、`account_status.py`（RB9）、`order_limits.py`、`margin_limits.py`（RB11）。
-- **测试**：[T2 测试架构](../../../../docs/architecture/Test_architecture/README.md)。
+- **测试**：[T2 测试架构](../../../../docs/3_architecture/Test_architecture/README.md)。

@@ -244,6 +244,8 @@ strategy/*/deployments/*/records/*.bak
 /docs/render/presentation/.preview/
 /docs/render/dashboard_example/.mplconfig/
 /docs/render/dashboard_example/.preview/
+/docs/1_Functional_requirements/render/.mplconfig/
+/docs/1_Functional_requirements/render/.preview/
 
 # macOS Finder metadata, anywhere in the repo
 .DS_Store

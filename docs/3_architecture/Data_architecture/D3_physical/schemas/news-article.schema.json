@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:oxs:schema:news-article:1",
+  "title": "NewsArticle 新闻",
+  "description": "一篇新闻，JSON Lines 的一行，由 oxs.etl.extraction.news.extract_news 写入（FN2）。bronze 的行带正文 body：S3 key providers/fed/bronze/news/{YYYYMMDD}_feed={feed}.jsonl，15 天后删掉；新闻目录的行没有 body：research/news/date={YYYY-MM-DD}/index.jsonl，长期保存（Glacier Instant Retrieval）。同一天再运行时只追加新的行",
+  "type": "object",
+  "required": ["provider", "news_id", "feed", "title", "link", "category", "published_at", "body_bytes", "downloaded_at"],
+  "additionalProperties": false,
+  "properties": {
+    "provider": {"type": "string", "description": "新闻供应商名", "examples": ["fed"]},
+    "news_id": {"type": "string", "minLength": 1, "description": "RSS 的 guid，通常就是原文网页的地址", "examples": ["https://www.federalreserve.gov/newsevents/pressreleases/monetary20261209a.htm"]},
+    "feed": {"enum": ["press_all", "speeches"], "description": "来自哪个 RSS：press_all = 全部新闻稿（含 FOMC 声明），speeches = 讲话"},
+    "title": {"type": "string", "description": "RSS 的 title"},
+    "link": {"type": "string", "description": "原文网页；全文删掉以后从这里回到原文"},
+    "category": {"type": "string", "description": "RSS 的 category；没有时为空字符串", "examples": ["Monetary Policy"]},
+    "published_at": {"type": "string", "format": "date-time", "description": "RSS 的 pubDate，换成 UTC；事件时间", "examples": ["2026-12-09T19:00:00Z"]},
+    "body": {"type": "string", "description": "网页里 id=\"article\" 一块的正文，空白合并成一个空格；只在 bronze 的行里"},
+    "body_bytes": {"type": "integer", "minimum": 0, "description": "正文的 UTF-8 字节数，用来算当天的 1 MB 限额", "examples": [1091]},
+    "downloaded_at": {"type": "string", "format": "date-time", "description": "下载正文的时刻（UTC）", "examples": ["2026-12-09T22:45:12Z"]}
+  }
+}

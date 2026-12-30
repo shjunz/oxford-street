@@ -2,7 +2,7 @@
 test_record_schemas.py - Check JSON records written by the code against their schemas.
 """
 
-# Schemas in docs/architecture/Data_architecture/D3_physical/schemas/ and the code that writes
+# Schemas in docs/3_architecture/Data_architecture/D3_physical/schemas/ and the code that writes
 # the JSON files are kept by hand. These tests fail when the two drift apart,
 # e.g. a field added in code but not in the schema.
 

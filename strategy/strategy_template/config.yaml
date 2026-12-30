@@ -17,19 +17,19 @@ universe: []
 # 每次调仓先读到运行时刻为止的数据（包括当天到目前为止的日线），再算权重、下单
 # 时间点由 EventBridge Scheduler 触发 --submit 运行；python -m oxs.live schedule {策略名} 打印每个时间点的 cron 表达式
 # 取值范围：days 为 D / W / M 三选一；times 为 HH:MM（加引号）
-# 读取文件：loader.py（校验）、runner.py 和 oxs/execution（判断是否调仓日、属于哪个时间点）、oxs/simulation（回测按 days 调仓）
+# 读取文件：loader.py（校验）、oxs/live/workflow/workflow_rb.py 和 oxs/execution（判断是否调仓日、属于哪个时间点）、oxs/simulation（回测按 days 调仓）
 rebalance:
   days:
   times: []
 
 # 回看长度：每次计算信号要往前读取多少个交易日的数据
 # 取值范围：正整数，= weights.py 用到的最长窗口 + 余量
-# 读取文件：runner.py（决定 data.py 的下载起点）
+# 读取文件：oxs/live/workflow/workflow_rb.py（决定 data.py 的下载起点）
 lookback_sessions:
 
 # 回测起始日：python -m oxs.simulation backtest {策略名}（手动运行）从这天回测到最近一个已收盘的交易日
 # 取值范围：日期 YYYY-MM-DD，早于 split.is_end；删掉这一行则只用最近 lookback_sessions 天回测，区间很短
-# 读取文件：oxs/simulation/backtest_run.py（回测区间）、loader.py（校验早于 split.is_end）
+# 读取文件：oxs/simulation/workflow/workflow_bt.py（回测区间）、loader.py（校验早于 split.is_end）
 backtest_start:
 
 # 样本划分：回测报告按这里把回测分成 IS / Embargo / OOS 三段，分别列指标
@@ -44,7 +44,7 @@ split:
 
 # 策略参数：weights.py 里用到的每一个参数都写在这里，每个参数一行，注释写清含义、单位和取值范围
 # 只按 IS 的结果选，不按 OOS 改
-# 读取文件：weights.py（compute 的 params 参数，由 runner.py 和 backtest_run.py 传入）
+# 读取文件：weights.py（compute 的 params 参数，由 oxs/live/workflow/workflow_rb.py 和 oxs/simulation/workflow/workflow_bt.py 传入）
 params:
   # 参数名:               # 含义（单位）；取值范围
 
@@ -57,13 +57,13 @@ params:
 data:
   download: true              # 是否先补下载；取值范围：true / false（不填即 true），false = 不连 IBKR，只读 gold 里已有的数据；读取文件：data.py
   today_bar:                  # 调仓时是否用当天没走完的日线；取值范围：true / false（不填即 true），false = 只用已收盘的日线，和回测、每日仿真选出同样的品种；日内调仓要用当天行情时填 true；读取文件：data.py
-  bar_minutes:                # 日内 K 线长度（分钟）；取值范围：5、10、15、20、30、60、120、240（不填即只用日线），填了就每次调仓、每晚 data_update 下载 universe 的日内 K 线到 gold.intraday_bar，调仓时间点要落在 K 线边界上；读取文件：loader.py（校验）、data.py、oxs.etl.provider.ibkr.pipeline
+  bar_minutes:                # 日内 K 线长度（分钟）；取值范围：5、10、15、20、30、60、120、240（不填即只用日线），填了就每次调仓、每晚 data_update 下载 universe 的日内 K 线到 gold.intraday_bar，调仓时间点要落在 K 线边界上；读取文件：loader.py（校验）、data.py、oxs.etl.extraction.market.extract_market
 
 # 回撤降仓：实盘回撤达到 threshold 时，下一次调仓的全部目标权重乘以 scale，回撤小于 resume 才恢复；不填就是不启用
 # 回撤按实盘盈亏算（records/strategy-pnl.csv，由 performance 每天收盘后写），只在调仓时生效；
 # 启用后，这个文件没更新到信号日时，--submit 的 rebalance 先跑一次 performance，仍没更新到就不下单。回测和每日仿真不跟着降仓，差额算进收益归因的 rounding
 # 三个值要么都填，要么都不填
-# 读取文件：loader.py（校验）、runner.py（rebalance）、oxs/risk（risk_live_drawdown）
+# 读取文件：loader.py（校验）、oxs/live/workflow/workflow_rb.py（rebalance）、oxs/risk（risk_live_drawdown）
 drawdown:
   threshold:                  # 回撤达到多少开始降仓；取值范围：0 到 1 之间，例如 0.10 = 从最高点跌 10%
   scale:                      # 降仓时权重乘以多少；取值范围：0 到 1，0 = 全部平仓
@@ -78,7 +78,7 @@ costs:
 
 # 收益归因：performance 把实盘减仿真的收益差拆成几项；不填就是五项都拆，不算滚动差
 # 每一项的算法在 src/oxs/risk/post_trade/README.md，这里只选拆哪几项，没选的归入剩余项 residual
-# 读取文件：loader.py（校验）、runner.py（performance）、oxs/risk（risk_attribution）
+# 读取文件：loader.py（校验）、oxs/live/workflow/workflow_pf.py（performance）、oxs/risk（risk_attribution）
 attribution:
   parts:                      # 拆哪几项；取值范围：fill_price / commission / unfilled / rounding / roll_basis 组成的列表，例如 [commission, rounding]
   rolling_sessions:           # rolling_diff 加总最近几个交易日的收益差；取值范围：≥ 1 的整数
@@ -99,12 +99,12 @@ features:
 # Paper trading：dry run 也会用到（读账户持仓、按资金算订单、做风控检查），干跑前就要填好
 # 改动这个块需要一位 QD 和一位 QR review
 paper:
-  enabled: false              # 开关；取值范围：true / false，提交订单前的安全开关，只在加了 --submit 的时候才会被检查, 只有为true时才能实盘下单；读取文件：runner.py
+  enabled: false              # 开关；取值范围：true / false，提交订单前的安全开关，只在加了 --submit 的时候才会被检查, 只有为true时才能实盘下单；读取文件：oxs/live/workflow/workflow_rb.py
   broker: ibkr                # 券商；取值范围：ibkr（不填即 ibkr）；读取文件：loader.py（校验）、oxs/live/brokers（make_broker）
   mode: paper                 # 交易模式；取值范围：只接受 paper，后期增加Live 真钱交易；读取文件：loader.py（校验）、oxs/live/brokers
   account:                    # paper 账户名；上线后以 strategy/deployments.yaml 里 deployment 的 account 为准，一个账户同一时间只跑一个 deployment（AD-59）；取值范围：字母、数字、下划线；.env 中要有 IBKR_<账户名大写>_ACCOUNT_ID（DU 开头，另可选 _HOST / _PORT / _CLIENT_ID / _MARKET_DATA_TYPE）；读取文件：oxs/live/brokers
-  capital:                    # 策略资金（美元），deployment 的 capital 不为空时以它为准；权重 = 名义金额 / capital，手数 = 权重 × capital /（价格 × 合约乘数）取整；取值范围：> 0 且不超过 paper 账户净值；读取文件：runner.py、oxs/risk（risk_account）、oxs/execution（算整数手和换手率）
-  reinvest:                   # 盈利是否再投资；取值范围：false（每轮都按 capital 下单，不填即 false）/ true（每轮按到信号日为止的策略权益 capital × Π(1 + 日收益) 下单，盈利加仓、亏损减仓）；两种都按时间加权日收益算收益率和回撤；读取文件：loader.py（校验）、runner.py（rebalance 的下单资金）、oxs/simulation（daily_sim 的仿真资金）
+  capital:                    # 策略资金（美元），deployment 的 capital 不为空时以它为准；权重 = 名义金额 / capital，手数 = 权重 × capital /（价格 × 合约乘数）取整；取值范围：> 0 且不超过 paper 账户净值；读取文件：oxs/live/workflow/workflow_rb.py、oxs/risk（risk_account）、oxs/execution（算整数手和换手率）
+  reinvest:                   # 盈利是否再投资；取值范围：false（每轮都按 capital 下单，不填即 false）/ true（每轮按到信号日为止的策略权益 capital × Π(1 + 日收益) 下单，盈利加仓、亏损减仓）；两种都按时间加权日收益算收益率和回撤；读取文件：loader.py（校验）、oxs/live/workflow/workflow_rb.py（rebalance 的下单资金）、oxs/simulation（daily_sim 的仿真资金）
   order_type:                 # 订单类型；取值范围：market（市价单，提交后立即成交，不填即 market）/ moc（收盘市价单；CME 期货不支持，IBKR what-if 会拦下）/ limit（限价单：weights.py 的 limit_prices 给连续合约的限价，按同一比例换到实际下单的合约，再按 min_tick 取整，买单向下、卖单向上）；读取文件：loader.py（校验）、oxs/execution（execution_submit_gate、execution_limit_prices、execution_submit）、oxs/live/brokers
   roll_days:                  # 换月：距换月日（最后交易日；MGC 等实物交割品种为第一通知日）不足这么多个交易日（含）就换到下一个合约，旧合约平仓（reason roll）、新合约开仓；换月只在调仓日检查，所以不能小于两次调仓之间的交易日数，否则合约可能在下次调仓前到期，加载策略时会报错；取值范围：整数，D ≥ 1 / W ≥ 5 / M ≥ 23（不填即 5，所以 M 必须填）；读取文件：loader.py（校验）、oxs/execution（execution_trade_contracts）
   moc_cutoff_minutes:         # 只在 order_type 是 moc 时使用：距收盘不足这么多分钟就不再提交；取值范围：正数（分钟，不填即 15）；读取文件：oxs/execution（execution_submit_gate）

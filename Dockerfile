@@ -3,7 +3,7 @@
 # Build it with `make image` (linux/arm64, for Graviton Fargate, AD-2): the tag and OXS_GIT_SHA are
 # the current commit (AD-31). The task definition gives the command, e.g.
 #     python -m oxs.live rebalance strategy_example --submit
-#     python -m oxs.etl.provider.ibkr.pipeline --account STRATEGY_EXAMPLE
+#     python -m oxs.etl.workflow.workflow_md --account STRATEGY_EXAMPLE
 #
 # The code runs from /app/src with the repo layout (strategy/, accounts/ and data/ next to src/), as on
 # the Quant Developer's machine: oxs.etl.paths finds data/ and strategy/ from the source files, and
@@ -31,7 +31,7 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 COPY src ./src
 COPY strategy ./strategy
 # D3 schemas: src/oxs/agent_hypothesis checks the LLM answers and its records against them
-COPY docs/architecture/Data_architecture/D3_physical/schemas ./docs/architecture/Data_architecture/D3_physical/schemas
+COPY docs/3_architecture/Data_architecture/D3_physical/schemas ./docs/3_architecture/Data_architecture/D3_physical/schemas
 
 # Non-root user; data/, strategy/ and accounts/ are written during a run and emptied when the task ends
 # (tests/unit_test/runtime/test_task.py checks every folder oxs.runtime.task writes is here).

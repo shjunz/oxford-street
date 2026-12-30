@@ -17,7 +17,7 @@ from contextlib import contextmanager
 # %%
 # Components
 
-# C4 container of each step (docs/architecture/Core_Entity/step-mapping.csv): the first step
+# C4 container of each step (docs/2_Core_Entity/step-mapping.csv): the first step
 # number of a step name picks its component, for the step log lines and the sections of the dashboards
 # OXS-Infra and OXS-Strategy. A scene prefix alone ("MD") stands for every step of the scene, "RB3" for
 # RB3 and its sub-steps.

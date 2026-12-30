@@ -6,8 +6,8 @@ infra/dashboards.py as deployed. Every Logs Insights table runs its own query an
 metrics over the time range the dashboard opens with; a widget with no data there is filled with the example
 values of this file and marked 示例数字 on the page. Per dashboard it writes
 
-    docs/Deployed_Strategy/report_example/2_cloudwatch_dashboard/{dashboard}.json   what was read (no AWS account ids, ARNs or IBKR accounts, AD-42)
-    docs/Deployed_Strategy/report_example/2_cloudwatch_dashboard/{dashboard}.pdf    the sample, drawn from the .json only
+    docs/4_Deployed_Strategy/report_example/2_cloudwatch_dashboard/{dashboard}.json   what was read (no AWS account ids, ARNs or IBKR accounts, AD-42)
+    docs/4_Deployed_Strategy/report_example/2_cloudwatch_dashboard/{dashboard}.pdf    the sample, drawn from the .json only
 
 After each section comes a reading page («怎么看») with the text of reading-guide.md next to this file, for each
 dashboard that has a # part there; a section or titled widget that is only in one of the two stops the script.
@@ -48,8 +48,8 @@ REGION = "eu-west-2"
 
 # Output folder, the strategy_example replay whose daily P&L stands in for the strategy metrics, and the text of
 # the reading page after each section, relative to the repository root
-OUT_DIR = Path("docs/Deployed_Strategy/report_example/2_cloudwatch_dashboard")
-REPLAY_PNL = Path("docs/Deployed_Strategy/report_example/3_Task_report/live/strategy-pnl.csv")
+OUT_DIR = Path("docs/4_Deployed_Strategy/report_example/2_cloudwatch_dashboard")
+REPLAY_PNL = Path("docs/4_Deployed_Strategy/report_example/3_Task_report/live/strategy-pnl.csv")
 GUIDE = Path("docs/render/dashboard_example/reading-guide.md")
 
 # The ### headings of every section of the reading guide, in order, and the key of a dashboard's cover text
@@ -1074,7 +1074,7 @@ def _draw_cover(pdf, doc, preview, guided, cover):
         f"每个表格运行它自己的 Logs Insights 查询，每张图读它自己的 metric。{len(data)} 个表格和图里有 {examples} 个"
         "在这段时间没有数据，标了「示例数字」，",
         "数字是 docs/render/dashboard_example/build.py 里的示例值，策略的累计收益、回撤和每日 PnL 用 strategy_example "
-        "的本机重放（docs/Deployed_Strategy/report_example/3_Task_report/live/）。",
+        "的本机重放（docs/4_Deployed_Strategy/report_example/3_Task_report/live/）。",
         "AWS 账号 ID、ARN、IBKR 账户号和邮箱已去掉。版式和 CloudWatch 上不完全一样，每个 metric、每个表格的每一列都画出来了。",
         *([f"每节后面一页「怎么看」：这一节回答什么问题、每个 widget 怎么看、异常时做什么；只在样例 PDF 里，文字在 {GUIDE}。"]
           if guided else []),

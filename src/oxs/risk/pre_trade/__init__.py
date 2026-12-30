@@ -4,7 +4,7 @@ the target weights inside the limits, is the account usable, are the planned
 whole-contract orders and their margin inside the limits. Any failure blocks
 the whole rebalance.
 
-Files (in the order runner.py calls them):
+Files (in the order oxs.live's workflow_rb.py calls them):
     data_freshness.py  risk_input_data  data not empty, reaches the session before the execution session
     weight_limits.py   risk_weights     gross / net / single-name / shorts
     previous_round.py  risk_previous_round, risk_previous_round_check

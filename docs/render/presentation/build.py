@@ -1,5 +1,5 @@
 """
-build.py - Write docs/presentation/oxs-architecture.pdf, the founders' walk-through of the current OXS architecture.
+build.py - Write docs/6_presentation/oxs-architecture.pdf, the founders' walk-through of the current OXS architecture.
 
 The deck is generated: change the slides here and rerun, do not edit the PDF. Each page is one 16:9 slide drawn
 with matplotlib; positions are in inches from the top-left corner of the slide. Run from the repository root with
@@ -29,10 +29,10 @@ from matplotlib.textpath import TextToPath
 # Constants
 
 # Output file, relative to the repository root
-OUT_PATH = Path("docs/presentation/oxs-architecture.pdf")
+OUT_PATH = Path("docs/6_presentation/oxs-architecture.pdf")
 
 # Folder of the classification tables (registry.md, step-mapping.csv, data-dictionary.csv…), relative to the repository root
-CORE_DIR = Path("docs/architecture/Core_Entity")
+CORE_DIR = Path("docs/2_Core_Entity")
 
 # Slide size in inches (16:9) and the side margin
 W, H, M = 13.333, 7.5, 0.6
@@ -235,7 +235,7 @@ class Slide:
 
 def core_counts(root):
     """
-    Size of each level of the two classification hierarchies in docs/architecture/Core_Entity/.
+    Size of each level of the two classification hierarchies in docs/2_Core_Entity/.
 
     Parameters
     ----------
@@ -580,7 +580,7 @@ def slide_roadmap(pdf, n):
         s.badge(M + 0.2, y + (row_h - 0.6) / 2, num, d=0.6, size=18, fill=color)
         s.text(head, M + 1.0, y, 3.2, row_h, size=18, bold=True, color=DARK, valign="middle")
         s.text(body, M + 4.3, y, W - 2 * M - 4.5, row_h, size=15, valign="middle")
-    s.text("期货扩展计划穿插进行；架构文档已经集中到 docs/architecture/。", M, 6.55, W - 2 * M, size=13,
+    s.text("期货扩展计划穿插进行；架构文档已经集中到 docs/3_architecture/。", M, 6.55, W - 2 * M, size=13,
            italic=True, color=GRAY)
     s.save(n)
 
@@ -604,7 +604,7 @@ CONTENT_SLIDES = [slide_one_page, slide_day, slide_research, slide_rebalance, sl
 
 def build(root, preview_dir=None):
     """
-    Write the deck to docs/presentation/oxs-architecture.pdf under `root` and return its path.
+    Write the deck to docs/6_presentation/oxs-architecture.pdf under `root` and return its path.
 
     Parameters
     ----------

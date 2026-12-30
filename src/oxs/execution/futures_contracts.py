@@ -19,7 +19,7 @@ from datetime import timedelta
 
 import pandas as pd
 
-from oxs.etl.provider.ibkr.instruments import contfut_id, contfut_product
+from oxs.etl.transform.market.ibkr.instruments import contfut_id, contfut_product
 
 # %%
 # Constants

@@ -87,7 +87,7 @@ def test_task_restores_saves_and_audits(s3, demo):
         assert LOCK in s3.list_etags("strategy/")
         storage.save(demo / "records" / "ibkr-orders.json", '{"saved": 2}', "oxs.live.brokers.ibkr")
         assert s3.get(LEDGER)[0] == b'{"saved": 2}'
-        storage.save(demo / "records" / "2026-12-14T1445-rebalance.json", "{}", "oxs.live.runner")
+        storage.save(demo / "records" / "2026-12-14T1445-rebalance.json", "{}", "oxs.live.workflow.workflow_rb")
         (demo / "records" / "report.pdf").write_bytes(b"pdf")
         (demo / "records" / "x.part").write_bytes(b"half")
         return 1

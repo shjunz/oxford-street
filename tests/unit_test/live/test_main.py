@@ -11,7 +11,8 @@ from pathlib import Path
 import pytest
 
 from oxs.live import __main__ as cli
-from oxs.live import deployments, runner
+from oxs.live import deployments, operations
+from oxs.live.workflow import workflow_pf, workflow_rb
 
 # %%
 # Helpers
@@ -30,8 +31,9 @@ def calls(monkeypatch):
     """
 
     seen = []
-    for command in ("rebalance", "schedule", "status", "performance", "halt"):
-        monkeypatch.setattr(runner, command,
+    for module, command in ((workflow_rb, "rebalance"), (workflow_rb, "schedule"), (operations, "status"),
+                            (workflow_pf, "performance"), (operations, "halt")):
+        monkeypatch.setattr(module, command,
                             lambda *args, _c=command, **kwargs: seen.append((_c, args, kwargs)) or 0)
     demo = deployments.Deployment("demo_d1", "demo", "DEMO", "paper", "active", None, None, None, "UNKNOWN", Path("/x/demo"))
 
@@ -92,7 +94,7 @@ def test_runner_exit_code_is_returned(calls, monkeypatch):
     main returns the runner's exit code.
     """
 
-    monkeypatch.setattr(runner, "rebalance", lambda *args, **kwargs: 1)
+    monkeypatch.setattr(workflow_rb, "rebalance", lambda *args, **kwargs: 1)
     assert cli.main(["rebalance", "demo"]) == 1
 
 @pytest.mark.parametrize("argv", [[], ["rebalance"], ["trade", "demo"], ["schedule", "demo", "--submit"]])

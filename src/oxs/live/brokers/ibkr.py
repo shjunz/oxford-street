@@ -1,6 +1,6 @@
 '''
 ibkr.py - Interactive Brokers paper trading adapter, the only code in the repo
-that opens IBKR connections (oxs.etl.provider.ibkr downloads data through
+that opens IBKR connections (oxs.etl.extraction.market.ibkr downloads data through
 connect). Connects to a running TWS or IB Gateway with ib_async and returns
 the records in base.py.
 

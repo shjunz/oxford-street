@@ -94,5 +94,17 @@ def test_provider_metadata_is_shipped_with_the_package():
     config = tomllib.loads((root / "pyproject.toml").read_text())
     folder = root / "src" / "oxs" / "etl"
     shipped = {p for pattern in config["tool"]["setuptools"]["package-data"]["oxs.etl"] for p in folder.glob(pattern)}
-    metadata = {p for p in folder.glob("provider/*/metadata/*") if p.suffix in (".csv", ".yaml")}
+    metadata = {p for p in folder.glob("extraction/*/*/metadata/*") if p.suffix in (".csv", ".yaml")}
     assert metadata and metadata <= shipped
+
+
+def test_every_provider_has_provider_yaml():
+    """
+    Every provider folder under extraction/ has metadata/provider.yaml, which
+    run_task copies to S3 at the end of the provider's task (TK6).
+    """
+
+    folder = Path(__file__).resolve().parents[3] / "src" / "oxs" / "etl" / "extraction"
+    providers = [p for p in folder.glob("*/*") if p.is_dir() and not p.name.startswith("__")]
+    assert {p.name for p in providers} >= {"ibkr", "fed"}
+    assert [p.name for p in providers if not (p / "metadata" / "provider.yaml").is_file()] == []

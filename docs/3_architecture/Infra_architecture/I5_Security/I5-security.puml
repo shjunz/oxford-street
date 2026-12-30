@@ -1,0 +1,58 @@
+@startuml I5-security
+' I5 Security - 密钥和连接设置存在哪里、由谁读取、注入给哪个 container；存下来的数据怎么加密。
+' 谁用哪个 role 见 I4 身份；连接怎么加密（encryption in transit）见 I1 网络。
+' 布局：从左往右 = 存放的地方（SSM Parameter Store，KMS 加密）→ 读取的 role → 注入的 container；右边是各资源的 encryption at rest。
+
+!include ../common/style.iuml
+!include ../../../2_Core_Entity/links.iuml
+left to right direction
+skinparam nodesep 40
+skinparam ranksep 110
+skinparam rectangle<<grp>> {
+  BackgroundColor #FFFFFF
+  BorderColor #888888
+}
+
+title
+<size:22><b>I5 安全</b></size>
+<size:14><plain>目的：密钥和连接设置存在哪里、怎么交给 container；存下来的数据怎么加密</plain></size>
+end title
+
+legend top left
+  <b>怎么看</b>　从左往右：$aws("SSM Parameter Store") 的参数 → container 启动前由 $aws("Fargate") 用 $awst("task execution role") 读取 → 作为环境变量注入 container；代码运行时不能读 $aws("SSM")
+  <b>箭头怎么看</b>　实线箭头 = 读取或注入，起点的圈字母是连线标号；虚线箭头 = 用这个 key 加密；没有箭头的方框 = encryption at rest 的设置
+  $COLOR_KEY
+  <b>连线标号</b>（Infra_architecture 的图共用）
+  $LINK_HEAD
+  $LINK_C
+  $LINK_D
+endlegend
+
+rectangle "<$SystemsManagerParameterStore{scale=0.4,color=#E7157B}>\n$aws("SSM Parameter Store")（$awst("standard parameter")，免费）" as SSM <<aws>> {
+  rectangle "<b>SecureString</b>（手动放入）\n$res("/oxs/ibkr/PAPER_TWS_USERID")、$res("PAPER_TWS_PASSWORD")\n$res("/oxs/ibkr/LIVE_TWS_USERID")、$res("LIVE_TWS_PASSWORD")\nIBKR 用户名、密码，paper、live 各一套\n改密码后手动覆盖" as SECURE <<aws>>
+  rectangle "<b>String</b>（不是机密）\n$res("/oxs/ibkr/IBKR_*_HOST")、$res("_PORT")、$res("_CLIENT_ID")（CDK 建）\n$res("/oxs/ibkr/IBKR_*_ACCOUNT_ID")（手动放入）" as PLAIN <<aws>>
+}
+
+rectangle "<$KeyManagementService{scale=0.4,color=#DD344C}>\n$aws("KMS") AWS managed key $res("aws/ssm")\n不用另给 $awst("kms:Decrypt")" as KMS <<aws>>
+
+rectangle "<$IdentityandAccessManagement{scale=0.4,color=#DD344C}>\n$awst("task execution role") $res("oxs-task-execution")\n$aws("Fargate") 启动 container 前读取（I4）" as ROLEX <<aws>>
+
+rectangle "注入的 container（环境变量）" as TASKS <<grp>> {
+  rectangle "<$Fargate{scale=0.4,color=#ED7100}>\n$awst("ECS task") $ecs("ib-gateway")\n$res("TWS_USERID")、$res("TWS_PASSWORD")\n只拿 trading_mode 那一套" as GW <<app>>
+  rectangle "<$Fargate{scale=0.4,color=#ED7100}>\n$awst("ECS task") $ecs("oxs-live")、$ecs("oxs-data-update")\n$res("IBKR_*_ACCOUNT_ID")、$res("_HOST")、$res("_PORT")、$res("_CLIENT_ID")\n$res("OXS_S3_BUCKET") 写在 $awst("task definition")" as TASK <<app>>
+}
+
+rectangle "encryption at rest" as REST <<grp>> {
+  rectangle "<$SimpleStorageService{scale=0.4,color=#7AA116}>\n$aws("S3") $res("oxs-s3-bucket-1213")\n$awst("SSE-S3")，不用 KMS" as S3 <<aws>>
+  rectangle "<$CloudWatchLogs{scale=0.4,color=#E7157B}>\n$aws("CloudWatch Logs")\n默认加密" as LOGS <<aws>>
+}
+
+KMS ..> SECURE
+SECURE "Ⓓ" --> ROLEX
+PLAIN "Ⓒ" --> ROLEX
+ROLEX "Ⓓ" --> GW
+ROLEX "Ⓒ" --> TASK
+' 只管排版：encryption at rest 放在最右边
+TASKS -[hidden]- REST
+
+@enduml

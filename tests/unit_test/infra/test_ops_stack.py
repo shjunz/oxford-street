@@ -89,7 +89,7 @@ def test_alarms_skip_weekends(ops, resources):
                 if "task finished:" in f["Properties"]["FilterPattern"]]
     assert len(patterns) == 2 and all("exit_code=0" in p for p in patterns)
     # The data update alarm counts IBKR runs only, so a Fed news run cannot hide a missing price update
-    assert sum("oxs.etl.provider.ibkr.pipeline" in p for p in patterns) == 1
+    assert sum("oxs.etl.workflow.workflow_md" in p for p in patterns) == 1
 
 def test_no_alarm_while_nothing_is_scheduled(synth, make_env, resources):
     """

@@ -18,9 +18,10 @@ pytest.importorskip("ib_async")
 pytest.importorskip("matplotlib")
 
 from oxs.etl.gold import read_table
-from oxs.etl.provider.ibkr import pipeline
+from oxs.etl.workflow import workflow_md
 from oxs.live import __main__ as cli
-from oxs.live import runner
+from oxs.live import operations
+from oxs.live.workflow import workflow_pf, workflow_rb
 from oxs.live.backtest_returns import read_backtest_returns
 from oxs.simulation import __main__ as backtest_cli
 from oxs.strategy_loader import loader
@@ -78,8 +79,9 @@ def round_env(tmp_path, data_dir, monkeypatch):
     monkeypatch.setattr(ibkr, "settings", lambda account, command="rebalance": {"account": account, "command": command})
     monkeypatch.setattr(ibkr, "connect", lambda s: FakeIB())
     brokers = []
-    monkeypatch.setattr(runner, "make_broker",
-                        lambda s, command="rebalance": brokers.append(FakeBroker(NOW, margin_per_contract=10.0)) or brokers[-1])
+    for module in (workflow_rb, workflow_pf, operations):
+        monkeypatch.setattr(module, "make_broker",
+                            lambda s, command="rebalance": brokers.append(FakeBroker(NOW, margin_per_contract=10.0)) or brokers[-1])
 
     def config():
         return yaml.safe_load((folder / "config.yaml").read_text())
@@ -100,7 +102,7 @@ def nightly(round_env):
     FIRST_BAR, as the scheduled data_update does before trading rounds.
     """
 
-    pipeline.update(FakeIB(), list(CATALOG), FIRST_BAR)
+    workflow_md.update(FakeIB(), list(CATALOG), FIRST_BAR)
 
 # The newest run record of the copied strategy
 def _record(folder):
@@ -172,8 +174,8 @@ def test_backtest_command_reads_gold_only(round_env, nightly, monkeypatch, capsy
         raise AssertionError("the backtest connected to IB Gateway")
 
     monkeypatch.setattr(ibkr, "connect", no_gateway)
-    run = backtest_cli.backtest_run.run_backtest
-    monkeypatch.setattr(backtest_cli.backtest_run, "run_backtest", lambda name: run(name, now=NOW))
+    run = backtest_cli.workflow_bt.run_backtest
+    monkeypatch.setattr(backtest_cli.workflow_bt, "run_backtest", lambda name: run(name, now=NOW))
     assert backtest_cli.main(["backtest", "strategy_example"]) == 0
     records = round_env["folder"] / "records"
     report = next(records.glob("*.pdf"))
@@ -260,7 +262,7 @@ def test_data_update_command(data_dir, monkeypatch):
     from oxs.live.brokers import ibkr
     monkeypatch.setattr(ibkr, "settings", lambda account, command="rebalance": {"account": account, "command": command})
     monkeypatch.setattr(ibkr, "connect", lambda s: FakeIB())
-    pipeline.main(["--account", "demo", "--products", "MES:CME,MGC:COMEX", "--start", "2026-11-02"])
+    workflow_md.main(["--account", "demo", "--products", "MES:CME,MGC:COMEX", "--start", "2026-11-02"])
     ids = set(read_table("instrument")[0]["instrument_id"].astype(str))
     assert {"CONTFUT:MES:CME", "CONTFUT:MGC:COMEX"} <= ids
     bars, _ = read_table("daily_bar", [2026])

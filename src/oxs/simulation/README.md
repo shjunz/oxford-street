@@ -31,9 +31,9 @@ Business Overview 指这个模块替谁做什么、在整个系统的哪一步�
 | C3 分组 | 状态 | 验收岗位 | 协作岗位 | component |
 | --- | --- | --- | --- | --- |
 | Backtest 运行流程 | 已实现 | Simulation / Performance | Operations / Quant Developer | `__main__.py` |
-| Backtest 运行流程 | 已实现 | Simulation / Performance | Strategy / Portfolio Manager | `backtest_run.py` |
+| Backtest 运行流程 | 已实现 | Simulation / Performance | Strategy / Portfolio Manager | `workflow/workflow_bt.py` |
 | Backtest 运行流程 | 已实现 | Simulation / Performance | Strategy / Portfolio Manager | `backtest_returns.py` |
-| Daily Sim 运行流程 | 已实现 | Simulation / Performance | Risk Analyst | `daily_sim.py` |
+| Daily Sim 运行流程 | 已实现 | Simulation / Performance | Risk Analyst | `workflow/workflow_ds.py` |
 | 仿真引擎 | 部分实现 | Simulation / Performance | Strategy / Portfolio Manager | `simulation_engine.py` |
 | 仿真报告 | 已实现 | Simulation / Performance | Strategy / Portfolio Manager | `simulation_report.py` |
 | 仿真报告 | 已实现 | Simulation / Performance | ETL / Researcher | `sample_split.py` |
@@ -45,9 +45,9 @@ Business Overview 指这个模块替谁做什么、在整个系统的哪一步�
 
 Business Workflow 指仿真的成交假设、收益计算、样本划分和与实盘的差别。
 
-**场景和步骤**：本 container 的代码执行 [Workflow_LC](../../../docs/architecture/System_architecture/C2_Container/LC_Lifecycle/Workflow_LC.svg) 的 LC6，[Workflow_BT](../../../docs/architecture/System_architecture/C2_Container/BT_Backtest/Workflow_BT.svg) 的 BT1–BT2，[Workflow_DS](../../../docs/architecture/System_architecture/C2_Container/DS_DailySim/Workflow_DS.svg) 的 DS1–DS2；编号和每一步的转移数据见 [step-mapping.csv](../../../docs/architecture/Core_Entity/step-mapping.csv)。
+**场景和步骤**：本 container 的代码执行 [Workflow_LC](../../../docs/3_architecture/System_architecture/C2_Container/LC_Lifecycle/Workflow_LC.svg) 的 LC6，[Workflow_BT](../../../docs/3_architecture/System_architecture/C2_Container/BT_Backtest/Workflow_BT.svg) 的 BT1–BT2，[Workflow_DS](../../../docs/3_architecture/System_architecture/C2_Container/DS_DailySim/Workflow_DS.svg) 的 DS1–DS2；编号和每一步的转移数据见 [step-mapping.csv](../../../docs/2_Core_Entity/step-mapping.csv)。
 
-![C3 仿真交易](../../../docs/architecture/System_architecture/C3_Component/C3-simulation.svg)
+![C3 仿真交易](../../../docs/3_architecture/System_architecture/C3_Component/C3-simulation.svg)
 
 ### 成交假设
 
@@ -112,7 +112,7 @@ strategy_example：IS 到 2025-06-30，Embargo 21 个交易日，之后是 OOS�
 
 ## 03. Available Resources
 
-Available Resources 指你能用的报告、数据和工具。样例见 [报告样例](../../../docs/Deployed_Strategy/report_example/README.md)。
+Available Resources 指你能用的报告、数据和工具。样例见 [报告样例](../../../docs/4_Deployed_Strategy/report_example/README.md)。
 
 | 资源 | 内容 | 文件或位置 |
 | --- | --- | --- |
@@ -158,16 +158,16 @@ Current Status & Roadmap 指已经能用的功能、现在的限制和计划。
 | --- | --- |
 | 已实现 | 回测和回测报告、每日仿真、成本假设、IS / Embargo / OOS；回测只在本机运行 |
 | 现有限制 | 每日仿真没有部署，只能手动运行；只用日线，不模拟日内调仓时间点；IBKR 连续合约的日线历史很短（strategy_example 的品种从 2022-12 到 2023-12 不等），只适合演示，不能用于真实研究；回测结果不在 S3，paper 账户的报告要对比时手动上传 `backtest-returns.csv` |
-| 计划 | 每日仿真在 data_update 成功后自动运行；回测和 Pre-trade 共用同一套权重调整规则（按上限调整、回撤降仓）；回测报告改用 [策略研究](../research/README.md) 的评价指标；回测和每日仿真按调仓时间点运行（[待办计划](../../../docs/next_update/src_update/2026_12_28_plan.md) 第 5 部分） |
+| 计划 | 每日仿真在 data_update 成功后自动运行；回测和 Pre-trade 共用同一套权重调整规则（按上限调整、回撤降仓）；回测报告改用 [策略研究](../research/README.md) 的评价指标；回测和每日仿真按调仓时间点运行（[待办计划](../../../docs/5_next_update/src_update/2026_12_28_plan.md) 第 5 部分） |
 | 待确认 | 每日仿真的触发方式和 ECS task definition（registry R8）；日内回测能用多长的 IBKR 日内历史 |
 
 提出改进的方法见 [新员工阅读导航](../../../README.md) 第 4 部分。
 
 ## 技术索引
 
-- **C4 代码图**：![C4 仿真交易](../../../docs/architecture/System_architecture/C4_Code/C4-simulation.svg)
+- **C4 代码图**：![C4 仿真交易](../../../docs/3_architecture/System_architecture/C4_Code/C4-simulation.svg)
 - **回测命令**：`python -m oxs.simulation backtest strategy_example`。从 `backtest_start`（没有就取最近 `lookback_sessions` 个交易日）回测到最近一个已收盘的交易日；只读公有 gold，不连 IBKR、不下载。
 - **每日仿真命令**：`python -m oxs.simulation daily-sim strategy_example`；补跑漏掉的一天加 `--session 2026-12-14`。每次只往 `records/` 的 `sim-pnl.csv`、`sim-positions.csv` 追加一个交易日；还没上线时什么都不写，返回 0；gold 没有这一天时返回 1。
-- **文件**：`__main__.py`（命令行）、`backtest_run.py`、`backtest_returns.py`（BT1–BT2）、`daily_sim.py`（DS1–DS2）、`simulation_engine.py`（BT1、DS1）、`simulation_report.py`、`sample_split.py`、`performance_metrics.py`、`report_table.py`（BT2）。
+- **文件**：`__main__.py`（命令行）、`workflow/workflow_bt.py`、`backtest_returns.py`（BT1–BT2）、`workflow/workflow_ds.py`（DS1–DS2）、`simulation_engine.py`（BT1、DS1）、`simulation_report.py`、`sample_split.py`、`performance_metrics.py`、`report_table.py`（BT2）。
 - **策略加载**：读取并校验策略配置用 [oxs.strategy_loader](../strategy_loader/README.md) 的 `loader.py`，和 oxs.live 共用一份。
 - **相同的文件**：`performance_metrics.py`、`report_table.py` 和 [oxs.risk.post_trade](../risk/post_trade/README.md) 里的同名文件内容相同。改一份就要改另一份，`tests/unit_test/test_copies.py` 会检查。

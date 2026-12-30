@@ -30,7 +30,7 @@ PR 标题格式：<JIRA 编号> <一句话说明改动>
 - 
 
 ### 架构与文档
-<!-- C4 程序架构（docs/architecture/System_architecture/）、D4 数据架构（docs/architecture/Data_architecture/）、T2 测试架构（docs/architecture/Test_architecture/）、模块 README、根目录 README -->
+<!-- C4 程序架构（docs/3_architecture/System_architecture/）、D4 数据架构（docs/3_architecture/Data_architecture/）、T2 测试架构（docs/3_architecture/Test_architecture/）、模块 README、根目录 README -->
 - 
 
 ### 仿真交易模块（Simulation）

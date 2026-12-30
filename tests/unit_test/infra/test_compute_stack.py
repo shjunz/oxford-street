@@ -229,9 +229,9 @@ def test_run_task_pins_the_revision_and_command(schedules):
     assert '\\"performance\\",\\"demo\\",\\"--deployment\\",\\"demo\\"]' in performance
     assert '\\"AssignPublicIp\\":\\"ENABLED\\"' in text
     data = json.dumps(schedules["oxs-data-update-ibkr"]["Target"]["Input"])
-    assert '\\"oxs.etl.provider.ibkr.pipeline\\",\\"--account\\",\\"DEMO\\"' in data
+    assert '\\"oxs.etl.workflow.workflow_md\\",\\"--account\\",\\"DEMO\\"' in data
     news = json.dumps(schedules["oxs-data-update-fed"]["Target"]["Input"])
-    assert '\\"Command\\":[\\"python\\",\\"-m\\",\\"oxs.etl.provider.fed.news\\"]' in news
+    assert '\\"Command\\":[\\"python\\",\\"-m\\",\\"oxs.etl.workflow.workflow_fn\\"]' in news
     assert '{"Ref": "oxsdataupdateTask' in news and "--account" not in news
     research = json.dumps(schedules["oxs-research"]["Target"]["Input"])
     assert '\\"Command\\":[\\"python\\",\\"-m\\",\\"oxs.agent_hypothesis\\",\\"run\\"]' in research

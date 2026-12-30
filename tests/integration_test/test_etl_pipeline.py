@@ -17,7 +17,11 @@ import pytest
 pytest.importorskip("ib_async")
 
 from oxs.etl.gold import read_daily_bars, read_intraday_bars, read_table
-from oxs.etl.provider.ibkr import pipeline
+from oxs.etl.extraction.market import extract_market
+from oxs.etl.extraction.market.ibkr.extract_ibkr import IBKRMarket
+from oxs.etl.transform.market import transform_market
+from oxs.etl.transform.market.ibkr import transform_ibkr
+from oxs.etl.transform.market.ibkr.transform_ibkr import IBKRTransform
 from oxs.runtime import storage
 from tests.fakes import SMALL, TODAY, FakeIB
 from tests.schema_check import schema_errors
@@ -50,8 +54,8 @@ def _update(ib, today, moment, download_clock):
     """
 
     download_clock(moment)
-    paths = pipeline.download(ib, SMALL, START, today=today)
-    return pipeline.build_gold(paths)
+    paths = extract_market.download(IBKRMarket(ib), SMALL, START, today=today)
+    return transform_market.build_gold(IBKRTransform(), paths)
 
 # Current close per session date of one instrument
 def _closes(instrument_id, as_of=None):
@@ -130,9 +134,9 @@ def test_rebuild_from_bronze_gives_the_same_gold(data_dir, download_clock):
     assert before["known_to"].notna().any()
 
     # A full reconcile on top of the gold changes nothing
-    assert pipeline.build_gold()["daily_bar"] == 0
+    assert transform_market.build_gold(IBKRTransform())["daily_bar"] == 0
     shutil.rmtree(data_dir / "gold")
-    pipeline.build_gold()
+    transform_market.build_gold(IBKRTransform())
     pd.testing.assert_frame_equal(read_table("daily_bar")[0].sort_values(key, ignore_index=True), before)
 
 def test_bronze_is_read_again_under_the_lock(data_dir, download_clock, monkeypatch):
@@ -143,18 +147,18 @@ def test_bronze_is_read_again_under_the_lock(data_dir, download_clock, monkeypat
 
     ib = FakeIB(SMALL)
     _update(ib, TODAY, FIRST, download_clock)
-    lock = pipeline.gold_lock
+    lock = transform_market.gold_lock
 
     @contextmanager
     def late_lock(owner):
         ib.scale[("MES", "CME")] = 1.01
         download_clock(SECOND)
-        pipeline.download(ib, SMALL, START, today=date(2026, 12, 14))
+        extract_market.download(IBKRMarket(ib), SMALL, START, today=date(2026, 12, 14))
         with lock(owner) as held:
             yield held
 
-    monkeypatch.setattr(pipeline, "gold_lock", late_lock)
-    assert pipeline.build_gold()["daily_bar"] > 0
+    monkeypatch.setattr(transform_market, "gold_lock", late_lock)
+    assert transform_market.build_gold(IBKRTransform())["daily_bar"] > 0
 
 def test_revised_last_trade_date_leaves_one_validity(data_dir, download_clock):
     """
@@ -167,7 +171,7 @@ def test_revised_last_trade_date_leaves_one_validity(data_dir, download_clock):
     stored = pd.read_parquet(path)
     moved = stored.assign(valid_from=[d - timedelta(days=1) for d in stored["valid_from"]])
     moved.to_parquet(path, index=False)
-    pipeline.build_gold([])
+    transform_market.build_gold(IBKRTransform(), [])
     ids = read_table("instrument_identifier")[0]
     assert len(ids) == len(stored) and not ids.duplicated(["id_type", "id_value", "instrument_id"]).any()
 
@@ -213,15 +217,15 @@ def test_catch_up_loads_what_a_stopped_update_left_in_bronze(data_dir, download_
 
     ib = FakeIB(SMALL)
     download_clock(FIRST)
-    pipeline.download(ib, SMALL, START, today=TODAY)
+    extract_market.download(IBKRMarket(ib), SMALL, START, today=TODAY)
     ib.scale[("MES", "CME")] = 1.01
     download_clock(SECOND)
-    paths = pipeline.download(ib, SMALL, START, today=date(2026, 12, 14))
-    pipeline.build_gold(paths, catch_up=True)
+    paths = extract_market.download(IBKRMarket(ib), SMALL, START, today=date(2026, 12, 14))
+    transform_market.build_gold(IBKRTransform(), paths, catch_up=True)
     key = ["instrument_id", "timestamp", "known_from"]
     caught = read_table("daily_bar")[0].sort_values(key, ignore_index=True)
     shutil.rmtree(data_dir / "gold")
-    pipeline.build_gold()
+    transform_market.build_gold(IBKRTransform())
     pd.testing.assert_frame_equal(read_table("daily_bar")[0].sort_values(key, ignore_index=True), caught)
 
 def test_incremental_instruments_equal_a_full_rebuild(data_dir, download_clock, monkeypatch):
@@ -234,16 +238,16 @@ def test_incremental_instruments_equal_a_full_rebuild(data_dir, download_clock, 
     ib = FakeIB(SMALL)
     _update(ib, TODAY, FIRST, download_clock)
     read = []
-    reader = pipeline.read_bronze
-    monkeypatch.setattr(pipeline, "read_bronze", lambda path: read.append(path) or reader(path))
+    reader = transform_ibkr.read_bronze
+    monkeypatch.setattr(transform_ibkr, "read_bronze", lambda path: read.append(path) or reader(path))
     download_clock(SECOND)
-    paths = pipeline.download(ib, SMALL, START, today=date(2026, 12, 14))
-    pipeline.build_gold(paths)
+    paths = extract_market.download(IBKRMarket(ib), SMALL, START, today=date(2026, 12, 14))
+    transform_market.build_gold(IBKRTransform(), paths)
     details = [p for p in read if p.parent.name == "CONTRACT_DETAILS"]
     assert details and all(p.name.startswith("20261214") for p in details)
     tables = {t: read_table(t)[0] for t in ("instrument", "instrument_identifier")}
     shutil.rmtree(data_dir / "gold")
-    pipeline.build_gold()
+    transform_market.build_gold(IBKRTransform())
     for table, incremental in tables.items():
         rebuilt = read_table(table)[0]
         columns = list(rebuilt.columns)
@@ -260,8 +264,8 @@ def test_unchanged_contract_details_are_read_once(data_dir, download_clock, monk
     _update(ib, TODAY, FIRST, download_clock)
     assert _update(ib, date(2026, 12, 14), SECOND, download_clock)["instrument"] == 0
     read = []
-    reader = pipeline.read_bronze
-    monkeypatch.setattr(pipeline, "read_bronze", lambda path: read.append(path) or reader(path))
+    reader = transform_ibkr.read_bronze
+    monkeypatch.setattr(transform_ibkr, "read_bronze", lambda path: read.append(path) or reader(path))
     _update(ib, date(2026, 12, 15), SECOND + timedelta(days=1), download_clock)
     details = [p.name[:8] for p in read if p.parent.name == "CONTRACT_DETAILS"]
     assert details and set(details) == {"20261215"}
@@ -295,11 +299,11 @@ def test_catch_up_skips_loaded_bronze(data_dir, download_clock, monkeypatch):
     ib = FakeIB(SMALL)
     _update(ib, TODAY, FIRST, download_clock)
     download_clock(SECOND)
-    paths = pipeline.download(ib, SMALL, START, today=date(2026, 12, 14))
+    paths = extract_market.download(IBKRMarket(ib), SMALL, START, today=date(2026, 12, 14))
     seen = []
-    clean = pipeline.clean_bars
-    monkeypatch.setattr(pipeline, "clean_bars", lambda files, exchanges: seen.append(files) or clean(files, exchanges))
-    pipeline.build_gold(paths, catch_up=True)
+    clean = transform_ibkr.clean_bars
+    monkeypatch.setattr(transform_ibkr, "clean_bars", lambda files, exchanges: seen.append(files) or clean(files, exchanges))
+    transform_market.build_gold(IBKRTransform(), paths, catch_up=True)
     assert seen == [[p for p in paths if p.parent.name != "CONTRACT_DETAILS"]]
 
 def test_full_rebuild_after_contfut_only_update(data_dir, download_clock):
@@ -310,8 +314,8 @@ def test_full_rebuild_after_contfut_only_update(data_dir, download_clock):
     """
 
     download_clock(FIRST)
-    paths = pipeline.download(FakeIB(SMALL), SMALL, START, today=TODAY)
-    pipeline.build_gold([p for p in paths if p.parent.name == "CONTFUT"])
+    paths = extract_market.download(IBKRMarket(FakeIB(SMALL)), SMALL, START, today=TODAY)
+    transform_market.build_gold(IBKRTransform(), [p for p in paths if p.parent.name == "CONTFUT"])
     stored, _ = read_table("daily_bar")
     assert stored["close_adj"].isna().all() and stored["close_adj"].dtype == "float64"
 
@@ -319,7 +323,7 @@ def test_full_rebuild_after_contfut_only_update(data_dir, download_clock):
     for path in (data_dir / "gold" / "daily_bar").rglob("*.parquet"):
         pd.read_parquet(path).astype({"close_adj": "object"}).assign(close_adj=None).to_parquet(path, index=False)
     before = _closes("CONTFUT:MES:CME")
-    counts = pipeline.build_gold(pipeline._bronze_files(["TRADES", "ADJUSTED_LAST", "CONTFUT"]))
+    counts = transform_market.build_gold(IBKRTransform(), transform_market._bronze_files("ibkr", extract_market.BAR_DATASETS))
     assert counts["daily_bar"] > 0
     pd.testing.assert_series_equal(_closes("CONTFUT:MES:CME"), before)
     bars, _ = read_daily_bars(["1002"], START, TODAY)
@@ -347,10 +351,10 @@ def test_intraday_bars_reach_gold(data_dir, download_clock):
 
     ib = FakeIB(SMALL)
     download_clock(datetime(2026, 12, 11, 20, 50, tzinfo=timezone.utc))
-    paths = pipeline.download(ib, SMALL, START, today=TODAY, intraday=INTRADAY)
+    paths = extract_market.download(IBKRMarket(ib), SMALL, START, today=TODAY, intraday=INTRADAY)
     intraday = [p for p in paths if p.parent.name == "CONTFUT_INTRADAY"]
     assert len(intraday) == 1 and ("TRADES", "CONTFUT:MES", "30 mins/30 D") in ib.requests
-    counts = pipeline.build_gold(paths)
+    counts = transform_market.build_gold(IBKRTransform(), paths)
 
     bars = _intraday_bars()
     assert counts["intraday_bar"] == len(bars) > 0
@@ -367,12 +371,12 @@ def test_same_day_intraday_download_asks_one_day(data_dir, download_clock):
 
     ib = FakeIB(SMALL)
     download_clock(datetime(2026, 12, 11, 20, 50, tzinfo=timezone.utc))
-    pipeline.build_gold(pipeline.download(ib, SMALL, START, today=TODAY, intraday=INTRADAY))
+    transform_market.build_gold(IBKRTransform(), extract_market.download(IBKRMarket(ib), SMALL, START, today=TODAY, intraday=INTRADAY))
     before = _intraday_bars()
 
     download_clock(datetime(2026, 12, 11, 21, 20, tzinfo=timezone.utc))
     ib.requests.clear()
-    counts = pipeline.build_gold(pipeline.download(ib, SMALL, START, today=TODAY, intraday=INTRADAY))
+    counts = transform_market.build_gold(IBKRTransform(), extract_market.download(IBKRMarket(ib), SMALL, START, today=TODAY, intraday=INTRADAY))
     after = _intraday_bars()
     assert ("TRADES", "CONTFUT:MES", "30 mins/1 D") in ib.requests
     assert counts["intraday_bar"] == 1 and len(after) == len(before) + 1
@@ -385,11 +389,11 @@ def test_rebuild_loads_intraday_bars_again(data_dir, download_clock):
     """
 
     download_clock(datetime(2026, 12, 11, 20, 50, tzinfo=timezone.utc))
-    paths = pipeline.download(FakeIB(SMALL), SMALL, START, today=TODAY, intraday=INTRADAY)
-    pipeline.build_gold([p for p in paths if p.parent.name != "CONTFUT_INTRADAY"], catch_up=True)
+    paths = extract_market.download(IBKRMarket(FakeIB(SMALL)), SMALL, START, today=TODAY, intraday=INTRADAY)
+    transform_market.build_gold(IBKRTransform(), [p for p in paths if p.parent.name != "CONTFUT_INTRADAY"], catch_up=True)
     assert len(_intraday_bars()) > 0
     before = _intraday_bars()
 
     shutil.rmtree(data_dir / "gold")
-    pipeline.build_gold()
+    transform_market.build_gold(IBKRTransform())
     pd.testing.assert_frame_equal(_intraday_bars(), before)

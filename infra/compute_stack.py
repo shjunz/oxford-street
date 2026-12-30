@@ -2,7 +2,7 @@
 compute_stack.py - The ECS cluster, ECR repositories, task definitions, the ib-gateway service and the EventBridge schedules.
 """
 
-# The design is I2 (docs/architecture/Infra_architecture/I2_Compute/I2-compute.svg). The schedules are in
+# The design is I2 (docs/3_architecture/Infra_architecture/I2_Compute/I2-compute.svg). The schedules are in
 # this stack so that every deploy points them at the new task definition revisions (AD-32):
 # a schedule in another stack would hold the revision ARN as a CloudFormation export, which
 # cannot change while it is imported (AD-25).
@@ -74,8 +74,8 @@ DATA_UPDATE_TIME = time(16, 45)
 CLOSE_TIMEZONE = "America/Chicago"
 
 # Data update command per provider; the news providers need no account and no gateway (AD-62)
-DATA_UPDATE_MODULES = {"ibkr": "oxs.etl.provider.ibkr.pipeline"}
-NEWS_UPDATE_MODULES = {"fed": "oxs.etl.provider.fed.news"}
+DATA_UPDATE_MODULES = {"ibkr": "oxs.etl.workflow.workflow_md"}
+NEWS_UPDATE_MODULES = {"fed": "oxs.etl.workflow.workflow_fn"}
 
 # oxs-research: every weekday after the Fed news update, Chicago time (AD-63)
 RESEARCH_CRON = "cron(15 17 ? * MON-FRI *)"

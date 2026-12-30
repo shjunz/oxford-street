@@ -30,9 +30,9 @@ Business Overview 指这个模块替谁做什么、在整个系统的哪一步�
 
 Business Workflow 指一个策略文件夹被加载时经过的步骤。
 
-**场景和步骤**：本 container 的代码执行 [Workflow_RB](../../../docs/architecture/System_architecture/C2_Container/RB_Rebalance/Workflow_RB.svg) 的 RB1；编号和每一步的转移数据见 [step-mapping.csv](../../../docs/architecture/Core_Entity/step-mapping.csv)。
+**场景和步骤**：本 container 的代码执行 [Workflow_RB](../../../docs/3_architecture/System_architecture/C2_Container/RB_Rebalance/Workflow_RB.svg) 的 RB1；编号和每一步的转移数据见 [step-mapping.csv](../../../docs/2_Core_Entity/step-mapping.csv)。
 
-![C3 策略加载](../../../docs/architecture/System_architecture/C3_Component/C3-strategy-loader.svg)
+![C3 策略加载](../../../docs/3_architecture/System_architecture/C3_Component/C3-strategy-loader.svg)
 
 ```mermaid
 flowchart LR
@@ -71,13 +71,13 @@ Current Status & Roadmap 指已经能用的功能、现在的限制和计划。
 | --- | --- |
 | 已实现 | 读取并校验策略配置；导入取数和算权重的代码；实盘交易、仿真交易共用一份 |
 | 现有限制 | 校验券商和订单类型时 import 了 `oxs.live.brokers`，所以仿真交易仍间接依赖实盘交易的代码 |
-| 计划 | 券商接口里的领域定义抽到共享包以后，不再 import `oxs.live`（[architecture_update](../../../docs/next_update/architecture_update/2026_12_28_architecture_plan.md) 第 6 部分） |
+| 计划 | 券商接口里的领域定义抽到共享包以后，不再 import `oxs.live`（[architecture_update](../../../docs/5_next_update/architecture_update/2026_12_28_architecture_plan.md) 第 6 部分） |
 
 ## 技术索引
 
 ### C4 代码图
 
-![C4 策略加载](../../../docs/architecture/System_architecture/C4_Code/C4-strategy-loader.svg)
+![C4 策略加载](../../../docs/3_architecture/System_architecture/C4_Code/C4-strategy-loader.svg)
 
 ### 运行
 

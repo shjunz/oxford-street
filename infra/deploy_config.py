@@ -2,7 +2,7 @@
 deploy_config.py - Names shared by the stacks, the settings of one environment, and the strategy deployments to schedule.
 """
 
-# Every AWS name here follows AD-27 (docs/architecture/Infra_architecture/README.md); a stack uses these
+# Every AWS name here follows AD-27 (docs/3_architecture/Infra_architecture/README.md); a stack uses these
 # names instead of importing another stack's values wherever it can.
 
 # %%

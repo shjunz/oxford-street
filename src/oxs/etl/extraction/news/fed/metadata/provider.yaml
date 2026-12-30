@@ -1,0 +1,8 @@
+# 美联储（Fed）新闻供应商的基本信息：只放名字和约定，不放任何密钥。
+# Fed 的 RSS 和新闻网页是公开的，不用登录，也没有 API key，所以没有连接设置。
+
+provider: fed                             # 小写，用于目录名和文件名
+vendor: Federal Reserve Board             # 数据从哪个平台来
+api: RSS feeds and article web pages      # press_all.xml、speeches.xml，网页取 id="article"
+connection_env: null                      # 不用连接设置
+extractor: oxs.etl.extraction.news.fed.extract_fed  # 下载和读取代码

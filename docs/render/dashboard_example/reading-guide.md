@@ -70,7 +70,7 @@
 
 ### 异常时做什么
 
-- 每个 alarm 的邮件里写了先看什么、看日志的命令；处理见 `docs/architecture/Infra_architecture/README.md` 第 4 节对应的故障。
+- 每个 alarm 的邮件里写了先看什么、看日志的命令；处理见 `docs/3_architecture/Infra_architecture/README.md` 第 4 节对应的故障。
 - 退出码不是 0 的运行，每次都会收到 task 失败的邮件；同一节的故障模式表写了每种情况怎么恢复。
 
 ## 02. Cost Control
@@ -141,7 +141,7 @@
 
 ### 异常时做什么
 
-- 费用到 $10 时 Lambda `oxs-cost-stop` 自动停用全部 schedule 并把 ib-gateway 改成 0；Amazon Bedrock 到 $3 时只停用 research。恢复步骤在停用邮件里，处理见 `docs/architecture/Infra_architecture/I6_Monitoring/README.md` 第 1 节。
+- 费用到 $10 时 Lambda `oxs-cost-stop` 自动停用全部 schedule 并把 ib-gateway 改成 0；Amazon Bedrock 到 $3 时只停用 research。恢复步骤在停用邮件里，处理见 `docs/3_architecture/Infra_architecture/I6_Monitoring/README.md` 第 1 节。
 - 找出花钱的 service：AWS console → Cost Explorer，按 service 分组。
 
 ## 03. Runtime & Scheduling
@@ -191,7 +191,7 @@
 ### 异常时做什么
 
 - 没有调用：在 EventBridge Scheduler 里看 schedule group `oxs-live-sg` 的 schedule 是不是 ENABLED（费用到 $10 时会被自动停用）。
-- 启动失败、等待过长：看 ECS 的 task 停止事件（`aws logs tail /aws/events/oxs-task-stopped --since 24h`）里的 `stopCode`；处理见 `docs/architecture/Infra_architecture/README.md` 第 4 节。
+- 启动失败、等待过长：看 ECS 的 task 停止事件（`aws logs tail /aws/events/oxs-task-stopped --since 24h`）里的 `stopCode`；处理见 `docs/3_architecture/Infra_architecture/README.md` 第 4 节。
 - 锁被占：急的话人工删 S3 上这个策略的 `_meta/lock`。
 
 ## 04. Research
@@ -296,7 +296,7 @@ AWS 上的经济假设任务跑了多久、花了多少 LLM 费用。
 
 ### 异常时做什么
 
-- data_update 连续 24 小时没成功时 alarm `oxs-data-update-missing` 会发邮件；处理见 `docs/architecture/Infra_architecture/README.md` 第 4 节「data_update 失败」。
+- data_update 连续 24 小时没成功时 alarm `oxs-data-update-missing` 会发邮件；处理见 `docs/3_architecture/Infra_architecture/README.md` 第 4 节「data_update 失败」。
 - 完整日志：`aws logs tail /ecs/oxs-data-update --since 24h`。
 
 ## 07. Simulation
@@ -369,7 +369,7 @@ IB Gateway 有没有在该运行的时候运行、连 IBKR 用了多久、每个
 ### 异常时做什么
 
 - Gateway 没启动或没停止：手动改 desired count，`aws ecs update-service --cluster oxs --service ib-gateway --desired-count 1`（或 0）。
-- 掉线、没登录：这一轮不下单（退出码 2）；批准 2FA 或等 Gateway 重启，10 分钟窗口内可以手动重跑。处理见 `docs/architecture/Infra_architecture/README.md` 第 4 节。
+- 掉线、没登录：这一轮不下单（退出码 2）；批准 2FA 或等 Gateway 重启，10 分钟窗口内可以手动重跑。处理见 `docs/3_architecture/Infra_architecture/README.md` 第 4 节。
 - 账户对不上：先 `deployment pause`，再核对 `strategy/deployments.yaml`。
 
 ## 09. Pre-trade Risk
@@ -469,7 +469,7 @@ IB Gateway 有没有在该运行的时候运行、连 IBKR 用了多久、每个
 
 ### 异常时做什么
 
-按 `failures` 处理后第二天再跑 `performance --settle`，步骤见 `docs/architecture/Infra_architecture/I6_Monitoring/README.md` 第 2 节「切换 deployment」。
+按 `failures` 处理后第二天再跑 `performance --settle`，步骤见 `docs/3_architecture/Infra_architecture/I6_Monitoring/README.md` 第 2 节「切换 deployment」。
 
 ## 12. Storage, Network & Security
 
@@ -498,7 +498,7 @@ S3 里的数据有多少、有没有权限或保存出错。
 
 ### 异常时做什么
 
-- 权限不够：对照 `docs/architecture/Infra_architecture/I4_Identity/README.md` 里这个 task role 的权限。
+- 权限不够：对照 `docs/3_architecture/Infra_architecture/I4_Identity/README.md` 里这个 task role 的权限。
 - 文件被删：bucket 开了 versioning，可以恢复上一版。
 
 ## 13. Alerts & Incidents
@@ -539,7 +539,7 @@ S3 里的数据有多少、有没有权限或保存出错。
 
 ### 异常时做什么
 
-- 按 `detail.group` 和退出码在 `docs/architecture/Infra_architecture/README.md` 第 4 节找到对应的故障，按「怎么恢复」做。
+- 按 `detail.group` 和退出码在 `docs/3_architecture/Infra_architecture/README.md` 第 4 节找到对应的故障，按「怎么恢复」做。
 - 完整日志：`aws logs tail /ecs/oxs-live --since 24h`（换成对应的 log group）。
 
 ## 14. Engineering Metrics
@@ -602,7 +602,7 @@ S3 里的数据有多少、有没有权限或保存出错。
 
 ### 异常时做什么
 
-- 成功率低：按 01 节的退出码和 13 节的停止事件，在 `docs/architecture/Infra_architecture/README.md` 第 4 节找到对应的故障。
+- 成功率低：按 01 节的退出码和 13 节的停止事件，在 `docs/3_architecture/Infra_architecture/README.md` 第 4 节找到对应的故障。
 - 校验失败率高：在 `/ecs/oxs-research` 的日志里搜 `dropped`，看被丢掉的原因。
 - 采纳率的评审写法见 `src/oxs/agent_hypothesis/README.md` 的 Daily Operations。
 
@@ -678,7 +678,7 @@ S3 里的数据有多少、有没有权限或保存出错。
 ### 异常时做什么
 
 - 回撤 alarm 会发邮件。先打开这个 deployment 最新的 `records/*-live-trading.pdf`，第 1 页看回撤从哪天开始、亏在哪几天。有 `drawdown` 规则时下一轮 rebalance 自动降仓（strategy_example 权重减半，回撤小于 5% 恢复），不用手动操作。
-- 要停下 deployment：马上停用 `deployment pause`，要换策略按 `docs/architecture/Infra_architecture/I6_Monitoring/README.md` 第 2 节「切换 deployment」做。
+- 要停下 deployment：马上停用 `deployment pause`，要换策略按 `docs/3_architecture/Infra_architecture/I6_Monitoring/README.md` 第 2 节「切换 deployment」做。
 - 没有新点、`last_run` 停了：看 `OXS-Infra` 第 01 节的运行结果和告警邮件。
 
 ## 02. Research
@@ -693,7 +693,7 @@ Research 在本机运行，结果不进 CloudWatch，这一节只有一行 N/A�
 
 ### 异常时做什么
 
-看策略的研究报告和回测报告（`docs/Deployed_Strategy/report_example/3_Task_report/backtest/` 是样例）。
+看策略的研究报告和回测报告（`docs/4_Deployed_Strategy/report_example/3_Task_report/backtest/` 是样例）。
 
 ## 03. Strategy
 
@@ -742,7 +742,7 @@ Research 在本机运行，结果不进 CloudWatch，这一节只有一行 N/A�
 ### 异常时做什么
 
 - ibkr 超过 24 小时没有成功，alarm `oxs-data-update-missing` 会发邮件。先运行 `aws logs tail /ecs/oxs-data-update --since 24h`；没有日志说明 task 没启动，查 schedule group `oxs-live-sg`。
-- 处理见 `docs/architecture/Infra_architecture/README.md` 第 4 节「data_update 失败」。ETL 出错时退出码是 2，不写半截数据。
+- 处理见 `docs/3_architecture/Infra_architecture/README.md` 第 4 节「data_update 失败」。ETL 出错时退出码是 2，不写半截数据。
 
 ## 05. Simulation
 
@@ -978,6 +978,6 @@ OXS 自己算的盈亏和 IBKR 账户净值的变化对不对得上。
 
 ### 异常时做什么
 
-- 缺行：rebalance 一个工作日都没成功时，alarm `oxs-rebalance-audit-missing` 会发邮件；处理见 `docs/architecture/Infra_architecture/README.md` 第 4 节「EventBridge 没有触发」。
+- 缺行：rebalance 一个工作日都没成功时，alarm `oxs-rebalance-audit-missing` 会发邮件；处理见 `docs/3_architecture/Infra_architecture/README.md` 第 4 节「EventBridge 没有触发」。
 - 退出码 1、2、143：每次都会收到 task 失败的邮件；各种情况怎么恢复见同一节的故障模式表。同一个时间点 10 分钟窗口内重跑，不会重复下单。
-- 结算没通过：按 `failures` 处理后第二天再跑 `performance --settle`，步骤见 `docs/architecture/Infra_architecture/I6_Monitoring/README.md` 第 2 节「切换 deployment」。
+- 结算没通过：按 `failures` 处理后第二天再跑 `performance --settle`，步骤见 `docs/3_architecture/Infra_architecture/I6_Monitoring/README.md` 第 2 节「切换 deployment」。

@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 import pandas as pd
 import pytest
 
-from oxs.live import deployments, runner
+from oxs.live import deployments, operations, shared
 from oxs.live.brokers import make_broker
 from oxs.live.deployments import (Deployment, bind_deployment, change_status, check_registry, claim_account,
                                   create_deployment, fence_failures, find_deployment, load_registry, read_fence,
@@ -274,10 +274,10 @@ def test_history_uses_only_each_deployment_period(root, capsys):
         records = d.folder / "records"
         records.mkdir(parents=True)
         pd.DataFrame({"session": sessions, "pnl": 1000.0 if d.strategy == "alpha" else -5000.0}).to_csv(
-            records / runner.STRATEGY_PNL, index=False, date_format="%Y-%m-%d")
+            records / shared.STRATEGY_PNL, index=False, date_format="%Y-%m-%d")
 
-    assert runner.history("alpha") == 0
-    table = pd.read_csv(root.parent / "alpha" / "records" / runner.LIFETIME_PNL, parse_dates=["session"])
+    assert operations.history("alpha") == 0
+    table = pd.read_csv(root.parent / "alpha" / "records" / operations.LIFETIME_PNL, parse_dates=["session"])
     assert set(table["deployment_id"]) == {"a1", "a2"} and (table["pnl"] > 0).all()
     a1 = table[table["deployment_id"] == "a1"]["session"]
     a2 = table[table["deployment_id"] == "a2"]["session"]

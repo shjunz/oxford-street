@@ -2,7 +2,7 @@
 attribution.py - Split each session's live minus simulated return into causes.
 """
 
-# The parts are defined in docs/architecture/Core_Entity/data-dictionary.csv
+# The parts are defined in docs/2_Core_Entity/data-dictionary.csv
 # (PerformanceAttribution); how each one is computed is written in
 # risk_attribution and in this folder's README.
 

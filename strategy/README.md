@@ -32,9 +32,9 @@ Business Overview 指策略包替谁做什么、在整个系统的哪一步。
 
 Business Workflow 指一个策略从想法到上线经过哪几步，以及策略每次算权重的四步。
 
-**场景和步骤**：本 container 的代码执行 [Workflow_LC](../docs/architecture/System_architecture/C2_Container/LC_Lifecycle/Workflow_LC.svg) 的 LC5，[Workflow_RB](../docs/architecture/System_architecture/C2_Container/RB_Rebalance/Workflow_RB.svg) 的 RB4–RB5；编号和每一步的转移数据见 [step-mapping.csv](../docs/architecture/Core_Entity/step-mapping.csv)。
+**场景和步骤**：本 container 的代码执行 [Workflow_LC](../docs/3_architecture/System_architecture/C2_Container/LC_Lifecycle/Workflow_LC.svg) 的 LC5，[Workflow_RB](../docs/3_architecture/System_architecture/C2_Container/RB_Rebalance/Workflow_RB.svg) 的 RB4–RB5；编号和每一步的转移数据见 [step-mapping.csv](../docs/2_Core_Entity/step-mapping.csv)。
 
-![C3 策略包](../docs/architecture/System_architecture/C3_Component/C3-strategy.svg)
+![C3 策略包](../docs/3_architecture/System_architecture/C3_Component/C3-strategy.svg)
 
 ### 策略的上线流程
 
@@ -82,7 +82,7 @@ flowchart LR
 
 ## 03. Available Resources
 
-Available Resources 指你能用的文件、报告和工具。报告长什么样见 [报告样例](../docs/Deployed_Strategy/report_example/README.md)。
+Available Resources 指你能用的文件、报告和工具。报告长什么样见 [报告样例](../docs/4_Deployed_Strategy/report_example/README.md)。
 
 | 资源 | 内容 | 文件或位置 |
 | --- | --- | --- |
@@ -152,7 +152,7 @@ Current Status & Roadmap 指已经有的策略、现在的限制和计划。
 | --- | --- |
 | 已实现 | 策略模板、strategy_example（已上线 paper 账户 STRATEGY_EXAMPLE，每个交易日 08:30–15:00 每 30 分钟调仓）；回测、干跑、paper trading 用同一份代码 |
 | 现有限制 | weights.py 只用日线（`data.bar_minutes` 下载的日内 K 线还没有用到）；strategy_example 没有用到共享特征，只演示写法；IBKR 免费数据历史很短，strategy_example 只是格式演示；`qullamaggie_breakout` 只有策略卡片，还没有配置和代码 |
-| 计划 | 按调仓时间点用日内 K 线算权重（[待办计划](../docs/next_update/src_update/2026_12_28_plan.md) 第 5 部分） |
+| 计划 | 按调仓时间点用日内 K 线算权重（[待办计划](../docs/5_next_update/src_update/2026_12_28_plan.md) 第 5 部分） |
 | 待确认 | 没有 |
 
 提出改进的方法见 [新员工阅读导航](../README.md) 第 4 部分。
@@ -161,13 +161,13 @@ Current Status & Roadmap 指已经有的策略、现在的限制和计划。
 
 ### C4 代码图
 
-![C4 策略包](../docs/architecture/System_architecture/C4_Code/C4-strategy.svg)
+![C4 策略包](../docs/3_architecture/System_architecture/C4_Code/C4-strategy.svg)
 
 ### 规则
 
 - **加载方式**：策略包自己不运行，由 [oxs.live](../src/oxs/live/README.md) 和 [oxs.simulation](../src/oxs/simulation/README.md) 加载。
 - **策略卡片**：每个策略文件夹里有一份 `README.md`，写策略假设、参数含义和已知局限。
-- **运行结果**：回测的 JSON 和 PDF 写在策略文件夹的 `records/`；实盘的写在 deployment 文件夹 `deployments/ID/records/`，这个文件出现之前的 deployment 仍写在策略文件夹的 `records/`。报告长什么样见 [docs/Deployed_Strategy/report_example](../docs/Deployed_Strategy/report_example/README.md)。
+- **运行结果**：回测的 JSON 和 PDF 写在策略文件夹的 `records/`；实盘的写在 deployment 文件夹 `deployments/ID/records/`，这个文件出现之前的 deployment 仍写在策略文件夹的 `records/`。报告长什么样见 [docs/4_Deployed_Strategy/report_example](../docs/4_Deployed_Strategy/report_example/README.md)。
 - **deployment 登记**：[deployments.yaml](deployments.yaml) 是哪个策略在哪个账户、哪段时间运行的唯一记录，用 `python -m oxs.live deployment …` 修改，规则见 [deployment：策略在哪个账户上运行](../src/oxs/live/README.md#deployment策略在哪个账户上运行)。
 
 ### 文件

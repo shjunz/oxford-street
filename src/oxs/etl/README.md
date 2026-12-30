@@ -23,14 +23,19 @@ Business Overview 指这个模块替谁做什么、在整个系统的哪一步�
 <!-- component-owners:start（make diagrams 从 workspace.dsl 生成，不要手改） -->
 | C3 分组 | 状态 | 验收岗位 | 协作岗位 | component |
 | --- | --- | --- | --- | --- |
-| 行情下载 | 已实现 | ETL / Researcher | Operations / Quant Developer | `provider/ibkr/extract.py` |
-| 数据清洗 | 部分实现 | ETL / Researcher | Operations / Quant Developer | `provider/ibkr/pipeline.py` |
-| 数据清洗 | 已实现 | ETL / Researcher | Execution / Trader | `provider/ibkr/instruments.py` |
+| 行情下载 | 已实现 | ETL / Researcher | Operations / Quant Developer | `extraction/market/extract_market.py` |
+| 行情下载 | 已实现 | ETL / Researcher | Operations / Quant Developer | `extraction/market/ibkr/extract_ibkr.py` |
+| 数据清洗 | 部分实现 | ETL / Researcher | Operations / Quant Developer | `transform/market/transform_market.py` |
+| 数据清洗 | 已实现 | ETL / Researcher | — | `transform/market/ibkr/transform_ibkr.py` |
+| 数据清洗 | 已实现 | ETL / Researcher | Execution / Trader | `transform/market/ibkr/instruments.py` |
 | 数据清洗 | 已实现 | ETL / Researcher | — | `unify.py` |
 | 数据清洗 | 已实现 | ETL / Researcher | Simulation / Performance | `gold.py` |
 | 数据清洗 | 计划 | ETL / Researcher | Execution / Trader | 交易日历、换月日历 |
+| 运行流程 | 已实现 | ETL / Researcher | Operations / Quant Developer | `workflow/workflow_md.py` |
+| 运行流程 | 已实现 | ETL / Researcher | Operations / Quant Developer | `workflow/workflow_fn.py` |
 | 共享特征 | 部分实现 | ETL / Researcher | Strategy / Portfolio Manager | `feature.py` |
-| 新闻下载 | 已实现 | ETL / Researcher | Strategy / Portfolio Manager | `provider/fed/news.py` |
+| 新闻下载 | 已实现 | ETL / Researcher | Strategy / Portfolio Manager | `extraction/news/extract_news.py` |
+| 新闻下载 | 已实现 | ETL / Researcher | Strategy / Portfolio Manager | `extraction/news/fed/extract_fed.py` |
 | 文件布局 | 已实现 | ETL / Researcher | Operations / Quant Developer | `paths.py` |
 <!-- component-owners:end -->
 
@@ -38,9 +43,9 @@ Business Overview 指这个模块替谁做什么、在整个系统的哪一步�
 
 Business Workflow 指数据从供应商到策略经过的几层、每层保存什么、谁什么时候写。
 
-**场景和步骤**：本 container 的代码执行 [Workflow_RB](../../../docs/architecture/System_architecture/C2_Container/RB_Rebalance/Workflow_RB.svg) 的 RB3，[Workflow_MD](../../../docs/architecture/System_architecture/C2_Container/MD_DataUpdate/Workflow_MD.svg) 的 MD1–MD7，[Workflow_FN](../../../docs/architecture/System_architecture/C2_Container/FN_FedNews/Workflow_FN.svg) 的 FN1–FN2；编号和每一步的转移数据见 [step-mapping.csv](../../../docs/architecture/Core_Entity/step-mapping.csv)。
+**场景和步骤**：本 container 的代码执行 [Workflow_RB](../../../docs/3_architecture/System_architecture/C2_Container/RB_Rebalance/Workflow_RB.svg) 的 RB3，[Workflow_MD](../../../docs/3_architecture/System_architecture/C2_Container/MD_DataUpdate/Workflow_MD.svg) 的 MD1–MD7，[Workflow_FN](../../../docs/3_architecture/System_architecture/C2_Container/FN_FedNews/Workflow_FN.svg) 的 FN1–FN2；编号和每一步的转移数据见 [step-mapping.csv](../../../docs/2_Core_Entity/step-mapping.csv)。
 
-![C3 数据ETL](../../../docs/architecture/System_architecture/C3_Component/C3-etl.svg)
+![C3 数据ETL](../../../docs/3_architecture/System_architecture/C3_Component/C3-etl.svg)
 
 ### 数据分层
 
@@ -101,7 +106,7 @@ Available Resources 指你能用的数据、字段、文件和工具。
 
 ### 能拿到的数据
 
-下表是 `provider/ibkr/metadata/datasets.csv` 里登记、现在在采集的数据集：
+下表是 `extraction/market/ibkr/metadata/datasets.csv` 里登记、现在在采集的数据集：
 
 | 数据集 | 内容 | 频率 | gold 表 |
 | --- | --- | --- | --- |
@@ -111,8 +116,8 @@ Available Resources 指你能用的数据、字段、文件和工具。
 | `CONTFUT` | 连续合约日线（回测用）：open、high、low、close、volume | 日线 | `daily_bar` |
 | `CONTFUT_INTRADAY` | 连续合约日内 K 线，长度按策略的 `data.bar_minutes` | 日内 | `intraday_bar` |
 
-- **合约信息的字段**：`conId`、`symbol`、`localSymbol`、`tradingClass`、`longName`、`exchange`、`currency`、`multiplier`（合约乘数）、`minTick`（最小变动价位）、`contractMonth`、`lastTradeDateOrContractMonth`（最后交易日）。完整列表见 `provider/ibkr/metadata/fields.csv`。
-- **历史长度**：IBKR 免费数据的历史很短，各品种不同；日内 K 线只给最近一段（30 分钟及以上 30 天，更短的 7 天），不回补更早的历史。逐个品种的实测结果见 [provider/IBKR/](../../../docs/architecture/Data_architecture/provider/IBKR/)。现在的数据只适合演示，不能用于真实研究。
+- **合约信息的字段**：`conId`、`symbol`、`localSymbol`、`tradingClass`、`longName`、`exchange`、`currency`、`multiplier`（合约乘数）、`minTick`（最小变动价位）、`contractMonth`、`lastTradeDateOrContractMonth`（最后交易日）。完整列表见 `extraction/market/ibkr/metadata/fields.csv`。
+- **历史长度**：IBKR 免费数据的历史很短，各品种不同；日内 K 线只给最近一段（30 分钟及以上 30 天，更短的 7 天），不回补更早的历史。逐个品种的实测结果见 [provider/IBKR/](../../../docs/3_architecture/Data_architecture/provider/IBKR/)。现在的数据只适合演示，不能用于真实研究。
 - **品种范围**：所有已登记策略的品种池（`universe`）的并集。strategy_example 是 6 个微型期货：MES、MNQ、M2K、MYM、MGC、MCL。
 
 ### 文件和工具
@@ -122,8 +127,8 @@ Available Resources 指你能用的数据、字段、文件和工具。
 | 公有 gold | 证券主表、日线、日内 K 线 | S3 `gold/`；本机 `data/gold/` |
 | 共享特征 | 按特征集、版本、年份分文件 | S3 `feature/` |
 | 记录文件 | 每个 bronze、gold、feature 文件旁边的同名 `.json`：下载、清洗、特征记录 | 和数据文件放在一起 |
-| 数据字典 | 每张表、每个字段的含义 | [data-dictionary.csv](../../../docs/architecture/Core_Entity/data-dictionary.csv) |
-| 数据登记表 | 实体、数据集、存储路径、任务 | [registry.md](../../../docs/architecture/Core_Entity/registry.md) |
+| 数据字典 | 每张表、每个字段的含义 | [data-dictionary.csv](../../../docs/2_Core_Entity/data-dictionary.csv) |
+| 数据登记表 | 实体、数据集、存储路径、任务 | [registry.md](../../../docs/2_Core_Entity/registry.md) |
 | dashboard `OXS-Infra` 第 06 节 ETL | 每次运行的秒数、退出码、错误日志 | AWS console → CloudWatch → Dashboards |
 | dashboard `OXS-Strategy` 第 04 节 ETL & Data Quality | 最近一次成功的 data update（数据新鲜度） | AWS console → CloudWatch → Dashboards |
 | 提醒邮件 | data_update 失败；24 小时内没有成功运行（alarm `oxs-data-update-missing`） | 订阅的邮箱 |
@@ -152,7 +157,7 @@ Daily Operations 指每天要看什么、异常怎么查。
 | 策略运行记录的 `notes` 写了缺特征 | 已收盘的交易日没有共享特征：data_update 当天没跑完 |
 | 某个品种没有数据 | 不在任何策略的 `universe` 里，或 IBKR 免费数据不给这个品种（见实测报告） |
 
-**权限边界：** gold 只能由 ETL 写；研究、策略、仿真都只读。`provider/ibkr/metadata/` 里的字段映射由人工维护、进 git，改了以后要删掉 gold 再重建。
+**权限边界：** gold 只能由 ETL 写；研究、策略、仿真都只读。`extraction/market/ibkr/metadata/` 里的字段映射由人工维护、进 git，改了以后要删掉 gold 再重建。
 
 ## 05. Current Status & Roadmap
 
@@ -162,8 +167,8 @@ Current Status & Roadmap 指已经能用的功能、现在的限制和计划。
 | --- | --- |
 | 已实现 | IBKR 合约信息、到期月合约日线、复权日线、连续合约日线、连续合约日内 K 线；增量下载、增量写 gold、按版本保存；共享特征；data_update 已部署，每个工作日自动运行；Fed 新闻稿和讲话的全文、新闻目录（data_update_fed） |
 | 现有限制 | 只有 IBKR 免费数据，历史很短；没有逐项的数据完整性、覆盖率指标（出错就停下）；没有交易日历和换月日历 |
-| 计划 | 合约信息补充字段、交易日历、换月日历（[待办计划](../../../docs/next_update/src_update/2026_12_28_plan.md) 期货 PR 4）；持仓量、结算价（PR 7，先在 paper 账户验证）；以后接 Tushare、BaoStock 等供应商，沿用同样的 bronze / gold / feature 分层 |
-| 待确认 | 持仓量、结算价能不能免费取到（PR 7）；IBKR 其余数据按四级记在 [IBKR 期货数据能力目录](../../../docs/architecture/Data_architecture/provider/IBKR/futures-data-catalog.md)，不采集 |
+| 计划 | 合约信息补充字段、交易日历、换月日历（[待办计划](../../../docs/5_next_update/src_update/2026_12_28_plan.md) 期货 PR 4）；持仓量、结算价（PR 7，先在 paper 账户验证）；以后接 Tushare、BaoStock 等供应商，沿用同样的 bronze / gold / feature 分层 |
+| 待确认 | 持仓量、结算价能不能免费取到（PR 7）；IBKR 其余数据按四级记在 [IBKR 期货数据能力目录](../../../docs/3_architecture/Data_architecture/provider/IBKR/futures-data-catalog.md)，不采集 |
 
 提出改进的方法见 [新员工阅读导航](../../../README.md) 第 4 部分。
 
@@ -171,7 +176,7 @@ Current Status & Roadmap 指已经能用的功能、现在的限制和计划。
 
 ### C4 代码图
 
-![C4 数据ETL](../../../docs/architecture/System_architecture/C4_Code/C4-etl.svg)
+![C4 数据ETL](../../../docs/3_architecture/System_architecture/C4_Code/C4-etl.svg)
 
 ### 命令
 
@@ -179,18 +184,18 @@ Current Status & Roadmap 指已经能用的功能、现在的限制和计划。
 
 ```bash
 # 所有策略品种池的全部数据集，增量写公有 gold
-.venv/bin/python -m oxs.etl.provider.ibkr.pipeline --account STRATEGY_EXAMPLE
+.venv/bin/python -m oxs.etl.workflow.workflow_md --account STRATEGY_EXAMPLE
 
 # 用全部 bronze 重建公有 gold（全量）
-.venv/bin/python -m oxs.etl.provider.ibkr.pipeline --account STRATEGY_EXAMPLE --rebuild
+.venv/bin/python -m oxs.etl.workflow.workflow_md --account STRATEGY_EXAMPLE --rebuild
 
 # 只更新几个品种，从指定日期起
-.venv/bin/python -m oxs.etl.provider.ibkr.pipeline --account STRATEGY_EXAMPLE --products ES:CME,GC:COMEX --start 2020-01-01
+.venv/bin/python -m oxs.etl.workflow.workflow_md --account STRATEGY_EXAMPLE --products ES:CME,GC:COMEX --start 2020-01-01
 ```
 
 ```bash
 # Fed 新闻：读 RSS，下载当天还没下载过的新闻正文（不用 IBKR 账户）
-.venv/bin/python -m oxs.etl.provider.fed.news
+.venv/bin/python -m oxs.etl.workflow.workflow_fn
 ```
 
 AWS 上由 EventBridge Scheduler 的 `oxs-data-update-ibkr`、`oxs-data-update-fed` 在每个工作日芝加哥时间 16:45 启动 ECS task `oxs-data-update`（`infra/compute_stack.py`）。
@@ -208,8 +213,8 @@ AWS 上由 EventBridge Scheduler 的 `oxs-data-update-ibkr`、`oxs-data-update-f
 - **记录文件**：每个 bronze 文件旁边有同名 `.json` 下载记录，每个 gold 文件旁边有同名 `.json` 清洗记录，每个 feature 文件旁边有同名 `.json` 特征记录。
 - **共享特征**（[feature.py](feature.py)）：定义写在各策略 config.yaml 的 `features`，这里只有 `return`、`volatility`、`mean` 三个函数。相同的特征集和版本只算一次，品种取各策略品种池的并集；同名同版本但定义不同就报错，已保存的定义也不能改，要把 `version` 加 1。只按最新 gold 算，gold 修订后重算并覆盖。增量更新：特征记录存着算的时候每个 gold 文件的 ETag 和品种；只从 ETag 变了的最早一年起重算，并多读前面够最长窗口用的年份；新特征集、新品种、旧记录（没有 ETag）全量算一次。
 - **读共享特征**：`data.py` 只读不算。晚于最近一次 data_update 的日线沿用最后一个值；已收盘的交易日缺特征时写进运行记录的 `notes`。
-- **Fed 新闻**（[provider/fed/news.py](provider/fed/news.py)）：读 `press_all.xml`、`speeches.xml` 两个 RSS，按顺序下载每篇新闻的网页，取 `id="article"` 一块的正文。RSS 里有约 6 周的旧新闻，用新闻目录里已有的 `news_id` 去重。当天的正文（含同一天前几次运行的）到 1 MB 就停，下载记录写 `capped: true`，并推 metric `NewsBytes`、`NewsCapped`。某篇网页下载失败就跳过，下次运行再下；RSS 本身下载失败时任务返回失败。同一天再运行只追加新的行。全文 15 天后由 S3 lifecycle 删掉，新闻目录写入时用 Glacier Instant Retrieval，长期保存。
-- **供应商元数据**：`provider/ibkr/metadata/` 里的字段映射、数据集和代码表由人工维护，进 git。
+- **Fed 新闻**（[extraction/news/extract_news.py](extraction/news/extract_news.py)，Fed 专用的部分在 [extraction/news/fed/extract_fed.py](extraction/news/fed/extract_fed.py)）：读 `press_all.xml`、`speeches.xml` 两个 RSS，按顺序下载每篇新闻的网页，取 `id="article"` 一块的正文。RSS 里有约 6 周的旧新闻，用新闻目录里已有的 `news_id` 去重。当天的正文（含同一天前几次运行的）到 1 MB 就停，下载记录写 `capped: true`，并推 metric `NewsBytes`、`NewsCapped`。某篇网页下载失败就跳过，下次运行再下；RSS 本身下载失败时任务返回失败。同一天再运行只追加新的行。全文 15 天后由 S3 lifecycle 删掉，新闻目录写入时用 Glacier Instant Retrieval，长期保存。
+- **供应商元数据**：`extraction/market/ibkr/metadata/` 里的字段映射、数据集和代码表由人工维护，进 git。
 - **存储位置**：路径都相对于仓库的 `data/`，和 S3 的 key 一样。设了环境变量 `OXS_S3_BUCKET` 就读写 S3（[storage.py](../runtime/storage.py)）。
 
 ### 文件名
@@ -230,4 +235,4 @@ bronze 文件名里，开头是下载日期，后面是按名字排序的过滤�
 
 ### 相关文档
 
-数据实体、文件布局见 [docs/architecture/Data_architecture/](../../../docs/architecture/Data_architecture/README.md)，接一个新供应商的步骤见[接入新数据供应商](../../../docs/architecture/Data_architecture/README.md#7-接入新数据供应商)，IBKR 免费和付费数据的实测报告见 [provider/IBKR/](../../../docs/architecture/Data_architecture/provider/IBKR/)。
+数据实体、文件布局见 [docs/3_architecture/Data_architecture/](../../../docs/3_architecture/Data_architecture/README.md)，接一个新供应商的步骤见[接入新数据供应商](../../../docs/3_architecture/Data_architecture/README.md#7-接入新数据供应商)，IBKR 免费和付费数据的实测报告见 [provider/IBKR/](../../../docs/3_architecture/Data_architecture/provider/IBKR/)。

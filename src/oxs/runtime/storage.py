@@ -450,7 +450,7 @@ class S3Store:
         if content_type:
             entry["content_type"] = content_type
         self.objects[key] = entry
-        if key.endswith("-rebalance.json") and producer == "oxs.live.runner":
+        if key.endswith("-rebalance.json") and producer == "oxs.live.workflow.workflow_rb":
             self.run_record = key
 
 # %%

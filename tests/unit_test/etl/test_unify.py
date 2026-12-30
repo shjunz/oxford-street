@@ -47,8 +47,8 @@ def test_contract_details_cover_instrument_columns():
     Instrument columns.
     """
 
-    from oxs.etl.provider.ibkr.extract import CONTRACT_FIELDS, DETAIL_FIELDS
-    from oxs.etl.provider.ibkr.instruments import INSTRUMENT_COLUMNS
+    from oxs.etl.extraction.market.ibkr.extract_ibkr import CONTRACT_FIELDS, DETAIL_FIELDS
+    from oxs.etl.transform.market.ibkr.instruments import INSTRUMENT_COLUMNS
 
     raw = pd.DataFrame(columns=CONTRACT_FIELDS + DETAIL_FIELDS)
     renamed = rename_fields(raw, "ibkr", "CONTRACT_DETAILS")

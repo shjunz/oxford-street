@@ -1,6 +1,6 @@
 """
-test_rebalance.py - Integration tests of oxs.live.runner.rebalance: the
-runner with the execution and risk packages, on a fake broker.
+test_rebalance.py - Integration tests of oxs.live.workflow.workflow_rb.rebalance:
+the rebalance with the execution and risk packages, on a fake broker.
 """
 
 # %%
@@ -12,7 +12,7 @@ from datetime import date, datetime
 import pandas as pd
 import pytest
 
-from oxs.live import runner
+from oxs.live.workflow import workflow_pf
 from oxs.broker_interface.base import OrderRecord
 from tests.fakes import CT
 from tests.integration_test.conftest import make_strategy
@@ -288,7 +288,7 @@ def test_submit_runs_performance_when_pnl_is_behind(run, tmp_path, monkeypatch):
         _history(tmp_path, [-0.05, -0.07])
         return 0
 
-    monkeypatch.setattr(runner, "performance", performance)
+    monkeypatch.setattr(workflow_pf, "performance", performance)
     record = run(weight=0.3, config={"drawdown": RULE}, submit=True, broker={"margin_per_contract": 0.0})
     assert calls == ["demo"]
     assert record["drawdown"] == {"drawdown": 0.12, "scale": 0.5} and record["failures"] == []
@@ -305,7 +305,7 @@ def test_failed_catch_up_performance_blocks(run, tmp_path, monkeypatch):
     def performance(name, start=None, deployment=None):
         raise RuntimeError("IBKR returned no daily close for MESH7 (102) from 2026-12-11 to 2026-12-11")
 
-    monkeypatch.setattr(runner, "performance", performance)
+    monkeypatch.setattr(workflow_pf, "performance", performance)
     record = run(config={"drawdown": RULE}, submit=True)
     assert run.code == 1 and record["orders"] == [] and run.broker.submitted == []
     assert record["failures"] == [
@@ -319,7 +319,7 @@ def test_catch_up_performance_still_behind_blocks(run, tmp_path, monkeypatch):
     """
 
     _history(tmp_path, [-0.05])
-    monkeypatch.setattr(runner, "performance", lambda name, start=None, deployment=None: 0)
+    monkeypatch.setattr(workflow_pf, "performance", lambda name, start=None, deployment=None: 0)
     record = run(config={"drawdown": RULE}, submit=True)
     assert run.code == 1 and run.broker.submitted == []
     assert record["failures"] == [
@@ -333,7 +333,7 @@ def test_dry_run_does_not_run_performance(run, tmp_path, monkeypatch):
 
     _history(tmp_path, [-0.05])
     calls = []
-    monkeypatch.setattr(runner, "performance", lambda name, start=None, deployment=None: calls.append(name))
+    monkeypatch.setattr(workflow_pf, "performance", lambda name, start=None, deployment=None: calls.append(name))
     assert "run performance first" in run(config={"drawdown": RULE})["failures"][0]
     assert calls == []
 

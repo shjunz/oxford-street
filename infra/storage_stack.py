@@ -2,7 +2,7 @@
 storage_stack.py - The S3 bucket of all data and records, with its retention rules.
 """
 
-# The rules are D3.1 (docs/architecture/Data_architecture/D3_physical/D3-1-storage-layout.svg).
+# The rules are D3.1 (docs/3_architecture/Data_architecture/D3_physical/D3-1-storage-layout.svg).
 # Files are written in the Standard storage class, except research/news/, which oxs.runtime.storage writes
 # straight to Glacier Instant Retrieval (AD-62): the files are small, and S3 does not move objects under
 # 128 KB to a cheaper class by default.

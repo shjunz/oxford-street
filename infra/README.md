@@ -1,6 +1,6 @@
 # AWS 资源定义（infra）
 
-AWS 资源用 AWS CDK（Python）定义，分成 5 个 stack，每个 stack 部署成一个 CloudFormation stack。设计见 [I 基础设施架构](../docs/architecture/Infra_architecture/README.md)，还没做的事见 [待办计划](../docs/next_update/src_update/2026_12_28_plan.md) 第 2、7 部分。
+AWS 资源用 AWS CDK（Python）定义，分成 5 个 stack，每个 stack 部署成一个 CloudFormation stack。设计见 [I 基础设施架构](../docs/3_architecture/Infra_architecture/README.md)，还没做的事见 [待办计划](../docs/5_next_update/src_update/2026_12_28_plan.md) 第 2、7 部分。
 
 本文按从业务到技术的顺序分为 5 部分，技术索引附在文末：01. Business Overview、02. Business Workflow、03. Available Resources、04. Daily Operations、05. Current Status & Roadmap。
 
@@ -64,7 +64,7 @@ flowchart LR
 | 每月用量到 $10（不算 Amazon Bedrock） | Lambda `oxs-cost-stop` 停用 `oxs-live-sg`、`oxs-research-sg` 的 schedule、停止 Gateway，策略不再调仓 | 预测超过 $10、实际超过 $7 的 budget 通知，到 $10 的停用通知 |
 | Amazon Bedrock 每月到 $3 | Lambda `oxs-research-stop` 只停用 `oxs-research-sg`，交易照常 | 实际超过 $2 的 budget 通知，到 $3 的停用通知 |
 
-完整的故障模式见 [I 文档第 4 节](../docs/architecture/Infra_architecture/README.md#4-故障模式)。
+完整的故障模式见 [I 文档第 4 节](../docs/3_architecture/Infra_architecture/README.md#4-故障模式)。
 
 ## 03. Available Resources
 
@@ -76,11 +76,11 @@ Available Resources 指你能看的 dashboard、邮件和费用。
 | dashboard `OXS-Strategy` | 11 个 section：每个 deployment 的收益、风控、执行和对账，默认最近 90 天 | AWS console → CloudWatch → Dashboards |
 | 告警邮件 | task 失败、Gateway 掉线、没有成功运行、回撤、费用；邮件里写了先查什么 | SNS topic `oxs-alerts` 订阅的邮箱 |
 | 任务日志 | `/ecs/oxs-live`、`/ecs/oxs-data-update`、`/ecs/oxs-research`、`/ecs/ib-gateway`、`/aws/events/oxs-task-stopped`，保留 30 天 | CloudWatch Logs |
-| 费用 | paper 阶段每月约 $9.7，最大的一项是 ib-gateway（约 $7.9）；明细见 [I7 费用](../docs/architecture/Infra_architecture/I7_Cost/README.md#1-费用) | budget `oxs-live-budget` |
+| 费用 | paper 阶段每月约 $9.7，最大的一项是 ib-gateway（约 $7.9）；明细见 [I7 费用](../docs/3_architecture/Infra_architecture/I7_Cost/README.md#1-费用) | budget `oxs-live-budget` |
 
 ## 04. Daily Operations
 
-Daily Operations 指 Operations 平时要做的事。完整步骤见 [I6 监控第 2 节](../docs/architecture/Infra_architecture/I6_Monitoring/README.md#2-运维)。
+Daily Operations 指 Operations 平时要做的事。完整步骤见 [I6 监控第 2 节](../docs/3_architecture/Infra_architecture/I6_Monitoring/README.md#2-运维)。
 
 **每天：**
 
@@ -103,7 +103,7 @@ Current Status & Roadmap 指已经部署的资源、现在的限制和计划。
 | --- | --- |
 | 已实现 | 5 个 stack 都已部署到 prod；strategy_example 的 rebalance、performance 和 data_update 每个工作日自动运行；两个 dashboard、告警、$10 自动停用 |
 | 现有限制 | 测试阶段的停用线 $10 只比 paper 阶段的月费（约 $9.7）高一点，Gateway 运行得久的月份会被自动停用；没有账号外的备份 |
-| 计划 | 每日仿真的 task definition（registry R8、I 文档 PD-22）；Flex 对账用的新 secret（[待办计划](../docs/next_update/src_update/2026_12_28_plan.md) 期货 PR 6，每月约多 $0.40） |
+| 计划 | 每日仿真的 task definition（registry R8、I 文档 PD-22）；Flex 对账用的新 secret（[待办计划](../docs/5_next_update/src_update/2026_12_28_plan.md) 期货 PR 6，每月约多 $0.40） |
 | 待确认 | 正式上线前的费用线（NFR-14）；事故处理步骤（PD-21） |
 
 提出改进的方法见 [新员工阅读导航](../README.md) 第 4 部分。

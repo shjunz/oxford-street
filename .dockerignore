@@ -5,7 +5,7 @@
 !uv.lock
 !src/
 !strategy/
-!docs/architecture/Data_architecture/D3_physical/schemas/
+!docs/3_architecture/Data_architecture/D3_physical/schemas/
 **/__pycache__
 **/*.pyc
 **/.DS_Store

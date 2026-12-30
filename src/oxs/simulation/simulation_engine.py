@@ -3,7 +3,7 @@ simulation_engine.py - simulate: daily strategy and equal-weight benchmark
 returns of the target weights, and one-way turnover, with fills by the
 strategy's order type (config.yaml paper.order_type). simulate_detail: the
 same run with each session's P&L split and the weights held. Shared by the
-backtest (backtest_run.py) and the daily simulation (daily_sim.py).
+backtest (workflow/workflow_bt.py) and the daily simulation (workflow/workflow_ds.py).
 
 Daily bars of the continuous futures (open, high, low, close from
 data.fetch). Weights of signal session t are traded on session t+1:

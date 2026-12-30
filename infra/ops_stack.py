@@ -2,7 +2,7 @@
 ops_stack.py - Alerts, the dashboards and the automatic stops: EventBridge rules, the stop event log, CloudWatch alarms and the dashboards OXS-Infra and OXS-Strategy, the budgets oxs-live-budget and oxs-research-budget, three SNS topics and Lambdas oxs-cost-stop and oxs-research-stop.
 """
 
-# The design is I6 and I7 (docs/architecture/Infra_architecture/I6_Monitoring/, I7_Cost/). Every text comes from
+# The design is I6 and I7 (docs/3_architecture/Infra_architecture/I6_Monitoring/, I7_Cost/). Every text comes from
 # alert_messages.py (AD-48). Resources of other stacks are found by their fixed names
 # (deploy_config), so this stack depends on no other and deploys on its own.
 
@@ -221,7 +221,7 @@ class OpsStack(cdk.Stack):
         alarms = []
         checks = {
             # Only the IBKR data update: a successful Fed news run must not hide a missing price update
-            "oxs-data-update-missing": (DATA_TASK, "DataUpdateSucceeded", [FINISHED, "oxs.etl.provider.ibkr.pipeline", SUCCESS],
+            "oxs-data-update-missing": (DATA_TASK, "DataUpdateSucceeded", [FINISHED, "oxs.etl.workflow.workflow_md", SUCCESS],
                                         env_config.schedules_enabled),
             "oxs-rebalance-audit-missing": (LIVE_TASK, "RebalanceSucceeded", [FINISHED, "oxs.live rebalance", SUCCESS],
                                             rebalance_scheduled),

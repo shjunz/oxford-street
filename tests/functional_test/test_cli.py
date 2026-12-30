@@ -75,8 +75,8 @@ def test_simulation_help():
 
 def test_live_and_simulation_do_not_import_each_other():
     """
-    Importing the live runner and the live report loads no oxs.simulation
-    module; the backtest run loads neither the live runner nor IBKR.
+    Importing the live commands and the live report loads no oxs.simulation
+    module; the backtest run loads neither the live workflows nor IBKR.
     """
 
     code = ("import sys; import oxs.live.__main__, oxs.risk.post_trade.live_report; "
@@ -84,7 +84,8 @@ def test_live_and_simulation_do_not_import_each_other():
     result = _run("-c", code)
     assert result.stdout.strip() == "[]", result.stderr
     code = ("import sys; import oxs.simulation.__main__, oxs.simulation.simulation_report; "
-            "print([m for m in sys.modules if m in ('oxs.live.runner', 'oxs.live.brokers.ibkr')])")
+            "print([m for m in sys.modules if m.startswith('oxs.live.workflow') "
+            "or m in ('oxs.live.operations', 'oxs.live.brokers.ibkr')])")
     result = _run("-c", code)
     assert result.stdout.strip() == "[]", result.stderr
 
@@ -97,5 +98,5 @@ def test_data_update_needs_account():
     """
 
     pytest.importorskip("ib_async")
-    result = _run("-m", "oxs.etl.provider.ibkr.pipeline")
+    result = _run("-m", "oxs.etl.workflow.workflow_md")
     assert result.returncode == 2 and "--account" in result.stderr

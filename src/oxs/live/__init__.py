@@ -14,7 +14,9 @@ Usage (from the repo root):
 Reading order:
     __main__.py  command line
     backtest_returns.py  read the returns saved by the last backtest
-    runner.py    one run, step by step: rebalance, status, performance, halt
+    shared.py    helpers both workflows use: dates, deployment, run ids, instruments
+    workflow/    one file per task: workflow_rb.py (rebalance, schedule), workflow_pf.py (performance)
+    operations.py  manual commands: status, halt, history
     brokers/     broker adapters: base.py (records + interface), ibkr.py
 
 Shared with other packages:

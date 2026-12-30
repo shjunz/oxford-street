@@ -8,7 +8,8 @@ __main__.py - Command line: python -m oxs.live {rebalance,schedule,status,perfor
 import argparse
 import sys
 
-from oxs.live import deployments, runner
+from oxs.live import deployments, operations, shared
+from oxs.live.workflow import workflow_pf, workflow_rb
 from oxs.runtime.task import run_read_only, run_task
 
 # %%
@@ -143,12 +144,12 @@ def main(argv=None):
 
     # Commands without a deployment
     if args.command == "schedule":
-        return runner.schedule(args.strategy)
+        return workflow_rb.schedule(args.strategy)
     if args.command == "deployment":
         return _deployment_command(args)
     if args.command == "history":
         folders = [d.folder for d in deployments.load_registry() if d.strategy == args.strategy]
-        return run_read_only(lambda: runner.history(args.strategy), args.strategy, folders=folders)
+        return run_read_only(lambda: operations.history(args.strategy), args.strategy, folders=folders)
     if args.command == "flatten" and not args.yes:
         print("flatten closes every position in this deployment's account; re-run with --yes")
         return 1
@@ -163,19 +164,19 @@ def main(argv=None):
     # rebalance and performance as a task under the account lock (steps TK5, TK6); status, halt and
     # flatten neither wait for a running task nor save files
     if args.command == "rebalance":
-        asof = runner.parse_date(args.asof)
-        code = run_task(lambda: runner.rebalance(args.strategy, submit=args.submit, asof=asof, force=args.force,
+        asof = shared.parse_date(args.asof)
+        code = run_task(lambda: workflow_rb.rebalance(args.strategy, submit=args.submit, asof=asof, force=args.force,
                                                  deployment=d.id), line, deployment=d)
     elif args.command == "status":
-        code = run_read_only(lambda: runner.status(args.strategy, deployment=d.id), args.strategy, folders=[d.folder])
+        code = run_read_only(lambda: operations.status(args.strategy, deployment=d.id), args.strategy, folders=[d.folder])
     elif args.command == "performance":
-        start = runner.parse_date(args.start)
-        code = run_task(lambda: runner.performance(args.strategy, start=start, deployment=d.id, settle=args.settle),
+        start = shared.parse_date(args.start)
+        code = run_task(lambda: workflow_pf.performance(args.strategy, start=start, deployment=d.id, settle=args.settle),
                         line, deployment=d)
     elif args.command == "halt":
-        code = run_read_only(lambda: runner.halt(args.strategy, deployment=d.id), args.strategy, folders=[d.folder])
+        code = run_read_only(lambda: operations.halt(args.strategy, deployment=d.id), args.strategy, folders=[d.folder])
     else:
-        code = run_read_only(lambda: runner.halt(args.strategy, flatten=True, deployment=d.id), args.strategy,
+        code = run_read_only(lambda: operations.halt(args.strategy, flatten=True, deployment=d.id), args.strategy,
                              folders=[d.folder])
 
     return code

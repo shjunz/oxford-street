@@ -4,13 +4,13 @@
 
 ## T1 测试覆盖图
 
-![T1 测试覆盖图](../docs/architecture/Test_architecture/T1_coverage/T1-test-coverage-map.svg)
+![T1 测试覆盖图](../docs/3_architecture/Test_architecture/T1_coverage/T1-test-coverage-map.svg)
 
 ## T2 测试追溯矩阵
 
-![T2 测试追溯矩阵](../docs/architecture/Test_architecture/T2_traceability/T2-test-traceability-matrix.svg)
+![T2 测试追溯矩阵](../docs/3_architecture/Test_architecture/T2_traceability/T2-test-traceability-matrix.svg)
 
-图上的步骤编号（LC1、RB5 这类）和 任务流程图、D4 图相同，编号规则见 [docs/architecture/Test_architecture](../docs/architecture/Test_architecture/README.md)。
+图上的步骤编号（LC1、RB5 这类）和 任务流程图、D4 图相同，编号规则见 [docs/3_architecture/Test_architecture](../docs/3_architecture/Test_architecture/README.md)。
 
 ## 文件夹
 
@@ -27,7 +27,7 @@
 
 ```bash
 uv run pytest                          # 全部：tests/ 里的测试和 src/ 里的 doctest
-uv run pytest src/oxs/live/runner.py   # 一个文件的 doctest
+uv run pytest src/oxs/live/workflow/workflow_rb.py   # 一个文件的 doctest
 uv run pytest tests/unit_test/etl      # 一个文件夹
 make test-diagrams                     # 加、删测试后更新上面两张图
 ```

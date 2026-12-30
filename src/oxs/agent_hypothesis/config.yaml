@@ -1,4 +1,4 @@
-# oxs_hypothesis（python -m oxs.agent_hypothesis run）的配置：摘要由 workflow.py 分批做，经济假设由 agent.py 的 agent 提出；读取文件：llm.py
+# oxs_hypothesis（python -m oxs.agent_hypothesis run）的配置：摘要由 workflow_hy.py 分批做，经济假设由 agent.py 的 agent 提出；读取文件：llm.py
 # 换模型、改单价或预算只改这里，不改代码（AD-61）
 
 # 模型：经 Amazon Bedrock 的 Converse API 调用，eu-west-2 直接调用，不经 cross-region inference profile
@@ -10,7 +10,7 @@ additional_request_fields:
   inferenceConfig:
     topK: 1
 
-# 提示词的版本：改 workflow.py 或 agent.py 里的提示词时加一，写进每条摘要和每次运行的结果
+# 提示词的版本：改 workflow_hy.py 或 agent.py 里的提示词时加一，写进每条摘要和每次运行的结果
 prompt_version: v3
 
 # 单价（USD / 百万 token，AWS Pricing API，eu-west-2）：每次调用的费用 = token 数 × 单价

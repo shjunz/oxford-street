@@ -30,7 +30,7 @@ Business Overview 指这个模块替谁做什么、在整个系统的哪一步�
 
 Business Workflow 指哪些库用这里的哪些定义。
 
-![C3 券商接口定义](../../../docs/architecture/System_architecture/C3_Component/C3-broker-interface.svg)
+![C3 券商接口定义](../../../docs/3_architecture/System_architecture/C3_Component/C3-broker-interface.svg)
 
 ```mermaid
 flowchart LR
@@ -74,7 +74,7 @@ Current Status & Roadmap 指已经能用的功能、现在的限制和计划。
 
 ### C4 代码图
 
-![C4 券商接口定义](../../../docs/architecture/System_architecture/C4_Code/C4-broker-interface.svg)
+![C4 券商接口定义](../../../docs/3_architecture/System_architecture/C4_Code/C4-broker-interface.svg)
 
 ### 运行
 

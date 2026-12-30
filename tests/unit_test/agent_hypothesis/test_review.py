@@ -11,7 +11,7 @@ import pytest
 
 from oxs.etl import paths
 from oxs.agent_hypothesis import __main__ as cli
-from oxs.agent_hypothesis import review, workflow
+from oxs.agent_hypothesis import review, workflow_hy
 from tests.schema_check import schema_errors
 
 # %%
@@ -51,7 +51,7 @@ def test_review_appends_and_latest_wins(proposed):
     files = sorted((paths.HYPOTHESIS_REVIEW_DIR / ID).glob("*.json"))
     assert [f.name for f in files] == ["2026-12-29T09:00:00Z.json", "2026-12-29T10:00:00Z.json"]
     assert json.loads(files[0].read_text()) == first and schema_errors("hypothesis-review", first) == []
-    hypothesis, = workflow.past_hypotheses(DAY, 30)
+    hypothesis, = workflow_hy.past_hypotheses(DAY, 30)
     assert (hypothesis["status"], hypothesis["reason"]) == ("adopted", "")
 
 def test_reject_needs_a_reason(proposed):

@@ -3,7 +3,7 @@ oxs.execution - How approved target weights become futures orders, and how
 the orders are sent. Pure functions except order_submit.py, which is given
 the broker.
 
-Files (in the order runner.py calls them):
+Files (in the order oxs.live's workflow_rb.py calls them):
     rebalance_sessions.py  execution_rebalance_sessions    which sessions rebalance (config rebalance.days)
     rebalance_schedule.py  execution_session_slots         the rebalance times (slots) of a session
                            execution_pick_slot             the slot a run belongs to

@@ -2,7 +2,7 @@
 app.py - AWS CDK app of Oxford Street. Run through the CDK CLI from infra/ with -c env=prod or -c env=dev.
 """
 
-# Stacks (AD-25, docs/architecture/Infra_architecture/I2_Compute/README.md 3):
+# Stacks (AD-25, docs/3_architecture/Infra_architecture/I2_Compute/README.md 3):
 #     oxs-storage    S3 bucket                                       (already deployed)
 #     oxs-network    VPC, subnets, S3 gateway endpoint, security groups, oxs.local
 #     oxs-identity   roles, the SSM connection settings (the logins are put in by hand)

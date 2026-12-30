@@ -38,9 +38,9 @@ Business Overview 指这个模块替谁做什么、在整个系统的哪一步�
 
 Business Workflow 指调仓时间、选合约和换月、从权重到订单、订单类型和提交的规则。
 
-**场景和步骤**：本 container 的代码执行 [Workflow_RB](../../../docs/architecture/System_architecture/C2_Container/RB_Rebalance/Workflow_RB.svg) 的 RB10、RB12–RB14；编号和每一步的转移数据见 [step-mapping.csv](../../../docs/architecture/Core_Entity/step-mapping.csv)。
+**场景和步骤**：本 container 的代码执行 [Workflow_RB](../../../docs/3_architecture/System_architecture/C2_Container/RB_Rebalance/Workflow_RB.svg) 的 RB10、RB12–RB14；编号和每一步的转移数据见 [step-mapping.csv](../../../docs/2_Core_Entity/step-mapping.csv)。
 
-![C3 订单生成与提交](../../../docs/architecture/System_architecture/C3_Component/C3-execution.svg)
+![C3 订单生成与提交](../../../docs/3_architecture/System_architecture/C3_Component/C3-execution.svg)
 
 ### 调仓时间
 
@@ -160,14 +160,14 @@ Current Status & Roadmap 指已经能用的功能、现在的限制和计划。
 | --- | --- |
 | 已实现 | 调仓日历、选合约和换月、整数手订单、市价单和限价单、去重和重发、成本估算；已部署在 AWS prod，paper 账户 |
 | 现有限制 | 只支持 paper 账户；收盘市价单 CME 期货不接受；换月是旧合约平仓、新合约开仓两笔，有腿间价差风险；还没订阅实时行情，没有报价的合约用历史日线的最近收盘价，只用于 paper 阶段 |
-| 计划 | 订单类型扩展：Stop、Stop Limit、Trailing、MIT、LIT、TIF、改单；Bracket、OCA、Combo 只到接口和测试；现有策略的行为不变（[待办计划](../../../docs/next_update/src_update/2026_12_28_plan.md) 期货 PR 8） |
+| 计划 | 订单类型扩展：Stop、Stop Limit、Trailing、MIT、LIT、TIF、改单；Bracket、OCA、Combo 只到接口和测试；现有策略的行为不变（[待办计划](../../../docs/5_next_update/src_update/2026_12_28_plan.md) 期货 PR 8） |
 | 待确认 | 跨轮保护性订单管理（Stop、Bracket 等挂单跨调仓轮保留，和"每轮先撤掉上一轮挂单"的规则怎么并存）；Combo 换月（用日历价差一单换月）。两项先交设计草案（PR 9），确认后再决定是否启用 |
 
 提出改进的方法见 [新员工阅读导航](../../../README.md) 第 4 部分。
 
 ## 技术索引
 
-- **C4 代码图**：![C4 订单生成与提交](../../../docs/architecture/System_architecture/C4_Code/C4-execution.svg)
+- **C4 代码图**：![C4 订单生成与提交](../../../docs/3_architecture/System_architecture/C4_Code/C4-execution.svg)
 - **运行**：共享库，自己不运行。由 [oxs.live](../live/README.md) 调用；[oxs.simulation](../simulation/README.md) 也用其中的调仓日历。
 - **文件**：`rebalance_sessions.py`、`rebalance_schedule.py`（调仓日历）、`futures_contracts.py`、`tradable_assets.py`、`order_plan.py`（RB10）、`cost_estimate.py`、`order_submit.py`（RB13、RB14）。
 - **常量**：实物交割、用第一通知日换月的品种在 `FIRST_NOTICE_PRODUCTS`；规则还没写的品种在 `NO_ROLL_RULE_PRODUCTS`。

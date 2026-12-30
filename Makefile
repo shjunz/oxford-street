@@ -6,10 +6,10 @@ BIN    := $(VENV)/bin
 
 # C4 diagrams: Structurizr DSL -> PlantUML -> SVG. Tools are plain Java jars (no brew needed);
 # `make diagram-tools` downloads pinned versions once into TOOLS.
-ARCH  := docs/architecture/System_architecture
-DATA  := docs/architecture/Data_architecture
-TEST  := docs/architecture/Test_architecture
-INFRA := docs/architecture/Infra_architecture
+ARCH  := docs/3_architecture/System_architecture
+DATA  := docs/3_architecture/Data_architecture
+TEST  := docs/3_architecture/Test_architecture
+INFRA := docs/3_architecture/Infra_architecture
 # I0 at the top, one folder per domain (I1_Network ... I7_Cost) with its own diagrams
 INFRA_PUML = $(wildcard $(INFRA)/I*.puml $(INFRA)/I*_*/I*.puml)
 PUML  := build/diagrams
@@ -21,10 +21,10 @@ DOT   ?= $(firstword $(wildcard /opt/anaconda3/envs/diagrams/bin/dot $(shell com
 LAYOUT := $(if $(DOT),-graphvizdot $(DOT),-Playout=smetana)
 # Render scripts use only the standard library; uv supplies a real interpreter (python3 is the Store stub on Windows)
 PY    := uv run --no-project python
-# Static views, numbers only on their arrows: C1, the full C2, the C2 of each task workflow and every C3 but the
-# sequence diagram C3-live-rebalance (shell globs: the files exist only once the recipe copied them)
+# Static views, numbers only on their arrows: C1, the full C2, the C2 of each task workflow and every C3
+# (shell globs: the files exist only once the recipe copied them)
 STATIC_SVGS = $(ARCH)/C1-context.svg $(ARCH)/C2_Container/C2-containers.svg $(ARCH)/C2_Container/*/C2_*.svg \
-	$$(ls $(ARCH)/C3_Component/C3-*.svg | grep -v -- -rebalance)
+	$(ARCH)/C3_Component/C3-*.svg
 STRUCTURIZR_VERSION := 2025.11.09
 PLANTUML_VERSION    := 1.2025.10
 
@@ -39,7 +39,7 @@ GIT_SHA     := $(shell git rev-parse HEAD)
 OXS_IMAGE   := oxs
 IB_GATEWAY_SOURCE  := ghcr.io/gnzsnz/ib-gateway
 IB_GATEWAY_VERSION ?= $(shell $(PY) -c "import json; print(json.load(open('infra/cdk.json'))['context']['environments']['prod']['ib_gateway_version'])")
-.PHONY: help install lock upgrade env clean clean-bronze diagram-tools diagrams diagrams-preview data-diagrams test-diagrams infra-resources infra-diagrams strategy-diagrams presentation dashboard-examples docs-copy docs-copy-watch gitnexus alert-preview image push-image ib-gateway-image
+.PHONY: help install lock upgrade env clean clean-bronze diagram-tools diagrams diagrams-preview data-diagrams test-diagrams infra-resources infra-diagrams strategy-diagrams presentation functional-requirements dashboard-examples docs-copy docs-copy-watch gitnexus alert-preview image push-image ib-gateway-image
 
 help:  ## List available commands
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-13s %s\n", $$1, $$2}'
@@ -68,7 +68,7 @@ diagram-tools:  ## Download Structurizr CLI and PlantUML (pinned versions) into 
 	unzip -qo $(TOOLS)/structurizr-cli.zip -d $(TOOLS)/structurizr-cli
 	curl -fsSL -o $(TOOLS)/plantuml.jar https://github.com/plantuml/plantuml/releases/download/v$(PLANTUML_VERSION)/plantuml-$(PLANTUML_VERSION).jar
 
-diagrams:  ## Render docs/architecture/System_architecture/render/workspace.dsl to the SVGs in docs/architecture/System_architecture/
+diagrams:  ## Render docs/3_architecture/System_architecture/render/workspace.dsl to the SVGs in docs/3_architecture/System_architecture/
 	# Every document, diagram and code file must use the step numbers of step-mapping.csv
 	$(PY) $(ARCH)/render/steps.py .
 	# Every C3 component has one business owner; writes the owner table of each module README
@@ -86,7 +86,7 @@ diagrams:  ## Render docs/architecture/System_architecture/render/workspace.dsl 
 	$(PY) $(ARCH)/render/code-diagrams.py . $(PUML)
 	$(JAVA) -Djava.awt.headless=true -jar $(TOOLS)/plantuml.jar -tsvg -charset UTF-8 $(LAYOUT) \
 		$$(ls $(PUML)/structurizr-*.puml | grep -v -- '-key.puml') $(PUML)/code-*.puml
-	# Each view goes in the folder render/place.py names: C1 in docs/architecture/System_architecture/, the full C2 in C2_Container/, each task
+	# Each view goes in the folder render/place.py names: C1 in docs/3_architecture/System_architecture/, the full C2 in C2_Container/, each task
 	# workflow with its own C2 in C2_Container/<scene folder>/, the C3s in C3_Component/, the C4s in C4_Code/
 	for f in $(PUML)/structurizr-*.svg $(PUML)/code-*.svg; do \
 		n=$$(basename $$f .svg); case $$n in *-key) continue;; esac; \
@@ -105,24 +105,27 @@ diagrams-preview: diagrams  ## Also render PNGs into build/diagrams/ for reviewi
 	$(JAVA) -Djava.awt.headless=true -jar $(TOOLS)/plantuml.jar -tpng -charset UTF-8 $(LAYOUT) \
 		$$(ls $(PUML)/structurizr-*.puml | grep -v -- '-key.puml') $(PUML)/code-*.puml
 
-data-diagrams:  ## Render the PlantUML data diagrams in docs/architecture/Data_architecture/D*/ (D1-D4) to SVG
+data-diagrams:  ## Render the PlantUML data diagrams in docs/3_architecture/Data_architecture/D*/ (D1-D4) to SVG
 	$(PY) $(ARCH)/render/steps.py .
 	$(JAVA) -Djava.awt.headless=true -jar $(TOOLS)/plantuml.jar -tsvg -charset UTF-8 $(LAYOUT) \
 		$(wildcard $(DATA)/D*/*.puml)
 
-test-diagrams:  ## Count the tests and render the test diagrams in docs/architecture/Test_architecture/T*/ (T1, T2) to SVG
+test-diagrams:  ## Count the tests and render the test diagrams in docs/3_architecture/Test_architecture/T*/ (T1, T2) to SVG
 	uv run --no-sync python $(TEST)/render/test-diagrams.py .
 	$(JAVA) -Djava.awt.headless=true -jar $(TOOLS)/plantuml.jar -tsvg -charset UTF-8 $(LAYOUT) \
 		$(TEST)/T1_coverage/*.puml $(TEST)/T2_traceability/*.puml
 
-strategy-diagrams:  ## Draw docs/Deployed_Strategy/{name}/1-daily-schedule.svg, 2-run-duration.svg for every deployed strategy from AWS (ENV=prod, DAYS=10; needs an AWS login)
-	$(PY) docs/Deployed_Strategy/render/deployed-strategy.py . --env $(or $(ENV),prod) --days $(or $(DAYS),10)
+strategy-diagrams:  ## Draw docs/4_Deployed_Strategy/{name}/1-daily-schedule.svg, 2-run-duration.svg for every deployed strategy from AWS (ENV=prod, DAYS=10; needs an AWS login)
+	$(PY) docs/4_Deployed_Strategy/render/deployed-strategy.py . --env $(or $(ENV),prod) --days $(or $(DAYS),10)
 
-presentation:  ## Write docs/presentation/{oxs-architecture,core-entity}.pdf from docs/render/presentation/{build,core_entity}.py (PREVIEW=1 also writes PNGs to its .preview/)
+presentation:  ## Write docs/6_presentation/{oxs-architecture,core-entity}.pdf from docs/render/presentation/{build,core_entity}.py (PREVIEW=1 also writes PNGs to its .preview/)
 	MPLCONFIGDIR=$(CURDIR)/docs/render/presentation/.mplconfig $(PY) docs/render/presentation/build.py . $(if $(PREVIEW),--preview docs/render/presentation/.preview)
 	MPLCONFIGDIR=$(CURDIR)/docs/render/presentation/.mplconfig $(PY) docs/render/presentation/core_entity.py . $(if $(PREVIEW),--preview docs/render/presentation/.preview/core-entity)
 
-dashboard-examples:  ## Write docs/Deployed_Strategy/report_example/2_cloudwatch_dashboard/{OXS-Infra,OXS-Strategy}.{json,pdf} from the dashboards in prod (needs an AWS login; FROM_JSON=1 redraws the PDFs only, PREVIEW=1 also writes PNGs to its .preview/)
+functional-requirements:  ## Validate docs/1_Functional_requirements/requirements.yaml, then write its F1–F4 SVGs and docs/6_presentation/Functional requirement.pdf (PREVIEW=1 also writes PNGs to its render/.preview/)
+	MPLCONFIGDIR=$(CURDIR)/docs/1_Functional_requirements/render/.mplconfig $(PY) docs/1_Functional_requirements/render/build.py . $(if $(PREVIEW),--preview docs/1_Functional_requirements/render/.preview)
+
+dashboard-examples:  ## Write docs/4_Deployed_Strategy/report_example/2_cloudwatch_dashboard/{OXS-Infra,OXS-Strategy}.{json,pdf} from the dashboards in prod (needs an AWS login; FROM_JSON=1 redraws the PDFs only, PREVIEW=1 also writes PNGs to its .preview/)
 	MPLCONFIGDIR=$(CURDIR)/docs/render/dashboard_example/.mplconfig $(PY) docs/render/dashboard_example/build.py . $(if $(FROM_JSON),--from-json) $(if $(PREVIEW),--preview docs/render/dashboard_example/.preview)
 
 docs-copy:  ## Copy every hand-written file in docs/ (no SVG, script, README or other generated file) flat into docs/copy/ (git-ignored)
@@ -157,7 +160,7 @@ ib-gateway-image:  ## Copy gnzsnz/ib-gateway:$(IB_GATEWAY_VERSION) (linux/amd64)
 alert-preview:  ## Print every alert e-mail with a sample ECS event; EVENT=file.json for a saved one
 	$(PY) infra/alert_messages.py $(EVENT)
 
-infra-resources:  ## Run cdk synth and write the resource table of each domain README in docs/architecture/Infra_architecture/ (account settings as for cdk deploy, AD-42)
+infra-resources:  ## Run cdk synth and write the resource table of each domain README in docs/3_architecture/Infra_architecture/ (account settings as for cdk deploy, AD-42)
 	cd infra && npx aws-cdk synth -c env=prod --quiet > /dev/null
 	$(PY) $(INFRA)/render/resources.py .
 

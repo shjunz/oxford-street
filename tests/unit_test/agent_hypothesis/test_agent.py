@@ -10,8 +10,9 @@ import pandas as pd
 import pytest
 
 from oxs.etl import gold
-from oxs.etl.provider.fed import news
-from oxs.agent_hypothesis import agent, llm, workflow
+from oxs.etl.extraction.news import extract_news
+from oxs.etl.extraction.news.fed.extract_fed import FedNews
+from oxs.agent_hypothesis import agent, llm, workflow_hy
 from tests.fakes import FakeBedrock
 
 # %%
@@ -185,9 +186,9 @@ def test_search_news_finds_earlier_summaries(data_dir, monkeypatch):
     by keyword.
     """
 
-    monkeypatch.setattr(workflow, "run_id", lambda: "20261223T230000Z")
-    news.save(EARLIER, {"press_all": [A1], "speeches": []}, False)
-    workflow.research_hypothesis(EARLIER, FakeBedrock([
+    monkeypatch.setattr(workflow_hy, "run_id", lambda: "20261223T230000Z")
+    extract_news.save(FedNews(), EARLIER, {"press_all": [A1], "speeches": []}, False)
+    workflow_hy.research_hypothesis(EARLIER, FakeBedrock([
         [("record_summaries", {"summaries": [{"ref": "N1", "relevant": True, "summary": "The FOMC held rates."}]})], DONE]))
     bot, client = _agent([[("search_news", {"days": 10, "keyword": "fomc"}),
                            ("search_news", {"days": 10, "keyword": "oil"})], DONE])

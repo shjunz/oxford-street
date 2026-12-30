@@ -25,7 +25,7 @@ Business Overview 指这个模块替谁做什么、在整个系统的哪一步�
 | --- | --- | --- | --- | --- |
 | 入口和配置 | 已实现 | Operations / Quant Developer | ETL / Researcher | `__main__.py` |
 | 入口和配置 | 已实现 | ETL / Researcher | Operations / Quant Developer | `config.yaml` |
-| workflow | 已实现 | ETL / Researcher | Strategy / Portfolio Manager | `workflow.py` |
+| 运行流程 | 已实现 | ETL / Researcher | Strategy / Portfolio Manager | `workflow_hy.py` |
 | 提出假设的 agent | 已实现 | Strategy / Portfolio Manager | ETL / Researcher | `agent.py` |
 | Bedrock 调用 | 已实现 | Operations / Quant Developer | ETL / Researcher | `llm.py` |
 | 评审 | 已实现 | ETL / Researcher | — | `review.py` |
@@ -35,9 +35,9 @@ Business Overview 指这个模块替谁做什么、在整个系统的哪一步�
 
 Business Workflow 指一次运行从读新闻到写出假设经过的步骤。
 
-**场景和步骤**：本 container 的代码执行 [Workflow_HY](../../../docs/architecture/System_architecture/C2_Container/HY_Hypothesis/Workflow_HY.svg) 的 HY1–HY5；编号和每一步的转移数据见 [step-mapping.csv](../../../docs/architecture/Core_Entity/step-mapping.csv)。
+**场景和步骤**：本 container 的代码执行 [Workflow_HY](../../../docs/3_architecture/System_architecture/C2_Container/HY_Hypothesis/Workflow_HY.svg) 的 HY1–HY5；编号和每一步的转移数据见 [step-mapping.csv](../../../docs/2_Core_Entity/step-mapping.csv)。
 
-![C3 经济假设](../../../docs/architecture/System_architecture/C3_Component/C3-agent_hypothesis.svg)
+![C3 经济假设](../../../docs/3_architecture/System_architecture/C3_Component/C3-agent_hypothesis.svg)
 
 ```mermaid
 flowchart LR
@@ -122,7 +122,7 @@ Current Status & Roadmap 指已经能用的功能、现在的限制和计划。
 
 ## 技术索引
 
-- **C4 代码图**：![C4 经济假设](../../../docs/architecture/System_architecture/C4_Code/C4-agent_hypothesis.svg)
+- **C4 代码图**：![C4 经济假设](../../../docs/3_architecture/System_architecture/C4_Code/C4-agent_hypothesis.svg)
 - **依赖**：`boto3`（aws extra）调用 Bedrock；`jsonschema` 校验回答和写出的文件，D3 schema 由 Dockerfile 拷进 image。本机用 `aws login` 的凭证时要装 `botocore[crt]`（dev extra）。
-- **文件**：`__main__.py`（入口）、`config.yaml`、`workflow.py`（HY1–HY3）、`agent.py`（HY2 提出假设）、`llm.py`（HY2 Bedrock 调用）、`review.py`（HY5）。
+- **文件**：`__main__.py`（入口）、`config.yaml`、`workflow_hy.py`（HY1–HY3）、`agent.py`（HY2 提出假设）、`llm.py`（HY2 Bedrock 调用）、`review.py`（HY5）。
 - **测试**：`tests/unit_test/research/hypothesis/`，用 `tests/fakes.py` 的 `FakeBedrock` 代替 Bedrock。

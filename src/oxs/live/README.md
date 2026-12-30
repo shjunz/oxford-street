@@ -34,7 +34,8 @@ Business Overview 指这个模块替谁做什么、在整个系统的哪一步�
 | C3 分组 | 状态 | 验收岗位 | 协作岗位 | component |
 | --- | --- | --- | --- | --- |
 | 命令行入口 | 已实现 | Operations / Quant Developer | Execution / Trader | `__main__.py` |
-| 运行流程 | 部分实现 | Operations / Quant Developer | Execution / Trader | `runner.py` |
+| 运行流程 | 部分实现 | Operations / Quant Developer | Execution / Trader | `workflow/workflow_rb.py` |
+| 运行流程 | 部分实现 | Operations / Quant Developer | Execution / Trader | `workflow/workflow_pf.py` |
 | 运行流程 | 已实现 | Simulation / Performance | Strategy / Portfolio Manager | `backtest_returns.py` |
 | 运行流程 | 已实现 | Simulation / Performance | Risk Analyst | `simulation_results.py` |
 | deployment 登记 | 已实现 | Operations / Quant Developer | Strategy / Portfolio Manager | `deployments.py` |
@@ -47,9 +48,9 @@ Business Overview 指这个模块替谁做什么、在整个系统的哪一步�
 
 Business Workflow 指 deployment 的生命周期、一次调仓和一次表现评估怎么走。
 
-**场景和步骤**：本 container 的代码执行 [Workflow_LC](../../../docs/architecture/System_architecture/C2_Container/LC_Lifecycle/Workflow_LC.svg) 的 LC7，[Workflow_RB](../../../docs/architecture/System_architecture/C2_Container/RB_Rebalance/Workflow_RB.svg) 的 RB2、RB7.3、RB8、RB15，[Workflow_PF](../../../docs/architecture/System_architecture/C2_Container/PF_Performance/Workflow_PF.svg) 的 PF3–PF5、PF7；编号和每一步的转移数据见 [step-mapping.csv](../../../docs/architecture/Core_Entity/step-mapping.csv)。
+**场景和步骤**：本 container 的代码执行 [Workflow_LC](../../../docs/3_architecture/System_architecture/C2_Container/LC_Lifecycle/Workflow_LC.svg) 的 LC7，[Workflow_RB](../../../docs/3_architecture/System_architecture/C2_Container/RB_Rebalance/Workflow_RB.svg) 的 RB2、RB7.3、RB8、RB15，[Workflow_PF](../../../docs/3_architecture/System_architecture/C2_Container/PF_Performance/Workflow_PF.svg) 的 PF3–PF5、PF7；编号和每一步的转移数据见 [step-mapping.csv](../../../docs/2_Core_Entity/step-mapping.csv)。
 
-![C3 实盘交易](../../../docs/architecture/System_architecture/C3_Component/C3-live.svg)
+![C3 实盘交易](../../../docs/3_architecture/System_architecture/C3_Component/C3-live.svg)
 
 ### deployment：策略在哪个账户上运行
 
@@ -75,7 +76,7 @@ stateDiagram-v2
 
 ### rebalance：一次调仓
 
-![一次 rebalance](../../../docs/architecture/System_architecture/C3_Component/C3-live-rebalance.svg)
+![一次 rebalance](../../../docs/3_architecture/System_architecture/C2_Container/RB_Rebalance/Workflow_RB.svg)
 
 - **执行日和信号日**：执行日是正在交易的交易日，收盘了就是下一个；信号日是执行日的前一个交易日。CME 期货的交易日是前一天 17:00 到当天 16:00（芝加哥时间）。
 - **直接结束**：`--submit` 时没有到期的调仓时间点，或信号日不是调仓日。
@@ -126,8 +127,8 @@ Available Resources 指你能用的记录、报告、dashboard 和命令。实�
 | deployment 登记 | 哪个策略在哪个账户、哪段时间、什么状态 | [strategy/deployments.yaml](../../../strategy/deployments.yaml) |
 | dashboard `OXS-Strategy` | 每个 deployment 的收益、风控、执行、对账 | AWS console → CloudWatch → Dashboards |
 | dashboard `OXS-Infra` | 每种任务的运行结果、耗时、成本、错误日志 | 同上 |
-| 告警邮件 | task 失败、Gateway 掉线、调仓没有运行审计、回撤、费用 | 邮件，[I6 监控](../../../docs/architecture/Infra_architecture/I6_Monitoring/README.md) 第 1 节 |
-| 运行时间图 | 每天几点触发、每个环节多长时间 | [docs/Deployed_Strategy/](../../../docs/Deployed_Strategy/README.md) |
+| 告警邮件 | task 失败、Gateway 掉线、调仓没有运行审计、回撤、费用 | 邮件，[I6 监控](../../../docs/3_architecture/Infra_architecture/I6_Monitoring/README.md) 第 1 节 |
+| 运行时间图 | 每天几点触发、每个环节多长时间 | [docs/4_Deployed_Strategy/](../../../docs/4_Deployed_Strategy/README.md) |
 | 命令 | 第 01 节的命令表 | Quant Developer 运行 |
 
 ## 04. Daily Operations
@@ -161,7 +162,7 @@ Daily Operations 指每天的节奏、出问题时怎么查和恢复、谁能做
 | 回撤告警 | 看报告和 `OXS-Strategy`；要停策略就 `deployment pause`（马上生效）或按切换流程 `stop` |
 | 需要马上停止下单 | `halt`（撤掉全部挂单）、`flatten --yes`（撤单并平仓）、`deployment pause` |
 
-全部故障模式见 [基础设施架构](../../../docs/architecture/Infra_architecture/README.md) 第 4 节。
+全部故障模式见 [基础设施架构](../../../docs/3_architecture/Infra_architecture/README.md) 第 4 节。
 
 **权限边界：**
 
@@ -180,8 +181,8 @@ Current Status & Roadmap 指已经能用的功能、现在的限制和计划。
 | 类别 | 内容 |
 | --- | --- |
 | 已实现 | deployment 生命周期、rebalance、performance、IBKR 账本、对账、紧急命令；2026-12-23 起 strategy_example 在 AWS prod 用 paper 账户定时运行 |
-| 现有限制 | 只支持 IBKR paper 账户；没有报价的合约用历史日线的最近收盘价，用真实资金前改成取不到就不下单；performance 还和回测收益对比；每月费用超过 $3 的停用线时，schedule 会被自动停用（[Infra README](../../../docs/architecture/Infra_architecture/README.md) AD-47） |
-| 计划 | 每个调仓时间点也跑一次表现评估（[待办计划](../../../docs/next_update/src_update/2026_12_28_plan.md) 第 5 部分）；账户保证金和流动性字段、IBKR realizedPNL、订单状态变化事件、Flex 结单对账、订单类型扩展（[待办计划](../../../docs/next_update/src_update/2026_12_28_plan.md) 第 3 部分） |
+| 现有限制 | 只支持 IBKR paper 账户；没有报价的合约用历史日线的最近收盘价，用真实资金前改成取不到就不下单；performance 还和回测收益对比；每月费用超过 $3 的停用线时，schedule 会被自动停用（[Infra README](../../../docs/3_architecture/Infra_architecture/README.md) AD-47） |
+| 计划 | 每个调仓时间点也跑一次表现评估（[待办计划](../../../docs/5_next_update/src_update/2026_12_28_plan.md) 第 5 部分）；账户保证金和流动性字段、IBKR realizedPNL、订单状态变化事件、Flex 结单对账、订单类型扩展（[待办计划](../../../docs/5_next_update/src_update/2026_12_28_plan.md) 第 3 部分） |
 | 待确认 | 一个 IBKR 账户跑多个策略时持仓怎么分（registry R8）；$3 停用线是否提高 |
 
 提出改进的方法见 [新员工阅读导航](../../../README.md) 第 4 部分。
@@ -190,7 +191,7 @@ Current Status & Roadmap 指已经能用的功能、现在的限制和计划。
 
 ### C4 代码图
 
-![C4 实盘交易](../../../docs/architecture/System_architecture/C4_Code/C4-live.svg)
+![C4 实盘交易](../../../docs/3_architecture/System_architecture/C4_Code/C4-live.svg)
 
 ### 命令
 
@@ -260,20 +261,20 @@ IB Gateway 每天会自动重启，每周需要重新登录，paper 账户一般
 }
 ```
 
-字段的完整定义见 [run-record.schema.json](../../../docs/architecture/Data_architecture/D3_physical/schemas/run-record.schema.json)。
+字段的完整定义见 [run-record.schema.json](../../../docs/3_architecture/Data_architecture/D3_physical/schemas/run-record.schema.json)。
 
 ### AWS 定时运行
 
-IBKR 需要一个 IB Gateway 服务，任务在 VPC 内连它，由它转发到 IBKR；paper 阶段它只在任务前后的时间窗口内运行（基础设施架构 AD-55）。规格、网络、security group、IAM role、密钥和存储配置见 [基础设施架构](../../../docs/architecture/Infra_architecture/README.md)。
+IBKR 需要一个 IB Gateway 服务，任务在 VPC 内连它，由它转发到 IBKR；paper 阶段它只在任务前后的时间窗口内运行（基础设施架构 AD-55）。规格、网络、security group、IAM role、密钥和存储配置见 [基础设施架构](../../../docs/3_architecture/Infra_architecture/README.md)。
 
-![AWS 定时运行：IBKR](../../../docs/architecture/Infra_architecture/I2_Compute/I2-compute.svg)
+![AWS 定时运行：IBKR](../../../docs/3_architecture/Infra_architecture/I2_Compute/I2-compute.svg)
 
 - **触发**：EventBridge Scheduler 发两种请求，每个请求启动一次 ECS Fargate 任务：
   - **实盘调仓请求**：运行 `rebalance --submit`。config.yaml `rebalance.times` 的每个时间点一条 EventBridge Scheduler schedule（`python -m oxs.live schedule 策略名` 打印 cron 表达式和时区），所以可以一天调仓多次，两个时间点最短相隔 5 分钟（AD-57）。同一个时间点可以重发（例如失败后重试），已发出的订单不会再发。cron 表达不了"每月 / 每周最后一个交易日"（遇到节假日会错开），所以规则每个工作日都触发，由 `rebalance` 按 config.yaml 的 `rebalance.days` 判断：不是调仓日就直接结束
   - **实盘表现评估请求**：运行 `performance`。每个交易日一次，必须在收盘之后：要用收盘价和当天的成交，并记下当天净值和收盘后的持仓
 - **数据**：Fargate 任务的磁盘在任务结束后清空，所以共享数据（bronze、公有 gold）和 `records/` 长期存在 S3：(1) 任务开始时从 S3 下载 deployment 文件夹的 `records/` 到 container 磁盘（config.yaml 和代码用 image 里的），行情数据直接读写 S3 上的公有 gold，策略文件夹里不保存数据；(2) runner 像在本机一样运行；(3) runner 结束后（无论下单成功、被拦下还是报错）把 `records/` 上传回 S3。在本机跑之前也要先同步一次 `records/`
-- **连接设置和密钥**：作为环境变量注入任务（`IBKR_账户名_ACCOUNT_ID / _HOST / _PORT / _CLIENT_ID`，`_HOST` 是 Gateway 的固定 private DNS name `ib-gateway.oxs.local`）；存在哪里、谁能读见[基础设施架构](../../../docs/architecture/Infra_architecture/I5_Security/README.md) I5 安全
-- **日志**：任务和 Gateway 的输出写进 CloudWatch Logs，要长期留的运行记录、运行审计在 S3；alarm 见[I6 监控](../../../docs/architecture/Infra_architecture/I6_Monitoring/README.md) 第 1 节，日志保留期见第 5.6 节
+- **连接设置和密钥**：作为环境变量注入任务（`IBKR_账户名_ACCOUNT_ID / _HOST / _PORT / _CLIENT_ID`，`_HOST` 是 Gateway 的固定 private DNS name `ib-gateway.oxs.local`）；存在哪里、谁能读见[基础设施架构](../../../docs/3_architecture/Infra_architecture/I5_Security/README.md) I5 安全
+- **日志**：任务和 Gateway 的输出写进 CloudWatch Logs，要长期留的运行记录、运行审计在 S3；alarm 见[I6 监控](../../../docs/3_architecture/Infra_architecture/I6_Monitoring/README.md) 第 1 节，日志保留期见第 5.6 节
 - **策略 metric**：`rebalance --submit` 每一轮打印 `RebalanceFailed`，`performance` 打印 `DailyPnl`、`CumulativeReturn`、`Drawdown`，各一行 JSON 日志，变成 dashboard `OXS-Strategy` 的图和回撤 alarm；本机运行时不打印
 - **账本同步**：`records/` 里的 `ibkr-orders.json`、`ibkr-fills.json`、`ibkr-equity.csv` 和 `ibkr-positions.csv` 在任务开始时下载，每次写完立刻上传，结束时再补传没传上的。丢了会重复下单，或缺成交、净值、持仓记录
 - **登录**：Gateway 没登录时 runner 连不上，会报错退出、不下单。paper 账户一般没有两步验证；真钱账户大约每周要在 IBKR Mobile 上批准一次登录
@@ -290,7 +291,7 @@ IBKR 需要一个 IB Gateway 服务，任务在 VPC 内连它，由它转发到 
 - **记录**：每个 deployment 的 `records/` 和 `_meta/` 在 `strategy/策略名/deployments/ID/`，订单号前缀是 deployment id。`deployments.yaml` 出现之前的 deployment 的 id 就是策略名、文件夹就是策略文件夹，原有的记录和订单号都不变；它的开始时间未知，记为 null，配置版本记为 UNKNOWN。
 - **mode**：会写进策略的 `paper.mode`；run record、audit 和结算记录里的 `trading_mode` 就是这个 mode。账户 fence 也记着 mode，mode 不同的 deployment 不能接手。
 - **账户 fence**：`accounts/账户/_meta/deployment.json`，在账户锁里读写。
-- **切换的部署步骤**：`deployment stop` 后和 `deployment activate` 后都要 deploy `oxs-compute`，完整步骤见 [I6 监控](../../../docs/architecture/Infra_architecture/I6_Monitoring/README.md) 第 2 节。
+- **切换的部署步骤**：`deployment stop` 后和 `deployment activate` 后都要 deploy `oxs-compute`，完整步骤见 [I6 监控](../../../docs/3_architecture/Infra_architecture/I6_Monitoring/README.md) 第 2 节。
 - **策略全部历史**：`history` 只取每个 deployment 自己时间段内的盈亏，同一账户上其他策略的时间段不算进来。
 
 ### 策略加载

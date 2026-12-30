@@ -14,7 +14,7 @@ import sys
 from datetime import date, datetime
 
 from oxs.agent_hypothesis.review import STATUSES, review
-from oxs.agent_hypothesis.workflow import RESEARCH, TIMEZONE, past_hypotheses, research_hypothesis
+from oxs.agent_hypothesis.workflow_hy import RESEARCH, TIMEZONE, past_hypotheses, research_hypothesis
 from oxs.runtime.task import run_task
 
 # %%

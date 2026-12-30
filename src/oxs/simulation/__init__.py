@@ -8,11 +8,11 @@ Usage (from the repo root):
 
 Files:
     __main__.py             command line
-    daily_sim.py            run_daily_sim          one session appended to sim-pnl.csv, sim-positions.csv
+    workflow/workflow_bt.py run_backtest           Workflow_BT: one run: gold -> weights -> backtest -> records/
+    workflow/workflow_ds.py run_daily_sim          Workflow_DS: one session appended to sim-pnl.csv, sim-positions.csv
     backtest_returns.py     write_backtest_returns daily returns for live performance
     performance_metrics.py  metrics                annual return / vol / Sharpe / max drawdown
     report_table.py         pdf_table              tables of the report PDF
-    backtest_run.py         run_backtest           one run: gold -> weights -> backtest -> records/
     simulation_engine.py    simulate               daily returns, fills at t+1 by paper.order_type
     sample_split.py         split_segments         IS / Embargo / OOS labels
     simulation_report.py    write_backtest_report  the backtest report PDF (needs matplotlib,

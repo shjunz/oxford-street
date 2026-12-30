@@ -16,6 +16,7 @@ local path relative to it is the S3 key:
 # Imports
 import re
 from datetime import date
+from pathlib import Path
 
 from oxs.runtime.storage import DATA_DIR
 
@@ -40,6 +41,39 @@ HYPOTHESIS_REVIEW_DIR = RESEARCH_DIR / "hypothesis_review"
 
 # Write lock of the public gold
 GOLD_LOCK = GOLD_DIR / "_meta" / "lock"
+
+# Provider folders in the code: extraction/{market,news}/{provider}/, each with its metadata/
+EXTRACTION_DIR = Path(__file__).parent / "extraction"
+
+# %%
+# Provider Metadata
+
+# Metadata folder of one provider's code
+def provider_metadata_dir(provider):
+    """
+    The metadata/ folder of one data provider's extraction code (field map,
+    datasets, codes, provider.yaml), copied to S3 at the end of its data
+    update.
+
+    Parameters
+    ----------
+    provider : str
+        Data provider, any case, e.g. "ibkr".
+
+    Returns
+    -------
+    folder : Path
+        src/oxs/etl/extraction/{kind}/{provider}/metadata, kind market or news.
+
+    Examples
+    --------
+    >>> provider_metadata_dir("IBKR").relative_to(EXTRACTION_DIR).as_posix()
+    'market/ibkr/metadata'
+    """
+
+    name = provider.lower()
+
+    return next(EXTRACTION_DIR.glob(f"*/{name}"), EXTRACTION_DIR / name) / "metadata"
 
 # %%
 # Bronze Path

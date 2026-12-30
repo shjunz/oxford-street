@@ -1,7 +1,7 @@
 """
-core_entity.py - Write docs/presentation/core-entity.pdf, a walk-through of the classification tables in docs/architecture/Core_Entity/.
+core_entity.py - Write docs/6_presentation/core-entity.pdf, a walk-through of the classification tables in docs/2_Core_Entity/.
 
-Every count, name and example on the pages is read from the files of docs/architecture/Core_Entity/ (registry.md,
+Every count, name and example on the pages is read from the files of docs/2_Core_Entity/ (registry.md,
 step-mapping.csv, data-dictionary.csv, roles.csv, links.iuml) when the PDF is built, so it follows the tables. The
 pages use the drawing helpers of build.py (same size, fonts and colours as oxs-architecture.pdf). Run from the
 repository root with `make presentation`, which writes both PDFs:
@@ -26,10 +26,10 @@ from build import (AMBER, BLUE, CORE_DIR, DARK, GRAY, LIGHT_TEAL, LINE_SPACING, 
 # Constants
 
 # Output file, relative to the repository root
-OUT_PATH = Path("docs/presentation/core-entity.pdf")
+OUT_PATH = Path("docs/6_presentation/core-entity.pdf")
 
 # Folder of steps.py (scene names), relative to the repository root
-RENDER_DIR = Path("docs/architecture/System_architecture/render")
+RENDER_DIR = Path("docs/3_architecture/System_architecture/render")
 
 # Step whose sub-steps are drawn as the example tree, and entity whose trace is drawn as the example chain
 EXAMPLE_STEP = "RB7"
@@ -89,7 +89,7 @@ def md_table(text, n=0):
     return [dict(zip(cells[0], row)) for row in cells[1:]]
 
 
-# Rows of a CSV file in docs/architecture/Core_Entity/
+# Rows of a CSV file in docs/2_Core_Entity/
 def core_csv(root, name):
     """
     Rows of one CSV table of Core_Entity.
@@ -189,7 +189,7 @@ def text_height(text, width, size):
 def page_title(pdf):
     s = Slide(pdf, dark=True)
     s.text("Core Entity", M, 1.9, W - 2 * M, 1.4, size=44, bold=True, color=WHITE, valign="bottom")
-    s.text("系统里的每样东西叫什么、编号是什么、属于哪一类\ndocs/architecture/Core_Entity/ 的归类表 · 2026-12", M, 3.6,
+    s.text("系统里的每样东西叫什么、编号是什么、属于哪一类\ndocs/2_Core_Entity/ 的归类表 · 2026-12", M, 3.6,
            W - 2 * M, size=20, color=LIGHT_TEAL)
     s.save()
 
@@ -406,7 +406,7 @@ def page_rules(pdf, n):
 
 def build(root, preview_dir=None):
     """
-    Write docs/presentation/core-entity.pdf under `root` and return its path.
+    Write docs/6_presentation/core-entity.pdf under `root` and return its path.
 
     Parameters
     ----------

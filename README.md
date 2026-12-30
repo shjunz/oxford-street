@@ -33,7 +33,7 @@ flowchart LR
 | 每个交易日 16:45（芝加哥时间） | data_update：下载当天行情 | AWS EventBridge 定时 | 已部署 |
 | 每个交易日 data_update 之后 | daily_sim：算策略的理论表现，给收益归因用 | 计划自动运行 | 代码有，只能手动运行 |
 
-步骤编号（LC1、RB5 这类场景前缀加序号）在所有图和文档里含义相同，全表见 [step-mapping.csv](docs/architecture/Core_Entity/step-mapping.csv) 和 [registry.md](docs/architecture/Core_Entity/registry.md) R4。
+步骤编号（LC1、RB5 这类场景前缀加序号）在所有图和文档里含义相同，全表见 [step-mapping.csv](docs/2_Core_Entity/step-mapping.csv) 和 [registry.md](docs/2_Core_Entity/registry.md) R4。
 
 ## 2. 怎么读图
 
@@ -41,11 +41,11 @@ flowchart LR
 
 | 图 | 回答什么 | 在哪 |
 | --- | --- | --- |
-| C1 | OXS 和哪些人、哪些外部系统打交道 | [C1-context.svg](docs/architecture/System_architecture/C1-context.svg) |
-| C2 | OXS 分成哪几个模块、模块之间传什么数据 | [C2-containers.svg](docs/architecture/System_architecture/C2_Container/C2-containers.svg) |
-| C1–C2 的文字说明 | 每个任务流程图（LC、RB、PF、MD、FN、HY、BT、DS）怎么读、基础设施和测试图在哪 | [C4 系统架构](docs/architecture/System_architecture/README.md) |
+| C1 | OXS 和哪些人、哪些外部系统打交道 | [C1-context.svg](docs/3_architecture/System_architecture/C1-context.svg) |
+| C2 | OXS 分成哪几个模块、模块之间传什么数据 | [C2-containers.svg](docs/3_architecture/System_architecture/C2_Container/C2-containers.svg) |
+| C1–C2 的文字说明 | 每个任务流程图（LC、RB、PF、MD、FN、HY、BT、DS）怎么读、基础设施和测试图在哪 | [C4 系统架构](docs/3_architecture/System_architecture/README.md) |
 | C3 | 一个模块里每一步由哪个文件做、按什么顺序 | 每份模块 README 的第 02 节 |
-| D1–D4 | 有哪些数据、存在哪、怎么流动 | [D4 数据架构](docs/architecture/Data_architecture/README.md) |
+| D1–D4 | 有哪些数据、存在哪、怎么流动 | [D4 数据架构](docs/3_architecture/Data_architecture/README.md) |
 
 **C3 图的框**：
 
@@ -61,18 +61,18 @@ flowchart LR
 
 | 岗位 | 业务职责 | 业务审查与验收范围 | 先读 | 再读 | 常用资源 | 协作岗位 |
 | --- | --- | --- | --- | --- | --- | --- |
-| **ETL / Researcher** | 行情和合约数据的下载、清洗、版本；因子研究 | 数据ETL 全部（下载、证券主表、公有 gold、共享特征、交易日历和换月日历（计划））<br>策略取数 `data.py`<br>策略研究的因子算子、前向收益、评价指标、因子组合 | [数据ETL](src/oxs/etl/README.md) | [策略研究](src/oxs/research/README.md)<br>[策略包](strategy/README.md)（`data.py`）<br>[D4 数据架构](docs/architecture/Data_architecture/README.md) | 公有 gold<br>数据字典<br>IBKR 数据实测报告 | Strategy / Portfolio Manager<br>Simulation / Performance<br>Execution / Trader<br>Operations / Quant Developer |
+| **ETL / Researcher** | 行情和合约数据的下载、清洗、版本；因子研究 | 数据ETL 全部（下载、证券主表、公有 gold、共享特征、交易日历和换月日历（计划））<br>策略取数 `data.py`<br>策略研究的因子算子、前向收益、评价指标、因子组合 | [数据ETL](src/oxs/etl/README.md) | [策略研究](src/oxs/research/README.md)<br>[策略包](strategy/README.md)（`data.py`）<br>[D4 数据架构](docs/3_architecture/Data_architecture/README.md) | 公有 gold<br>数据字典<br>IBKR 数据实测报告 | Strategy / Portfolio Manager<br>Simulation / Performance<br>Execution / Trader<br>Operations / Quant Developer |
 | **Strategy / Portfolio Manager** | 策略设定、目标权重、上线和修订的决定 | 策略配置、目标权重、调仓日、表现评估报告 | [策略包](strategy/README.md) | [仿真交易](src/oxs/simulation/README.md)<br>[Post-trade 风控](src/oxs/risk/post_trade/README.md)<br>[订单生成与提交](src/oxs/execution/README.md)（调仓日） | 回测报告<br>表现评估报告<br>dashboard `OXS-Strategy` | ETL / Researcher<br>Risk Analyst<br>Execution / Trader |
 | **Risk Analyst** | 下单前检查、回撤降仓、对账 | Pre-trade 的数据、权重、账户、订单、保证金检查<br>回撤降仓<br>IBKR Flex 结单对账（计划） | [Pre-trade 风控](src/oxs/risk/pre_trade/README.md) | [Post-trade 风控](src/oxs/risk/post_trade/README.md)<br>[订单生成与提交](src/oxs/execution/README.md) | 调仓请求记录<br>表现评估报告<br>IBKR 对账表 | ETL / Researcher<br>Strategy / Portfolio Manager<br>Execution / Trader<br>Operations / Quant Developer |
 | **Execution / Trader** | 订单生成、提交和成交质量 | 上一轮订单核对、换月、可交易品种、整数手订单、成本估算、订单提交、券商接口、成交质量<br>订单类型扩展（计划）<br>跨轮保护性订单、Combo 换月（待确认） | [订单生成与提交](src/oxs/execution/README.md) | [实盘交易](src/oxs/live/README.md)<br>[Pre-trade 风控](src/oxs/risk/pre_trade/README.md)<br>[Post-trade 风控](src/oxs/risk/post_trade/README.md)（成交质量） | TWS（手动交易用户名）<br>订单账本<br>`status` / `halt` / `flatten` | ETL / Researcher<br>Risk Analyst<br>Simulation / Performance<br>Operations / Quant Developer |
 | **Simulation / Performance** | 回测、每日仿真、盈亏和收益归因 | 回测和每日仿真、业绩指标、策略每日盈亏、收益归因（待确认）、实盘读取回测和仿真结果 | [仿真交易](src/oxs/simulation/README.md) | [Post-trade 风控](src/oxs/risk/post_trade/README.md)<br>[实盘交易](src/oxs/live/README.md)（读回测、仿真结果）<br>[策略包](strategy/README.md) | 回测报告<br>每日仿真结果<br>收益归因 | ETL / Researcher<br>Strategy / Portfolio Manager<br>Risk Analyst<br>Operations / Quant Developer |
 | **Operations / Quant Developer** | 命令、定时运行、deployment、任务运行 | 实盘的命令和运行流程、deployment 登记、券商连接、调仓时间点、任务锁和文件读写、AWS 资源 | [实盘交易](src/oxs/live/README.md) | [任务运行与存储](src/oxs/runtime/README.md)<br>[订单生成与提交](src/oxs/execution/README.md)（调仓时间点）<br>[AWS 资源](infra/README.md) | dashboard `OXS-Infra`<br>告警邮件<br>CloudWatch Logs | ETL / Researcher<br>Strategy / Portfolio Manager<br>Execution / Trader |
 
-报告长什么样见 [报告样例](docs/Deployed_Strategy/report_example/README.md)。
+报告长什么样见 [报告样例](docs/4_Deployed_Strategy/report_example/README.md)。
 
 ## 4. 怎么提出改进
 
-怎么提出改进指你认为某条业务规则不合理时，怎样把它变成一条能验收的改动。OXS 的待办和决定都记在 [docs/next_update/src_update/](docs/next_update/src_update/)，改进建议也按那里的格式写：
+怎么提出改进指你认为某条业务规则不合理时，怎样把它变成一条能验收的改动。OXS 的待办和决定都记在 [docs/5_next_update/src_update/](docs/5_next_update/src_update/)，改进建议也按那里的格式写：
 
 1. **写清楚现状**：引用 README 第 02 节的规则或 C3 图上的步骤编号，例如"RB11 单笔名义金额超过 `max_order_notional` 就整次不下单"。
 2. **写清楚问题**：用一个真实或示例的数字说明哪里不合理，例如某天的调仓请求记录。

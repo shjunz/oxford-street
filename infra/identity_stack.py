@@ -2,7 +2,7 @@
 identity_stack.py - The task roles and the SSM connection settings.
 """
 
-# The design is I4 and I5 (docs/architecture/Infra_architecture/I4_Identity/, I5_Security/). Fargate reads every
+# The design is I4 and I5 (docs/3_architecture/Infra_architecture/I4_Identity/, I5_Security/). Fargate reads every
 # login and connection setting with the task execution role before the container starts
 # (AD-9); the code itself can only reach the bucket (AD-10).
 #

@@ -1,0 +1,50 @@
+@startuml I1-3-endpoints-dns
+' I1-3 Endpoints and DNS - task 怎么按名字找到 ib-gateway 和 AWS service：Cloud Map 的 private DNS namespace、VPC DNS、public DNS；S3 走 gateway endpoint。
+' 第 3 级细节图，属于 I1 网络；subnet 和路由见 I1-1，security group 见 I1-2。
+' 布局：从左往右 = 谁查（task、ECS control plane）→ VPC DNS 和 Cloud Map → public DNS；S3 gateway endpoint 在 VPC 里。
+
+!include ../common/style.iuml
+!include ../../../2_Core_Entity/links.iuml
+left to right direction
+skinparam nodesep 50
+skinparam ranksep 120
+
+title
+<size:22><b>I1-3 endpoint 和 DNS</b></size>
+<size:14><plain>目的：task 怎么按名字找到 $ecs("ib-gateway") 和 AWS service；Gateway 换了 IP 以后谁改记录；$aws("S3") 走哪个 endpoint</plain></size>
+end title
+
+legend top left
+  <b>线怎么看</b>　实线 = 查询或更新，起点的圈字母是连线标号（Infra_architecture 的图共用）
+  Fargate 每次重启 Gateway 都换一块新 ENI，$awst("private IP") 可能变，所以 task 只按名字 $res("ib-gateway.oxs.local") 连它；TTL 10 秒，换 IP 后最晚 10 秒查到新的
+  DNS 查询发给 $awst("VPC DNS")（VPC Network Address + 2），不经 $awst("route table")，$awst("security group") 也管不到
+  $COLOR_KEY
+  $LINK_HEAD
+  $LINK_F
+  $LINK_H
+  $LINK_J
+  $LINK_K
+endlegend
+
+rectangle "<$Fargate{scale=0.4,color=#ED7100}>\n$awst("ECS task") $ecs("oxs-live")、$ecs("oxs-data-update")\n按名字连 Gateway" as TASK <<app>>
+rectangle "<$Fargate{scale=0.4,color=#ED7100}>\n所有 task 和 $ecs("ib-gateway")\n查 AWS service、IBKR 的域名" as ALL <<app>>
+rectangle "<$ElasticContainerService{scale=0.4,color=#ED7100}>\n$awst("ECS control plane")\nGateway 启动后注册新 IP" as ECSCP <<aws>>
+
+rectangle "$aws("VPC") $res("oxs")" as VPC <<vpc>> {
+  rectangle "<$Route53{scale=0.4,color=#8C4FFF}>\n$aws("Route 53 Resolver")\n$awst("VPC DNS")" as RES <<vpc>>
+  rectangle "<$VPCEndpoints{scale=0.4,color=#8C4FFF}>\n$awst("S3 gateway endpoint") $res("vpce-s3")\n路由表里的 $aws("S3") $awst("prefix list") 指向它（I1-1）" as S3EP <<vpc>>
+}
+
+rectangle "<$CloudMap{scale=0.4,color=#8C4FFF}>\n$aws("Cloud Map") $awst("private DNS namespace") $res("oxs.local")\n只有 $aws("VPC") $res("oxs") 能查\n$awst("A record") $res("ib-gateway.oxs.local")，TTL 10 秒" as ZONE <<aws>>
+rectangle "public DNS\nAWS service 的 $awst("Region") 域名\nIBKR、Fed 的域名" as PUBDNS <<net>>
+rectangle "<$SimpleStorageService{scale=0.4,color=#7AA116}>\n$aws("S3") $res("oxs-s3-bucket-1213")" as S3 <<aws>>
+
+TASK "Ⓕ" --> RES
+RES "Ⓕ" --> ZONE
+ALL "Ⓙ" --> RES
+RES "Ⓙ" --> PUBDNS
+ECSCP "Ⓚ" --> ZONE
+ALL "Ⓗ" --> S3EP
+S3EP "Ⓗ" --> S3
+
+@enduml

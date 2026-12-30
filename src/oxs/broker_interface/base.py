@@ -390,10 +390,10 @@ def is_strategy_order(client_order_id, strategy):
 # %%
 # Broker Interface
 
-# Methods runner.py calls on a broker
+# Methods oxs.live's workflow files call on a broker
 class Broker(Protocol):
     """
-    What runner.py needs from a broker. IBKRBroker implements it;
+    What oxs.live's workflow_rb.py and workflow_pf.py need from a broker. IBKRBroker implements it;
     see it for the full docstrings.
     """
 

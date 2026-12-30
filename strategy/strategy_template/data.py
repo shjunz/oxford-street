@@ -9,7 +9,7 @@ that session yet, the last row is earlier and the runner blocks the run as
 stale data.
 
 fetch follows the trading round's data steps:
-    RB3 Download and store what is missing with oxs.etl.provider.ibkr for the
+    RB3 Download and store what is missing with oxs.etl.workflow.workflow_md for the
        universe's products (contract details and continuous futures) through
        IB Gateway, with the paper.account connection settings. Skipped when
        config data.download is false (offline research on the gold already
@@ -34,8 +34,9 @@ import pandas as pd
 
 from oxs.etl.feature import read_features
 from oxs.etl.gold import read_daily_bars
-from oxs.etl.provider.ibkr.instruments import contfut_product
-from oxs.etl.provider.ibkr.pipeline import REBALANCE_DATASETS, update
+from oxs.etl.extraction.market.extract_market import REBALANCE_DATASETS
+from oxs.etl.transform.market.ibkr.instruments import contfut_product
+from oxs.etl.workflow.workflow_md import update
 
 # %%
 # Constants

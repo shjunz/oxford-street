@@ -9,7 +9,7 @@ Two parts, split by whether the orders have been sent:
     post_trade/  after the close (the `performance` command): fills against
                  the close, the strategy's daily P&L, and the live report PDF.
 
-Order runner.py calls them in:
+Order oxs.live's workflow_rb.py and workflow_pf.py call them in:
     pre_trade/data_freshness.py  risk_input_data
     post_trade/strategy_pnl.py   risk_strategy_returns  (with config.yaml drawdown or paper.reinvest)
     post_trade/drawdown.py       risk_live_drawdown  (only with config.yaml drawdown)

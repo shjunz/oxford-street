@@ -4,11 +4,11 @@ unify.py - Unify raw data into the standard format.
 
 # %%
 # Imports
-from pathlib import Path
-
 import exchange_calendars as xcals
 import pandas as pd
 from exchange_calendars.errors import NoSessionsError
+
+from oxs.etl.paths import provider_metadata_dir
 
 # %%
 # Standard fields of each gold table (data dictionary: DailyBar, IntradayBar)
@@ -52,8 +52,8 @@ def rename_fields(raw, provider, dataset):
     """
 
     # Look up the standard names of this dataset's fields in the provider's
-    # field map, src/oxs/etl/provider/{provider}/metadata/field_map.csv
-    field_map = pd.read_csv(Path(__file__).parent / "provider" / provider.lower() / "metadata" / "field_map.csv")
+    # field map, src/oxs/etl/extraction/{kind}/{provider}/metadata/field_map.csv
+    field_map = pd.read_csv(provider_metadata_dir(provider) / "field_map.csv")
     rows = (field_map["provider"] == provider.lower()) & (field_map["dataset"] == dataset)
     mapping = field_map.loc[rows].set_index("source_field")["field"]
 

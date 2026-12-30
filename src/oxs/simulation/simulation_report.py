@@ -1,6 +1,6 @@
 '''
 simulation_report.py - The backtest report PDF, written by every backtest run
-(backtest_run.py). The name carries the backtest's IS / OOS dates, so
+(workflow/workflow_bt.py). The name carries the backtest's IS / OOS dates, so
 backtests with a different split sit side by side:
 
     records/{last_session}-backtest_IS-{first}-{last}_OOS-{first}-{last}.pdf

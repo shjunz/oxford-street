@@ -12,7 +12,7 @@ import pandas as pd
 # %%
 # Constants
 
-# File names under strategy/{name}/records/; the same names are in oxs/simulation/daily_sim.py
+# File names under strategy/{name}/records/; the same names are in oxs/simulation/workflow/workflow_ds.py
 SIM_PNL = "sim-pnl.csv"
 SIM_POSITIONS = "sim-positions.csv"
 

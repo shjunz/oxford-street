@@ -35,9 +35,9 @@ Business Overview 指这个模块替谁做什么、在整个系统的哪一步�
 
 Business Workflow 指一个因子从公式到结论经过的四步。
 
-**场景和步骤**：本 container 的代码执行 [Workflow_LC](../../../docs/architecture/System_architecture/C2_Container/LC_Lifecycle/Workflow_LC.svg) 的 LC3；编号和每一步的转移数据见 [step-mapping.csv](../../../docs/architecture/Core_Entity/step-mapping.csv)。
+**场景和步骤**：本 container 的代码执行 [Workflow_LC](../../../docs/3_architecture/System_architecture/C2_Container/LC_Lifecycle/Workflow_LC.svg) 的 LC3；编号和每一步的转移数据见 [step-mapping.csv](../../../docs/2_Core_Entity/step-mapping.csv)。
 
-![C3 策略研究](../../../docs/architecture/System_architecture/C3_Component/C3-research.svg)
+![C3 策略研究](../../../docs/3_architecture/System_architecture/C3_Component/C3-research.svg)
 
 ```mermaid
 flowchart LR
@@ -115,7 +115,7 @@ Current Status & Roadmap 指已经能用的功能、现在的限制和计划。
 
 ## 技术索引
 
-- **C4 代码图**：![C4 策略研究](../../../docs/architecture/System_architecture/C4_Code/C4-research.svg)
+- **C4 代码图**：![C4 策略研究](../../../docs/3_architecture/System_architecture/C4_Code/C4-research.svg)
 - **依赖**：scipy、statsmodels、numba 在 `research` extra 里（`make install` 会装），不装进 `oxs` image（AD-58），所以策略包和 task 的代码不能导入本模块。
 - **因子评价**：全部函数在 `eval/cs/metrics.py`（cs = 横截面），见 [eval/README.md](eval/README.md)。
 - **文件**：`factor/operators.py`、`sample/returns.py`、`eval/cs/metrics.py`、`combination_factor/combine.py`，都对应步骤 LC3。

@@ -30,7 +30,7 @@ from oxs.runtime.task import print_event, record_llm_call
 CONFIG_PATH = Path(__file__).with_name("config.yaml")
 
 # D3 schemas of the written records; the image copies this folder (Dockerfile)
-SCHEMA_DIR = Path(__file__).resolve().parents[3] / "docs" / "architecture" / "Data_architecture" / "D3_physical" / "schemas"
+SCHEMA_DIR = Path(__file__).resolve().parents[3] / "docs" / "3_architecture" / "Data_architecture" / "D3_physical" / "schemas"
 
 # Characters per token used to estimate a request before it is sent: English text
 # has about 4, so 3 overestimates and keeps a request under the input limit

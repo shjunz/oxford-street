@@ -4,7 +4,7 @@ shared by the unit, integration and functional tests.
 """
 
 # Nothing here talks to the network: FakeIB answers the ib_async calls that
-# oxs.etl.provider.ibkr.extract makes, FakeBroker implements
+# oxs.etl.extraction.market.ibkr.extract_ibkr makes, FakeBroker implements
 # oxs.broker_interface.base.Broker, FakeBedrock answers the Converse requests of
 # oxs.agent_hypothesis. All prices are synthetic.
 
