@@ -189,6 +189,7 @@ def test_search_news_finds_earlier_summaries(data_dir, monkeypatch):
     """
 
     monkeypatch.setattr(workflow_hy, "run_id", lambda: "20261223T230000Z")
+    monkeypatch.setattr(workflow_hy, "load_config", lambda: {**llm.load_config(), "engine": "native"})
     extract_news.save(FedNews(), EARLIER, {"press_all": [A1], "speeches": []}, False)
     workflow_hy.research_hypothesis(EARLIER, FakeBedrock([
         [("record_summaries", {"summaries": [{"ref": "N1", "relevant": True, "summary": "The FOMC held rates."}]})], DONE]))

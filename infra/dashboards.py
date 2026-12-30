@@ -378,10 +378,20 @@ def engineering_widgets():
             "display runs, summary_checks, summary_invalid_pct, hypothesis_checks, hypothesis_invalid_pct,"
             " adopted_now, rejected_now, pending_now, adoption_pct",
         ], width=24),
-        _logs("Cost：LLM 调用（次数、耗时秒、token、USD）", [RESEARCH_LOG], [
+        _logs("AI Evaluation：多 agent（修改、supervisor 被纠正的次数，critic 的结论、和评审的一致率 %，没有摘要的新闻）",
+              [RESEARCH_LOG], [
+            'filter oxs_event = "hypothesis"',
+            "stats count(*) as runs, sum(revisions) as revised, sum(overruled) as corrected,"
+            " sum(critic_accept) as accepts, sum(critic_revise) as revises, sum(critic_reject) as rejects,"
+            " latest(critic_reviewed) as reviewed_now, latest(critic_agreed) as agreed_now,"
+            " sum(summaries_missing) as missing by engine",
+            "fields agreed_now / reviewed_now * 100 as agreement_pct",
+            "display engine, runs, revised, corrected, accepts, revises, rejects, reviewed_now, agreement_pct, missing",
+        ], width=24),
+        _logs("Cost：每个 agent 的 LLM 调用（次数、耗时秒、token、USD）", [RESEARCH_LOG], [
             'filter oxs_event = "llm_call"',
             "stats count(*) as calls, pct(seconds, 95) as p95_s, sum(input_tokens) as input_total,"
-            " sum(output_tokens) as output_total, sum(cost_usd) as usd by model",
+            " sum(output_tokens) as output_total, sum(cost_usd) as usd by agent, model",
         ]),
         cloudwatch.GraphWidget(title="Throughput：每天下载的新闻（bytes，每个数据源）", width=12, height=6, left=[news]),
         _missing("Scalability：没有压测，只有设计上限（NFR-18 最多 5 个策略、NFR-19 最多 3 个数据供应商）；"

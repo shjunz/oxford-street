@@ -37,6 +37,7 @@ ECR          = $(eval ECR := $(AWS_ACCOUNT).dkr.ecr.$(AWS_REGION).amazonaws.com)
 ECR_LOGIN    = aws ecr get-login-password --region $(AWS_REGION) | docker login --username AWS --password-stdin $(ECR)
 GIT_SHA     := $(shell git rev-parse HEAD)
 OXS_IMAGE   := oxs
+AGENT_IMAGE := oxs-agent
 IB_GATEWAY_SOURCE  := ghcr.io/gnzsnz/ib-gateway
 IB_GATEWAY_VERSION ?= $(shell $(PY) -c "import json; print(json.load(open('infra/cdk.json'))['context']['environments']['prod']['ib_gateway_version'])")
 .PHONY: help install lock upgrade env clean clean-bronze diagram-tools diagrams diagrams-preview data-diagrams test-diagrams infra-resources infra-diagrams strategy-diagrams presentation functional-requirements dashboard-examples docs-copy docs-copy-watch gitnexus agent-graph alert-preview image push-image ib-gateway-image
@@ -143,16 +144,20 @@ agent-graph:  ## Draw the LangGraph graph of oxs.agent_hypothesis as src/oxs/age
 gitnexus:  ## Rebuild the GitNexus code graph in .gitnexus/ (git-ignored) and its block in CLAUDE.md / AGENTS.md
 	gitnexus analyze
 
-image:  ## Build the oxs image (linux/arm64), tagged with the current commit; needs a clean working tree
+image:  ## Build the images oxs and oxs-agent (linux/arm64), tagged with the current commit; needs a clean working tree
 	@git diff --quiet HEAD -- || (echo "commit first: the image tag and OXS_GIT_SHA are the git sha (AD-31)"; exit 1)
 	# No provenance / SBOM attestations: one manifest per push, so the ECR lifecycle rule counts versions (AD-31)
 	docker buildx build --platform linux/arm64 --provenance=false --sbom=false --build-arg OXS_GIT_SHA=$(GIT_SHA) \
 		-t $(OXS_IMAGE):$(GIT_SHA) --load .
+	docker buildx build --platform linux/arm64 --provenance=false --sbom=false --build-arg OXS_GIT_SHA=$(GIT_SHA) \
+		--build-arg OXS_EXTRAS="--extra aws --extra agent" -t $(AGENT_IMAGE):$(GIT_SHA) --load .
 
-push-image: image  ## Push the oxs image to ECR (prod account, eu-west-2)
+push-image: image  ## Push the images oxs and oxs-agent to ECR (prod account, eu-west-2)
 	$(ECR_LOGIN)
 	docker tag $(OXS_IMAGE):$(GIT_SHA) $(ECR)/$(OXS_IMAGE):$(GIT_SHA)
 	docker push $(ECR)/$(OXS_IMAGE):$(GIT_SHA)
+	docker tag $(AGENT_IMAGE):$(GIT_SHA) $(ECR)/$(AGENT_IMAGE):$(GIT_SHA)
+	docker push $(ECR)/$(AGENT_IMAGE):$(GIT_SHA)
 
 ib-gateway-image:  ## Copy gnzsnz/ib-gateway:$(IB_GATEWAY_VERSION) (linux/amd64) to ECR and print its digest for cdk.json
 	$(ECR_LOGIN)

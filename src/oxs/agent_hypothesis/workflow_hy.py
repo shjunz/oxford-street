@@ -16,10 +16,10 @@ workflow_hy.py - The oxs_hypothesis workflow (research_hypothesis): steps HY1–
 #                  and the run into research/hypothesis/date={day}/{run_id}.json
 #
 # The summaries are fixed in code: every article of the day, in batches, so
-# none is skipped; only proposing is left to the agent, which chooses its
-# tools. A run again on the same day only summarises the articles without a
-# summary, and proposes again only from the relevant summaries written after
-# the day's last proposal. Every record is checked against its D3 schema. The
+# none is skipped, and those the model leaves out are asked again; only
+# proposing is left to the agent, which chooses its tools. A run again on the
+# same day only summarises the articles without a summary, and proposes again
+# only from the relevant summaries written after the day's last proposal. Every record is checked against its D3 schema. The
 # model sees each article of a summary request as a short ref (N1, N2, ...)
 # and answers with it, since it shortens long ids; the code maps the refs back
 # to news_id.
@@ -33,6 +33,7 @@ from zoneinfo import ZoneInfo
 from oxs.etl.paths import (HYPOTHESIS_DIR, HYPOTHESIS_REVIEW_DIR, bronze_path, hypothesis_path, news_index_path,
                            news_summary_path)
 from oxs.agent_hypothesis.common.llm import CHARS_PER_TOKEN, REQUEST_OVERHEAD_TOKENS, Llm, load_config, schema_errors
+from oxs.agent_hypothesis.common.tracing import traced
 from oxs.agent_hypothesis.engines.native import Agent
 from oxs.runtime import storage
 from oxs.runtime.task import print_event, print_research_metric
@@ -50,8 +51,9 @@ TIMEZONE = ZoneInfo("America/Chicago")
 # Dataset of the news in each provider's bronze
 NEWS_DATASET = "news"
 
-# Most articles per summary request, so the answer stays under max_output_tokens
-BATCH_ARTICLES = 10
+# Most articles per summary request, so the answer stays under max_output_tokens: first every article, then
+# the ones the model left out, in smaller requests, since it leaves out fewer of a short list
+BATCH_ARTICLES = (10, 3, 1)
 
 # Module that writes the files
 PRODUCER = "oxs.agent_hypothesis"
@@ -256,9 +258,9 @@ def attach_status(hypotheses):
 # Summaries
 
 # Articles in requests that fit the input limit
-def batches(articles, config):
+def batches(articles, config, most=BATCH_ARTICLES[0]):
     """
-    The articles in groups of at most BATCH_ARTICLES whose text fits one
+    The articles in groups of at most `most` whose text fits one
     request; a text longer than a whole request is cut.
 
     Parameters
@@ -267,6 +269,8 @@ def batches(articles, config):
         Articles with body.
     config : dict
         load_config.
+    most : int
+        Most articles per group.
 
     Returns
     -------
@@ -284,7 +288,7 @@ def batches(articles, config):
     groups, size = [], 0
     for article in articles:
         article = {**article, "body": article["body"][:room]}
-        if not groups or size + len(article["body"]) > room or len(groups[-1]) >= BATCH_ARTICLES:
+        if not groups or size + len(article["body"]) > room or len(groups[-1]) >= most:
             groups.append([])
             size = 0
         groups[-1].append(article)
@@ -316,8 +320,8 @@ def summarise(llm, articles, run, checks=None):
     """
     HY2 Ask, batch by batch, whether each article matters and its summary;
     stops when the day's cost limit is reached. An answer for an article not
-    in the request, or that does not match the schema, is dropped: the
-    article gets a summary in a later run.
+    in the request, or that does not match the schema, is dropped. Articles
+    left without a summary are asked again in smaller batches (BATCH_ARTICLES).
 
     Parameters
     ----------
@@ -341,35 +345,41 @@ def summarise(llm, articles, run, checks=None):
     system = SUMMARY_SYSTEM.format(instruments=", ".join(config["instruments"]))
     rows = {}
     checks = {"checked": 0, "invalid": 0} if checks is None else checks
-    for group in batches(articles, config):
-        messages = [{"role": "user", "content": [{"text": _summary_message(group)}]}]
-        tool = {"toolSpec": {"name": SUMMARY_TOOL_NAME, "description": "Record whether each article is relevant and its summary",
-                             "inputSchema": {"json": SUMMARY_TOOL}}}
-        message = llm.turn("HY2 filter and summarise", system, messages, [tool], SUMMARY_TOOL_NAME, "summary")
-        if message is None:
+    for most in BATCH_ARTICLES:
+        todo = [a for a in articles if a["news_id"] not in rows]
+        if not todo or llm.capped:
             break
-        answer = next(c["toolUse"].get("input") or {} for c in message["content"] if "toolUse" in c)
-        asked = {f"N{i}": a for i, a in enumerate(group, 1)}
-        for item in answer.get("summaries", []):
-            # Every answer is checked: an unknown or repeated ref is dropped like one off its schema
-            checks["checked"] += 1
-            article = asked.get(str(item.get("ref", "")).strip())
-            if article is None or article["news_id"] in rows:
-                checks["invalid"] += 1
-                continue
-            relevant = item.get("relevant") is True
-            row = {"provider": article["provider"], "news_id": article["news_id"], "run_id": run, "relevant": relevant,
-                   "summary": (item.get("summary") or "").strip() if relevant else "", "model": config["model"],
-                   "prompt_version": config["prompt_version"]}
-            errors = schema_errors("news-summary", row)
-            if errors:
-                checks["invalid"] += 1
-                print(f"HY2 {article['news_id']}: summary dropped ({'; '.join(errors)})")
-                continue
-            rows[article["news_id"]] = row
-        missing = [a for a in asked.values() if a["news_id"] not in rows]
-        if missing:
-            print(f"HY2 {len(missing)} articles without an answer, left for the next run")
+        if most < BATCH_ARTICLES[0]:
+            print(f"HY2 {len(todo)} articles without an answer, asked again {most} at a time")
+        for group in batches(todo, config, most):
+            messages = [{"role": "user", "content": [{"text": _summary_message(group)}]}]
+            tool = {"toolSpec": {"name": SUMMARY_TOOL_NAME, "description": "Record whether each article is relevant and its summary",
+                                 "inputSchema": {"json": SUMMARY_TOOL}}}
+            message = llm.turn("HY2 filter and summarise", system, messages, [tool], SUMMARY_TOOL_NAME, "summary")
+            if message is None:
+                break
+            answer = next(c["toolUse"].get("input") or {} for c in message["content"] if "toolUse" in c)
+            asked = {f"N{i}": a for i, a in enumerate(group, 1)}
+            for item in answer.get("summaries", []):
+                # Every answer is checked: an unknown or repeated ref is dropped like one off its schema
+                checks["checked"] += 1
+                article = asked.get(str(item.get("ref", "")).strip())
+                if article is None or article["news_id"] in rows:
+                    checks["invalid"] += 1
+                    continue
+                relevant = item.get("relevant") is True
+                row = {"provider": article["provider"], "news_id": article["news_id"], "run_id": run, "relevant": relevant,
+                       "summary": (item.get("summary") or "").strip() if relevant else "", "model": config["model"],
+                       "prompt_version": config["prompt_version"]}
+                errors = schema_errors("news-summary", row)
+                if errors:
+                    checks["invalid"] += 1
+                    print(f"HY2 {article['news_id']}: summary dropped ({'; '.join(errors)})")
+                    continue
+                rows[article["news_id"]] = row
+    missing = [a["news_id"] for a in articles if a["news_id"] not in rows]
+    if missing:
+        print(f"HY2 {len(missing)} articles without a summary: {', '.join(missing)}")
 
     return [rows[a["news_id"]] for a in articles if a["news_id"] in rows]
 
@@ -479,28 +489,29 @@ def research_hypothesis(day=None, client=None):
     new, hypotheses, proposed, agent = [], [], False, None
     checks = {"checked": 0, "invalid": 0}
     try:
-        with timed("HY2 filter and summarise"):
-            new = summarise(llm, todo, run, checks)
-        if new:
-            with timed("HY3 save summaries"):
-                storage.save(news_summary_path(day), _lines(summaries + new), PRODUCER)
-        relevant = [s for s in summaries + new if s["relevant"]]
-        print(f"HY2 {len(new)} new summaries, {len(relevant)} relevant articles today")
+        with traced(RESEARCH, run, engine=config["engine"]):
+            with timed("HY2 filter and summarise"):
+                new = summarise(llm, todo, run, checks)
+            if new:
+                with timed("HY3 save summaries"):
+                    storage.save(news_summary_path(day), _lines(summaries + new), PRODUCER)
+            relevant = [s for s in summaries + new if s["relevant"]]
+            print(f"HY2 {len(new)} new summaries, {len(relevant)} relevant articles today")
 
-        last = max((r["run_id"] for r in runs if r["proposed"]), default="")
-        fresh = [s for s in relevant if s["run_id"] > last]
-        if llm.capped:
-            print("HY2 daily LLM cost limit reached; no hypotheses asked")
-        elif not fresh:
-            proposed = not last
-            print(f"HY2 no relevant news{' since run ' + last if last else ''}; no hypotheses asked")
-        else:
-            with timed("HY2 propose hypotheses"):
-                by_id = {a["news_id"]: a for a in articles}
-                agent = make_proposer(config["engine"], llm, day, fresh, by_id, past, _next_number(runs), run)
-                answer = agent.work()
-            if answer is not None:
-                hypotheses, proposed = answer, True
+            last = max((r["run_id"] for r in runs if r["proposed"]), default="")
+            fresh = [s for s in relevant if s["run_id"] > last]
+            if llm.capped:
+                print("HY2 daily LLM cost limit reached; no hypotheses asked")
+            elif not fresh:
+                proposed = not last
+                print(f"HY2 no relevant news{' since run ' + last if last else ''}; no hypotheses asked")
+            else:
+                with timed("HY2 propose hypotheses"):
+                    by_id = {a["news_id"]: a for a in articles}
+                    agent = make_proposer(config["engine"], llm, day, fresh, by_id, past, _next_number(runs), run)
+                    answer = agent.work()
+                if answer is not None:
+                    hypotheses, proposed = answer, True
     finally:
         # HY3 The run with its cost, also after an error
         with timed("HY3 save hypotheses"):
@@ -522,14 +533,20 @@ def research_hypothesis(day=None, client=None):
         # AI evaluation of the run: the model's answers checked and dropped, and the reviews of the hypotheses
         # of the last lookback_days as read in HY1
         statuses = [h["status"] for h in past]
+        # Reviewed hypotheses with a critique; the critic agreed if it accepted an adopted one or did not accept
+        # a rejected one
+        judged = [h for h in past if "critique" in h and h["status"] != "pending"]
+        agreed = [h for h in judged if (h["critique"]["verdict"] == "accept") == (h["status"] == "adopted")]
         print_event(RESEARCH, {"run_id": run, "trading_day": day.isoformat(), "articles": len(articles),
-                               "new_summaries": len(new), "hypotheses": len(hypotheses), "llm_calls": llm.calls,
+                               "new_summaries": len(new), "summaries_missing": len(todo) - len(new),
+                               "hypotheses": len(hypotheses), "llm_calls": llm.calls,
                                "cost_usd": round(llm.cost, 6), "day_cost_usd": round(spent, 6), "capped": llm.capped,
                                "proposed": proposed, "engine": config["engine"],
                                "rounds": agent.rounds if agent else 0,
                                "revisions": getattr(agent, "revisions", 0),
                                "overruled": getattr(agent, "overruled", 0),
                                **{f"critic_{v}": n for v, n in getattr(agent, "verdicts", {}).items()},
+                               "critic_reviewed": len(judged), "critic_agreed": len(agreed),
                                "tool_calls": agent.tool_calls if agent else 0,
                                "summaries_checked": checks["checked"], "summaries_invalid": checks["invalid"],
                                "hypotheses_checked": agent.checked if agent else 0,

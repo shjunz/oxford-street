@@ -20,7 +20,7 @@ from aws_cdk import aws_iam as iam
 from aws_cdk import aws_s3 as s3
 from aws_cdk import aws_ssm as ssm
 
-from deploy_config import DATA_TASK, GATEWAY, GATEWAY_HOST, RESEARCH_TASK, SSM_PREFIX, ssm_name
+from deploy_config import DATA_TASK, GATEWAY, GATEWAY_HOST, RESEARCH_TASK, SSM_PREFIX, TRACE_LOG_GROUP, ssm_name
 
 # %%
 # Constants
@@ -66,7 +66,7 @@ class IdentityStack(cdk.Stack):
         oxs-data-update: reads and writes providers/, gold/, feature/, research/news/.
     research_role : iam.Role
         oxs-research: reads providers/fed/ and gold/, reads and writes research/, calls the
-        Bedrock model of the hypothesis config (AD-61, AD-63).
+        Bedrock model of the hypothesis config (AD-61, AD-63), writes its spans (AD-67).
     gateway_role : iam.Role
         ib-gateway: no permissions.
     """
@@ -116,6 +116,12 @@ class IdentityStack(cdk.Stack):
         bucket.grant_read_write(self.research_role, RESEARCH_WRITES)
         self.research_role.add_to_policy(iam.PolicyStatement(
             actions=["bedrock:InvokeModel"], resources=[research_model_arn(self)]))
+        # Its spans: X-Ray takes them without a resource and writes them with this role into one log group (AD-67)
+        self.research_role.add_to_policy(iam.PolicyStatement(actions=["xray:PutTraceSegments"], resources=["*"]))
+        self.research_role.add_to_policy(iam.PolicyStatement(
+            actions=["logs:CreateLogStream", "logs:PutLogEvents"],
+            resources=[self.format_arn(service="logs", resource="log-group", resource_name=TRACE_LOG_GROUP + suffix,
+                                       arn_format=cdk.ArnFormat.COLON_RESOURCE_NAME) for suffix in ("", ":*")]))
 
         # Task role of the gateway: no permissions
         self.gateway_role = iam.Role(self, "GatewayRole", role_name=GATEWAY,

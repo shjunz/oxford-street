@@ -574,7 +574,7 @@ S3 里的数据有多少、有没有权限或保存出错。
 - 一行，读 oxs-research 每次运行最后的 `hypothesis` 事件。
   - `runs`：oxs-research 的运行次数。
   - `summary_checks`：模型给出的新闻摘要条数，每条都按 D3 `news-summary.schema.json` 校验，也检查 ref 是不是请求里的文章。
-  - `summary_invalid_pct`：摘要校验没通过、被丢掉的百分比；被丢掉的文章下一次运行再问。
+  - `summary_invalid_pct`：摘要校验没通过、被丢掉的百分比；被丢掉的文章在同一次运行里再问。
   - `hypothesis_checks`：模型交给 `record_hypotheses` 的假设条数，每条按 D3 `economic-hypothesis.schema.json` 校验，也检查引用的新闻和品种。
   - `hypothesis_invalid_pct`：假设校验没通过、被丢掉的百分比。
   - `adopted_now`、`rejected_now`、`pending_now`：最近一次运行读到的最近 30 天的假设里，最新评审是采纳、否决、待看的条数。
@@ -582,9 +582,24 @@ S3 里的数据有多少、有没有权限或保存出错。
 - 正常：两个校验失败率接近 0；`pending_now` 不一直增加。
 - 异常：校验失败率变高，多半是改了 prompt 或换了模型；`pending_now` 一直增加，说明假设没人看；`adoption_pct` 一直很低，说明 prompt 要改。
 
-#### Cost：LLM 调用（次数、耗时秒、token、USD）
+#### AI Evaluation：多 agent（修改、supervisor 被纠正的次数，critic 的结论、和评审的一致率 %，没有摘要的新闻）
 
-- 每个模型一行，读每次 Amazon Bedrock 调用的 `llm_call` 事件。
+- 每个引擎一行，读 oxs-research 每次运行最后的 `hypothesis` 事件；`native` 引擎没有 supervisor 和 critic，它们的列是 0 或空的。
+  - `engine`：提出假设的引擎，`native` 或 `langgraph`。
+  - `runs`：用这个引擎的运行次数。
+  - `revised`：critic 退回后，hypothesis agent 修改的次数。
+  - `corrected`：supervisor 选了不允许的下一步、被代码纠正的次数。
+  - `accepts`、`revises`、`rejects`：critic 判为接受、要修改、拒绝的次数；一条假设改过以后会再判一次。
+  - `reviewed_now`：最近一次运行读到的最近 30 天的假设里，有 critic 结论并且 Quant Researcher 已评审的条数。
+  - `agreement_pct`：其中 critic 和 Quant Researcher 一致的百分比：critic 接受并且被采纳，或者 critic 没接受并且被否决。
+  - `missing`：补问以后仍然没有摘要的新闻篇数。
+- 正常：`missing` 是 0；`corrected` 远小于 `runs`。
+- 异常：`agreement_pct` 一直很低，说明 critic 的提示词或模型要换；`accepts` 占全部结论的绝大部分，说明 critic 没起作用。
+
+#### Cost：每个 agent 的 LLM 调用（次数、耗时秒、token、USD）
+
+- 每个 agent 的每个模型一行，读每次 Amazon Bedrock 调用的 `llm_call` 事件。
+  - `agent`：`summary` 是写摘要，`supervisor`、`hypothesis`、`critic` 是三个 agent。
   - `model`：模型 ID，见 `src/oxs/agent_hypothesis/config.yaml`。
   - `calls`：调用次数。
   - `p95_s`：一次调用耗时的 95% 分位（秒）。

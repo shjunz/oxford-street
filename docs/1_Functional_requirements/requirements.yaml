@@ -986,7 +986,7 @@ requirements:
     I: [AO]
     staffing: 0.1 QD
     expertise: AWS Budgets、CloudWatch
-    actions: [确认 AI Evaluation 表有数后运行 make dashboard-examples, 第一个月后用账单核对 $0.36 的估算]
+    actions: [确认 AI Evaluation 表有数后运行 make dashboard-examples, 第一个月后用账单核对 $0.42 的估算]
     deliverables: [更新的 dashboard 样例, Infra README 第 6 节费用更新]
     acceptance: [AI Evaluation 表没有空行, 估算和账单的差额写进 Infra README]
     depends: [FR-AI-002]

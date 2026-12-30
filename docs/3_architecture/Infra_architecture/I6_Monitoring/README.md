@@ -69,7 +69,7 @@ dashboard（AD-60）：
 | 11. Post-trade Risk | PF1–PF9、RB6 的耗时、切换结算 | `oxs_step`、`oxs_event` |
 | 12. Storage, Network & Security | S3 数据量和文件数、权限和认证错误；网络流量 N/A | AWS/S3；日志 |
 | 13. Alerts & Incidents | 每小时的成功次数、失败的 task 停止事件、所有 log group 的错误日志 | metric filter；`/aws/events/oxs-task-stopped`；日志 |
-| 14. Engineering Metrics | 7 个工程指标的汇总：每种运行的 P95 耗时（Latency）、退出码 0 的比例（Reliability）、LLM 调用的次数、P95 耗时、token 和费用（Cost）、摘要和假设的校验失败率、假设采纳率（AI Evaluation）、每天下载的新闻（Throughput）；Scalability、Productivity 是 N/A | `oxs_run`；`oxs_event`（hypothesis、llm_call）；metric `NewsBytes` |
+| 14. Engineering Metrics | 7 个工程指标的汇总：每种运行的 P95 耗时（Latency）、退出码 0 的比例（Reliability）、每个 agent 的 LLM 调用次数、P95 耗时、token 和费用（Cost）、摘要和假设的校验失败率、假设采纳率、多 agent 的修改次数和 critic 与评审的一致率（AI Evaluation）、每天下载的新闻（Throughput）；Scalability、Productivity 是 N/A | `oxs_run`；`oxs_event`（hypothesis、llm_call）；metric `NewsBytes` |
 
 `OXS-Strategy` 默认显示最近 90 天：
 
@@ -101,6 +101,7 @@ dashboard（AD-60）：
   2. 停掉 Gateway 不会撤单、平仓，IBKR 上的挂单和持仓不变；要撤单、平仓时，Trader 在 TWS 里做。
   3. 在 Cost Explorer 找出原因并处理。
   4. 要恢复时，全天运行的 Gateway（live）手动把 `ib-gateway` 的 desired count 改回 1；paper 阶段不用改，下一个窗口的启动 schedule 会改。再 deploy `oxs-compute`，schedule 按 `cdk.json` 重新启用（AD-50）。同一个月里 $10 这一档不会再触发，这个月剩下的时间不再自动停用。
+- **看一次 `oxs-research` 运行的 trace**（AD-67）：打开 console 的 CloudWatch → GenAI Observability，或者在 Logs Insights 里查 log group `/aws/bedrock-agentcore/runtimes/oxs-research`，按 `session.id` = `run_id` 筛选；一次运行一条 trace，能看到每个 agent、每次模型调用的 prompt 和 token、每次工具调用。dashboard 只放汇总，不放 trace。没有 trace 但运行成功时，在 `/ecs/oxs-research` 里搜 `Failed to export`。
 - **Amazon Bedrock 实际超过 $2**：在 `/ecs/oxs-research` 的日志里看每次调用的 token 数，确认是不是预期内的。
 - **Amazon Bedrock 实际到 $3，已自动停用 `oxs-research-sg`**：
   1. 确认 `oxs-research-sg` 里的 schedule 都是 DISABLED；`oxs-live-sg` 和 Gateway 不受影响。
@@ -143,7 +144,7 @@ dashboard（AD-60）：
 资源指本 domain 在 AWS 里实际建出的每个资源，包括 log group、metric filter、EventBridge rule、alarm、dashboard、SNS topic 和 Lambda。表由 `make infra-resources` 先运行 `cdk synth`，再用 [render/resources.py](../render/resources.py) 读 `infra/cdk.out` 的 CloudFormation template 生成，和部署的资源一致；名字以这张表为准。
 
 <!-- resources:start -->
-本表由 `make infra-resources` 从 `cdk synth` 的 CloudFormation template 生成，共 41 个资源，不要手改。
+本表由 `make infra-resources` 从 `cdk synth` 的 CloudFormation template 生成，共 42 个资源，不要手改。
 
 | AWS service | 资源类型 | 名字 | 主要设置 | CDK 文件 |
 | --- | --- | --- | --- | --- |
@@ -152,6 +153,7 @@ dashboard（AD-60）：
 | CloudWatch | Alarm | `oxs-rebalance-audit-missing` | metric math LessThanThreshold 1，24 个周期 | `infra/ops_stack.py` |
 | CloudWatch | Dashboard | `OXS-Infra` | — | `infra/dashboards.py` |
 | CloudWatch | Dashboard | `OXS-Strategy` | — | `infra/dashboards.py` |
+| CloudWatch Logs | LogGroup | `/aws/bedrock-agentcore/runtimes/oxs-research` | 保留 30 天 | `infra/compute_stack.py` |
 | CloudWatch Logs | LogGroup | `/aws/events/oxs-task-stopped` | 保留 30 天 | `infra/ops_stack.py` |
 | CloudWatch Logs | LogGroup | `/aws/lambda/oxs-cost-stop` | 保留 30 天 | `infra/ops_stack.py` |
 | CloudWatch Logs | LogGroup | `/aws/lambda/oxs-research-stop` | 保留 30 天 | `infra/ops_stack.py` |

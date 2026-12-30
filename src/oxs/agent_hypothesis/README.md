@@ -59,7 +59,7 @@ flowchart LR
 ### 每一步做什么
 
 - **HY1 读输入**：从新闻目录找出当天的新闻，再到各供应商的 bronze 取正文；正文已经被删掉的新闻跳过。同时读当天已有的摘要、当天以前的运行和最近 `lookback_days` 天的假设及最新评审。
-- **HY2 过滤、写摘要**：还没有摘要的新闻分批发给模型，每批最多 10 篇、输入不超过 10 万 token。模型对每篇新闻回答是否和交易的期货有关，有关的写 2 到 4 句摘要。
+- **HY2 过滤、写摘要**：还没有摘要的新闻分批发给模型，每批最多 10 篇、输入不超过 10 万 token。模型对每篇新闻回答是否和交易的期货有关，有关的写 2 到 4 句摘要。模型漏答或没通过校验的新闻在同一次运行里再问，先每批最多 3 篇，再每批 1 篇；仍然没有的计入 `summaries_missing`，到费用上限时不再补问。
 - **HY2 提出假设（agent）**：agent 的第一条消息是当天新的有关摘要（编号 N1、N2…）。之后每一轮模型选工具调用，代码执行后把结果放进下一轮：`read_articles` 读这些新闻的正文（每次最多 `max_read_articles` 篇，每篇最多 `max_article_chars` 字符）、`search_news` 查以前几天的有关摘要、`past_hypotheses` 查最近 `lookback_days` 天的假设和最新评审、`price_history` 读公有 gold 里连续合约的日线收盘价（最多 `max_price_days` 天）。模型调用 `record_hypotheses` 就结束，最多 `max_hypotheses` 条假设，每条写明经济逻辑、传导机制、涉及品种、预期方向、预期时间范围和引用的新闻。最多 `max_rounds` 轮，最后一轮只能调用 `record_hypotheses`；对话快超过输入上限时，已经读过的正文从对话里去掉。工具出错（编号不对、品种不在配置里）时把错误作为工具结果交回模型，运行继续。
 - **HY3 写出**：摘要和假设都先按 D3 schema 校验。引用了当天无关新闻、或者品种不在 `config.yaml` 里的假设直接丢掉。每次运行写一份结果，记下 agent 用了几轮（`rounds`）；运行出错也写，这样费用能算进当天。
 
@@ -73,12 +73,14 @@ flowchart LR
 
 ### 多 agent 引擎（langgraph）
 
-提出假设有两个引擎，由 `config.yaml` 的 `engine` 选。默认的 `native` 是上面的单个 agent；`langgraph` 用 LangChain 和 LangGraph 跑三个 agent，目前只在本机用。
+提出假设有两个引擎，由 `config.yaml` 的 `engine` 选。默认的 `langgraph` 用 LangChain 和 LangGraph 跑三个 agent；`native` 是上面的单个 agent，`langgraph` 出问题时改回它。
 
 - **Supervisor**：每一步调用一次模型，选下一步是提出（`propose`）、批评（`criticise`）、修改（`revise`）还是结束（`finish`）。代码检查两条规则：没有批评的假设不能结束，最多修改 `max_revisions` 次。选了不允许的一步时，代码改走允许的那一步，并计入 `overruled`。
 - **Hypothesis agent**：提示词和工具与 `native` 相同。修改时只重写 critic 判为 `revise` 的假设，编号不变；重写后没通过校验的保留原来的版本。
 - **Critic agent**：用同样的只读工具核对每条假设，给出 `accept`、`revise` 或 `reject` 和理由。被 `reject` 的假设也写出，批评写在假设的 `critique` 里，采纳与否仍由 Quant Researcher 决定。
 - **费用上限和审计**：LangChain 自己调用模型，`common/chat_agent.py` 的 middleware 在每次调用前查输入上限和当天的费用上限，调用后把费用和内容记进运行审计，`agent` 字段写明是谁发的。
+
+- **Trace**：AWS 上用 `opentelemetry-instrument` 启动，每次运行一条 trace，能看到每个 agent、每次模型调用的 prompt 和 token、每次工具调用；`session.id` 就是 `run_id`，和运行审计对得上。在 console 的 CloudWatch → GenAI Observability 里看，发不出去时运行照常结束。本机运行不发 trace。
 
 流程图由 `make agent-graph` 从 `engines/graph.py` 生成，虚线是 supervisor 可以选的去向：
 
@@ -125,7 +127,7 @@ Available Resources 指你能用的命令、配置和数据。
 | 评审 | `research/hypothesis_review/{hypothesis_id}/{reviewed_at}.json`，只追加 | D3 `hypothesis-review.schema.json` |
 | 行情 | 公有 gold 的 `instrument`、`daily_bar`（`price_history` 只读） | 见 [数据ETL](../etl/README.md) |
 | 每次调用的记录 | 在 S3 上运行时写进运行审计 `research/_meta/audit/{run_id}.json` 的 `llm_calls`：输入（agent 只记每轮新增的消息）、输出（工具调用）、token 数、费用、耗时；日志里每次调用一行 `oxs_event` `llm_call`，agent 每次工具调用一行 `agent_tool`、每轮一行 `agent_round` | D3 `audit-log.schema.json` |
-| 每次运行的评估 | 日志里每次运行最后一行 `oxs_event` `hypothesis`：摘要和假设各校验了几条、丢掉几条（`summaries_checked`、`summaries_invalid`、`hypotheses_checked`、`hypotheses_invalid`），HY1 读到的最近 `lookback_days` 天的假设里采纳、否决、待看各几条（`adopted`、`rejected`、`pending`）、引擎（`engine`），langgraph 另有修改次数、supervisor 被纠正的次数和 critic 三种结论的条数（`revisions`、`overruled`、`critic_accept`、`critic_revise`、`critic_reject`）；dashboard `OXS-Infra` 第 14 节算成校验失败率和采纳率 | — |
+| 每次运行的评估 | 日志里每次运行最后一行 `oxs_event` `hypothesis`：摘要和假设各校验了几条、丢掉几条（`summaries_checked`、`summaries_invalid`、`hypotheses_checked`、`hypotheses_invalid`），HY1 读到的最近 `lookback_days` 天的假设里采纳、否决、待看各几条（`adopted`、`rejected`、`pending`）、引擎（`engine`），langgraph 另有修改次数、supervisor 被纠正的次数和 critic 三种结论的条数（`revisions`、`overruled`、`critic_accept`、`critic_revise`、`critic_reject`），已评审的假设里有 critic 结论的条数、其中和评审一致的条数（`critic_reviewed`、`critic_agreed`），补问后仍没有摘要的篇数（`summaries_missing`）；dashboard `OXS-Infra` 第 14 节算成校验失败率、采纳率和一致率 | — |
 
 ## 04. Daily Operations
 
@@ -136,11 +138,11 @@ Daily Operations 指 Quant Researcher 每天怎么看假设、写回状态。
 3. 否决一条，必须写原因：`python -m oxs.agent_hypothesis review 2026-12-28-01 --status rejected --reason "已经反映在价格里"`。原因会出现在以后提出假设的输入里，避免模型再提同样的假设。
 4. 采纳的假设由 Quant Researcher 写成数学公式和因子，用 [策略研究](../research/README.md) 的函数检验。
 
-在本机手动运行一次：`python -m oxs.agent_hypothesis run --date 2026-12-28`。读写 S3 时先设 `OXS_S3_BUCKET`，并用 `aws login --region eu-west-2` 登录；Bedrock 的费用进 AWS 账单。
+在本机手动运行一次（先运行 `uv sync --all-extras`，langgraph 引擎要 `agent` extra）：`python -m oxs.agent_hypothesis run --date 2026-12-28`。读写 S3 时先设 `OXS_S3_BUCKET`，并用 `aws login --region eu-west-2` 登录；Bedrock 的费用进 AWS 账单。
 
 对比两个引擎：先运行 `uv sync --all-extras`（会装 `agent` extra），再运行 `python -m oxs.agent_hypothesis compare --date 2026-12-27`，那一天要已经有摘要。结果写进 `build/agent_compare/{日期}/`，不写进 `research/`：先评 `blind.md`（顺序打乱、不写引擎），评完再打开 `key.json` 看每条来自哪个引擎。它真的调用 Bedrock，每个引擎最多花一天的上限，不计入 `oxs-research` 当天的费用。
 
-**权限边界：** 本模块在 `oxs` image 里运行，不能导入 `oxs.research` 里用到 research extra（scipy、statsmodels、numba）的模块。
+**权限边界：** 本模块在 `oxs-agent` image 里运行，不能导入 `oxs.research` 里用到 research extra（scipy、statsmodels、numba）的模块。
 
 ## 05. Current Status & Roadmap
 
@@ -148,15 +150,15 @@ Current Status & Roadmap 指已经能用的功能、现在的限制和计划。
 
 | 类别 | 内容 |
 | --- | --- |
-| 已实现 | 分批过滤、写摘要；提出经济假设的 agent（PR 11，还没部署）；每天的费用上限；运行审计里记下每次调用；langgraph 引擎和 `compare` 命令（只在本机）；`list`、`review` 命令 |
-| 现有限制 | 新闻只有 Fed 一家；`oxs` image 不装 `agent` extra，AWS 上只能用 `native` |
-| 计划 | 部署 PR 11（push image，部署 `oxs-identity`、`oxs-compute`） |
+| 已实现 | 分批过滤、写摘要；提出经济假设的 agent（2026-12-28 起在 AWS 上每个交易日运行）；每天的费用上限；运行审计里记下每次调用；同一次运行里补问漏掉的摘要；langgraph 引擎和 trace（已写好，还没部署，AWS 上现在仍是 `native`）；`compare` 命令；`list`、`review` 命令 |
+| 现有限制 | 新闻只有 Fed 一家；两个引擎哪个更好还没有盲评结论 |
+| 计划 | 部署 langgraph 引擎和 trace；把 graph 搬到 AgentCore Runtime |
 | 待确认 | 没有 |
 
 ## 技术索引
 
 - **C4 代码图**：![C4 经济假设](../../../docs/3_architecture/System_architecture/C4_Code/C4-agent_hypothesis.svg)
-- **依赖**：`boto3`（aws extra）调用 Bedrock；`jsonschema` 校验回答和写出的文件，D3 schema 由 Dockerfile 拷进 image。本机用 `aws login` 的凭证时要装 `botocore[crt]`（dev extra）；langgraph 引擎要装 `langchain`、`langgraph`、`langchain-aws`（agent extra）。
+- **依赖**：`boto3`（aws extra）调用 Bedrock；`jsonschema` 校验回答和写出的文件，D3 schema 由 Dockerfile 拷进 image。本机用 `aws login` 的凭证时要装 `botocore[crt]`（dev extra）；langgraph 引擎要装 `langchain`、`langgraph`、`langchain-aws`（agent extra），发送 trace 用同一个 extra 的 `aws-opentelemetry-distro`。
 - **文件**：根目录放任务和命令，三个文件夹各管一类：
 
   | 位置 | 文件 | 内容 |
@@ -172,6 +174,7 @@ Current Status & Roadmap 指已经能用的功能、现在的限制和计划。
   | `common/` | `llm.py` | Bedrock 调用、费用上限、审计、schema 校验 |
   | `common/` | `desk.py` | 只读工具、假设的校验 |
   | `common/` | `chat_agent.py` | 用 LangChain 跑一个 agent |
+  | `common/` | `tracing.py` | 把一次运行放进一条 trace |
 
 - **从哪读起**：`workflow_hy.py` → `engines/graph.py` → `agents/` 里的三个文件；`common/` 用到再看。
 - **流程图**：改了 `engines/graph.py` 的节点或连线后运行 `make agent-graph`。

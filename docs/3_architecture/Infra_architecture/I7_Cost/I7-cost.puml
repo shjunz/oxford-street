@@ -60,13 +60,13 @@ rectangle "AWS（一个 prod 账号，eu-west-2）" as AWS <<aws>> {
     rectangle "<$CloudMap{scale=0.4,color=#8C4FFF}>\n$awst("private DNS namespace") $res("oxs.local")\n含一个 $aws("Route 53") $awst("private hosted zone") $0.50\n+ $aws("Cloud Map") 注册的 Gateway 一个 $0.10\n<b>$0.60</b>" as MAP <<aws>><<cost>>
   }
 
-  rectangle "<b>按存储量</b>（估计约 $0.27 / 月）" as STORE <<grp>> {
+  rectangle "<b>按存储量</b>（估计约 $0.31 / 月）" as STORE <<grp>> {
     rectangle "<$SimpleStorageService{scale=0.4,color=#7AA116}>\n$aws("S3") $res("oxs-s3-bucket-1213")\n$0.024 / GB·月；现在是空的\n假设 5 GB（共享数据、records、旧版本）\n<b>约 $0.12</b>" as S3 <<aws>><<cost>>
-    rectangle "<$ElasticContainerRegistry{scale=0.4,color=#ED7100}>\n$aws("ECR") $res("oxs")、$res("ib-gateway")\n$0.10 / GB·月；$res("oxs") 最多留 3 个 image\n共约 1.3 GB\n<b>约 $0.13</b>" as ECR <<aws>><<cost>>
+    rectangle "<$ElasticContainerRegistry{scale=0.4,color=#ED7100}>\n$aws("ECR") $res("oxs")、$res("oxs-agent")、$res("ib-gateway")\n$0.10 / GB·月；前两个各最多留 3 个 image\n共约 1.9 GB\n<b>约 $0.19</b>" as ECR <<aws>><<cost>>
   }
 
   rectangle "<b>免费额度内：$0</b>（超出额度才收费）" as FREE <<grp>> {
-    rectangle "<$CloudWatch{scale=0.4,color=#E7157B}>\n$aws("CloudWatch")\n$awst("metric") 2 + 每个上线的 deployment 4 个（前 10 个免费，之后 $0.30 / 个）\nalarm 2 + 每个上线的 deployment 1 个（前 10 个免费，之后 $0.10 / 个）\n$awst("dashboard") 2 个 OXS-Infra、OXS-Strategy（前 3 个免费，之后 $3 / 个）\n停止事件多写一条 rule、日志多几行 oxs_step、oxs_run\n$aws("CloudWatch Logs") 写入、存储和 Logs Insights 查询（共 5 GB 免费）" as CW <<aws>><<cost>>
+    rectangle "<$CloudWatch{scale=0.4,color=#E7157B}>\n$aws("CloudWatch")\n$awst("metric") 2 + 每个上线的 deployment 4 个（前 10 个免费，之后 $0.30 / 个）\nalarm 2 + 每个上线的 deployment 1 个（前 10 个免费，之后 $0.10 / 个）\n$awst("dashboard") 2 个 OXS-Infra、OXS-Strategy（前 3 个免费，之后 $3 / 个）\n停止事件多写一条 rule、日志多几行 oxs_step、oxs_run，$ecs("oxs-research") 的 trace 约 0.1 GB / 月\n$aws("CloudWatch Logs") 写入、存储和 Logs Insights 查询（共 5 GB 免费）" as CW <<aws>><<cost>>
     rectangle "<$Lambda{scale=0.4,color=#ED7100}>\n$aws("Lambda") $res("oxs-cost-stop")、$res("oxs-research-stop")\n每月前 100 万次请求免费" as LAMBDA <<aws>><<cost>>
     rectangle "<$SimpleNotificationService{scale=0.4,color=#E7157B}>\n$aws("SNS") $res("oxs-alerts") 邮件\n每月前 1,000 封免费" as SNS <<aws>><<cost>>
     rectangle "<$EventBridgeRule{scale=0.4,color=#E7157B}>\n$aws("EventBridge") rule\nAWS 自己发的事件（task 停止）免费" as RULE <<aws>><<cost>>

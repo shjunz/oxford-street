@@ -37,8 +37,13 @@ DATA_TASK = "oxs-data-update"
 RESEARCH_TASK = "oxs-research"
 GATEWAY = "ib-gateway"
 
+# Spans of oxs-research, under the prefix the CloudWatch page for agents reads (AD-67); one log stream
+TRACE_LOG_GROUP = f"/aws/bedrock-agentcore/runtimes/{RESEARCH_TASK}"
+TRACE_LOG_STREAM = "spans"
+
 # ECR repositories
 OXS_REPOSITORY = "oxs"
+AGENT_REPOSITORY = "oxs-agent"
 GATEWAY_REPOSITORY = "ib-gateway"
 
 # Community image copied into GATEWAY_REPOSITORY (AD-43, AD-44)
@@ -396,7 +401,7 @@ def environment(node):
 # Commit of the oxs image to run
 def image_tag(node):
     """
-    Tag of the oxs image: -c image_tag=..., else the current commit (AD-31).
+    Tag of the oxs and oxs-agent images: -c image_tag=..., else the current commit (AD-31).
 
     Parameters
     ----------

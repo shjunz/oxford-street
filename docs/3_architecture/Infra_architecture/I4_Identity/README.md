@@ -17,10 +17,10 @@ IAM role 指 AWS 里给 container、AWS service 用的身份，每个 role 只�
 
 | IAM role | 谁用 | 能做什么 | 不能做什么 |
 |---|---|---|---|
-| task execution role `oxs-task-execution` | Fargate 启动 container 时用（oxs-live、oxs-data-update、ib-gateway） | (1) 从 ECR 拉 `oxs`、`ib-gateway` image<br>(2) 读 SSM 里的 IBKR 连接设置（Ⓒ）<br>(3) 读 SSM SecureString 里的 IBKR 用户名、密码，只给 ib-gateway（Ⓓ）<br>(4) 往 CloudWatch Logs 写日志 | — |
+| task execution role `oxs-task-execution` | Fargate 启动 container 时用（oxs-live、oxs-data-update、oxs-research、ib-gateway） | (1) 从 ECR 拉 `oxs`、`oxs-agent`、`ib-gateway` image<br>(2) 读 SSM 里的 IBKR 连接设置（Ⓒ）<br>(3) 读 SSM SecureString 里的 IBKR 用户名、密码，只给 ib-gateway（Ⓓ）<br>(4) 往 CloudWatch Logs 写日志 | — |
 | task role `oxs` | oxs-live 的代码运行时用 | 读写 S3 的 `providers/`、`gold/`（调仓前增量更新数据）、`strategy/`、`accounts/`，读 `feature/`；能列出桶里的文件名（Ⓗ，AD-10） | 不能写 `feature/`、`research/`；不能读 SSM |
 | task role `oxs-data-update` | oxs-data-update 的代码运行时用 | 读写 S3 的 `providers/`、`gold/`、`feature/`、`research/news/`；能列出桶里的文件名（Ⓗ，AD-10） | 不能读写 `strategy/`、`accounts/`；不能读 SSM |
-| task role `oxs-research` | oxs-research 的代码运行时用 | (1) 读写 S3 的 `research/`，读 `providers/fed/` 和 `gold/`（只读，PR 11）；能列出桶里的文件名，这样没有的文件读成没有，不是没权限（Ⓗ，AD-63）<br>(2) 调用 Bedrock 的 Amazon Nova Micro（`bedrock:InvokeModel`，只限 `amazon.nova-micro-v1:0` 的 foundation model ARN，Ⓢ，AD-61） | 不能读写 `strategy/`、`accounts/`；不能读 SSM |
+| task role `oxs-research` | oxs-research 的代码运行时用 | (1) 读写 S3 的 `research/`，读 `providers/fed/` 和 `gold/`（只读，PR 11）；能列出桶里的文件名，这样没有的文件读成没有，不是没权限（Ⓗ，AD-63）<br>(2) 调用 Bedrock 的 Amazon Nova Micro（`bedrock:InvokeModel`，只限 `amazon.nova-micro-v1:0` 的 foundation model ARN，Ⓢ，AD-61）<br>(3) 发送 trace：`xray:PutTraceSegments`，和只限 log group `/aws/bedrock-agentcore/runtimes/oxs-research` 的 `logs:CreateLogStream`、`logs:PutLogEvents`（Ⓤ，AD-67） | 不能读写 `strategy/`、`accounts/`；不能读 SSM |
 | task role `ib-gateway` | ib-gateway | 无（不访问任何 AWS 资源） | — |
 | EventBridge Scheduler 的 IAM role `oxs-scheduler` | EventBridge Scheduler | 只有 `ecs:RunTask`、`iam:PassRole`，限定在 oxs-live、oxs-data-update、oxs-research 和它们的 role（AD-26） | — |
 | Lambda 的 IAM role `oxs-cost-stop` | Lambda `oxs-cost-stop`（AD-47） | (1) 列出、停用 schedule group `oxs-live-sg`、`oxs-research-sg` 里的 schedule；停用时要把 `oxs-scheduler` 交回给 schedule（`iam:PassRole`）<br>(2) 把 ib-gateway 的 desired count 改成 0（`ecs:UpdateService`）<br>(3) 往 CloudWatch Logs 写自己的日志 | 不能删除任何资源 |
@@ -55,7 +55,7 @@ IBKR 用户名在 IBKR 里管理，不是 AWS 身份。prod 是 Account Owner �
 | IAM | Policy | `CostStopRole/DefaultPolicy/Resource` | 挂在 oxs-cost-stop；ecs:UpdateService、iam:PassRole、scheduler:GetSchedule、scheduler:ListSchedules、scheduler:UpdateSchedule、sns:Publish | `infra/ops_stack.py` |
 | IAM | Policy | `DataRole/DefaultPolicy/Resource` | 挂在 oxs-data-update；s3:Abort*、s3:DeleteObject*、s3:GetBucket*、s3:GetObject*、s3:List*、s3:PutObject、s3:PutObjectLegalHold、s3:PutObjectRetention、s3:PutObjectTagging、s3:PutObjectVersionTagging | `infra/identity_stack.py` |
 | IAM | Policy | `ExecutionRole/DefaultPolicy/Resource` | 挂在 oxs-task-execution；ssm:GetParameters | `infra/identity_stack.py` |
-| IAM | Policy | `ResearchRole/DefaultPolicy/Resource` | 挂在 oxs-research；bedrock:InvokeModel、s3:Abort*、s3:DeleteObject*、s3:GetBucket*、s3:GetObject*、s3:List*、s3:PutObject、s3:PutObjectLegalHold、s3:PutObjectRetention、s3:PutObjectTagging、s3:PutObjectVersionTagging | `infra/identity_stack.py` |
+| IAM | Policy | `ResearchRole/DefaultPolicy/Resource` | 挂在 oxs-research；bedrock:InvokeModel、logs:CreateLogStream、logs:PutLogEvents、s3:Abort*、s3:DeleteObject*、s3:GetBucket*、s3:GetObject*、s3:List*、s3:PutObject、s3:PutObjectLegalHold、s3:PutObjectRetention、s3:PutObjectTagging、s3:PutObjectVersionTagging、xray:PutTraceSegments | `infra/identity_stack.py` |
 | IAM | Policy | `ResearchStopRole/DefaultPolicy/Resource` | 挂在 oxs-research-stop；iam:PassRole、scheduler:GetSchedule、scheduler:ListSchedules、scheduler:UpdateSchedule、sns:Publish | `infra/ops_stack.py` |
 | IAM | Policy | `SchedulerRole/DefaultPolicy/Resource` | 挂在 oxs-scheduler；ecs:RunTask、ecs:UpdateService、iam:PassRole | `infra/compute_stack.py` |
 | IAM | Policy | `TaskRole/DefaultPolicy/Resource` | 挂在 oxs；s3:Abort*、s3:DeleteObject*、s3:GetBucket*、s3:GetObject*、s3:List*、s3:PutObject、s3:PutObjectLegalHold、s3:PutObjectRetention、s3:PutObjectTagging、s3:PutObjectVersionTagging | `infra/identity_stack.py` |

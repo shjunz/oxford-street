@@ -38,6 +38,11 @@ def run_ids(monkeypatch):
     numbers = iter(range(1, 60))
     monkeypatch.setattr(workflow_hy, "run_id", lambda: f"20261228T2300{next(numbers):02d}Z")
 
+# The native engine, which needs no agent extra; test_graph.py runs the workflow with langgraph
+@pytest.fixture(autouse=True)
+def native_engine(monkeypatch):
+    monkeypatch.setattr(workflow_hy, "load_config", lambda: {**llm.load_config(), "engine": "native"})
+
 # The day's news downloaded by data_update_fed
 @pytest.fixture
 def downloaded(data_dir):
@@ -239,3 +244,29 @@ def test_earlier_hypotheses_and_reviews_are_shown(downloaded):
     result = client.requests[2]["messages"][-1]["content"][0]["toolResult"]["content"][0]["json"]
     assert [(h["hypothesis_id"], h["reason"]) for h in result["hypotheses"]] == [(earlier["hypothesis_id"], "already priced in")]
     assert _runs()[-1]["rounds"] == 2
+
+def test_left_out_articles_are_asked_again(data_dir):
+    """
+    Articles the model leaves out are asked again in the same run, in
+    smaller requests; one it never answers is counted, and nothing more is
+    sent once every article has a summary.
+    """
+
+    articles = [{**_article(f"b{i}"), "body": f"text {i}"} for i in range(12)]
+
+    # Answers only the last article of a request with several, as Nova Micro did on 2026-12-28; never b0
+    def answer(request):
+        blocks = request["messages"][0]["content"][0]["text"].split("\n---\n")
+        if len(blocks) == 1 and "text 0" in blocks[0]:
+            return [("record_summaries", {"summaries": []})]
+        return [("record_summaries", {"summaries": [{"ref": f"N{len(blocks)}", "relevant": False, "summary": ""}]})]
+
+    client = FakeBedrock([answer] * 40)
+    calls = llm.Llm(llm.load_config(), TODAY, 0.0, client)
+    rows = workflow_hy.summarise(calls, articles, "20261228T230000Z")
+    assert [r["news_id"] for r in rows] == [a["news_id"] for a in articles[1:]]
+    # 12 articles: 2 requests of up to 10, 4 of up to 3 for the 10 left, 6 of 1 for the last
+    assert len(client.requests) == 2 + 4 + 6
+    done = FakeBedrock([[("record_summaries", {"summaries": [{"ref": "N1", "relevant": False, "summary": ""}]})]] * 5)
+    workflow_hy.summarise(llm.Llm(llm.load_config(), TODAY, 0.0, done), articles[:1], "20261228T230000Z")
+    assert len(done.requests) == 1

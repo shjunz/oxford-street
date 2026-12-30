@@ -107,6 +107,11 @@ def test_research_role_reaches_three_prefixes_and_one_model(identity, resources)
     bedrock, = [s for s in statements if s["Action"] == "bedrock:InvokeModel"]
     assert "foundation-model/amazon.nova-micro-v1:0" in json.dumps(bedrock["Resource"])
     assert ":bedrock:eu-west-2::" in json.dumps(bedrock["Resource"])
+    # Spans: only into the log group of the trace (AD-67)
+    logs, = [s for s in statements if "logs:PutLogEvents" in s["Action"]]
+    assert sorted(logs["Action"]) == ["logs:CreateLogStream", "logs:PutLogEvents"]
+    assert all("log-group:/aws/bedrock-agentcore/runtimes/oxs-research" in json.dumps(r) for r in logs["Resource"])
+    assert [s["Action"] for s in statements if s["Resource"] == "*"] == ["xray:PutTraceSegments"]
 
 def test_execution_role_reads_the_settings(identity, resources):
     """

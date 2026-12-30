@@ -24,3 +24,4 @@
 !$LINK_Q = "| Ⓠ | 改 " + $ecs("ib-gateway") + " 的 " + $awst("desired count") + "（" + $awst("UpdateService") + "），paper 阶段时间窗口开始、结束时 | " + $aws("EventBridge Scheduler") + " → " + $awst("ECS control plane") + " | " + $awst("control plane") + " | AWS API |"
 !$LINK_S = "| Ⓢ | 调用 Amazon Nova Micro（Converse API，凭证来自 " + $awst("task role") + " " + $res("oxs-research") + "） | " + $ecs("oxs-research") + " → " + $aws("Bedrock") + " " + $res("bedrock-runtime.eu-west-2.amazonaws.com") + " | " + $awst("IGW") + " | HTTPS |"
 !$LINK_T = "| Ⓣ | 下载 Fed 的 RSS 和新闻正文 | " + $ecs("oxs-data-update") + " → " + $res("www.federalreserve.gov") + " | " + $awst("IGW") + " | HTTPS |"
+!$LINK_U = "| Ⓤ | 发送每次运行的 trace（prompt、工具调用、token；凭证来自 " + $awst("task role") + " " + $res("oxs-research") + "） | " + $ecs("oxs-research") + " → " + $aws("X-Ray") + " OTLP endpoint → " + $aws("CloudWatch Logs") + " " + $res("/aws/bedrock-agentcore/runtimes/oxs-research") + " | " + $awst("IGW") + " | HTTPS |"

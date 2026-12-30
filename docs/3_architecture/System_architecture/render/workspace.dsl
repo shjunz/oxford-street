@@ -329,19 +329,19 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
                 hypConfig = component "config.yaml" "模型 ID、单价、月预算、每次调用的 token 上限、\n能涉及的品种、每次最多几条假设、去重读几天、\nagent 的轮数和工具的上限、用哪个引擎" "YAML" "Deployed,Owner-ETL,Collab-Ops"
             }
             group "运行流程" {
-                hypRunner = component "workflow_hy.py" "读当天新闻、已有摘要、当天以前的运行和最近的假设；\n分批过滤、写摘要（每批 10 篇，由代码固定），\n再把新的有关摘要交给引擎提出经济假设；\n按 D3 schema 校验后写出摘要和这次运行的结果" "Python" "Deployed,Owner-ETL,Collab-Strategy"
+                hypRunner = component "workflow_hy.py" "读当天新闻、已有摘要、当天以前的运行和最近的假设；\n分批过滤、写摘要（每批 10 篇，漏答的再分小批问），\n再把新的有关摘要交给引擎提出经济假设；\n按 D3 schema 校验后写出摘要和这次运行的结果" "Python" "Deployed,Owner-ETL,Collab-Strategy"
             }
             group "agents：三个 agent" {
                 hypSupervisor = component "agents/supervisor.py" "supervisor：用 LLM 选下一步（提出、批评、修改、结束），\n代码保证先批评再结束、最多修改 2 次" "Python" "LocalOnly,Owner-Strategy,Collab-ETL"
-                hypProposer = component "agents/hypothesis.py" "hypothesis agent：提示词（两个引擎共用），\n提出假设，按批评重写假设" "Python" "NotDeployed,Owner-Strategy,Collab-ETL"
+                hypProposer = component "agents/hypothesis.py" "hypothesis agent：提示词（两个引擎共用），\n提出假设，按批评重写假设" "Python" "Deployed,Owner-Strategy,Collab-ETL"
                 hypCritic = component "agents/critic.py" "critic agent：用只读工具核对每条假设，\n给出 accept、revise 或 reject 和理由" "Python" "LocalOnly,Owner-Strategy,Collab-ETL"
             }
             group "engines：两个引擎" {
-                hypNative = component "engines/native.py" "native 引擎：只有 hypothesis agent，最多 10 轮，\n模型自己选只读工具，最后 record_hypotheses" "Python" "NotDeployed,Owner-Strategy,Collab-ETL"
+                hypNative = component "engines/native.py" "native 引擎：只有 hypothesis agent，最多 10 轮，\n模型自己选只读工具，最后 record_hypotheses" "Python" "Deployed,Owner-Strategy,Collab-ETL"
                 hypGraph = component "engines/graph.py" "langgraph 引擎：三个 agent 的先后顺序和共享状态；\n流程见 agent-graph.svg" "Python, LangGraph" "LocalOnly,Owner-Strategy,Collab-ETL"
             }
             group "common：共用" {
-                hypDesk = component "common/desk.py" "当天的有关新闻、4 个只读工具（read_articles、\nsearch_news、past_hypotheses、price_history）和假设的校验：\n只能引用当天的有关新闻、配置里的品种" "Python" "NotDeployed,Owner-Strategy,Collab-ETL"
+                hypDesk = component "common/desk.py" "当天的有关新闻、4 个只读工具（read_articles、\nsearch_news、past_hypotheses、price_history）和假设的校验：\n只能引用当天的有关新闻、配置里的品种" "Python" "Deployed,Owner-Strategy,Collab-ETL"
                 hypChat = component "common/chat_agent.py" "用 LangChain 跑一个 agent；每次调用前查费用上限，\n调用后把费用和内容交给 llm.py 记录" "Python, LangChain" "LocalOnly,Owner-Ops,Collab-ETL"
                 hypLlm = component "common/llm.py" "Converse API，每次发一段对话和几个工具，\ntoolChoice 让模型只用工具回答（摘要和最后一轮指定一个）；\n按 token 数 × 单价算费用，当天累计到上限就不再发；\n每次调用写进运行审计（只记新增的消息）和日志" "Python, boto3" "Deployed,Owner-Ops,Collab-ETL"
             }

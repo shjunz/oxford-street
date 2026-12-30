@@ -31,7 +31,7 @@ DNS 查询（Ⓕ Ⓙ）发给 VPC DNS，不经 route table，security group 也�
 |---|---|---|---|
 | sg-ib-gateway | ib-gateway | 只允许来源 = sg-oxs-task，TCP 4004（paper）、4003（live） | 全部放行（连 IBKR、ECR、SSM、CloudWatch Logs） |
 | sg-oxs-task | oxs-live、oxs-data-update | 无 | 全部放行（连 ib-gateway、ECR、SSM、S3、CloudWatch Logs） |
-| sg-oxs-research | oxs-research | 无；sg-ib-gateway 不放行它（AD-63） | 全部放行（连 Bedrock、ECR、S3、CloudWatch Logs） |
+| sg-oxs-research | oxs-research | 无；sg-ib-gateway 不放行它（AD-63） | 全部放行（连 Bedrock、X-Ray、ECR、S3、CloudWatch Logs） |
 
 | 连接 | encryption in transit | 保护方式 |
 |---|---|---|

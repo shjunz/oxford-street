@@ -29,16 +29,15 @@ from aws_cdk import aws_scheduler as scheduler
 from aws_cdk import aws_servicediscovery as sd
 from aws_cdk import aws_ssm as ssm
 
-from deploy_config import (CLUSTER, CONNECTION_KEYS, DATA_TASK, GATEWAY, GATEWAY_PORTS, GATEWAY_REPOSITORY,
+from deploy_config import (AGENT_REPOSITORY, CLUSTER, CONNECTION_KEYS, DATA_TASK, GATEWAY, GATEWAY_PORTS, GATEWAY_REPOSITORY,
                            LIVE_TASK, LOGIN_KEYS, OXS_REPOSITORY, RESEARCH_SCHEDULE_GROUP, RESEARCH_TASK, SCHEDULE_GROUP,
-                           env_name,
-                           gateway_windows, log_group, login_name, rebalance_schedules, ssm_name, trades)
+                           TRACE_LOG_GROUP, TRACE_LOG_STREAM, env_name, gateway_windows, log_group, login_name, rebalance_schedules, ssm_name, trades)
 from oxs.execution.rebalance_schedule import execution_rebalance_times
 
 # %%
 # Constants
 
-# Tagged oxs images kept in ECR: the running one and two to roll back to (AD-58)
+# Tagged oxs and oxs-agent images kept in ECR: the running one and two to roll back to (AD-58)
 OXS_IMAGES_KEPT = 3
 
 # Sizes: (vCPU units, MiB); oxs-live AD-49, oxs-data-update R5, oxs-research AD-63, ib-gateway AD-33
@@ -79,7 +78,23 @@ NEWS_UPDATE_MODULES = {"fed": "oxs.etl.workflow.workflow_fn"}
 
 # oxs-research: every weekday after the Fed news update, Chicago time (AD-63)
 RESEARCH_CRON = "cron(15 17 ? * MON-FRI *)"
-RESEARCH_COMMAND = ["python", "-m", "oxs.agent_hypothesis", "run"]
+RESEARCH_COMMAND = ["opentelemetry-instrument", "python", "-m", "oxs.agent_hypothesis", "run"]
+
+# opentelemetry-instrument in oxs-research (AD-67): the AWS distro sends the spans, prompts and answers
+# included, to TRACE_LOG_GROUP. No OpenTelemetry logs or metrics: the log lines already are in
+# /ecs/oxs-research, and every metric would cost extra
+TRACE_ENVIRONMENT = {
+    "AGENT_OBSERVABILITY_ENABLED": "true",
+    "AWS_GENAI_CONTENT_EXTRACTION_OPT_OUT": "true",
+    "OTEL_PYTHON_DISTRO": "aws_distro",
+    "OTEL_PYTHON_CONFIGURATOR": "aws_configurator",
+    "OTEL_RESOURCE_ATTRIBUTES": f"service.name={RESEARCH_TASK},aws.log.group.names={TRACE_LOG_GROUP}",
+    "OTEL_TRACES_EXPORTER": "otlp",
+    "OTEL_LOGS_EXPORTER": "none",
+    "OTEL_METRICS_EXPORTER": "none",
+    "OTEL_EXPORTER_OTLP_PROTOCOL": "http/protobuf",
+    "OTEL_EXPORTER_OTLP_TRACES_HEADERS": f"x-aws-log-group={TRACE_LOG_GROUP},x-aws-log-stream={TRACE_LOG_STREAM}",
+}
 
 # %%
 # Stack
@@ -102,7 +117,7 @@ class ComputeStack(cdk.Stack):
     strategies : list of Strategy
         Strategy deployments to schedule (deploy_config.deployed_strategies).
     image_tag : str
-        Git sha of the oxs image.
+        Git sha of the oxs and oxs-agent images.
     **kwargs
         cdk.Stack options.
 
@@ -152,16 +167,21 @@ class ComputeStack(cdk.Stack):
         # Images: tags are git shas or IB Gateway versions, never moved (AD-31); oxs keeps the last
         # OXS_IMAGES_KEPT tagged images, the running one and two to roll back to (AD-39, AD-58). Untagged
         # manifests have no rule: they may belong to a kept image index
-        oxs_repo = ecr.Repository(
-            self, "OxsRepository", repository_name=OXS_REPOSITORY, removal_policy=cdk.RemovalPolicy.RETAIN,
-            image_tag_mutability=ecr.TagMutability.IMMUTABLE,
-            lifecycle_rules=[ecr.LifecycleRule(description=f"keep the last {OXS_IMAGES_KEPT} tagged images",
-                                               tag_status=ecr.TagStatus.TAGGED, tag_pattern_list=["*"],
-                                               max_image_count=OXS_IMAGES_KEPT)])
+        def oxs_repository(construct, name):
+            return ecr.Repository(
+                self, construct, repository_name=name, removal_policy=cdk.RemovalPolicy.RETAIN,
+                image_tag_mutability=ecr.TagMutability.IMMUTABLE,
+                lifecycle_rules=[ecr.LifecycleRule(description=f"keep the last {OXS_IMAGES_KEPT} tagged images",
+                                                   tag_status=ecr.TagStatus.TAGGED, tag_pattern_list=["*"],
+                                                   max_image_count=OXS_IMAGES_KEPT)])
+        oxs_repo = oxs_repository("OxsRepository", OXS_REPOSITORY)
+        # oxs-research only: the same code with LangChain, LangGraph and OpenTelemetry, which trading does not need (AD-67)
+        agent_repo = oxs_repository("AgentRepository", AGENT_REPOSITORY)
         gateway_repo = ecr.Repository(
             self, "GatewayRepository", repository_name=GATEWAY_REPOSITORY, removal_policy=cdk.RemovalPolicy.RETAIN,
             image_tag_mutability=ecr.TagMutability.IMMUTABLE)
         oxs_image = ecs.ContainerImage.from_ecr_repository(oxs_repo, tag=image_tag)
+        agent_image = ecs.ContainerImage.from_ecr_repository(agent_repo, tag=image_tag)
 
         # Connection settings of the accounts, injected from SSM before the container starts (AD-9)
         params = {}
@@ -177,15 +197,15 @@ class ComputeStack(cdk.Stack):
             return secrets
 
         # One oxs task definition (oxs-live, oxs-data-update, oxs-research), ARM64 (AD-2)
-        def oxs_task(name, size, names, run_role):
+        def oxs_task(name, size, names, run_role, image=oxs_image, environment=None):
             task = ecs.FargateTaskDefinition(
                 self, f"{name}Task", family=name, cpu=size[0], memory_limit_mib=size[1],
                 runtime_platform=ecs.RuntimePlatform(cpu_architecture=ecs.CpuArchitecture.ARM64,
                                                      operating_system_family=ecs.OperatingSystemFamily.LINUX),
                 execution_role=execution_role, task_role=run_role)
             task.add_container(
-                name, container_name=name, image=oxs_image, essential=True, stop_timeout=STOP_TIMEOUT,
-                environment={"OXS_S3_BUCKET": env_config.bucket_name},
+                name, container_name=name, image=image, essential=True, stop_timeout=STOP_TIMEOUT,
+                environment={"OXS_S3_BUCKET": env_config.bucket_name, **(environment or {})},
                 secrets=connection(names),
                 logging=ecs.LogDriver.aws_logs(stream_prefix=name, log_group=logs.LogGroup(
                     self, f"{name}Logs", log_group_name=log_group(name), retention=logs.RetentionDays.ONE_MONTH,
@@ -194,8 +214,11 @@ class ComputeStack(cdk.Stack):
 
         self.live_task = oxs_task(LIVE_TASK, LIVE_SIZE, accounts.values(), task_role)
         self.data_task = oxs_task(DATA_TASK, DATA_SIZE, data_accounts.values(), data_role)
-        # oxs-research: no IBKR settings, its own role (AD-63)
-        self.research_task = oxs_task(RESEARCH_TASK, RESEARCH_SIZE, [], research_role)
+        # oxs-research: no IBKR settings, its own role (AD-63), image and trace (AD-67)
+        self.research_task = oxs_task(RESEARCH_TASK, RESEARCH_SIZE, [], research_role, agent_image, TRACE_ENVIRONMENT)
+        # X-Ray does not create the log group of the spans
+        logs.LogGroup(self, "TraceLogs", log_group_name=TRACE_LOG_GROUP, retention=logs.RetentionDays.ONE_MONTH,
+                      removal_policy=cdk.RemovalPolicy.DESTROY)
 
         # IB Gateway: community image with IBC (AD-43, AD-44), x86_64 only (AD-2)
         gateway_task = ecs.FargateTaskDefinition(

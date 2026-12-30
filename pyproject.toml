@@ -43,6 +43,7 @@ agent = [           # langgraph engine of src/oxs/agent_hypothesis (engines/grap
     "langchain>=1.0",
     "langgraph>=1.0",
     "langchain-aws>=1.0",
+    "aws-opentelemetry-distro>=0.18.0",            # traces for AgentCore Observability (common/tracing.py, opentelemetry-instrument)
 ]
 infra = [           # AWS CDK app (infra/); `cdk synth` also needs Node.js
     "aws-cdk-lib>=2.170",

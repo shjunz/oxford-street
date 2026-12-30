@@ -45,6 +45,7 @@ legend top left
   $LINK_I
   $LINK_Q
   $LINK_S
+  $LINK_U
   <b>步骤编号</b>（和任务流程图同一套）
   $STEP_HEAD
   $STEP_TK1()
@@ -92,8 +93,8 @@ rectangle "IBKR 交易服务器\n账户、持仓、行情、订单" as IBKR <<ne
 
 ' ---- 公共依赖：所有 service、task 共用，排在 ECS cluster 右边 ----
 rectangle "公共依赖（所有 service、task 共用）" as DEPS <<grp>> {
-  rectangle "<$ElasticContainerRegistry{scale=0.4,color=#ED7100}>\n$aws("ECR")\n$res("oxs")、$res("ib-gateway")\nⒷ 每个 task 启动时拉 image" as ECR <<aws>>
-  rectangle "<$CloudWatch{scale=0.4,color=#E7157B}>\n$aws("CloudWatch Logs")\n每个 service、task 一个 $awst("log group")\n保留 30 天\nⒾ 每个 task 写日志" as CWL <<aws>>
+  rectangle "<$ElasticContainerRegistry{scale=0.4,color=#ED7100}>\n$aws("ECR")\n$res("oxs")、$res("oxs-agent")（只给 $ecs("oxs-research")）、$res("ib-gateway")\nⒷ 每个 task 启动时拉 image" as ECR <<aws>>
+  rectangle "<$CloudWatch{scale=0.4,color=#E7157B}>\n$aws("CloudWatch Logs")\n每个 service、task 一个 $awst("log group")\n保留 30 天\nⒾ 每个 task 写日志\nⓊ $ecs("oxs-research") 另写 trace" as CWL <<aws>>
 }
 
 ' 主流程：schedule → task；第 5 种从 oxs-research-sg 的组框出发（组里只有它），线从组框右边出来，不穿过 oxs-live-sg

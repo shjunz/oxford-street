@@ -276,6 +276,7 @@ def test_compare_writes_a_blind_file(data_dir, tmp_path, monkeypatch):
     """
 
     monkeypatch.setattr(workflow_hy, "run_id", lambda: "20261228T230000Z")
+    monkeypatch.setattr(workflow_hy, "load_config", lambda: {**llm.load_config(), "engine": "native"})
     extract_news.save(FedNews(), TODAY, {"press_all": [A1], "speeches": []}, False)
     workflow_hy.research_hypothesis(TODAY, FakeBedrock([SUMMARIES, _propose()]))
     client = FakeBedrock([_propose(_hypothesis()), _move("propose"), _propose(_hypothesis()), _move("criticise"),

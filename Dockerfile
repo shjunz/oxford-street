@@ -1,7 +1,7 @@
-# Dockerfile - Image oxs: the code of the ECS tasks oxs-live, oxs-data-update and oxs-research.
+# Dockerfile - Images oxs (ECS tasks oxs-live, oxs-data-update) and oxs-agent (oxs-research, AD-67).
 #
-# Build it with `make image` (linux/arm64, for Graviton Fargate, AD-2): the tag and OXS_GIT_SHA are
-# the current commit (AD-31). The task definition gives the command, e.g.
+# Build both with `make image` (linux/arm64, for Graviton Fargate, AD-2): the tag and OXS_GIT_SHA are
+# the current commit (AD-31), and OXS_EXTRAS the dependencies, the only difference between the two. The task definition gives the command, e.g.
 #     python -m oxs.live rebalance strategy_example --submit
 #     python -m oxs.etl.workflow.workflow_md --account STRATEGY_EXAMPLE
 #
@@ -24,8 +24,9 @@ WORKDIR /app
 # import: no research extra (scipy, statsmodels, numba). uv's download cache is a build cache mount,
 # so it is not left in the image
 COPY pyproject.toml uv.lock ./
+ARG OXS_EXTRAS="--extra live --extra aws"
 RUN --mount=type=cache,target=/root/.cache/uv \
-    uv sync --locked --no-dev --extra live --extra aws --no-install-project
+    uv sync --locked --no-dev $OXS_EXTRAS --no-install-project
 
 # Code and strategy configs; records/ in the image are replaced by the S3 version at task start (step TK5)
 COPY src ./src

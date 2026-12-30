@@ -57,14 +57,34 @@ def test_oxs_tasks_get_the_bucket_and_connection_settings(tasks):
 
 def test_research_task_has_its_own_role_and_no_ibkr_settings(tasks):
     """
-    oxs-research: the oxs image, only OXS_S3_BUCKET, no IBKR setting, task role oxs-research (AD-63).
+    oxs-research: the oxs-agent image (AD-67), no IBKR setting, task role oxs-research (AD-63); the
+    trading tasks keep the oxs image and get no trace settings.
     """
 
     research, = tasks["oxs-research"]["ContainerDefinitions"]
-    assert research["Environment"] == [{"Name": "OXS_S3_BUCKET", "Value": "oxs-test-bucket"}]
+    env = {e["Name"]: e["Value"] for e in research["Environment"]}
+    assert env["OXS_S3_BUCKET"] == "oxs-test-bucket" and env["AGENT_OBSERVABILITY_ENABLED"] == "true"
+    assert not any("IBKR" in n for n in env)
     assert "Secrets" not in research and "abc123" in json.dumps(research["Image"])
+    assert "AgentRepository" in json.dumps(research["Image"])
+    for name in ("oxs-live", "oxs-data-update"):
+        assert "AgentRepository" not in json.dumps(tasks[name]["ContainerDefinitions"][0]["Image"])
     role = json.dumps(tasks["oxs-research"]["TaskRoleArn"])
     assert "ResearchRole" in role and "ResearchRole" not in json.dumps(tasks["oxs-live"]["TaskRoleArn"])
+
+def test_spans_go_to_their_own_log_group(compute, resources, tasks):
+    """
+    The spans of oxs-research go to a log group the stack creates, kept 30 days; OpenTelemetry logs and
+    metrics are off (AD-67).
+    """
+
+    research, = tasks["oxs-research"]["ContainerDefinitions"]
+    env = {e["Name"]: e["Value"] for e in research["Environment"]}
+    headers = dict(h.split("=") for h in env["OTEL_EXPORTER_OTLP_TRACES_HEADERS"].split(","))
+    group, = [g["Properties"] for g in resources(compute, "AWS::Logs::LogGroup").values()
+              if g["Properties"]["LogGroupName"] == headers["x-aws-log-group"]]
+    assert group["RetentionInDays"] == 30 and headers["x-aws-log-stream"]
+    assert env["OTEL_LOGS_EXPORTER"] == env["OTEL_METRICS_EXPORTER"] == "none"
 
 def test_live_and_data_update_have_their_own_roles(tasks):
     """
@@ -109,11 +129,11 @@ def test_one_gateway_at_a_time(compute, resources):
 
 def test_images_are_kept_and_never_retagged(compute, resources):
     """
-    Both ECR repositories outlive the stack and have immutable tags (AD-31).
+    The ECR repositories outlive the stack and have immutable tags (AD-31).
     """
 
     repos = {r["Properties"]["RepositoryName"]: r for r in resources(compute, "AWS::ECR::Repository").values()}
-    assert set(repos) == {"oxs", "ib-gateway"}
+    assert set(repos) == {"oxs", "oxs-agent", "ib-gateway"}
     assert all(r["DeletionPolicy"] == "Retain" and r["Properties"]["ImageTagMutability"] == "IMMUTABLE"
                for r in repos.values())
 
@@ -234,7 +254,7 @@ def test_run_task_pins_the_revision_and_command(schedules):
     assert '\\"Command\\":[\\"python\\",\\"-m\\",\\"oxs.etl.workflow.workflow_fn\\"]' in news
     assert '{"Ref": "oxsdataupdateTask' in news and "--account" not in news
     research = json.dumps(schedules["oxs-research"]["Target"]["Input"])
-    assert '\\"Command\\":[\\"python\\",\\"-m\\",\\"oxs.agent_hypothesis\\",\\"run\\"]' in research
+    assert '\\"Command\\":[\\"opentelemetry-instrument\\",\\"python\\",\\"-m\\",\\"oxs.agent_hypothesis\\",\\"run\\"]' in research
     assert '{"Ref": "oxsresearchTask' in research and "ResearchSg" in research and "TaskSg" not in research
 
 def test_scheduler_role_starts_only_the_three_tasks(compute, resources):

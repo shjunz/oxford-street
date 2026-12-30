@@ -31,6 +31,7 @@ legend top left
   $LINK_H
   $LINK_M
   $LINK_S
+  $LINK_U
 endlegend
 
 ' ---- 谁：container、AWS service、人 ----
@@ -52,7 +53,7 @@ rectangle "$aws("IAM")：每个 role 只能访问列出的资源" as IAM <<grp>>
   rectangle "<$IdentityandAccessManagement{scale=0.4,color=#DD344C}>\n<b>$res("oxs-scheduler")</b>\n只有 $awst("ecs:RunTask")、$awst("iam:PassRole")" as ROLES <<aws>>
   rectangle "<$IdentityandAccessManagement{scale=0.4,color=#DD344C}>\n<b>$awst("task execution role") $res("oxs-task-execution")</b>\n拉 image、读连接设置和密钥、写日志" as ROLEX <<aws>>
   rectangle "<$IdentityandAccessManagement{scale=0.4,color=#DD344C}>\n<b>$awst("task role") $res("ib-gateway")</b>\n无（不访问任何 AWS 资源）" as ROLEG <<aws>>
-  rectangle "<$IdentityandAccessManagement{scale=0.4,color=#DD344C}>\n<b>$awst("task role") $res("oxs-research")</b>\n读写 research/，读 providers/fed/、gold/\n调用 Amazon Nova Micro" as ROLER <<aws>>
+  rectangle "<$IdentityandAccessManagement{scale=0.4,color=#DD344C}>\n<b>$awst("task role") $res("oxs-research")</b>\n读写 research/，读 providers/fed/、gold/\n调用 Amazon Nova Micro、写自己的 trace" as ROLER <<aws>>
   rectangle "<$IdentityandAccessManagement{scale=0.4,color=#DD344C}>\n<b>$awst("task role") $res("oxs-data-update")</b>\n读写 providers/、gold/、feature/、research/news/" as ROLED <<aws>>
   rectangle "<$IdentityandAccessManagement{scale=0.4,color=#DD344C}>\n<b>$awst("task role") $res("oxs")</b>\n读写 providers/、gold/、strategy/、accounts/，读 feature/" as ROLET <<aws>>
 }
@@ -63,6 +64,7 @@ rectangle "role 能访问的资源" as RES <<grp>> {
   rectangle "<$ElasticContainerService{scale=0.4,color=#ED7100}>\n$awst("ECS control plane")\n$awst("RunTask")" as ECSCP <<aws>>
   rectangle "<$SystemsManagerParameterStore{scale=0.4,color=#E7157B}>\n$aws("SSM Parameter Store")\n$res("/oxs/ibkr/")（I5）" as SSM <<aws>>
   rectangle "$aws("Amazon Bedrock")\nAmazon Nova Micro" as BR <<aws>>
+  rectangle "<$CloudWatchLogs{scale=0.4,color=#E7157B}>\n$aws("X-Ray") → $aws("CloudWatch Logs")\n$res("/aws/bedrock-agentcore/runtimes/oxs-research")" as TRACE <<aws>>
   rectangle "<$SimpleStorageService{scale=0.4,color=#7AA116}>\n$aws("S3") bucket $res("oxs-s3-bucket-1213")\n每个 role 只能用列出的 prefix" as S3 <<aws>>
 }
 
@@ -79,6 +81,7 @@ ROLET "Ⓗ" --> S3
 ROLED "Ⓗ" --> S3
 ROLER "Ⓗ" --> S3
 ROLER "Ⓢ" --> BR
+ROLER "Ⓤ" --> TRACE
 ROLEX "Ⓒ Ⓓ" --> SSM
 ROLES --> ECSCP
 ROLEL --> CTRL

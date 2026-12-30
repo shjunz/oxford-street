@@ -23,7 +23,7 @@ AD、NFR、PD 编号（决策、非功能需求、待定）和故障模式见上
 | ECS service `ib-gateway` | live 全天 desired count = 1；paper 阶段 schedule 4 在窗口内改成 1、窗口外 0（同一 IBKR 用户名同时只能有一个会话）；service discovery `ib-gateway.oxs.local` | x86_64（IBKR 只有 x64 安装包） | `ib-gateway`（linux/amd64）：社区 image gnzsnz/ib-gateway（IB Gateway + IBC + Xvfb，AD-44） | image 自带 | IBKR 用户名、密码（I5 安全） | 0.5 vCPU / 2 GB（AD-33） | live 一直运行，paper 阶段只在窗口内；每天 16:05（芝加哥时间，CME 每日休市内）由 IBC 在 container 里重启，不停 task（AD-45） | ECS service 保持 desired count 个在运行 | `/ecs/ib-gateway` |
 | ECS task `oxs-live` | schedule 1、2；每个请求启动一次，每次独立运行、互不重叠 | ARM64（Graviton） | `oxs`（linux/arm64）；1 个 container、无 sidecar | `rebalance {name} --submit`、`performance {name}` | `OXS_S3_BUCKET`、`IBKR_*` | 0.5 vCPU / 2 GB（AD-49） | 50 分钟后自己停止；task lock 60 分钟后过期，task 被强制停止时这个策略最多 60 分钟不能调仓，做日内调仓前要缩短 | 启动失败由 EventBridge 重试，最多 10 分钟（AD-28）；`rebalance --submit` 只在调仓时间点后 10 分钟内运行（AD-24） | `/ecs/oxs-live` |
 | ECS task `oxs-data-update` | schedule 3；每个交易日休市后一次 | ARM64（Graviton） | `oxs`（和 oxs-live 同一个） | `data_update_{provider}` | `IBKR_*`（I5 安全）；`data_update_fed` 不用 | 先用 1 vCPU / 4 GB，部署后按用量调整 | 没有时间限制；增量更新 | 整体重跑（每一步幂等）；启动失败由 EventBridge 重试，最多 10 分钟（AD-28） | `/ecs/oxs-data-update` |
-| ECS task `oxs-research` | schedule 5；每个交易日一次 | ARM64（Graviton） | `oxs`（和 oxs-live 同一个） | `research_hypothesis` | `OXS_S3_BUCKET` | 0.5 vCPU / 2 GB（AD-63） | 每次约 5 分钟 | 不重试；当天的 token 到上限时标出触顶、正常结束（AD-61） | `/ecs/oxs-research` |
+| ECS task `oxs-research` | schedule 5；每个交易日一次 | ARM64（Graviton） | `oxs-agent`（AD-67） | `research_hypothesis` | `OXS_S3_BUCKET`、发送 trace 的 `OTEL_*` 等（AD-67） | 0.5 vCPU / 2 GB（AD-63） | 每次约 5 分钟 | 不重试；当天的 token 到上限时标出触顶、正常结束（AD-61） | `/ecs/oxs-research` |
 | ECS task `daily_sim` | 未定义（PD-22） | 未定义 | 未定义 | 未定义 | 未定义 | 未定义 | 未定义 | 未定义 | 未定义 |
 
 - **重试和 client ID**：task 启动以后失败不自动重试（AD-28）；同时运行的程序每个策略、每种命令各一个固定的 client ID（AD-34）。
@@ -80,18 +80,19 @@ Quant Developer 在本机 `infra/` 下运行 `npx aws-cdk deploy <stack> -c env=
 发布流程指代码从 Git 仓库到正在运行的 task 要经过的步骤，以及出错时怎么回滚。
 
 1. **测试**：make 里哪些检查要先通过：未定义（PD-20）。
-2. **构建**：在 Quant Developer 本机构建、准备两个 image（AD-30）。
+2. **构建**：在 Quant Developer 本机构建、准备三个 image（AD-30）。
    - `oxs`：仓库根目录的 `Dockerfile`，`make image` 构建 linux/arm64（Graviton）；image 里设 `OXS_GIT_SHA` = 当前提交，工作区有没提交的改动时拒绝构建。只装 task 用到的依赖，不加 provenance、SBOM 记录，ECR 只保留最近 3 个（AD-58）。image 里只有 `src/`、`strategy/` 和 `docs/3_architecture/Data_architecture/D3_physical/schemas/`：`oxs.agent_hypothesis` 用这些 D3 schema 校验模型的回答和写出的文件。task 运行时只写 `data/`、`strategy/`、`accounts/`，这三个文件夹归非 root 用户 `oxs`，其他地方不可写；代码新增写本地的文件夹时要同时改 `Dockerfile`，`tests/unit_test/runtime/test_task.py` 会检查。
+   - `oxs-agent`：同一个 `Dockerfile`，`make image` 一起构建，多装 `agent` extra，不装 `live` extra，只给 `oxs-research` 用（AD-67）；ECR 也只保留最近 3 个。
    - `ib-gateway`：linux/amd64（IBKR 只有 x64 安装包）；社区 image `gnzsnz/ib-gateway` 的 stable 系列（AD-44），版本写在 `cdk.json` 的 `ib_gateway_version`，`make ib-gateway-image` 原样复制到我们的 ECR，打印 digest 写进 `ib_gateway_digest`，task definition 按 digest 引用（AD-43）。
    - image tag 用 git sha 或 IB Gateway 版本号，不用 `latest`；ECR 的 tag 不能覆盖（AD-31）。
-3. **推送**：`make push-image` 把 `oxs` 推到 ECR，经 internet，HTTPS。
+3. **推送**：`make push-image` 把 `oxs`、`oxs-agent` 推到 ECR，经 internet，HTTPS；两个 image 用同一个 tag，每次都要一起推送。
 4. **部署**：本机在 `infra/` 下先运行 `npx aws-cdk diff -c env=prod`，看哪些 stack 有变化，再用 `npx aws-cdk deploy <有变化的 stack> -c env=prod` 一次部署所有有变化的 stack，只在周末或收盘后发布。只改了 `src/`、`strategy/` 时一般只有 `oxs-compute` 有变化；改了 `infra/` 时其他 stack 也可能有变化，例如 dashboard、alarm 在 `oxs-ops`。`oxs-ops` 依赖 `oxs-compute`，一条命令部署时 CDK 先部署 `oxs-compute`；只部署 `oxs-ops` 时 CDK 也会带上 `oxs-compute`，不想动 `oxs-compute` 就加 `--exclusively`。task definition 的 image tag 是当前提交（`-c image_tag=…` 可以指定），ECS 生成新的 task definition 版本；当前提交没有推送 image 时（例如只改了 `infra/`、`docs/`），要用 `-c image_tag=<正在运行的 git sha>`，否则 task 拉不到 image。
 5. **换新版本**：
    - `oxs-live`、`oxs-data-update`：schedule 和 task definition 在同一个 stack，同一次 deploy 把 schedule 改成新版本号（AD-25、AD-32）。
    - `ib-gateway`：先停旧的再起新的（`minimumHealthyPercent = 0`），因为同一 IBKR 用户名只能有一个会话；只在收盘后发布，短暂断开可以接受（AD-38）。
    - 名字固定的资源要重建（例如 budget 改通知线）：CloudFormation 先建新的、再删旧的，同名会失败、回滚；`cdk diff` 里名字固定的资源出现 "may be replaced" 时，先用 `aws budgets describe-budget` 之类的命令存下旧配置，删掉旧资源，马上 deploy，不改名字绕过去（2026-12-27）。
    - schedule 换 schedule group（AD-64）：在非交易时间分两次 deploy `oxs-compute`，两次都带正在运行的 `image_tag`。第一次本机临时让 `_schedules` 建好 group 和 role 就返回（不提交），删掉旧 group 和里面的 schedule；第二次用提交的代码在新 group 里建回来，两次之间没有 schedule。原地改会到新 group 里找、找不到；新建再删旧会因为同名、建不出来。之后再 deploy `oxs-ops`，最后核对 ENABLED 的 schedule 和换 group 前一条不差。
-6. **回滚**：用上一个提交 deploy：`npx aws-cdk deploy oxs-compute -c env=prod -c image_tag=<上一个 git sha>`，schedule 指向用旧 image 的版本（AD-39）。
+6. **回滚**：用上一个提交 deploy：`npx aws-cdk deploy oxs-compute -c env=prod -c image_tag=<上一个 git sha>`，schedule 指向用旧 image 的版本（AD-39）。第一个有 `oxs-agent` 的提交之前的版本没有这个 image：退回它们时要用那个提交的代码 deploy，不能只改 `image_tag`，否则 `oxs-research` 拉不到 image（交易不受影响）。
 
 待办：
 
@@ -102,12 +103,13 @@ Quant Developer 在本机 `infra/` 下运行 `npx aws-cdk deploy <stack> -c env=
 资源指本 domain 在 AWS 里实际建出的每个资源，包括 ECS cluster、task definition、service、ECR repository 和每条 schedule。表由 `make infra-resources` 先运行 `cdk synth`，再用 [render/resources.py](../render/resources.py) 读 `infra/cdk.out` 的 CloudFormation template 生成，和部署的资源一致；名字以这张表为准。
 
 <!-- resources:start -->
-本表由 `make infra-resources` 从 `cdk synth` 的 CloudFormation template 生成，共 30 个资源，不要手改。
+本表由 `make infra-resources` 从 `cdk synth` 的 CloudFormation template 生成，共 31 个资源，不要手改。
 
 | AWS service | 资源类型 | 名字 | 主要设置 | CDK 文件 |
 | --- | --- | --- | --- | --- |
 | ECR | Repository | `ib-gateway` | tag IMMUTABLE；没有 lifecycle rule | `infra/compute_stack.py` |
 | ECR | Repository | `oxs` | tag IMMUTABLE；keep the last 3 tagged images | `infra/compute_stack.py` |
+| ECR | Repository | `oxs-agent` | tag IMMUTABLE；keep the last 3 tagged images | `infra/compute_stack.py` |
 | ECS | Cluster | `oxs` | — | `infra/compute_stack.py` |
 | ECS | Service | `ib-gateway` | desired count 0；minimumHealthyPercent 0、maximumPercent 100 | `infra/compute_stack.py` |
 | ECS | TaskDefinition | `ib-gateway` | 0.5 vCPU / 2 GB，X86_64；1 个 container | `infra/compute_stack.py` |

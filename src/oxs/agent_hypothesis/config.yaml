@@ -42,8 +42,8 @@ max_article_chars: 20000
 max_price_days: 90
 
 # 提出假设用哪个引擎：native = engines/native.py，只有 hypothesis agent；langgraph = engines/graph.py，supervisor、hypothesis、critic 三个 agent
-# （要装 agent extra，oxs image 里没有，所以 AWS 上只能用 native）
-engine: native
+# （要装 agent extra；AWS 上的 image oxs-agent 装了，本机运行 uv sync --all-extras）。langgraph 出问题时改回 native
+engine: langgraph
 
 # langgraph 引擎：critic 最多把假设退回修改几次
 max_revisions: 2
