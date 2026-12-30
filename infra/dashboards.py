@@ -2,7 +2,7 @@
 dashboards.py - Sections and widgets of the two CloudWatch dashboards OXS-Infra and OXS-Strategy.
 """
 
-# Both dashboards share the component mapping of oxs.runtime.timing.COMPONENTS (step numbers of step-mapping.csv,
+# Both dashboards share the component mapping of oxs.runtime.timing.COMPONENTS (step numbers of workflow_registry.md,
 # AD-60): every step line {"oxs_step": ..., "component": ...} of a run is grouped by it. The widgets
 # read the JSON log lines of oxs.runtime.task (oxs_step, oxs_run, oxs_event) with Logs Insights;
 # only the four strategy metrics and the two success counts are CloudWatch metrics, so run, deployment

@@ -126,7 +126,7 @@
       "properties": {
         "step": {
           "type": "string",
-          "description": "环节名，以步骤编号（step-mapping.csv）开头，例如 RB3–RB4 data"
+          "description": "环节名，以步骤编号（workflow_registry.md）开头，例如 RB3–RB4 data"
         },
         "depth": {
           "type": "integer",
@@ -195,7 +195,7 @@
       "properties": {
         "step": {
           "type": "string",
-          "description": "哪一步的调用，以步骤编号（step-mapping.csv）开头，例如 HY2 filter and summarise；agent 写第几轮，例如 HY2 agent round 3"
+          "description": "哪一步的调用，以步骤编号（workflow_registry.md）开头，例如 HY2 filter and summarise；agent 写第几轮，例如 HY2 agent round 3"
         },
         "agent": {
           "enum": ["summary", "hypothesis", "supervisor", "critic"],

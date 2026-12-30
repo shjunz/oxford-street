@@ -366,7 +366,7 @@ CAT,CAT-9,AuditLog,12,objects,,,ObjectEntry[],是,新增或改动的对象,
 CAT,CAT-9,AuditLog,13,deleted,,,string[],是,在 S3 上删掉的 key（例如被替换的旧 gold 文件）,
 CAT,CAT-9,AuditLog,14,research,,,string,三选一,研究任务写,hypothesis
 CAT,CAT-9,AuditLog,15,llm_calls,,,object[],否,研究任务写：每次 LLM 调用一条，记步骤、模型、输入、输出、token 数、费用、耗时,
-CAT,CAT-9,AuditLog,14,steps,,,object[],否,每个环节的耗时：step（以 步骤编号（step-mapping.csv）开头）、depth、offset（从 started_at 起的秒数）、seconds,"[{""step"": ""RB3–RB4 data"", ""depth"": 0, ""offset"": 1.2, ""seconds"": 3.4}]"
+CAT,CAT-9,AuditLog,14,steps,,,object[],否,每个环节的耗时：step（以 步骤编号（workflow_registry.md）开头）、depth、offset（从 started_at 起的秒数）、seconds,"[{""step"": ""RB3–RB4 data"", ""depth"": 0, ""offset"": 1.2, ""seconds"": 3.4}]"
 CAT,CAT-9,AuditLog,15,deployment,FK,Deployment,string,否,实盘任务的 deployment id,strategy_example
 CAT,CAT-9,AuditLog,16,account,,,string,否,实盘任务的账户名,STRATEGY_EXAMPLE
 CAT,CAT-9,AuditLog,17,trading_mode,,,string,否,实盘任务的 deployment mode：paper 或 live,paper

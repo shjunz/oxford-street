@@ -1,13 +1,21 @@
 """
-build.py - Write the F4 functional-requirements deck and diagrams from docs/1_Functional_requirements/requirements.yaml.
+build.py - Write the functional-requirements diagrams and decks from docs/1_Functional_requirements/requirements.yaml.
 
-requirements.yaml is the only source: every page of docs/6_presentation/Functional requirement.pdf and every F1–F4 SVG
-is drawn from it, so change the registry and rerun, do not edit the outputs. The script first validates the registry
-(unique IDs, one accountable owner each, dependencies exist and have no cycle, every requirement is in a work package,
-evidence paths exist) and stops with a list of problems if any check fails. Run from the repository root with
-`make functional-requirements`, which keeps the matplotlib cache inside the repository:
+requirements.yaml is the only source, so change the registry and rerun, do not edit the outputs:
 
-    MPLCONFIGDIR=docs/1_Functional_requirements/render/.mplconfig .venv/bin/python \
+    F0-overview.svg         every requirement on one row, one column per line
+    F1_Requirement/         line 1: what is needed and why
+    F2_Function/            line 2: what the system should do
+    F3_Status/              line 3: what is built, what is deployed, what is missing
+    docs/6_presentation/    functional-requirements_<date>.pdf and roadmap_<date>.pdf (saved by decks.py)
+
+Lines 4 (who is responsible) and 5 (which code) are drawn by docs/2_Core_Entity/Role_Entity/render/role-map.py, which
+uses the drawing helpers and code_modules of this script. The script first validates the registry (unique IDs, one
+accountable owner each, dependencies exist and have no cycle, every requirement is in a work package, evidence paths
+exist and code paths belong to a module) and stops with a list of problems if any check fails. Run from the repository
+root with `make functional-requirements`, which keeps the matplotlib cache inside the repository:
+
+    MPLCONFIGDIR=docs/1_Functional_requirements/render/.mplconfig uv run --no-project python \\
         docs/1_Functional_requirements/render/build.py <repo root> [--preview <folder>]
 """
 
@@ -26,18 +34,41 @@ matplotlib.use("Agg")
 
 import matplotlib.pyplot as plt
 import yaml
-from matplotlib.backends.backend_pdf import PdfPages
 from matplotlib.font_manager import FontProperties
 from matplotlib.patches import Circle, Ellipse, FancyArrowPatch, FancyBboxPatch, Rectangle
 from matplotlib.textpath import TextToPath
+
+# The dated file names are shared with the other decks
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "render/presentation"))
+
+from decks import save_deck  # noqa: E402
 
 # %%
 # Constants
 
 # Inputs and outputs, relative to the repository root
-F4_DIR = Path("docs/1_Functional_requirements")
-REGISTRY = F4_DIR / "requirements.yaml"
-PDF_PATH = Path("docs/6_presentation/Functional requirement.pdf")
+FR_DIR = Path("docs/1_Functional_requirements")
+REGISTRY = FR_DIR / "requirements.yaml"
+OVERVIEW_SVG = FR_DIR / "F0-overview.svg"
+CAPABILITY_SVG = FR_DIR / "F1_Requirement/F1-1-capability-map.svg"
+# One file per capability group, in the order of GROUP_ORDER
+OBJECTIVE_SVGS = [FR_DIR / f"F1_Requirement/F1-2-{name}.svg" for name in
+                  ("1-data-research", "2-strategy-validation", "3-trading", "4-evaluation-platform")]
+FUNCTION_SVG = FR_DIR / "F2_Function/F2-1-function-map.svg"
+BEHAVIOUR_SVG = FR_DIR / "F2_Function/F2-2-behaviours.svg"
+STATUS_SVG = FR_DIR / "F3_Status/F3-1-status-heatmap.svg"
+GAP_SVG = FR_DIR / "F3_Status/F3-2-gaps.svg"
+
+# Code modules: folder, short name and part of the repository. src/ has one per C2 container; the first folder that
+# holds a path is its module
+MODULES = [("src/oxs/etl", "etl", "src"), ("src/oxs/research", "research", "src"),
+           ("src/oxs/agent_hypothesis", "agent_hypothesis", "src"), ("src/oxs/strategy_loader", "strategy_loader", "src"),
+           ("src/oxs/simulation", "simulation", "src"), ("src/oxs/execution", "execution", "src"),
+           ("src/oxs/risk/pre_trade", "risk/pre_trade", "src"), ("src/oxs/risk/post_trade", "risk/post_trade", "src"),
+           ("src/oxs/live", "live", "src"), ("src/oxs/broker_interface", "broker_interface", "src"),
+           ("src/oxs/runtime", "runtime", "src"), ("strategy", "strategy", "strategy"), ("infra", "infra", "infra"),
+           ("tests/unit_test", "单元测试", "tests"), ("tests/integration_test", "集成测试", "tests"),
+           ("tests/functional_test", "端到端测试", "tests")]
 
 # Slide size in inches (16:9) and the side margin
 W, H, M = 13.333, 7.5, 0.6
@@ -73,6 +104,9 @@ ROLE_CODE = re.compile(r"\b(QR|QD|DE|PM|RA|TR|PA|DEV|AIE|AO)\b")
 BOTTOM = 6.85
 
 _TEXT_TO_PATH = TextToPath()
+
+# Same SVG for the same registry: fixed ids (save_svg also leaves out the date)
+matplotlib.rcParams["svg.hashsalt"] = "oxs"
 
 
 # %%
@@ -243,7 +277,8 @@ class Page:
         plt.close(self.fig)
 
     def save_svg(self, path):
-        self.fig.savefig(path, format="svg", facecolor=WHITE)
+        Path(path).parent.mkdir(parents=True, exist_ok=True)
+        self.fig.savefig(path, format="svg", facecolor=WHITE, metadata={"Date": None})
         if Page.preview_dir:
             self.fig.savefig(Page.preview_dir / f"{Path(path).stem}.png", dpi=50, facecolor=WHITE)
         plt.close(self.fig)
@@ -413,6 +448,8 @@ def validate(data, root):
             for path in r["evidence"].get(key) or []:
                 if not (Path(root) / path).exists():
                     problems.append(f"{rid}: 证据路径不存在 {path}")
+                elif key != "docs" and not module_of(path):
+                    problems.append(f"{rid}: {path} 不属于任何代码模块（build.py 的 MODULES）")
         if not data["wp_of"].get(rid):
             problems.append(f"{rid}: 没有放进任何工作包")
     for wp in data["work_packages"]:
@@ -456,6 +493,42 @@ def validate(data, root):
     return problems
 
 
+def module_of(path):
+    """
+    Folder of the code module that holds a path, None outside src/, strategy/, infra/ and tests/.
+
+    Examples
+    --------
+    >>> module_of("src/oxs/risk/pre_trade/margin_limits.py"), module_of("tests/unit_test/etl/test_gold.py")
+    ('src/oxs/risk/pre_trade', 'tests/unit_test')
+    >>> module_of("Makefile") is None
+    True
+    """
+    return next((folder for folder, _, _ in MODULES if path.startswith(f"{folder}/")), None)
+
+
+def code_modules(r):
+    """
+    Folders of the code modules of a requirement, from the code and test paths of its evidence, in the order of MODULES.
+    """
+    paths = (r["evidence"].get("code") or []) + (r["evidence"].get("tests") or [])
+    found = {module_of(path) for path in paths}
+    return [folder for folder, _, _ in MODULES if folder in found]
+
+
+def code_text(r):
+    """
+    Code modules of a requirement as text, one line per part of the repository.
+    """
+    found = code_modules(r)
+    lines = []
+    for part in ("src", "strategy", "infra", "tests"):
+        names = [name for folder, name, p in MODULES if p == part and folder in found]
+        if names:
+            lines.append(f"{part}/" if names == [part] else f"{part}/ " + "、".join(names))
+    return "\n".join(lines) or "无代码"
+
+
 def short(r):
     return f"{r['id']} {r['name']}"
 
@@ -476,7 +549,7 @@ GROUP_ORDER = ["数据与研究", "策略与验证", "交易", "评估与平台"
 
 def draw_capability_map(p, data, x0, y0, w, h):
     """
-    F1: twelve capability tiles in four groups, one coloured square per requirement.
+    Twelve capability tiles in four groups, one coloured square per requirement.
     """
     gap = 0.22
     col_w = (w - 3 * gap) / 4
@@ -497,7 +570,7 @@ def draw_capability_map(p, data, x0, y0, w, h):
                    max_lines=1)
             sq = min(0.24, (col_w - 0.28) / len(frs) - 0.04)
             sy = y + 0.62
-            # The summary only fits on tall tiles (the SVG); the deck shows it on the F2 pages
+            # The summary only fits on tall tiles (the SVG); the deck shows it on the catalogue pages
             if tile_h >= 1.55:
                 p.text(cap["summary"], x + 0.14, y + 0.62, col_w - 0.28, size=9, color=TEXT, max_lines=2)
                 sy = y + tile_h - sq - 0.32
@@ -586,7 +659,7 @@ def draw_heatmap(p, data, x0, y0):
 
 def draw_fr_map(p, data, x0, y0):
     """
-    F2 overview: one row per capability, one box per requirement coloured by status.
+    One row per capability, one box per requirement coloured by status.
     """
     bw, bh, gx, gy, label_w = 1.62, 0.78, 0.1, 0.16, 2.3
     y = y0
@@ -672,7 +745,7 @@ def draw_dependency_view(p, data, view, x0, y0, w, h):
 
 def draw_roadmap(p, data, x0, y0, w, h):
     """
-    F4: work packages in three Now / Next / Later lanes.
+    Work packages in three Now / Next / Later lanes.
     """
     gap = 0.25
     lane_w = (w - 2 * gap) / 3
@@ -690,10 +763,12 @@ def draw_roadmap(p, data, x0, y0, w, h):
         for wp in wps:
             p.box(x, y, lane_w, ch, TINT, radius=0.05)
             p.rect(x, y, 0.06, ch, fills[horizon], zorder=3)
-            p.text(f"{wp['id']}  {wp['name']}", x + 0.15, y + 0.04, lane_w - 0.85, size=9.5, bold=True,
-                   color=DARK, max_lines=1)
-            p.text(f"{len(wp['frs'])} 条需求 · {wp['staff']}", x + 0.15, y + 0.04 + 0.2, lane_w - 0.85, size=8.5,
-                   color=GRAY, max_lines=2 if ch > 0.55 else 1)
+            # A lane with many packages has low cards: smaller text, closer to the top edge
+            low = ch < 0.46
+            p.text(f"{wp['id']}  {wp['name']}", x + 0.15, y + (0.02 if low else 0.04), lane_w - 0.85,
+                   size=8.5 if low else 9.5, bold=True, color=DARK, max_lines=1)
+            p.text(f"{len(wp['frs'])} 条需求 · {wp['staff']}", x + 0.15, y + (0.19 if low else 0.24), lane_w - 0.85,
+                   size=7.5 if low else 8.5, color=GRAY, max_lines=2 if ch > 0.55 else 1)
             p.tag(x + lane_w - 0.62, y + 0.06, wp["owner"], DARK, size=9, w=0.52, h=0.24)
             y += ch + 0.08
 
@@ -851,7 +926,7 @@ def p_capability_map(pdf, n, d):
 
 
 def p_heatmap(pdf, n, d):
-    p = Page(pdf, "能力热力图：实现状态和部署状态分开看，已实现不等于已部署", "第 2 部分 · F1 能力热力图",
+    p = Page(pdf, "能力热力图：实现状态和部署状态分开看，已实现不等于已部署", "第 2 部分 · F3 实现情况",
              subtitle="每格是该能力里处于这个状态的需求条数；颜色越深条数越多。左边看代码，右边看是否在 AWS 上运行。")
     draw_heatmap(p, d, M, p.top + 0.35)
     p.save(n)
@@ -893,7 +968,7 @@ def p_gap_overview(pdf, n, d):
     cat = Counter(r["category"] for r in d["requirements"])
     title = (f"缺口在哪里：{cat['improve']} 条是改进已有功能，{cat['complete'] + cat['planned']} 条是补完或完成计划，"
              f"{cat['new'] + cat['explore']} 条是新提议")
-    p = Page(pdf, title, "第 3 部分 · F3 缺口与负责人",
+    p = Page(pdf, title, "第 3 部分 · F3 缺口与下一步",
              subtitle="每格是该能力里属于这一类工作的需求条数；右边是这些需求排在 Now / Next / Later 的条数。")
     cats = list(d["categories"])
     label_w, cw, rh = 2.4, 1.6, 0.36
@@ -950,7 +1025,7 @@ def p_gaps(pdf, n, d):
         caps = [c["id"] for c in d["capabilities"] if c["group"] == group]
         frs = [r for r in d["requirements"] if r["cap"] in caps]
         frs.sort(key=lambda r: (order.index(r["horizon"]), r["id"]))
-        n = table_pages(pdf, n, f"{group}：每条需求还缺什么、下一步是什么、由谁负责", "第 3 部分 · F3 缺口与负责人",
+        n = table_pages(pdf, n, f"{group}：每条需求还缺什么、下一步是什么、由谁负责", "第 3 部分 · F3 缺口与下一步",
                         gap_cols(), frs, size=9.5, ctx=d,
                         subtitle="按 Now、Next、Later 排序；A 是唯一负责结果的岗位。交付物和验收标准见附录 B。")
     return n
@@ -963,12 +1038,12 @@ def p_raci(pdf, n, d):
     note = ("A 负责结果（每条只有一个）· R 做 · C 征求意见 · I 知会 · 业务验收是确认结果可以用的岗位。"
             "最低人员只说明这一条需求要什么人，不能相加。")
     return table_pages(pdf, n, "RACI：业务负责、工程实现和业务验收分开",
-                       "第 3 部分 · F3 RACI", cols, d["requirements"], size=9.5, ctx=d, note=note)
+                       "第 3 部分 · 谁负责（RACI）", cols, d["requirements"], size=9.5, ctx=d, note=note)
 
 
 def p_owner_balance(pdf, n, d):
     p = Page(pdf, "负责人分布：Quant Developer 是大多数需求的实现者，但不是大多数需求的负责人",
-             "第 3 部分 · F3 RACI 汇总",
+             "第 3 部分 · 谁负责（汇总）",
              subtitle="每个岗位作为 A、R、C 出现的需求条数。R 多说明工作量集中，A 多说明决策集中。")
     roles = [r["id"] for r in d["roles"]]
     cnts = [("A 负责", Counter(r["A"] for r in d["requirements"]), DARK),
@@ -1172,7 +1247,7 @@ def p_roles(pdf, n, d):
         def lst(items, n_max=6):
             out = items[:n_max]
             if len(items) > n_max:
-                out.append(f"另有 {len(items) - n_max} 条，见 F3 RACI")
+                out.append(f"另有 {len(items) - n_max} 条，见第 3 部分的 RACI")
             return out
 
         cards = [(f"改进已有功能（{len(existing)} 条）", lst([short(r) for r in existing]) or ["暂无"]),
@@ -1236,11 +1311,11 @@ def p_hiring(pdf, n, d):
 # %%
 # Part 7: roadmap and dependencies
 
-def p_roadmap(pdf, n, d):
+def p_roadmap(pdf, n, d, part="第 7 部分 · "):
     hz = Counter(r["horizon"] for r in d["requirements"])
     wz = Counter(wp["horizon"] for wp in d["work_packages"])
     p = Page(pdf, f"路线图：Now {wz['Now']} 个工作包解除阻塞，Next 做已有计划和研究基础，Later 留给真实资金和多策略",
-             "第 7 部分 · F4 产品路线图",
+             part + "产品路线图",
              subtitle=f"按需求条数：Now {hz['Now']}、Next {hz['Next']}、Later {hz['Later']}。右上角是负责岗位；不写交付日期。")
     draw_roadmap(p, d, M, p.top, W - 2 * M, BOTTOM - p.top)
     p.save(n)
@@ -1259,13 +1334,13 @@ def p_priority(pdf, n, d):
             Col("为什么排在这里", 6.98, lambda wp: d["by_id"][wp["frs"][0]]["reason"], size=10)]
     note = ("排序依据：业务和研究价值、运营风险、依赖关系、工作量、数据是否可得、人员、成本。「后续需求」是依赖这个工作包里需求的其他需求条数，"
             "由 depends 算出；理由取工作包第一条需求的 reason。")
-    return table_pages(pdf, n, "为什么这样排：先做解除阻塞最多、风险最大的事", "第 7 部分 · F4 产品路线图", cols,
+    return table_pages(pdf, n, "为什么这样排：先做解除阻塞最多、风险最大的事", "第 7 部分 · 产品路线图", cols,
                        d["work_packages"], size=10, ctx=d, note=note)
 
 
-def p_dependencies(pdf, n, d):
+def p_dependencies(pdf, n, d, part="第 7 部分 · "):
     for view in d["dependency_views"]:
-        p = Page(pdf, f"依赖图 · {view['name']}", "第 7 部分 · F4 依赖关系",
+        p = Page(pdf, f"依赖图 · {view['name']}", part + "依赖关系",
                  subtitle="箭头从被依赖的需求指向依赖它的需求；颜色是实现状态，方框里写时段。")
         draw_dependency_view(p, d, view, M, p.top, W - 2 * M, BOTTOM - p.top - 0.4)
         draw_legend(p, d, M, BOTTOM - 0.28, size=9, deploy_dot=False)
@@ -1280,7 +1355,7 @@ def p_work_packages(pdf, n, d):
             Col("需求", 3.6, lambda wp: "、".join(wp["frs"]), size=9.5, color=TEAL),
             Col("人员", 2.0, lambda wp: wp["staff"], size=10),
             Col("交付物", 3.33, lambda wp: wp["deliver"], size=10)]
-    return table_pages(pdf, n, "可以直接开工的工作包：每个都有负责人、需求和交付物", "第 7 部分 · F4 工作包", cols,
+    return table_pages(pdf, n, "可以直接开工的工作包：每个都有负责人、需求和交付物", "第 7 部分 · 工作包", cols,
                        d["work_packages"], size=10, ctx=d)
 
 
@@ -1338,51 +1413,96 @@ def p_questions(pdf, n, d):
 # %%
 # SVG diagrams
 
+def save_table_svg(d, path, title, note, cols, group=None):
+    """
+    Write one table per capability, below each other, with every requirement on one row.
+
+    Parameters
+    ----------
+    d : dict
+        Registry (load).
+    path : Path
+        SVG file.
+    title, note : str
+        Heading and the grey line under it.
+    cols : list of Col
+        Columns.
+    group : str or None
+        Draw only the capabilities of this group. All if None.
+    """
+    size, top, band = 10, 1.55, 0.42
+    groups = [(c, paginate(cols, [r for r in d["requirements"] if r["cap"] == c["id"]], 0, size, bottom=10 ** 6)[0])
+              for c in d["capabilities"] if group in (None, c["group"])]
+    width = sum(c.w for c in cols) + 2 * M
+    height = top + sum(band + 0.34 + sum(h for _, h in rows) + 0.25 for _, rows in groups) + 0.2
+    p = Page(None, w=width, h=height)
+    p.text(title, M, 0.25, width - 2 * M, size=20, bold=True, color=DARK)
+    p.text(note, M, 0.72, width - 2 * M, size=11, color=GRAY)
+    draw_legend(p, d, M, 1.08, size=10, deploy_dot=False)
+    y = top
+    for cap, rows in groups:
+        p.text(f"{cap['name']} · {len(rows)} 条", M, y, width - 2 * M, band, size=13, bold=True, color=TEAL,
+               valign="middle")
+        y = draw_table(p, cols, rows, y + band, size=size, ctx=d) + 0.25
+    p.save_svg(path)
+
+
 def write_svgs(d, root):
-    out = Path(root) / F4_DIR
+    """
+    Write the overview and the diagrams of lines 1 to 3.
+    """
+    root = Path(root)
+    total = len(d["requirements"])
+
+    def names(codes):
+        return "、".join(role_name(d, code) for code in codes)
+
+    name = Col("需求", 2.5, lambda r: f"{r['id'].removeprefix('FR-')}\n{r['name']}", bold=True, color=DARK)
+    status = Col("实现", 1.0, lambda r: r["status"], kind="status")
+    deploy = Col("部署", 1.15, lambda r: r["deploy"], kind="deploy")
+
+    save_table_svg(d, root / OVERVIEW_SVG, f"F0 · 总表：{total} 条需求，从左到右看五条线",
+                   "1 需求 → 2 功能 → 3 实现情况 → 4 谁负责 → 5 对应代码。计划、提议、待确认的需求列出的是以后要改的代码。编号省略了开头的 FR-。",
+                   [Col("1 需求", 2.5, name.get, bold=True, color=DARK),
+                    Col("为什么需要", 3.3, lambda r: r["objective"]),
+                    Col("2 功能", 5.0, lambda r: r["behaviour"]),
+                    Col("3 实现", 1.0, status.get, kind="status"), deploy,
+                    Col("4 谁负责", 1.9, lambda r: role_name(d, r["A"]), bold=True),
+                    Col("谁动手做", 2.1, lambda r: names(r["R"])),
+                    Col("5 对应代码", 3.6, code_text)])
+
     p = Page(None, w=W, h=8.9)
-    p.text("F1 · 业务能力地图与实现状态", M, 0.25, 10, size=20, bold=True, color=DARK)
+    p.text("F1-1 · 业务能力地图：12 个能力，每条需求一个色块", M, 0.25, 12, size=20, bold=True, color=DARK)
     draw_capability_map(p, d, M, 0.85, W - 2 * M, 7.4)
     draw_legend(p, d, M, 8.45, size=9.5)
-    p.save_svg(out / "F1-capability-map.svg")
-
-    p = Page(None, w=W, h=6.9)
-    p.text("F1 · 能力热力图：实现状态和部署状态", M, 0.25, 10, size=20, bold=True, color=DARK)
-    draw_heatmap(p, d, M, 1.3)
-    p.save_svg(out / "F1-capability-heatmap.svg")
+    p.save_svg(root / CAPABILITY_SVG)
+    in_group = Counter(d["cap"][r["cap"]]["group"] for r in d["requirements"])
+    for i, (group, path) in enumerate(zip(GROUP_ORDER, OBJECTIVE_SVGS, strict=True), start=1):
+        save_table_svg(d, root / path, f"F1-2-{i} · {group}：{in_group[group]} 条需求的目标和理由",
+                       "编号省略了开头的 FR-。使用者是提出或使用这个需求的岗位。",
+                       [name, Col("使用者", 1.9, lambda r: role_name(d, r["user"])),
+                        Col("目标", 4.6, lambda r: r["objective"]), Col("为什么重要", 5.6, lambda r: r["why"]), status],
+                       group=group)
 
     width = 2.3 + 9 * 1.72 + 2 * M
     p = Page(None, w=width, h=12 * 0.94 + 2.0)
-    p.text("F2 · 功能需求地图（颜色是实现状态，方框底部是部署状态）", M, 0.25, width - 2 * M, size=20, bold=True,
+    p.text("F2-1 · 功能地图（颜色是实现状态，方框底部是部署状态）", M, 0.25, width - 2 * M, size=20, bold=True,
            color=DARK)
     draw_legend(p, d, M, 0.8, size=10, deploy_dot=False)
     draw_fr_map(p, d, M, 1.3)
-    p.save_svg(out / "F2-functional-requirements.svg")
+    p.save_svg(root / FUNCTION_SVG)
+    save_table_svg(d, root / BEHAVIOUR_SVG, "F2-2 · 每个功能：系统应该做什么", "已实现的功能写的是现在的行为，其他状态写的是做完以后的行为。编号省略了开头的 FR-。",
+                   [name, Col("系统应该做什么", 8.6, lambda r: r["behaviour"]), status, deploy])
 
-    cols = raci_cols(d, 3.4, [Col("实现", 1.0, lambda r: r["status"], kind="status"),
-                              Col("时段", 0.65, lambda r: r["horizon"], size=9.5),
-                              Col("还缺什么", 5.0, lambda r: r["gap"], size=9.5)])
-    table = paginate(cols, d["requirements"], 0.9, 9.5, bottom=10 ** 6)[0]
-    width = sum(c.w for c in cols) + 2 * M
-    p = Page(None, w=width, h=0.9 + 0.34 + sum(h for _, h in table) + 0.4)
-    p.text("F3 · 缺口与负责人矩阵（A 负责 · R 实现 · C 征求意见 · I 知会）", M, 0.25, width - 2 * M, size=20,
-           bold=True, color=DARK)
-    draw_table(p, cols, table, 0.9, size=9.5, ctx=d)
-    p.save_svg(out / "F3-gap-ownership-matrix.svg")
-
-    p = Page(None, w=W, h=7.6)
-    p.text("F4 · 产品路线图（Now / Next / Later 工作包）", M, 0.25, 10, size=20, bold=True, color=DARK)
-    draw_roadmap(p, d, M, 0.85, W - 2 * M, 6.5)
-    p.save_svg(out / "F4-product-roadmap.svg")
-
-    views = d["dependency_views"]
-    p = Page(None, w=W, h=0.9 + len(views) * 5.0)
-    p.text("F4 · 需求依赖图（箭头从被依赖的需求指向依赖它的需求）", M, 0.25, 12, size=20, bold=True, color=DARK)
-    for i, view in enumerate(views):
-        y = 0.9 + i * 5.0
-        p.text(view["name"], M, y, 12, size=14, bold=True, color=TEAL)
-        draw_dependency_view(p, d, view, M, y + 0.4, W - 2 * M, 4.3)
-    p.save_svg(out / "F4-dependencies.svg")
+    p = Page(None, w=W, h=6.9)
+    p.text("F3-1 · 实现状态和部署状态：每个能力各有几条需求", M, 0.25, 12, size=20, bold=True, color=DARK)
+    draw_heatmap(p, d, M, 1.3)
+    p.save_svg(root / STATUS_SVG)
+    save_table_svg(d, root / GAP_SVG, "F3-2 · 每条需求做到哪一步、还缺什么、下一步做什么",
+                   "时段：Now 现在做，Next 接着做，Later 以后做。编号省略了开头的 FR-。",
+                   [name, status, deploy, Col("现有限制", 4.4, lambda r: r["limits"]),
+                    Col("还缺什么", 3.4, lambda r: r["gap"]), Col("下一步", 4.4, lambda r: "；".join(r["actions"])),
+                    Col("时段", 0.7, lambda r: r["horizon"])])
 
 
 # %%
@@ -1393,39 +1513,52 @@ PAGES = [p_catalogue, p_use_cases, p_gap_overview, p_gaps, p_raci, p_owner_balan
          p_dependencies, p_work_packages, p_traceability, p_deliver_accept, p_discrepancies, p_questions]
 
 
+def draw_requirements(pdf, d):
+    p_title(pdf, d)
+    n = 2
+    for draw in (p_guide, p_method, p_exec_summary, p_capability_map, p_heatmap):
+        draw(pdf, n, d)
+        n += 1
+    for draw in PAGES:
+        n = draw(pdf, n, d)
+
+
+def draw_roadmap_deck(pdf, d):
+    n = 1
+    for draw in (p_roadmap, p_dependencies):
+        n = draw(pdf, n, d, part="")
+
+
 def build(root, preview_dir=None):
     """
-    Validate the registry, then write the SVGs and the PDF under `root`.
+    Validate the registry, then write the SVGs and the two decks under `root`.
 
     Returns
     -------
-    out : Path
-        The PDF written.
-    pages : int
-        Number of pages in the PDF.
+    decks : list of (Path, bool, int)
+        Path, True if its content changed, and number of pages of each deck.
     """
     d = load(root)
     problems = validate(d, root)
     if problems:
         sys.exit("requirements.yaml 校验没通过：\n" + "\n".join(f"  - {x}" for x in problems))
-    if preview_dir:
-        preview_dir.mkdir(parents=True, exist_ok=True)
-        for old in preview_dir.glob("*.png"):
+
+    def preview(folder):
+        if not preview_dir:
+            return
+        folder = preview_dir / folder
+        folder.mkdir(parents=True, exist_ok=True)
+        for old in folder.glob("*.png"):
             old.unlink()
-        Page.preview_dir = preview_dir
+        Page.preview_dir = folder
+
+    preview("svg")
     write_svgs(d, root)
-    out = Path(root) / PDF_PATH
-    out.parent.mkdir(parents=True, exist_ok=True)
-    with PdfPages(out, metadata={"Title": d["meta"]["title"], "Author": "Oxford Street"}) as pdf:
-        p_title(pdf, d)
-        n = 2
-        for draw in (p_guide, p_method, p_exec_summary, p_capability_map, p_heatmap):
-            draw(pdf, n, d)
-            n += 1
-        for draw in PAGES:
-            n = draw(pdf, n, d)
-        pages = pdf.get_pagecount()
-    return out, pages
+    preview("functional-requirements")
+    requirements = save_deck(root, "functional-requirements", d["meta"]["title"], lambda pdf: draw_requirements(pdf, d))
+    preview("roadmap")
+    roadmap = save_deck(root, "roadmap", "Oxford Street 产品路线图", lambda pdf: draw_roadmap_deck(pdf, d))
+    return [requirements, roadmap]
 
 
 def main():
@@ -1433,8 +1566,9 @@ def main():
     parser.add_argument("root", nargs="?", default=".", help="repository root")
     parser.add_argument("--preview", type=Path, help="also write one PNG per page and per SVG into this folder")
     args = parser.parse_args()
-    out, pages = build(args.root, args.preview)
-    print(f"wrote {out} ({pages} pages) and the F1–F4 SVGs in {F4_DIR}")
+    for path, changed, pages in build(args.root, args.preview):
+        print(f"{'wrote' if changed else 'unchanged'} {path} ({pages} pages)")
+    print(f"wrote the F0–F3 SVGs in {FR_DIR}")
 
 
 if __name__ == "__main__":

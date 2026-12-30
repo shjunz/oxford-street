@@ -1,6 +1,6 @@
-' steps.iuml - I 图线上用到的步骤编号；编号、转移数据和 Core_Entity/step-mapping.csv、Core_Entity/registry.md R4 相同。
+' steps.iuml - I 图线上用到的步骤编号；编号、转移数据和 workflow_registry.md R4 相同。
 ' 图上方的步骤表只列这张图用到的行：legend 里先写 $STEP_HEAD，再调用用到的 $STEP_TK1()…（每个是一个 procedure，一个任务输出一行）；第 3、4 列写每个任务这一步具体怎么做，一个任务一行，同一步的后几行前两列留空。
-' step-mapping.csv 改了步骤的名字或编号时，同步改这里。
+' workflow_registry.md 改了步骤的名字或编号时，同步改这里。
 
 !$STEP_HEAD = "|= 步骤 |= 转移数据 |= 任务 |= 怎么做 |"
 !procedure $STEP_TK1()

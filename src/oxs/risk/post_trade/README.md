@@ -52,7 +52,7 @@ flowchart TD
 
 Business Workflow 指盈亏、滑点、收益归因和回撤降仓的计算规则。
 
-**场景和步骤**：本 container 的代码执行 [Workflow_RB](../../../../docs/3_architecture/System_architecture/C2_Container/RB_Rebalance/Workflow_RB.svg) 的 RB6，[Workflow_PF](../../../../docs/3_architecture/System_architecture/C2_Container/PF_Performance/Workflow_PF.svg) 的 PF6、PF8–PF9；编号和每一步的转移数据见 [step-mapping.csv](../../../../docs/2_Core_Entity/step-mapping.csv)。
+**场景和步骤**：本 container 的代码执行 [Workflow_RB](../../../../docs/3_architecture/System_architecture/C2_Container/RB_Rebalance/Workflow_RB.svg) 的 RB6，[Workflow_PF](../../../../docs/3_architecture/System_architecture/C2_Container/PF_Performance/Workflow_PF.svg) 的 PF6、PF8–PF9；编号和每一步的转移数据见 [workflow_registry.md](../../../../docs/2_Core_Entity/Workflow_Entity/workflow_registry.md)。
 
 ![C3 Post-trade 风控](../../../../docs/3_architecture/System_architecture/C3_Component/C3-risk-post-trade.svg)
 
@@ -144,7 +144,7 @@ Available Resources 指你分析表现、调查差异时能用的数据、报告
 | 策略全部历史 | 每个 deployment 在自己时间段内的盈亏连起来 | `records/lifetime-pnl.csv`（`history` 命令） |
 | dashboard `OXS-Strategy` | 第 01 节累计收益、回撤；第 05 节 tracking error；第 09 节收益、波动、Sharpe、归因；第 10 节 IBKR 对账 | AWS console → CloudWatch → Dashboards |
 | 回撤告警邮件 | `Drawdown` ≥ 阈值时 performance 运行后发出 | 邮件 |
-| 字段含义 | 每一列的定义 | [数据字典](../../../../docs/2_Core_Entity/data-dictionary.csv) |
+| 字段含义 | 每一列的定义 | [数据字典](../../../../docs/2_Core_Entity/Data_Entity/data-dictionary.csv) |
 
 - **持仓和成本页**：报告第 2 页列出策略收盘后持有的每个合约：手数、平均开仓价、收盘价、名义金额、占策略权益的比例、浮动盈亏和累计手续费，下面是最近每天的盈亏和手续费。持仓按策略自己的成交算，不含账户里其他策略或人工交易的仓位，所以不用登录 IBKR 就能看到策略现在的仓位。
 - **手续费**：第 3 页每笔订单后面写它所有成交的手续费合计；成交账本里还没有手续费的订单写 0，等 IBKR 回报后下一次 performance 补上。

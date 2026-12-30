@@ -40,7 +40,7 @@ OXS_IMAGE   := oxs
 AGENT_IMAGE := oxs-agent
 IB_GATEWAY_SOURCE  := ghcr.io/gnzsnz/ib-gateway
 IB_GATEWAY_VERSION ?= $(shell $(PY) -c "import json; print(json.load(open('infra/cdk.json'))['context']['environments']['prod']['ib_gateway_version'])")
-.PHONY: help install lock upgrade env clean clean-bronze diagram-tools diagrams diagrams-preview data-diagrams test-diagrams infra-resources infra-diagrams strategy-diagrams presentation functional-requirements dashboard-examples docs-copy docs-copy-watch gitnexus agent-graph alert-preview image push-image ib-gateway-image
+.PHONY: help install lock upgrade env clean clean-bronze diagram-tools diagrams diagrams-preview data-diagrams test-diagrams infra-resources infra-diagrams strategy-diagrams presentation functional-requirements role-diagram data-map dashboard-examples docs-copy docs-copy-watch gitnexus agent-graph alert-preview image push-image ib-gateway-image
 
 help:  ## List available commands
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-13s %s\n", $$1, $$2}'
@@ -70,7 +70,7 @@ diagram-tools:  ## Download Structurizr CLI and PlantUML (pinned versions) into 
 	curl -fsSL -o $(TOOLS)/plantuml.jar https://github.com/plantuml/plantuml/releases/download/v$(PLANTUML_VERSION)/plantuml-$(PLANTUML_VERSION).jar
 
 diagrams:  ## Render docs/3_architecture/System_architecture/render/workspace.dsl to the SVGs in docs/3_architecture/System_architecture/
-	# Every document, diagram and code file must use the step numbers of step-mapping.csv
+	# Every document, diagram and code file must use the step numbers of workflow_registry.md
 	$(PY) $(ARCH)/render/steps.py .
 	# Every C3 component has one business owner; writes the owner table of each module README
 	$(PY) $(ARCH)/render/owners.py .
@@ -110,6 +110,7 @@ data-diagrams:  ## Render the PlantUML data diagrams in docs/3_architecture/Data
 	$(PY) $(ARCH)/render/steps.py .
 	$(JAVA) -Djava.awt.headless=true -jar $(TOOLS)/plantuml.jar -tsvg -charset UTF-8 $(LAYOUT) \
 		$(wildcard $(DATA)/D*/*.puml)
+	$(MAKE) data-map
 
 test-diagrams:  ## Count the tests and render the test diagrams in docs/3_architecture/Test_architecture/T*/ (T1, T2) to SVG
 	uv run --no-sync python $(TEST)/render/test-diagrams.py .
@@ -119,12 +120,19 @@ test-diagrams:  ## Count the tests and render the test diagrams in docs/3_archit
 strategy-diagrams:  ## Draw 1-daily-schedule.svg, 2-run-duration.svg in docs/4_Deployed_Schedule/{Strategy,Agent}/ for every deployed strategy and News schedule from AWS (ENV=prod, DAYS=10; needs an AWS login)
 	$(PY) docs/4_Deployed_Schedule/render/deployed-strategy.py . --env $(or $(ENV),prod) --days $(or $(DAYS),10)
 
-presentation:  ## Write docs/6_presentation/{oxs-architecture,core-entity}.pdf from docs/render/presentation/{build,core_entity}.py (PREVIEW=1 also writes PNGs to its .preview/)
+presentation:  ## Write docs/6_presentation/{oxs-architecture,core-entity}_<date>.pdf from docs/render/presentation/{build,core_entity}.py; the date changes only with the content, archive/ is never touched (PREVIEW=1 also writes PNGs to its .preview/)
 	MPLCONFIGDIR=$(CURDIR)/docs/render/presentation/.mplconfig $(PY) docs/render/presentation/build.py . $(if $(PREVIEW),--preview docs/render/presentation/.preview)
 	MPLCONFIGDIR=$(CURDIR)/docs/render/presentation/.mplconfig $(PY) docs/render/presentation/core_entity.py . $(if $(PREVIEW),--preview docs/render/presentation/.preview/core-entity)
 
-functional-requirements:  ## Validate docs/1_Functional_requirements/requirements.yaml, then write its F1–F4 SVGs and docs/6_presentation/Functional requirement.pdf (PREVIEW=1 also writes PNGs to its render/.preview/)
+functional-requirements:  ## Validate docs/1_Functional_requirements/requirements.yaml, then write its F0–F3 SVGs, docs/6_presentation/{functional-requirements,roadmap}_<date>.pdf and the role diagrams (PREVIEW=1 also writes PNGs to its render/.preview/)
 	MPLCONFIGDIR=$(CURDIR)/docs/1_Functional_requirements/render/.mplconfig $(PY) docs/1_Functional_requirements/render/build.py . $(if $(PREVIEW),--preview docs/1_Functional_requirements/render/.preview)
+	$(MAKE) role-diagram
+
+role-diagram:  ## Write docs/2_Core_Entity/Role_Entity/{role-owner,role-code}.svg: who answers for each requirement, which code modules it is in
+	MPLCONFIGDIR=$(CURDIR)/docs/1_Functional_requirements/render/.mplconfig $(PY) docs/2_Core_Entity/Role_Entity/render/role-map.py .
+
+data-map:  ## Write docs/2_Core_Entity/Data_Entity/{R1-R2-domains-entities,R3-datasets,R6-traceability}.svg from data_registry.md (data-diagrams runs it too)
+	MPLCONFIGDIR=$(CURDIR)/docs/1_Functional_requirements/render/.mplconfig $(PY) docs/2_Core_Entity/Data_Entity/render/data-map.py .
 
 dashboard-examples:  ## Write docs/4_Deployed_Schedule/report_example/2_cloudwatch_dashboard/{OXS-Infra,OXS-Strategy}.{json,pdf} from the dashboards in prod (needs an AWS login; FROM_JSON=1 redraws the PDFs only, PREVIEW=1 also writes PNGs to its .preview/)
 	MPLCONFIGDIR=$(CURDIR)/docs/render/dashboard_example/.mplconfig $(PY) docs/render/dashboard_example/build.py . $(if $(FROM_JSON),--from-json) $(if $(PREVIEW),--preview docs/render/dashboard_example/.preview)

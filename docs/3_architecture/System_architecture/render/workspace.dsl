@@ -12,7 +12,7 @@
  *   C1-context            people, this system, external systems
  *   C2-containers         runnable parts, shared libraries, data stores
  *   Workflow_<scene>      one sequence diagram per scene (task workflow): LC, RB, PF, MD, FN, HY, BT, DS (render/steps.py
- *                         SCENES); a step drawn by several arrows is split into sub-steps (LC6.1, LC6.2) in step-mapping.csv
+ *                         SCENES); a step drawn by several arrows is split into sub-steps (LC6.1, LC6.2) in workflow_registry.md
  *   C2_<scene>            not a view here: the full C2 cut down to one workflow by render/compact-labels.py
  *   C3-<container>        one per container: one box = one code file, grouped by responsibility; fill = code status,
  *                         badge = deployment status (tags in the component declaration, legend in render/arrows.py)
@@ -25,9 +25,9 @@
  *   Static views (C1, C2, C3) write on each arrow what it carries, in a few words, and no step number; C1 and C2 also
  *   number every arrow 1, 2, 3… (compact-labels.py, valid in that view only).
  *   Steps: one number per step, a scene prefix and a number inside the scene (RB5, RB7.1). The numbers and their
- *   text are defined in step-mapping.csv only. A dynamic view writes "RB5" or "RB5｜<what happens on this arrow>" on
- *   each message, in step order; compact-labels.py takes the rest from the CSV. The TK steps are drawn on the lines of
- *   I2-compute.puml. render/steps.py checks every file against the CSV; Core_Entity/registry.md R4 lists the same steps.
+ *   text are defined in workflow_registry.md only. A dynamic view writes "RB5" or "RB5｜<what happens on this arrow>" on
+ *   each message, in step order; compact-labels.py takes the rest from its R4 table. The TK steps are drawn on the lines of
+ *   I2-compute.puml. render/steps.py checks every file against that table.
  *   C1 / C2 boxes are named by what they do, never by file name. A C3 box is named by its file's path in the
  *   container's folder; function names are in C4 only.
  *   Tag "Library" = shared code, never run on its own (dashed border).
@@ -36,7 +36,7 @@
  *   Only C3 marks the code status: no tag = implemented, "Partial" = in use, part of the design not done yet (yellow),
  *   "Planned" = decided, no code file yet (grey dashed), "TBD" = how to do it is not confirmed (orange dotted); and the
  *   deployment status: "Deployed" [prod·paper], "NotDeployed" [未部署], "LocalOnly" [只在本机]; and the business
- *   owner: "Owner-<role>" (one, drawn on the box) and "Collab-<role>" (roles in Core_Entity/roles.csv; render/owners.py
+ *   owner: "Owner-<role>" (one, drawn on the box) and "Collab-<role>" (roles in Core_Entity/Role_Entity/roles.csv; render/owners.py
  *   writes the owner table of each module README from them; "Owner-TBD" = owner not confirmed yet).
  *   Container arrows are declared before the component arrows, so Structurizr adds no implied arrow next to them.
  */

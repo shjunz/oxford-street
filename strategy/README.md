@@ -32,7 +32,7 @@ Business Overview 指策略包替谁做什么、在整个系统的哪一步。
 
 Business Workflow 指一个策略从想法到上线经过哪几步，以及策略每次算权重的四步。
 
-**场景和步骤**：本 container 的代码执行 [Workflow_LC](../docs/3_architecture/System_architecture/C2_Container/LC_Lifecycle/Workflow_LC.svg) 的 LC5，[Workflow_RB](../docs/3_architecture/System_architecture/C2_Container/RB_Rebalance/Workflow_RB.svg) 的 RB4–RB5；编号和每一步的转移数据见 [step-mapping.csv](../docs/2_Core_Entity/step-mapping.csv)。
+**场景和步骤**：本 container 的代码执行 [Workflow_LC](../docs/3_architecture/System_architecture/C2_Container/LC_Lifecycle/Workflow_LC.svg) 的 LC5，[Workflow_RB](../docs/3_architecture/System_architecture/C2_Container/RB_Rebalance/Workflow_RB.svg) 的 RB4–RB5；编号和每一步的转移数据见 [workflow_registry.md](../docs/2_Core_Entity/Workflow_Entity/workflow_registry.md)。
 
 ![C3 策略包](../docs/3_architecture/System_architecture/C3_Component/C3-strategy.svg)
 

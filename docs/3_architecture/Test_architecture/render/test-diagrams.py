@@ -3,8 +3,8 @@ test-diagrams.py - Write the T1 and T2 test diagrams (.puml) from the tests fold
 
 GROUPS below is the only hand-written part: which test files form one function, which C4 containers and code files
 they test, and which steps they check. Test numbers count the pytest cases in this order, so they move when tests
-are added. Step texts come from step-mapping.csv, entities from registry.md R6. Stops with an error when a test file
-or a code file is in no group, or a step is not defined in step-mapping.csv.
+are added. Step texts come from workflow_registry.md, entities from data_registry.md R6. Stops with an error when a test file
+or a code file is in no group, or a step is not defined in workflow_registry.md.
 
     python docs/3_architecture/Test_architecture/render/test-diagrams.py <repo root>
 """
@@ -311,7 +311,7 @@ def wide_table(head, rows, blocks=3):
 
     return lines
 
-# Step names of step-mapping.csv: the moved data
+# Step names of workflow_registry.md: the moved data
 def step_names():
     """
     Moved data per step number.
@@ -348,10 +348,10 @@ def coverage_map(groups):
             f"  |<{COLORS['functional']}> 绿 | 端到端测试：从命令行跑完整流程 |",
             "  卡片从上到下：测试组、测试编号、检查的步骤、被测的代码文件",
             "  同一组测到几个 container，就在几行里各出现一次，个数不重复计"]
-    # Every step number written on a card, with its name from step-mapping.csv
+    # Every step number written on a card, with its name from workflow_registry.md
     names = step_names()
     order = sorted({s for g in groups for s in g["steps"]}, key=step_key)
-    out += ["  卡片上的 RB5 这类编号是业务步骤，和任务流程图、D4 图同一套（step-mapping.csv）："]
+    out += ["  卡片上的 RB5 这类编号是业务步骤，和任务流程图、D4 图同一套（workflow_registry.md）："]
     out += wide_table(["步骤", "转移数据"], [[s, names[s]] for s in order]) + ["endlegend", ""]
     for level, color in COLORS.items():
         out += [f"skinparam rectangle<<{level}>> {{", f"  BackgroundColor {color}", "}"]
@@ -376,7 +376,7 @@ def coverage_map(groups):
 # Rows of T2
 def matrix_rows():
     """
-    Every step of step-mapping.csv, without the numbers that only stand for their sub-steps.
+    Every step of workflow_registry.md, without the numbers that only stand for their sub-steps.
 
     Returns
     -------
@@ -391,7 +391,7 @@ def matrix_rows():
 # Entities per step
 def entities_by_step():
     """
-    Entities every step writes and reads, from registry.md R6.
+    Entities every step writes and reads, from data_registry.md R6.
 
     Returns
     -------
@@ -399,7 +399,7 @@ def entities_by_step():
         step -> {"写": entity IDs, "读": entity IDs}.
     """
 
-    registry = (ROOT / "docs/2_Core_Entity/registry.md").read_text(encoding="utf-8")
+    registry = (ROOT / "docs/2_Core_Entity/Data_Entity/data_registry.md").read_text(encoding="utf-8")
     entities = {}
     for line in registry.split("## R6 ")[1].split("\n## ")[0].split("\n"):
         cells = [c.strip() for c in line.strip("|").split("|")]
@@ -454,7 +454,7 @@ def traceability_matrix(groups, rows):
     out = header("T2-test-traceability-matrix", "T2 测试追溯矩阵",
                  f"每个步骤由哪些测试检查。共 {len(rows)} 行，{tested} 行有测试")
     out += ["legend top left", "  <b>怎么看</b>　一行 = 一个业务步骤，一格 = 检查这一步的测试组和测试编号；图上没有箭头",
-            "  步骤编号和任务流程图、D4 图相同（step-mapping.csv），D4 实体 = 这一步写、读的实体；测试组编号和 T1 相同",
+            "  步骤编号和任务流程图、D4 图相同（workflow_registry.md），D4 实体 = 这一步写、读的实体；测试组编号和 T1 相同",
             "  橙色字 = 没有自动测试，后面写原因", "  格子里的测试组：",
             *wide_table(["测试组", "名称"], [[g["id"], g["name"]] for g in groups]), "endlegend", "",
             "skinparam rectangle {", "  BackgroundColor #FFFFFF", "  BorderColor #FFFFFF", "}", "",

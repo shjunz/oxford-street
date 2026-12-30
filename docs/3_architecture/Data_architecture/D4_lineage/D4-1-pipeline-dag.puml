@@ -22,7 +22,7 @@ legend top left
   | 任务 → 触发 | 这个任务在什么时候、由什么启动 |
   | 触发 → 步骤 | 启动后做的第一步 |
   | 步骤 → 步骤 | 起点做完，才做终点 |
-  框里的 RB5 这类编号是业务步骤编号（和 step-mapping.csv、registry.md R4、任务流程图同一套），步骤的名字写在编号后面
+  框里的 RB5 这类编号是业务步骤编号（和 workflow_registry.md R4、任务流程图同一套），步骤的名字写在编号后面
 endlegend
 
 skinparam rectangle<<ref>> {

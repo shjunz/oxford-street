@@ -33,7 +33,7 @@ flowchart LR
 | 每个交易日 16:45（芝加哥时间） | data_update：下载当天行情 | AWS EventBridge 定时 | 已部署 |
 | 每个交易日 data_update 之后 | daily_sim：算策略的理论表现，给收益归因用 | 计划自动运行 | 代码有，只能手动运行 |
 
-步骤编号（LC1、RB5 这类场景前缀加序号）在所有图和文档里含义相同，全表见 [step-mapping.csv](docs/2_Core_Entity/step-mapping.csv) 和 [registry.md](docs/2_Core_Entity/registry.md) R4。
+步骤编号（LC1、RB5 这类场景前缀加序号）在所有图和文档里含义相同，全表见 [workflow_registry.md](docs/2_Core_Entity/Workflow_Entity/workflow_registry.md) R4。
 
 ## 2. 怎么读图
 

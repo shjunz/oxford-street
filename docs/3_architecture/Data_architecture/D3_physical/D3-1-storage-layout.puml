@@ -1,7 +1,7 @@
 @startuml D3-1-storage-layout
 ' D3.1 Storage - 目标存储布局和保留规则：每个 D2 实体存在 S3 的哪个文件、放多久、什么时候删除
 ' 一根线 = 左边的实体存在右边的文件里；文件框第二行是保留规则。规则按 S3 prefix 配置（lifecycle rules），所以同一个 prefix 下的规则相同。
-' 图上只画对应关系；格式、分区、排序、写入方式见 README「D3 物理规则」，读写步骤见 registry.md R6。
+' 图上只画对应关系；格式、分区、排序、写入方式见 README「D3 物理规则」，读写步骤见 data_registry.md R6。
 ' 由使用方的读法推出：回测 = 一段日期 × 一组证券按时点取数 → 事实按年分区、文件内按 (instrument_id, 事件时间, known_from) 排序；
 '   实盘调仓 = 最近 lookback_sessions 天 → 只读最近一两个年分区。为什么按年：所有期货品种一年的日线 Parquet 不大，按月会变成很多小文件。
 ' feature/ 同样按年分区；定义版本 v{n} 放在年分区上面，改定义 = 写新前缀，旧版本不动，老回测可以复现。

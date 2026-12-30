@@ -51,7 +51,7 @@ flowchart LR
 
 Business Workflow 指每一项检查的规则、判断条件和计算方法。
 
-**场景和步骤**：本 container 的代码执行 [Workflow_RB](../../../../docs/3_architecture/System_architecture/C2_Container/RB_Rebalance/Workflow_RB.svg) 的 RB7.1、RB7.2、RB9、RB11，[Workflow_PF](../../../../docs/3_architecture/System_architecture/C2_Container/PF_Performance/Workflow_PF.svg) 的 PF1–PF2；编号和每一步的转移数据见 [step-mapping.csv](../../../../docs/2_Core_Entity/step-mapping.csv)。
+**场景和步骤**：本 container 的代码执行 [Workflow_RB](../../../../docs/3_architecture/System_architecture/C2_Container/RB_Rebalance/Workflow_RB.svg) 的 RB7.1、RB7.2、RB9、RB11，[Workflow_PF](../../../../docs/3_architecture/System_architecture/C2_Container/PF_Performance/Workflow_PF.svg) 的 PF1–PF2；编号和每一步的转移数据见 [workflow_registry.md](../../../../docs/2_Core_Entity/Workflow_Entity/workflow_registry.md)。
 
 ![C3 Pre-trade 风控](../../../../docs/3_architecture/System_architecture/C3_Component/C3-risk-pre-trade.svg)
 

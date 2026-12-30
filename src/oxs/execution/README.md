@@ -38,7 +38,7 @@ Business Overview 指这个模块替谁做什么、在整个系统的哪一步�
 
 Business Workflow 指调仓时间、选合约和换月、从权重到订单、订单类型和提交的规则。
 
-**场景和步骤**：本 container 的代码执行 [Workflow_RB](../../../docs/3_architecture/System_architecture/C2_Container/RB_Rebalance/Workflow_RB.svg) 的 RB10、RB12–RB14；编号和每一步的转移数据见 [step-mapping.csv](../../../docs/2_Core_Entity/step-mapping.csv)。
+**场景和步骤**：本 container 的代码执行 [Workflow_RB](../../../docs/3_architecture/System_architecture/C2_Container/RB_Rebalance/Workflow_RB.svg) 的 RB10、RB12–RB14；编号和每一步的转移数据见 [workflow_registry.md](../../../docs/2_Core_Entity/Workflow_Entity/workflow_registry.md)。
 
 ![C3 订单生成与提交](../../../docs/3_architecture/System_architecture/C3_Component/C3-execution.svg)
 

@@ -45,7 +45,7 @@ Business Overview 指这个模块替谁做什么、在整个系统的哪一步�
 
 Business Workflow 指仿真的成交假设、收益计算、样本划分和与实盘的差别。
 
-**场景和步骤**：本 container 的代码执行 [Workflow_LC](../../../docs/3_architecture/System_architecture/C2_Container/LC_Lifecycle/Workflow_LC.svg) 的 LC6，[Workflow_BT](../../../docs/3_architecture/System_architecture/C2_Container/BT_Backtest/Workflow_BT.svg) 的 BT1–BT2，[Workflow_DS](../../../docs/3_architecture/System_architecture/C2_Container/DS_DailySim/Workflow_DS.svg) 的 DS1–DS2；编号和每一步的转移数据见 [step-mapping.csv](../../../docs/2_Core_Entity/step-mapping.csv)。
+**场景和步骤**：本 container 的代码执行 [Workflow_LC](../../../docs/3_architecture/System_architecture/C2_Container/LC_Lifecycle/Workflow_LC.svg) 的 LC6，[Workflow_BT](../../../docs/3_architecture/System_architecture/C2_Container/BT_Backtest/Workflow_BT.svg) 的 BT1–BT2，[Workflow_DS](../../../docs/3_architecture/System_architecture/C2_Container/DS_DailySim/Workflow_DS.svg) 的 DS1–DS2；编号和每一步的转移数据见 [workflow_registry.md](../../../docs/2_Core_Entity/Workflow_Entity/workflow_registry.md)。
 
 ![C3 仿真交易](../../../docs/3_architecture/System_architecture/C3_Component/C3-simulation.svg)
 

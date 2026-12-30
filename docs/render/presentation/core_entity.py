@@ -1,9 +1,9 @@
 """
-core_entity.py - Write docs/6_presentation/core-entity.pdf, a walk-through of the classification tables in docs/2_Core_Entity/.
+core_entity.py - Write docs/6_presentation/core-entity_<date>.pdf, a walk-through of the classification tables in docs/2_Core_Entity/.
 
-Every count, name and example on the pages is read from the files of docs/2_Core_Entity/ (registry.md,
-step-mapping.csv, data-dictionary.csv, roles.csv, links.iuml) when the PDF is built, so it follows the tables. The
-pages use the drawing helpers of build.py (same size, fonts and colours as oxs-architecture.pdf). Run from the
+Every count, name and example on the pages is read from the files of docs/2_Core_Entity/ (data_registry.md,
+workflow_registry.md, data-dictionary.csv, roles.csv, links.iuml) when the PDF is built, so it follows the tables. The
+pages use the drawing helpers of build.py (same size, fonts and colours as the oxs-architecture deck; decks.py dates the file name). Run from the
 repository root with `make presentation`, which writes both PDFs:
 
     MPLCONFIGDIR=docs/render/presentation/.mplconfig uv run --no-project python docs/render/presentation/core_entity.py <repo root>
@@ -17,16 +17,18 @@ import re
 import sys
 from pathlib import Path
 
-from matplotlib.backends.backend_pdf import PdfPages
-
-from build import (AMBER, BLUE, CORE_DIR, DARK, GRAY, LIGHT_TEAL, LINE_SPACING, M, RED, TEAL, W, WHITE, Slide, _font,
-                   wrap)
+from build import (AMBER, BLUE, CORE_DIR, DARK, DATA_DICTIONARY, DATA_REGISTRY, GRAY, LIGHT_TEAL, LINE_SPACING, M, RED,
+                   TEAL, W, WHITE, WORKFLOW_REGISTRY, Slide, _font, wrap)
+from decks import save_deck
 
 # %%
 # Constants
 
-# Output file, relative to the repository root
-OUT_PATH = Path("docs/6_presentation/core-entity.pdf")
+# Table of the business owners, relative to the repository root
+ROLES = CORE_DIR / "Role_Entity/roles.csv"
+
+# File name of the deck, without the date
+DECK_NAME = "core-entity"
 
 # Folder of steps.py (scene names), relative to the repository root
 RENDER_DIR = Path("docs/3_architecture/System_architecture/render")
@@ -39,7 +41,7 @@ FIELDS_SHOWN = 24
 # Longest field type shown in full; longer ones are cut and end in "…"
 TYPE_CHARS = 18
 
-# One colour per domain, in the order of registry.md R1; one per dataset layer, in the order of R3
+# One colour per domain, in the order of data_registry.md R1; one per dataset layer, in the order of R3
 DOMAIN_COLOURS = [BLUE, TEAL, AMBER, RED, "#6A4C93", GRAY]
 LAYER_COLOURS = [GRAY, BLUE, BLUE, TEAL, TEAL, AMBER, AMBER, RED]
 
@@ -47,10 +49,10 @@ LAYER_COLOURS = [GRAY, BLUE, BLUE, TEAL, TEAL, AMBER, AMBER, RED]
 # %%
 # Reading Core_Entity
 
-# Body of each "## R<n> ..." section of registry.md
+# Body of each "## R<n> ..." section of the two registries
 def registry_sections(root):
     """
-    Sections of registry.md.
+    Sections of data_registry.md and workflow_registry.md, which share one numbering.
 
     Parameters
     ----------
@@ -62,8 +64,12 @@ def registry_sections(root):
     sections : dict of str to str
         Section text per section number ("R1" … "R8").
     """
-    text = (root / CORE_DIR / "registry.md").read_text(encoding="utf-8")
-    return {m.group(1): m.group(2) for m in re.finditer(r"^## (R\d) [^\n]*\n(.*?)(?=^## |\Z)", text, re.M | re.S)}
+    out = {}
+    for file in (DATA_REGISTRY, WORKFLOW_REGISTRY):
+        text = (root / file).read_text(encoding="utf-8")
+        for m in re.finditer(r"^## (R\d) [^\n]*\n(.*?)(?=^## |\Z)", text, re.M | re.S):
+            out[m.group(1)] = m.group(2)
+    return out
 
 
 # Rows of the n-th Markdown table in a text
@@ -90,7 +96,7 @@ def md_table(text, n=0):
 
 
 # Rows of a CSV file in docs/2_Core_Entity/
-def core_csv(root, name):
+def core_csv(root, file):
     """
     Rows of one CSV table of Core_Entity.
 
@@ -98,15 +104,15 @@ def core_csv(root, name):
     ----------
     root : Path
         Repository root.
-    name : str
-        File name, e.g. "step-mapping.csv".
+    file : Path
+        File, relative to the repository root, e.g. ROLES.
 
     Returns
     -------
     rows : list of dict
         One dict per row, keyed by the header.
     """
-    with open(root / CORE_DIR / name, encoding="utf-8-sig") as f:
+    with open(root / file, encoding="utf-8-sig") as f:
         return list(csv.DictReader(f))
 
 
@@ -166,16 +172,17 @@ def file_counts(root, sections):
     root : Path
         Repository root.
     sections : dict of str to str
-        Sections of registry.md.
+        Sections of the two registries (registry_sections).
 
     Returns
     -------
     counts : dict of str to int
-        Rows per file name; registry.md counts its sections.
+        Rows per file name; data_registry.md counts its sections, workflow_registry.md its steps.
     """
-    return {"registry.md": len(sections), "step-mapping.csv": len(core_csv(root, "step-mapping.csv")),
-            "data-dictionary.csv": len(core_csv(root, "data-dictionary.csv")),
-            "roles.csv": len(core_csv(root, "roles.csv")), "links.iuml": len(link_rows(root))}
+    return {"data_registry.md": len(sections.keys() - {"R4", "R5"}),
+            "workflow_registry.md": len(md_table(sections["R4"])),
+            "data-dictionary.csv": len(core_csv(root, DATA_DICTIONARY)),
+            "roles.csv": len(core_csv(root, ROLES)), "links.iuml": len(link_rows(root))}
 
 
 # Height in inches of a text wrapped to `width` inches
@@ -199,8 +206,8 @@ def page_files(pdf, n, root, sections):
     s.text("图、文档和代码注释里的名字、编号都以这里为准：改名或改编号时先改这里，再改图", M, 1.3, W - 2 * M, size=14,
            color=GRAY)
     counts = file_counts(root, sections)
-    cards = [("registry.md", "部分", "域、实体、数据集、步骤、任务、追溯矩阵、术语、未定义的信息各一部分（R1–R8）", BLUE),
-             ("step-mapping.csv", "个步骤", "每一步的编号、转移数据、作用、代码位置、用到它的 D4 图", TEAL),
+    cards = [("data_registry.md", "部分", "域、实体、数据集、追溯矩阵、术语、未定义的信息各一部分（R1–R3、R6–R8）", BLUE),
+             ("workflow_registry.md", "个步骤", "每一步的编号、转移数据、作用、代码位置、用到它的 D4 图（R4）；还有每个任务跑哪些步骤（R5）", TEAL),
              ("data-dictionary.csv", "个字段", "每个实体的每个字段：类型、是不是键、必填、说明", BLUE),
              ("roles.csv", "个岗位", "谁验收哪个 C3 框的业务规则；C3 框上的「验收」从这里来", AMBER),
              ("links.iuml", "种连接", "I 图线上的圈字母：从谁到谁、走哪个出口、什么协议", GRAY)]
@@ -222,7 +229,7 @@ def page_domains(pdf, n, root, sections):
     domains = md_table(sections["R1"], 0)
     entities = md_table(sections["R2"], 0)
     fields = {}
-    for row in core_csv(root, "data-dictionary.csv"):
+    for row in core_csv(root, DATA_DICTIONARY):
         fields[row["实体编号"]] = fields.get(row["实体编号"], 0) + 1
     s = Slide(pdf, f"数据第 1、2 级：{len(domains)} 个域，{len(entities)} 个实体")
     s.text("实体编号 = 域-序号；括号里是 data-dictionary.csv 里这个实体的字段数", M, 1.3, W - 2 * M, size=14, color=GRAY)
@@ -245,7 +252,7 @@ def page_datasets(pdf, n, sections):
     rows = md_table(sections["R3"], 0)
     layers = list(dict.fromkeys(r["层"] for r in rows))
     s = Slide(pdf, f"数据第 3、4 级：{len(rows)} 个数据集，分 {len(layers)} 层")
-    s.text("数据集 ID = 层.名字，和它实现的实体同名；每个数据集在 S3 上的 key（存放对象）写在 registry.md R6", M, 1.3,
+    s.text("数据集 ID = 层.名字，和它实现的实体同名；每个数据集在 S3 上的 key（存放对象）写在 data_registry.md R6", M, 1.3,
            W - 2 * M, size=14, color=GRAY)
     body_w = W - 2 * M - 2.0
     y = 1.85
@@ -262,10 +269,10 @@ def page_datasets(pdf, n, sections):
 
 
 def page_scenes(pdf, n, root):
-    steps = core_csv(root, "step-mapping.csv")
+    steps = md_table(registry_sections(root)["R4"])
     names = scenes(root)
     s = Slide(pdf, f"步骤分 3 级：{len(names)} 个场景 → 步骤 → 子步骤")
-    s.text("编号 = 场景前缀 + 序号（RB7），子步骤再加小数点（RB7.1、RB7.1.1）；全表在 step-mapping.csv", M, 1.3,
+    s.text("编号 = 场景前缀 + 序号（RB7），子步骤再加小数点（RB7.1、RB7.1.1）；全表在 workflow_registry.md", M, 1.3,
            W - 2 * M, size=14, color=GRAY)
     for text, dx in [("场景", 0.85), ("什么时候运行", 3.6), ("步骤", 8.7), ("子步骤", 9.9), ("编号", 11.1)]:
         s.text(text, M + dx, 1.8, 2.5, size=12, bold=True, color=GRAY)
@@ -286,10 +293,10 @@ def page_scenes(pdf, n, root):
 
 
 def page_step_tree(pdf, n, root):
-    rows = [r for r in core_csv(root, "step-mapping.csv")
+    rows = [r for r in md_table(registry_sections(root)["R4"])
             if r["编号"] == EXAMPLE_STEP or r["编号"].startswith(EXAMPLE_STEP + ".")]
     s = Slide(pdf, f"一个步骤怎么拆：{EXAMPLE_STEP} 和它的子步骤")
-    s.text("每一行是 step-mapping.csv 的一行：编号、转移数据（这一步传什么）、作用（这一步做什么）、代码位置", M, 1.3,
+    s.text("每一行是 workflow_registry.md 的一行：编号、转移数据（这一步传什么）、作用（这一步做什么）、代码位置", M, 1.3,
            W - 2 * M, size=14, color=GRAY)
     data_w, code_w = 3.3, 1.7
     y = 1.85
@@ -309,7 +316,7 @@ def page_step_tree(pdf, n, root):
 
 def page_tasks(pdf, n, sections):
     tasks = md_table(sections["R5"], 0)
-    s = Slide(pdf, f"任务把步骤串起来：{len(tasks)} 种任务（registry.md R5）")
+    s = Slide(pdf, f"任务把步骤串起来：{len(tasks)} 种任务（workflow_registry.md R5）")
     s.text("任务是一次被调度、作为整体成功或失败的执行单元；步骤列按执行顺序写", M, 1.3, W - 2 * M, size=14, color=GRAY)
     trigger_w = W - 2 * M - 7.5
     for text, dx in [("任务", 0.15), ("步骤", 3.65), ("触发", 7.35)]:
@@ -330,7 +337,7 @@ def page_trace(pdf, n, root, sections):
     entity = next(r for r in md_table(sections["R2"], 0) if r["编号"] == EXAMPLE_ENTITY)
     trace = next(r for r in md_table(sections["R6"], 0) if r["实体"].startswith(EXAMPLE_ENTITY + " "))
     domain = next(r for r in md_table(sections["R1"], 0) if r["ID"] == entity["域"])
-    fields = [r for r in core_csv(root, "data-dictionary.csv") if r["实体编号"] == EXAMPLE_ENTITY]
+    fields = [r for r in core_csv(root, DATA_DICTIONARY) if r["实体编号"] == EXAMPLE_ENTITY]
     s = Slide(pdf, f"从一个实体找到它的一切：{EXAMPLE_ENTITY} {entity['实体']}")
     s.text("同一个编号把几张表连起来：域（R1）→ 实体（R2）→ 字段（data-dictionary.csv）→ 数据集和存放对象（R6）→ 写它、读它的步骤",
            M, 1.3, W - 2 * M, size=14, color=GRAY)
@@ -358,7 +365,7 @@ def page_trace(pdf, n, root, sections):
 
 
 def page_roles_links(pdf, n, root):
-    roles = core_csv(root, "roles.csv")
+    roles = core_csv(root, ROLES)
     links = link_rows(root)
     s = Slide(pdf, f"{len(roles)} 个验收岗位，{len(links)} 种网络连接")
     half = (W - 2 * M - 0.5) / 2
@@ -384,10 +391,10 @@ def page_roles_links(pdf, n, root):
 
 def page_rules(pdf, n):
     s = Slide(pdf, "改名或改编号：先改 Core_Entity，再改图")
-    steps = [("1", "改归类表", "在 Core_Entity 里改名字、编号或加一行：实体和数据集改 registry.md，步骤改 step-mapping.csv 和 R4，"
+    steps = [("1", "改归类表", "在 Core_Entity 里改名字、编号或加一行：实体和数据集改 data_registry.md，步骤和任务改 workflow_registry.md，"
               "字段改 data-dictionary.csv，岗位改 roles.csv，连接改 links.iuml"),
              ("2", "改图和文档", "按新的名字、编号改用到它的 C、D、I、T 图和模块 README"),
-             ("3", "生成图时自动核对", "make diagrams 等命令先运行 steps.py：编号不在 step-mapping.csv 里、R4 和 CSV 不一致、"
+             ("3", "生成图时自动核对", "make diagrams 等命令先运行 steps.py：编号不在 workflow_registry.md 里、R4 的 D4 列和图不一致、"
               "某一步没画在任何图上，都会报错停下")]
     y = 1.6
     for num, head, body in steps:
@@ -396,7 +403,7 @@ def page_rules(pdf, n):
         s.text(head, M + 1.1, y, 3.0, 1.25, size=18, bold=True, color=DARK, valign="middle")
         s.text(body, M + 4.2, y, W - 2 * M - 4.4, 1.25, size=14, valign="middle")
         y += 1.45
-    s.text("还没决定的信息不猜，写进 registry.md R8，图上用橙色点线框标出。", M, 6.1, W - 2 * M, size=13, italic=True,
+    s.text("还没决定的信息不猜，写进 data_registry.md R8，图上用橙色点线框标出。", M, 6.1, W - 2 * M, size=13, italic=True,
            color=GRAY)
     s.save(n)
 
@@ -406,7 +413,7 @@ def page_rules(pdf, n):
 
 def build(root, preview_dir=None):
     """
-    Write docs/6_presentation/core-entity.pdf under `root` and return its path.
+    Write the deck to docs/6_presentation/ under `root`.
 
     Parameters
     ----------
@@ -417,8 +424,12 @@ def build(root, preview_dir=None):
 
     Returns
     -------
-    out : Path
-        The PDF written.
+    path : Path
+        The deck.
+    changed : bool
+        True if its content changed.
+    pages : int
+        Number of pages.
     """
     root = Path(root)
     if preview_dir:
@@ -426,9 +437,8 @@ def build(root, preview_dir=None):
     Slide.preview_dir = preview_dir
     Slide.root = root
     sections = registry_sections(root)
-    out = root / OUT_PATH
-    out.parent.mkdir(parents=True, exist_ok=True)
-    with PdfPages(out, metadata={"Title": "Oxford Street Core Entity", "Author": "Oxford Street"}) as pdf:
+
+    def draw(pdf):
         page_title(pdf)
         page_files(pdf, 2, root, sections)
         page_domains(pdf, 3, root, sections)
@@ -439,7 +449,8 @@ def build(root, preview_dir=None):
         page_trace(pdf, 8, root, sections)
         page_roles_links(pdf, 9, root)
         page_rules(pdf, 10)
-    return out
+
+    return save_deck(root, DECK_NAME, "Oxford Street Core Entity", draw)
 
 
 def main():
@@ -447,8 +458,8 @@ def main():
     parser.add_argument("root", nargs="?", default=".", help="repository root")
     parser.add_argument("--preview", type=Path, help="also write one PNG per page into this folder")
     args = parser.parse_args()
-    out = build(args.root, args.preview)
-    print(f"wrote {out}")
+    path, changed, pages = build(args.root, args.preview)
+    print(f"{'wrote' if changed else 'unchanged'} {path} ({pages} pages)")
 
 
 if __name__ == "__main__":

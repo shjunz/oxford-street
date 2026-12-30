@@ -1,5 +1,5 @@
-' steps.iuml - 数据平台步骤的说明，编号和含义与 step-mapping.csv、任务流程图相同（全部步骤见 registry.md R4，`make diagrams` 和 `make data-diagrams` 会检查）。现在没有图 !include 它：每一步的文字直接写在框里。
-' 文字不写技术（各级图都会引用）；每一步的物理做法见 D3。改这里时同步 step-mapping.csv 和 registry.md R4。
+' steps.iuml - 数据平台步骤的说明，编号和含义与任务流程图相同（全部步骤见 workflow_registry.md R4，`make diagrams` 和 `make data-diagrams` 会检查）。现在没有图 !include 它：每一步的文字直接写在框里。
+' 文字不写技术（各级图都会引用）；每一步的物理做法见 D3。改这里时同步 workflow_registry.md R4。
   **数据平台步骤**
   |= 编号 |= 步骤 |= C4 中出现在 |
   | MD2 | 下载：按表增量取供应商数据；data_update 每日休市后增量更新（第一次即全量）；oxs-live 调仓前只下本策略缺的（RB3） | Workflow_MD |

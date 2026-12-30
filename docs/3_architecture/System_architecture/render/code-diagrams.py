@@ -71,8 +71,8 @@ LEGEND = [
     "灰色方框 = 其他 container 的代码",
     "说明文字摘自代码的 docstring（英文）",
 ]
-# Step codes quoted in the docstrings: one row each, named as in step-mapping.csv
-STEP_HEAD = ["**步骤编号**　说明文字里的 RB5 这类编号是业务步骤，和任务流程图同一套（见 step-mapping.csv）", "|= 编号 |= 转移数据 |"]
+# Step codes quoted in the docstrings: one row each, named as in workflow_registry.md
+STEP_HEAD = ["**步骤编号**　说明文字里的 RB5 这类编号是业务步骤，和任务流程图同一套（见 workflow_registry.md）", "|= 编号 |= 转移数据 |"]
 # Below LEGEND: one row per kind of line the view draws
 ARROW_RULE = ("**箭头怎么看**　箭头 = 代码依赖：起点的代码用到终点的代码，箭头上写用到的名字；"
               "不是数据流，方向常和 C3 相反（C3 画数据从哪来、到哪去）")

@@ -8,7 +8,7 @@ Two kinds of view, told apart by their title:
   the numbers per kind of arrow (arrows.py); side-by-side.py moves the legend to the right of the diagram. C3 arrows
   keep their short label and technology, unnumbered.
 - Dynamic views (sequence diagrams, one per scene; their exported first title line "Dynamic View: …" is dropped): each message shows its step number ("RB5"); the key table takes the
-  step's text from step-mapping.csv (steps.py), adds the message's own "｜<detail>", and says in which C3 the code is and
+  step's text from workflow_registry.md (steps.py), adds the message's own "｜<detail>", and says in which C3 the code is and
   in which D4 diagram the data. One colour per scene: the message arrows are drawn in it.
 
 All views: arrows tagged "NoKey" are plain lines without label; "{steps}" in a view title becomes the list of steps the view draws; container
@@ -130,7 +130,7 @@ def numbered(items: list[str]) -> str:
 
 
 def step_text(step: str, details: list[str]) -> tuple[str, list[str]]:
-    """Data and effects of a step from step-mapping.csv, the arrows' own "｜<detail>" parts added last."""
+    """Data and effects of a step from workflow_registry.md, the arrows' own "｜<detail>" parts added last."""
     row = load_steps()[step]
     items = effects_of(f"{row['转移数据']}{EFFECT_SEP}{row['作用']}")
     return row["转移数据"], list(dict.fromkeys(items + [d for d in details if d]))
@@ -193,13 +193,13 @@ def fill_title(puml: str, keys) -> str:
 
 
 def check_table(view: str, shown: set[str], listed: set[str]) -> None:
-    """Stop if a number on an arrow or in a box has no row, or is not defined in step-mapping.csv."""
+    """Stop if a number on an arrow or in a box has no row, or is not defined in workflow_registry.md."""
     missing = {s for s in shown - listed if not any(k.startswith(s + ".") for k in listed)}
     if missing:
         sys.exit(f"{view}: 图上的编号在表格里没有：{'、'.join(sorted(missing))}")
     unknown = {s for s in listed if STEP_RE.fullmatch(s) and s not in load_steps()}
     if unknown:
-        sys.exit(f"{view}: 编号在 step-mapping.csv 里没有定义：{'、'.join(sorted(unknown))}")
+        sys.exit(f"{view}: 编号在 workflow_registry.md 里没有定义：{'、'.join(sorted(unknown))}")
 
 
 def finish(puml: str) -> str:
@@ -403,7 +403,7 @@ def scene_views(puml: str, folder: Path) -> dict[str, str]:
 
 
 def d4_cell(row: dict[str, str]) -> str:
-    """The D4 diagrams of a step, then registry.md R4."""
+    """The D4 diagrams of a step, then workflow_registry.md R4."""
     return "、".join([x for x in row["D4"].split("、") if x] + ["R4"])
 
 
@@ -431,7 +431,7 @@ def compact_sequence(puml: str) -> str:
             sys.exit(f"{view}: 任务流程图的每条消息都要带编号：{label}")
         for step, _, text in steps:
             if step not in load_steps():
-                sys.exit(f"{view}: {step} 在 step-mapping.csv 里没有定义")
+                sys.exit(f"{view}: {step} 在 workflow_registry.md 里没有定义")
             order.append(step)
             details.setdefault(step, []).extend(x.strip() for x in text.split("｜") if x.strip())
         colour = SCENE_COLOURS[scene_of(steps[0][0])]

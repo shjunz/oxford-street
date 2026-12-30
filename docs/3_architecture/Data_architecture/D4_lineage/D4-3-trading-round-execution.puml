@@ -20,7 +20,7 @@ legend top left
   |= 箭头 |= 含义 |
   | 步骤 → 步骤（向下） | 先后顺序：上一步做完，才做下一步 |
   | 步骤 → 对象（向右） | 这一步读写什么；不表示数据方向，读还是写看右边框里的文字 |
-  框里的 RB5 这类编号是业务步骤编号（和 step-mapping.csv、registry.md R4、任务流程图同一套），步骤的名字写在编号后面
+  框里的 RB5 这类编号是业务步骤编号（和 workflow_registry.md R4、任务流程图同一套），步骤的名字写在编号后面
 endlegend
 
 skinparam rectangle<<ref>> {

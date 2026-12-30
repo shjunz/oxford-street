@@ -31,7 +31,7 @@ Business Overview 指这个模块替谁做什么、在整个系统的哪一步�
 
 Business Workflow 指一个任务从开始到结束经过的步骤，以及锁怎么防止重复下单。
 
-**场景和步骤**：本 container 的代码执行 [I2 计算与调度](../../../docs/3_architecture/Infra_architecture/I2_Compute/I2-compute.svg) 的 TK5–TK6；编号和每一步的转移数据见 [step-mapping.csv](../../../docs/2_Core_Entity/step-mapping.csv)。
+**场景和步骤**：本 container 的代码执行 [I2 计算与调度](../../../docs/3_architecture/Infra_architecture/I2_Compute/I2-compute.svg) 的 TK5–TK6；编号和每一步的转移数据见 [workflow_registry.md](../../../docs/2_Core_Entity/Workflow_Entity/workflow_registry.md)。
 
 ![C3 任务运行与存储](../../../docs/3_architecture/System_architecture/C3_Component/C3-runtime.svg)
 

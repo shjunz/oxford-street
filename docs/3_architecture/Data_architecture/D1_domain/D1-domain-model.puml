@@ -2,7 +2,7 @@
 ' D1 Domain Model - 领域模型（概念层）
 ' 只画域、概念实体、业务关系、真相来源和写入方。不画字段、主键、基数（见 D2.1 / D2.2），
 ' 不画数据集和转换（见 D4.2），不画文件、存储、任务实现（见 D3）。
-' 实体 ID = 框里的英文名，和 D2、D3、D4、registry.md 完全一致。
+' 实体 ID = 框里的英文名，和 D2、D3、D4、data_registry.md 完全一致。
 ' 连线上只写编号，文字写在顶部 legend 的编号表；加、删、改连线时两处一起改。
 
 !include ../common/style.iuml
@@ -150,7 +150,7 @@ legend top left
   | 实体 → 实体 | 起点的对象有、产生或指向终点的对象；具体是哪种关系，按编号看下表 |
   | 实体 → 域 | 起点的对象定义这个域里从供应商来的字段（只有 31） |
 
-  <b>连线编号</b>　编号写在连线的起点旁边（6、8、34 和别的编号挤在一起，写在终点旁边）；只在本图内有效，和业务步骤编号（LC1、RB5 这类，见 step-mapping.csv）无关
+  <b>连线编号</b>　编号写在连线的起点旁边（6、8、34 和别的编号挤在一起，写在终点旁边）；只在本图内有效，和业务步骤编号（LC1、RB5 这类，见 workflow_registry.md）无关
   |= 编号 |= 从 → 到 |= 关系 |= 编号 |= 从 → 到 |= 关系 |= 编号 |= 从 → 到 |= 关系 |
   | 1 | Strategy → UniverseMembership | 品种池 | 13 | SimPosition → PerformanceAttribution | 仿真持仓 | 25 | ProviderDataset → DataFile | 每次采集产生 |
   | 2 | Strategy → Run | 每次调仓一次 | 14 | PositionSnapshot → PerformanceAttribution | 下单前的持仓和价格 | 26 | DataFile → DownloadRecord | bronze 文件的记录 |
@@ -172,7 +172,7 @@ legend top left
   | 52 | NewsArticle → NewsSummary | 写摘要 | 53 | NewsArticle → EconomicHypothesis | 被假设引用 | 54 | EconomicHypothesis → HypothesisReview | 评审（只追加） |
   | 55 | Provider → NewsArticle | 提供 | | | | | | |
 
-  <b>步骤编号</b>　域标题里的 MD4 这类编号是业务步骤编号（和 step-mapping.csv、registry.md R4、任务流程图同一套），不是上面的连线编号
+  <b>步骤编号</b>　域标题里的 MD4 这类编号是业务步骤编号（和 workflow_registry.md R4、任务流程图同一套），不是上面的连线编号
   |= 步骤 |= 内容 |
   | LC5 | 表现好的策略移植到 strategy/ |
   | LC7 | 策略实盘交易上线 / 下线 |

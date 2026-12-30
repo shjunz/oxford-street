@@ -1,6 +1,6 @@
-# F4 功能需求与产品路线图
+# 功能需求
 
-本文说明 F4 功能需求的文件、登记表字段和更新方法，给要改需求、看路线图的管理层、研究员、开发者和新员工用。本文按文件、登记表、更新和校验分为 4 部分：
+本文说明功能需求的文件、登记表字段和更新方法，给要改需求、看实现情况的管理层、研究员、开发者和新员工用。本文按文件、登记表、更新和校验分为 4 部分：
 
 1. 文件
 2. 登记表字段
@@ -9,48 +9,54 @@
 
 ## 1. 文件
 
-文件指本文件夹和 `docs/6_presentation/` 里由同一份登记表生成的图和演示。`requirements.yaml` 是唯一的来源，其他文件都由 `render/build.py` 从它生成，不手改：
+文件指由同一份登记表 `requirements.yaml` 生成的图和演示。每条需求按五条线看，每条线回答一个问题：
 
-| 文件 | 内容 | 来源 |
+| 线 | 回答的问题 | 文件 |
 | --- | --- | --- |
-| `requirements.yaml` | 需求登记表：能力、需求、工作包、依赖图、案例、不一致、假设、问题 | 手写 |
-| `F1-capability-map.svg` | 业务能力地图：12 个能力，每条需求一个色块 | 生成 |
-| `F1-capability-heatmap.svg` | 能力 × 实现状态、能力 × 部署状态的条数 | 生成 |
-| `F2-functional-requirements.svg` | 全部需求按能力排开，颜色是实现状态 | 生成 |
-| `F3-gap-ownership-matrix.svg` | 每条需求的 RACI、实现状态、时段、还缺什么 | 生成 |
-| `F4-product-roadmap.svg` | Now / Next / Later 三列工作包 | 生成 |
-| `F4-dependencies.svg` | 四张需求依赖图 | 生成 |
-| `docs/6_presentation/Functional requirement.pdf` | 16:9 演示，7 部分加附录 | 生成 |
-| `render/build.py` | 校验登记表并生成上面的图和演示 | 手写 |
+| 总表 | 一条需求的五条线放在一行 | [F0-overview.svg](F0-overview.svg) |
+| 1 需求 | 要达到什么目标，为什么重要 | [F1_Requirement/](F1_Requirement/)：F1-1 能力地图，F1-2-1 到 F1-2-4 按能力分组写每条需求的目标和理由 |
+| 2 功能 | 系统应该做什么 | [F2_Function/](F2_Function/)：F2-1 功能地图，F2-2 每个功能的行为 |
+| 3 实现情况 | 做到哪一步，还缺什么 | [F3_Status/](F3_Status/)：F3-1 状态条数，F3-2 每条需求的限制、缺口、下一步 |
+| 4 谁负责 | 谁负责、谁动手做、谁验收 | [role-owner.svg](../2_Core_Entity/Role_Entity/role-owner.svg) |
+| 5 对应代码 | 在哪些代码模块里 | [role-code.svg](../2_Core_Entity/Role_Entity/role-code.svg) |
 
-演示的状态以登记表 `meta.assessed_commit` 写的 commit 为准。部署状态没有登录 AWS 核实，取自 Infra 文档、CDK 代码和计划里的部署记录。
+其他文件如下：
+
+- **编号**：图上把 `FR-DATA-001` 简写成 `DATA-001`，登记表和其他文档写全称。
+- **requirements.yaml**：需求登记表，唯一手写的来源。图和演示都从它生成，不手改。
+- **render/build.py**：校验登记表，生成 F0–F3 的图和两份演示。第 4、5 条线的图由 `docs/2_Core_Entity/Role_Entity/render/role-map.py` 生成。
+- **演示**：在 [docs/6_presentation/](../6_presentation/) 里，`functional-requirements` 是 16:9 的完整材料，`roadmap` 是路线图和四张依赖图。文件名带内容最后一次改变的日期。
+
+状态以登记表 `meta.assessed_commit` 写的 commit 为准。部署状态没有登录 AWS 核实，取自 Infra 文档、CDK 代码和计划里的部署记录。
 
 ## 2. 登记表字段
 
-登记表字段指 `requirements.yaml` 里每条需求的键。每条需求占 `requirements` 下的一项：
+登记表字段指 `requirements.yaml` 里每条需求的键，按五条线的顺序排列。每条需求占 `requirements` 下的一项：
 
-| 信息 | 字段 |
-| --- | --- |
-| 编号，`FR-<能力>-<序号>`，给出后不再改 | `id` |
-| 所属能力，取 `capabilities` 的 `id` | `cap` |
-| 中文名、英文名 | `name`、`en` |
-| 主要使用者，取 `roles` 的 `id` | `user` |
-| 目标 | `objective` |
-| 预期行为，以「系统应」开头 | `behaviour` |
-| 实现状态，取 `statuses` 的键 | `status` |
-| 部署状态，取 `deploy` 的键 | `deploy` |
-| 现有限制、还缺什么、为什么重要 | `limits`、`gap`、`why` |
-| 负责结果的岗位，只能有一个 | `A` |
-| 做的人、征求意见的人、知会的人 | `R`、`C`、`I` |
-| 业务验收岗位 | `acceptor` |
-| 单条需求的最低人员（管理建议，不能相加） | `staffing` |
-| 需要的专业 | `expertise` |
-| 下一步、交付物、验收标准 | `actions`、`deliverables`、`acceptance` |
-| 依赖的需求编号 | `depends` |
-| 时段，`Now`、`Next` 或 `Later` | `horizon` |
-| 工作类别，取 `categories` 的键 | `category` |
-| 排在这个时段的理由 | `reason` |
-| 证据：文档、代码、测试的路径，C4 component，数据架构编号 | `evidence` |
+| 线 | 信息 | 字段 |
+| --- | --- | --- |
+| 1 需求 | 编号，`FR-<能力>-<序号>`，给出后不再改 | `id` |
+| 1 需求 | 所属能力，取 `capabilities` 的 `id` | `cap` |
+| 1 需求 | 中文名、英文名 | `name`、`en` |
+| 1 需求 | 主要使用者，取 `roles` 的 `id` | `user` |
+| 1 需求 | 目标、为什么重要 | `objective`、`why` |
+| 2 功能 | 预期行为，以「系统应」开头 | `behaviour` |
+| 3 实现情况 | 实现状态，取 `statuses` 的键 | `status` |
+| 3 实现情况 | 部署状态，取 `deploy` 的键 | `deploy` |
+| 3 实现情况 | 现有限制、还缺什么 | `limits`、`gap` |
+| 3 实现情况 | 时段，`Now`、`Next` 或 `Later` | `horizon` |
+| 3 实现情况 | 工作类别，取 `categories` 的键 | `category` |
+| 3 实现情况 | 排在这个时段的理由 | `reason` |
+| 3 实现情况 | 依赖的需求编号 | `depends` |
+| 3 实现情况 | 下一步、交付物、验收标准 | `actions`、`deliverables`、`acceptance` |
+| 4 谁负责 | 负责结果的岗位，只能有一个 | `A` |
+| 4 谁负责 | 做的人、业务验收岗位 | `R`、`acceptor` |
+| 4 谁负责 | 征求意见的人、知会的人 | `C`、`I` |
+| 4 谁负责 | 单条需求的最低人员（管理建议，不能相加）、需要的专业 | `staffing`、`expertise` |
+| 5 对应代码 | 代码、测试的路径 | `evidence` 的 `code`、`tests` |
+| 5 对应代码 | 文档的路径、C4 component、数据架构编号 | `evidence` 的 `docs`、`c4`、`data` |
+
+`code` 写直接实现这个功能的文件，不写只是被它调用的公用代码。计划、提议、待确认的需求写以后要改的文件。图上只画到代码模块（`src/` 的 C2 container、`strategy/`、`infra/`、`tests/`），由路径自动归类。
 
 各状态的含义如下：
 
@@ -62,7 +68,7 @@
 
 需求以外的键如下：
 
-- **roles**：10 个岗位的编号、对应的仓库验收岗位、技能、评价方式、人员建议和招聘优先级。Data Engineer、DevOps、AI / ML Engineer 在 `docs/2_Core_Entity/roles.csv` 里没有，现在由 Quant Developer 兼任。
+- **roles**：10 个岗位的编号、对应的仓库验收岗位、技能、评价方式、人员建议和招聘优先级。Data Engineer、DevOps、AI / ML Engineer 在 `docs/2_Core_Entity/Role_Entity/roles.csv` 里没有，现在由 Quant Developer 兼任。
 - **work_packages**：工作包，每个列出需求、负责岗位、人员和交付物；每条需求至少在一个工作包里。
 - **dependency_views**：每张依赖图包含的需求，箭头由各需求的 `depends` 画出。
 - **use_cases**：UML 用例图的参与者和用例。
@@ -76,7 +82,7 @@
 改需求时只改 `requirements.yaml`，再在仓库根目录运行：
 
 ```bash
-make functional-requirements            # 校验，再写 SVG 和 PDF
+make functional-requirements            # 校验，再写 F0–F3 的图、两份演示和两张岗位图
 make functional-requirements PREVIEW=1  # 同时把每页 PNG 写进 render/.preview/，用来检查排版
 ```
 
@@ -94,5 +100,5 @@ make functional-requirements PREVIEW=1  # 同时把每页 PNG 写进 render/.pre
 - `status`、`deploy`、`horizon`、`category` 都是已定义的键。
 - `behaviour` 以「系统应」开头；每条需求都有下一步；计划、提议和待确认的需求都有验收标准。
 - `depends` 里的需求都存在，而且没有环。
-- `evidence` 里的文档、代码、测试路径都在仓库里。
+- `evidence` 里的文档、代码、测试路径都在仓库里；代码和测试路径都属于一个代码模块（`build.py` 的 `MODULES`）。
 - 每条需求至少在一个工作包里；工作包、依赖图、用例图和候选能力引用的需求都存在。

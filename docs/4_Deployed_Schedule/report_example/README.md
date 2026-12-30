@@ -40,7 +40,7 @@
 | `3_Task_report/live/strategy-pnl.csv` | 策略每日盈亏；启用回撤降仓时，`rebalance` 用它算回撤 |
 | `3_Task_report/live/performance-attribution.csv` | 每个交易日的实盘收益减仿真收益，以及拆出的各项 |
 
-各列的含义见 [数据字典](../../2_Core_Entity/data-dictionary.csv)，归因的算法见 [Post-trade 风控](../../../src/oxs/risk/post_trade/README.md)。
+各列的含义见 [数据字典](../../2_Core_Entity/Data_Entity/data-dictionary.csv)，归因的算法见 [Post-trade 风控](../../../src/oxs/risk/post_trade/README.md)。
 
 ## 怎么生成的
 

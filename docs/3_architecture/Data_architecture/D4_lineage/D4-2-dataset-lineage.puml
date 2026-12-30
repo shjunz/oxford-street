@@ -1,7 +1,7 @@
 @startuml D4-2-dataset-lineage
 ' D4.2 Dataset Lineage - 数据集级血缘：一行 = 一个数据集由哪些数据集（左）经过什么转换（中）得到（右）
-' 只画逻辑数据集和逻辑转换。不画文件路径、格式、存储（D3.1），不画调度和代码模块（D4.1、registry.md R4）；每个转换框的最后几行写哪个任务跑这一步，任务名和 D4.1 的任务卡片一致（trading_round 再写请求），和 registry.md R4 的「任务 · 请求」列一致。
-' 数据集 ID = 层.名字，和 registry.md R3 一致（粒度、更新频率也在 R3）；右边框里的 → 是它实现的 D2.1 / D2.2 实体，颜色 = 实体的域。
+' 只画逻辑数据集和逻辑转换。不画文件路径、格式、存储（D3.1），不画调度和代码模块（D4.1、workflow_registry.md R4）；每个转换框的最后几行写哪个任务跑这一步，任务名和 D4.1 的任务卡片一致（trading_round 再写请求），和 workflow_registry.md R4 的「任务 · 请求」列一致。
+' 数据集 ID = 层.名字，和 data_registry.md R3 一致（粒度、更新频率也在 R3）；右边框里的 → 是它实现的 D2.1 / D2.2 实体，颜色 = 实体的域。
 
 !include ../common/style.iuml
 top to bottom direction
@@ -22,7 +22,7 @@ legend top left
   | 转换 → 输出数据集 | 这个转换得到右边的数据集 |
   右边框里的 → = 这个数据集对应哪个实体（加粗的是实体 ID）
   中间框的「任务」= 哪个任务跑这一步，名字和 D4.1 的任务卡片相同；两个任务都跑的各占一行，括号里是各自的步骤编号
-  框里的 RB5 这类编号是业务步骤编号（和 step-mapping.csv、registry.md R4、任务流程图同一套），步骤的名字写在编号后面
+  框里的 RB5 这类编号是业务步骤编号（和 workflow_registry.md R4、任务流程图同一套），步骤的名字写在编号后面
 endlegend
 
 skinparam rectangle<<ref>> {

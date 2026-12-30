@@ -3,7 +3,7 @@ copy-sources.py - Keep docs/copy/ a flat copy of every hand-written file in docs
 
 docs/copy/ has no subfolders, so the whole folder can be dropped into a chat at once, and is git-ignored.
 Each file is named after its path in docs/ with "__" between the folders, e.g.
-2_Core_Entity/data-dictionary.csv -> 2_Core_Entity__data-dictionary.csv.
+2_Core_Entity/Data_Entity/data-dictionary.csv -> 2_Core_Entity__Data_Entity__data-dictionary.csv.
 
 Every file keeps its own format. A file is left out if a make command writes it (every .svg, the .puml in
 docs/3_architecture/Test_architecture/ written by test-diagrams.py, the run-timeline.json written by deployed-strategy.py), if
@@ -41,7 +41,7 @@ SKIP_SUFFIXES = {".svg", ".pdf", ".py", ".pyc", ".pptx"}
 SKIP_NAMES = {".DS_Store", "run-timeline.json", "README.md"}
 
 # The only .csv files copied: the classification tables of 2_Core_Entity/
-KEEP_CSV_NAMES = {"data-dictionary.csv", "step-mapping.csv", "roles.csv"}
+KEEP_CSV_NAMES = {"data-dictionary.csv", "roles.csv"}
 
 # Files, relative to docs/, copied although their name is skipped above
 KEEP_FILES = {Path("2_Core_Entity/README.md")}

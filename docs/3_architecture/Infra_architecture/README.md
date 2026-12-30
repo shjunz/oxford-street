@@ -189,7 +189,7 @@
 
 ## 5. 写法约定
 
-- **编号**：图上的步骤编号（例如 TK2、RB3）和 [step-mapping.csv](../../2_Core_Entity/step-mapping.csv)、任务流程图（C2_Container/ 的各任务文件夹）和 I2 是同一套编号、同一个含义；拉 image、写日志、DNS 查询是 ECS 和 VPC 自己做的事，C4 不画，所以没有编号。用到步骤编号的图，编号表里列出这些编号的含义，行在 [common/steps.iuml](common/steps.iuml) 里定义，名字抄 [registry.md](../../2_Core_Entity/registry.md) R4。
+- **编号**：图上的步骤编号（例如 TK2、RB3）和 [workflow_registry.md](../../2_Core_Entity/Workflow_Entity/workflow_registry.md)、任务流程图（C2_Container/ 的各任务文件夹）和 I2 是同一套编号、同一个含义；拉 image、写日志、DNS 查询是 ECS 和 VPC 自己做的事，C4 不画，所以没有编号。用到步骤编号的图，编号表里列出这些编号的含义，行在 [common/steps.iuml](common/steps.iuml) 里定义，名字抄 [workflow_registry.md](../../2_Core_Entity/Workflow_Entity/workflow_registry.md) R4。
 - **I0 的箭头编号**：I0 的箭头写 1、2、3…，只在 I0 内有效，含义在 I0 图例的表里。
 - **连线标号**：线上的圈字母（Ⓐ–Ⓣ）是连接的标号，每个标号是一种连接（从谁到谁、走哪个出口、用什么协议），在 [Core_Entity/links.iuml](../../2_Core_Entity/links.iuml) 里定义一次，所有 I 图共用。每张图的表只列这张图用到的行；一条线上写几个标号，就有几种连接走这条线。用圈字母不用圈数字，是为了不和 C4 的步骤编号混用。
 - **和 C 图同一套画法**：箭头上只写编号或连线标号，写在箭头的起点；含义写在图例的表里（`make infra-diagrams` 用 `side-by-side.py --auto` 把 legend 放在图的上面或右边，哪种的宽高比更接近 16:9 用哪种）。

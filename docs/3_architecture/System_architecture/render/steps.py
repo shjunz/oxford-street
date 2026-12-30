@@ -2,26 +2,24 @@
 steps.py - The step numbers of the dynamic views, and the check that every file uses them the same way.
 
 Every step has one number: a two-letter scene prefix and a number inside the scene, RB7.1 for a sub-step
-(SCENES). docs/2_Core_Entity/step-mapping.csv is the only place that defines a step and its
+(SCENES). docs/2_Core_Entity/Workflow_Entity/workflow_registry.md is the only place that defines a step and its
 text; the dynamic views of workspace.dsl name the steps they draw ("RB5" or "RB5｜<what happens on this arrow>"),
-compact-labels.py builds their key tables from the CSV. Run as a script (by `make diagrams` and
+compact-labels.py builds their key tables from its R4 table. Run as a script (by `make diagrams` and
 `make data-diagrams`) it stops with an error when:
-    1. step-mapping.csv has a malformed, repeated or unsorted number, or a sub-step without its step
-    2. workspace.dsl names a number the CSV does not define, an arrow of a static view (C1, C2, C3) carries a
-       number, or a step of the CSV is drawn in no dynamic view and on no line of an Infra I diagram (the TK steps:
+    1. workflow_registry.md has a malformed, repeated or unsorted number, or a sub-step without its step
+    2. workspace.dsl names a number the table does not define, an arrow of a static view (C1, C2, C3) carries a
+       number, or a step of the table is drawn in no dynamic view and on no line of an Infra I diagram (the TK steps:
        on the lines of I2-compute)
-    3. a document, diagram, code file or test uses a number the CSV does not define, or an old step number
+    3. a document, diagram, code file or test uses a number the table does not define, or an old step number
        (circled numbers), or a Roman numeral
-    4. registry.md R4 does not list every step exactly once with the CSV text (its "转移数据" column)
-    5. the D4 column of the CSV does not list exactly the D4 diagrams that use the step
-    6. docs/3_architecture/System_architecture/README.md does not point to step-mapping.csv and registry.md R4
+    4. the D4 column of the table does not list exactly the D4 diagrams that use the step
+    5. docs/3_architecture/System_architecture/README.md does not point to workflow_registry.md R4
 
     uv run --no-project python docs/3_architecture/System_architecture/render/steps.py <repo root>
 """
 
 # %%
 # Imports
-import csv
 import re
 import sys
 from functools import cache
@@ -80,7 +78,7 @@ LABEL = re.compile(rf"({STEP})?(?:{_TASK_LIST})?\s*")
 RANGE = re.compile(rf"{_START}({STEP})(?:\s*[-–]\s*({STEP}))?(?![\d.]*\d)")
 
 ROOT = Path(__file__).resolve().parents[4]
-MAPPING = "docs/2_Core_Entity/step-mapping.csv"
+MAPPING = "docs/2_Core_Entity/Workflow_Entity/workflow_registry.md"
 WORKSPACE = "docs/3_architecture/System_architecture/render/workspace.dsl"
 ARCH_README = "docs/3_architecture/System_architecture/README.md"
 D4_FILES = {
@@ -93,15 +91,24 @@ D4_FILES = {
 @cache
 def load_steps(root: Path = ROOT) -> dict[str, dict[str, str]]:
     """
-    Every step of step-mapping.csv, in its order.
+    Every step of workflow_registry.md, in its order.
 
     Returns
     -------
     dict[str, dict[str, str]]
-        number -> the row: 转移数据, 作用, 旧编号, 代码位置, D4.
+        number -> the row, keyed by the header of the R4 table: 转移数据, 作用, 代码位置, D4 …
     """
-    with (root / MAPPING).open(encoding="utf-8", newline="") as f:
-        return {row["编号"]: row for row in csv.DictReader(f)}
+    r4 = (root / MAPPING).read_text(encoding="utf-8").split("\n## R4 ")[1].split("\n## ")[0]
+    lines = [line.strip()[1:-1] for line in r4.split("\n") if line.startswith("|")]
+    head, _, *rows = [[c.strip() for c in line.split("|")] for line in lines]
+    steps = {}
+    for cells in rows:
+        if len(cells) != len(head):
+            sys.exit(f"{MAPPING} R4: {cells[0]} 这一行有 {len(cells)} 列，应有 {len(head)} 列（单元格里不能写竖线）")
+        if cells[0] in steps:
+            sys.exit(f"{MAPPING} R4: {cells[0]} 写了两行")
+        steps[cells[0]] = dict(zip(head, cells))
+    return steps
 
 
 def step_text(step: str, root: Path = ROOT) -> str:
@@ -167,9 +174,9 @@ def expand_steps(text: str) -> list[str]:
 
 def step_refs(text: str, root: Path = ROOT) -> set[str]:
     """
-    Every step number written in a text, ranges expanded with the steps of the CSV between both ends.
+    Every step number written in a text, ranges expanded with the steps of the table between both ends.
 
-    'RB1–RB3、PF1' -> {RB1, RB2, RB3, PF1}; 'RB7.1–RB7.3' -> {RB7.1, RB7.2, RB7.3}. A number the CSV does not define
+    'RB1–RB3、PF1' -> {RB1, RB2, RB3, PF1}; 'RB7.1–RB7.3' -> {RB7.1, RB7.2, RB7.3}. A number the table does not define
     is returned as it is, so the check can report it.
     """
     steps = load_steps(root)
@@ -269,10 +276,9 @@ def infra_steps(root: Path) -> dict[str, list[str]]:
 # %%
 # Check
 
-# Files that may keep the old numbers: the mapping table (its 旧编号 column), registry.md (the 旧编号 column of R4,
-# checked below), this script; generated files are checked through their sources
-OLD_ALLOWED = {MAPPING, "docs/2_Core_Entity/registry.md", "docs/3_architecture/System_architecture/render/steps.py"}
-SCAN = ["docs/3_architecture", "src", "tests", "strategy", "infra", "docs/render", "README.md", "Makefile", "Dockerfile"]
+# This script defines the pattern of the old numbers; generated files are checked through their sources
+OLD_ALLOWED = {"docs/3_architecture/System_architecture/render/steps.py"}
+SCAN = ["docs/2_Core_Entity", "docs/3_architecture", "src", "tests", "strategy", "infra", "docs/render", "README.md", "Makefile", "Dockerfile"]
 SKIP_PARTS = {"__pycache__", "cdk.out", "node_modules", ".venv", "oxs.egg-info"}
 SUFFIXES = {".puml", ".iuml", ".md", ".csv", ".json", ".py", ".dsl", ".yaml", ".yml", ".txt", ""}
 # Generated from test-diagrams.py, which is scanned
@@ -288,13 +294,13 @@ def scanned_files(root: Path) -> list[Path]:
         for path in paths:
             rel = path.relative_to(root).as_posix()
             if (path.is_file() and path.suffix in SUFFIXES and not SKIP_PARTS & set(path.parts)
-                    and not rel.startswith(GENERATED) and path.name != "step-mapping.csv"):
+                    and not rel.startswith(GENERATED)):
                 out.append(path)
     return sorted(out)
 
 
 def check(root: Path) -> list[str]:
-    """Every place where a file does not use the steps of step-mapping.csv."""
+    """Every place where a file does not use the steps of workflow_registry.md."""
     errors = []
     steps = load_steps(root)
     known = set(steps)
@@ -315,7 +321,8 @@ def check(root: Path) -> list[str]:
     drawn, static = dsl_steps(root / WORKSPACE)
     on_lines = infra_steps(root)
     errors += static
-    errors += [f"{WORKSPACE}:{lines[0]}: {s} 在 step-mapping.csv 里没有定义" for s, lines in drawn.items() if s not in known]
+    errors += [f"{WORKSPACE}:{lines[0]}: {s} 在 workflow_registry.md 里没有定义" for s, lines in drawn.items()
+               if s not in known]
     errors += [f"{WORKSPACE}: {s} 没有画在任何任务流程图或 I 图（例如 I2-compute）的线上" for s in steps
                if s not in drawn and s not in on_lines and s not in parents(root)]
 
@@ -336,11 +343,11 @@ def check(root: Path) -> list[str]:
                 continue
             where = f"{rel}:{n}"
             if OLD.search(line) and rel not in OLD_ALLOWED:
-                errors.append(f"{where}: 旧编号 {''.join(dict.fromkeys(OLD.findall(line)))}，改用 step-mapping.csv 的新编号")
+                errors.append(f"{where}: 旧编号 {''.join(dict.fromkeys(OLD.findall(line)))}，改用 workflow_registry.md 的新编号")
             if ROMAN.search(line):
-                errors.append(f"{where}: 罗马数字，改用 step-mapping.csv 的编号")
+                errors.append(f"{where}: 罗马数字，改用 workflow_registry.md 的编号")
             for step in sorted(step_refs(line, root) - known):
-                errors.append(f"{where}: {step} 在 step-mapping.csv 里没有定义")
+                errors.append(f"{where}: {step} 在 workflow_registry.md 里没有定义")
 
     # Every D and infra diagram says what its arrows (or lines) mean (C1-C3: arrows.py, C4: code-diagrams.py)
     for folder in ("docs/3_architecture/Data_architecture", "docs/3_architecture/Infra_architecture"):
@@ -349,27 +356,7 @@ def check(root: Path) -> list[str]:
             if "箭头怎么看" not in text and "线怎么看" not in text:
                 errors.append(f"{path.relative_to(root)}: 图例里没有「箭头怎么看」")
 
-    # 4. registry.md R4: one row per step, with the CSV text
-    registry = (root / "docs/2_Core_Entity/registry.md").read_text(encoding="utf-8")
-    r4 = registry.split("## R4 ")[1].split("\n## ")[0]
-    rows = {}
-    for line in r4.split("\n"):
-        m = re.match(rf"\| ({STEP}) \| [^|]* \| ([^|]*) \|", line)
-        if not m:
-            continue
-        if m.group(1) in rows:
-            errors.append(f"registry.md R4: {m.group(1)} 写了两行")
-        rows[m.group(1)] = m.group(2).strip()
-    for step, row in steps.items():
-        if step not in rows:
-            errors.append(f"registry.md R4: 缺 {step}（{row['转移数据']}）")
-        elif rows.pop(step) != row["转移数据"]:
-            errors.append(f"registry.md R4: {step} 的「转移数据」应为：{row['转移数据']}")
-    errors += [f"registry.md R4: {step} 在 step-mapping.csv 里没有" for step in rows]
-    if OLD.search(registry.replace(r4, "")):
-        errors.append("registry.md: R4 以外不能用旧编号")
-
-    # 5. The D4 column lists the D4 diagrams that use the step (a step's number stands for its sub-steps too)
+    # 4. The D4 column lists the D4 diagrams that use the step (a step's number stands for its sub-steps too)
     used = {name: step_refs((root / path).read_text(encoding="utf-8"), root) for name, path in D4_FILES.items()}
     for step, row in steps.items():
         listed = {x for x in row["D4"].split("、") if x}
@@ -377,10 +364,10 @@ def check(root: Path) -> list[str]:
         if listed != actual:
             errors.append(f"{MAPPING}: {step} 的 D4 列应为 {'、'.join(sorted(actual)) or '（空）'}")
 
-    # 6. Architecture README: points to the full tables instead of listing every step
+    # 5. Architecture README: points to the full table instead of listing every step
     text = (root / ARCH_README).read_text(encoding="utf-8")
-    if "step-mapping.csv" not in text or "registry.md" not in text or "R4" not in text:
-        errors.append(f"{ARCH_README}: 要指向步骤全表 step-mapping.csv 和 registry.md R4")
+    if "workflow_registry.md" not in text or "R4" not in text:
+        errors.append(f"{ARCH_README}: 要指向步骤全表 workflow_registry.md R4")
     return errors
 
 
@@ -388,4 +375,4 @@ if __name__ == "__main__":
     problems = check(Path(sys.argv[1]).resolve())
     if problems:
         sys.exit(f"步骤编号不一致（{len(problems)} 处）：\n" + "\n".join(problems))
-    print(f"steps: {len(load_steps(Path(sys.argv[1]).resolve()))} steps, every file uses step-mapping.csv")
+    print(f"steps: {len(load_steps(Path(sys.argv[1]).resolve()))} steps, every file uses workflow_registry.md")
