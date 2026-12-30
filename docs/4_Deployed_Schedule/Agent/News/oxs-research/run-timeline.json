@@ -1,0 +1,115 @@
+{
+  "agent": "News",
+  "schedule": "oxs-research",
+  "env": "prod",
+  "read_at": "2026-12-30T10:52:42+00:00",
+  "sample": {
+    "days": 10,
+    "first": "2026-12-28",
+    "last": "2026-12-29",
+    "runs": 2,
+    "manual": 1
+  },
+  "schedules": [
+    {
+      "name": "oxs-research",
+      "state": "ENABLED",
+      "kind": "hypothesis",
+      "times": [
+        "17:15"
+      ],
+      "days": "MON-FRI",
+      "timezone": "America/Chicago",
+      "task": "oxs-research:7"
+    }
+  ],
+  "tasks": {
+    "oxs-research:7": {
+      "cpu": 512,
+      "memory": 2048,
+      "arch": "ARM64"
+    }
+  },
+  "runs": {
+    "hypothesis": {
+      "count": 2,
+      "stepped": 2,
+      "failed": 0,
+      "rows": [
+        {
+          "label": "等待启动（触发到程序开始）",
+          "depth": 0,
+          "wait": true,
+          "offset": 0.0,
+          "median": 31.0,
+          "longest": 31.0,
+          "runs": 2
+        },
+        {
+          "label": "HY1 读新闻和以前的假设",
+          "depth": 0,
+          "wait": false,
+          "offset": 31.002,
+          "median": 0.26149999999999995,
+          "longest": 0.284,
+          "runs": 2
+        },
+        {
+          "label": "HY2 LLM 筛选新闻、写摘要",
+          "depth": 0,
+          "wait": false,
+          "offset": 31.2635,
+          "median": 4.5225,
+          "longest": 8.652,
+          "runs": 2
+        },
+        {
+          "label": "HY3 保存摘要",
+          "depth": 0,
+          "wait": false,
+          "offset": 35.786,
+          "median": 0.073,
+          "longest": 0.094,
+          "runs": 2
+        },
+        {
+          "label": "HY2 agent 提出经济假设",
+          "depth": 0,
+          "wait": false,
+          "offset": 40.033,
+          "median": 2.401,
+          "longest": 2.401,
+          "runs": 1
+        },
+        {
+          "label": "HY3 保存经济假设",
+          "depth": 0,
+          "wait": false,
+          "offset": 37.0605,
+          "median": 0.0345,
+          "longest": 0.036,
+          "runs": 2
+        },
+        {
+          "label": "TK6 保存记录",
+          "depth": 0,
+          "wait": false,
+          "offset": 37.096000000000004,
+          "median": 0.0,
+          "longest": 0.0,
+          "runs": 2
+        },
+        {
+          "label": "触发到结束",
+          "depth": 0,
+          "wait": false,
+          "total": true,
+          "offset": 0.0,
+          "median": 37.0,
+          "longest": 42.0,
+          "runs": 2
+        }
+      ]
+    }
+  }
+}

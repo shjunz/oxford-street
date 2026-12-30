@@ -82,7 +82,7 @@ flowchart LR
 
 ## 03. Available Resources
 
-Available Resources 指你能用的文件、报告和工具。报告长什么样见 [报告样例](../docs/4_Deployed_Strategy/report_example/README.md)。
+Available Resources 指你能用的文件、报告和工具。报告长什么样见 [报告样例](../docs/4_Deployed_Schedule/report_example/README.md)。
 
 | 资源 | 内容 | 文件或位置 |
 | --- | --- | --- |
@@ -167,7 +167,7 @@ Current Status & Roadmap 指已经有的策略、现在的限制和计划。
 
 - **加载方式**：策略包自己不运行，由 [oxs.live](../src/oxs/live/README.md) 和 [oxs.simulation](../src/oxs/simulation/README.md) 加载。
 - **策略卡片**：每个策略文件夹里有一份 `README.md`，写策略假设、参数含义和已知局限。
-- **运行结果**：回测的 JSON 和 PDF 写在策略文件夹的 `records/`；实盘的写在 deployment 文件夹 `deployments/ID/records/`，这个文件出现之前的 deployment 仍写在策略文件夹的 `records/`。报告长什么样见 [docs/4_Deployed_Strategy/report_example](../docs/4_Deployed_Strategy/report_example/README.md)。
+- **运行结果**：回测的 JSON 和 PDF 写在策略文件夹的 `records/`；实盘的写在 deployment 文件夹 `deployments/ID/records/`，这个文件出现之前的 deployment 仍写在策略文件夹的 `records/`。报告长什么样见 [docs/4_Deployed_Schedule/report_example](../docs/4_Deployed_Schedule/report_example/README.md)。
 - **deployment 登记**：[deployments.yaml](deployments.yaml) 是哪个策略在哪个账户、哪段时间运行的唯一记录，用 `python -m oxs.live deployment …` 修改，规则见 [deployment：策略在哪个账户上运行](../src/oxs/live/README.md#deployment策略在哪个账户上运行)。
 
 ### 文件

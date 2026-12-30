@@ -119,7 +119,7 @@ dashboard（AD-60）：
 | 退出码 | 已决定 | `oxs-live`、`oxs-data-update` 返回 0 / 1 / 2（含义见 [Infra README](../README.md) 第 4 节）；performance 在上线前、实盘收益不足 2 天时只打印原因，返回 0 |
 | 成功日志 | 已决定 | S3 上运行的 task 最后一行是 `task finished: {命令} exit_code={退出码}`，alarm 按它计数（AD-46） |
 | 每个环节的耗时 | 已决定 | S3 上运行的 task 把每个环节的耗时写进运行审计的 `steps`，并在日志里打印一行 `step timings: …`（`oxs.runtime.timing`）；每个环节另打印一行 `oxs_step`、整个任务一行 `oxs_run` 的 JSON，给 `OXS-Infra` 算耗时和估算成本（AD-60） |
-| 运行时间图 | 已决定 | `make strategy-diagrams` 从 EventBridge Scheduler、ECS task definition 和 S3 上的运行审计画出每个已部署策略每天几点触发、每个环节多长时间，放在 [docs/4_Deployed_Strategy/](../../../4_Deployed_Strategy/README.md)；调仓间隔最短 5 分钟（AD-57） |
+| 运行时间图 | 已决定 | `make strategy-diagrams` 从 EventBridge Scheduler、ECS task definition 和 S3 上的运行审计画出每个已部署策略和 News agent 每条定时每天几点触发、每个环节多长时间，放在 [docs/4_Deployed_Schedule/](../../../4_Deployed_Schedule/README.md)；调仓间隔最短 5 分钟（AD-57） |
 
 人工操作（已决定）：
 

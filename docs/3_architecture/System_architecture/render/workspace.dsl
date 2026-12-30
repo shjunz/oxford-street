@@ -185,7 +185,7 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
                 instruments = component "transform/market/ibkr/instruments.py" "用合约信息建证券主表和代码有效期；\n连续合约的 instrument_id、品种池的交易所日历" "Python" "Deployed,Owner-ETL,Collab-Trader"
                 unify = component "unify.py" "字段改成标准名，日期换成收盘时间戳（UTC）" "Python, CSV" "Deployed,Owner-ETL"
                 gold = component "gold.py" "先加写锁；按主键合并，\n值变了加新版本（known_from），写 Parquet 和同名 .json；\n也负责按 data_as_of 读" "Python" "Deployed,Owner-ETL,Collab-Sim"
-                tradingCalendar = component "transform/market/ibkr/calendars.py" "交易日历、换月日历：由合约信息的交易时段和到期日算出\n每个品种的交易日、开收盘时间、换月日；\n换月规则也给订单生成选合约用" "Python" "NotDeployed,Owner-ETL,Collab-Trader"
+                tradingCalendar = component "transform/market/ibkr/calendars.py" "交易日历、换月日历：由合约信息的交易时段和到期日算出\n每个品种的交易日、开收盘时间、换月日；\n换月规则也给订单生成选合约用" "Python" "Deployed,Owner-ETL,Collab-Trader"
             }
             group "运行流程" {
                 mdWorkflow = component "workflow/workflow_md.py" "Workflow_MD：按顺序跑 MD1–MD7\n（extract_market.py 下载，transform_market.py 清洗、写 gold，\nfeature.py 算共享特征）；\noxs-data-update 的入口；调仓前策略的 data.py 调用它的 update()" "Python" "Deployed,Owner-ETL,Collab-Ops"
@@ -256,7 +256,7 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
             }
             group "整数手订单检查" {
                 orderCheck = component "order_limits.py" "订单数、单笔金额、换手率不超上限" "Python" "Deployed,Owner-Risk,Collab-Trader"
-                orderApproval = component "order_approval.py" "跑完订单和保证金检查，全部通过才生成 CheckedOrders；\n订单提交只接受这个类型，没检查过的订单发不出去" "Python" "NotDeployed,Owner-Risk,Collab-Trader"
+                orderApproval = component "order_approval.py" "跑完订单和保证金检查，全部通过才生成 CheckedOrders；\n订单提交只接受这个类型，没检查过的订单发不出去" "Python" "Deployed,Owner-Risk,Collab-Trader"
                 marginCheck = component "margin_limits.py" "下单后的初始保证金不超上限\n（IBKR what-if 估算，不会真的下单）" "Python" "Deployed,Owner-Risk,Collab-Trader"
             }
         }
@@ -333,17 +333,17 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
                 hypRunner = component "workflow_hy.py" "读当天新闻、已有摘要、当天以前的运行和最近的假设；\n分批过滤、写摘要（每批 10 篇，漏答的再分小批问），\n再把新的有关摘要交给引擎提出经济假设；\n按 D3 schema 校验后写出摘要和这次运行的结果" "Python" "Deployed,Owner-ETL,Collab-Strategy"
             }
             group "agents：三个 agent" {
-                hypSupervisor = component "agents/supervisor.py" "supervisor：用 LLM 选下一步（提出、批评、修改、结束），\n代码保证先批评再结束、最多修改 2 次" "Python" "LocalOnly,Owner-Strategy,Collab-ETL"
+                hypSupervisor = component "agents/supervisor.py" "supervisor：用 LLM 选下一步（提出、批评、修改、结束），\n代码保证先批评再结束、最多修改 2 次" "Python" "Deployed,Owner-Strategy,Collab-ETL"
                 hypProposer = component "agents/hypothesis.py" "hypothesis agent：提示词（两个引擎共用），\n提出假设，按批评重写假设" "Python" "Deployed,Owner-Strategy,Collab-ETL"
-                hypCritic = component "agents/critic.py" "critic agent：用只读工具核对每条假设，\n给出 accept、revise 或 reject 和理由" "Python" "LocalOnly,Owner-Strategy,Collab-ETL"
+                hypCritic = component "agents/critic.py" "critic agent：用只读工具核对每条假设，\n给出 accept、revise 或 reject 和理由" "Python" "Deployed,Owner-Strategy,Collab-ETL"
             }
             group "engines：两个引擎" {
                 hypNative = component "engines/native.py" "native 引擎：只有 hypothesis agent，最多 10 轮，\n模型自己选只读工具，最后 record_hypotheses" "Python" "Deployed,Owner-Strategy,Collab-ETL"
-                hypGraph = component "engines/graph.py" "langgraph 引擎：三个 agent 的先后顺序和共享状态；\n流程见 agent-graph.svg" "Python, LangGraph" "LocalOnly,Owner-Strategy,Collab-ETL"
+                hypGraph = component "engines/graph.py" "langgraph 引擎：三个 agent 的先后顺序和共享状态；\n流程见 agent-graph.svg" "Python, LangGraph" "Deployed,Owner-Strategy,Collab-ETL"
             }
             group "common：共用" {
                 hypDesk = component "common/desk.py" "当天的有关新闻、4 个只读工具（read_articles、\nsearch_news、past_hypotheses、price_history）和假设的校验：\n只能引用当天的有关新闻、配置里的品种" "Python" "Deployed,Owner-Strategy,Collab-ETL"
-                hypChat = component "common/chat_agent.py" "用 LangChain 跑一个 agent；每次调用前查费用上限，\n调用后把费用和内容交给 llm.py 记录" "Python, LangChain" "LocalOnly,Owner-Ops,Collab-ETL"
+                hypChat = component "common/chat_agent.py" "用 LangChain 跑一个 agent；每次调用前查费用上限，\n调用后把费用和内容交给 llm.py 记录" "Python, LangChain" "Deployed,Owner-Ops,Collab-ETL"
                 hypLlm = component "common/llm.py" "Converse API，每次发一段对话和几个工具，\ntoolChoice 让模型只用工具回答（摘要和最后一轮指定一个）；\n按 token 数 × 单价算费用，当天累计到上限就不再发；\n每次调用写进运行审计（只记新增的消息）和日志" "Python, boto3" "Deployed,Owner-Ops,Collab-ETL"
             }
             group "评审" {

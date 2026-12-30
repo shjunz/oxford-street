@@ -131,7 +131,7 @@ flowchart LR
 
 ## 03. Available Resources
 
-Available Resources 指你分析表现、调查差异时能用的数据、报告和工具。文件都在 S3 `strategy/{策略}/deployments/{id}/records/`，找 Quant Developer 取；样例见 [报告样例](../../../../docs/4_Deployed_Strategy/report_example/README.md)。
+Available Resources 指你分析表现、调查差异时能用的数据、报告和工具。文件都在 S3 `strategy/{策略}/deployments/{id}/records/`，找 Quant Developer 取；样例见 [报告样例](../../../../docs/4_Deployed_Schedule/report_example/README.md)。
 
 | 资源 | 内容 | 文件或位置 |
 | --- | --- | --- |

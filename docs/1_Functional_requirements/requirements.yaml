@@ -312,9 +312,9 @@ requirements:
     objective: 调仓时间和换月日期以登记过的日历为准，而不是每次当场计算
     behaviour: 系统应保存每个品种的交易时段和每个到期月合约的换月日，并补充合约的时区和最后交易时刻
     status: partial
-    deploy: none
+    deploy: prod_paper
     limits: 现在调仓时间用 exchange_calendars，换月日由同一份规则当场算出；IBKR 只给今后几天的时段，历史要慢慢攒
-    gap: 代码已写好，还没部署；调仓时间点和换月还没有改成读这两张表（registry R8）
+    gap: IBKR 真实的交易时段还没核对；调仓时间点和换月还没有改成读这两张表（registry R8）
     why: 换月错一天就会多付成本或被 IBKR 强制平仓；日历是 PR 5–9 的基础
     A: QR
     R: [DE, QD]
@@ -323,13 +323,13 @@ requirements:
     I: [PM]
     staffing: 1 QD（或 DE）+ 0.2 TR 验收
     expertise: 期货交易时段、第一通知日、换月规则
-    actions: [部署后核对 IBKR 真实的交易时段, 定下日历的使用步骤（R8）]
+    actions: [核对 IBKR 真实的交易时段, 定下日历的使用步骤（R8）]
     deliverables: [期货 PR 4, registry 和 D2、数据字典的更新]
     acceptance: [每个在用品种的换月日和 futures_contracts 当场算出的结果一致, 新列向后兼容，已有测试全部通过]
     depends: [FR-DATA-007]
     horizon: Now
     category: planned
-    reason: 代码已写好；还差部署和定下使用步骤
+    reason: 已部署；还差核对真实数据和定下使用步骤
     evidence:
       docs: [docs/5_next_update/src_update/2026_12_30_plan.md, docs/2_Core_Entity/registry.md]
       code: [src/oxs/etl/transform/market/ibkr/calendars.py, src/oxs/execution/futures_contracts.py]
@@ -2288,7 +2288,7 @@ requirements:
     category: improve
     reason: 已部署，只差核对和样例
     evidence:
-      docs: [src/oxs/risk/post_trade/README.md, docs/4_Deployed_Strategy/report_example/README.md]
+      docs: [src/oxs/risk/post_trade/README.md, docs/4_Deployed_Schedule/report_example/README.md]
       code: [src/oxs/risk/post_trade/live_report.py, infra/dashboards.py]
       tests: [tests/unit_test/risk/post_trade/test_live_report.py, tests/unit_test/infra/test_dashboard_example.py]
       c4: C3-risk-post-trade 表现评估报告
@@ -2387,7 +2387,7 @@ requirements:
     category: planned
     reason: 计划已排在期货 PR 之后；没有真实资金时没有业绩可展示
     evidence:
-      docs: [docs/5_next_update/src_update/2026_12_28_plan.md, docs/4_Deployed_Strategy/report_example/README.md]
+      docs: [docs/5_next_update/src_update/2026_12_28_plan.md, docs/4_Deployed_Schedule/report_example/README.md]
       code: []
       tests: []
       c4: 无（计划）

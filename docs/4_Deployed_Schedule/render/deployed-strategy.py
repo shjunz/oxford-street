@@ -1,23 +1,25 @@
 """
-deployed-strategy.py - Draw, for each deployed strategy, when it runs each day and how long each step of a run takes.
+deployed-strategy.py - Draw, for each deployed strategy and agent schedule, when it runs and how long each step takes.
 
 Everything comes from the deployed environment, not from the repository: the EventBridge Scheduler schedules of the
-group oxs-live-sg (what starts, when, which task definition), the ECS task definitions (size) and the audit logs the runs
-wrote to S3 (strategy/{name}/_meta/audit/, providers/{provider}/_meta/audit/: start, end and the time of each step,
-oxs.runtime.timing). A strategy is deployed if one of its rebalance or performance schedules is ENABLED; only those
-get charts, one folder per mode of its deployments (strategy/deployments.yaml: paper -> Paper, live -> Live). The
-charts are read by researchers, so their text names no AWS service. Per strategy and mode it writes
+groups oxs-live-sg and oxs-research-sg (what starts, when, which task definition), the ECS task definitions (size) and
+the audit logs the runs wrote to S3 (strategy/{name}/_meta/audit/, providers/{provider}/_meta/audit/,
+research/_meta/audit/: start, end and the time of each step, oxs.runtime.timing). A strategy is deployed if one of its
+rebalance or performance schedules is ENABLED; only those get charts, one folder per mode of its deployments
+(strategy/deployments.yaml: paper -> Paper, live -> Live). The ENABLED schedules listed in AGENTS get the same charts,
+one folder per schedule. The charts are read by researchers, so their text names no AWS service. Per folder,
+Strategy/{name}/{Paper|Live}/ or Agent/{agent}/{schedule}/, it writes
 
-    docs/4_Deployed_Strategy/{name}/{Paper|Live}/run-timeline.json      what was read, summed up (no account ids or ARNs, AD-42)
-    docs/4_Deployed_Strategy/{name}/{Paper|Live}/1-daily-schedule.svg   chart 1: when each command runs on a trading day
-    docs/4_Deployed_Strategy/{name}/{Paper|Live}/2-run-duration.svg     chart 2: how long each step of a run takes
+    docs/4_Deployed_Schedule/{folder}/run-timeline.json      what was read, summed up (no account ids or ARNs, AD-42)
+    docs/4_Deployed_Schedule/{folder}/1-daily-schedule.svg   chart 1: when each command runs on a trading day
+    docs/4_Deployed_Schedule/{folder}/2-run-duration.svg     chart 2: how long each step of a run takes
 
 The charts are drawn from the .json only; a new chart is one more entry in CHARTS.
 
 Run by `make strategy-diagrams` with an AWS login (the aws CLI is used, nothing else is needed):
 
-    uv run --no-project python docs/4_Deployed_Strategy/render/deployed-strategy.py <repo root> [--env prod] [--days 10]
-    uv run --no-project python docs/4_Deployed_Strategy/render/deployed-strategy.py <repo root> --from-json   # redraw only
+    uv run --no-project python docs/4_Deployed_Schedule/render/deployed-strategy.py <repo root> [--env prod] [--days 10]
+    uv run --no-project python docs/4_Deployed_Schedule/render/deployed-strategy.py <repo root> --from-json
 """
 
 # %%
@@ -36,8 +38,8 @@ from zoneinfo import ZoneInfo
 # %%
 # Constants
 
-# Schedule group of every schedule (infra/deploy_config.py SCHEDULE_GROUP)
-SCHEDULE_GROUP = "oxs-live-sg"
+# Schedule groups read (infra/deploy_config.py SCHEDULE_GROUP, RESEARCH_SCHEDULE_GROUP)
+SCHEDULE_GROUPS = ("oxs-live-sg", "oxs-research-sg")
 
 # Days of audit logs read by default, and how late after its schedule a run may start (the
 # Scheduler retries for 10 minutes, AD-28)
@@ -45,11 +47,22 @@ SAMPLE_DAYS = 10
 MATCH_SECONDS = 600
 
 # Output and download folders, relative to the repository root
-OUT_DIR = Path("docs/4_Deployed_Strategy")
+OUT_DIR = Path("docs/4_Deployed_Schedule")
 CACHE_DIR = Path("build/run-timeline")
 
-# Data update modules (ECS command `python -m {module}`) and the provider each one downloads
-DATA_UPDATE_PROVIDERS = {"oxs.etl.workflow.workflow_md": "ibkr", "oxs.etl.workflow.workflow_fn": "fed"}
+# Data update modules (command `python -m {module}`): the run kind and the provider each one downloads; the
+# last one is the name of workflow_md before OXQ-67-18, still in older audit logs
+DATA_UPDATE_MODULES = {
+    "oxs.etl.workflow.workflow_md": ("data_update", "ibkr"),
+    "oxs.etl.workflow.workflow_fn": ("news_update", "fed"),
+    "oxs.etl.provider.ibkr.pipeline": ("data_update", "ibkr"),
+}
+
+# Module of the economic hypotheses (oxs-research)
+HYPOTHESIS_MODULE = "oxs.agent_hypothesis"
+
+# Agent schedules drawn: agent -> schedule name -> S3 folder whose _meta/audit/ holds its audit logs
+AGENTS = {"News": {"oxs-data-update-fed": "providers/fed/", "oxs-research": "research/"}}
 
 # Deployments and their mode, and the folder each mode's charts go to
 DEPLOYMENTS = Path("strategy/deployments.yaml")
@@ -61,6 +74,8 @@ KINDS = {
     "rebalance_idle": "调仓空跑：不是调仓日，或过了调仓时间窗口，不下单",
     "performance": "表现评估 performance",
     "data_update": "数据更新 data_update（所有策略共用）",
+    "news_update": "新闻下载 data_update_fed",
+    "hypothesis": "经济假设 oxs_hypothesis",
 }
 
 # Rows of chart 1: kind -> name, what one run does
@@ -68,6 +83,8 @@ DAY_ROWS = {
     "rebalance": ("调仓 rebalance", "取数、算权重、检查后下单"),
     "performance": ("表现评估 performance", "核对成交、算当天盈亏、写报告"),
     "data_update": ("数据更新 data_update", "下载当天行情、算共享特征（所有策略共用）"),
+    "news_update": ("新闻下载 data_update_fed", "下载并保存 Fed 新闻，不调用 LLM"),
+    "hypothesis": ("经济假设 oxs_hypothesis", "LLM 写新闻摘要，再由多个 agent 提出假设"),
 }
 
 # Chinese names of the time zones of the schedules
@@ -98,6 +115,13 @@ STEP_NAMES = {
     "PF5–PF8 strategy P&L and attribution": "PF5–PF8 策略盈亏和收益归因",
     "PF8 reconciliation": "PF8 和 IBKR 净值对账",
     "PF9 report": "PF9 表现评估报告",
+    "FN1 download": "FN1 下载新闻",
+    "FN2 save": "FN2 保存新闻和目录",
+    "HY1 read news and hypotheses": "HY1 读新闻和以前的假设",
+    "HY2 filter and summarise": "HY2 LLM 筛选新闻、写摘要",
+    "HY3 save summaries": "HY3 保存摘要",
+    "HY2 propose hypotheses": "HY2 agent 提出经济假设",
+    "HY3 save hypotheses": "HY3 保存经济假设",
     "TK6 save files": "TK6 保存记录",
 }
 
@@ -122,7 +146,15 @@ OLD_STEPS = {
     "㉘.4 connect IBKR": "TK4 connect IBKR",
     "㉘.5 download records": "TK5 download records",
     "㉙ save files": "TK6 save files",
+    "②.3 read news and hypotheses": "HY1 read news and hypotheses",
+    "②.4 filter and summarise": "HY2 filter and summarise",
+    "②.5 save summaries": "HY3 save summaries",
+    "②.4 propose hypotheses": "HY2 propose hypotheses",
+    "②.5 save hypotheses": "HY3 save hypotheses",
 }
+
+# Steps drawn last, in this order: a run that stops early saves early and pulls their median start forward
+LAST_STEPS = ("HY3 save hypotheses", "TK6 save files")
 
 # Rows that are not steps of the program
 STARTUP_ROW = "等待启动（触发到程序开始）"
@@ -222,10 +254,10 @@ def _cron(expression):
 
     return [f"{h:02d}:{m:02d}" for h in hours for m in minutes], days
 
-# Schedules of the group, with what each one starts
+# Schedules of the groups, with what each one starts
 def read_schedules(region):
     """
-    Every schedule of SCHEDULE_GROUP, read with get-schedule.
+    Every schedule of SCHEDULE_GROUPS, read with get-schedule.
 
     Parameters
     ----------
@@ -235,16 +267,16 @@ def read_schedules(region):
     Returns
     -------
     schedules : list of dict
-        name, state, kind (rebalance, performance, data_update, gateway_start, gateway_stop or other),
+        name, state, kind (a key of DAY_ROWS, gateway_start, gateway_stop or other),
         strategy and deployment, or provider, times ("HH:MM"), days, timezone and task (family:revision); sorted
         by name.
     """
 
-    names = _aws(["scheduler", "list-schedules", "--group-name", SCHEDULE_GROUP, "--query", "Schedules[].Name"],
-                 region)
+    names = [(name, group) for group in SCHEDULE_GROUPS for name in
+             _aws(["scheduler", "list-schedules", "--group-name", group, "--query", "Schedules[].Name"], region) or []]
     out = []
-    for name in sorted(names or []):
-        x = _aws(["scheduler", "get-schedule", "--group-name", SCHEDULE_GROUP, "--name", name], region)
+    for name, group in sorted(names):
+        x = _aws(["scheduler", "get-schedule", "--group-name", group, "--name", name], region)
         times, days = _cron(x["ScheduleExpression"])
         target = json.loads(x["Target"].get("Input") or "{}")
         item = {"name": name, "state": x["State"], "kind": "other", "times": times, "days": days,
@@ -253,13 +285,18 @@ def read_schedules(region):
         # RunTask: the command says what runs; only the family:revision of the task definition is kept
         if x["Target"]["Arn"].endswith(":ecs:runTask"):
             command = target["Overrides"]["ContainerOverrides"][0]["Command"]
+            # Without a wrapper such as opentelemetry-instrument
+            command = command[command.index("python"):]
             item["task"] = target["TaskDefinition"].rsplit("/", 1)[-1]
             if command[2:3] == ["oxs.live"] and command[3] in ("rebalance", "performance"):
                 item.update(kind=command[3], strategy=command[4])
                 if "--deployment" in command:
                     item["deployment"] = command[command.index("--deployment") + 1]
-            elif command[2] in DATA_UPDATE_PROVIDERS:
-                item.update(kind="data_update", provider=DATA_UPDATE_PROVIDERS[command[2]])
+            elif command[2] in DATA_UPDATE_MODULES:
+                kind, provider = DATA_UPDATE_MODULES[command[2]]
+                item.update(kind=kind, provider=provider)
+            elif command[2:4] == [HYPOTHESIS_MODULE, "run"]:
+                item["kind"] = "hypothesis"
 
         # UpdateService of the gateway: start or stop of a window (AD-55)
         elif x["Target"]["Arn"].endswith(":ecs:updateService"):
@@ -375,7 +412,8 @@ def read_modes(path):
 def _run_kind(audit):
     """
     The kind of a run from its command: rebalance --submit (rebalance, or rebalance_idle when it wrote no run
-    record), performance or data_update; None for a manual command (dry run, status, backtest).
+    record), performance, data_update, news_update or hypothesis; None for a manual command (dry run, status,
+    backtest).
 
     Parameters
     ----------
@@ -393,6 +431,8 @@ def _run_kind(audit):
     'rebalance_idle'
     >>> _run_kind({"command": "python -m oxs.live rebalance s", "run_record": "x"}) is None
     True
+    >>> _run_kind({"command": "python -m oxs.agent_hypothesis run"})
+    'hypothesis'
     """
 
     words = audit["command"].split()
@@ -400,8 +440,10 @@ def _run_kind(audit):
         return "rebalance" if audit.get("run_record") else "rebalance_idle"
     if words[2:4] == ["oxs.live", "performance"]:
         return "performance"
-    if words[2:3] and words[2] in DATA_UPDATE_PROVIDERS:
-        return "data_update"
+    if words[2:4] == [HYPOTHESIS_MODULE, "run"]:
+        return "hypothesis"
+    if words[2:3] and words[2] in DATA_UPDATE_MODULES:
+        return DATA_UPDATE_MODULES[words[2]][0]
 
     return None
 
@@ -473,7 +515,7 @@ def _fire_time(started, schedules):
 
     return best
 
-# Runs of one strategy, matched to their schedules
+# Runs of one chart, matched to their schedules
 def match_runs(audits, schedules):
     """
     Each scheduled run with the schedule time that started it.
@@ -481,9 +523,9 @@ def match_runs(audits, schedules):
     Parameters
     ----------
     audits : list of dict
-        Audit logs of the strategy and of the data updates.
+        Audit logs of the strategy and of the data updates, or of an agent schedule.
     schedules : list of dict
-        ENABLED schedules of the strategy and of the data updates.
+        ENABLED schedules those runs may belong to.
 
     Returns
     -------
@@ -546,8 +588,9 @@ def task_rows(runs):
         steps = [{"label": STEP_NAMES.get(step, step), "depth": depth, "wait": False,
                   "offset": statistics.median(o for o, _ in xs), "median": statistics.median(x for _, x in xs),
                   "longest": max(x for _, x in xs), "runs": len(xs)} for (step, depth), xs in groups.items()]
-        # Start order, saving last: a run that stops early saves early and pulls its median start forward
-        rows += sorted(steps, key=lambda x: (x["label"].startswith("TK6"), x["offset"], x["depth"]))
+        # Start order, then LAST_STEPS
+        last = {STEP_NAMES[step]: i for i, step in enumerate(LAST_STEPS, start=1)}
+        rows += sorted(steps, key=lambda x: (last.get(x["label"], 0), x["offset"], x["depth"]))
     else:
         total = [r["total"] for r in runs]
         rows.append({"label": UNSTEPPED_ROW, "depth": 0, "wait": False, "offset": statistics.median(startup),
@@ -585,13 +628,73 @@ def strategy_summary(name, mode, env, schedules, sizes, audits, days, read_at):
     Returns
     -------
     summary : dict
-        strategy, mode, env, read_at, sample, schedules (of this strategy, the data updates and the gateway windows),
-        tasks (task sizes), runs (per kind: count, stepped, failed, rows).
+        strategy, mode and the fields of _timing_summary; its schedules are this strategy's, the data updates
+        and the gateway windows.
     """
 
     mine = [s for s in schedules if s["state"] == "ENABLED"
             and ((s.get("strategy") == name and s.get("mode") == mode)
                  or s["kind"] in ("data_update", "gateway_start", "gateway_stop"))]
+
+    return {"strategy": name, "mode": mode, **_timing_summary(env, mine, sizes, audits, days, read_at)}
+
+# Everything one agent schedule's charts show
+def agent_summary(agent, schedule, env, sizes, audits, days, read_at):
+    """
+    The deployment and the timing of one agent schedule, as written to run-timeline.json.
+
+    Parameters
+    ----------
+    agent : str
+        A key of AGENTS.
+    schedule : dict
+        The ENABLED schedule (read_schedules).
+    env : str
+        Environment name (cdk.json).
+    sizes : dict
+        Task sizes (read_task_sizes).
+    audits : list of dict
+        Audit logs of the schedule's S3 folder.
+    days : int
+        Days of audit logs read.
+    read_at : datetime
+        Time the deployment was read, UTC.
+
+    Returns
+    -------
+    summary : dict
+        agent, schedule and the fields of _timing_summary.
+    """
+
+    return {"agent": agent, "schedule": schedule["name"],
+            **_timing_summary(env, [schedule], sizes, audits, days, read_at)}
+
+# Fields strategies and agents share
+def _timing_summary(env, mine, sizes, audits, days, read_at):
+    """
+    The schedules drawn together and the timing of their runs.
+
+    Parameters
+    ----------
+    env : str
+        Environment name (cdk.json).
+    mine : list of dict
+        ENABLED schedules drawn (read_schedules).
+    sizes : dict
+        Task sizes (read_task_sizes).
+    audits : list of dict
+        Audit logs of their runs.
+    days : int
+        Days of audit logs read.
+    read_at : datetime
+        Time the deployment was read, UTC.
+
+    Returns
+    -------
+    summary : dict
+        env, read_at, sample, schedules, tasks (task sizes), runs (per kind: count, stepped, failed, rows).
+    """
+
     runs, manual = match_runs(audits, mine)
     dates = sorted(r["fire"][:10] for r in runs)
     kinds = {}
@@ -601,7 +704,7 @@ def strategy_summary(name, mode, env, schedules, sizes, audits, days, read_at):
             kinds[kind] = {"count": len(some), "stepped": sum(bool(r["steps"]) for r in some),
                            "failed": sum(r["exit_code"] not in (0, 1) for r in some), "rows": task_rows(some)}
 
-    return {"strategy": name, "mode": mode, "env": env, "read_at": read_at.isoformat(timespec="seconds"),
+    return {"env": env, "read_at": read_at.isoformat(timespec="seconds"),
             "sample": {"days": days, "first": dates[0] if dates else None, "last": dates[-1] if dates else None,
                        "runs": len(runs), "manual": manual},
             "schedules": mine,
@@ -783,6 +886,32 @@ def _ahead(zone, day):
 
     return -gap.total_seconds() / 3600
 
+# What a summary is about
+def _subject(summary):
+    """
+    First words of a chart's title.
+
+    Parameters
+    ----------
+    summary : dict
+        Output of strategy_summary or agent_summary.
+
+    Returns
+    -------
+    subject : str
+        "strategy · Paper" or "agent · schedule".
+
+    Examples
+    --------
+    >>> _subject({"agent": "News", "schedule": "oxs-research"})
+    'News · oxs-research'
+    """
+
+    if "agent" in summary:
+        return f"{summary['agent']} · {summary['schedule']}"
+
+    return f"{summary['strategy']} · {MODE_DIRS[summary['mode']]}"
+
 # Title and subtitle of a chart
 def _header(title, subtitle, left):
     """
@@ -831,13 +960,13 @@ def _svg(width, height, out):
 # Chart 1: when each command runs on a trading day
 def draw_schedule(summary):
     """
-    Chart 1 of one strategy: the hours of a trading day, the window the IBKR connection is open, and a mark at
-    every time a command starts.
+    Chart 1 of one strategy or agent schedule: the hours of a day, the window the IBKR connection is open
+    (strategies only), and a mark at every time a command starts.
 
     Parameters
     ----------
     summary : dict
-        Output of strategy_summary.
+        Output of strategy_summary or agent_summary.
 
     Returns
     -------
@@ -845,6 +974,8 @@ def draw_schedule(summary):
         SVG document.
     """
 
+    # Agents do not use IBKR and do not check for a trading day
+    agent = "agent" in summary
     width, left = 1280, 24
     plot_l, plot_r = left + 300, width - 250
     zone = summary["schedules"][0]["timezone"] if summary["schedules"] else "UTC"
@@ -854,17 +985,17 @@ def draw_schedule(summary):
     # Every time in DISPLAY_ZONE, converted on the day the deployment was read; all starts fall on one UK day
     day = datetime.fromisoformat(summary["read_at"]).date()
     schedules = [dict(s, times=[_shown(t, s["timezone"], day) for t in s["times"]]) for s in summary["schedules"]]
-    out = _header(f"{summary['strategy']} · {MODE_DIRS[summary['mode']]} · 图 1 每个交易日几点运行"
-                  f"（{ZONE_NAMES[DISPLAY_ZONE]}）",
-                  "、".join(DAY_NAMES.get(d, d) for d in days) + " · 不是交易日时程序启动后直接结束"
-                  f" · 按 {read_at} UTC 时的部署画出", left)
+    out = _header(f"{_subject(summary)} · 图 1 {'每天' if agent else '每个交易日'}几点运行（{ZONE_NAMES[DISPLAY_ZONE]}）",
+                  "、".join(DAY_NAMES.get(d, d) for d in days) + ("" if agent else " · 不是交易日时程序启动后直接结束")
+                  + f" · 按 {read_at} UTC 时的部署画出", left)
 
     # How the strategy's own time zone maps to DISPLAY_ZONE: the usual gap, and the weeks the two switch at
     # different dates
     if zone != DISPLAY_ZONE:
         usual, now = _ahead(zone, day.replace(month=1, day=15)), _ahead(zone, day)
         odd = {_ahead(zone, day.replace(month=m, day=d)) for m, d in [(3, 20), (10, 30)]} - {usual}
-        note = (f"策略按{ZONE_NAMES.get(zone, zone)}（{zone}）定时；平时英国比它早 {usual:g} 小时"
+        who, verb = ("定时", "设定") if agent else ("策略", "定时")
+        note = (f"{who}按{ZONE_NAMES.get(zone, zone)}（{zone}）{verb}；平时英国比它早 {usual:g} 小时"
                 + (f"，每年 3 月、10–11 月两地切换夏令时之间的几周早 {min(odd):g} 小时" if odd else "")
                 + f"。图按 {day} 换算（早 {now:g} 小时）。")
         out.append(_text(left, 78, note, 12, INK_2))
@@ -872,6 +1003,9 @@ def draw_schedule(summary):
     # Hours shown: whole hours around every start and the connection window
     starts = [_minutes(t) for s in schedules for t in s["times"]]
     lo, hi = (min(starts) // 60 * 60, -(-(max(starts) + 1) // 60) * 60) if starts else (0, 1440)
+    # An agent schedule starts once a day: two more hours on each side
+    if agent:
+        lo, hi = max(0, lo - 120), min(1440, hi + 120)
 
     def x_of(m):
         return plot_l + (m - lo) / (hi - lo) * (plot_r - plot_l)
@@ -882,7 +1016,8 @@ def draw_schedule(summary):
     kinds = [k for k in DAY_ROWS if any(s["kind"] == k for s in schedules)]
     totals = {k: v["rows"][-1]["median"] for k, v in summary["runs"].items()}
     top, row_h = 110, 66
-    bottom = top + (1 + len(kinds)) * row_h
+    first = 0 if agent else 1
+    bottom = top + (first + len(kinds)) * row_h
 
     # Connection window behind every row, and the hour grid
     for a, b in zip(ons, offs):
@@ -894,20 +1029,21 @@ def draw_schedule(summary):
     out.append(f'<line x1="{plot_l}" y1="{bottom}" x2="{plot_r}" y2="{bottom}" stroke="#c8c8c8"/>')
 
     # IBKR connection: one bar per window, its times above the ends
-    cy = top + row_h / 2 + 6
-    out.append(_text(left, cy - 2, "IBKR 连接", 13, weight="bold"))
-    out.append(_text(left, cy + 15, "读账户、下单都要连着 IBKR", 11, INK_2))
-    for a, b in zip(ons, offs):
-        x0, x1 = x_of(_minutes(a)), x_of(_minutes(b))
-        out.append(f'<rect x="{x0:.1f}" y="{cy - 10}" width="{x1 - x0:.1f}" height="20" rx="4" fill="{WAIT_MAX}" '
-                   f'stroke="#bdbdbd"><title>IBKR 连接 {a}–{b}</title></rect>')
-        out.append(_text(x0, cy - 16, a, 10, INK_2, "middle"))
-        out.append(_text(x1, cy - 16, b, 10, INK_2, "middle"))
-    out.append(_text(plot_r + 20, cy - 2, "、".join(f"{a}–{b}" for a, b in zip(ons, offs)) or "全天", 12))
-    out.append(_text(plot_r + 20, cy + 15, "其他时间不连 IBKR" if ons else "一直连着", 11, INK_2))
+    if not agent:
+        cy = top + row_h / 2 + 6
+        out.append(_text(left, cy - 2, "IBKR 连接", 13, weight="bold"))
+        out.append(_text(left, cy + 15, "读账户、下单都要连着 IBKR", 11, INK_2))
+        for a, b in zip(ons, offs):
+            x0, x1 = x_of(_minutes(a)), x_of(_minutes(b))
+            out.append(f'<rect x="{x0:.1f}" y="{cy - 10}" width="{x1 - x0:.1f}" height="20" rx="4" fill="{WAIT_MAX}" '
+                       f'stroke="#bdbdbd"><title>IBKR 连接 {a}–{b}</title></rect>')
+            out.append(_text(x0, cy - 16, a, 10, INK_2, "middle"))
+            out.append(_text(x1, cy - 16, b, 10, INK_2, "middle"))
+        out.append(_text(plot_r + 20, cy - 2, "、".join(f"{a}–{b}" for a, b in zip(ons, offs)) or "全天", 12))
+        out.append(_text(plot_r + 20, cy + 15, "其他时间不连 IBKR" if ons else "一直连着", 11, INK_2))
 
     # One mark per start; a time is written above it when there is room
-    for i, kind in enumerate(kinds, start=1):
+    for i, kind in enumerate(kinds, start=first):
         name, what = DAY_ROWS[kind]
         cy = top + i * row_h + row_h / 2 + 6
         out.append(_text(left, cy - 2, name, 13, weight="bold"))
@@ -938,8 +1074,10 @@ def draw_schedule(summary):
     y = bottom + 50
     out.append(f'<rect x="{left}" y="{y - 11}" width="6" height="12" rx="2" fill="{BAR}"/>')
     out.append(_text(left + 14, y, "一次运行开始的时间", 12, INK_2))
-    out.append(f'<rect x="{left + 150}" y="{y - 11}" width="22" height="12" rx="3" fill="{WAIT_MAX}" stroke="#bdbdbd"/>')
-    out.append(_text(left + 180, y, "IBKR 连接开着的时段（浅灰底色延伸到所有行）", 12, INK_2))
+    if not agent:
+        out.append(f'<rect x="{left + 150}" y="{y - 11}" width="22" height="12" rx="3" fill="{WAIT_MAX}" '
+                   'stroke="#bdbdbd"/>')
+        out.append(_text(left + 180, y, "IBKR 连接开着的时段（浅灰底色延伸到所有行）", 12, INK_2))
     out.append(_text(left, y + 22, "每次运行的时长（右边的“每次约”）比图上一格小得多，所以只画开始时间；每个环节多长时间见图 2"
                      "（2-run-duration.svg）。", 11, INK_2))
 
@@ -1009,12 +1147,12 @@ def _waterfall(title, info, left, plot_l, plot_r, y):
 # Chart 2: how long each step of a run takes
 def draw_durations(summary):
     """
-    Chart 2 of one strategy: one waterfall per run kind, seconds from the scheduled start.
+    Chart 2 of one strategy or agent schedule: one waterfall per run kind, seconds from the scheduled start.
 
     Parameters
     ----------
     summary : dict
-        Output of strategy_summary.
+        Output of strategy_summary or agent_summary.
 
     Returns
     -------
@@ -1025,8 +1163,8 @@ def draw_durations(summary):
     width, left = 1280, 24
     plot_l, plot_r = left + 340, width - 320
     sample = summary["sample"]
-    period = f"{sample['first']} 至 {sample['last']}" if sample["first"] else "还没有运行"
-    out = _header(f"{summary['strategy']} · {MODE_DIRS[summary['mode']]} · 图 2 每次运行的耗时",
+    period = f"{sample['first']} 至 {sample['last']}" if sample["first"] else "还没有运行记录"
+    out = _header(f"{_subject(summary)} · 图 2 每次运行的耗时",
                   f"样本：最近 {sample['days']} 天按时间表自动运行的 {sample['runs']} 次（{period}），"
                   f"手动运行 {sample['manual']} 次不计入 · 横轴从这次运行的计划时间起算", left)
     y = 72
@@ -1036,6 +1174,9 @@ def draw_durations(summary):
         if kind in summary["runs"]:
             part, y = _waterfall(title, summary["runs"][kind], left, plot_l, plot_r, y + 40)
             out += part
+    if not summary["runs"]:
+        y += 40
+        out.append(_text(left, y, "这段时间的自动运行没有留下运行记录，画不出耗时；有了运行记录后重新生成。", 13))
 
     # Key
     y += 30
@@ -1049,7 +1190,7 @@ def draw_durations(summary):
 
     return _svg(width, y + 40, out)
 
-# Charts of each strategy: file name -> drawing function; a new chart is one more entry
+# Charts of each folder: file name -> drawing function; a new chart is one more entry
 CHARTS = {
     "1-daily-schedule.svg": draw_schedule,
     "2-run-duration.svg": draw_durations,
@@ -1059,8 +1200,8 @@ CHARTS = {
 # Command line
 def main(argv=None):
     """
-    Read the deployment and the audit logs, then write run-timeline.json and the CHARTS per deployed strategy; with
-    --from-json only redraw the CHARTS from the saved .json files.
+    Read the deployment and the audit logs, then write run-timeline.json and the CHARTS per deployed strategy and
+    agent schedule; with --from-json only redraw the CHARTS from the saved .json files.
 
     Parameters
     ----------
@@ -1083,7 +1224,7 @@ def main(argv=None):
 
     # Redraw only
     if args.from_json:
-        for path in sorted(out_dir.glob("*/*/run-timeline.json")):
+        for path in sorted(out_dir.glob("*/*/*/run-timeline.json")):
             summary = json.loads(path.read_text())
             for file, chart in CHARTS.items():
                 (path.parent / file).write_text(chart(summary), encoding="utf-8")
@@ -1111,21 +1252,34 @@ def main(argv=None):
     cache = args.root / CACHE_DIR / args.env
     providers = sorted({s["provider"] for s in schedules if s["kind"] == "data_update" and s["state"] == "ENABLED"})
     shared = [a for p in providers for a in read_audits(bucket, f"providers/{p}/", region, cache, since)]
+    summaries = {}
     for name, mode in deployed:
         audits = read_audits(bucket, f"strategy/{name}/", region, cache, since) + shared
-        summary = strategy_summary(name, mode, args.env, schedules, sizes, audits, args.days, read_at)
-        folder = out_dir / name / MODE_DIRS[mode]
+        summaries[f"Strategy/{name}/{MODE_DIRS[mode]}"] = strategy_summary(name, mode, args.env, schedules, sizes,
+                                                                           audits, args.days, read_at)
+
+    # Agent schedules, each with the audit logs of its own folder
+    enabled = {s["name"]: s for s in schedules if s["state"] == "ENABLED"}
+    for agent, prefixes in AGENTS.items():
+        for name, prefix in prefixes.items():
+            if name in enabled:
+                audits = read_audits(bucket, prefix, region, cache, since)
+                summaries[f"Agent/{agent}/{name}"] = agent_summary(agent, enabled[name], args.env, sizes, audits,
+                                                                   args.days, read_at)
+
+    # One folder each: the data, then the charts drawn from it
+    for path, summary in summaries.items():
+        folder = out_dir / path
         folder.mkdir(parents=True, exist_ok=True)
         (folder / "run-timeline.json").write_text(json.dumps(summary, indent=2, ensure_ascii=False) + "\n",
                                                   encoding="utf-8")
         for file, chart in CHARTS.items():
             (folder / file).write_text(chart(summary), encoding="utf-8")
-        print(f"{name}: {summary['sample']['runs']} runs -> {folder.relative_to(args.root)}/{{{','.join(CHARTS)}}}")
+        print(f"{path}: {summary['sample']['runs']} runs -> {folder.relative_to(args.root)}/{{{','.join(CHARTS)}}}")
 
-    # Folders of strategies that are no longer deployed are left for a person to remove
-    folders = {f"{n}/{MODE_DIRS[m]}" for n, m in deployed}
-    stale = sorted(f"{p.parent.parent.name}/{p.parent.name}" for p in out_dir.glob("*/*/run-timeline.json")
-                   if f"{p.parent.parent.name}/{p.parent.name}" not in folders)
+    # Folders of strategies and schedules that are no longer deployed are left for a person to remove
+    stale = sorted(str(p.parent.relative_to(out_dir)) for p in out_dir.glob("*/*/*/run-timeline.json")
+                   if str(p.parent.relative_to(out_dir)) not in summaries)
     if stale:
         print(f"WARNING not deployed any more, charts left as they were: {', '.join(stale)}", file=sys.stderr)
 

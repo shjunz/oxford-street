@@ -1,0 +1,35 @@
+{
+  "agent": "News",
+  "schedule": "oxs-data-update-fed",
+  "env": "prod",
+  "read_at": "2026-12-30T10:52:42+00:00",
+  "sample": {
+    "days": 10,
+    "first": null,
+    "last": null,
+    "runs": 0,
+    "manual": 0
+  },
+  "schedules": [
+    {
+      "name": "oxs-data-update-fed",
+      "state": "ENABLED",
+      "kind": "news_update",
+      "times": [
+        "16:45"
+      ],
+      "days": "MON-FRI",
+      "timezone": "America/Chicago",
+      "task": "oxs-data-update:21",
+      "provider": "fed"
+    }
+  ],
+  "tasks": {
+    "oxs-data-update:21": {
+      "cpu": 1024,
+      "memory": 4096,
+      "arch": "ARM64"
+    }
+  },
+  "runs": {}
+}

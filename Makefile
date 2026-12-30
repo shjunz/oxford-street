@@ -116,8 +116,8 @@ test-diagrams:  ## Count the tests and render the test diagrams in docs/3_archit
 	$(JAVA) -Djava.awt.headless=true -jar $(TOOLS)/plantuml.jar -tsvg -charset UTF-8 $(LAYOUT) \
 		$(TEST)/T1_coverage/*.puml $(TEST)/T2_traceability/*.puml
 
-strategy-diagrams:  ## Draw docs/4_Deployed_Strategy/{name}/1-daily-schedule.svg, 2-run-duration.svg for every deployed strategy from AWS (ENV=prod, DAYS=10; needs an AWS login)
-	$(PY) docs/4_Deployed_Strategy/render/deployed-strategy.py . --env $(or $(ENV),prod) --days $(or $(DAYS),10)
+strategy-diagrams:  ## Draw 1-daily-schedule.svg, 2-run-duration.svg in docs/4_Deployed_Schedule/{Strategy,Agent}/ for every deployed strategy and News schedule from AWS (ENV=prod, DAYS=10; needs an AWS login)
+	$(PY) docs/4_Deployed_Schedule/render/deployed-strategy.py . --env $(or $(ENV),prod) --days $(or $(DAYS),10)
 
 presentation:  ## Write docs/6_presentation/{oxs-architecture,core-entity}.pdf from docs/render/presentation/{build,core_entity}.py (PREVIEW=1 also writes PNGs to its .preview/)
 	MPLCONFIGDIR=$(CURDIR)/docs/render/presentation/.mplconfig $(PY) docs/render/presentation/build.py . $(if $(PREVIEW),--preview docs/render/presentation/.preview)
@@ -126,7 +126,7 @@ presentation:  ## Write docs/6_presentation/{oxs-architecture,core-entity}.pdf f
 functional-requirements:  ## Validate docs/1_Functional_requirements/requirements.yaml, then write its F1–F4 SVGs and docs/6_presentation/Functional requirement.pdf (PREVIEW=1 also writes PNGs to its render/.preview/)
 	MPLCONFIGDIR=$(CURDIR)/docs/1_Functional_requirements/render/.mplconfig $(PY) docs/1_Functional_requirements/render/build.py . $(if $(PREVIEW),--preview docs/1_Functional_requirements/render/.preview)
 
-dashboard-examples:  ## Write docs/4_Deployed_Strategy/report_example/2_cloudwatch_dashboard/{OXS-Infra,OXS-Strategy}.{json,pdf} from the dashboards in prod (needs an AWS login; FROM_JSON=1 redraws the PDFs only, PREVIEW=1 also writes PNGs to its .preview/)
+dashboard-examples:  ## Write docs/4_Deployed_Schedule/report_example/2_cloudwatch_dashboard/{OXS-Infra,OXS-Strategy}.{json,pdf} from the dashboards in prod (needs an AWS login; FROM_JSON=1 redraws the PDFs only, PREVIEW=1 also writes PNGs to its .preview/)
 	MPLCONFIGDIR=$(CURDIR)/docs/render/dashboard_example/.mplconfig $(PY) docs/render/dashboard_example/build.py . $(if $(FROM_JSON),--from-json) $(if $(PREVIEW),--preview docs/render/dashboard_example/.preview)
 
 docs-copy:  ## Copy every hand-written file in docs/ (no SVG, script, README or other generated file) flat into docs/copy/ (git-ignored)

@@ -150,7 +150,7 @@ Current Status & Roadmap 指已经能用的功能、现在的限制和计划。
 
 | 类别 | 内容 |
 | --- | --- |
-| 已实现 | 分批过滤、写摘要；提出经济假设的 agent（2026-12-28 起在 AWS 上每个交易日运行）；每天的费用上限；运行审计里记下每次调用；同一次运行里补问漏掉的摘要；langgraph 引擎和 trace（已写好，还没部署，AWS 上现在仍是 `native`）；`compare` 命令；`list`、`review` 命令 |
+| 已实现 | 分批过滤、写摘要；提出经济假设的 agent（2026-12-28 起在 AWS 上每个交易日运行）；每天的费用上限；运行审计里记下每次调用；同一次运行里补问漏掉的摘要；langgraph 引擎和 trace（2026-12-30 部署）；`compare` 命令；`list`、`review` 命令 |
 | 现有限制 | 新闻只有 Fed 一家；两个引擎哪个更好还没有盲评结论 |
 | 计划 | 部署 langgraph 引擎和 trace；把 graph 搬到 AgentCore Runtime |
 | 待确认 | 没有 |

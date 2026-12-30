@@ -68,7 +68,7 @@ flowchart LR
 | **Simulation / Performance** | 回测、每日仿真、盈亏和收益归因 | 回测和每日仿真、业绩指标、策略每日盈亏、收益归因（待确认）、实盘读取回测和仿真结果 | [仿真交易](src/oxs/simulation/README.md) | [Post-trade 风控](src/oxs/risk/post_trade/README.md)<br>[实盘交易](src/oxs/live/README.md)（读回测、仿真结果）<br>[策略包](strategy/README.md) | 回测报告<br>每日仿真结果<br>收益归因 | ETL / Researcher<br>Strategy / Portfolio Manager<br>Risk Analyst<br>Operations / Quant Developer |
 | **Operations / Quant Developer** | 命令、定时运行、deployment、任务运行 | 实盘的命令和运行流程、deployment 登记、券商连接、调仓时间点、任务锁和文件读写、AWS 资源 | [实盘交易](src/oxs/live/README.md) | [任务运行与存储](src/oxs/runtime/README.md)<br>[订单生成与提交](src/oxs/execution/README.md)（调仓时间点）<br>[AWS 资源](infra/README.md) | dashboard `OXS-Infra`<br>告警邮件<br>CloudWatch Logs | ETL / Researcher<br>Strategy / Portfolio Manager<br>Execution / Trader |
 
-报告长什么样见 [报告样例](docs/4_Deployed_Strategy/report_example/README.md)。
+报告长什么样见 [报告样例](docs/4_Deployed_Schedule/report_example/README.md)。
 
 ## 4. 怎么提出改进
 

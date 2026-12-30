@@ -35,18 +35,19 @@ AD、NFR、PD 编号（决策、非功能需求、待定）和故障模式见上
 
 ## 2. 策略运行时间图
 
-策略运行时间图指 [docs/4_Deployed_Strategy/](../../../4_Deployed_Strategy/README.md) 里每个已部署策略的两张图：每天几点触发、每次运行每个环节多长时间。那里写给 Researcher，不写 AWS 细节；图怎么生成写在这里。`make strategy-diagrams` 运行 `docs/4_Deployed_Strategy/render/deployed-strategy.py`，先登录 AWS（aws CLI），按 `infra/cdk.json` 里这个环境的 region 和 bucket 读：
+策略运行时间图指 [docs/4_Deployed_Schedule/](../../../4_Deployed_Schedule/README.md) 里每个已部署策略和 News agent 每条定时的两张图：每天几点触发、每次运行每个环节多长时间。那里写给 Researcher，不写 AWS 细节；图怎么生成写在这里。`make strategy-diagrams` 运行 `docs/4_Deployed_Schedule/render/deployed-strategy.py`，先登录 AWS（aws CLI），按 `infra/cdk.json` 里这个环境的 region 和 bucket 读：
 
 - **哪些策略有图**：schedule group `oxs-live-sg` 里，这个策略的 rebalance 或 performance schedule 至少有一条是 ENABLED。
+- **哪些 agent 定时有图**：脚本的 `AGENTS` 里列出的 schedule（`oxs-live-sg` 的 `oxs-data-update-fed`、`oxs-research-sg` 的 `oxs-research`），状态是 ENABLED。新增 agent 定时要在 `AGENTS` 里加一项。
 - **触发时间**：每条 schedule（`get-schedule`）的 cron 表达式、时区、启动哪个命令和哪个版本的 task definition，以及 ib-gateway 的启停窗口（AD-55）。
 - **task 规格**：ECS task definition 的 CPU、内存和架构（`describe-task-definition`），只记进 `run-timeline.json`，不画进图。
-- **耗时**：S3 上最近 `DAYS` 天（默认 10 天）每次运行写的运行审计 `strategy/{策略名}/_meta/audit/*.json` 和 `providers/{供应商}/_meta/audit/*.json`。从 schedule 触发到程序开始的时间按审计的 `started_at` 减去触发时间算；每个环节的耗时取审计的 `steps`（`oxs.runtime.timing`），步骤改编号以前的旧环节名按脚本的 `OLD_STEPS` 换成新编号。没有 `steps` 的旧运行只画总时长；不是 schedule 触发的运行（干跑、手动重跑）不计入。
-- **输出**：每个策略一个文件夹，里面按 deployment 的 `mode`（`strategy/deployments.yaml`）分成 `Paper/`、`Live/`；schedule 命令里的 `--deployment` 决定它算哪一个。`run-timeline.json` 不含账户 ID 和 ARN（AD-42），图只按它画；新图在脚本的 `CHARTS` 里加一项。
+- **耗时**：S3 上最近 `DAYS` 天（默认 10 天）每次运行写的运行审计 `strategy/{策略名}/_meta/audit/*.json` 、`providers/{供应商}/_meta/audit/*.json` 和 `research/_meta/audit/*.json`。从 schedule 触发到程序开始的时间按审计的 `started_at` 减去触发时间算；每个环节的耗时取审计的 `steps`（`oxs.runtime.timing`），步骤改编号以前的旧环节名按脚本的 `OLD_STEPS` 换成新编号。没有 `steps` 的旧运行只画总时长；不是 schedule 触发的运行（干跑、手动重跑）不计入。
+- **输出**：`docs/4_Deployed_Schedule/Strategy/` 里每个策略一个文件夹，里面按 deployment 的 `mode`（`strategy/deployments.yaml`）分成 `Paper/`、`Live/`；schedule 命令里的 `--deployment` 决定它算哪一个。`docs/4_Deployed_Schedule/Agent/{agent}/` 里每条 schedule 一个文件夹。`run-timeline.json` 不含账户 ID 和 ARN（AD-42），图只按它画；新图在脚本的 `CHARTS` 里加一项。
 
 ```bash
 make strategy-diagrams                  # prod，最近 10 天
 make strategy-diagrams ENV=dev DAYS=5
-uv run --no-project python docs/4_Deployed_Strategy/render/deployed-strategy.py . --from-json   # 只按 .json 重画
+uv run --no-project python docs/4_Deployed_Schedule/render/deployed-strategy.py . --from-json   # 只按 .json 重画
 ```
 
 调仓间隔最短 5 分钟（AD-57）。

@@ -71,7 +71,7 @@ TK 步骤指每个 ECS task 开始和结束时的步骤：怎么启动（TK1）�
 
 ## 策略运行时间
 
-[docs/4_Deployed_Strategy/](../../4_Deployed_Strategy/README.md) 给每个已部署的策略两张图，写给 Researcher：图 1 是每个交易日几点运行，图 2 是每次运行每个环节多长时间。图按 AWS 上实际部署的 schedule 和每次运行写的运行审计生成（`make strategy-diagrams`），没部署的策略没有图。
+[docs/4_Deployed_Schedule/](../../4_Deployed_Schedule/README.md) 给每个已部署的策略和 News agent 的每条定时两张图，写给 Researcher：图 1 是每天几点运行，图 2 是每次运行每个环节多长时间。图按 AWS 上实际部署的 schedule 和每次运行写的运行审计生成（`make strategy-diagrams`），没部署的没有图。
 
 ## 源文件副本
 

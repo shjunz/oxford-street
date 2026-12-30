@@ -2,27 +2,15 @@
   "strategy": "strategy_example",
   "mode": "paper",
   "env": "prod",
-  "read_at": "2026-12-28T17:57:58+00:00",
+  "read_at": "2026-12-30T10:52:42+00:00",
   "sample": {
     "days": 10,
     "first": "2026-12-23",
-    "last": "2026-12-28",
-    "runs": 44,
+    "last": "2026-12-29",
+    "runs": 69,
     "manual": 6
   },
   "schedules": [
-    {
-      "name": "oxs-data-update-fed",
-      "state": "ENABLED",
-      "kind": "data_update",
-      "times": [
-        "16:45"
-      ],
-      "days": "MON-FRI",
-      "timezone": "America/Chicago",
-      "task": "oxs-data-update:18",
-      "provider": "fed"
-    },
     {
       "name": "oxs-data-update-ibkr",
       "state": "ENABLED",
@@ -32,7 +20,7 @@
       ],
       "days": "MON-FRI",
       "timezone": "America/Chicago",
-      "task": "oxs-data-update:18",
+      "task": "oxs-data-update:21",
       "provider": "ibkr"
     },
     {
@@ -64,7 +52,7 @@
       ],
       "days": "MON-FRI",
       "timezone": "America/Chicago",
-      "task": "oxs-live:17",
+      "task": "oxs-live:20",
       "strategy": "strategy_example",
       "deployment": "strategy_example",
       "mode": "paper"
@@ -78,7 +66,7 @@
       ],
       "days": "MON-FRI",
       "timezone": "America/Chicago",
-      "task": "oxs-live:17",
+      "task": "oxs-live:20",
       "strategy": "strategy_example",
       "deployment": "strategy_example",
       "mode": "paper"
@@ -92,7 +80,7 @@
       ],
       "days": "MON-FRI",
       "timezone": "America/Chicago",
-      "task": "oxs-live:17",
+      "task": "oxs-live:20",
       "strategy": "strategy_example",
       "deployment": "strategy_example",
       "mode": "paper"
@@ -106,7 +94,7 @@
       ],
       "days": "MON-FRI",
       "timezone": "America/Chicago",
-      "task": "oxs-live:17",
+      "task": "oxs-live:20",
       "strategy": "strategy_example",
       "deployment": "strategy_example",
       "mode": "paper"
@@ -120,7 +108,7 @@
       ],
       "days": "MON-FRI",
       "timezone": "America/Chicago",
-      "task": "oxs-live:17",
+      "task": "oxs-live:20",
       "strategy": "strategy_example",
       "deployment": "strategy_example",
       "mode": "paper"
@@ -134,7 +122,7 @@
       ],
       "days": "MON-FRI",
       "timezone": "America/Chicago",
-      "task": "oxs-live:17",
+      "task": "oxs-live:20",
       "strategy": "strategy_example",
       "deployment": "strategy_example",
       "mode": "paper"
@@ -148,7 +136,7 @@
       ],
       "days": "MON-FRI",
       "timezone": "America/Chicago",
-      "task": "oxs-live:17",
+      "task": "oxs-live:20",
       "strategy": "strategy_example",
       "deployment": "strategy_example",
       "mode": "paper"
@@ -162,7 +150,7 @@
       ],
       "days": "MON-FRI",
       "timezone": "America/Chicago",
-      "task": "oxs-live:17",
+      "task": "oxs-live:20",
       "strategy": "strategy_example",
       "deployment": "strategy_example",
       "mode": "paper"
@@ -176,7 +164,7 @@
       ],
       "days": "MON-FRI",
       "timezone": "America/Chicago",
-      "task": "oxs-live:17",
+      "task": "oxs-live:20",
       "strategy": "strategy_example",
       "deployment": "strategy_example",
       "mode": "paper"
@@ -190,7 +178,7 @@
       ],
       "days": "MON-FRI",
       "timezone": "America/Chicago",
-      "task": "oxs-live:17",
+      "task": "oxs-live:20",
       "strategy": "strategy_example",
       "deployment": "strategy_example",
       "mode": "paper"
@@ -204,7 +192,7 @@
       ],
       "days": "MON-FRI",
       "timezone": "America/Chicago",
-      "task": "oxs-live:17",
+      "task": "oxs-live:20",
       "strategy": "strategy_example",
       "deployment": "strategy_example",
       "mode": "paper"
@@ -218,7 +206,7 @@
       ],
       "days": "MON-FRI",
       "timezone": "America/Chicago",
-      "task": "oxs-live:17",
+      "task": "oxs-live:20",
       "strategy": "strategy_example",
       "deployment": "strategy_example",
       "mode": "paper"
@@ -232,7 +220,7 @@
       ],
       "days": "MON-FRI",
       "timezone": "America/Chicago",
-      "task": "oxs-live:17",
+      "task": "oxs-live:20",
       "strategy": "strategy_example",
       "deployment": "strategy_example",
       "mode": "paper"
@@ -246,7 +234,7 @@
       ],
       "days": "MON-FRI",
       "timezone": "America/Chicago",
-      "task": "oxs-live:17",
+      "task": "oxs-live:20",
       "strategy": "strategy_example",
       "deployment": "strategy_example",
       "mode": "paper"
@@ -260,19 +248,19 @@
       ],
       "days": "MON-FRI",
       "timezone": "America/Chicago",
-      "task": "oxs-live:17",
+      "task": "oxs-live:20",
       "strategy": "strategy_example",
       "deployment": "strategy_example",
       "mode": "paper"
     }
   ],
   "tasks": {
-    "oxs-data-update:18": {
+    "oxs-data-update:21": {
       "cpu": 1024,
       "memory": 4096,
       "arch": "ARM64"
     },
-    "oxs-live:17": {
+    "oxs-live:20": {
       "cpu": 512,
       "memory": 2048,
       "arch": "ARM64"
@@ -280,8 +268,8 @@
   },
   "runs": {
     "rebalance": {
-      "count": 17,
-      "stepped": 7,
+      "count": 38,
+      "stepped": 28,
       "failed": 0,
       "rows": [
         {
@@ -289,126 +277,126 @@
           "depth": 0,
           "wait": true,
           "offset": 0.0,
-          "median": 50.0,
+          "median": 49.5,
           "longest": 79.0,
-          "runs": 17
+          "runs": 38
         },
         {
           "label": "TK5 取回上次保存的记录",
           "depth": 0,
           "wait": false,
-          "offset": 60.076,
-          "median": 0.302,
-          "longest": 0.484,
-          "runs": 7
+          "offset": 50.0655,
+          "median": 0.372,
+          "longest": 32.55,
+          "runs": 28
         },
         {
           "label": "RB1–RB2 连接 IBKR、时钟和交易日历",
           "depth": 0,
           "wait": false,
-          "offset": 60.379,
-          "median": 1.121,
-          "longest": 4.223,
-          "runs": 7
+          "offset": 50.46,
+          "median": 1.1179999999999999,
+          "longest": 7.201,
+          "runs": 28
         },
         {
           "label": "RB3–RB4 补数据和取数",
           "depth": 0,
           "wait": false,
-          "offset": 61.347,
-          "median": 3.905,
-          "longest": 8.867,
-          "runs": 7
+          "offset": 54.6015,
+          "median": 4.035,
+          "longest": 10.807,
+          "runs": 28
         },
         {
           "label": "MD1–MD3 增量下载",
           "depth": 1,
           "wait": false,
-          "offset": 61.347,
-          "median": 2.978,
-          "longest": 6.913,
-          "runs": 7
+          "offset": 54.6015,
+          "median": 3.0785,
+          "longest": 8.94,
+          "runs": 28
         },
         {
           "label": "MD4–MD6 写公有 gold",
           "depth": 1,
           "wait": false,
-          "offset": 64.116,
-          "median": 0.864,
+          "offset": 60.854,
+          "median": 0.8354999999999999,
           "longest": 1.796,
-          "runs": 7
+          "runs": 28
         },
         {
           "label": "RB5 算权重",
           "depth": 0,
           "wait": false,
-          "offset": 65.152,
+          "offset": 62.248000000000005,
           "median": 0.002,
           "longest": 0.003,
-          "runs": 7
+          "runs": 28
         },
         {
           "label": "RB6 实盘回撤（必要时先补跑 PF1–PF9）",
           "depth": 0,
           "wait": false,
-          "offset": 65.154,
-          "median": 0.003,
+          "offset": 62.25,
+          "median": 0.004,
           "longest": 0.005,
-          "runs": 7
+          "runs": 28
         },
         {
           "label": "RB7 核对上一轮订单",
           "depth": 0,
           "wait": false,
-          "offset": 65.18,
+          "offset": 62.2865,
           "median": 0.094,
           "longest": 0.115,
-          "runs": 7
+          "runs": 28
         },
         {
           "label": "RB8 账户、持仓和最新价",
           "depth": 0,
           "wait": false,
-          "offset": 65.271,
-          "median": 1.91,
-          "longest": 2.168,
-          "runs": 7
+          "offset": 62.382000000000005,
+          "median": 1.9224999999999999,
+          "longest": 2.51,
+          "runs": 28
         },
         {
           "label": "RB10–RB11 生成订单和检查",
           "depth": 0,
           "wait": false,
-          "offset": 67.193,
+          "offset": 64.5095,
           "median": 0.0,
-          "longest": 0.0,
-          "runs": 7
+          "longest": 1.249,
+          "runs": 28
         },
         {
           "label": "RB12–RB14 提交订单",
           "depth": 0,
           "wait": false,
-          "offset": 67.216,
+          "offset": 64.542,
           "median": 0.054,
-          "longest": 0.065,
-          "runs": 7
+          "longest": 0.578,
+          "runs": 28
         },
         {
           "label": "RB15 写运行记录",
           "depth": 0,
           "wait": false,
-          "offset": 67.27,
+          "offset": 64.612,
           "median": 0.037,
-          "longest": 0.042,
-          "runs": 7
+          "longest": 0.09,
+          "runs": 28
         },
         {
           "label": "TK6 保存记录",
           "depth": 0,
           "wait": false,
-          "offset": 67.30799999999999,
-          "median": 0.004,
+          "offset": 64.675,
+          "median": 0.005,
           "longest": 0.095,
-          "runs": 7
+          "runs": 28
         },
         {
           "label": "触发到结束",
@@ -417,8 +405,8 @@
           "total": true,
           "offset": 0.0,
           "median": 58.0,
-          "longest": 84.0,
-          "runs": 17
+          "longest": 110.0,
+          "runs": 38
         }
       ]
     },
@@ -476,8 +464,8 @@
       ]
     },
     "performance": {
-      "count": 3,
-      "stepped": 2,
+      "count": 5,
+      "stepped": 4,
       "failed": 2,
       "rows": [
         {
@@ -485,26 +473,35 @@
           "depth": 0,
           "wait": true,
           "offset": 0.0,
-          "median": 45.0,
+          "median": 46.0,
           "longest": 59.0,
-          "runs": 3
+          "runs": 5
         },
         {
           "label": "TK5 取回上次保存的记录",
           "depth": 0,
           "wait": false,
-          "offset": 45.067,
-          "median": 0.2925,
-          "longest": 0.311,
-          "runs": 2
+          "offset": 45.567499999999995,
+          "median": 0.317,
+          "longest": 0.41,
+          "runs": 4
         },
         {
           "label": "PF1–PF3 核对上一轮订单",
           "depth": 0,
           "wait": false,
           "offset": 53.319,
-          "median": 0.055,
+          "median": 0.054,
           "longest": 0.055,
+          "runs": 3
+        },
+        {
+          "label": "㉖ reconciliation",
+          "depth": 0,
+          "wait": false,
+          "offset": 53.338,
+          "median": 0.046,
+          "longest": 0.046,
           "runs": 1
         },
         {
@@ -512,36 +509,45 @@
           "depth": 0,
           "wait": false,
           "offset": 53.374,
-          "median": 1.639,
+          "median": 1.61,
           "longest": 1.639,
-          "runs": 1
+          "runs": 3
         },
         {
           "label": "PF5–PF8 策略盈亏和收益归因",
           "depth": 0,
           "wait": false,
           "offset": 55.013,
-          "median": 0.477,
-          "longest": 0.477,
-          "runs": 1
+          "median": 0.552,
+          "longest": 0.589,
+          "runs": 3
         },
         {
           "label": "PF9 表现评估报告",
           "depth": 0,
           "wait": false,
           "offset": 55.491,
-          "median": 0.31,
-          "longest": 0.31,
+          "median": 0.317,
+          "longest": 0.652,
+          "runs": 3
+        },
+        {
+          "label": "PF8 和 IBKR 净值对账",
+          "depth": 0,
+          "wait": false,
+          "offset": 57.966,
+          "median": 0.054,
+          "longest": 0.054,
           "runs": 1
         },
         {
           "label": "TK6 保存记录",
           "depth": 0,
           "wait": false,
-          "offset": 51.685,
-          "median": 0.021,
-          "longest": 0.039,
-          "runs": 2
+          "offset": 54.7515,
+          "median": 0.041499999999999995,
+          "longest": 0.052,
+          "runs": 4
         },
         {
           "label": "触发到结束",
@@ -551,13 +557,13 @@
           "offset": 0.0,
           "median": 56.0,
           "longest": 70.0,
-          "runs": 3
+          "runs": 5
         }
       ]
     },
     "data_update": {
-      "count": 3,
-      "stepped": 2,
+      "count": 5,
+      "stepped": 4,
       "failed": 0,
       "rows": [
         {
@@ -565,54 +571,54 @@
           "depth": 0,
           "wait": true,
           "offset": 0.0,
-          "median": 32.0,
-          "longest": 49.0,
-          "runs": 3
+          "median": 49.0,
+          "longest": 55.0,
+          "runs": 5
         },
         {
           "label": "TK4 连接 IBKR",
           "depth": 0,
           "wait": false,
-          "offset": 32.022999999999996,
-          "median": 0.521,
+          "offset": 43.524,
+          "median": 0.5355,
           "longest": 0.669,
-          "runs": 2
+          "runs": 4
         },
         {
           "label": "MD1–MD3 增量下载",
           "depth": 0,
           "wait": false,
-          "offset": 32.5535,
-          "median": 165.0525,
+          "offset": 44.0945,
+          "median": 141.9505,
           "longest": 169.963,
-          "runs": 2
+          "runs": 4
         },
         {
           "label": "MD4–MD6 写公有 gold",
           "depth": 0,
           "wait": false,
-          "offset": 197.606,
-          "median": 4.304,
+          "offset": 186.127,
+          "median": 3.488,
           "longest": 4.808,
-          "runs": 2
+          "runs": 4
         },
         {
           "label": "MD7 共享特征",
           "depth": 0,
           "wait": false,
-          "offset": 201.911,
-          "median": 0.418,
+          "offset": 189.6155,
+          "median": 0.362,
           "longest": 0.486,
-          "runs": 2
+          "runs": 4
         },
         {
           "label": "TK6 保存记录",
           "depth": 0,
           "wait": false,
-          "offset": 202.329,
-          "median": 0.0665,
+          "offset": 190.0445,
+          "median": 0.016,
           "longest": 0.118,
-          "runs": 2
+          "runs": 4
         },
         {
           "label": "触发到结束",
@@ -620,9 +626,9 @@
           "wait": false,
           "total": true,
           "offset": 0.0,
-          "median": 197.0,
+          "median": 183.0,
           "longest": 208.0,
-          "runs": 3
+          "runs": 5
         }
       ]
     }

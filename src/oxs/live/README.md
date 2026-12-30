@@ -128,7 +128,7 @@ Available Resources 指你能用的记录、报告、dashboard 和命令。实�
 | dashboard `OXS-Strategy` | 每个 deployment 的收益、风控、执行、对账 | AWS console → CloudWatch → Dashboards |
 | dashboard `OXS-Infra` | 每种任务的运行结果、耗时、成本、错误日志 | 同上 |
 | 告警邮件 | task 失败、Gateway 掉线、调仓没有运行审计、回撤、费用 | 邮件，[I6 监控](../../../docs/3_architecture/Infra_architecture/I6_Monitoring/README.md) 第 1 节 |
-| 运行时间图 | 每天几点触发、每个环节多长时间 | [docs/4_Deployed_Strategy/](../../../docs/4_Deployed_Strategy/README.md) |
+| 运行时间图 | 每天几点触发、每个环节多长时间 | [docs/4_Deployed_Schedule/](../../../docs/4_Deployed_Schedule/README.md) |
 | 命令 | 第 01 节的命令表 | Quant Developer 运行 |
 
 ## 04. Daily Operations
