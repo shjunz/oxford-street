@@ -23,7 +23,7 @@ legend top left
   <b>箭头怎么看</b>　灰色点线 = 这个 container、service 或人用这个 role；实线箭头 = role 有权限访问这个资源（箭头指向资源），起点的圈字母是连线标号；没有标号的实线箭头 = AWS API 调用，不经 $aws("VPC")
   $COLOR_KEY
   <b>待决事项</b>（见主 README 第 3.2 节）
-  PD-4：Quant Developer 的 $aws("IAM") 用户的权限范围
+  PD-4：Developer 的 $aws("IAM") 用户的权限范围
   <b>连线标号</b>（Infra_architecture 的图共用）
   $LINK_HEAD
   $LINK_C
@@ -36,7 +36,7 @@ endlegend
 
 ' ---- 谁：container、AWS service、人 ----
 rectangle "谁用 role" as WHO <<grp>> {
-  rectangle "Quant Developer\ncdk deploy、本机回测" as DEVP <<net>>
+  rectangle "Developer\ncdk deploy、本机回测" as DEVP <<net>>
   rectangle "<$Lambda{scale=0.4,color=#ED7100}>\n$aws("Lambda") $res("oxs-cost-stop")、$res("oxs-research-stop")\n费用到线时停用 schedule（I6）" as LAMBDA <<aws>>
   rectangle "<$EventBridge{scale=0.4,color=#E7157B}>\n$aws("EventBridge Scheduler")\n启动 task" as SCHED <<aws>>
   rectangle "<$Fargate{scale=0.4,color=#ED7100}>\n$aws("Fargate")\n启动 container" as FARGATE <<aws>>

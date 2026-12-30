@@ -3,13 +3,11 @@ build.py - Write the functional-requirements diagrams and decks from docs/1_Func
 
 requirements.yaml is the only source, so change the registry and rerun, do not edit the outputs:
 
-    F0-overview.svg         every requirement on one row, one column per line
-    F1_Requirement/         line 1: what is needed and why
-    F2_Function/            line 2: what the system should do
-    F3_Status/              line 3: what is built, what is deployed, what is missing
+    F1-Requirements/        the capabilities (pillars) on one map
+    F2-Pillars/             one table per pillar: what each requirement does, how far it is, who does it, in which code
     docs/6_presentation/    functional-requirements_<date>.pdf and roadmap_<date>.pdf (saved by decks.py)
 
-Lines 4 (who is responsible) and 5 (which code) are drawn by docs/2_Core_Entity/Role_Entity/render/role-map.py, which
+The same requirements by role are drawn by docs/5_CICD/render/role-map.py, which
 uses the drawing helpers and code_modules of this script. The script first validates the registry (unique IDs, one
 accountable owner each, dependencies exist and have no cycle, every requirement is in a work package, evidence paths
 exist and code paths belong to a module) and stops with a list of problems if any check fails. Run from the repository
@@ -49,15 +47,9 @@ from decks import save_deck  # noqa: E402
 # Inputs and outputs, relative to the repository root
 FR_DIR = Path("docs/1_Functional_requirements")
 REGISTRY = FR_DIR / "requirements.yaml"
-OVERVIEW_SVG = FR_DIR / "F0-overview.svg"
-CAPABILITY_SVG = FR_DIR / "F1_Requirement/F1-1-capability-map.svg"
-# One file per capability group, in the order of GROUP_ORDER
-OBJECTIVE_SVGS = [FR_DIR / f"F1_Requirement/F1-2-{name}.svg" for name in
-                  ("1-data-research", "2-strategy-validation", "3-trading", "4-evaluation-platform")]
-FUNCTION_SVG = FR_DIR / "F2_Function/F2-1-function-map.svg"
-BEHAVIOUR_SVG = FR_DIR / "F2_Function/F2-2-behaviours.svg"
-STATUS_SVG = FR_DIR / "F3_Status/F3-1-status-heatmap.svg"
-GAP_SVG = FR_DIR / "F3_Status/F3-2-gaps.svg"
+CAPABILITY_SVG = FR_DIR / "F1-Requirements/F1-overview.svg"
+# One file per capability, named by pillar_code
+PILLAR_DIR = FR_DIR / "F2-Pillars"
 
 # Code modules: folder, short name and part of the repository. src/ has one per C2 container; the first folder that
 # holds a path is its module
@@ -97,8 +89,10 @@ NO_LINE_START = set("，。、；：！？）》」』”’,.;:!?)%")
 # A Latin word, number or path is kept on one line
 WORD = re.compile(r"[A-Za-z0-9_./$:·+\-–<>]+|\s|.")
 
-# Role codes, for finding roles named in free text such as "1 QD + 0.2 RA"
-ROLE_CODE = re.compile(r"\b(QR|QD|DE|PM|RA|TR|PA|DEV|AIE|AO)\b")
+# Role names used in the staff text of the work packages, e.g. "1 Developer + 0.2 Risk" -> role code
+STAFF_NAMES = {"Researcher": "QR", "Developer": "QD", "Data Engineer": "DE", "Portfolio Manager": "PM", "Risk": "RA",
+               "Trader": "TR", "Product Manager": "PDM", "Architect": "ARC", "DevOps": "DEV", "AI / ML Engineer": "AIE",
+               "Account Owner": "AO"}
 
 # Bottom of the content area (the footer sits under it)
 BOTTOM = 6.85
@@ -421,6 +415,11 @@ def validate(data, root):
         rid = r["id"]
         if r["cap"] not in caps or not rid.startswith(f"FR-{r['cap']}-"):
             problems.append(f"{rid}: 编号和能力 {r['cap']} 不一致")
+        for key, allowed in (("part", "parts"), ("stage", "stages")):
+            # Every capability has stages, only some have parts
+            choices = data["cap"].get(r["cap"], {}).get(allowed)
+            if r.get(key) not in (choices or [None]):
+                problems.append(f"{rid}: {key} 是 {r.get(key)!r}，要取能力 {r['cap']} 的 {allowed}：{choices or '不写'}")
         if not isinstance(r["A"], str) or r["A"] not in roles:
             problems.append(f"{rid}: A 必须是一个已登记的岗位，现在是 {r['A']!r}")
         for key in ("R", "C", "I"):
@@ -547,9 +546,34 @@ def deployed(r):
 GROUP_ORDER = ["数据与研究", "策略与验证", "交易", "评估与平台"]
 
 
+def pillar_code(data, cap):
+    """
+    Number and id of a capability, numbered in the order of the registry.
+
+    Parameters
+    ----------
+    data : dict
+        Registry.
+    cap : dict
+        One item of `capabilities`.
+
+    Returns
+    -------
+    code : str
+        E.g. "1-DATA".
+
+    Examples
+    --------
+    >>> caps = [{"id": "DATA"}, {"id": "RES"}]
+    >>> pillar_code({"capabilities": caps}, caps[1])
+    '2-RES'
+    """
+    return f"{data['capabilities'].index(cap) + 1}-{cap['id']}"
+
+
 def draw_capability_map(p, data, x0, y0, w, h):
     """
-    Twelve capability tiles in four groups, one coloured square per requirement.
+    One tile per capability in four groups, one coloured square per requirement.
     """
     gap = 0.22
     col_w = (w - 3 * gap) / 4
@@ -565,8 +589,8 @@ def draw_capability_map(p, data, x0, y0, w, h):
         for cap in [c for c in data["capabilities"] if c["group"] == group]:
             frs = [r for r in data["requirements"] if r["cap"] == cap["id"]]
             p.box(x, y, col_w, tile_h, TINT)
-            p.text(cap["name"], x + 0.14, y + 0.1, col_w - 0.28, size=13, bold=True, color=DARK)
-            p.text(f"{cap['en']} · {cap['id']}", x + 0.14, y + 0.38, col_w - 0.28, size=8.5, color=GRAY,
+            p.text(f"{pillar_code(data, cap)}：{cap['name']}", x + 0.14, y + 0.1, col_w - 0.28, size=13, bold=True, color=DARK)
+            p.text(cap["en"], x + 0.14, y + 0.38, col_w - 0.28, size=8.5, color=GRAY,
                    max_lines=1)
             sq = min(0.24, (col_w - 0.28) / len(frs) - 0.04)
             sy = y + 0.62
@@ -655,28 +679,6 @@ def draw_heatmap(p, data, x0, y0):
         p.text(str(dtot[k]), x_dp + i * cw, y + 0.05, cw, rh, size=11, bold=True, color=DARK, align="center",
                valign="middle")
     return y + rh + 0.05
-
-
-def draw_fr_map(p, data, x0, y0):
-    """
-    One row per capability, one box per requirement coloured by status.
-    """
-    bw, bh, gx, gy, label_w = 1.62, 0.78, 0.1, 0.16, 2.3
-    y = y0
-    for c in data["capabilities"]:
-        frs = [r for r in data["requirements"] if r["cap"] == c["id"]]
-        p.text(c["name"], x0, y, label_w - 0.15, bh, size=12, bold=True, color=DARK, valign="middle")
-        for i, r in enumerate(frs):
-            x = x0 + label_w + i * (bw + gx)
-            st = data["statuses"][r["status"]]
-            p.box(x, y, bw, bh, st["color"], radius=0.06)
-            p.text(r["id"].replace("FR-", ""), x + 0.08, y + 0.05, bw - 0.16, size=8.5, bold=True,
-                   color=st["text"])
-            p.text(r["name"], x + 0.08, y + 0.24, bw - 0.16, size=8.5, color=st["text"], max_lines=2)
-            p.text(data["deploy"][r["deploy"]]["label"], x + 0.08, y + bh - 0.22, bw - 0.16, size=7.5,
-                   color=st["text"], max_lines=1)
-        y += bh + gy
-    return y
 
 
 def raci_letter(r, code):
@@ -918,7 +920,7 @@ def p_exec_summary(pdf, n, d):
 # Part 2: existing functional requirements
 
 def p_capability_map(pdf, n, d):
-    p = Page(pdf, f"12 个业务能力、{len(d['requirements'])} 条需求：交易链路基本已实现，研究和数据是空白最多的地方",
+    p = Page(pdf, f"{len(d['capabilities'])} 个业务能力、{len(d['requirements'])} 条需求：交易链路基本已实现，研究和数据是空白最多的地方",
              "第 2 部分 · F1 业务能力地图")
     draw_capability_map(p, d, M, p.top, W - 2 * M, BOTTOM - p.top - 0.45)
     draw_legend(p, d, M, BOTTOM - 0.3, size=9.5)
@@ -1033,7 +1035,7 @@ def p_gaps(pdf, n, d):
 
 def p_raci(pdf, n, d):
     cols = raci_cols(d, 3.0, [Col("业务验收", 0.75, lambda r: r["acceptor"], size=9.5, bold=True, color=TEAL),
-                              Col("最低人员（单条需求）", 3.38,
+                              Col("最低人员（单条需求）", 2.88,
                                   lambda r: "不需新增人员" if str(r["staffing"]) == "0" else r["staffing"], size=9)])
     note = ("A 负责结果（每条只有一个）· R 做 · C 征求意见 · I 知会 · 业务验收是确认结果可以用的岗位。"
             "最低人员只说明这一条需求要什么人，不能相加。")
@@ -1042,7 +1044,7 @@ def p_raci(pdf, n, d):
 
 
 def p_owner_balance(pdf, n, d):
-    p = Page(pdf, "负责人分布：Quant Developer 是大多数需求的实现者，但不是大多数需求的负责人",
+    p = Page(pdf, "负责人分布：Developer 是大多数需求的实现者，但不是大多数需求的负责人",
              "第 3 部分 · 谁负责（汇总）",
              subtitle="每个岗位作为 A、R、C 出现的需求条数。R 多说明工作量集中，A 多说明决策集中。")
     roles = [r["id"] for r in d["roles"]]
@@ -1055,7 +1057,7 @@ def p_owner_balance(pdf, n, d):
     for j, (label, _, _) in enumerate(cnts):
         p.text(label, x0 + j * (bar_w + 0.5), y0 - 0.4, bar_w, size=11, bold=True, color=DARK)
     for i, code in enumerate(roles):
-        y = y0 + i * 0.47
+        y = y0 + i * 0.42
         p.text(f"{code} · {role_name(d, code)}", M, y, 2.9, 0.4, size=10.5, bold=True, valign="middle", max_lines=1)
         for j, (_, cnt, color) in enumerate(cnts):
             v = cnt[code]
@@ -1152,7 +1154,7 @@ def p_example_a(pdf, n, d):
     p.save(n)
     n += 1
 
-    p = Page(pdf, "案例 A：最少 1 Quant Researcher + 1 Quant Developer，研究判断和工程实现分开负责",
+    p = Page(pdf, "案例 A：最少 1 Researcher + 1 Developer，研究判断和工程实现分开负责",
              "第 4 部分 · 案例 A",
              subtitle=f"{r['id']} 的 A 是 {role_name(d, r['A'])}；研究信号和交易决策之间隔着策略包、回测和上线评审。")
     cw = (W - 2 * M - 0.3) / 2
@@ -1171,17 +1173,17 @@ def p_example_a(pdf, n, d):
 
 def p_example_b(pdf, n, d):
     ex = d["examples"]["B"]
-    p = Page(pdf, f"{ex['title']}：Quant Researcher 负责数据决策，工程只评估接入", "第 4 部分 · 案例 B",
+    p = Page(pdf, f"{ex['title']}：Researcher 负责数据决策，工程只评估接入", "第 4 部分 · 案例 B",
              subtitle=ex["question"])
     y = p.top
     y += p.text(ex["finding"], M, y, W - 2 * M, size=11) + 0.15
     cw = (W - 2 * M - 0.3) / 2
-    body = p.card(M, y, cw, BOTTOM - y, "QR 要回答的问题")
+    body = p.card(M, y, cw, BOTTOM - y, "Researcher 要回答的问题")
     half = (len(ex["QR"]) + 1) // 2
     p.bullets(ex["QR"][:half], M + 0.18, body, cw / 2 - 0.25, size=12, space=0.12)
     p.bullets(ex["QR"][half:], M + cw / 2, body, cw / 2 - 0.2, size=12, space=0.12)
     x2 = M + cw + 0.3
-    body = p.card(x2, y, cw, 1.9, "DE / QD 在研究需求定下来以后")
+    body = p.card(x2, y, cw, 1.9, "Developer 在研究需求定下来以后")
     p.bullets(ex["QD"], x2 + 0.18, body, cw - 0.36, size=12, space=0.1)
     y2 = y + 2.05
     body = p.card(x2, y2, cw, BOTTOM - y2, "建议", fill="#F1ECF7")
@@ -1191,8 +1193,8 @@ def p_example_b(pdf, n, d):
 
     known = {"IBKR 免费期货数据": ["期货", "6 个 CME 微型期货", "约 1 年", "日线、30 分钟", "是（OXS 自己的版本）", "待确认",
                                 "IBKR 连续合约", "IBKR", "待确认", "$0", "低", "—"]}
-    p = Page(pdf, "案例 B：数据集评估矩阵，每个候选一行，由 QR 填完后给出采购建议", "第 4 部分 · 案例 B",
-             subtitle="第一行按仓库里的事实填写；其他行留给 QR 调研（「?」表示待填）。")
+    p = Page(pdf, "案例 B：数据集评估矩阵，每个候选一行，由 Researcher 填完后给出采购建议", "第 4 部分 · 案例 B",
+             subtitle="第一行按仓库里的事实填写；其他行留给 Researcher 调研（「?」表示待填）。")
     widths = [1.75, 0.72, 1.2, 0.8, 0.95, 1.05, 0.8, 0.95, 0.7, 0.7, 0.6, 0.75, 0.66]
     rows = [[c["name"]] + known.get(c["name"], ["?"] * (len(ex["matrix_columns"]) - 1)) for c in ex["candidates"]]
     cols = [Col(h, w, lambda row, i=i: row[i], size=9, bold=(i == 0))
@@ -1216,7 +1218,7 @@ def p_example_b(pdf, n, d):
 # Part 5: contribution opportunities by role
 
 def staff_roles(wp):
-    return set(ROLE_CODE.findall(wp["staff"])) | {wp["owner"]}
+    return {code for name, code in STAFF_NAMES.items() if name in wp["staff"]} | {wp["owner"]}
 
 
 def p_roles(pdf, n, d):
@@ -1227,6 +1229,9 @@ def p_roles(pdf, n, d):
             continue
         mine = sorted([r for r in d["requirements"] if r["A"] == code or code in r["R"]],
                       key=lambda r: order[r["horizon"]])
+        # A role without requirements (Product Manager) keeps the registry itself
+        if not mine:
+            continue
         existing = [r for r in mine if r["status"] in ("implemented", "partial")]
         new = [r for r in mine if r["status"] not in ("implemented", "partial")]
         wps = [wp for wp in d["work_packages"] if code in staff_roles(wp)]
@@ -1291,7 +1296,7 @@ def p_resource_matrix(pdf, n, d):
     for code in [r["id"] for r in d["roles"]]:
         cols.append(Col(code, 0.5, lambda wp, code=code: ("A" if wp["owner"] == code else
                                                            "R" if code in staff_roles(wp) else ""), kind="raci"))
-    cols.append(Col("人员（这个工作包）", 3.31, lambda wp: wp["staff"], size=9.5))
+    cols.append(Col("人员（这个工作包）", 2.81, lambda wp: wp["staff"], size=9.5))
     note = "A 是工作包的负责岗位，R 是工作包要用到的岗位。同一岗位在多个工作包里出现时由同一个人排队做，不是多个人。"
     return table_pages(pdf, n, "资源分配矩阵：每个工作包要哪些岗位", "第 6 部分 · 资源分配与招聘", cols,
                        d["work_packages"], size=9.5, ctx=d, note=note)
@@ -1303,7 +1308,7 @@ def p_hiring(pdf, n, d):
             Col("并行交付建议", 2.4, lambda r: str(r["staffing_parallel"]), size=10),
             Col("招聘优先级", 1.5, lambda r: r["hiring"], size=10, bold=True, color=TEAL),
             Col("理由", 4.08, lambda r: r["hiring_reason"], size=10)]
-    return table_pages(pdf, n, "招聘优先级：先 Quant Researcher，再 Quant Developer；AI / ML Engineer 等证据",
+    return table_pages(pdf, n, "招聘优先级：先 Researcher，再 Developer；AI / ML Engineer 等证据",
                        "第 6 部分 · 资源分配与招聘", cols, d["roles"], size=10, ctx=d,
                        note="管理建议：人数是全职当量（0.3 = 约三成时间），优先级按关键路径和可替代性判断，不是对现有团队的评价。")
 
@@ -1413,9 +1418,9 @@ def p_questions(pdf, n, d):
 # %%
 # SVG diagrams
 
-def save_table_svg(d, path, title, note, cols, group=None):
+def save_table_svg(d, path, title, note, cols, parts):
     """
-    Write one table per capability, below each other, with every requirement on one row.
+    Write one table per part, below each other, with every requirement on one row.
 
     Parameters
     ----------
@@ -1427,82 +1432,90 @@ def save_table_svg(d, path, title, note, cols, group=None):
         Heading and the grey line under it.
     cols : list of Col
         Columns.
-    group : str or None
-        Draw only the capabilities of this group. All if None.
+    parts : list of tuple
+        Heading of the part, None for no heading, and its requirements.
     """
-    size, top, band = 10, 1.55, 0.42
-    groups = [(c, paginate(cols, [r for r in d["requirements"] if r["cap"] == c["id"]], 0, size, bottom=10 ** 6)[0])
-              for c in d["capabilities"] if group in (None, c["group"])]
+    size, top, band = 10, 1.55, 0.45
+    pages = [(head, paginate(cols, rows, 0, size, bottom=10 ** 6)[0]) for head, rows in parts]
     width = sum(c.w for c in cols) + 2 * M
-    height = top + sum(band + 0.34 + sum(h for _, h in rows) + 0.25 for _, rows in groups) + 0.2
+    height = top + sum((band if head else 0) + 0.34 + sum(h for _, h in page) + 0.25 for head, page in pages) + 0.1
     p = Page(None, w=width, h=height)
     p.text(title, M, 0.25, width - 2 * M, size=20, bold=True, color=DARK)
     p.text(note, M, 0.72, width - 2 * M, size=11, color=GRAY)
     draw_legend(p, d, M, 1.08, size=10, deploy_dot=False)
     y = top
-    for cap, rows in groups:
-        p.text(f"{cap['name']} · {len(rows)} 条", M, y, width - 2 * M, band, size=13, bold=True, color=TEAL,
-               valign="middle")
-        y = draw_table(p, cols, rows, y + band, size=size, ctx=d) + 0.25
+    for head, page in pages:
+        if head:
+            p.text(f"{head} · {len(page)} 条", M, y, width - 2 * M, band, size=14, bold=True, color=TEAL, valign="middle")
+            y += band
+        y = draw_table(p, cols, page, y, size=size, ctx=d) + 0.25
     p.save_svg(path)
+
+
+def pillar_parts(cap, rows):
+    """
+    Requirements of a capability by part, each part in the order of its stages.
+
+    Parameters
+    ----------
+    cap : dict
+        One item of `capabilities`; `parts` is optional.
+    rows : list of dict
+        Its requirements.
+
+    Returns
+    -------
+    parts : list of tuple
+        Heading and requirements; one part without heading if the capability has no `parts`.
+
+    Examples
+    --------
+    >>> rows = [{"id": 1, "part": "a", "stage": "load"}, {"id": 2, "part": "b", "stage": "load"},
+    ...         {"id": 3, "part": "a", "stage": "extract"}]
+    >>> [(head, [r["id"] for r in found]) for head, found in
+    ...  pillar_parts({"parts": ["a", "b"], "stages": ["extract", "load"]}, rows)]
+    [('a', [3, 1]), ('b', [2])]
+    """
+    return [(part, sorted((r for r in rows if r.get("part") == part), key=lambda r: cap["stages"].index(r["stage"])))
+            for part in cap.get("parts", [None])]
 
 
 def write_svgs(d, root):
     """
-    Write the overview and the diagrams of lines 1 to 3.
+    Write the capability map and one table per capability.
     """
     root = Path(root)
-    total = len(d["requirements"])
 
     def names(codes):
-        return "、".join(role_name(d, code) for code in codes)
-
-    name = Col("需求", 2.5, lambda r: f"{r['id'].removeprefix('FR-')}\n{r['name']}", bold=True, color=DARK)
-    status = Col("实现", 1.0, lambda r: r["status"], kind="status")
-    deploy = Col("部署", 1.15, lambda r: r["deploy"], kind="deploy")
-
-    save_table_svg(d, root / OVERVIEW_SVG, f"F0 · 总表：{total} 条需求，从左到右看五条线",
-                   "1 需求 → 2 功能 → 3 实现情况 → 4 谁负责 → 5 对应代码。计划、提议、待确认的需求列出的是以后要改的代码。编号省略了开头的 FR-。",
-                   [Col("1 需求", 2.5, name.get, bold=True, color=DARK),
-                    Col("为什么需要", 3.3, lambda r: r["objective"]),
-                    Col("2 功能", 5.0, lambda r: r["behaviour"]),
-                    Col("3 实现", 1.0, status.get, kind="status"), deploy,
-                    Col("4 谁负责", 1.9, lambda r: role_name(d, r["A"]), bold=True),
-                    Col("谁动手做", 2.1, lambda r: names(r["R"])),
-                    Col("5 对应代码", 3.6, code_text)])
+        # Several roles of requirements.yaml can be one role of roles.csv
+        return "、".join(dict.fromkeys(d["role"][code]["repo"] for code in codes))
 
     p = Page(None, w=W, h=8.9)
-    p.text("F1-1 · 业务能力地图：12 个能力，每条需求一个色块", M, 0.25, 12, size=20, bold=True, color=DARK)
+    p.text(f"F1 · 业务能力地图：{len(d['capabilities'])} 个 pillar，每条需求一个色块", M, 0.25, 12, size=20, bold=True, color=DARK)
     draw_capability_map(p, d, M, 0.85, W - 2 * M, 7.4)
     draw_legend(p, d, M, 8.45, size=9.5)
     p.save_svg(root / CAPABILITY_SVG)
-    in_group = Counter(d["cap"][r["cap"]]["group"] for r in d["requirements"])
-    for i, (group, path) in enumerate(zip(GROUP_ORDER, OBJECTIVE_SVGS, strict=True), start=1):
-        save_table_svg(d, root / path, f"F1-2-{i} · {group}：{in_group[group]} 条需求的目标和理由",
-                       "编号省略了开头的 FR-。使用者是提出或使用这个需求的岗位。",
-                       [name, Col("使用者", 1.9, lambda r: role_name(d, r["user"])),
-                        Col("目标", 4.6, lambda r: r["objective"]), Col("为什么重要", 5.6, lambda r: r["why"]), status],
-                       group=group)
 
-    width = 2.3 + 9 * 1.72 + 2 * M
-    p = Page(None, w=width, h=12 * 0.94 + 2.0)
-    p.text("F2-1 · 功能地图（颜色是实现状态，方框底部是部署状态）", M, 0.25, width - 2 * M, size=20, bold=True,
-           color=DARK)
-    draw_legend(p, d, M, 0.8, size=10, deploy_dot=False)
-    draw_fr_map(p, d, M, 1.3)
-    p.save_svg(root / FUNCTION_SVG)
-    save_table_svg(d, root / BEHAVIOUR_SVG, "F2-2 · 每个功能：系统应该做什么", "已实现的功能写的是现在的行为，其他状态写的是做完以后的行为。编号省略了开头的 FR-。",
-                   [name, Col("系统应该做什么", 8.6, lambda r: r["behaviour"]), status, deploy])
-
-    p = Page(None, w=W, h=6.9)
-    p.text("F3-1 · 实现状态和部署状态：每个能力各有几条需求", M, 0.25, 12, size=20, bold=True, color=DARK)
-    draw_heatmap(p, d, M, 1.3)
-    p.save_svg(root / STATUS_SVG)
-    save_table_svg(d, root / GAP_SVG, "F3-2 · 每条需求做到哪一步、还缺什么、下一步做什么",
-                   "时段：Now 现在做，Next 接着做，Later 以后做。编号省略了开头的 FR-。",
-                   [name, status, deploy, Col("现有限制", 4.4, lambda r: r["limits"]),
-                    Col("还缺什么", 3.4, lambda r: r["gap"]), Col("下一步", 4.4, lambda r: "；".join(r["actions"])),
-                    Col("时段", 0.7, lambda r: r["horizon"])])
+    cols = [Col("需求", 2.5, lambda r: f"{r['id'].removeprefix('FR-')}\n{r['name']}", bold=True, color=DARK),
+            Col("要做什么", 5.2, lambda r: f"目标：{r['objective']}\n{r['behaviour']}"),
+            Col("实现", 1.0, lambda r: r["status"], kind="status"),
+            Col("部署", 1.15, lambda r: r["deploy"], kind="deploy"),
+            Col("限制和缺口", 4.4, lambda r: f"限制：{r['limits']}\n缺口：{r['gap']}"),
+            Col("下一步", 4.2, lambda r: f"{r['horizon']}：{'；'.join(r['actions'])}"),
+            Col("谁负责", 1.5, lambda r: names([r["A"]]), bold=True),
+            Col("谁动手做", 1.5, lambda r: names(r["R"])),
+            Col("对应代码", 3.0, code_text)]
+    for cap in d["capabilities"]:
+        code = pillar_code(d, cap)
+        rows = [r for r in d["requirements"] if r["cap"] == cap["id"]]
+        parts = pillar_parts(cap, rows)
+        # The stage is written once, on the first of the requirements that share it
+        first = {rs[i]["id"] for _, rs in parts for i in range(len(rs)) if i == 0 or rs[i].get("stage") != rs[i - 1].get("stage")}
+        stage = [Col(cap["stage_name"], 1.75, lambda r, first=first: r["stage"].replace(" ", "\n", 1) if r["id"] in first else "",
+                     size=11, bold=True, color=TEAL)]
+        save_table_svg(d, root / PILLAR_DIR / f"F2-{code}.svg", f"F2-{code}：{cap['name']}，{len(rows)} 条需求",
+                       f"{cap['summary']}。下一步的 Now 是现在做，Next 接着做，Later 以后做；还没实现的需求，写的是做完以后的行为和以后要改的代码。",
+                       stage + cols, parts)
 
 
 # %%
@@ -1568,7 +1581,7 @@ def main():
     args = parser.parse_args()
     for path, changed, pages in build(args.root, args.preview):
         print(f"{'wrote' if changed else 'unchanged'} {path} ({pages} pages)")
-    print(f"wrote the F0–F3 SVGs in {FR_DIR}")
+    print(f"wrote the F1 and F2 SVGs in {FR_DIR}")
 
 
 if __name__ == "__main__":

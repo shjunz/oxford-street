@@ -124,12 +124,14 @@ presentation:  ## Write docs/6_presentation/{oxs-architecture,core-entity}_<date
 	MPLCONFIGDIR=$(CURDIR)/docs/render/presentation/.mplconfig $(PY) docs/render/presentation/build.py . $(if $(PREVIEW),--preview docs/render/presentation/.preview)
 	MPLCONFIGDIR=$(CURDIR)/docs/render/presentation/.mplconfig $(PY) docs/render/presentation/core_entity.py . $(if $(PREVIEW),--preview docs/render/presentation/.preview/core-entity)
 
-functional-requirements:  ## Validate docs/1_Functional_requirements/requirements.yaml, then write its F0–F3 SVGs, docs/6_presentation/{functional-requirements,roadmap}_<date>.pdf and the role diagrams (PREVIEW=1 also writes PNGs to its render/.preview/)
+functional-requirements:  ## Validate docs/1_Functional_requirements/requirements.yaml, then write its F1 and F2 SVGs, docs/6_presentation/{functional-requirements,roadmap}_<date>.pdf and the role diagrams (PREVIEW=1 also writes PNGs to its render/.preview/)
 	MPLCONFIGDIR=$(CURDIR)/docs/1_Functional_requirements/render/.mplconfig $(PY) docs/1_Functional_requirements/render/build.py . $(if $(PREVIEW),--preview docs/1_Functional_requirements/render/.preview)
 	$(MAKE) role-diagram
 
-role-diagram:  ## Write docs/2_Core_Entity/Role_Entity/{role-owner,role-code}.svg: who answers for each requirement, which code modules it is in
-	MPLCONFIGDIR=$(CURDIR)/docs/1_Functional_requirements/render/.mplconfig $(PY) docs/2_Core_Entity/Role_Entity/render/role-map.py .
+role-diagram:  ## Write docs/5_CICD/<role>/{owner,code}.svg (who is on each requirement, which code modules it is in), ci-cd-overview.svg and contribution-overview.svg; checks the next_update files
+	MPLCONFIGDIR=$(CURDIR)/docs/1_Functional_requirements/render/.mplconfig $(PY) docs/5_CICD/render/role-map.py .
+	MPLCONFIGDIR=$(CURDIR)/docs/1_Functional_requirements/render/.mplconfig $(PY) docs/5_CICD/render/ci-cd.py .
+	MPLCONFIGDIR=$(CURDIR)/docs/1_Functional_requirements/render/.mplconfig $(PY) docs/5_CICD/render/contribution.py .
 
 data-map:  ## Write docs/2_Core_Entity/Data_Entity/{R1-R2-domains-entities,R3-datasets,R6-traceability}.svg from data_registry.md (data-diagrams runs it too)
 	MPLCONFIGDIR=$(CURDIR)/docs/1_Functional_requirements/render/.mplconfig $(PY) docs/2_Core_Entity/Data_Entity/render/data-map.py .

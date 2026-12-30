@@ -367,17 +367,17 @@ def page_trace(pdf, n, root, sections):
 def page_roles_links(pdf, n, root):
     roles = core_csv(root, ROLES)
     links = link_rows(root)
-    s = Slide(pdf, f"{len(roles)} 个验收岗位，{len(links)} 种网络连接")
+    s = Slide(pdf, f"{sum(bool(r['文件夹']) for r in roles)} 个岗位，{len(links)} 种网络连接")
     half = (W - 2 * M - 0.5) / 2
     s.text("roles.csv：谁验收哪个 C3 框", M, 1.35, half, size=15, bold=True, color=AMBER)
     s.text("workspace.dsl 给每个 C3 框打一个 Owner-<tag 代码>，C3 框上显示简称", M, 1.75, half, size=11, color=GRAY)
     y = 2.2
     for r in roles:
-        s.box(M, y, half, 0.48)
-        s.text(r["岗位"], M + 0.15, y, half * 0.5, 0.48, size=12, bold=True, color=DARK, valign="middle")
-        s.text(r["C3 简称"], M + half * 0.55, y, half * 0.22, 0.48, size=12, valign="middle")
-        s.text(r["tag 代码"], M + half * 0.78, y, half * 0.22, 0.48, size=12, color=GRAY, valign="middle")
-        y += 0.55
+        s.box(M, y, half, 0.44)
+        s.text(r["岗位"], M + 0.15, y, half * 0.5, 0.44, size=12, bold=True, color=DARK, valign="middle")
+        s.text(r["C3 简称"], M + half * 0.55, y, half * 0.22, 0.44, size=12, valign="middle")
+        s.text(r["tag 代码"], M + half * 0.78, y, half * 0.22, 0.44, size=12, color=GRAY, valign="middle")
+        y += 0.5
     x = M + half + 0.5
     s.text("links.iuml：I 图线上的圈字母", x, 1.35, half, size=15, bold=True, color=GRAY)
     s.text("每种连接定义一次；各 I 图的线上只写标号，图上方的表只列用到的行", x, 1.75, half, size=11, color=GRAY)

@@ -30,10 +30,10 @@
 | LC4 | 表现好的策略需要的数据清单 | 确定并购买这些数据 | 不涉及数据集 | 人工 | 外部系统（暂无代码） | Workflow_LC |  |
 | LC5 | 表现好的策略 | 移植到 strategy/ | 移植策略 → src.strategy_config | 人工 | C3-strategy | Workflow_LC |  |
 | LC6 | 回测报告 PDF | 本机跑回测，上线前看回测报告；展开见 BT1–BT2 | LC6.1–LC6.2 的合称：读回测报告，不写数据集 | 人工 | C3-simulation | 不单独画，写成子步骤 |  |
-| LC6.1 | backtest 命令 | Quant Developer 在本机运行 python -m oxs.simulation backtest {name} | Quant Developer 在本机运行 python -m oxs.simulation backtest {name} | 人工 | C3-simulation | Workflow_LC |  |
+| LC6.1 | backtest 命令 | Developer 在本机运行 python -m oxs.simulation backtest {name} | Developer 在本机运行 python -m oxs.simulation backtest {name} | 人工 | C3-simulation | Workflow_LC |  |
 | LC6.2 | 回测报告 PDF | 写在本机的 records/，不上传 S3；上线前看回测报告 | 写在本机的 records/，不上传 S3；上线前看回测报告 | 人工 | C3-simulation | Workflow_LC |  |
 | LC7 | 上线 / 下线指令 | 策略实盘交易上线 / 下线 | 启用 / 停用策略的 EventBridge schedule（不是每轮的定时触发，定时触发是 TK1） | 人工 | C3-live | Workflow_LC |  |
-| TK1 | 启动请求 | 启动任务；每个任务一条，箭头上写明任务 | 不涉及数据集；每个任务一条，箭头上写明任务 | (1) rebalance：EventBridge 按调仓频率定时<br>(2) performance：EventBridge 每个交易日收盘后<br>(3) data_update（含 data_update_fed）：EventBridge 每日休市后，每个数据供应商一条 schedule<br>(4) daily_sim：data_update 成功后（怎么触发：未定义）<br>(5) backtest：Quant Developer 在本机手动<br>(6) research_hypothesis：EventBridge 每个交易日 17:15 | 部署配置 | I2 | D4-1、D4-3 |
+| TK1 | 启动请求 | 启动任务；每个任务一条，箭头上写明任务 | 不涉及数据集；每个任务一条，箭头上写明任务 | (1) rebalance：EventBridge 按调仓频率定时<br>(2) performance：EventBridge 每个交易日收盘后<br>(3) data_update（含 data_update_fed）：EventBridge 每日休市后，每个数据供应商一条 schedule<br>(4) daily_sim：data_update 成功后（怎么触发：未定义）<br>(5) backtest：Developer 在本机手动<br>(6) research_hypothesis：EventBridge 每个交易日 17:15 | 部署配置 | I2 | D4-1、D4-3 |
 | TK2 | 连接设置（账户 ID、Gateway 地址） | 作为环境变量注入 task；IBKR 没有 API key | 不涉及数据集 | (1) rebalance<br>(2) performance<br>(3) data_update | 部署配置 | I2 |  |
 | TK3 | IBKR 用户名、密码 | 注入 ib-gateway；IBC 自动登录 | 不涉及数据集 | (1) rebalance<br>(2) performance<br>(3) data_update | 部署配置 | I2 |  |
 | TK4 | 登录信息、请求、订单 | 登录 IBKR，一直保持登录；转发请求和订单；取回账户、行情、成交 | 不涉及数据集 | (1) rebalance<br>(2) performance<br>(3) data_update | 部署配置 | I2 |  |
@@ -124,13 +124,13 @@
 | HY2.3 | 对话和 5 个只读工具 | 交给 llm.py；最后一轮只能调用 record_hypotheses | 交给 llm.py；最后一轮只能调用 record_hypotheses | research_hypothesis | C3-agent_hypothesis | Workflow_HY | D4-2 |
 | HY2.4 | 过滤、写摘要、提出经济假设的请求 | 经 Converse API 调用 Amazon Nova Micro；toolConfig 指定一个工具，回答就是工具的输入，按 JSON schema 校验；每次输入不超过 10 万 token；当天的费用累计到 $3 ÷ 22 就不再发 | 经 Converse API 调用 Amazon Nova Micro；toolConfig 指定一个工具，回答就是工具的输入，按 JSON schema 校验；每次输入不超过 10 万 token；当天的费用累计到 $3 ÷ 22 就不再发 | research_hypothesis | C3-agent_hypothesis | Workflow_HY、I2 | D4-2 |
 | HY3 | 新闻摘要、经济假设 | 追加写进共享数据，以前的不改 | → research.news_summary、research.hypothesis | research_hypothesis | C3-agent_hypothesis | Workflow_HY | D4-1、D4-2 |
-| HY4 | 待看的经济假设 | Quant Researcher 用 review 命令查看 | 读 research.hypothesis、research.hypothesis_review | 人工（review 命令） | C3-agent_hypothesis | Workflow_HY | D4-2 |
+| HY4 | 待看的经济假设 | Researcher 用 review 命令查看 | 读 research.hypothesis、research.hypothesis_review | 人工（review 命令） | C3-agent_hypothesis | Workflow_HY | D4-2 |
 | HY5 | 假设的状态和否决原因 | review 命令追加写进共享数据，以前的不改 | HY5.1–HY5.3 的合称：→ research.hypothesis_review | 人工（review 命令） | C3-agent_hypothesis | 不单独画，写成子步骤 | D4-2 |
-| HY5.1 | review 命令：假设的状态和否决原因 | Quant Researcher 运行 review 命令 | Quant Researcher 运行 review 命令 | 人工（review 命令） | C3-agent_hypothesis | Workflow_HY |  |
+| HY5.1 | review 命令：假设的状态和否决原因 | Researcher 运行 review 命令 | Researcher 运行 review 命令 | 人工（review 命令） | C3-agent_hypothesis | Workflow_HY |  |
 | HY5.2 | 一条评审 | __main__.py 校验后交给 review.py | __main__.py 校验后交给 review.py | 人工（review 命令） | C3-agent_hypothesis | Workflow_HY |  |
 | HY5.3 | 一条评审 | 追加写进 research/hypothesis_review/{hypothesis_id}/，以前的不改 | 追加写进 research/hypothesis_review/{hypothesis_id}/，以前的不改 | 人工（review 命令） | C3-agent_hypothesis | Workflow_HY |  |
 | BT1 | 全部历史价格（gold）、每日权重（策略包） | 加载策略包，校验策略配置；用策略包的取数代码只读公有 gold，算每日权重；跑全部历史（从 backtest_start 到最近一个已收盘交易日）；算每日回测收益 | BT1.1–BT1.7 的合称：读 gold、算权重、回测 | backtest（独立命令，手动） | C3-simulation | 不单独画，写成子步骤 | D4-1、D4-2 |
-| BT1.1 | backtest 命令 | Quant Developer 在本机运行 python -m oxs.simulation backtest {name}，不需要账户 | Quant Developer 在本机运行 python -m oxs.simulation backtest {name}，不需要账户 | backtest（独立命令，手动） | C3-simulation | Workflow_BT | D4-2 |
+| BT1.1 | backtest 命令 | Developer 在本机运行 python -m oxs.simulation backtest {name}，不需要账户 | Developer 在本机运行 python -m oxs.simulation backtest {name}，不需要账户 | backtest（独立命令，手动） | C3-simulation | Workflow_BT | D4-2 |
 | BT1.2 | 策略名 | __main__.py 交给 workflow/workflow_bt.py | __main__.py 交给 workflow/workflow_bt.py | backtest（独立命令，手动） | C3-simulation | Workflow_BT | D4-2 |
 | BT1.3 | 校验过的策略 | loader.py 加载策略包、校验策略配置 | loader.py 加载策略包、校验策略配置 | backtest（独立命令，手动） | C3-strategy-loader | Workflow_BT | D4-2 |
 | BT1.4 | 全部历史价格（公有 gold） | 读到最近一个已收盘交易日，不下载、不连 IBKR | 读到最近一个已收盘交易日，不下载、不连 IBKR | backtest（独立命令，手动） | C3-simulation | Workflow_BT | D4-2 |
@@ -163,7 +163,7 @@
 | `research_hypothesis` | — | TK1、HY1–HY3、TK6 | EventBridge（`oxs-research-sg`），每个交易日 17:15（芝加哥时间），在新闻下载之后；当天的 token 到上限时标出触顶，任务仍正常结束 |
 | `trading_round_{strategy}` · 请求 `rebalance` | 策略 | TK1–TK5、RB1–RB15、TK6 | EventBridge，按调仓频率定时触发 |
 | `trading_round_{strategy}` · 请求 `performance` | 策略 | TK1–TK5、PF1–PF9、TK6 | EventBridge，每个交易日 16:15（芝加哥时间） |
-| `backtest_{strategy}` | 策略 | TK1、BT1、BT2 | Quant Developer 在本机手动运行（不是 ECS task，结果写在本机），随时可跑，不需要账户；上线前必须看过报告 |
+| `backtest_{strategy}` | 策略 | TK1、BT1、BT2 | Developer 在本机手动运行（不是 ECS task，结果写在本机），随时可跑，不需要账户；上线前必须看过报告 |
 | `daily_sim_{strategy}` | 策略 | TK1、TK5、DS1、DS2（只写当天的 SimPnl、SimPosition）、TK6 | 每个交易日，data_update 成功后自动运行，从策略上线日起（部署：未定义） |
 
 **基础设施组件**（只在 D3 出现；规格、权限、网络等配置以基础设施 [README](../../3_architecture/Infra_architecture/README.md) 和 I1–I7 各 domain 为准）

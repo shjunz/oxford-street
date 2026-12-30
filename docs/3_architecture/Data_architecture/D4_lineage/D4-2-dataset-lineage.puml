@@ -118,7 +118,7 @@ package "6　新闻和经济假设（不连 IBKR）" as R $C_PIPE {
   rectangle "HY1–HY3　LLM 提出经济假设\n只追加，不改以前的\n<b>任务</b>　$cmd("research_hypothesis")" as Rs4 <<step>>
   rectangle "<b>research.hypothesis</b>\n→ <b>RES-3</b> EconomicHypothesis" as Ro4 <<res>> <<output>>
   rectangle "<b>RES-3</b>　research.hypothesis\n<b>RES-4</b>　research.hypothesis_review" as Ri5 <<none>> <<input>>
-  rectangle "HY4–HY5　Quant Researcher 评审\n采用或否决，否决写原因\n<b>任务</b>　人工（review 命令）" as Rs5 <<step>>
+  rectangle "HY4–HY5　Researcher 评审\n采用或否决，否决写原因\n<b>任务</b>　人工（review 命令）" as Rs5 <<step>>
   rectangle "<b>research.hypothesis_review</b>\n→ <b>RES-4</b> HypothesisReview" as Ro5 <<res>> <<output>>
 }
 package "4　调仓与同步券商" as D $C_PIPE {

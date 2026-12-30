@@ -2,7 +2,7 @@
 ' I0 AWS overview - 第 1 级总览：AWS 账号和 Region 里有哪 7 个 domain，domain 之间、domain 和外部系统之间有什么往来。
 ' 不画代码 container；哪个代码跑在哪个 task 见 I2_Compute。每个 domain 的细节见同名文件夹的 README 和图。
 ' 箭头只写编号，编号放在箭头起点；编号的含义在图例的表里，和 C 图的规则相同。
-' 布局：上面是 Quant Developer 本机，中间是 AWS 账号（I2 计算一排，它直接用到的 domain 一排，I7 费用在最下面），下面是外部系统；编号表在图例里（make infra-diagrams 按哪种更接近 16:9 放在图上面或右边）。
+' 布局：上面是 Developer 本机，中间是 AWS 账号（I2 计算一排，它直接用到的 domain 一排，I7 费用在最下面），下面是外部系统；编号表在图例里（make infra-diagrams 按哪种更接近 16:9 放在图上面或右边）。
 ' nodesep、ranksep 放大，每根线有自己的走线位置，不挤在一起。
 
 !include common/style.iuml
@@ -30,7 +30,7 @@ legend top left
   $COLOR_KEY
   |= 编号 |= 从 → 到 |= 内容 |
   | 1 | 本机 → I2 计算 | 构建、推送 image 到 $aws("ECR")；cdk deploy 5 个 stack |
-  | 2 | 本机 → I4 身份 | Quant Developer 用 $aws("IAM") 用户登录，开 MFA |
+  | 2 | 本机 → I4 身份 | Developer 用 $aws("IAM") 用户登录，开 MFA |
   | 3 | 本机 → I3 存储 | 回测读公有 gold、同步 records/ |
   | 4 | I2 计算 → I1 网络 | task 落在 $awst("public subnet")、挂 $awst("security group")；$ecs("ib-gateway") 注册 $res("ib-gateway.oxs.local") |
   | 5 | I2 计算 → I4 身份 | 启动 container 用 $awst("task execution role")，代码运行用 $awst("task role")；schedule 用 $res("oxs-scheduler") |
@@ -42,10 +42,10 @@ legend top left
   | 11 | I2 计算 → Federal Reserve Board | $ecs("oxs-data-update") 下载 RSS 和新闻正文 |
   | 12 | I7 费用 → I6 监控 | budget 到线时发到 $aws("SNS") $awst("topic") |
   | 13 | I6 监控 → I2 计算 | 自动停用：停 schedule group，把 $ecs("ib-gateway") 的 $awst("desired count") 改成 0 |
-  | 14 | I6 监控 → 本机 | 通知邮件发给 Quant Developer |
+  | 14 | I6 监控 → 本机 | 通知邮件发给 Developer |
 endlegend
 
-rectangle "Quant Developer 本机\n构建 image、cdk deploy、\n回测、收通知邮件" as DEV <<net>>
+rectangle "Developer 本机\n构建 image、cdk deploy、\n回测、收通知邮件" as DEV <<net>>
 
 rectangle "<b>AWS 账号 prod</b>（ID 不进 git）\n$awst("Region")：eu-west-2（London）" as ACCOUNT <<account>> {
 

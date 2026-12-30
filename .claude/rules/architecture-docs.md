@@ -28,7 +28,7 @@
 | 新增、删除测试 | `test-diagrams.py` 的 `GROUPS` | `make test-diagrams` |
 | `infra/` 的资源、环境、网络、权限、密钥、存储配置、alarm 或发布流程变了 | `docs/3_architecture/Infra_architecture/README.md` 第 3 节的决策，再改对应 domain 文件夹的 README 和 I 图（运维在 I6_Monitoring，环境与 stack、发布流程在 I2_Compute）；domain 之间的连线变了还要改 I0 总览；新增 AWS 资源类型先在 `render/resources.py` 的 `DOMAINS` 里归到一个 domain；和第 2 节的非功能需求冲突时先停下问用户；新增连接先改 `docs/2_Core_Entity/links.iuml` | `make infra-diagrams`（先运行 `make infra-resources`，从 `cdk synth` 重写各 domain README 的资源表） |
 | 命令、配置项、规则变了 | 所在模块的 `README.md`；策略配置还要改 `strategy_template` | — |
-| `docs/5_next_update/src_update/`（代码）或 `docs/5_next_update/architecture_update/`（架构图）里的待办做完了 | 删掉对应条目 | — |
+| `docs/5_CICD/<岗位>/next_update/next_update.md` 里的待办做完了 | 把条目移成同一文件夹 `history/` 里的一个文件，按 `docs/5_CICD/README.md` 第 3.4 节写上贡献 | `make role-diagram` |
 
 - 不手改生成的文件：所有 `.svg`，`docs/3_architecture/Test_architecture/` 里的 `.puml`，模块 README 里 `component-owners` 标记之间的表，以及 Infra domain README 里 `resources` 标记之间的资源表。
 - 生成命令报错时，修正文档或代码，不绕过检查。缺少画图工具时先运行 `make diagram-tools`；仍然无法生成，就在回复里写明哪些图还没更新。

@@ -354,7 +354,7 @@ def slide_day(pdf, n):
 
 def slide_research(pdf, n):
     s = Slide(pdf, "一个策略从想法到上线要走 6 步")
-    steps = [("LC1–LC2", "研究", "Quant Researcher 在 QuantConnect 上研究、回测"),
+    steps = [("LC1–LC2", "研究", "Researcher 在 QuantConnect 上研究、回测"),
              ("LC3", "移植函数", "通用的因子函数移进 research"),
              ("LC4", "买数据", "确定策略需要的数据（现在只有 IBKR）"),
              ("LC5", "移植策略", "策略写进 strategy/，一个策略一个文件夹"),
@@ -527,7 +527,7 @@ def slide_aws(pdf, n):
     block(M + 7.0, r2, 2.6, h2, "SSM 参数", "加密保存；IBKR 密码只给 Gateway", RED)
     s.arrow(M + 8.3, r2 - 0.05, M + 8.3, r1 + h1 + 0.05)
     s.text("区域 eu-west-2（London） · 5 个 CDK stack：storage、network、identity、compute、ops · "
-           "只有 Quant Developer 进 AWS，所有人开 MFA", M, 5.9, W - 2 * M, size=14, color=GRAY)
+           "只有 Developer 进 AWS，所有人开 MFA", M, 5.9, W - 2 * M, size=14, color=GRAY)
     s.save(n)
 
 
@@ -622,7 +622,7 @@ def slide_roadmap(pdf, n):
         s.badge(M + 0.2, y + (row_h - 0.6) / 2, num, d=0.6, size=18, fill=color)
         s.text(head, M + 1.0, y, 3.2, row_h, size=18, bold=True, color=DARK, valign="middle")
         s.text(body, M + 4.3, y, W - 2 * M - 4.5, row_h, size=15, valign="middle")
-    s.text("顺序取自 docs/5_next_update/src_update/ 当天的计划；按需求排的路线图见同一文件夹的 roadmap。", M, 6.65, W - 2 * M,
+    s.text("顺序取自 docs/5_CICD/README.md 第 4 节；按需求排的路线图见同一文件夹的 roadmap。", M, 6.65, W - 2 * M,
            size=13, italic=True, color=GRAY)
     s.save(n)
 

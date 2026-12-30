@@ -26,8 +26,8 @@ endlegend
 
 rectangle "<b>Account Owner</b>\n资金账户持有人" as P_OWNER
 rectangle "<b>Trader</b>\n交易员" as P_TRADER
-rectangle "<b>Quant Researcher</b>" as P_QR
-rectangle "<b>Quant Developer</b>\n部署 $ecs("ib-gateway")" as P_QD
+rectangle "<b>Researcher</b>" as P_QR
+rectangle "<b>Developer</b>\n部署 $ecs("ib-gateway")" as P_QD
 
 rectangle "prod：Account Owner 的 IBKR 账户" as PRODU <<grp>> {
   rectangle "<b>prod master 用户名</b>\n出入金、创建其他用户名并分配权限、账户设置" as UMASTER
@@ -36,7 +36,7 @@ rectangle "prod：Account Owner 的 IBKR 账户" as PRODU <<grp>> {
   rectangle "<b>只读用户名</b>\nTWS 盯盘，不能下单" as UREAD
   rectangle "<b>prod paper 用户名</b>\n登录 prod 的 paper 账户，用真实资金前试运行\n$ecs("ib-gateway") 在 paper 阶段用它，密码在 $res("/oxs/ibkr/PAPER_TWS_*")" as UPAPER
 }
-rectangle "dev：Quant Developer 的 IBKR 账户" as DEVU <<grp>> {
+rectangle "dev：Developer 的 IBKR 账户" as DEVU <<grp>> {
   rectangle "<b>dev master 用户名</b>\n账户设置、申请 paper 账户" as UDEVM
   rectangle "<b>dev paper 用户名</b>\n开发时测试下单，不动真实资金" as UDEV
 }

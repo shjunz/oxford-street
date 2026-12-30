@@ -9,34 +9,33 @@
 
 ## 1. 文件
 
-文件指由同一份登记表 `requirements.yaml` 生成的图和演示。每条需求按五条线看，每条线回答一个问题：
+文件指由同一份登记表 `requirements.yaml` 生成的图和演示。需求按业务能力分成 11 个 pillar，编号写成 `1-DATA`、`2-RES` 这样，顺序和登记表的 `capabilities` 一致：
 
-| 线 | 回答的问题 | 文件 |
-| --- | --- | --- |
-| 总表 | 一条需求的五条线放在一行 | [F0-overview.svg](F0-overview.svg) |
-| 1 需求 | 要达到什么目标，为什么重要 | [F1_Requirement/](F1_Requirement/)：F1-1 能力地图，F1-2-1 到 F1-2-4 按能力分组写每条需求的目标和理由 |
-| 2 功能 | 系统应该做什么 | [F2_Function/](F2_Function/)：F2-1 功能地图，F2-2 每个功能的行为 |
-| 3 实现情况 | 做到哪一步，还缺什么 | [F3_Status/](F3_Status/)：F3-1 状态条数，F3-2 每条需求的限制、缺口、下一步 |
-| 4 谁负责 | 谁负责、谁动手做、谁验收 | [role-owner.svg](../2_Core_Entity/Role_Entity/role-owner.svg) |
-| 5 对应代码 | 在哪些代码模块里 | [role-code.svg](../2_Core_Entity/Role_Entity/role-code.svg) |
+| 文件 | 回答的问题 |
+| --- | --- |
+| [F1-Requirements/F1-overview.svg](F1-Requirements/F1-overview.svg) | 有哪些 pillar，各有几条需求，做到哪一步 |
+| [F2-Pillars/](F2-Pillars/) | 每个 pillar 一张图 `F2-<编号>-<能力>.svg`：每条需求要做什么、实现和部署状态、限制和缺口、下一步、谁负责、谁动手做、对应代码。需求按工作阶段排，例如 `1-DATA` 按 ETL 阶段；`DATA`、`RES`、`AI`、`SIM`、`PERF` 先按对象分成几部分，例如市场数据和另类数据 |
+| [5_CICD/](../5_CICD/README.md) 的 `owner.svg`、`code.svg` | 同样的需求按岗位看：谁负责、谁动手做、谁验收，在哪些代码模块里 |
 
 其他文件如下：
 
-- **编号**：图上把 `FR-DATA-001` 简写成 `DATA-001`，登记表和其他文档写全称。
+- **编号**：图上把 `FR-DATA-001` 简写成 `DATA-001`，登记表和其他文档写全称。2026-12-30 按图上从上到下的顺序重排过一次，更早的 commit 里是旧编号。
 - **requirements.yaml**：需求登记表，唯一手写的来源。图和演示都从它生成，不手改。
-- **render/build.py**：校验登记表，生成 F0–F3 的图和两份演示。第 4、5 条线的图由 `docs/2_Core_Entity/Role_Entity/render/role-map.py` 生成。
+- **render/build.py**：校验登记表，生成 F1、F2 的图和两份演示。按岗位看的图由 `docs/5_CICD/render/role-map.py` 生成。
 - **演示**：在 [docs/6_presentation/](../6_presentation/) 里，`functional-requirements` 是 16:9 的完整材料，`roadmap` 是路线图和四张依赖图。文件名带内容最后一次改变的日期。
 
 状态以登记表 `meta.assessed_commit` 写的 commit 为准。部署状态没有登录 AWS 核实，取自 Infra 文档、CDK 代码和计划里的部署记录。
 
 ## 2. 登记表字段
 
-登记表字段指 `requirements.yaml` 里每条需求的键，按五条线的顺序排列。每条需求占 `requirements` 下的一项：
+登记表字段指 `requirements.yaml` 里每条需求的键，按五类信息的顺序排列。每条需求占 `requirements` 下的一项：
 
-| 线 | 信息 | 字段 |
+| 类别 | 信息 | 字段 |
 | --- | --- | --- |
-| 1 需求 | 编号，`FR-<能力>-<序号>`，给出后不再改 | `id` |
+| 1 需求 | 编号，`FR-<能力>-<序号>`，给出后不再改；新需求接在所属能力的最后一个编号后面 | `id` |
 | 1 需求 | 所属能力，取 `capabilities` 的 `id` | `cap` |
+| 1 需求 | 在 pillar 里属于哪个阶段，取所属能力的 `stages` | `stage` |
+| 1 需求 | 在 pillar 里属于哪一部分，取所属能力的 `parts`；能力没有 `parts` 时不填 | `part` |
 | 1 需求 | 中文名、英文名 | `name`、`en` |
 | 1 需求 | 主要使用者，取 `roles` 的 `id` | `user` |
 | 1 需求 | 目标、为什么重要 | `objective`、`why` |
@@ -68,7 +67,8 @@
 
 需求以外的键如下：
 
-- **roles**：10 个岗位的编号、对应的仓库验收岗位、技能、评价方式、人员建议和招聘优先级。Data Engineer、DevOps、AI / ML Engineer 在 `docs/2_Core_Entity/Role_Entity/roles.csv` 里没有，现在由 Quant Developer 兼任。
+- **capabilities**：11 个 pillar 的编号、名称、分组和概述，`stage_name` 是图上第一列的列名，`stages` 是阶段的顺序，`parts` 是各部分的顺序。
+- **roles**：11 个岗位的编号、对应的仓库验收岗位、技能、评价方式、人员建议和招聘优先级。`repo` 是 `docs/2_Core_Entity/Role_Entity/roles.csv` 里的岗位名；Data Engineer、DevOps、AI / ML Engineer 是 Developer 的专业方向，`repo` 都写 Developer。
 - **work_packages**：工作包，每个列出需求、负责岗位、人员和交付物；每条需求至少在一个工作包里。
 - **dependency_views**：每张依赖图包含的需求，箭头由各需求的 `depends` 画出。
 - **use_cases**：UML 用例图的参与者和用例。
@@ -82,11 +82,12 @@
 改需求时只改 `requirements.yaml`，再在仓库根目录运行：
 
 ```bash
-make functional-requirements            # 校验，再写 F0–F3 的图、两份演示和两张岗位图
+make functional-requirements            # 校验，再写 F1、F2 的图、两份演示和岗位图
 make functional-requirements PREVIEW=1  # 同时把每页 PNG 写进 render/.preview/，用来检查排版
 ```
 
 - 新增需求时在对应能力的最后一个序号后面加一，编号不重用。
+- 新增能力时加在 `capabilities` 最后，会多生成一张 F2 图；插在中间会改变后面的 pillar 编号和文件名。
 - 需求做完以后把 `status`、`deploy` 改成新的状态，并把 `meta.assessed_commit`、`meta.assessed_date` 改成核对时的 commit 和日期。
 - 状态变了以后检查 `exec_summary` 和 `roles` 里的文字，它们是手写的，不会自动更新。
 
@@ -95,6 +96,7 @@ make functional-requirements PREVIEW=1  # 同时把每页 PNG 写进 render/.pre
 校验规则指 `render/build.py` 在生成之前对登记表做的检查，有一条不通过就停下并列出全部问题，不写任何文件：
 
 - 编号唯一，编号里的能力和 `cap` 一致。
+- `stage` 取所属能力的 `stages` 里的值；`part` 取 `parts` 里的值，能力没有 `parts` 时不能填。
 - `A` 是一个已登记的岗位；`A` 可以同时在 `R` 里，不能同时在 `C`、`I` 里。
 - `R`、`C`、`I`、`user`、`acceptor` 都是已登记的岗位。
 - `status`、`deploy`、`horizon`、`category` 都是已定义的键。

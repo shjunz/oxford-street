@@ -1,8 +1,10 @@
-岗位,C3 简称,tag 代码
-ETL / Researcher,ETL·研究,ETL
-Strategy / Portfolio Manager,策略·PM,Strategy
-Risk Analyst,风控,Risk
-Execution / Trader,交易,Trader
-Simulation / Performance,仿真·业绩,Sim
-Operations / Quant Developer,运维·QD,Ops
-待确认,待确认,TBD
+岗位,C3 简称,tag 代码,文件夹
+Account Owner,Account Owner,Account,0_Account_Owner
+Researcher,Researcher,Researcher,1_Researcher
+Portfolio Manager,PM,PM,2_PM
+Risk,Risk,Risk,3_Risk
+Trader,Trader,Trader,4_Trader
+Product Manager,Product Manager,Product,5_Ops
+Architect,Architect,Architect,5_Ops
+Developer,Developer,Developer,5_Ops
+待确认,待确认,TBD,

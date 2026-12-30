@@ -44,7 +44,7 @@ rectangle "$aws("VPC") $res("oxs") · $awst("public subnet") a、b" as VPC <<vpc
   rectangle "<$VPCEndpoints{scale=0.4,color=#8C4FFF}>\n$awst("S3 gateway endpoint")\n$res("vpce-s3")\nⒽ 转发到 bucket" as S3EP <<vpc>>
 }
 
-rectangle "Quant Developer 本机\n回测只读公有 gold\n同步 strategy/{name}/records/\nⓂ 经 internet 读写 bucket" as LOCAL <<net>>
+rectangle "Developer 本机\n回测只读公有 gold\n同步 strategy/{name}/records/\nⓂ 经 internet 读写 bucket" as LOCAL <<net>>
 
 rectangle "<$SimpleStorageService{scale=0.4,color=#7AA116}>\n<b>$aws("S3") bucket $res("oxs-s3-bucket-1213")</b>\n$awst("versioning")、$awst("SSE-S3")、禁止公开访问、只接受 HTTPS\n删 $awst("stack") 时保留；research/news/ 用 Glacier Instant Retrieval，其他 Standard" as S3 <<s3>> {
   rectangle "<b>strategy/{name}/</b>　每个策略一份\nconfig.yaml、records/、_meta/\ndeployments/{id}/records/\n<b>永不删除</b>，records/ 旧版本也保留\nrecords/ 里 4 个账本丢了不能重建" as P_STR <<aws>>

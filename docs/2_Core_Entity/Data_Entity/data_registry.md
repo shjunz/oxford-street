@@ -25,7 +25,7 @@
 | 市场数据 | `MKT` | DailyBar、IntradayBar、FeatureValue | DailyBar、IntradayBar：数据供应商；FeatureValue：本系统（由公有 gold 算出） | MD6、MD7 | 未定义 |
 | 策略与调仓 | `STR` | Strategy、UniverseMembership、Run、TargetWeight、SimPnl、SimPosition、Deployment | Strategy、UniverseMembership、Deployment：策略配置和 deployment 登记；Run、TargetWeight、SimPnl、SimPosition：本系统 | 人工、LC7、RB4.1、RB15、DS2 | 未定义 |
 | 执行与账户 | `EXE` | Order、Fill、EquitySnapshot、PositionSnapshot、StrategyPnl、PerformanceAttribution、ClosePrice、Reconciliation、Settlement、MarginSnapshot、OrderEvent | 订单意图和去重：本系统；订单状态、订单状态变化、成交、净值、持仓、保证金、收盘价：IBKR；StrategyPnl、PerformanceAttribution、Reconciliation、Settlement：本系统（由其他实体算出） | RB2、RB7.3、RB8、RB14、PF3、PF4、PF6、PF8 | 未定义 |
-| 研究 | `RES` | NewsArticle、NewsSummary、EconomicHypothesis、HypothesisReview | NewsArticle：新闻供应商；NewsSummary、EconomicHypothesis：本系统（经 Amazon Bedrock 由 LLM 写出）；HypothesisReview：Quant Researcher | FN2、HY3、HY5 | 未定义 |
+| 研究 | `RES` | NewsArticle、NewsSummary、EconomicHypothesis、HypothesisReview | NewsArticle：新闻供应商；NewsSummary、EconomicHypothesis：本系统（经 Amazon Bedrock 由 LLM 写出）；HypothesisReview：Researcher | FN2、HY3、HY5 | 未定义 |
 | 数据目录与运行元数据 | `CAT` | Provider、ProviderDataset、ProviderField、FieldMap、DataFile、DownloadRecord、CleanRecord、FeatureRecord、AuditLog、ObjectEntry、Report | 供应商目录：人工维护的版本；其余：写数据的步骤 | 人工、MD3、MD4、MD6、MD7、BT2、PF9、TK6 | 未定义 |
 
 外部系统的 ID 如下，名字和 C1-context 相同。C1 里不和本系统交换数据的元素和箭头（LC1–LC4、只登录 IBKR 的人）不列：
@@ -33,8 +33,8 @@
 | 外部系统 | ID | C1 里的元素 | 和本系统交换的数据 |
 |---|---|---|---|
 | Oxford Street | `SYS` | Oxford Street（Software System） | — |
-| Quant Researcher | `EXT-QR` | Quant Researcher（Person） | HY4 看经济假设；HY5 写回假设的状态；取数据到本机（C2 的无编号箭头） |
-| Quant Developer | `EXT-QD` | Quant Developer（Person） | LC7 策略上线 / 下线；取数据到本机（C2 的无编号箭头） |
+| Researcher | `EXT-QR` | Researcher（Person） | HY4 看经济假设；HY5 写回假设的状态；取数据到本机（C2 的无编号箭头） |
+| Developer | `EXT-QD` | Developer（Person） | LC7 策略上线 / 下线；取数据到本机（C2 的无编号箭头） |
 | QuantConnect | `EXT-QC` | QuantConnect（External） | LC5 移植策略，带来策略配置 |
 | Oxford Street Data Provider | `EXT-DP` | 同名（External） | MD2 期货合约信息（含交易时段）、日线、日内 K 线 |
 | IBKR TWS | `EXT-IBKR` | 同名（External） | RB2 RB7 RB8 PF1–PF4 进，RB14 出 |
@@ -93,7 +93,7 @@
 
 **共享特征和策略专属信号的分界**：FeatureValue 只放多个策略都会用的特征（收益、波动率、ADV 等），由 MD7 从公有 gold 算出；只有一个策略用的信号（例如 strategy_example 的 12-1 动量）留在策略的 `weights.py`（RB5），不进 feature 层。
 
-**策略需要才进 R2**：策略和系统运行用不到的 IBKR 数据不提取，也不进 R2；IBKR 能给的数据不论采不采，都按四级记在 [IBKR 期货数据能力目录](../../3_architecture/Data_architecture/provider/IBKR/futures-data-catalog.md)，供 Quant Researcher 参考。
+**策略需要才进 R2**：策略和系统运行用不到的 IBKR 数据不提取，也不进 R2；IBKR 能给的数据不论采不采，都按四级记在 [IBKR 期货数据能力目录](../../3_architecture/Data_architecture/provider/IBKR/futures-data-catalog.md)，供 Researcher 参考。
 
 **新闻全文只存 15 天**：NewsArticle 的全文在 bronze，15 天后由 S3 lifecycle 删掉；标题、链接、发布时间另存在新闻目录，长期保存，所以 15 天以后只能从链接回到原文。
 
@@ -143,7 +143,7 @@
 | `research.news_index` | 研究 | RES-1 NewsArticle（标题、链接、发布时间） | 一篇新闻 | 每个交易日 |
 | `research.news_summary` | 研究 | RES-2 NewsSummary | 新闻 × 运行 | 每个交易日，新闻下载之后 |
 | `research.hypothesis` | 研究 | RES-3 EconomicHypothesis | 一条经济假设 | 每个交易日，新闻下载之后 |
-| `research.hypothesis_review` | 研究 | RES-4 HypothesisReview | 经济假设 × 评审时刻 | Quant Researcher 运行 review 时 |
+| `research.hypothesis_review` | 研究 | RES-4 HypothesisReview | 经济假设 × 评审时刻 | Researcher 运行 review 时 |
 
 ## R6 追溯矩阵
 
@@ -233,7 +233,7 @@ C4 图上的"调仓请求记录 JSON""IBKR 订单账本""IBKR 成交账本""IBKR
 | 供应商目录的维护人 | D1 | 谁维护数据字典、字段映射、provider.yaml |
 | 第一个特征集的内容 | R2 FeatureValue、D4.2 | 先放哪些共享特征。定义写在策略 config.yaml 的 `features`（特征集、版本、每个特征的函数、价格字段、窗口） |
 | 多个供应商时 MD7 放在哪 | D4.1、R5 | 特征用到多个供应商的 gold 时，MD7 在哪个任务里跑、等哪些 data_update |
-| daily_sim 的部署 | D4.1、R5 | 触发方式和 ECS task definition（I 文档 PD-22，待办见 `next_update/src_update/2026_12_28_plan.md` 第 6 部分） |
+| daily_sim 的部署 | D4.1、R5 | 触发方式和 ECS task definition（I 文档 PD-22，待办见 `docs/5_CICD/3_Risk/next_update/next_update.md`） |
 | 收益归因各部分的算式 | PerformanceAttribution | 代码里是第一版（`oxs.risk.post_trade.attribution`，算式见 `src/oxs/risk/post_trade/README.md`），要确认 |
 | 一个 IBKR 账户跑多个策略时的持仓 | PositionSnapshot | IBKR 只给整个账户的持仓，怎么分到每个策略 |
 | 交易日历、换月日历的使用方 | TradingSession、RollSchedule | 调仓时间点、换月改成读这两张表的步骤和时间；现在调仓时间点用 `exchange_calendars`，换月日期由 `oxs.execution.futures_contracts` 当场算出，规则和换月日历是同一份代码（`oxs.etl.transform.market.ibkr.calendars`） |

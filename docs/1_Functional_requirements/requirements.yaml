@@ -1,20 +1,20 @@
-# 功能需求登记表：本文件夹的图、docs/2_Core_Entity/Role_Entity/ 的 role-owner.svg 和 role-code.svg、
+# 功能需求登记表：本文件夹的图、docs/5_CICD/ 各岗位文件夹的 owner.svg 和 code.svg、
 # docs/6_presentation/ 的 functional-requirements 和 roadmap 两份演示的唯一来源。
 # 改了本文件后运行 make functional-requirements，脚本先校验（编号唯一、每条需求只有一个 A、依赖存在且无环、
 # 证据路径存在、代码路径都属于一个代码模块），再重新生成上面的图和演示。
-# 每条需求的字段按五条线排列：需求（id–why）、功能（behaviour）、实现情况（status–acceptance）、
+# 每条需求的字段按五类信息排列：需求（id–why）、功能（behaviour）、实现情况（status–acceptance）、
 # 谁负责（A–expertise）、对应代码（evidence）。字段含义见同一文件夹的 README.md。
 
 meta:
   title: Oxford Street 功能需求与产品路线图
   subtitle: Functional Requirements · 现在能做什么、还缺什么、谁来做、先做什么
-  audience: CEO 和管理层、Quant Researcher、Quant Developer、Portfolio Manager、Risk Analyst、Trader、贡献者和新员工
+  audience: CEO 和管理层、Researcher、Developer、Portfolio Manager、Risk、Trader、贡献者和新员工
   assessed_commit: a5937a4
   assessed_branch: OXQ-67
   assessed_date: 2026-12-29
   tests: 在 a5937a4 本机运行 uv run pytest：1130 个用例通过、20 个跳过（含 src/ 里的 doctest）
   method:
-    - 读了根目录 README、AGENTS.md、CLAUDE.md、.claude/rules/，C4、D4、T2、Infra 架构文档，全部模块 README，research_spec.md，docs/5_next_update/ 的全部计划
+    - 读了根目录 README、AGENTS.md、CLAUDE.md、.claude/rules/，C4、D4、T2、Infra 架构文档，全部模块 README，research_spec.md，当时 docs/5_next_update/ 的全部计划（现在在 docs/5_CICD/）
     - 对照了代码、配置（strategy/*/config.yaml、strategy/deployments.yaml、infra/cdk.json）、CDK 代码和测试分组（test-diagrams.py 的 GROUPS）
     - 没有登录 AWS 和 IBKR：部署状态取自 Infra 文档、CDK 代码和计划里的部署记录；计划里列为「部署后要检查」的事标成「已部署·待验证」
 
@@ -48,41 +48,41 @@ categories:
 
 roles:
   - id: QR
-    name: Quant Researcher
-    repo: ETL / Researcher
-    focus: 数据需求、因子和策略研究、研究方法的正确性
-    headline: Quant Researcher 是关键路径的起点：先定数据，再出研究级结论
+    name: Researcher
+    repo: Researcher
+    focus: 数据需求、因子和策略研究、回测和成本假设的方法
+    headline: Researcher 是关键路径的起点：先定数据，再出研究级结论
     skills: [期货和宏观研究, 因子统计（Rank IC、Newey-West、Fama-MacBeth）, point-in-time 和回测偏差, 数据供应商评估, Python 和 pandas]
     evaluation: [数据集评估矩阵被管理层采用, 每个研究结论都有实验记录、能复现, IS / OOS 纪律：OOS 只用一次, 假设评审按时完成]
     staffing_min: 1
     staffing_parallel: 2（数据与因子 1，事件与 AI 1）
     hiring: 高
-    hiring_reason: 关键路径最上游的 FR-DATA-009 只需要 QR，没有工程替代
+    hiring_reason: 关键路径最上游的 FR-DATA-011 只需要 Researcher，没有工程替代
   - id: QD
-    name: Quant Developer
-    repo: Operations / Quant Developer
-    focus: 交易系统代码、命令、部署和运行
-    headline: Quant Developer 承担全部已计划的 PR，现在还兼任数据、运维和 AI 工程
+    name: Developer
+    repo: Developer
+    focus: 写代码和测试，部署和运行交易系统
+    headline: Developer 承担全部已计划的 PR，现在还兼任数据、运维和 AI 工程
     skills: [Python 和测试, IBKR API, AWS ECS、EventBridge、CDK, 交易系统的幂等和账本]
     evaluation: [PR 按计划合并、测试全部通过, 部署后检查按时做完, 没有重复下单、没有丢账本]
     staffing_min: 1
-    staffing_parallel: 2（交易与运营 1，数据与平台 1，兼 DE、DEV）
+    staffing_parallel: 2（交易与运营 1，数据与平台 1，兼 Data Engineer、DevOps）
     hiring: 高
-    hiring_reason: 期货 PR 4–9、日内 PR 2–4、Scorecard PR 12–14 都需要 QD
+    hiring_reason: 期货 PR 4–9、日内 PR 2–4、Scorecard PR 12–14 都需要 Developer
   - id: DE
     name: Data Engineer
-    repo: 现由 Quant Developer 兼任
+    repo: Developer
     focus: 数据供应商接入、数据管线、数据质量
     headline: Data Engineer 在采购决定之后才需要专职
     skills: [数据管线, 供应商 API 和限速, 数据质量规则, S3 和 parquet]
     evaluation: [新数据集按 data_as_of 可复现, 质量告警能发现人为制造的缺失]
-    staffing_min: 0（QD 兼）
-    staffing_parallel: 1（FR-DATA-009 推荐接入新供应商以后）
+    staffing_min: 0（Developer 兼）
+    staffing_parallel: 1（FR-DATA-011 推荐接入新供应商以后）
     hiring: 中
     hiring_reason: 采购决定之前没有足够的专职工作
   - id: PM
     name: Portfolio Manager
-    repo: Strategy / Portfolio Manager
+    repo: Portfolio Manager
     focus: 策略设定、上线和修订、资金配比的决定
     headline: Portfolio Manager 是每个上线决定的明确负责人
     skills: [策略设计, 组合构建和风险预算, 上线和修订决策]
@@ -92,19 +92,19 @@ roles:
     hiring: 中（先指定兼任人）
     hiring_reason: 现在只有一个演示策略，决策量小；但上线评审需要明确的决定人
   - id: RA
-    name: Risk Analyst
-    repo: Risk Analyst
-    focus: 下单前检查、回撤、对账、风险上限
-    headline: Risk Analyst 现在看检查结果，真实资金前要建压力测试和对账
-    skills: [期货风控和保证金, 对账, 压力测试和情景分析]
-    evaluation: [每日监看和月度上限复核按时完成, Flex 对账差异为 0 或有解释, 压力测试在上线评审中使用]
+    name: Risk
+    repo: Risk
+    focus: 下单前检查、回撤、对账、风险上限；独立核对实盘表现和归因
+    headline: Risk 现在看检查结果，真实资金前要建压力测试和对账
+    skills: [期货风控和保证金, 对账, 压力测试和情景分析, 业绩归因]
+    evaluation: [每日监看和月度上限复核按时完成, Flex 对账差异为 0 或有解释, 压力测试在上线评审中使用, 归因的剩余项在阈值内]
     staffing_min: 0.2（兼）
     staffing_parallel: 0.5–1（真实资金前到位）
     hiring: 中（真实资金前升为高）
     hiring_reason: paper 阶段检查是自动的，人工审查量小
   - id: TR
     name: Trader
-    repo: Execution / Trader
+    repo: Trader
     focus: 订单、换月、成交质量、人工干预
     headline: Trader 负责换月和成交质量，订单本身已经全自动
     skills: [期货执行和换月, IBKR TWS, 交易成本分析]
@@ -113,42 +113,53 @@ roles:
     staffing_parallel: 0.3
     hiring: 低（真实资金前再定）
     hiring_reason: 订单全自动，paper 阶段只需要监看和换月检查
-  - id: PA
-    name: Performance Analyst
-    repo: Simulation / Performance
-    focus: 回测、仿真、盈亏和收益归因的算法
-    headline: Performance Analyst 让「实盘为什么和仿真不一样」有答案
-    skills: [回测和仿真方法, 业绩归因, 统计]
-    evaluation: [归因算式确认, 剩余项在阈值内, 成本校准后 fill_price 归因均值接近 0]
-    staffing_min: 0.3（可由 QR 兼）
-    staffing_parallel: 0.5
-    hiring: 低（先由 QR 兼）
-    hiring_reason: 工作量取决于每日仿真部署后的数据量
+  - id: PDM
+    name: Product Manager
+    repo: Product Manager
+    focus: 汇总各岗位的需求，排优先级和时段，跟踪实现情况
+    headline: Product Manager 让每条需求都有优先级、负责人和验收标准
+    skills: [需求分析和优先级, 交易和研究流程, 验收标准的写法]
+    evaluation: [每条需求都有负责人和验收标准, 需求登记表的状态和代码一致]
+    staffing_min: 0（Developer 兼）
+    staffing_parallel: 0.3
+    hiring: 低（先由 Developer 兼）
+    hiring_reason: 需求登记表已经在用，现在的工作量是更新和排序
+  - id: ARC
+    name: Architect
+    repo: Architect
+    focus: 模块边界、接口和字段，存储和权限，验收 Developer 负责的需求
+    headline: Architect 定模块边界，让各岗位能独立更新
+    skills: [系统设计和接口设计, Python, AWS 架构, 数据建模]
+    evaluation: [改接口前通知所有用到它的岗位, 架构文档和代码一致, 要多个岗位验收的模块减少]
+    staffing_min: 0（Developer 兼）
+    staffing_parallel: 0.3
+    hiring: 中（先由 Developer 兼）
+    hiring_reason: 多个岗位同时改代码之前，要先定清楚接口
   - id: DEV
     name: DevOps / Infrastructure Engineer
-    repo: 现由 Quant Developer 兼任
+    repo: Developer
     focus: AWS、发布、监控、事故恢复
     headline: DevOps 解决单人发布、单人值守的运营风险
     skills: [AWS ECS、EventBridge、IAM、S3, AWS CDK, CI/CD, 事故响应]
     evaluation: [每个 PR 都经过 CI, 事故演练达到恢复时间要求, 每种告警至少两个人收到]
-    staffing_min: 0（QD 兼）
+    staffing_min: 0（Developer 兼）
     staffing_parallel: 0.5
     hiring: 中（新增贡献者或真实资金前）
     hiring_reason: AD-30、AD-21 的前提是只有一个人发布、一个人值守
   - id: AIE
     name: AI / ML Engineer
-    repo: 现由 Quant Developer 兼任
+    repo: Developer
     focus: LLM 工作流、agent、模型评估
     headline: AI / ML Engineer 先不专职招聘，等 News Reading Agent 有证据
     skills: [LLM 工作流和工具调用, 结构化输出和 schema, 评估集设计, LLM 成本控制]
-    evaluation: [事件抽取准确率达到 QR 定的阈值, 每天的费用在上限内]
-    staffing_min: 0（QD 兼）
-    staffing_parallel: 0.5（FR-AI-006 有证据以后）
+    evaluation: [事件抽取准确率达到 Researcher 定的阈值, 每天的费用在上限内]
+    staffing_min: 0（Developer 兼）
+    staffing_parallel: 0.5（FR-AI-002 有证据以后）
     hiring: 以后
     hiring_reason: 现有 agent 已部署、维护量小；扩展的价值还没有证据
   - id: AO
     name: Account Owner
-    repo: C1 的 Account Owner
+    repo: Account Owner
     focus: IBKR 账户、出入金、真实资金的最终决定
     headline: Account Owner 做三类决定：数据和行情预算、真实资金、对外业绩
     skills: [账户和资金管理, 合规判断]
@@ -159,90 +170,52 @@ roles:
     hiring_reason: 决策角色，不是招聘岗位
 
 capabilities:
-  - {id: DATA, name: 市场与参考数据, en: Market & Reference Data, group: 数据与研究, summary: 下载、清洗、按版本保存所有策略共用的行情和合约数据}
-  - {id: ALT, name: 新闻与另类数据, en: News & Alternative Data, group: 数据与研究, summary: 行情以外的信息来源：新闻、经济日历、另类数据}
-  - {id: RES, name: 量化研究, en: Quantitative Research, group: 数据与研究, summary: 构造和评价因子，把研究结论写成策略}
-  - {id: AI, name: 研究智能与 AI Agent, en: Research Intelligence & AI Agents, group: 数据与研究, summary: 用 LLM 读新闻、写摘要、提出可检验的经济假设}
-  - {id: STR, name: 策略开发, en: Strategy Development, group: 策略与验证, summary: 用统一的策略包把研究想法写成每个调仓时间点的目标权重}
-  - {id: SIM, name: 回测与仿真, en: Backtesting & Simulation, group: 策略与验证, summary: 上线前回测，上线后每日仿真给实盘做对照}
-  - {id: PORT, name: 组合构建, en: Portfolio Construction, group: 策略与验证, summary: 策略内权重的调整和策略之间的资金配比}
-  - {id: RISK, name: 风险管理, en: Risk Management, group: 交易, summary: 下单前检查、回撤降仓和风险上限}
-  - {id: EXEC, name: 订单执行, en: Order Execution, group: 交易, summary: 把目标权重变成期货订单、换月并提交给 IBKR}
-  - {id: OPS, name: 交易运营, en: Trading Operations, group: 交易, summary: 策略在账户上的运行、紧急操作、账本和对账}
-  - {id: PERF, name: 表现评估, en: Performance Evaluation, group: 评估与平台, summary: 实盘盈亏、报告、实盘和仿真的差异、基金业绩}
-  - {id: INFRA, name: 基础设施与运维, en: Infrastructure & Operations, group: 评估与平台, summary: AWS 上的定时运行、存储、监控、费用和发布}
+  - {id: DATA, name: 数据平台, en: Data Platform, group: 数据与研究, summary: 用同一套 ETL 采集、清洗和保存行情、合约、新闻等数据,
+     parts: [Market data 市场数据, Alternative data 另类数据, 两类数据共用],
+     stage_name: ETL 阶段,
+     stages: [Extract 下载, Transform 清洗和计算, Load 写入和保存, 全流程]}
+  - {id: RES, name: 量化研究, en: Quantitative Research, group: 数据与研究, summary: 构造和评价因子，把研究结论写成策略,
+     stage_name: 研究步骤,
+     parts: [因子研究 Factor research, 事件研究 Event study, 各类研究共用],
+     stages: [Construct 构造因子, Evaluate 评价, Combine 选择和合成, Record 保存结论, 全流程]}
+  - {id: AI, name: Agent 自动化, en: Research Intelligence & AI Agents, group: 数据与研究, summary: 用 LLM 读新闻、写摘要、提出可检验的经济假设,
+     stage_name: Agent 步骤,
+     parts: [新闻 News, 经济假设 Economic hypothesis, 新闻和假设共用],
+     stages: [Read 读取和提取, Propose 提出假设, Review 评审, Trace 追溯到因子, 全流程]}
+  - {id: STR, name: 策略开发, en: Strategy Development, group: 策略与验证, summary: 用统一的策略包把研究想法写成每个调仓时间点的目标权重,
+     stage_name: 策略阶段,
+     stages: [Define 定义策略, Launch 评审和上线]}
+  - {id: SIM, name: 回测与仿真, en: Backtesting & Simulation, group: 策略与验证, summary: 上线前回测，上线后每日仿真给实盘做对照,
+     stage_name: 仿真步骤,
+     parts: [历史回测 Backtest, 每日仿真 Daily simulation, 回测和仿真共用],
+     stages: [Configure 成本和规则, Simulate 模拟成交, Evaluate 报告和检验, 全流程]}
+  - {id: PORT, name: 组合构建, en: Portfolio Construction, group: 策略与验证, summary: 策略内权重的调整和策略之间的资金配比,
+     stage_name: 组合步骤,
+     stages: [Optimize 计算目标配比, Limit 按上限调整, Allocate 分配资金和持仓]}
+  - {id: RISK, name: 风险管理, en: Risk Management, group: 交易, summary: 下单前检查、回撤降仓和风险上限,
+     stage_name: 风控环节,
+     stages: [Pre-trade 下单前检查, Monitor 持仓监控, Stress 压力测试]}
+  - {id: EXEC, name: 订单执行, en: Order Execution, group: 交易, summary: 把目标权重变成期货订单、换月并提交给 IBKR,
+     stage_name: 执行步骤,
+     stages: [Schedule 定调仓时间, Build 生成订单, Submit 提交订单, Analyse 成交分析]}
+  - {id: OPS, name: 交易运营, en: Trading Operations, group: 交易, summary: 策略在账户上的运行、紧急操作、账本和对账,
+     stage_name: 运营环节,
+     stages: [Deploy 上线和账户, Intervene 人工干预, Record 记账, Reconcile 对账]}
+  - {id: PERF, name: 表现评估, en: Performance Evaluation, group: 评估与平台, summary: 实盘盈亏、报告、实盘和仿真的差异、基金业绩,
+     stage_name: 评估步骤,
+     parts: [单个策略 Strategy, 整个基金 Fund],
+     stages: [Compute 计算盈亏, Attribute 归因, Report 报告]}
+  - {id: INFRA, name: 基础设施与运维, en: Infrastructure & Operations, group: 评估与平台, summary: AWS 上的定时运行、存储、监控、费用和发布,
+     stage_name: 运维环节,
+     stages: [Release 发布, Run 定时运行, Store 存储和权限, Monitor 监控和费用, Recover 恢复]}
 
 requirements:
 
 # ---------------------------------------------------------------- DATA
   - id: FR-DATA-001
     cap: DATA
-    name: 期货行情采集与公有 gold
-    en: Futures market data ingestion
-    user: QR
-    objective: 所有策略、回测和仿真读同一份可追溯的期货行情
-    why: 所有研究结论和策略上线都建立在数据上；现在的数据不能支持任何研究级的结论
-    behaviour: 系统应在每个工作日 CME 休市后，从 IBKR 下载策略品种池的合约信息和日线，清洗后合并进所有策略共用的公有 gold
-    status: implemented
-    deploy: prod
-    limits: 只有 IBKR 免费数据，历史很短（strategy_example 的连续合约从 2022-12 到 2023-12 不等）；只下载已登记策略品种池的并集；README 写明只适合演示，不能用于真实研究
-    gap: 数据深度和覆盖面不够做研究；供应商只有一家
-    horizon: Next
-    category: improve
-    reason: 研究价值高，但先要知道买什么数据，所以排在 FR-DATA-009 之后
-    depends: [FR-DATA-009]
-    actions: [按 FR-DATA-009 的数据集评估矩阵决定是否接入付费数据或第二家供应商, 新供应商按 D4 README 第 7 节「接入新数据供应商」沿用 bronze / gold / feature 分层]
-    deliverables: [第二家供应商的接入方案（如果 FR-DATA-009 推荐）]
-    acceptance: [新供应商的数据按 data_as_of 读出的值可复现, 新供应商的数据集登记进 registry R3 和数据字典]
-    A: QR
-    R: [DE, QD]
-    acceptor: QR
-    C: [PM, PA]
-    I: [RA]
-    staffing: 维持现状 0.2 DE（兼）；扩展取决于 FR-DATA-009 的结论
-    expertise: 期货合约结构、IBKR API、数据管线
-    evidence:
-      docs: [src/oxs/etl/README.md, docs/3_architecture/Data_architecture/README.md]
-      code: [src/oxs/etl/extraction/market/ibkr/extract_ibkr.py, src/oxs/etl/extraction/market/extract_market.py, src/oxs/etl/transform/market/transform_market.py, src/oxs/etl/gold.py, src/oxs/etl/workflow/workflow_md.py, src/oxs/etl/transform/market/ibkr/transform_ibkr.py]
-      tests: [tests/unit_test/etl/extraction/market/ibkr/test_extract_ibkr.py, tests/integration_test/test_etl_pipeline.py, tests/unit_test/etl/workflow/test_workflow_md.py, tests/functional_test/test_trading_round.py]
-      c4: C3-etl 行情下载、数据清洗
-      data: REF-1、MKT-1；Workflow_MD MD1–MD6
-
-  - id: FR-DATA-002
-    cap: DATA
-    name: 时点数据版本（point-in-time）
-    en: Point-in-time data versioning
-    user: QR
-    objective: 能复现「当时看到的数据」，区分数据修订和策略问题
-    why: 没有时点数据，回测会带入未来信息（look-ahead bias），研究结论不可信
-    behaviour: 系统应在供应商改了历史值时只追加新版本，并允许按 data_as_of 读出当时可见的值
-    status: implemented
-    deploy: prod
-    limits: 共享特征只按最新 gold 计算并覆盖，不能还原过去某一时刻的特征值
-    gap: 特征不是 point-in-time；研究代码没有强制写 data_as_of
-    horizon: Later
-    category: improve
-    reason: 核心规则已实现；特征版本只在特征真正被策略使用后才重要
-    depends: []
-    actions: [决定共享特征要不要也按版本保存（写新版本 v<n> 或加 known_from）, 在研究模板里默认要求 data_as_of]
-    deliverables: [特征版本规则的决定记录]
-    acceptance: [同一 data_as_of 两次读取 gold 的结果逐行相同（已有测试覆盖 gold）]
-    A: QR
-    R: [DE]
-    acceptor: QR
-    C: [PA]
-    I: [PM]
-    staffing: 0.1 DE（兼）
-    expertise: 时点数据、数据版本管理
-    evidence:
-      docs: [src/oxs/etl/README.md, docs/2_Core_Entity/Data_Entity/data_registry.md]
-      code: [src/oxs/etl/gold.py]
-      tests: [tests/unit_test/etl/test_gold.py]
-      c4: C3-etl 数据清洗
-      data: MKT-1 known_from；CAT-7 CleanRecord
-
-  - id: FR-DATA-003
-    cap: DATA
+    part: Market data 市场数据
+    stage: Extract 下载
     name: 日内 K 线采集
     en: Intraday bar ingestion
     user: QR
@@ -263,19 +236,56 @@ requirements:
     A: QR
     R: [DE]
     acceptor: QR
-    C: [PM, PA]
+    C: [PM]
     I: [QD]
-    staffing: 0.2 DE（兼）
+    staffing: 0.2 Data Engineer（兼）
     expertise: 日内数据、K 线对齐、IBKR 历史数据限速
     evidence:
-      docs: [src/oxs/etl/README.md, docs/5_next_update/src_update/2026_12_28_plan.md]
+      docs: [src/oxs/etl/README.md, docs/5_CICD/1_Researcher/next_update/next_update.md]
       code: [src/oxs/etl/workflow/workflow_md.py, src/oxs/etl/extraction/market/extract_market.py, strategy/strategy_example/data.py]
       tests: [tests/unit_test/etl/workflow/test_workflow_md.py, tests/unit_test/etl/extraction/market/test_extract_market.py]
       c4: C3-etl 行情下载
       data: MKT-3 IntradayBar
 
-  - id: FR-DATA-004
+  - id: FR-DATA-002
     cap: DATA
+    part: Market data 市场数据
+    stage: Extract 下载
+    name: 持仓量与结算价
+    en: Open interest and settlement prices
+    user: QR
+    objective: 判断合约流动性，并用交易所结算价核对盈亏
+    why: 换月时机和流动性判断需要持仓量；结算价是盈亏核对的标准价格
+    behaviour: 系统应在 IBKR 能免费提供时采集每个合约的持仓量和结算价
+    status: confirm
+    deploy: none
+    limits: 能不能免费取到还没验证（期货 PR 7）
+    gap: 先在 paper 上验证
+    horizon: Next
+    category: planned
+    reason: 计划已排在 PR 4–6 之后
+    depends: [FR-DATA-004]
+    actions: [在 paper 上验证, 能取到才采集，结论写进期货数据能力目录]
+    deliverables: [验证结论, 期货 PR 7（如果能取到）]
+    acceptance: [目录里这两项的「IBKR 可提供」一级填为是或否]
+    A: QR
+    R: [DE]
+    acceptor: QR
+    C: [TR]
+    I: [RA]
+    staffing: 0.2 Data Engineer
+    expertise: IBKR 数据权限、期货结算
+    evidence:
+      docs: [docs/5_CICD/1_Researcher/next_update/next_update.md, docs/3_architecture/Data_architecture/provider/IBKR/futures-data-catalog.md]
+      code: []
+      tests: []
+      c4: C3-etl 行情下载
+      data: 期货数据能力目录
+
+  - id: FR-DATA-003
+    cap: DATA
+    part: Market data 市场数据
+    stage: Transform 清洗和计算
     name: 共享特征
     en: Shared features
     user: QR
@@ -289,8 +299,8 @@ requirements:
     horizon: Later
     category: complete
     reason: 只有一个演示策略时共享特征的价值低
-    depends: [FR-DATA-009]
-    actions: [QR 列出第一个特征集（例如收益、波动、ADV），写进 registry R8 的决定, 等第二个研究级策略出现再扩展函数]
+    depends: [FR-DATA-011]
+    actions: [Researcher 列出第一个特征集（例如收益、波动、ADV），写进 registry R8 的决定, 等第二个研究级策略出现再扩展函数]
     deliverables: [第一个特征集的定义表]
     acceptance: [至少一个上线策略读取共享特征, 运行记录的 feature_inputs 写明读过的特征文件]
     A: QR
@@ -298,7 +308,7 @@ requirements:
     acceptor: QR
     C: [PM]
     I: [QD]
-    staffing: 0.2 QR + 0.1 DE
+    staffing: 0.2 Researcher + 0.1 Data Engineer
     expertise: 因子工程、特征定义和版本
     evidence:
       docs: [src/oxs/etl/README.md, docs/2_Core_Entity/Data_Entity/data_registry.md]
@@ -307,8 +317,10 @@ requirements:
       c4: C3-etl 共享特征
       data: MKT-2 FeatureValue；CAT-8；MD7
 
-  - id: FR-DATA-005
+  - id: FR-DATA-004
     cap: DATA
+    part: Market data 市场数据
+    stage: Transform 清洗和计算
     name: 交易日历、换月日历和合约补充字段
     en: Trading and roll calendars
     user: TR
@@ -331,50 +343,89 @@ requirements:
     acceptor: TR
     C: [RA]
     I: [PM]
-    staffing: 1 QD（或 DE）+ 0.2 TR 验收
+    staffing: 1 Developer（或 Data Engineer）+ 0.2 Trader 验收
     expertise: 期货交易时段、第一通知日、换月规则
     evidence:
-      docs: [docs/5_next_update/src_update/2026_12_30_plan.md, docs/2_Core_Entity/Data_Entity/data_registry.md]
+      docs: [docs/5_CICD/1_Researcher/next_update/next_update.md, docs/2_Core_Entity/Data_Entity/data_registry.md]
       code: [src/oxs/etl/transform/market/ibkr/calendars.py, src/oxs/execution/futures_contracts.py]
       tests: [tests/unit_test/etl/transform/market/ibkr/test_calendars.py, tests/integration_test/test_etl_pipeline.py]
       c4: C3-etl transform/market/ibkr/calendars.py
       data: REF-3 TradingSession、REF-4 RollSchedule
 
-  - id: FR-DATA-006
+  - id: FR-DATA-005
     cap: DATA
-    name: 持仓量与结算价
-    en: Open interest and settlement prices
+    part: Market data 市场数据
+    stage: Load 写入和保存
+    name: 时点数据版本（point-in-time）
+    en: Point-in-time data versioning
     user: QR
-    objective: 判断合约流动性，并用交易所结算价核对盈亏
-    why: 换月时机和流动性判断需要持仓量；结算价是盈亏核对的标准价格
-    behaviour: 系统应在 IBKR 能免费提供时采集每个合约的持仓量和结算价
-    status: confirm
-    deploy: none
-    limits: 能不能免费取到还没验证（期货 PR 7）
-    gap: 先在 paper 上验证
-    horizon: Next
-    category: planned
-    reason: 计划已排在 PR 4–6 之后
-    depends: [FR-DATA-005]
-    actions: [在 paper 上验证, 能取到才采集，结论写进期货数据能力目录]
-    deliverables: [验证结论, 期货 PR 7（如果能取到）]
-    acceptance: [目录里这两项的「IBKR 可提供」一级填为是或否]
+    objective: 能复现「当时看到的数据」，区分数据修订和策略问题
+    why: 没有时点数据，回测会带入未来信息（look-ahead bias），研究结论不可信
+    behaviour: 系统应在供应商改了历史值时只追加新版本，并允许按 data_as_of 读出当时可见的值
+    status: implemented
+    deploy: prod
+    limits: 共享特征只按最新 gold 计算并覆盖，不能还原过去某一时刻的特征值
+    gap: 特征不是 point-in-time；研究代码没有强制写 data_as_of
+    horizon: Later
+    category: improve
+    reason: 核心规则已实现；特征版本只在特征真正被策略使用后才重要
+    depends: []
+    actions: [决定共享特征要不要也按版本保存（写新版本 v<n> 或加 known_from）, 在研究模板里默认要求 data_as_of]
+    deliverables: [特征版本规则的决定记录]
+    acceptance: [同一 data_as_of 两次读取 gold 的结果逐行相同（已有测试覆盖 gold）]
     A: QR
     R: [DE]
     acceptor: QR
-    C: [TR, PA]
-    I: [RA]
-    staffing: 0.2 DE
-    expertise: IBKR 数据权限、期货结算
+    C: []
+    I: [PM]
+    staffing: 0.1 Data Engineer（兼）
+    expertise: 时点数据、数据版本管理
     evidence:
-      docs: [docs/5_next_update/src_update/2026_12_28_plan.md, docs/3_architecture/Data_architecture/provider/IBKR/futures-data-catalog.md]
-      code: []
-      tests: []
-      c4: C3-etl 行情下载
-      data: 期货数据能力目录
+      docs: [src/oxs/etl/README.md, docs/2_Core_Entity/Data_Entity/data_registry.md]
+      code: [src/oxs/etl/gold.py]
+      tests: [tests/unit_test/etl/test_gold.py]
+      c4: C3-etl 数据清洗
+      data: MKT-1 known_from；CAT-7 CleanRecord
+
+  - id: FR-DATA-006
+    cap: DATA
+    part: Market data 市场数据
+    stage: 全流程
+    name: 期货行情采集与公有 gold
+    en: Futures market data ingestion
+    user: QR
+    objective: 所有策略、回测和仿真读同一份可追溯的期货行情
+    why: 所有研究结论和策略上线都建立在数据上；现在的数据不能支持任何研究级的结论
+    behaviour: 系统应在每个工作日 CME 休市后，从 IBKR 下载策略品种池的合约信息和日线，清洗后合并进所有策略共用的公有 gold
+    status: implemented
+    deploy: prod
+    limits: 只有 IBKR 免费数据，历史很短（strategy_example 的连续合约从 2022-12 到 2023-12 不等）；只下载已登记策略品种池的并集；README 写明只适合演示，不能用于真实研究
+    gap: 数据深度和覆盖面不够做研究；供应商只有一家
+    horizon: Next
+    category: improve
+    reason: 研究价值高，但先要知道买什么数据，所以排在 FR-DATA-011 之后
+    depends: [FR-DATA-011]
+    actions: [按 FR-DATA-011 的数据集评估矩阵决定是否接入付费数据或第二家供应商, 新供应商按 D4 README 第 7 节「接入新数据供应商」沿用 bronze / gold / feature 分层]
+    deliverables: [第二家供应商的接入方案（如果 FR-DATA-011 推荐）]
+    acceptance: [新供应商的数据按 data_as_of 读出的值可复现, 新供应商的数据集登记进 registry R3 和数据字典]
+    A: QR
+    R: [DE, QD]
+    acceptor: QR
+    C: [PM]
+    I: [RA]
+    staffing: 维持现状 0.2 Data Engineer（兼）；扩展取决于 FR-DATA-011 的结论
+    expertise: 期货合约结构、IBKR API、数据管线
+    evidence:
+      docs: [src/oxs/etl/README.md, docs/3_architecture/Data_architecture/README.md]
+      code: [src/oxs/etl/extraction/market/ibkr/extract_ibkr.py, src/oxs/etl/extraction/market/extract_market.py, src/oxs/etl/transform/market/transform_market.py, src/oxs/etl/gold.py, src/oxs/etl/workflow/workflow_md.py, src/oxs/etl/transform/market/ibkr/transform_ibkr.py]
+      tests: [tests/unit_test/etl/extraction/market/ibkr/test_extract_ibkr.py, tests/integration_test/test_etl_pipeline.py, tests/unit_test/etl/workflow/test_workflow_md.py, tests/functional_test/test_trading_round.py]
+      c4: C3-etl 行情下载、数据清洗
+      data: REF-1、MKT-1；Workflow_MD MD1–MD6
 
   - id: FR-DATA-007
     cap: DATA
+    part: Market data 市场数据
+    stage: 全流程
     name: 历史回补、bronze 重放和本机取数
     en: Backfill, replay and local data access
     user: QR
@@ -396,11 +447,11 @@ requirements:
     R: [DE]
     acceptor: QR
     C: [QD]
-    I: [PA]
-    staffing: 0.5 DE（或 QD）
+    I: []
+    staffing: 0.5 Data Engineer（或 Developer）
     expertise: 数据管线、S3
     evidence:
-      docs: [docs/5_next_update/src_update/2026_12_30_plan.md, docs/3_architecture/Data_architecture/README.md]
+      docs: [docs/5_CICD/1_Researcher/next_update/next_update.md, docs/3_architecture/Data_architecture/README.md]
       code: [src/oxs/etl/workflow/workflow_md.py, src/oxs/etl/copy_local.py, src/oxs/etl/transform/market/transform_market.py]
       tests: [tests/unit_test/etl/workflow/test_workflow_md.py, tests/unit_test/etl/test_copy_local.py, tests/integration_test/test_etl_pipeline.py]
       c4: C2 无编号箭头（取到本机）
@@ -408,73 +459,8 @@ requirements:
 
   - id: FR-DATA-008
     cap: DATA
-    name: 数据质量监控
-    en: Data quality monitoring
-    user: QR
-    objective: 在研究和交易用到数据之前发现缺失、异常和过期
-    why: 接入第二家供应商后，静默的数据错误会直接变成错误的权重和订单
-    behaviour: 系统应按数据集报告完整性、覆盖率和新鲜度，异常时提醒数据负责人
-    status: partial
-    deploy: prod
-    limits: 只有新鲜度（data_update 24 小时内没成功就告警，dashboard 显示最近一次成功）；没有逐项的完整性、覆盖率指标，出错就整体停下
-    gap: 缺完整性、覆盖率、跳变、重复等检查
-    horizon: Next
-    category: complete
-    reason: 在增加数据源之前做，成本低
-    depends: [FR-DATA-009]
-    actions: [QR 写数据质量规则表（每个数据集检查什么、阈值、谁处理）, DE 按规则在 data_update 里推 metric，接进 OXS-Strategy 第 04 节]
-    deliverables: [数据质量规则表, 每个数据集的质量 metric 和告警]
-    acceptance: [每个 gold 数据集至少有缺失、重复、新鲜度三项 metric, 人为删掉一天的日线时告警发出]
-    A: QR
-    R: [DE]
-    acceptor: QR
-    C: [RA, QD]
-    I: [PM]
-    staffing: 0.5 DE + 0.1 QR
-    expertise: 数据质量规则、CloudWatch metric
-    evidence:
-      docs: [src/oxs/etl/README.md, docs/3_architecture/Infra_architecture/I6_Monitoring/README.md]
-      code: [infra/ops_stack.py, infra/dashboards.py]
-      tests: [tests/unit_test/infra/test_ops_stack.py]
-      c4: C3-etl；I6 监控
-      data: CAT-7 CleanRecord
-
-  - id: FR-DATA-009
-    cap: DATA
-    name: 研究数据集选择与采购评估
-    en: Research dataset selection
-    user: QR
-    objective: 用证据决定 Oxford Street 需要买哪些数据，覆盖哪些资产类别
-    why: 现有数据不能做真实研究，这是研究级策略和真实资金的最上游阻塞
-    behaviour: 系统应保存一份数据集评估矩阵和按优先级排序的采购建议，作为接入新供应商的唯一依据
-    status: proposed
-    deploy: none
-    limits: LC4「确定并购买这些数据」是人工步骤，没有方法和交付物；qullamaggie_breakout 的策略卡片用 Sharadar 的美股数据，OXS 没有这类数据
-    gap: 案例 B 的全部内容
-    horizon: Now
-    category: new
-    reason: 研究价值和业务价值最高，不依赖任何工程工作，只需要 QR 的时间
-    depends: []
-    actions: [按案例 B 建评估矩阵, 管理层先决定资产类别范围（只做期货，还是也做股票）]
-    deliverables: [数据集评估矩阵, 按优先级排序的采购建议]
-    acceptance: [见案例 B]
-    A: QR
-    R: [QR]
-    acceptor: PM
-    C: [DE, PA, RA]
-    I: [AO, QD]
-    staffing: 1 QR（主）+ 0.2 DE（技术可行性）
-    expertise: 数据供应商、point-in-time、幸存者偏差、复权和换月方法、授权
-    evidence:
-      docs: [docs/2_Core_Entity/Workflow_Entity/workflow_registry.md, strategy/qullamaggie_breakout/README.md, docs/3_architecture/Data_architecture/provider/IBKR/futures-data-catalog.md]
-      code: []
-      tests: []
-      c4: Workflow_LC LC4（外部系统，暂无代码）
-      data: CAT-1 Provider、CAT-2 ProviderDataset
-
-# ---------------------------------------------------------------- ALT
-  - id: FR-ALT-001
-    cap: ALT
+    part: Alternative data 另类数据
+    stage: Extract 下载
     name: Fed 新闻采集
     en: Federal Reserve news ingestion
     user: QR
@@ -497,22 +483,24 @@ requirements:
     acceptor: QR
     C: [AIE]
     I: [PM]
-    staffing: 0.1 QD（核对）
+    staffing: 0.1 Developer（核对）
     expertise: RSS、网页解析
     evidence:
-      docs: [src/oxs/etl/README.md, docs/5_next_update/src_update/2026_12_28_plan.md]
+      docs: [src/oxs/etl/README.md, docs/5_CICD/1_Researcher/next_update/next_update.md]
       code: [src/oxs/etl/workflow/workflow_fn.py, src/oxs/etl/extraction/news/extract_news.py, src/oxs/etl/extraction/news/fed/extract_fed.py]
       tests: [tests/unit_test/etl/extraction/news/test_extract_news.py, tests/unit_test/etl/extraction/news/fed/test_extract_fed.py]
       c4: C3-etl 新闻下载；Workflow_FN
       data: RES-1 NewsArticle；FN1–FN2
 
-  - id: FR-ALT-002
-    cap: ALT
+  - id: FR-DATA-009
+    cap: DATA
+    part: Alternative data 另类数据
+    stage: Extract 下载
     name: 经济日历
     en: Economic calendar integration
     user: QR
     objective: 提前知道 FOMC、CPI、非农等事件的时间，用于事件研究和风控
-    why: 事件研究（FR-RES-009）和事件前降仓都需要事前知道事件时间
+    why: 事件研究（FR-RES-007）和事件前降仓都需要事前知道事件时间
     behaviour: 系统应保存带发布时刻的经济事件日历，并让研究和 agent 按时点读取
     status: proposed
     deploy: none
@@ -521,8 +509,8 @@ requirements:
     horizon: Next
     category: new
     reason: 成本低，同时支持事件研究、agent 和风控三处
-    depends: [FR-DATA-009]
-    actions: [QR 列出需要的事件种类和品种, 在 FR-DATA-009 的矩阵里评估免费和付费来源, 新增 RES 域实体前先改 registry]
+    depends: [FR-DATA-011]
+    actions: [Researcher 列出需要的事件种类和品种, 在 FR-DATA-011 的矩阵里评估免费和付费来源, 新增 RES 域实体前先改 registry]
     deliverables: [事件种类表, 日历数据源的评估, 实体和 schema（批准后）]
     acceptance: [每个事件有计划发布时刻和第一次被系统看到的时刻, 按 data_as_of 读不到未来才公布的事件]
     A: QR
@@ -530,7 +518,7 @@ requirements:
     acceptor: QR
     C: [RA, AIE]
     I: [PM]
-    staffing: 0.3 QR + 0.3 DE
+    staffing: 0.3 Researcher + 0.3 Data Engineer
     expertise: 宏观事件、数据授权
     evidence:
       docs: [docs/3_architecture/Infra_architecture/README.md]
@@ -539,8 +527,10 @@ requirements:
       c4: 无（新 component）
       data: 无（需要新实体）
 
-  - id: FR-ALT-003
-    cap: ALT
+  - id: FR-DATA-010
+    cap: DATA
+    part: Alternative data 另类数据
+    stage: 全流程
     name: 另类数据接入
     en: Alternative data integration
     user: QR
@@ -550,20 +540,20 @@ requirements:
     status: proposed
     deploy: none
     limits: 没有任何另类数据；NFR-19 限定一年内不超过 3 家供应商
-    gap: 先要有 FR-DATA-009 的推荐
+    gap: 先要有 FR-DATA-011 的推荐
     horizon: Later
     category: explore
     reason: 价值未知，依赖评估结论；占用供应商名额
-    depends: [FR-DATA-009, FR-DATA-008]
+    depends: [FR-DATA-011, FR-DATA-012]
     actions: [只接入评估矩阵里排在前面的数据集]
     deliverables: [接入方案和样本研究]
-    acceptance: [数据集通过 FR-DATA-008 的质量规则, QR 的样本研究在 IS 段给出结论]
+    acceptance: [数据集通过 FR-DATA-012 的质量规则, Researcher 的样本研究在 IS 段给出结论]
     A: QR
     R: [DE]
     acceptor: QR
     C: [PM, DEV]
     I: [AO]
-    staffing: 0.5 DE + 0.3 QR（每个数据集）
+    staffing: 0.5 Data Engineer + 0.3 Researcher（每个数据集）
     expertise: 另类数据、授权、point-in-time
     evidence:
       docs: [docs/3_architecture/Infra_architecture/README.md, docs/3_architecture/Data_architecture/README.md]
@@ -572,42 +562,81 @@ requirements:
       c4: 无（新 component）
       data: 无（需要新实体）
 
-# ---------------------------------------------------------------- RES
-  - id: FR-RES-001
-    cap: RES
-    name: QuantConnect 研究与移植流程
-    en: QuantConnect research and porting
+  - id: FR-DATA-011
+    cap: DATA
+    part: 两类数据共用
+    stage: Extract 下载
+    name: 研究数据集选择与采购评估
+    en: Research dataset selection
     user: QR
-    objective: 在外部平台研究、回测，把好的策略和通用函数移进 OXS
-    why: 管理层无法从 OXS 看到一个策略背后做过哪些研究
-    behaviour: 系统应提供把 QuantConnect 上研究的通用函数移进 src/oxs/research、把策略移进 strategy/ 的固定流程（LC1–LC5）
-    status: implemented
-    deploy: external
-    limits: LC1、LC2、LC4 在 QuantConnect 上做，OXS 没有代码；QuantConnect 上的结果不进 OXS 的记录
-    gap: 研究结论和 OXS 里的策略之间没有记录链接
-    horizon: Next
-    category: improve
-    reason: 改模板即可，成本很低
+    objective: 用证据决定 Oxford Street 需要买哪些数据，覆盖哪些资产类别
+    why: 现有数据不能做真实研究，这是研究级策略和真实资金的最上游阻塞
+    behaviour: 系统应保存一份数据集评估矩阵和按优先级排序的采购建议，作为接入新供应商的唯一依据
+    status: proposed
+    deploy: none
+    limits: LC4「确定并购买这些数据」是人工步骤，没有方法和交付物；qullamaggie_breakout 的策略卡片用 Sharadar 的美股数据，OXS 没有这类数据
+    gap: 案例 B 的全部内容
+    horizon: Now
+    category: new
+    reason: 研究价值和业务价值最高，不依赖任何工程工作，只需要 Researcher 的时间
     depends: []
-    actions: [策略卡片里写明 QuantConnect 项目和研究报告的位置, 和 FR-RES-007 的实验记录合并]
-    deliverables: [策略卡片模板加一栏「研究来源」]
-    acceptance: [每个上线策略的卡片能找到它的研究报告]
+    actions: [按案例 B 建评估矩阵, 管理层先决定资产类别范围（只做期货，还是也做股票）]
+    deliverables: [数据集评估矩阵, 按优先级排序的采购建议]
+    acceptance: [见案例 B]
     A: QR
     R: [QR]
     acceptor: PM
-    C: [QD]
-    I: [PA]
-    staffing: 1 QR
-    expertise: QuantConnect、因子研究
+    C: [DE, RA]
+    I: [AO, QD]
+    staffing: 1 Researcher（主）+ 0.2 Data Engineer（技术可行性）
+    expertise: 数据供应商、point-in-time、幸存者偏差、复权和换月方法、授权
     evidence:
-      docs: [docs/3_architecture/System_architecture/README.md, docs/2_Core_Entity/Workflow_Entity/workflow_registry.md]
-      code: [strategy/strategy_template/data.py, strategy/strategy_template/weights.py]
+      docs: [docs/2_Core_Entity/Workflow_Entity/workflow_registry.md, strategy/qullamaggie_breakout/README.md, docs/3_architecture/Data_architecture/provider/IBKR/futures-data-catalog.md]
+      code: []
       tests: []
-      c4: Workflow_LC LC1–LC5
-      data: STR-1 Strategy
+      c4: Workflow_LC LC4（外部系统，暂无代码）
+      data: CAT-1 Provider、CAT-2 ProviderDataset
 
-  - id: FR-RES-002
+  - id: FR-DATA-012
+    cap: DATA
+    part: 两类数据共用
+    stage: 全流程
+    name: 数据质量监控
+    en: Data quality monitoring
+    user: QR
+    objective: 在研究和交易用到数据之前发现缺失、异常和过期
+    why: 接入第二家供应商后，静默的数据错误会直接变成错误的权重和订单
+    behaviour: 系统应按数据集报告完整性、覆盖率和新鲜度，异常时提醒数据负责人
+    status: partial
+    deploy: prod
+    limits: 只有新鲜度（data_update 24 小时内没成功就告警，dashboard 显示最近一次成功）；没有逐项的完整性、覆盖率指标，出错就整体停下
+    gap: 缺完整性、覆盖率、跳变、重复等检查
+    horizon: Next
+    category: complete
+    reason: 在增加数据源之前做，成本低
+    depends: [FR-DATA-011]
+    actions: [Researcher 写数据质量规则表（每个数据集检查什么、阈值、谁处理）, Developer 按规则在 data_update 里推 metric，接进 OXS-Strategy 第 04 节]
+    deliverables: [数据质量规则表, 每个数据集的质量 metric 和告警]
+    acceptance: [每个 gold 数据集至少有缺失、重复、新鲜度三项 metric, 人为删掉一天的日线时告警发出]
+    A: QR
+    R: [DE]
+    acceptor: QR
+    C: [RA, QD]
+    I: [PM]
+    staffing: 0.5 Data Engineer + 0.1 Researcher
+    expertise: 数据质量规则、CloudWatch metric
+    evidence:
+      docs: [src/oxs/etl/README.md, docs/3_architecture/Infra_architecture/I6_Monitoring/README.md]
+      code: [infra/ops_stack.py, infra/dashboards.py]
+      tests: [tests/unit_test/infra/test_ops_stack.py]
+      c4: C3-etl；I6 监控
+      data: CAT-7 CleanRecord
+
+# ---------------------------------------------------------------- RES
+  - id: FR-RES-001
     cap: RES
+    part: 因子研究 Factor research
+    stage: Construct 构造因子
     name: 因子构造与前向收益
     en: Factor construction and labels
     user: QR
@@ -630,7 +659,7 @@ requirements:
     acceptor: QR
     C: [QD]
     I: [PM]
-    staffing: 0.2 QR
+    staffing: 0.2 Researcher
     expertise: 因子工程、pandas
     evidence:
       docs: [src/oxs/research/README.md, research_spec.md]
@@ -639,31 +668,33 @@ requirements:
       c4: C3-research 因子算子、样本收益
       data: MKT-1 DailyBar（只读）
 
-  - id: FR-RES-003
+  - id: FR-RES-002
     cap: RES
+    part: 因子研究 Factor research
+    stage: Evaluate 评价
     name: 横截面因子评价
     en: Cross-sectional factor evaluation
     user: QR
     objective: 用统一指标回答因子有没有用、能用多久、风险多大
     why: 研究和回测各算一套指标，结论不可比
-    behaviour: 系统应让 Quant Researcher 在多个品种上评价因子的预测能力：Rank IC 和 Newey-West 检验、分组收益、Fama-MacBeth、IC 衰减、换手和风险
+    behaviour: 系统应让 Researcher 在多个品种上评价因子的预测能力：Rank IC 和 Newey-West 检验、分组收益、Fama-MacBeth、IC 衰减、换手和风险
     status: implemented
     deploy: local
     limits: 只有横截面评价；现在的品种池只有 6 个品种，横截面统计的意义有限（本文判断）；回测和实盘报告没有用这些指标
-    gap: 和回测报告的指标没打通（FR-SIM-005）
+    gap: 和回测报告的指标没打通（FR-SIM-002）
     horizon: Later
     category: improve
     reason: 功能完整；价值取决于数据
-    depends: [FR-DATA-009]
-    actions: [数据扩展后在更多品种上复核, 指标打通由 FR-SIM-005 完成]
+    depends: [FR-DATA-011]
+    actions: [数据扩展后在更多品种上复核, 指标打通由 FR-SIM-002 完成]
     deliverables: [无单独交付物]
     acceptance: [已有单元测试全部通过]
     A: QR
     R: [QR]
     acceptor: QR
-    C: [PA]
+    C: []
     I: [PM]
-    staffing: 0.2 QR
+    staffing: 0.2 Researcher
     expertise: 因子评价统计
     evidence:
       docs: [src/oxs/research/README.md, src/oxs/research/eval/README.md]
@@ -672,8 +703,45 @@ requirements:
       c4: C3-research 因子评价
       data: 无（研究结果不进 registry）
 
+  - id: FR-RES-003
+    cap: RES
+    part: 因子研究 Factor research
+    stage: Evaluate 评价
+    name: 时序因子评价
+    en: Time-series factor evaluation
+    user: QR
+    objective: 检验因子能否判断单个品种自己的涨跌
+    why: 品种少的期货池更依赖时序信号，横截面评价不够用（本文判断）
+    behaviour: 系统应让 Researcher 在每个品种上按时间比较因子值和未来收益，给出 research_spec M4.2 的评价指标
+    status: proposed
+    deploy: none
+    limits: research_spec M4.2、M5.2 只有定义，没有方法细节和代码；因子卡片 MOM_001 写明适用于截面和时序
+    gap: 方法和代码都没有
+    horizon: Next
+    category: new
+    reason: 研究价值高，工作量中等；要等数据够长
+    depends: [FR-DATA-011]
+    actions: [Researcher 先补 research_spec M4.2 的方法, 再写 eval/ts/ 的函数和测试]
+    deliverables: [research_spec M4.2 方法, eval/ts 函数]
+    acceptance: [每个指标有带数值示例的 doctest, MOM_001 用时序指标重新评价一次]
+    A: QR
+    R: [QR, QD]
+    acceptor: QR
+    C: []
+    I: [PM]
+    staffing: 1 Researcher + 0.3 Developer
+    expertise: 时序预测检验、自相关调整
+    evidence:
+      docs: [research_spec.md, src/oxs/factor/factor_library.md]
+      code: []
+      tests: []
+      c4: C3-research（新 component）
+      data: 无
+
   - id: FR-RES-004
     cap: RES
+    part: 因子研究 Factor research
+    stage: Combine 选择和合成
     name: 因子组合
     en: Factor combination
     user: QR
@@ -683,20 +751,20 @@ requirements:
     status: implemented
     deploy: local
     limits: 只有标准化加权平均；research_spec M5 的 Ridge、XGBoost、Transformer 没有代码
-    gap: 见 FR-RES-008
+    gap: 见 FR-RES-005
     horizon: Later
     category: improve
     reason: 现有功能够用
     depends: []
-    actions: [维持；复杂模型见 FR-RES-008]
+    actions: [维持；复杂模型见 FR-RES-005]
     deliverables: [无单独交付物]
     acceptance: [已有单元测试全部通过]
     A: QR
     R: [QR]
     acceptor: QR
     C: [PM]
-    I: [PA]
-    staffing: 0.1 QR
+    I: []
+    staffing: 0.1 Researcher
     expertise: 信号合成
     evidence:
       docs: [src/oxs/research/README.md, research_spec.md]
@@ -707,6 +775,43 @@ requirements:
 
   - id: FR-RES-005
     cap: RES
+    part: 因子研究 Factor research
+    stage: Combine 选择和合成
+    name: 因子选择与信号合成模型
+    en: Factor selection and signal models
+    user: QR
+    objective: 在有多个候选因子时按统一规则选择、合成
+    why: 只有一个因子时没有价值；有多个有效因子后才需要
+    behaviour: 系统应按 research_spec M4.1.6–M5 计算因子综合评分、去相关选择，并用 Ridge 等模型合成信号
+    status: proposed
+    deploy: none
+    limits: 只有 research_spec 的方法说明，没有代码；现在只有一个因子
+    gap: 全部
+    horizon: Later
+    category: explore
+    reason: 依赖多个有效因子，现在做是过早优化
+    depends: [FR-RES-006, FR-RES-003, FR-RES-008]
+    actions: [等因子库里至少有几个有效因子再开始]
+    deliverables: [评分和选择函数, 一个合成模型的 OOS 报告]
+    acceptance: [OOS 段只评价一次，并和等权加法对比]
+    A: QR
+    R: [QR, AIE]
+    acceptor: QR
+    C: []
+    I: [PM]
+    staffing: 1 Researcher + 0.5 AI / ML Engineer（以后）
+    expertise: 机器学习、过拟合控制
+    evidence:
+      docs: [research_spec.md]
+      code: [src/oxs/research/combination_factor/combine.py]
+      tests: []
+      c4: C3-research（新 component）
+      data: 无
+
+  - id: FR-RES-006
+    cap: RES
+    part: 因子研究 Factor research
+    stage: Record 保存结论
     name: 因子库与因子卡片
     en: Factor library
     user: QR
@@ -720,8 +825,8 @@ requirements:
     horizon: Next
     category: complete
     reason: 随实验记录一起做
-    depends: [FR-RES-007]
-    actions: [卡片加评价结果、样本区间、状态三栏, 和 FR-RES-007 的实验记录互相链接]
+    depends: [FR-RES-008]
+    actions: [卡片加评价结果、样本区间、状态三栏, 和 FR-RES-008 的实验记录互相链接]
     deliverables: [因子卡片模板 v2]
     acceptance: [每个评价过的因子都有卡片，卡片能找到它的实验记录]
     A: QR
@@ -729,7 +834,7 @@ requirements:
     acceptor: QR
     C: [PM]
     I: [AIE]
-    staffing: 0.2 QR
+    staffing: 0.2 Researcher
     expertise: 因子研究
     evidence:
       docs: [src/oxs/factor/factor_library.md, research_spec.md]
@@ -738,41 +843,45 @@ requirements:
       c4: 无（文档）
       data: 无
 
-  - id: FR-RES-006
+  - id: FR-RES-007
     cap: RES
-    name: 时序因子评价
-    en: Time-series factor evaluation
+    part: 事件研究 Event study
+    stage: Evaluate 评价
+    name: 事件研究
+    en: Event-driven research
     user: QR
-    objective: 检验因子能否判断单个品种自己的涨跌
-    why: 品种少的期货池更依赖时序信号，横截面评价不够用（本文判断）
-    behaviour: 系统应让 Quant Researcher 在每个品种上按时间比较因子值和未来收益，给出 research_spec M4.2 的评价指标
+    objective: 量化 FOMC 等事件前后各期货的价格反应
+    why: 把 agent 提出的假设变成可检验的统计结论最直接的方法
+    behaviour: 系统应让 Researcher 按事件发布时刻切出事件窗口，比较事件前后的收益和波动
     status: proposed
     deploy: none
-    limits: research_spec M4.2、M5.2 只有定义，没有方法细节和代码；因子卡片 MOM_001 写明适用于截面和时序
-    gap: 方法和代码都没有
+    limits: Fed 新闻目录有发布时间，日内 K 线只有最近 30 天；没有事件研究函数
+    gap: 函数、事件日历和足够长的日内历史都没有
     horizon: Next
-    category: new
-    reason: 研究价值高，工作量中等；要等数据够长
-    depends: [FR-DATA-009]
-    actions: [QR 先补 research_spec M4.2 的方法, 再写 eval/ts/ 的函数和测试]
-    deliverables: [research_spec M4.2 方法, eval/ts 函数]
-    acceptance: [每个指标有带数值示例的 doctest, MOM_001 用时序指标重新评价一次]
+    category: explore
+    reason: 复用已采集的数据，能检验 agent 的假设是否有价值
+    depends: [FR-DATA-008, FR-DATA-009, FR-DATA-001]
+    actions: [先用 Fed 新闻目录和日线做一版, 日内历史够长后改用日内 K 线]
+    deliverables: [事件研究函数, FOMC 声明的第一份事件研究报告]
+    acceptance: [事件窗口只用事件发布时刻之后可见的数据, 报告区分 IS 和 OOS]
     A: QR
     R: [QR, QD]
     acceptor: QR
-    C: [PA]
+    C: [AIE, RA]
     I: [PM]
-    staffing: 1 QR + 0.3 QD
-    expertise: 时序预测检验、自相关调整
+    staffing: 1 Researcher + 0.3 Developer
+    expertise: 事件研究方法、日内数据
     evidence:
-      docs: [research_spec.md, src/oxs/factor/factor_library.md]
+      docs: [src/oxs/agent_hypothesis/README.md, src/oxs/etl/README.md]
       code: []
       tests: []
       c4: C3-research（新 component）
-      data: 无
+      data: RES-1 NewsArticle、MKT-3 IntradayBar
 
-  - id: FR-RES-007
+  - id: FR-RES-008
     cap: RES
+    part: 各类研究共用
+    stage: Record 保存结论
     name: 研究实验记录与研究 dashboard
     en: Research experiment tracking
     user: QR
@@ -787,15 +896,15 @@ requirements:
     category: new
     reason: 研究员增加前就要有，否则以后无法补记
     depends: []
-    actions: [QR 定实验记录的字段, QD 让回测和评价函数写记录到 S3 research/, 用记录生成研究汇总页]
+    actions: [Researcher 定实验记录的字段, Developer 让回测和评价函数写记录到 S3 research/, 用记录生成研究汇总页]
     deliverables: [实验记录 schema, 写记录的代码, 研究汇总页]
     acceptance: [每次回测都留下一条记录，能按 git sha 和 data_as_of 重跑出同样的结果, 汇总页列出每个策略试过的参数组数]
     A: QR
     R: [QD]
     acceptor: QR
-    C: [PA, PM]
+    C: [PM]
     I: [AO]
-    staffing: 0.3 QR + 0.5 QD
+    staffing: 0.3 Researcher + 0.5 Developer
     expertise: 研究流程、元数据设计
     evidence:
       docs: [src/oxs/simulation/README.md, src/oxs/research/README.md]
@@ -804,79 +913,50 @@ requirements:
       c4: C3-simulation、C3-research（新 component）
       data: 无（需要新实体）
 
-  - id: FR-RES-008
-    cap: RES
-    name: 因子选择与信号合成模型
-    en: Factor selection and signal models
-    user: QR
-    objective: 在有多个候选因子时按统一规则选择、合成
-    why: 只有一个因子时没有价值；有多个有效因子后才需要
-    behaviour: 系统应按 research_spec M4.1.6–M5 计算因子综合评分、去相关选择，并用 Ridge 等模型合成信号
-    status: proposed
-    deploy: none
-    limits: 只有 research_spec 的方法说明，没有代码；现在只有一个因子
-    gap: 全部
-    horizon: Later
-    category: explore
-    reason: 依赖多个有效因子，现在做是过早优化
-    depends: [FR-RES-005, FR-RES-006, FR-RES-007]
-    actions: [等因子库里至少有几个有效因子再开始]
-    deliverables: [评分和选择函数, 一个合成模型的 OOS 报告]
-    acceptance: [OOS 段只评价一次，并和等权加法对比]
-    A: QR
-    R: [QR, AIE]
-    acceptor: QR
-    C: [PA]
-    I: [PM]
-    staffing: 1 QR + 0.5 AIE（以后）
-    expertise: 机器学习、过拟合控制
-    evidence:
-      docs: [research_spec.md]
-      code: [src/oxs/research/combination_factor/combine.py]
-      tests: []
-      c4: C3-research（新 component）
-      data: 无
-
   - id: FR-RES-009
     cap: RES
-    name: 事件研究
-    en: Event-driven research
+    part: 各类研究共用
+    stage: 全流程
+    name: QuantConnect 研究与移植流程
+    en: QuantConnect research and porting
     user: QR
-    objective: 量化 FOMC 等事件前后各期货的价格反应
-    why: 把 agent 提出的假设变成可检验的统计结论最直接的方法
-    behaviour: 系统应让 Quant Researcher 按事件发布时刻切出事件窗口，比较事件前后的收益和波动
-    status: proposed
-    deploy: none
-    limits: Fed 新闻目录有发布时间，日内 K 线只有最近 30 天；没有事件研究函数
-    gap: 函数、事件日历和足够长的日内历史都没有
+    objective: 在外部平台研究、回测，把好的策略和通用函数移进 OXS
+    why: 管理层无法从 OXS 看到一个策略背后做过哪些研究
+    behaviour: 系统应提供把 QuantConnect 上研究的通用函数移进 src/oxs/research、把策略移进 strategy/ 的固定流程（LC1–LC5）
+    status: implemented
+    deploy: external
+    limits: LC1、LC2、LC4 在 QuantConnect 上做，OXS 没有代码；QuantConnect 上的结果不进 OXS 的记录
+    gap: 研究结论和 OXS 里的策略之间没有记录链接
     horizon: Next
-    category: explore
-    reason: 复用已采集的数据，能检验 agent 的假设是否有价值
-    depends: [FR-ALT-001, FR-ALT-002, FR-DATA-003]
-    actions: [先用 Fed 新闻目录和日线做一版, 日内历史够长后改用日内 K 线]
-    deliverables: [事件研究函数, FOMC 声明的第一份事件研究报告]
-    acceptance: [事件窗口只用事件发布时刻之后可见的数据, 报告区分 IS 和 OOS]
+    category: improve
+    reason: 改模板即可，成本很低
+    depends: []
+    actions: [策略卡片里写明 QuantConnect 项目和研究报告的位置, 和 FR-RES-008 的实验记录合并]
+    deliverables: [策略卡片模板加一栏「研究来源」]
+    acceptance: [每个上线策略的卡片能找到它的研究报告]
     A: QR
-    R: [QR, QD]
-    acceptor: QR
-    C: [AIE, RA]
-    I: [PM]
-    staffing: 1 QR + 0.3 QD
-    expertise: 事件研究方法、日内数据
+    R: [QR]
+    acceptor: PM
+    C: [QD]
+    I: []
+    staffing: 1 Researcher
+    expertise: QuantConnect、因子研究
     evidence:
-      docs: [src/oxs/agent_hypothesis/README.md, src/oxs/etl/README.md]
-      code: []
+      docs: [docs/3_architecture/System_architecture/README.md, docs/2_Core_Entity/Workflow_Entity/workflow_registry.md]
+      code: [strategy/strategy_template/data.py, strategy/strategy_template/weights.py]
       tests: []
-      c4: C3-research（新 component）
-      data: RES-1 NewsArticle、MKT-3 IntradayBar
+      c4: Workflow_LC LC1–LC5
+      data: STR-1 Strategy
 
 # ---------------------------------------------------------------- AI
   - id: FR-AI-001
     cap: AI
+    part: 新闻 News
+    stage: Read 读取和提取
     name: 新闻过滤与摘要
     en: News filtering and summaries
     user: QR
-    objective: Quant Researcher 不用读完所有新闻
+    objective: Researcher 不用读完所有新闻
     why: 过滤错了，有用的新闻就进不了假设
     behaviour: 系统应每个交易日把当天新闻分批交给 LLM，判断是否和交易的期货有关，有关的写 2–4 句摘要并按 schema 校验
     status: implemented
@@ -886,8 +966,8 @@ requirements:
     horizon: Now
     category: improve
     reason: 已部署，只差核对和抽查
-    depends: [FR-ALT-001]
-    actions: [核对 2026-12-28 起的运行日志, QR 每周抽查一批过滤结果]
+    depends: [FR-DATA-008]
+    actions: [核对 2026-12-28 起的运行日志, Researcher 每周抽查一批过滤结果]
     deliverables: [抽查记录]
     acceptance: [/ecs/oxs-research 的运行 exit_code=0, 抽查结果写进假设评审]
     A: QR
@@ -895,7 +975,7 @@ requirements:
     acceptor: QR
     C: [PM]
     I: [DEV]
-    staffing: 0.1 QR（抽查）
+    staffing: 0.1 Researcher（抽查）
     expertise: LLM 应用、金融新闻
     evidence:
       docs: [src/oxs/agent_hypothesis/README.md]
@@ -906,11 +986,48 @@ requirements:
 
   - id: FR-AI-002
     cap: AI
+    part: 新闻 News
+    stage: Read 读取和提取
+    name: News Reading Agent 扩展
+    en: News reading agent (extended)
+    user: QR
+    objective: 从多来源财经新闻中抽取结构化事件，生成可检验的研究信号数据
+    why: 有研究价值才扩展：先用 FR-AI-004 的采纳率和 FR-RES-007 的事件研究判断
+    behaviour: 系统应接入经过评估的新闻源，保留发布时刻和第一次看到的时刻，去重后抽取结构化事件（种类、品种、方向、时间），存成研究员能按时点读取的数据
+    status: proposed
+    deploy: none
+    limits: 现有 agent 只读 Fed 新闻、只出文字假设；没有结构化事件，也没有信号数据
+    gap: 案例 A 的全部内容
+    horizon: Next
+    category: new
+    reason: 在采纳率和事件研究给出证据之后再投入，避免先建后找用途
+    depends: [FR-AI-004, FR-DATA-009, FR-DATA-011, FR-RES-007]
+    actions: [见案例 A]
+    deliverables: [见案例 A]
+    acceptance: [见案例 A]
+    A: QR
+    R: [QD, AIE]
+    acceptor: QR
+    C: [DE, RA]
+    I: [PM, AO]
+    staffing: 1 Researcher + 1 Developer（最低）
+    expertise: 金融新闻、事件分类、LLM 结构化输出、时点数据
+    evidence:
+      docs: [src/oxs/agent_hypothesis/README.md, docs/3_architecture/Infra_architecture/README.md]
+      code: [src/oxs/agent_hypothesis/agents/hypothesis.py, src/oxs/agent_hypothesis/engines/native.py, src/oxs/agent_hypothesis/common/desk.py]
+      tests: []
+      c4: C3-agent_hypothesis（扩展）
+      data: 需要新实体
+
+  - id: FR-AI-003
+    cap: AI
+    part: 经济假设 Economic hypothesis
+    stage: Propose 提出假设
     name: 经济假设 agent
     en: Economic hypothesis agent
     user: QR
     objective: 每天把新闻变成几条可以检验的经济假设
-    why: 采纳率是判断这个 agent 值不值得扩展（FR-AI-006）的唯一证据
+    why: 采纳率是判断这个 agent 值不值得扩展（FR-AI-002）的唯一证据
     behaviour: 系统应让 agent 读当天的有关摘要，自己选择读正文、查以前的摘要和假设、读行情，最后写出带经济逻辑、传导机制、品种、方向、时间范围和引用新闻的假设
     status: implemented
     deploy: prod_verify
@@ -928,31 +1045,33 @@ requirements:
     acceptor: PM
     C: [QR]
     I: [RA]
-    staffing: 0.1 QD（核对）
+    staffing: 0.1 Developer（核对）
     expertise: agent 设计、经济学
     evidence:
-      docs: [src/oxs/agent_hypothesis/README.md, docs/5_next_update/src_update/2026_12_26_architecture_folder_hypothesis_agent_fund_scorecard_plan.md]
+      docs: [src/oxs/agent_hypothesis/README.md, docs/5_CICD/5_Ops/next_update/next_update.md]
       code: [src/oxs/agent_hypothesis/agents/hypothesis.py, src/oxs/agent_hypothesis/engines/native.py, src/oxs/agent_hypothesis/common/desk.py, src/oxs/agent_hypothesis/engines/graph.py, src/oxs/agent_hypothesis/agents/supervisor.py, src/oxs/agent_hypothesis/agents/critic.py, src/oxs/agent_hypothesis/common/chat_agent.py]
       tests: [tests/unit_test/agent_hypothesis/engines/test_native.py, tests/unit_test/agent_hypothesis/engines/test_graph.py]
       c4: C3-agent_hypothesis 提出假设的 agent
       data: RES-3 EconomicHypothesis；HY2
 
-  - id: FR-AI-003
+  - id: FR-AI-004
     cap: AI
+    part: 经济假设 Economic hypothesis
+    stage: Review 评审
     name: 假设评审
     en: Hypothesis review workflow
     user: QR
     objective: 每条假设都有人看过，否决原因反馈给模型
     why: 评审是 agent 质量的唯一人工信号
-    behaviour: 系统应让 Quant Researcher 列出待看的假设，写回采纳或否决（否决必须写原因），并在以后的运行里把评审结果交给 agent 去重
+    behaviour: 系统应让 Researcher 列出待看的假设，写回采纳或否决（否决必须写原因），并在以后的运行里把评审结果交给 agent 去重
     status: implemented
     deploy: manual
     limits: 命令在本机手动运行；没有规定评审节奏和负责人
     gap: 没人评审时采纳率没有意义
     horizon: Now
     category: improve
-    reason: 零工程成本，是 FR-AI-006 决策的前提
-    depends: [FR-AI-002]
+    reason: 零工程成本，是 FR-AI-002 决策的前提
+    depends: [FR-AI-003]
     actions: [指定评审人和每周的评审节奏, 连续评审 4 周后汇报采纳率]
     deliverables: [评审节奏, 4 周的采纳率汇报]
     acceptance: [4 周内没有超过 7 天的待看假设, OXS-Infra 第 14 节有采纳率]
@@ -961,7 +1080,7 @@ requirements:
     acceptor: QR
     C: [PM]
     I: [AIE]
-    staffing: 0.1 QR（每天约 15 分钟，本文估计）
+    staffing: 0.1 Researcher（每天约 15 分钟，本文估计）
     expertise: 宏观和期货研究
     evidence:
       docs: [src/oxs/agent_hypothesis/README.md]
@@ -970,8 +1089,45 @@ requirements:
       c4: C3-agent_hypothesis 评审
       data: RES-4 HypothesisReview；HY4–HY5
 
-  - id: FR-AI-004
+  - id: FR-AI-005
     cap: AI
+    part: 经济假设 Economic hypothesis
+    stage: Trace 追溯到因子
+    name: 假设到因子的追溯
+    en: Hypothesis-to-factor traceability
+    user: QR
+    objective: 知道每条采纳的假设后来变成了哪个因子、结论如何
+    why: 不能回答「agent 提出的假设里有多少最后有用」
+    behaviour: 系统应把采纳的假设和由它写出的因子、实验记录、策略连起来
+    status: partial
+    deploy: manual
+    limits: 采纳后由 Researcher 手动写成公式和因子，没有记录把两者连起来
+    gap: 没有链接字段
+    horizon: Next
+    category: complete
+    reason: 随实验记录一起做，成本低
+    depends: [FR-AI-004, FR-RES-008]
+    actions: [因子卡片和实验记录加一栏「来源假设编号」]
+    deliverables: [字段和使用说明]
+    acceptance: [从一条采纳的假设能找到它的实验记录和结论]
+    A: QR
+    R: [QD]
+    acceptor: QR
+    C: [AIE]
+    I: [PM]
+    staffing: 0.2 Researcher + 0.2 Developer
+    expertise: 研究流程
+    evidence:
+      docs: [src/oxs/agent_hypothesis/README.md]
+      code: [src/oxs/agent_hypothesis/review.py]
+      tests: []
+      c4: C3-agent_hypothesis 评审
+      data: RES-3、RES-4
+
+  - id: FR-AI-006
+    cap: AI
+    part: 新闻和假设共用
+    stage: 全流程
     name: LLM 费用控制与质量指标
     en: LLM cost control and evaluation
     user: QD
@@ -985,16 +1141,16 @@ requirements:
     horizon: Now
     category: improve
     reason: 已部署，只差核对
-    depends: [FR-AI-002]
+    depends: [FR-AI-003]
     actions: [确认 AI Evaluation 表有数后运行 make dashboard-examples, 第一个月后用账单核对 $0.42 的估算]
     deliverables: [更新的 dashboard 样例, Infra README 第 6 节费用更新]
     acceptance: [AI Evaluation 表没有空行, 估算和账单的差额写进 Infra README]
     A: QD
     R: [DEV, AIE]
-    acceptor: QD
+    acceptor: ARC
     C: [QR]
     I: [AO]
-    staffing: 0.1 QD
+    staffing: 0.1 Developer
     expertise: AWS Budgets、CloudWatch
     evidence:
       docs: [src/oxs/agent_hypothesis/README.md, docs/3_architecture/Infra_architecture/README.md]
@@ -1003,75 +1159,10 @@ requirements:
       c4: C3-agent_hypothesis Bedrock 调用；I6、I7
       data: CAT-9 AuditLog
 
-  - id: FR-AI-005
-    cap: AI
-    name: 假设到因子的追溯
-    en: Hypothesis-to-factor traceability
-    user: QR
-    objective: 知道每条采纳的假设后来变成了哪个因子、结论如何
-    why: 不能回答「agent 提出的假设里有多少最后有用」
-    behaviour: 系统应把采纳的假设和由它写出的因子、实验记录、策略连起来
-    status: partial
-    deploy: manual
-    limits: 采纳后由 Quant Researcher 手动写成公式和因子，没有记录把两者连起来
-    gap: 没有链接字段
-    horizon: Next
-    category: complete
-    reason: 随实验记录一起做，成本低
-    depends: [FR-AI-003, FR-RES-007]
-    actions: [因子卡片和实验记录加一栏「来源假设编号」]
-    deliverables: [字段和使用说明]
-    acceptance: [从一条采纳的假设能找到它的实验记录和结论]
-    A: QR
-    R: [QD]
-    acceptor: QR
-    C: [AIE]
-    I: [PM]
-    staffing: 0.2 QR + 0.2 QD
-    expertise: 研究流程
-    evidence:
-      docs: [src/oxs/agent_hypothesis/README.md]
-      code: [src/oxs/agent_hypothesis/review.py]
-      tests: []
-      c4: C3-agent_hypothesis 评审
-      data: RES-3、RES-4
-
-  - id: FR-AI-006
-    cap: AI
-    name: News Reading Agent 扩展
-    en: News reading agent (extended)
-    user: QR
-    objective: 从多来源财经新闻中抽取结构化事件，生成可检验的研究信号数据
-    why: 有研究价值才扩展：先用 FR-AI-003 的采纳率和 FR-RES-009 的事件研究判断
-    behaviour: 系统应接入经过评估的新闻源，保留发布时刻和第一次看到的时刻，去重后抽取结构化事件（种类、品种、方向、时间），存成研究员能按时点读取的数据
-    status: proposed
-    deploy: none
-    limits: 现有 agent 只读 Fed 新闻、只出文字假设；没有结构化事件，也没有信号数据
-    gap: 案例 A 的全部内容
-    horizon: Next
-    category: new
-    reason: 在采纳率和事件研究给出证据之后再投入，避免先建后找用途
-    depends: [FR-AI-003, FR-ALT-002, FR-DATA-009, FR-RES-009]
-    actions: [见案例 A]
-    deliverables: [见案例 A]
-    acceptance: [见案例 A]
-    A: QR
-    R: [QD, AIE]
-    acceptor: QR
-    C: [DE, RA]
-    I: [PM, AO]
-    staffing: 1 QR + 1 QD（最低）
-    expertise: 金融新闻、事件分类、LLM 结构化输出、时点数据
-    evidence:
-      docs: [src/oxs/agent_hypothesis/README.md, docs/3_architecture/Infra_architecture/README.md]
-      code: [src/oxs/agent_hypothesis/agents/hypothesis.py, src/oxs/agent_hypothesis/engines/native.py, src/oxs/agent_hypothesis/common/desk.py]
-      tests: []
-      c4: C3-agent_hypothesis（扩展）
-      data: 需要新实体
-
 # ---------------------------------------------------------------- STR
   - id: FR-STR-001
     cap: STR
+    stage: Define 定义策略
     name: 策略包标准
     en: Strategy package standard
     user: PM
@@ -1085,7 +1176,7 @@ requirements:
     horizon: Next
     category: improve
     reason: 标准已经够用；瓶颈在研究和数据
-    depends: [FR-DATA-009]
+    depends: [FR-DATA-011]
     actions: [第一个研究级策略按本标准写, 修正策略卡片和 config.yaml 的 enabled 不一致]
     deliverables: [策略卡片更正]
     acceptance: [卡片和 config.yaml 一致]
@@ -1093,8 +1184,8 @@ requirements:
     R: [QR, QD]
     acceptor: PM
     C: [RA]
-    I: [PA]
-    staffing: 0.1 QD（维护）
+    I: []
+    staffing: 0.1 Developer（维护）
     expertise: 策略设计
     evidence:
       docs: [strategy/README.md, src/oxs/strategy_loader/README.md]
@@ -1105,39 +1196,7 @@ requirements:
 
   - id: FR-STR-002
     cap: STR
-    name: 干跑与上线流程
-    en: Dry run and go-live process
-    user: PM
-    objective: 上线前看到真实账户上会下什么单
-    why: 上线决定现在靠个人判断
-    behaviour: 系统应允许对任意信号日干跑完整调仓（读真实 paper 账户、算订单、做全部检查但不下单），并按 deployment 上线
-    status: implemented
-    deploy: manual
-    limits: 上线（LC6–LC7）只规定「必须看过回测报告」，没有通过标准；命令都要 Quant Developer 运行
-    gap: 没有书面的上线通过标准（FR-STR-005）
-    horizon: Later
-    category: improve
-    reason: 流程已可用
-    depends: []
-    actions: [上线通过标准见 FR-STR-005]
-    deliverables: [无单独交付物]
-    acceptance: [已有测试全部通过]
-    A: PM
-    R: [QD]
-    acceptor: PM
-    C: [RA, TR]
-    I: [AO]
-    staffing: 0.1 QD
-    expertise: 交易系统运维
-    evidence:
-      docs: [strategy/README.md, src/oxs/live/README.md]
-      code: [src/oxs/live/workflow/workflow_rb.py, src/oxs/live/deployments.py, src/oxs/simulation/workflow/workflow_bt.py, src/oxs/simulation/simulation_report.py, strategy/deployments.yaml]
-      tests: [tests/unit_test/live/workflow/test_workflow_rb.py, tests/functional_test/test_trading_round.py, tests/unit_test/live/test_deployments.py, tests/integration_test/test_rebalance.py]
-      c4: C3-live 运行流程；Workflow_LC LC6–LC7
-      data: STR-3 Run、STR-7 Deployment
-
-  - id: FR-STR-003
-    cap: STR
+    stage: Define 定义策略
     name: 品种池有效期
     en: Point-in-time universe
     user: PM
@@ -1158,19 +1217,20 @@ requirements:
     A: PM
     R: [QD]
     acceptor: QR
-    C: [PA]
-    I: [RA]
-    staffing: 0.3 QD
+    C: [RA]
+    I: []
+    staffing: 0.3 Developer
     expertise: 回测偏差
     evidence:
-      docs: [docs/5_next_update/src_update/2026_12_28_plan.md, docs/2_Core_Entity/Data_Entity/data_registry.md]
+      docs: [docs/5_CICD/2_PM/next_update/next_update.md, docs/2_Core_Entity/Data_Entity/data_registry.md]
       code: [strategy/strategy_example/data.py]
       tests: []
       c4: C3-strategy 数据获取 RB4.1
       data: STR-2 UniverseMembership
 
-  - id: FR-STR-004
+  - id: FR-STR-003
     cap: STR
+    stage: Define 定义策略
     name: 按调仓时间点的策略接口
     en: Slot-based strategy interface
     user: PM
@@ -1184,8 +1244,8 @@ requirements:
     horizon: Next
     category: planned
     reason: 计划已设计好；顺序在日内 PR 2 之后
-    depends: [FR-PERF-004, FR-DATA-003]
-    actions: [先等 FR-DATA-003 的历史长度实测, 按日内 PR 3 改 data.fetch、weights.compute 和数据检查]
+    depends: [FR-PERF-005, FR-DATA-001]
+    actions: [先等 FR-DATA-001 的历史长度实测, 按日内 PR 3 改 data.fetch、weights.compute 和数据检查]
     deliverables: [日内 PR 3]
     acceptance: [第 t 行权重只用到 t 为止的数据（测试用未来数据注入检查）]
     A: PM
@@ -1193,17 +1253,52 @@ requirements:
     acceptor: PM
     C: [QR, RA]
     I: [TR]
-    staffing: 1 QD + 0.3 QR
+    staffing: 1 Developer + 0.3 Researcher
     expertise: 日内策略、K 线对齐
     evidence:
-      docs: [docs/5_next_update/src_update/2026_12_28_plan.md, strategy/README.md]
+      docs: [docs/5_CICD/1_Researcher/next_update/next_update.md, strategy/README.md]
       code: [strategy/strategy_example/weights.py, src/oxs/risk/pre_trade/data_freshness.py]
       tests: []
       c4: C3-strategy 权重计算
       data: STR-4 TargetWeight、MKT-3
 
+  - id: FR-STR-004
+    cap: STR
+    stage: Launch 评审和上线
+    name: 干跑与上线流程
+    en: Dry run and go-live process
+    user: PM
+    objective: 上线前看到真实账户上会下什么单
+    why: 上线决定现在靠个人判断
+    behaviour: 系统应允许对任意信号日干跑完整调仓（读真实 paper 账户、算订单、做全部检查但不下单），并按 deployment 上线
+    status: implemented
+    deploy: manual
+    limits: 上线（LC6–LC7）只规定「必须看过回测报告」，没有通过标准；命令都要 Developer 运行
+    gap: 没有书面的上线通过标准（FR-STR-005）
+    horizon: Later
+    category: improve
+    reason: 流程已可用
+    depends: []
+    actions: [上线通过标准见 FR-STR-005]
+    deliverables: [无单独交付物]
+    acceptance: [已有测试全部通过]
+    A: PM
+    R: [QD]
+    acceptor: PM
+    C: [RA, TR]
+    I: [AO]
+    staffing: 0.1 Developer
+    expertise: 交易系统运维
+    evidence:
+      docs: [strategy/README.md, src/oxs/live/README.md]
+      code: [src/oxs/live/workflow/workflow_rb.py, src/oxs/live/deployments.py, src/oxs/simulation/workflow/workflow_bt.py, src/oxs/simulation/simulation_report.py, strategy/deployments.yaml]
+      tests: [tests/unit_test/live/workflow/test_workflow_rb.py, tests/functional_test/test_trading_round.py, tests/unit_test/live/test_deployments.py, tests/integration_test/test_rebalance.py]
+      c4: C3-live 运行流程；Workflow_LC LC6–LC7
+      data: STR-3 Run、STR-7 Deployment
+
   - id: FR-STR-005
     cap: STR
+    stage: Launch 评审和上线
     name: 策略上线评审标准
     en: Strategy approval gate
     user: PM
@@ -1218,15 +1313,15 @@ requirements:
     category: new
     reason: 只是文档，成本低；是研究级策略和真实资金的前提
     depends: []
-    actions: [PM 起草评审清单, RA 写风险部分, 用 strategy_example 试填一次]
+    actions: [Portfolio Manager 起草评审清单, Risk 写风险部分, 用 strategy_example 试填一次]
     deliverables: [上线评审清单, strategy_example 的试填记录]
     acceptance: [清单每一项都能在 OXS 的记录里找到证据, 管理层批准清单]
     A: PM
     R: [PM]
     acceptor: AO
-    C: [QR, RA, PA]
+    C: [QR, RA]
     I: [QD, TR]
-    staffing: 0.3 PM + 0.2 RA
+    staffing: 0.3 Portfolio Manager + 0.2 Risk
     expertise: 投资委员会流程、回测偏差
     evidence:
       docs: [strategy/README.md, src/oxs/simulation/README.md]
@@ -1238,29 +1333,31 @@ requirements:
 # ---------------------------------------------------------------- SIM
   - id: FR-SIM-001
     cap: SIM
+    part: 历史回测 Backtest
+    stage: Simulate 模拟成交
     name: 历史回测与回测报告
     en: Historical backtest
-    user: PA
+    user: QR
     objective: 证明策略在历史上值得上线
     why: 回测结果只在一个人的电脑上时，别人无法复核
     behaviour: 系统应用历史数据和同一份策略代码回测，按 IS / Embargo / OOS 分段报告年化收益、波动、Sharpe 和最大回撤
     status: implemented
     deploy: local
     limits: 只在本机，结果不上传 S3；只用日线；数据历史太短，只适合演示
-    gap: 结果不进共享记录；见 FR-SIM-004–007
+    gap: 结果不进共享记录；见 FR-SIM-002、FR-SIM-003、FR-SIM-006、FR-SIM-007
     horizon: Next
     category: improve
     reason: 随实验记录一起做
-    depends: [FR-RES-007]
-    actions: [回测结果写进实验记录（FR-RES-007）]
+    depends: [FR-RES-008]
+    actions: [回测结果写进实验记录（FR-RES-008）]
     deliverables: [无单独交付物]
     acceptance: [已有测试全部通过]
-    A: PA
+    A: QR
     R: [QD]
-    acceptor: PA
-    C: [PM, QR]
-    I: [RA]
-    staffing: 0.1 QD
+    acceptor: PM
+    C: [RA]
+    I: []
+    staffing: 0.1 Developer
     expertise: 回测方法
     evidence:
       docs: [src/oxs/simulation/README.md]
@@ -1271,108 +1368,11 @@ requirements:
 
   - id: FR-SIM-002
     cap: SIM
-    name: 每日仿真
-    en: Daily simulation
-    user: PA
-    objective: 每天给出「按仿真假设执行，策略今天应该赚多少」作为实盘对照
-    why: 不部署，收益归因（FR-PERF-003）每天都缺，实盘报告还要和本机回测对比
-    behaviour: 系统应在每个交易日 data_update 之后，从策略上线日起追加当天的仿真盈亏和仿真持仓
-    status: implemented
-    deploy: manual
-    limits: 没有部署（PD-22），只能手动运行，漏掉的日子要补跑；所以收益归因只有手动补跑过的日子才有
-    gap: 定触发方式和 ECS task definition，然后部署
-    horizon: Now
-    category: complete
-    reason: 代码已有，只差部署；解除归因和删掉回测对比两处
-    depends: []
-    actions: [决定 PD-22（data_update 成功后触发还是固定时间）, 加 task definition 和 schedule, 部署后删掉实盘和回测的对比]
-    deliverables: [PD-22 的决定, CDK 改动和部署]
-    acceptance: [连续 5 个交易日 S3 上有 sim-pnl.csv 新行, 实盘报告第 4 页每天有归因]
-    A: PA
-    R: [DEV, QD]
-    acceptor: PA
-    C: [RA]
-    I: [PM]
-    staffing: 0.5 QD（或 DEV）
-    expertise: ECS、EventBridge
-    evidence:
-      docs: [src/oxs/simulation/README.md, docs/3_architecture/Infra_architecture/README.md]
-      code: [src/oxs/simulation/workflow/workflow_ds.py, src/oxs/simulation/simulation_engine.py, src/oxs/strategy_loader/loader.py, strategy/strategy_example/weights.py]
-      tests: [tests/unit_test/simulation/workflow/test_workflow_ds.py, tests/unit_test/simulation/test_simulation_engine.py]
-      c4: C3-simulation Daily Sim 运行流程；Workflow_DS
-      data: STR-5 SimPnl、STR-6 SimPosition
-
-  - id: FR-SIM-003
-    cap: SIM
-    name: 交易成本模型
-    en: Transaction cost model
-    user: PA
-    objective: 回测和仿真扣的成本接近真实成交
-    why: 一天调仓 14 次时，成本假设错一点，回测结论就可能反过来
-    behaviour: 系统应按品种、订单类型和交易时段估算手续费和滑点，并用真实成交校准
-    status: partial
-    deploy: prod_paper
-    limits: 只有固定假设（每手手续费、固定几个最小变动价位的滑点）；research_spec M6.2 成本模型一节是空的
-    gap: 没有用成交数据校准
-    horizon: Next
-    category: complete
-    reason: 需要先有一段真实成交和每日仿真
-    depends: [FR-EXEC-006, FR-SIM-002]
-    actions: [积累 paper 成交后按品种统计实际滑点, 把结果写回 costs 配置, 补写 research_spec M6.2]
-    deliverables: [成本校准报告, 更新的 costs 配置]
-    acceptance: [校准后仿真和实盘的 fill_price 归因项均值接近 0]
-    A: PA
-    R: [QR, QD]
-    acceptor: PA
-    C: [TR]
-    I: [PM]
-    staffing: 0.5 QR（或 PA）+ 0.2 QD
-    expertise: 交易成本分析
-    evidence:
-      docs: [src/oxs/execution/README.md, research_spec.md]
-      code: [src/oxs/execution/cost_estimate.py, src/oxs/simulation/simulation_engine.py]
-      tests: [tests/unit_test/execution/test_cost_estimate.py, tests/unit_test/simulation/test_simulation_engine.py]
-      c4: C3-execution 成本估算
-      data: STR-5 SimPnl 成本列
-
-  - id: FR-SIM-004
-    cap: SIM
-    name: 回测与风控共用权重规则
-    en: Shared weight adjustment rules
-    user: PA
-    objective: 回测里的权重和实盘下单前的权重按同一套规则调整
-    why: 回测不按实盘规则调整时，回测高估了不受约束的表现
-    behaviour: 系统应把按上限调整权重和回撤降仓放在回测和 Pre-trade 都能调用的地方
-    status: planned
-    deploy: none
-    limits: 回测用原始权重，上限只在 Pre-trade 检查；回测和每日仿真不跟着降仓
-    gap: 代码待更新清单第 6.3 节
-    horizon: Next
-    category: planned
-    reason: 依赖 FR-PORT-001
-    depends: [FR-PORT-001]
-    actions: [先实现 FR-PORT-001, 再让仿真引擎调用同一函数]
-    deliverables: [共用的权重调整模块]
-    acceptance: [同一组权重在回测和 Pre-trade 得到相同的调整结果]
-    A: PA
-    R: [QD]
-    acceptor: PA
-    C: [RA]
-    I: [PM]
-    staffing: 0.5 QD
-    expertise: 风控规则、仿真
-    evidence:
-      docs: [docs/5_next_update/src_update/2026_12_28_plan.md, src/oxs/simulation/README.md]
-      code: [src/oxs/risk/post_trade/drawdown.py, src/oxs/risk/pre_trade/weight_limits.py]
-      tests: []
-      c4: C2「仿真交易 → Pre-trade 风控」（计划）
-      data: STR-4 TargetWeight
-
-  - id: FR-SIM-005
-    cap: SIM
+    part: 历史回测 Backtest
+    stage: Evaluate 报告和检验
     name: 回测报告复用研究指标
     en: Research metrics in backtest reports
-    user: PA
+    user: QR
     objective: 研究和回测用同一套指标
     why: 两套指标让研究结论和回测结论不可比
     behaviour: 系统应让回测报告调用策略研究的评价指标
@@ -1387,58 +1387,27 @@ requirements:
     actions: [确认回测只在本机跑，可以导入 research extra]
     deliverables: [改动后的回测报告]
     acceptance: [回测报告的 Sharpe、最大回撤和研究函数的结果相同]
-    A: PA
+    A: QR
     R: [QD]
-    acceptor: PA
-    C: [QR]
-    I: [PM]
-    staffing: 0.3 QD
+    acceptor: PM
+    C: [RA]
+    I: []
+    staffing: 0.3 Developer
     expertise: 指标实现
     evidence:
-      docs: [docs/5_next_update/src_update/2026_12_28_plan.md]
+      docs: [docs/5_CICD/1_Researcher/next_update/next_update.md]
       code: [src/oxs/simulation/performance_metrics.py, src/oxs/research/eval/cs/metrics.py]
       tests: [tests/unit_test/simulation/test_performance_metrics.py]
       c4: C2「策略研究 → 仿真交易」（计划）
       data: 无
 
-  - id: FR-SIM-006
+  - id: FR-SIM-003
     cap: SIM
-    name: 按调仓时间点的回测与仿真
-    en: Intraday simulation
-    user: PA
-    objective: 回测、仿真和实盘逐个调仓时间点对比
-    why: 日内策略的仿真如果按日线，归因里大部分差异会落进剩余项
-    behaviour: 系统应用同样的日内 K 线和调仓时间点回测和仿真，并按时间点做收益归因
-    status: planned
-    deploy: none
-    limits: 现在只用日线，t+1 开盘或收盘成交；日内历史长度待实测
-    gap: 日内 PR 4
-    horizon: Next
-    category: planned
-    reason: 日内系列的最后一步
-    depends: [FR-STR-004, FR-DATA-003]
-    actions: [按日内 PR 4 实现]
-    deliverables: [日内 PR 4]
-    acceptance: [同一天按时间点的仿真盈亏之和等于按日的仿真盈亏（同样的成交假设）]
-    A: PA
-    R: [QD]
-    acceptor: PA
-    C: [QR]
-    I: [RA]
-    staffing: 1 QD + 0.2 PA
-    expertise: 日内仿真
-    evidence:
-      docs: [docs/5_next_update/src_update/2026_12_28_plan.md]
-      code: [src/oxs/simulation/simulation_engine.py]
-      tests: []
-      c4: C3-simulation 仿真引擎
-      data: STR-5、MKT-3
-
-  - id: FR-SIM-007
-    cap: SIM
+    part: 历史回测 Backtest
+    stage: Evaluate 报告和检验
     name: 稳健性检验
     en: Robustness testing
-    user: PA
+    user: QR
     objective: 知道策略结论对参数和样本有多敏感
     why: 单一样本划分容易高估策略
     behaviour: 系统应提供参数敏感性、滚动样本和成本加倍等稳健性检验，结果写进上线评审
@@ -1449,16 +1418,16 @@ requirements:
     horizon: Next
     category: new
     reason: 研究级策略出现前必须有
-    depends: [FR-RES-007, FR-DATA-009]
+    depends: [FR-RES-008, FR-DATA-011]
     actions: [补写 research_spec M8.4, 实现参数网格和成本加倍两项]
     deliverables: [稳健性检验报告模板]
     acceptance: [上线评审清单引用稳健性报告]
-    A: PA
+    A: QR
     R: [QR, QD]
     acceptor: PM
     C: [RA]
     I: [AO]
-    staffing: 0.5 QR + 0.3 QD
+    staffing: 0.5 Researcher + 0.3 Developer
     expertise: 回测统计
     evidence:
       docs: [research_spec.md]
@@ -1467,75 +1436,150 @@ requirements:
       c4: C3-simulation（新 component）
       data: 无
 
+  - id: FR-SIM-004
+    cap: SIM
+    part: 每日仿真 Daily simulation
+    stage: Simulate 模拟成交
+    name: 每日仿真
+    en: Daily simulation
+    user: RA
+    objective: 每天给出「按仿真假设执行，策略今天应该赚多少」作为实盘对照
+    why: 不部署，收益归因（FR-PERF-002）每天都缺，实盘报告还要和本机回测对比
+    behaviour: 系统应在每个交易日 data_update 之后，从策略上线日起追加当天的仿真盈亏和仿真持仓
+    status: implemented
+    deploy: manual
+    limits: 没有部署（PD-22），只能手动运行，漏掉的日子要补跑；所以收益归因只有手动补跑过的日子才有
+    gap: 定触发方式和 ECS task definition，然后部署
+    horizon: Now
+    category: complete
+    reason: 代码已有，只差部署；解除归因和删掉回测对比两处
+    depends: []
+    actions: [决定 PD-22（data_update 成功后触发还是固定时间）, 加 task definition 和 schedule, 部署后删掉实盘和回测的对比]
+    deliverables: [PD-22 的决定, CDK 改动和部署]
+    acceptance: [连续 5 个交易日 S3 上有 sim-pnl.csv 新行, 实盘报告第 4 页每天有归因]
+    A: RA
+    R: [DEV, QD]
+    acceptor: PM
+    C: [QR]
+    I: []
+    staffing: 0.5 Developer（或 DevOps）
+    expertise: ECS、EventBridge
+    evidence:
+      docs: [src/oxs/simulation/README.md, docs/3_architecture/Infra_architecture/README.md]
+      code: [src/oxs/simulation/workflow/workflow_ds.py, src/oxs/simulation/simulation_engine.py, src/oxs/strategy_loader/loader.py, strategy/strategy_example/weights.py]
+      tests: [tests/unit_test/simulation/workflow/test_workflow_ds.py, tests/unit_test/simulation/test_simulation_engine.py]
+      c4: C3-simulation Daily Sim 运行流程；Workflow_DS
+      data: STR-5 SimPnl、STR-6 SimPosition
+
+  - id: FR-SIM-005
+    cap: SIM
+    part: 回测和仿真共用
+    stage: Configure 成本和规则
+    name: 交易成本模型
+    en: Transaction cost model
+    user: QR
+    objective: 回测和仿真扣的成本接近真实成交
+    why: 一天调仓 14 次时，成本假设错一点，回测结论就可能反过来
+    behaviour: 系统应按品种、订单类型和交易时段估算手续费和滑点，并用真实成交校准
+    status: partial
+    deploy: prod_paper
+    limits: 只有固定假设（每手手续费、固定几个最小变动价位的滑点）；research_spec M6.2 成本模型一节是空的
+    gap: 没有用成交数据校准
+    horizon: Next
+    category: complete
+    reason: 需要先有一段真实成交和每日仿真
+    depends: [FR-EXEC-007, FR-SIM-004]
+    actions: [积累 paper 成交后按品种统计实际滑点, 把结果写回 costs 配置, 补写 research_spec M6.2]
+    deliverables: [成本校准报告, 更新的 costs 配置]
+    acceptance: [校准后仿真和实盘的 fill_price 归因项均值接近 0]
+    A: QR
+    R: [QR, QD]
+    acceptor: PM
+    C: [TR]
+    I: [RA]
+    staffing: 0.5 Researcher+ 0.2 Developer
+    expertise: 交易成本分析
+    evidence:
+      docs: [src/oxs/execution/README.md, research_spec.md]
+      code: [src/oxs/execution/cost_estimate.py, src/oxs/simulation/simulation_engine.py]
+      tests: [tests/unit_test/execution/test_cost_estimate.py, tests/unit_test/simulation/test_simulation_engine.py]
+      c4: C3-execution 成本估算
+      data: STR-5 SimPnl 成本列
+
+  - id: FR-SIM-006
+    cap: SIM
+    part: 回测和仿真共用
+    stage: Configure 成本和规则
+    name: 回测与风控共用权重规则
+    en: Shared weight adjustment rules
+    user: QR
+    objective: 回测里的权重和实盘下单前的权重按同一套规则调整
+    why: 回测不按实盘规则调整时，回测高估了不受约束的表现
+    behaviour: 系统应把按上限调整权重和回撤降仓放在回测和 Pre-trade 都能调用的地方
+    status: planned
+    deploy: none
+    limits: 回测用原始权重，上限只在 Pre-trade 检查；回测和每日仿真不跟着降仓
+    gap: 代码待更新清单第 6.3 节
+    horizon: Next
+    category: planned
+    reason: 依赖 FR-PORT-002
+    depends: [FR-PORT-002]
+    actions: [先实现 FR-PORT-002, 再让仿真引擎调用同一函数]
+    deliverables: [共用的权重调整模块]
+    acceptance: [同一组权重在回测和 Pre-trade 得到相同的调整结果]
+    A: QR
+    R: [QD]
+    acceptor: RA
+    C: [PM]
+    I: []
+    staffing: 0.5 Developer
+    expertise: 风控规则、仿真
+    evidence:
+      docs: [docs/5_CICD/1_Researcher/next_update/next_update.md, src/oxs/simulation/README.md]
+      code: [src/oxs/risk/post_trade/drawdown.py, src/oxs/risk/pre_trade/weight_limits.py]
+      tests: []
+      c4: C2「仿真交易 → Pre-trade 风控」（计划）
+      data: STR-4 TargetWeight
+
+  - id: FR-SIM-007
+    cap: SIM
+    part: 回测和仿真共用
+    stage: 全流程
+    name: 按调仓时间点的回测与仿真
+    en: Intraday simulation
+    user: QR
+    objective: 回测、仿真和实盘逐个调仓时间点对比
+    why: 日内策略的仿真如果按日线，归因里大部分差异会落进剩余项
+    behaviour: 系统应用同样的日内 K 线和调仓时间点回测和仿真，并按时间点做收益归因
+    status: planned
+    deploy: none
+    limits: 现在只用日线，t+1 开盘或收盘成交；日内历史长度待实测
+    gap: 日内 PR 4
+    horizon: Next
+    category: planned
+    reason: 日内系列的最后一步
+    depends: [FR-STR-003, FR-DATA-001]
+    actions: [按日内 PR 4 实现]
+    deliverables: [日内 PR 4]
+    acceptance: [同一天按时间点的仿真盈亏之和等于按日的仿真盈亏（同样的成交假设）]
+    A: QR
+    R: [QD]
+    acceptor: PM
+    C: [RA]
+    I: []
+    staffing: 1 Developer + 0.2 Researcher
+    expertise: 日内仿真
+    evidence:
+      docs: [docs/5_CICD/1_Researcher/next_update/next_update.md]
+      code: [src/oxs/simulation/simulation_engine.py]
+      tests: []
+      c4: C3-simulation 仿真引擎
+      data: STR-5、MKT-3
+
 # ---------------------------------------------------------------- PORT
   - id: FR-PORT-001
     cap: PORT
-    name: 按上限调整权重
-    en: Limit-based weight adjustment
-    user: PM
-    objective: 权重略超上限时裁到上限，而不是整次不下单
-    why: 一次超限就错过整轮调仓，持仓长期偏离目标
-    behaviour: 系统应在开启时把超过单品种上限的权重裁到上限、把超过总敞口上限的权重按比例缩小，其他上限仍整次拦下
-    status: planned
-    deploy: none
-    limits: 现在超限一律整次不下单
-    gap: risk_adjust_weights 还没写
-    horizon: Next
-    category: planned
-    reason: 价值中等，是 FR-SIM-004 的前提
-    depends: []
-    actions: [实现 risk_adjust_weights 并默认关闭]
-    deliverables: [代码、配置项和测试]
-    acceptance: [关闭时行为和现在完全相同, 开启时调整后的权重通过全部检查]
-    A: PM
-    R: [QD]
-    acceptor: RA
-    C: [PA]
-    I: [TR]
-    staffing: 0.5 QD
-    expertise: 组合约束
-    evidence:
-      docs: [src/oxs/risk/pre_trade/README.md]
-      code: [src/oxs/risk/pre_trade/weight_limits.py]
-      tests: [tests/unit_test/risk/pre_trade/test_weight_limits.py]
-      c4: C3-risk-pre-trade 调仓权重检查
-      data: STR-4 TargetWeight
-
-  - id: FR-PORT-002
-    cap: PORT
-    name: 多策略资金配比
-    en: Capital allocation across strategies
-    user: PM
-    objective: 记下每个策略分到多少资金，能重算任何一天的基金表现
-    why: 基金业绩和投资人报告的基础
-    behaviour: 系统应在 deployment 修改资金、上线或下线时追加一条资金配比记录，配比和现金每天合计 100%
-    status: planned
-    deploy: none
-    limits: 现在只有一个策略；strategy_example 的 deployment 资金是 null
-    gap: Scorecard PR 12–13
-    horizon: Later
-    category: planned
-    reason: 计划排在期货 PR 4–9 之后；现在不融资
-    depends: [FR-OPS-005]
-    actions: [按 Scorecard PR 12 设计实体, 先验证总账户加 additional account 的结构]
-    deliverables: [Scorecard PR 12–13]
-    acceptance: [任意一天各策略和现金的配比合计 100%]
-    A: PM
-    R: [QD]
-    acceptor: PM
-    C: [AO, PA]
-    I: [RA]
-    staffing: 0.5 QD
-    expertise: 基金会计
-    evidence:
-      docs: [docs/5_next_update/src_update/2026_12_28_plan.md]
-      code: [src/oxs/live/deployments.py]
-      tests: []
-      c4: 无（计划）
-      data: 资金配比（计划的新实体）
-
-  - id: FR-PORT-003
-    cap: PORT
+    stage: Optimize 计算目标配比
     name: 组合优化
     en: Portfolio optimisation
     user: PM
@@ -1549,7 +1593,7 @@ requirements:
     horizon: Later
     category: explore
     reason: NFR-18 一年内最多 5 个策略，现在只有 1 个
-    depends: [FR-PORT-002, FR-STR-005]
+    depends: [FR-PORT-003, FR-STR-005]
     actions: [有第二个研究级策略之后再开始]
     deliverables: [优化方法说明和 OOS 对比]
     acceptance: [OOS 段的风险调整收益不低于等权（事先写定比较方法）]
@@ -1558,7 +1602,7 @@ requirements:
     acceptor: PM
     C: [RA]
     I: [AO]
-    staffing: 0.5 QR + 0.3 QD
+    staffing: 0.5 Researcher + 0.3 Developer
     expertise: 组合优化、风险模型
     evidence:
       docs: [research_spec.md, docs/3_architecture/Infra_architecture/README.md]
@@ -1567,8 +1611,77 @@ requirements:
       c4: 无（新 component）
       data: 无
 
+  - id: FR-PORT-002
+    cap: PORT
+    stage: Limit 按上限调整
+    name: 按上限调整权重
+    en: Limit-based weight adjustment
+    user: PM
+    objective: 权重略超上限时裁到上限，而不是整次不下单
+    why: 一次超限就错过整轮调仓，持仓长期偏离目标
+    behaviour: 系统应在开启时把超过单品种上限的权重裁到上限、把超过总敞口上限的权重按比例缩小，其他上限仍整次拦下
+    status: planned
+    deploy: none
+    limits: 现在超限一律整次不下单
+    gap: risk_adjust_weights 还没写
+    horizon: Next
+    category: planned
+    reason: 价值中等，是 FR-SIM-006 的前提
+    depends: []
+    actions: [实现 risk_adjust_weights 并默认关闭]
+    deliverables: [代码、配置项和测试]
+    acceptance: [关闭时行为和现在完全相同, 开启时调整后的权重通过全部检查]
+    A: PM
+    R: [QD]
+    acceptor: RA
+    C: [QR]
+    I: [TR]
+    staffing: 0.5 Developer
+    expertise: 组合约束
+    evidence:
+      docs: [src/oxs/risk/pre_trade/README.md]
+      code: [src/oxs/risk/pre_trade/weight_limits.py]
+      tests: [tests/unit_test/risk/pre_trade/test_weight_limits.py]
+      c4: C3-risk-pre-trade 调仓权重检查
+      data: STR-4 TargetWeight
+
+  - id: FR-PORT-003
+    cap: PORT
+    stage: Allocate 分配资金和持仓
+    name: 多策略资金配比
+    en: Capital allocation across strategies
+    user: PM
+    objective: 记下每个策略分到多少资金，能重算任何一天的基金表现
+    why: 基金业绩和投资人报告的基础
+    behaviour: 系统应在 deployment 修改资金、上线或下线时追加一条资金配比记录，配比和现金每天合计 100%
+    status: planned
+    deploy: none
+    limits: 现在只有一个策略；strategy_example 的 deployment 资金是 null
+    gap: Scorecard PR 12–13
+    horizon: Later
+    category: planned
+    reason: 计划排在期货 PR 4–9 之后；现在不融资
+    depends: [FR-OPS-006]
+    actions: [按 Scorecard PR 12 设计实体, 先验证总账户加 additional account 的结构]
+    deliverables: [Scorecard PR 12–13]
+    acceptance: [任意一天各策略和现金的配比合计 100%]
+    A: PM
+    R: [QD]
+    acceptor: PM
+    C: [AO, QR]
+    I: [RA]
+    staffing: 0.5 Developer
+    expertise: 基金会计
+    evidence:
+      docs: [docs/5_CICD/0_Account_Owner/next_update/next_update.md]
+      code: [src/oxs/live/deployments.py]
+      tests: []
+      c4: 无（计划）
+      data: 资金配比（计划的新实体）
+
   - id: FR-PORT-004
     cap: PORT
+    stage: Allocate 分配资金和持仓
     name: 一个账户多个策略的持仓分配
     en: Multi-strategy positions in one account
     user: RA
@@ -1591,7 +1704,7 @@ requirements:
     acceptor: RA
     C: [AO, PM]
     I: [TR]
-    staffing: 0.2 RA + 0.2 QD
+    staffing: 0.2 Risk + 0.2 Developer
     expertise: 账户结构、对账
     evidence:
       docs: [docs/2_Core_Entity/Data_Entity/data_registry.md, src/oxs/live/README.md]
@@ -1603,6 +1716,7 @@ requirements:
 # ---------------------------------------------------------------- RISK
   - id: FR-RISK-001
     cap: RISK
+    stage: Pre-trade 下单前检查
     name: 下单前风控检查
     en: Pre-trade risk checks
     user: RA
@@ -1612,12 +1726,12 @@ requirements:
     status: implemented
     deploy: prod_paper
     limits: 只支持 paper；IBKR 没有账户冻结字段，连上即视为正常；取不到最新价时用最近收盘价
-    gap: 真实资金前要改成取不到价格就不下单（FR-EXEC-007）；上限要随资金复核
+    gap: 真实资金前要改成取不到价格就不下单（FR-EXEC-003）；上限要随资金复核
     horizon: Now
     category: improve
     reason: 已在运行；需要有人每天看结果
     depends: []
-    actions: [RA 每月复核 paper.limits 和实际换手、保证金的距离, 真实资金前和 FR-EXEC-007 一起复核]
+    actions: [Risk 每月复核 paper.limits 和实际换手、保证金的距离, 真实资金前和 FR-EXEC-003 一起复核]
     deliverables: [月度上限复核记录]
     acceptance: [复核记录写明每个上限的当前用量]
     A: RA
@@ -1625,7 +1739,7 @@ requirements:
     acceptor: RA
     C: [TR, PM]
     I: [AO]
-    staffing: 0.2 RA（每天看 OXS-Strategy 第 07 节）
+    staffing: 0.2 Risk（每天看 OXS-Strategy 第 07 节）
     expertise: 期货风控、保证金
     evidence:
       docs: [src/oxs/risk/pre_trade/README.md]
@@ -1636,39 +1750,7 @@ requirements:
 
   - id: FR-RISK-002
     cap: RISK
-    name: 回撤降仓与回撤告警
-    en: Drawdown de-risking and alerts
-    user: RA
-    objective: 实盘回撤到阈值时自动降低仓位并通知
-    why: 日内调仓时，日内回撤要等收盘后才看得到
-    behaviour: 系统应按实盘策略净值算回撤，到阈值后把下一次调仓的全部权重按比例缩小，回到恢复线以内才恢复，并在回撤超过阈值时发告警
-    status: implemented
-    deploy: prod_paper
-    limits: 按每日收益算，不按调仓时间点；回测和仿真不跟着降仓
-    gap: 按时间点计算（FR-PERF-004）；仿真同步（FR-SIM-004）
-    horizon: Next
-    category: improve
-    reason: 已在运行；按时间点计算随日内 PR 2
-    depends: []
-    actions: [RA 确认 strategy_example 的阈值（10% / 0.5 / 5%）是否适合研究级策略]
-    deliverables: [阈值确认记录]
-    acceptance: [阈值写进上线评审清单]
-    A: RA
-    R: [QD]
-    acceptor: RA
-    C: [PM]
-    I: [PA]
-    staffing: 0.1 RA
-    expertise: 回撤控制
-    evidence:
-      docs: [src/oxs/risk/post_trade/README.md, docs/3_architecture/Infra_architecture/I6_Monitoring/README.md]
-      code: [src/oxs/risk/post_trade/drawdown.py, src/oxs/live/workflow/workflow_rb.py, infra/ops_stack.py]
-      tests: [tests/unit_test/risk/post_trade/test_drawdown.py, tests/unit_test/infra/test_ops_stack.py, tests/integration_test/test_rebalance.py]
-      c4: C3-risk-post-trade 回撤降仓
-      data: EXE-5 StrategyPnl；RB6
-
-  - id: FR-RISK-003
-    cap: RISK
+    stage: Pre-trade 下单前检查
     name: 新订单类型的风控规则
     en: Risk rules for new order types
     user: RA
@@ -1682,8 +1764,8 @@ requirements:
     horizon: Next
     category: planned
     reason: 和 PR 8 一起做
-    depends: [FR-EXEC-004]
-    actions: [RA 写每种订单类型的检查规则, QD 和 PR 8 一起实现]
+    depends: [FR-EXEC-005]
+    actions: [Risk 写每种订单类型的检查规则, Developer 和 PR 8 一起实现]
     deliverables: [检查规则表, 代码和测试]
     acceptance: [每种新订单类型都有触发价的金额和保证金测试]
     A: RA
@@ -1691,17 +1773,86 @@ requirements:
     acceptor: RA
     C: [TR]
     I: [PM]
-    staffing: 0.2 RA + 0.3 QD
+    staffing: 0.2 Risk + 0.3 Developer
     expertise: 订单类型、保证金
     evidence:
-      docs: [src/oxs/risk/pre_trade/README.md, docs/5_next_update/src_update/2026_12_28_plan.md]
+      docs: [src/oxs/risk/pre_trade/README.md, docs/5_CICD/4_Trader/next_update/next_update.md]
       code: [src/oxs/risk/pre_trade/order_limits.py]
       tests: []
       c4: C3-risk-pre-trade 整数手订单检查
       data: EXE-1 Order
 
+  - id: FR-RISK-003
+    cap: RISK
+    stage: Monitor 持仓监控
+    name: 回撤降仓与回撤告警
+    en: Drawdown de-risking and alerts
+    user: RA
+    objective: 实盘回撤到阈值时自动降低仓位并通知
+    why: 日内调仓时，日内回撤要等收盘后才看得到
+    behaviour: 系统应按实盘策略净值算回撤，到阈值后把下一次调仓的全部权重按比例缩小，回到恢复线以内才恢复，并在回撤超过阈值时发告警
+    status: implemented
+    deploy: prod_paper
+    limits: 按每日收益算，不按调仓时间点；回测和仿真不跟着降仓
+    gap: 按时间点计算（FR-PERF-005）；仿真同步（FR-SIM-006）
+    horizon: Next
+    category: improve
+    reason: 已在运行；按时间点计算随日内 PR 2
+    depends: []
+    actions: [Risk 确认 strategy_example 的阈值（10% / 0.5 / 5%）是否适合研究级策略]
+    deliverables: [阈值确认记录]
+    acceptance: [阈值写进上线评审清单]
+    A: RA
+    R: [QD]
+    acceptor: RA
+    C: [PM]
+    I: [QR]
+    staffing: 0.1 Risk
+    expertise: 回撤控制
+    evidence:
+      docs: [src/oxs/risk/post_trade/README.md, docs/3_architecture/Infra_architecture/I6_Monitoring/README.md]
+      code: [src/oxs/risk/post_trade/drawdown.py, src/oxs/live/workflow/workflow_rb.py, infra/ops_stack.py]
+      tests: [tests/unit_test/risk/post_trade/test_drawdown.py, tests/unit_test/infra/test_ops_stack.py, tests/integration_test/test_rebalance.py]
+      c4: C3-risk-post-trade 回撤降仓
+      data: EXE-5 StrategyPnl；RB6
+
   - id: FR-RISK-004
     cap: RISK
+    stage: Monitor 持仓监控
+    name: IBKR Risk Navigator 日常审查
+    en: IBKR Risk Navigator review
+    user: RA
+    objective: 用券商自带的组合风险工具做日常审查
+    why: 可以低成本补充 OXS 自己没有的风险视图
+    behaviour: 系统应规定 Risk 何时、用哪个用户名、看哪些 Risk Navigator 指标并留记录
+    status: confirm
+    deploy: none
+    limits: 没有接入，也没有规定流程
+    gap: 是否使用、怎么使用
+    horizon: Next
+    category: planned
+    reason: 零开发成本
+    depends: []
+    actions: [Risk 试用一周后决定]
+    deliverables: [使用流程或不用的决定]
+    acceptance: [Pre-trade README 第 05 节的待确认移走]
+    A: RA
+    R: [RA]
+    acceptor: RA
+    C: [TR]
+    I: [AO]
+    staffing: 0.1 Risk
+    expertise: IBKR TWS
+    evidence:
+      docs: [src/oxs/risk/pre_trade/README.md]
+      code: []
+      tests: []
+      c4: 无
+      data: 无
+
+  - id: FR-RISK-005
+    cap: RISK
+    stage: Stress 压力测试
     name: 压力测试与情景分析
     en: Stress testing
     user: RA
@@ -1716,7 +1867,7 @@ requirements:
     category: new
     reason: 真实资金前必须有；paper 阶段价值较低
     depends: [FR-STR-005]
-    actions: [RA 定情景清单（例如历史大跌日、保证金上调）, 实现情景重算, 写进上线评审]
+    actions: [Risk 定情景清单（例如历史大跌日、保证金上调）, 实现情景重算, 写进上线评审]
     deliverables: [情景清单, 压力测试报告]
     acceptance: [每个上线策略在评审时有压力测试报告]
     A: RA
@@ -1724,7 +1875,7 @@ requirements:
     acceptor: RA
     C: [PM, TR]
     I: [AO]
-    staffing: 0.5 RA + 0.3 QD
+    staffing: 0.5 Risk + 0.3 Developer
     expertise: 风险建模、期货保证金
     evidence:
       docs: [research_spec.md, src/oxs/risk/pre_trade/README.md]
@@ -1733,42 +1884,10 @@ requirements:
       c4: 无（新 component）
       data: 无
 
-  - id: FR-RISK-005
-    cap: RISK
-    name: IBKR Risk Navigator 日常审查
-    en: IBKR Risk Navigator review
-    user: RA
-    objective: 用券商自带的组合风险工具做日常审查
-    why: 可以低成本补充 OXS 自己没有的风险视图
-    behaviour: 系统应规定 Risk Analyst 何时、用哪个用户名、看哪些 Risk Navigator 指标并留记录
-    status: confirm
-    deploy: none
-    limits: 没有接入，也没有规定流程
-    gap: 是否使用、怎么使用
-    horizon: Next
-    category: planned
-    reason: 零开发成本
-    depends: []
-    actions: [RA 试用一周后决定]
-    deliverables: [使用流程或不用的决定]
-    acceptance: [Pre-trade README 第 05 节的待确认移走]
-    A: RA
-    R: [RA]
-    acceptor: RA
-    C: [TR]
-    I: [AO]
-    staffing: 0.1 RA
-    expertise: IBKR TWS
-    evidence:
-      docs: [src/oxs/risk/pre_trade/README.md]
-      code: []
-      tests: []
-      c4: 无
-      data: 无
-
 # ---------------------------------------------------------------- EXEC
   - id: FR-EXEC-001
     cap: EXEC
+    stage: Schedule 定调仓时间
     name: 调仓日历与时间点
     en: Rebalance calendar and slots
     user: PM
@@ -1778,12 +1897,12 @@ requirements:
     status: implemented
     deploy: prod_paper
     limits: cron 表达不了「每月最后一个交易日」，所以每个工作日都触发、由程序判断；两个时间点最短隔 5 分钟
-    gap: 无新增需求；日历来源以后改成 FR-DATA-005
+    gap: 无新增需求；日历来源以后改成 FR-DATA-004
     horizon: Next
     category: improve
     reason: 已在运行
-    depends: [FR-DATA-005]
-    actions: [FR-DATA-005 完成后改读交易日历]
+    depends: [FR-DATA-004]
+    actions: [FR-DATA-004 完成后改读交易日历]
     deliverables: [无单独交付物]
     acceptance: [已有测试全部通过]
     A: PM
@@ -1802,6 +1921,7 @@ requirements:
 
   - id: FR-EXEC-002
     cap: EXEC
+    stage: Build 生成订单
     name: 目标权重到整数手订单与换月
     en: Order generation and rolls
     user: TR
@@ -1811,7 +1931,7 @@ requirements:
     status: implemented
     deploy: prod_paper
     limits: 换月是旧合约平仓、新合约开仓两笔，有腿间价差风险；实物交割品种里规则没写的（如 LE、KC）不能交易
-    gap: Combo 换月待确认（FR-EXEC-005）
+    gap: Combo 换月待确认（FR-EXEC-006）
     horizon: Next
     category: improve
     reason: 已在运行
@@ -1823,8 +1943,8 @@ requirements:
     R: [QD]
     acceptor: TR
     C: [RA, QR]
-    I: [PA]
-    staffing: 0.1 TR（换月前检查）
+    I: []
+    staffing: 0.1 Trader（换月前检查）
     expertise: 期货换月
     evidence:
       docs: [src/oxs/execution/README.md]
@@ -1835,6 +1955,41 @@ requirements:
 
   - id: FR-EXEC-003
     cap: EXEC
+    stage: Build 生成订单
+    name: 实时行情与无报价不下单
+    en: Live quotes and no-quote rule
+    user: TR
+    objective: 真实资金只按真实报价下单
+    why: 用旧价格算手数会让真实订单的金额和风控检查不一致
+    behaviour: 系统应在真实资金下用实时行情算手数和限价，取不到报价的合约不下单
+    status: planned
+    deploy: none
+    limits: 没有订阅实时行情；没有报价时用历史日线最近收盘价，只用于 paper
+    gap: 规则改动和行情订阅
+    horizon: Later
+    category: planned
+    reason: 真实资金前才需要；订阅有费用
+    depends: []
+    actions: [Account Owner 决定订阅哪些行情, Developer 改成取不到就不下单]
+    deliverables: [订阅决定, 代码改动]
+    acceptance: [没有报价时运行记录写 blocked 和原因]
+    A: TR
+    R: [QD]
+    acceptor: RA
+    C: [AO]
+    I: [PM]
+    staffing: 0.3 Developer
+    expertise: IBKR 行情订阅
+    evidence:
+      docs: [src/oxs/execution/README.md, src/oxs/live/README.md]
+      code: [src/oxs/live/brokers/ibkr.py]
+      tests: []
+      c4: C3-live 券商接口
+      data: STR-3 Run
+
+  - id: FR-EXEC-004
+    cap: EXEC
+    stage: Submit 提交订单
     name: 订单提交、去重与重发
     en: Order submission and idempotency
     user: TR
@@ -1844,12 +1999,12 @@ requirements:
     status: implemented
     deploy: prod_paper
     limits: 只支持 IBKR；订单类型只有市价、收盘市价（CME 不接受）、限价
-    gap: 订单类型扩展（FR-EXEC-004）
+    gap: 订单类型扩展（FR-EXEC-005）
     horizon: Later
     category: improve
     reason: 已在运行
     depends: []
-    actions: [维持；新订单类型见 FR-EXEC-004]
+    actions: [维持；新订单类型见 FR-EXEC-005]
     deliverables: [无单独交付物]
     acceptance: [已有测试全部通过]
     A: TR
@@ -1866,8 +2021,9 @@ requirements:
       c4: C3-execution 订单提交
       data: EXE-1 Order；RB12–RB14
 
-  - id: FR-EXEC-004
+  - id: FR-EXEC-005
     cap: EXEC
+    stage: Submit 提交订单
     name: 订单类型扩展
     en: Extended order types
     user: TR
@@ -1881,7 +2037,7 @@ requirements:
     horizon: Next
     category: planned
     reason: 计划顺序在 PR 5–7 之后
-    depends: [FR-OPS-005]
+    depends: [FR-OPS-006]
     actions: [按 PR 8 实现]
     deliverables: [期货 PR 8]
     acceptance: [每种订单类型在 dev paper 账户上提交、撤销各一次, 现有策略的订单和以前完全相同]
@@ -1890,17 +2046,18 @@ requirements:
     acceptor: TR
     C: [RA]
     I: [PM]
-    staffing: 1 QD + 0.2 TR
+    staffing: 1 Developer + 0.2 Trader
     expertise: IBKR 订单 API
     evidence:
-      docs: [docs/5_next_update/src_update/2026_12_28_plan.md, src/oxs/broker_interface/README.md]
+      docs: [docs/5_CICD/4_Trader/next_update/next_update.md, src/oxs/broker_interface/README.md]
       code: [src/oxs/broker_interface/base.py, src/oxs/live/brokers/ibkr.py]
       tests: [tests/unit_test/broker_interface/test_base.py]
       c4: C3-live 券商接口：订单类型扩展（计划）
       data: EXE-1 Order
 
-  - id: FR-EXEC-005
+  - id: FR-EXEC-006
     cap: EXEC
+    stage: Submit 提交订单
     name: 跨轮保护性订单与 Combo 换月
     en: Protective orders and combo rolls
     user: TR
@@ -1914,31 +2071,32 @@ requirements:
     horizon: Next
     category: planned
     reason: 计划已排在 PR 8 之后
-    depends: [FR-EXEC-004]
+    depends: [FR-EXEC-005]
     actions: [按 PR 9 写设计草案, 确认后再决定是否实现]
     deliverables: [PR 9 设计草案]
-    acceptance: [草案写明和 RB7.2、PF2 的规则怎么并存，并经 Trader 和 Risk Analyst 确认]
+    acceptance: [草案写明和 RB7.2、PF2 的规则怎么并存，并经 Trader 和 Risk 确认]
     A: TR
     R: [QD]
     acceptor: TR
     C: [RA]
     I: [PM]
-    staffing: 0.3 QD + 0.2 TR
+    staffing: 0.3 Developer + 0.2 Trader
     expertise: 订单生命周期、日历价差
     evidence:
-      docs: [src/oxs/execution/README.md, docs/5_next_update/src_update/2026_12_28_plan.md]
+      docs: [src/oxs/execution/README.md, docs/5_CICD/4_Trader/next_update/next_update.md]
       code: []
       tests: []
       c4: C3-execution 跨轮保护性订单管理、Combo 换月（待确认）
       data: EXE-1 Order
 
-  - id: FR-EXEC-006
+  - id: FR-EXEC-007
     cap: EXEC
+    stage: Analyse 成交分析
     name: 成交质量分析
     en: Execution quality analysis
     user: TR
     objective: 知道每笔成交比基准价差多少、为什么
-    why: 是成本模型校准（FR-SIM-003）的输入
+    why: 是成本模型校准（FR-SIM-005）的输入
     behaviour: 系统应按订单计算相对下单前价格和收盘价的滑点、成交率和没成交的代价，按品种、时间点和订单类型汇总
     status: partial
     deploy: prod_paper
@@ -1952,11 +2110,11 @@ requirements:
     deliverables: [成交质量月报]
     acceptance: [月报按品种和时间点给出滑点均值和样本数]
     A: TR
-    R: [PA, QD]
+    R: [QR, QD]
     acceptor: TR
     C: [RA]
     I: [PM]
-    staffing: 0.3 PA + 0.2 QD
+    staffing: 0.3 Researcher + 0.2 Developer
     expertise: TCA
     evidence:
       docs: [src/oxs/risk/post_trade/README.md]
@@ -1965,42 +2123,10 @@ requirements:
       c4: C3-risk-post-trade 成交核对
       data: EXE-2 Fill、EXE-4 PositionSnapshot
 
-  - id: FR-EXEC-007
-    cap: EXEC
-    name: 实时行情与无报价不下单
-    en: Live quotes and no-quote rule
-    user: TR
-    objective: 真实资金只按真实报价下单
-    why: 用旧价格算手数会让真实订单的金额和风控检查不一致
-    behaviour: 系统应在真实资金下用实时行情算手数和限价，取不到报价的合约不下单
-    status: planned
-    deploy: none
-    limits: 没有订阅实时行情；没有报价时用历史日线最近收盘价，只用于 paper
-    gap: 规则改动和行情订阅
-    horizon: Later
-    category: planned
-    reason: 真实资金前才需要；订阅有费用
-    depends: []
-    actions: [Account Owner 决定订阅哪些行情, QD 改成取不到就不下单]
-    deliverables: [订阅决定, 代码改动]
-    acceptance: [没有报价时运行记录写 blocked 和原因]
-    A: TR
-    R: [QD]
-    acceptor: RA
-    C: [AO]
-    I: [PM]
-    staffing: 0.3 QD
-    expertise: IBKR 行情订阅
-    evidence:
-      docs: [src/oxs/execution/README.md, src/oxs/live/README.md]
-      code: [src/oxs/live/brokers/ibkr.py]
-      tests: []
-      c4: C3-live 券商接口
-      data: STR-3 Run
-
 # ---------------------------------------------------------------- OPS
   - id: FR-OPS-001
     cap: OPS
+    stage: Deploy 上线和账户
     name: deployment 生命周期与账户 fence
     en: Deployment lifecycle
     user: QD
@@ -2020,7 +2146,7 @@ requirements:
     acceptance: [已有测试全部通过]
     A: QD
     R: [QD]
-    acceptor: QD
+    acceptor: ARC
     C: [PM]
     I: [AO, TR]
     staffing: 0
@@ -2034,171 +2160,7 @@ requirements:
 
   - id: FR-OPS-002
     cap: OPS
-    name: 紧急操作
-    en: Emergency controls
-    user: QD
-    objective: 出问题时能马上停止下单
-    why: 单人依赖是真实资金前最大的运营风险之一
-    behaviour: 系统应提供查看状态、撤掉全部挂单、撤单并平仓、暂停 deployment 的命令
-    status: implemented
-    deploy: manual
-    limits: 只有 Quant Developer 能运行；Trader 只能在 TWS 手动操作
-    gap: 没有演练记录；只有一个人能执行
-    horizon: Next
-    category: improve
-    reason: 成本低，降低单人依赖
-    depends: []
-    actions: [在 dev paper 账户演练 halt、flatten 一次, 指定第二个能执行的人]
-    deliverables: [演练记录, 紧急操作手册]
-    acceptance: [第二个人独立完成一次演练]
-    A: QD
-    R: [QD]
-    acceptor: TR
-    C: [RA]
-    I: [AO]
-    staffing: 0.1 QD + 0.1 TR
-    expertise: 交易运维
-    evidence:
-      docs: [src/oxs/live/README.md]
-      code: [src/oxs/live/__main__.py, src/oxs/live/operations.py]
-      tests: [tests/unit_test/live/test_main.py, tests/functional_test/test_trading_round.py]
-      c4: C3-live 命令行入口
-      data: EXE-1 Order
-
-  - id: FR-OPS-003
-    cap: OPS
-    name: IBKR 账本与每日对账表
-    en: IBKR ledgers and daily reconciliation
-    user: RA
-    objective: 每笔订单、成交、净值和持仓都有不丢的记录，并和 IBKR 每天核对
-    why: 账本 RPO 为 0（NFR-6）
-    behaviour: 系统应保存订单、成交、净值、持仓和收盘价账本，每次写完立刻上传，并把每天的 OXS 盈亏和 IBKR 净值变化并排写进对账表
-    status: implemented
-    deploy: prod_paper
-    limits: 对账表只是并排，差额要人看；不是 IBKR 官方结单
-    gap: 官方结单对账（FR-OPS-004）
-    horizon: Now
-    category: improve
-    reason: 已在运行；需要有人看
-    depends: []
-    actions: [RA 每天看对账差额]
-    deliverables: [无单独交付物]
-    acceptance: [已有测试全部通过]
-    A: RA
-    R: [QD]
-    acceptor: RA
-    C: [TR]
-    I: [AO]
-    staffing: 0.1 RA
-    expertise: 对账
-    evidence:
-      docs: [src/oxs/live/README.md, src/oxs/risk/post_trade/README.md]
-      code: [src/oxs/live/brokers/ibkr.py, src/oxs/live/workflow/workflow_pf.py]
-      tests: [tests/unit_test/live/brokers/test_ibkr.py, tests/unit_test/live/workflow/test_workflow_pf.py]
-      c4: C3-live 券商接口
-      data: EXE-1、EXE-2、EXE-3、EXE-4、EXE-8
-
-  - id: FR-OPS-004
-    cap: OPS
-    name: IBKR Flex 结单对账
-    en: Automated Flex reconciliation
-    user: RA
-    objective: 用券商官方结单自动核对 OXS 的全部账本
-    why: 真实资金和投资人报告都需要官方数据核对
-    behaviour: 系统应下载 IBKR Flex 结单，和订单、成交、净值账本逐项核对，并核对每月入账的利息
-    status: planned
-    deploy: none
-    limits: 还没做（期货 PR 6）；Flex token 放 SSM
-    gap: 期货 PR 6
-    horizon: Next
-    category: planned
-    reason: 计划顺序在 PR 5 之后
-    depends: [FR-OPS-005]
-    actions: [按 PR 6 实现，含 infra 改动]
-    deliverables: [期货 PR 6]
-    acceptance: [连续 5 个交易日对账差异为 0 或有解释]
-    A: RA
-    R: [QD, DEV]
-    acceptor: RA
-    C: [AO]
-    I: [PM]
-    staffing: 1 QD + 0.2 RA
-    expertise: IBKR Flex、对账
-    evidence:
-      docs: [docs/5_next_update/src_update/2026_12_28_plan.md, src/oxs/risk/post_trade/README.md]
-      code: []
-      tests: []
-      c4: C3-risk-post-trade IBKR Flex 结单对账（计划）
-      data: EXE-8 Reconciliation
-
-  - id: FR-OPS-005
-    cap: OPS
-    name: 账户保证金、realizedPNL 和订单事件
-    en: Account margin and order events
-    user: RA
-    objective: 记下账户的保证金和流动性、券商的已实现盈亏和每次订单状态变化
-    why: 是 Flex 对账、Scorecard 和新订单类型的输入
-    behaviour: 系统应采集账户保证金和流动性字段、IBKR realizedPNL、订单状态变化事件和应计利息
-    status: planned
-    deploy: none
-    limits: 还没做（期货 PR 5）
-    gap: 期货 PR 5
-    horizon: Next
-    category: planned
-    reason: 计划顺序在 PR 4 之后
-    depends: [FR-DATA-005]
-    actions: [按 PR 5 实现]
-    deliverables: [期货 PR 5]
-    acceptance: [新实体有 schema 和数据字典，记录通过 schema 测试]
-    A: RA
-    R: [QD]
-    acceptor: RA
-    C: [TR]
-    I: [PM]
-    staffing: 1 QD
-    expertise: IBKR 账户数据
-    evidence:
-      docs: [docs/5_next_update/src_update/2026_12_28_plan.md, docs/2_Core_Entity/Data_Entity/data_registry.md]
-      code: [src/oxs/live/brokers/ibkr.py]
-      tests: []
-      c4: C3-live 券商接口
-      data: EXE-10 MarginSnapshot、EXE-11 OrderEvent
-
-  - id: FR-OPS-006
-    cap: OPS
-    name: 人工干预规范
-    en: Manual intervention procedure
-    user: TR
-    objective: 人工交易后策略的持仓和盈亏仍然可信
-    why: 人工交易会让由成交推出的持仓和账户不一致
-    behaviour: 系统应记录每次人工干预（谁、何时、做了什么、为什么），并在盈亏报告里标出受影响的日子
-    status: partial
-    deploy: manual
-    limits: 只有 README 里一句「手动操作后告诉 Quant Developer」；报告只写 WARNING
-    gap: 没有记录和流程
-    horizon: Next
-    category: complete
-    reason: 零开发成本
-    depends: []
-    actions: [Trader 写干预记录模板和流程]
-    deliverables: [人工干预记录模板]
-    acceptance: [每个带 WARNING 的交易日能找到干预记录]
-    A: TR
-    R: [TR]
-    acceptor: RA
-    C: [QD]
-    I: [PM]
-    staffing: 0.1 TR
-    expertise: 交易运营
-    evidence:
-      docs: [src/oxs/execution/README.md, src/oxs/risk/post_trade/README.md]
-      code: []
-      tests: []
-      c4: 无（流程）
-      data: EXE-4 PositionSnapshot
-
-  - id: FR-OPS-007
-    cap: OPS
+    stage: Deploy 上线和账户
     name: 真实资金上线准备
     en: Real-money readiness
     user: AO
@@ -2212,8 +2174,8 @@ requirements:
     horizon: Later
     category: planned
     reason: 需要先有研究级策略；条件本身可以先列
-    depends: [FR-STR-005, FR-EXEC-007, FR-RISK-004, FR-OPS-004, FR-INFRA-005, FR-INFRA-006]
-    actions: [把 PD-20、PD-21、NFR-8、NFR-14、FR-EXEC-007、FR-RISK-004、FR-OPS-004 列成一张条件清单, 逐条决定]
+    depends: [FR-STR-005, FR-EXEC-003, FR-RISK-005, FR-OPS-007, FR-INFRA-001, FR-INFRA-006]
+    actions: [把 PD-20、PD-21、NFR-8、NFR-14、FR-EXEC-003、FR-RISK-005、FR-OPS-007 列成一张条件清单, 逐条决定]
     deliverables: [真实资金上线条件清单和核对记录]
     acceptance: [清单每一条都有决定人和证据, Account Owner 签字]
     A: AO
@@ -2221,7 +2183,7 @@ requirements:
     acceptor: AO
     C: [RA, PM, TR, DEV]
     I: [QR]
-    staffing: 0.3 AO + 0.5 QD + 0.3 RA
+    staffing: 0.3 Account Owner + 0.5 Developer + 0.3 Risk
     expertise: 交易运营、风控、合规
     evidence:
       docs: [docs/3_architecture/Infra_architecture/README.md, src/oxs/live/README.md]
@@ -2230,19 +2192,191 @@ requirements:
       c4: C3-live 券商接口
       data: STR-7 Deployment mode
 
+  - id: FR-OPS-003
+    cap: OPS
+    stage: Intervene 人工干预
+    name: 紧急操作
+    en: Emergency controls
+    user: QD
+    objective: 出问题时能马上停止下单
+    why: 单人依赖是真实资金前最大的运营风险之一
+    behaviour: 系统应提供查看状态、撤掉全部挂单、撤单并平仓、暂停 deployment 的命令
+    status: implemented
+    deploy: manual
+    limits: 只有 Developer 能运行；Trader 只能在 TWS 手动操作
+    gap: 没有演练记录；只有一个人能执行
+    horizon: Next
+    category: improve
+    reason: 成本低，降低单人依赖
+    depends: []
+    actions: [在 dev paper 账户演练 halt、flatten 一次, 指定第二个能执行的人]
+    deliverables: [演练记录, 紧急操作手册]
+    acceptance: [第二个人独立完成一次演练]
+    A: QD
+    R: [QD]
+    acceptor: TR
+    C: [RA]
+    I: [AO]
+    staffing: 0.1 Developer + 0.1 Trader
+    expertise: 交易运维
+    evidence:
+      docs: [src/oxs/live/README.md]
+      code: [src/oxs/live/__main__.py, src/oxs/live/operations.py]
+      tests: [tests/unit_test/live/test_main.py, tests/functional_test/test_trading_round.py]
+      c4: C3-live 命令行入口
+      data: EXE-1 Order
+
+  - id: FR-OPS-004
+    cap: OPS
+    stage: Intervene 人工干预
+    name: 人工干预规范
+    en: Manual intervention procedure
+    user: TR
+    objective: 人工交易后策略的持仓和盈亏仍然可信
+    why: 人工交易会让由成交推出的持仓和账户不一致
+    behaviour: 系统应记录每次人工干预（谁、何时、做了什么、为什么），并在盈亏报告里标出受影响的日子
+    status: partial
+    deploy: manual
+    limits: 只有 README 里一句「手动操作后告诉 Developer」；报告只写 WARNING
+    gap: 没有记录和流程
+    horizon: Next
+    category: complete
+    reason: 零开发成本
+    depends: []
+    actions: [Trader 写干预记录模板和流程]
+    deliverables: [人工干预记录模板]
+    acceptance: [每个带 WARNING 的交易日能找到干预记录]
+    A: TR
+    R: [TR]
+    acceptor: RA
+    C: [QD]
+    I: [PM]
+    staffing: 0.1 Trader
+    expertise: 交易运营
+    evidence:
+      docs: [src/oxs/execution/README.md, src/oxs/risk/post_trade/README.md]
+      code: []
+      tests: []
+      c4: 无（流程）
+      data: EXE-4 PositionSnapshot
+
+  - id: FR-OPS-005
+    cap: OPS
+    stage: Record 记账
+    name: IBKR 账本与每日对账表
+    en: IBKR ledgers and daily reconciliation
+    user: RA
+    objective: 每笔订单、成交、净值和持仓都有不丢的记录，并和 IBKR 每天核对
+    why: 账本 RPO 为 0（NFR-6）
+    behaviour: 系统应保存订单、成交、净值、持仓和收盘价账本，每次写完立刻上传，并把每天的 OXS 盈亏和 IBKR 净值变化并排写进对账表
+    status: implemented
+    deploy: prod_paper
+    limits: 对账表只是并排，差额要人看；不是 IBKR 官方结单
+    gap: 官方结单对账（FR-OPS-007）
+    horizon: Now
+    category: improve
+    reason: 已在运行；需要有人看
+    depends: []
+    actions: [Risk 每天看对账差额]
+    deliverables: [无单独交付物]
+    acceptance: [已有测试全部通过]
+    A: RA
+    R: [QD]
+    acceptor: RA
+    C: [TR]
+    I: [AO]
+    staffing: 0.1 Risk
+    expertise: 对账
+    evidence:
+      docs: [src/oxs/live/README.md, src/oxs/risk/post_trade/README.md]
+      code: [src/oxs/live/brokers/ibkr.py, src/oxs/live/workflow/workflow_pf.py]
+      tests: [tests/unit_test/live/brokers/test_ibkr.py, tests/unit_test/live/workflow/test_workflow_pf.py]
+      c4: C3-live 券商接口
+      data: EXE-1、EXE-2、EXE-3、EXE-4、EXE-8
+
+  - id: FR-OPS-006
+    cap: OPS
+    stage: Record 记账
+    name: 账户保证金、realizedPNL 和订单事件
+    en: Account margin and order events
+    user: RA
+    objective: 记下账户的保证金和流动性、券商的已实现盈亏和每次订单状态变化
+    why: 是 Flex 对账、Scorecard 和新订单类型的输入
+    behaviour: 系统应采集账户保证金和流动性字段、IBKR realizedPNL、订单状态变化事件和应计利息
+    status: planned
+    deploy: none
+    limits: 还没做（期货 PR 5）
+    gap: 期货 PR 5
+    horizon: Next
+    category: planned
+    reason: 计划顺序在 PR 4 之后
+    depends: [FR-DATA-004]
+    actions: [按 PR 5 实现]
+    deliverables: [期货 PR 5]
+    acceptance: [新实体有 schema 和数据字典，记录通过 schema 测试]
+    A: RA
+    R: [QD]
+    acceptor: RA
+    C: [TR]
+    I: [PM]
+    staffing: 1 Developer
+    expertise: IBKR 账户数据
+    evidence:
+      docs: [docs/5_CICD/3_Risk/next_update/next_update.md, docs/2_Core_Entity/Data_Entity/data_registry.md]
+      code: [src/oxs/live/brokers/ibkr.py]
+      tests: []
+      c4: C3-live 券商接口
+      data: EXE-10 MarginSnapshot、EXE-11 OrderEvent
+
+  - id: FR-OPS-007
+    cap: OPS
+    stage: Reconcile 对账
+    name: IBKR Flex 结单对账
+    en: Automated Flex reconciliation
+    user: RA
+    objective: 用券商官方结单自动核对 OXS 的全部账本
+    why: 真实资金和投资人报告都需要官方数据核对
+    behaviour: 系统应下载 IBKR Flex 结单，和订单、成交、净值账本逐项核对，并核对每月入账的利息
+    status: planned
+    deploy: none
+    limits: 还没做（期货 PR 6）；Flex token 放 SSM
+    gap: 期货 PR 6
+    horizon: Next
+    category: planned
+    reason: 计划顺序在 PR 5 之后
+    depends: [FR-OPS-006]
+    actions: [按 PR 6 实现，含 infra 改动]
+    deliverables: [期货 PR 6]
+    acceptance: [连续 5 个交易日对账差异为 0 或有解释]
+    A: RA
+    R: [QD, DEV]
+    acceptor: RA
+    C: [AO]
+    I: [PM]
+    staffing: 1 Developer + 0.2 Risk
+    expertise: IBKR Flex、对账
+    evidence:
+      docs: [docs/5_CICD/3_Risk/next_update/next_update.md, src/oxs/risk/post_trade/README.md]
+      code: []
+      tests: []
+      c4: C3-risk-post-trade IBKR Flex 结单对账（计划）
+      data: EXE-8 Reconciliation
+
 # ---------------------------------------------------------------- PERF
   - id: FR-PERF-001
     cap: PERF
+    part: 单个策略 Strategy
+    stage: Compute 计算盈亏
     name: 策略每日盈亏
     en: Strategy daily P&L
-    user: PA
+    user: RA
     objective: 只按本策略的成交算出策略每天赚多少
     why: 回撤降仓和所有报告都用它
     behaviour: 系统应每个交易日收盘后按本策略的订单、成交和收盘价算出持仓盈亏、交易盈亏、手续费和日收益
     status: implemented
     deploy: prod_paper
     limits: 只按每日收盘价算，不按调仓时间点
-    gap: 按时间点（FR-PERF-004）
+    gap: 按时间点（FR-PERF-005）
     horizon: Later
     category: improve
     reason: 已在运行
@@ -2250,11 +2384,11 @@ requirements:
     actions: [按时间点计算随日内 PR 2]
     deliverables: [无单独交付物]
     acceptance: [已有测试全部通过]
-    A: PA
+    A: RA
     R: [QD]
-    acceptor: PA
-    C: [RA]
-    I: [PM]
+    acceptor: PM
+    C: [QR]
+    I: []
     staffing: 0
     expertise: 盈亏核算
     evidence:
@@ -2266,42 +2400,11 @@ requirements:
 
   - id: FR-PERF-002
     cap: PERF
-    name: 实盘表现评估报告与 dashboard
-    en: Live performance report and dashboards
-    user: PM
-    objective: 每天收盘后看到策略收益、持仓、成本、成交和归因
-    why: 这是 PM 和 RA 每天看的主要材料
-    behaviour: 系统应每个交易日收盘后写一份表现评估报告（收益回撤、持仓和成本、成交和滑点、归因四页），并更新 OXS-Strategy 和 OXS-Infra dashboard
-    status: implemented
-    deploy: prod_verify
-    limits: 2026-12-29 部署的持仓页和订单数量修复要等当天运行后确认；报告样例是加持仓页之前生成的；报告的读者没定（registry R8）；不到 2 个交易日不写报告
-    gap: 核对部署、重新生成样例、定读者
-    horizon: Now
-    category: improve
-    reason: 已部署，只差核对和样例
-    depends: []
-    actions: [确认 2026-12-29 报告第 2 页是持仓和成本, 写重放脚本重新生成样例, PM 定报告读者]
-    deliverables: [核对记录, 重放脚本和新样例]
-    acceptance: [样例 PDF 有 4 页且和代码一致]
-    A: PM
-    R: [QD]
-    acceptor: PM
-    C: [RA, PA]
-    I: [AO]
-    staffing: 0.2 QD
-    expertise: 报告设计
-    evidence:
-      docs: [src/oxs/risk/post_trade/README.md, docs/4_Deployed_Schedule/report_example/README.md]
-      code: [src/oxs/risk/post_trade/live_report.py, infra/dashboards.py, src/oxs/live/workflow/workflow_pf.py]
-      tests: [tests/unit_test/risk/post_trade/test_live_report.py, tests/unit_test/infra/test_dashboard_example.py, tests/unit_test/live/workflow/test_workflow_pf.py]
-      c4: C3-risk-post-trade 表现评估报告
-      data: CAT-11 Report；PF9
-
-  - id: FR-PERF-003
-    cap: PERF
+    part: 单个策略 Strategy
+    stage: Attribute 归因
     name: 实盘与仿真收益归因
     en: Live vs simulation attribution
-    user: PA
+    user: RA
     objective: 说清楚实盘为什么和仿真不一样
     why: 归因是判断「策略问题还是执行问题」的主要工具
     behaviour: 系统应把每天的实盘收益减仿真收益拆成成交价、手续费、没成交、取整和降仓、换月基差和剩余项，并汇总滚动差额
@@ -2312,16 +2415,16 @@ requirements:
     horizon: Now
     category: complete
     reason: 决定成本低；部署每日仿真后马上有数据
-    depends: [FR-SIM-002]
-    actions: [PA 逐项核对 README 里的算式并签字, 每日仿真部署后看 20 个交易日的剩余项]
+    depends: [FR-SIM-004]
+    actions: [Risk 逐项核对 README 里的算式并签字, 每日仿真部署后看 20 个交易日的剩余项]
     deliverables: [算式确认记录]
     acceptance: [R8 这一行移到已决定, 剩余项的滚动均值在阈值内]
-    A: PA
+    A: RA
     R: [QR, QD]
-    acceptor: PA
-    C: [TR, PM]
-    I: [RA]
-    staffing: 0.3 PA（或 QR）
+    acceptor: PM
+    C: [TR]
+    I: []
+    staffing: 0.3 Risk + 0.2 Researcher
     expertise: 业绩归因
     evidence:
       docs: [src/oxs/risk/post_trade/README.md, docs/2_Core_Entity/Data_Entity/data_registry.md]
@@ -2330,11 +2433,83 @@ requirements:
       c4: C3-risk-post-trade 收益归因（待确认）
       data: EXE-6 PerformanceAttribution；PF8
 
+  - id: FR-PERF-003
+    cap: PERF
+    part: 单个策略 Strategy
+    stage: Attribute 归因
+    name: 收益来源归因（按品种、信号）
+    en: Return contribution by instrument
+    user: PM
+    objective: 知道收益来自哪些品种、哪些信号
+    why: 帮 Portfolio Manager 判断策略修订方向
+    behaviour: 系统应按品种和信号拆分策略盈亏，按月汇总贡献
+    status: proposed
+    deploy: none
+    limits: 报告第 2 页有每个合约的浮动盈亏，没有按月的贡献汇总
+    gap: 汇总视图
+    horizon: Later
+    category: new
+    reason: 价值中等；只有一个演示策略时意义有限
+    depends: [FR-PERF-001]
+    actions: [从现有成交账本按品种汇总，先做成报告的一页]
+    deliverables: [贡献汇总页]
+    acceptance: [各品种贡献之和等于策略盈亏]
+    A: PM
+    R: [QR, QD]
+    acceptor: PM
+    C: [RA]
+    I: []
+    staffing: 0.3 Researcher
+    expertise: 业绩归因
+    evidence:
+      docs: [src/oxs/risk/post_trade/README.md]
+      code: [src/oxs/risk/post_trade/live_report.py]
+      tests: []
+      c4: C3-risk-post-trade 表现评估报告
+      data: EXE-2 Fill、EXE-5
+
   - id: FR-PERF-004
     cap: PERF
+    part: 单个策略 Strategy
+    stage: Report 报告
+    name: 实盘表现评估报告与 dashboard
+    en: Live performance report and dashboards
+    user: PM
+    objective: 每天收盘后看到策略收益、持仓、成本、成交和归因
+    why: 这是 Portfolio Manager 和 Risk 每天看的主要材料
+    behaviour: 系统应每个交易日收盘后写一份表现评估报告（收益回撤、持仓和成本、成交和滑点、归因四页），并更新 OXS-Strategy 和 OXS-Infra dashboard
+    status: implemented
+    deploy: prod_verify
+    limits: 2026-12-29 部署的持仓页和订单数量修复要等当天运行后确认；报告样例是加持仓页之前生成的；报告的读者没定（registry R8）；不到 2 个交易日不写报告
+    gap: 核对部署、重新生成样例、定读者
+    horizon: Now
+    category: improve
+    reason: 已部署，只差核对和样例
+    depends: []
+    actions: [确认 2026-12-29 报告第 2 页是持仓和成本, 写重放脚本重新生成样例, Portfolio Manager 定报告读者]
+    deliverables: [核对记录, 重放脚本和新样例]
+    acceptance: [样例 PDF 有 4 页且和代码一致]
+    A: PM
+    R: [QD]
+    acceptor: PM
+    C: [RA]
+    I: [AO]
+    staffing: 0.2 Developer
+    expertise: 报告设计
+    evidence:
+      docs: [src/oxs/risk/post_trade/README.md, docs/4_Deployed_Schedule/report_example/README.md]
+      code: [src/oxs/risk/post_trade/live_report.py, infra/dashboards.py, src/oxs/live/workflow/workflow_pf.py]
+      tests: [tests/unit_test/risk/post_trade/test_live_report.py, tests/unit_test/infra/test_dashboard_example.py, tests/unit_test/live/workflow/test_workflow_pf.py]
+      c4: C3-risk-post-trade 表现评估报告
+      data: CAT-11 Report；PF9
+
+  - id: FR-PERF-005
+    cap: PERF
+    part: 单个策略 Strategy
+    stage: Report 报告
     name: 按调仓时间点评估表现
     en: Slot-level performance
-    user: PA
+    user: RA
     objective: 第二个调仓时间点就能看到第一个时间点以来的收益
     why: 日内调仓的回撤降仓要按时间点判断
     behaviour: 系统应在每个调仓时间点先算上一时间点以来的收益和回撤、更新当天报告，收盘后补最后一段
@@ -2349,22 +2524,24 @@ requirements:
     actions: [按日内 PR 2 实现]
     deliverables: [日内 PR 2]
     acceptance: [一天内各时间点的收益连乘等于当天收盘的日收益]
-    A: PA
+    A: RA
     R: [QD]
-    acceptor: PA
-    C: [RA]
-    I: [PM]
-    staffing: 1 QD
+    acceptor: PM
+    C: [QR]
+    I: []
+    staffing: 1 Developer
     expertise: 盈亏核算、日内数据
     evidence:
-      docs: [docs/5_next_update/src_update/2026_12_28_plan.md]
+      docs: [docs/5_CICD/1_Researcher/next_update/next_update.md]
       code: [src/oxs/live/workflow/workflow_pf.py, src/oxs/risk/post_trade/strategy_pnl.py]
       tests: []
       c4: C3-risk-post-trade
       data: EXE-5 StrategyPnl（粒度改为时间点）
 
-  - id: FR-PERF-005
+  - id: FR-PERF-006
     cap: PERF
+    part: 整个基金 Fund
+    stage: Report 报告
     name: 基金 Scorecard 与投资人报告
     en: Fund scorecard and investor report
     user: AO
@@ -2378,60 +2555,62 @@ requirements:
     horizon: Later
     category: planned
     reason: 计划已排在期货 PR 之后；没有真实资金时没有业绩可展示
-    depends: [FR-PORT-002, FR-OPS-004, FR-OPS-005]
+    depends: [FR-PORT-003, FR-OPS-007, FR-OPS-006]
     actions: [按 PR 12–14 实现, 融资前找专业人士确认合规]
     deliverables: [Scorecard PR 12–14, 投资人报告样例]
     acceptance: [用 strategy_example 的数据生成的样例能重算]
     A: AO
-    R: [QD, PA]
+    R: [QD, RA]
     acceptor: AO
-    C: [PM, RA]
+    C: [PM]
     I: [QR]
-    staffing: 1 QD + 0.3 PA
+    staffing: 1 Developer + 0.3 Risk
     expertise: 基金会计、业绩展示规范
     evidence:
-      docs: [docs/5_next_update/src_update/2026_12_28_plan.md, docs/4_Deployed_Schedule/report_example/README.md]
+      docs: [docs/5_CICD/0_Account_Owner/next_update/next_update.md, docs/4_Deployed_Schedule/report_example/README.md]
       code: []
       tests: []
       c4: 无（计划）
       data: 资金配比、基金每日表现（计划的新实体）
 
-  - id: FR-PERF-006
-    cap: PERF
-    name: 收益来源归因（按品种、信号）
-    en: Return contribution by instrument
-    user: PM
-    objective: 知道收益来自哪些品种、哪些信号
-    why: 帮 PM 判断策略修订方向
-    behaviour: 系统应按品种和信号拆分策略盈亏，按月汇总贡献
-    status: proposed
-    deploy: none
-    limits: 报告第 2 页有每个合约的浮动盈亏，没有按月的贡献汇总
-    gap: 汇总视图
-    horizon: Later
-    category: new
-    reason: 价值中等；只有一个演示策略时意义有限
-    depends: [FR-PERF-001]
-    actions: [从现有成交账本按品种汇总，先做成报告的一页]
-    deliverables: [贡献汇总页]
-    acceptance: [各品种贡献之和等于策略盈亏]
-    A: PM
-    R: [PA, QD]
-    acceptor: PM
-    C: [QR]
-    I: [RA]
-    staffing: 0.3 PA
-    expertise: 业绩归因
-    evidence:
-      docs: [src/oxs/risk/post_trade/README.md]
-      code: [src/oxs/risk/post_trade/live_report.py]
-      tests: []
-      c4: C3-risk-post-trade 表现评估报告
-      data: EXE-2 Fill、EXE-5
-
 # ---------------------------------------------------------------- INFRA
   - id: FR-INFRA-001
     cap: INFRA
+    stage: Release 发布
+    name: 发布流程与发布前检查
+    en: Release process and checks
+    user: QD
+    objective: 每次发布都可追溯、可回滚，发布前有固定检查
+    why: AD-30 的理由是「只有一个人发布」；增加贡献者后这个前提不再成立
+    behaviour: 系统应按 git sha 构建和标记 image，只在收盘后或周末发布，可按版本回滚，并在发布前运行固定的检查清单
+    status: partial
+    deploy: manual
+    limits: image 在 Developer 本机构建，没有 CI（AD-30）；发布前要通过哪些检查没定（PD-20）
+    gap: CI 和发布前检查清单
+    horizon: Next
+    category: complete
+    reason: 新贡献者加入前就要有
+    depends: []
+    actions: [决定 PD-20, 在 PR 上自动跑 pytest 和 cdk synth]
+    deliverables: [PD-20 的决定, CI 配置]
+    acceptance: [每个合并到 main 的 PR 都有通过的测试记录]
+    A: QD
+    R: [DEV]
+    acceptor: ARC
+    C: [RA, TR]
+    I: [AO]
+    staffing: 0.5 DevOps
+    expertise: CI/CD、AWS CDK
+    evidence:
+      docs: [docs/3_architecture/Infra_architecture/I2_Compute/README.md, docs/3_architecture/Infra_architecture/README.md]
+      code: [infra/app.py, infra/deploy_config.py]
+      tests: [tests/unit_test/infra/test_deploy_config.py]
+      c4: I2 计算（发布流程）
+      data: 无
+
+  - id: FR-INFRA-002
+    cap: INFRA
+    stage: Run 定时运行
     name: 定时任务编排
     en: Scheduled task orchestration
     user: QD
@@ -2441,20 +2620,20 @@ requirements:
     status: implemented
     deploy: prod
     limits: daily_sim 没有 schedule；只部署了 prod，dev 在本机
-    gap: daily_sim 的 schedule（FR-SIM-002）
+    gap: daily_sim 的 schedule（FR-SIM-004）
     horizon: Now
     category: improve
     reason: 已在运行
     depends: []
-    actions: [随 FR-SIM-002 加 daily_sim]
+    actions: [随 FR-SIM-004 加 daily_sim]
     deliverables: [无单独交付物]
     acceptance: [已有 infra 测试全部通过]
     A: QD
     R: [DEV]
-    acceptor: QD
+    acceptor: ARC
     C: [PM]
     I: [AO]
-    staffing: 0.2 DEV（兼）
+    staffing: 0.2 DevOps（兼）
     expertise: AWS ECS、EventBridge、CDK
     evidence:
       docs: [docs/3_architecture/Infra_architecture/I2_Compute/README.md]
@@ -2463,8 +2642,9 @@ requirements:
       c4: I2 计算；TK1–TK6
       data: CAT-9 AuditLog
 
-  - id: FR-INFRA-002
+  - id: FR-INFRA-003
     cap: INFRA
+    stage: Store 存储和权限
     name: 存储、版本、密钥和权限
     en: Storage, secrets and access
     user: DEV
@@ -2482,12 +2662,12 @@ requirements:
     actions: [核对收窄 task role 后的日志（架构计划第 3 部分）]
     deliverables: [核对记录]
     acceptance: [日志里没有 AccessDenied]
-    A: QD
+    A: ARC
     R: [DEV]
     acceptor: QD
     C: [RA]
     I: [AO]
-    staffing: 0.1 DEV
+    staffing: 0.1 DevOps
     expertise: S3、IAM、SSM
     evidence:
       docs: [docs/3_architecture/Infra_architecture/I3_Storage/README.md, docs/3_architecture/Infra_architecture/I5_Security/README.md]
@@ -2496,8 +2676,9 @@ requirements:
       c4: I3 存储、I4 身份、I5 安全
       data: D3.1 存储布局
 
-  - id: FR-INFRA-003
+  - id: FR-INFRA-004
     cap: INFRA
+    stage: Monitor 监控和费用
     name: 监控、告警与 dashboard
     en: Monitoring and alerting
     user: QD
@@ -2506,21 +2687,21 @@ requirements:
     behaviour: 系统应按任务退出码、Gateway 停止事件、缺少运行审计、回撤和费用发告警邮件，并在两个 dashboard 上汇总运行和工程指标
     status: implemented
     deploy: prod
-    limits: 告警只发给 Quant Developer 一个人（AD-21）；交易时段 30 分钟内看 alarm（NFR-15）
+    limits: 告警只发给 Developer 一个人（AD-21）；交易时段 30 分钟内看 alarm（NFR-15）
     gap: 单人值守
     horizon: Next
     category: improve
     reason: 有第二个人时马上做
     depends: []
-    actions: [按岗位分 SNS 订阅（交易告警给 Trader 和 RA，数据告警给 QR）]
+    actions: [按岗位分 SNS 订阅（交易告警给 Trader 和 Risk，数据告警给 Researcher）]
     deliverables: [告警分派表]
     acceptance: [每种告警至少两个人收到]
     A: QD
     R: [DEV]
-    acceptor: QD
+    acceptor: ARC
     C: [RA, TR]
     I: [AO]
-    staffing: 0.1 DEV
+    staffing: 0.1 DevOps
     expertise: CloudWatch、SNS
     evidence:
       docs: [docs/3_architecture/Infra_architecture/I6_Monitoring/README.md]
@@ -2529,8 +2710,9 @@ requirements:
       c4: I6 监控
       data: CAT-9 AuditLog
 
-  - id: FR-INFRA-004
+  - id: FR-INFRA-005
     cap: INFRA
+    stage: Monitor 监控和费用
     name: 费用控制
     en: Cost controls
     user: AO
@@ -2553,7 +2735,7 @@ requirements:
     acceptor: AO
     C: [QD]
     I: [PM]
-    staffing: 0.05 DEV
+    staffing: 0.05 DevOps
     expertise: AWS Budgets
     evidence:
       docs: [docs/3_architecture/Infra_architecture/I7_Cost/README.md, docs/3_architecture/Infra_architecture/README.md]
@@ -2562,41 +2744,9 @@ requirements:
       c4: I7 费用
       data: 无
 
-  - id: FR-INFRA-005
-    cap: INFRA
-    name: 发布流程与发布前检查
-    en: Release process and checks
-    user: QD
-    objective: 每次发布都可追溯、可回滚，发布前有固定检查
-    why: AD-30 的理由是「只有一个人发布」；增加贡献者后这个前提不再成立
-    behaviour: 系统应按 git sha 构建和标记 image，只在收盘后或周末发布，可按版本回滚，并在发布前运行固定的检查清单
-    status: partial
-    deploy: manual
-    limits: image 在 Quant Developer 本机构建，没有 CI（AD-30）；发布前要通过哪些检查没定（PD-20）
-    gap: CI 和发布前检查清单
-    horizon: Next
-    category: complete
-    reason: 新贡献者加入前就要有
-    depends: []
-    actions: [决定 PD-20, 在 PR 上自动跑 pytest 和 cdk synth]
-    deliverables: [PD-20 的决定, CI 配置]
-    acceptance: [每个合并到 main 的 PR 都有通过的测试记录]
-    A: QD
-    R: [DEV]
-    acceptor: QD
-    C: [RA, TR]
-    I: [AO]
-    staffing: 0.5 DEV
-    expertise: CI/CD、AWS CDK
-    evidence:
-      docs: [docs/3_architecture/Infra_architecture/I2_Compute/README.md, docs/3_architecture/Infra_architecture/README.md]
-      code: [infra/app.py, infra/deploy_config.py]
-      tests: [tests/unit_test/infra/test_deploy_config.py]
-      c4: I2 计算（发布流程）
-      data: 无
-
   - id: FR-INFRA-006
     cap: INFRA
+    stage: Recover 恢复
     name: 事故恢复与备份
     en: Incident recovery and backup
     user: QD
@@ -2619,7 +2769,7 @@ requirements:
     acceptor: RA
     C: [AO]
     I: [TR]
-    staffing: 0.3 DEV
+    staffing: 0.3 DevOps
     expertise: 事故响应、S3 版本恢复
     evidence:
       docs: [docs/3_architecture/Infra_architecture/README.md, docs/3_architecture/Infra_architecture/I3_Storage/README.md]
@@ -2631,18 +2781,18 @@ requirements:
 # ---------------------------------------------------------------- case studies
 examples:
   A:
-    id: FR-AI-006
+    id: FR-AI-002
     title: 案例 A · News Reading Agent
     question: 要不要引入读财经新闻、抽取研究信息的 AI agent？
-    finding: OXS 已经有一个窄版本：只读 Fed 新闻，写摘要和文字假设，由 Quant Researcher 评审；没有结构化事件和信号数据。所以这是扩展，不是从零开始。
-    recommendation: 先用 4 周的评审采纳率（FR-AI-003）和 FOMC 事件研究（FR-RES-009）判断新闻有没有研究价值，再投入扩展。扩展的最低人员是 1 QR + 1 QD。
+    finding: OXS 已经有一个窄版本：只读 Fed 新闻，写摘要和文字假设，由 Researcher 评审；没有结构化事件和信号数据。所以这是扩展，不是从零开始。
+    recommendation: 先用 4 周的评审采纳率（FR-AI-004）和 FOMC 事件研究（FR-RES-007）判断新闻有没有研究价值，再投入扩展。扩展的最低人员是 1 Researcher + 1 Developer。
     stages:
       - {name: 读新闻, en: Reading, now: 已实现：Fed RSS，正文 15 天, output: 原文和新闻目录, decides: 无}
       - {name: 抽取信息, en: Extraction, now: 部分：摘要和文字假设，没有结构化事件, output: 结构化事件（种类、品种、方向、时间）, decides: 无}
-      - {name: 研究信号, en: Research signal, now: 没有, output: 按时点读取的事件特征和事件研究结论, decides: QR 判断有没有研究价值}
-      - {name: 交易决策, en: Trading decision, now: 不允许：agent 不进 rebalance、不下单, output: 只能经策略包、回测和上线评审进入交易, decides: PM 和 AO 按 FR-STR-005}
+      - {name: 研究信号, en: Research signal, now: 没有, output: 按时点读取的事件特征和事件研究结论, decides: Researcher 判断有没有研究价值}
+      - {name: 交易决策, en: Trading decision, now: 不允许：agent 不进 rebalance、不下单, output: 只能经策略包、回测和上线评审进入交易, decides: Portfolio Manager 和 Account Owner 按 FR-STR-005}
     QR:
-      - 选择新闻源：按覆盖面、时效、授权和费用评估（写进 FR-DATA-009 的矩阵）
+      - 选择新闻源：按覆盖面、时效、授权和费用评估（写进 FR-DATA-011 的矩阵）
       - 定义相关的金融事件和事件分类表（例如 FOMC 利率决定、讲话、经济数据发布）
       - 确定每类事件可能影响哪些品种、方向和时间范围
       - 设计可检验的研究假设，写明检验方法和事先定好的通过标准
@@ -2669,17 +2819,17 @@ examples:
       - 每条事件都有发布时刻和第一次看到的时刻，两者都不为空
       - 按过去某个 data_as_of 重放，只返回那个时刻以前已经看到的事件
       - 同一篇新闻在多个来源出现时只算一个事件
-      - QR 对抽样事件人工标注，分类准确率达到 QR 事先写定的阈值
+      - Researcher 对抽样事件人工标注，分类准确率达到 Researcher 事先写定的阈值
       - 每天的 LLM 费用在当天上限内，超出时正常结束并标出触顶
       - 研究信号只在 IS 段下结论；没有任何事件特征直接进入 weights.py
     not_assumed: 不假设 AI 生成的信号能赚钱，也不假设它适合自动交易；交易决策只能经过策略包、回测和上线评审。
 
   B:
-    id: FR-DATA-009
+    id: FR-DATA-011
     title: 案例 B · 研究数据集选择
     question: Oxford Street 需要哪些研究数据，先买哪一个？
     finding: 现有数据只有 IBKR 免费期货数据，README 写明只适合演示；LC4「确定并购买数据」没有方法；qullamaggie_breakout 的卡片需要 Sharadar 美股数据，OXS 没有；ETL README 提到以后接 Tushare、BaoStock；Scorecard 计划用 FRED DTB3。
-    recommendation: Quant Researcher 负责全部研究判断，Data Engineer 或 Quant Developer 只在研究需求定下来以后评估技术接入。管理层先决定资产类别范围。
+    recommendation: Researcher 负责全部研究判断，Data Engineer 或 Developer 只在研究需求定下来以后评估技术接入。管理层先决定资产类别范围。
     QR:
       - 需要哪些数据集，各支持哪个研究问题
       - 覆盖哪些品种和资产类别
@@ -2700,7 +2850,7 @@ examples:
     matrix_columns: [数据集, 资产类别, 品种, 历史深度, 频率, point-in-time, 幸存者偏差, 复权/换月, 供应商, 授权, 成本, 研究价值, 优先级]
     candidates:
       - {name: IBKR 免费期货数据, source: 现在在用, note: 历史很短}
-      - {name: IBKR 付费数据, source: 期货数据能力目录, note: 待 QR 调研}
+      - {name: IBKR 付费数据, source: 期货数据能力目录, note: 待 Researcher 调研}
       - {name: Sharadar SEP / TICKERS, source: qullamaggie_breakout 卡片, note: 美股；需要先定资产类别}
       - {name: Tushare、BaoStock, source: ETL README 第 05 节, note: 中国市场；需要先定资产类别}
       - {name: FRED DTB3, source: Scorecard 计划, note: 无风险利率，已决定用于 Scorecard}
@@ -2709,65 +2859,65 @@ examples:
       - {who: QR, what: 按优先级排序的采购建议，写明不买的理由}
       - {who: DE/QD, what: 排在第一位的数据集的技术接入评估}
     acceptance:
-      - 矩阵覆盖上面全部候选，以及 QR 新增的候选
+      - 矩阵覆盖上面全部候选，以及 Researcher 新增的候选
       - 每一行的 point-in-time、幸存者偏差、授权都填为「是 / 否 / 待确认」，不留空
       - 采购建议写明每个数据集支持哪条研究假设或哪个策略
-      - 管理层根据建议做出采购决定，决定写进 next_update 计划
+      - 管理层根据建议做出采购决定，决定写进 Researcher 的 next_update
       - 第一个采购的数据集按接入新数据供应商的步骤登记进 registry
 
 # ---------------------------------------------------------------- roadmap
 work_packages:
-  - {id: WP-01, horizon: Now, name: 部署后核对, frs: [FR-ALT-001, FR-AI-001, FR-AI-002, FR-AI-004, FR-PERF-002, FR-INFRA-002], owner: QD, staff: 1 QD × 1–2 天, deliver: 计划第 2 部分和架构计划第 3 部分的检查全部勾掉}
-  - {id: WP-02, horizon: Now, name: 研究数据集评估矩阵, frs: [FR-DATA-009], owner: QR, staff: 1 QR, deliver: 评估矩阵和采购建议，管理层决定}
-  - {id: WP-03, horizon: Now, name: 部署每日仿真、确认归因算式, frs: [FR-SIM-002, FR-PERF-003], owner: PA, staff: 0.5 QD + 0.3 PA, deliver: PD-22 决定、daily_sim schedule、算式确认}
-  - {id: WP-04, horizon: Now, name: 期货 PR 4 和 bronze 重放, frs: [FR-DATA-005, FR-DATA-007], owner: QR, staff: 1 QD（或 DE）, deliver: 交易日历、换月日历、重放和本机取数命令}
-  - {id: WP-05, horizon: Now, name: 策略上线评审清单, frs: [FR-STR-005], owner: PM, staff: 0.3 PM + 0.2 RA, deliver: 清单和 strategy_example 的试填}
-  - {id: WP-06, horizon: Now, name: 假设评审节奏和日常监看, frs: [FR-AI-003, FR-RISK-001, FR-OPS-003], owner: QR, staff: 0.1 QR + 0.2 RA, deliver: 4 周的采纳率；RA 的每日风控和对账监看记录}
-  - {id: WP-07, horizon: Now, name: 改正文档不一致, frs: [FR-AI-002, FR-STR-001], owner: QD, staff: 0.1 QD, deliver: 本文附录列出的不一致逐条改正或确认}
-  - {id: WP-08, horizon: Next, name: 期货 PR 5–7：账户字段、Flex 对账、持仓量, frs: [FR-OPS-005, FR-OPS-004, FR-DATA-006], owner: RA, staff: 1 QD + 0.2 RA, deliver: 期货 PR 5、6、7}
-  - {id: WP-09, horizon: Next, name: 期货 PR 8–9：订单类型和风控规则, frs: [FR-EXEC-004, FR-EXEC-005, FR-RISK-003], owner: TR, staff: 1 QD + 0.2 TR + 0.2 RA, deliver: 期货 PR 8、PR 9 设计草案}
-  - {id: WP-10, horizon: Next, name: 按调仓时间点运行（日内 PR 2–4）, frs: [FR-DATA-003, FR-PERF-004, FR-STR-004, FR-SIM-006, FR-RISK-002, FR-EXEC-001], owner: PA, staff: 1 QD + 0.3 QR, deliver: 日内历史实测和日内 PR 2–4}
-  - {id: WP-11, horizon: Next, name: 研究基础：实验记录、因子库、时序评价、稳健性, frs: [FR-RES-007, FR-RES-005, FR-RES-006, FR-SIM-007, FR-AI-005, FR-RES-001, FR-SIM-001], owner: QR, staff: 1 QR + 0.5 QD, deliver: 实验记录、因子卡片 v2、eval/ts、稳健性模板}
-  - {id: WP-12, horizon: Next, name: 经济日历和事件研究, frs: [FR-ALT-002, FR-RES-009], owner: QR, staff: 1 QR + 0.3 DE, deliver: 事件日历和第一份 FOMC 事件研究}
-  - {id: WP-13, horizon: Next, name: News Reading Agent 扩展（有证据后）, frs: [FR-AI-006], owner: QR, staff: 1 QR + 1 QD, deliver: 案例 A 的交付物}
-  - {id: WP-14, horizon: Next, name: 成交质量、成本校准和换月检查, frs: [FR-EXEC-006, FR-SIM-003, FR-EXEC-002, FR-OPS-006], owner: TR, staff: 0.5 PA + 0.2 QD + 0.1 TR, deliver: 成交质量月报、校准后的成本配置、换月检查清单、人工干预记录模板}
-  - {id: WP-15, horizon: Next, name: CI、发布前检查、告警分派和紧急演练, frs: [FR-INFRA-005, FR-INFRA-003, FR-OPS-002, FR-RISK-005], owner: QD, staff: 0.5 DEV + 0.1 RA, deliver: CI、PD-20 决定、告警分派、紧急操作演练、Risk Navigator 决定}
-  - {id: WP-16, horizon: Next, name: 统一权重调整规则, frs: [FR-PORT-001, FR-SIM-004], owner: PM, staff: 0.5 QD, deliver: risk_adjust_weights 和回测共用}
-  - {id: WP-17, horizon: Next, name: 第一个研究级策略的数据接入, frs: [FR-DATA-001, FR-DATA-008, FR-STR-001], owner: QR, staff: 0.5 DE + 0.3 QR, deliver: WP-02 推荐的数据集接入、数据质量规则}
-  - {id: WP-18, horizon: Later, name: 真实资金准备包, frs: [FR-OPS-007, FR-EXEC-007, FR-RISK-004, FR-INFRA-006, FR-INFRA-004], owner: AO, staff: 0.5 QD + 0.5 RA + 0.3 DEV, deliver: 上线条件清单、压力测试、事故手册、行情订阅决定}
-  - {id: WP-19, horizon: Later, name: 基金 Scorecard, frs: [FR-PORT-002, FR-PERF-005], owner: AO, staff: 1 QD + 0.3 PA, deliver: Scorecard PR 12–14}
-  - {id: WP-20, horizon: Later, name: 多策略组合层和研究扩展, frs: [FR-PORT-003, FR-PORT-004, FR-PERF-006, FR-RES-008, FR-ALT-003, FR-DATA-004, FR-STR-003], owner: PM, staff: 0.5 QR + 0.3 QD, deliver: 有第二个研究级策略后再启动}
-  - {id: WP-21, horizon: Later, name: 维护项（随相关工作一起做）, frs: [FR-DATA-002, FR-RES-002, FR-RES-003, FR-RES-004, FR-STR-002, FR-SIM-005, FR-EXEC-003, FR-OPS-001, FR-PERF-001, FR-INFRA-001], owner: QD, staff: 不单独排人, deliver: 各条需求表里的小改进}
+  - {id: WP-01, horizon: Now, name: 部署后核对, frs: [FR-DATA-008, FR-AI-001, FR-AI-003, FR-AI-006, FR-PERF-004, FR-INFRA-003], owner: QD, staff: 1 Developer × 1–2 天, deliver: 计划第 2 部分和架构计划第 3 部分的检查全部勾掉}
+  - {id: WP-02, horizon: Now, name: 研究数据集评估矩阵, frs: [FR-DATA-011], owner: QR, staff: 1 Researcher, deliver: 评估矩阵和采购建议，管理层决定}
+  - {id: WP-03, horizon: Now, name: 部署每日仿真、确认归因算式, frs: [FR-SIM-004, FR-PERF-002], owner: RA, staff: 0.5 Developer + 0.3 Risk, deliver: PD-22 决定、daily_sim schedule、算式确认}
+  - {id: WP-04, horizon: Now, name: 期货 PR 4 和 bronze 重放, frs: [FR-DATA-004, FR-DATA-007], owner: QR, staff: 1 Developer（或 Data Engineer）, deliver: 交易日历、换月日历、重放和本机取数命令}
+  - {id: WP-05, horizon: Now, name: 策略上线评审清单, frs: [FR-STR-005], owner: PM, staff: 0.3 Portfolio Manager + 0.2 Risk, deliver: 清单和 strategy_example 的试填}
+  - {id: WP-06, horizon: Now, name: 假设评审节奏和日常监看, frs: [FR-AI-004, FR-RISK-001, FR-OPS-005], owner: QR, staff: 0.1 Researcher + 0.2 Risk, deliver: 4 周的采纳率；Risk 的每日风控和对账监看记录}
+  - {id: WP-07, horizon: Now, name: 改正文档不一致, frs: [FR-AI-003, FR-STR-001], owner: QD, staff: 0.1 Developer, deliver: 本文附录列出的不一致逐条改正或确认}
+  - {id: WP-08, horizon: Next, name: 期货 PR 5–7：账户字段、Flex 对账、持仓量, frs: [FR-OPS-006, FR-OPS-007, FR-DATA-002], owner: RA, staff: 1 Developer + 0.2 Risk, deliver: 期货 PR 5、6、7}
+  - {id: WP-09, horizon: Next, name: 期货 PR 8–9：订单类型和风控规则, frs: [FR-EXEC-005, FR-EXEC-006, FR-RISK-002], owner: TR, staff: 1 Developer + 0.2 Trader + 0.2 Risk, deliver: 期货 PR 8、PR 9 设计草案}
+  - {id: WP-10, horizon: Next, name: 按调仓时间点运行（日内 PR 2–4）, frs: [FR-DATA-001, FR-PERF-005, FR-STR-003, FR-SIM-007, FR-RISK-003, FR-EXEC-001], owner: QR, staff: 1 Developer + 0.3 Researcher, deliver: 日内历史实测和日内 PR 2–4}
+  - {id: WP-11, horizon: Next, name: 研究基础：实验记录、因子库、时序评价、稳健性, frs: [FR-RES-008, FR-RES-006, FR-RES-003, FR-SIM-003, FR-AI-005, FR-RES-009, FR-SIM-001], owner: QR, staff: 1 Researcher + 0.5 Developer, deliver: 实验记录、因子卡片 v2、eval/ts、稳健性模板}
+  - {id: WP-12, horizon: Next, name: 经济日历和事件研究, frs: [FR-DATA-009, FR-RES-007], owner: QR, staff: 1 Researcher + 0.3 Data Engineer, deliver: 事件日历和第一份 FOMC 事件研究}
+  - {id: WP-13, horizon: Next, name: News Reading Agent 扩展（有证据后）, frs: [FR-AI-002], owner: QR, staff: 1 Researcher + 1 Developer, deliver: 案例 A 的交付物}
+  - {id: WP-14, horizon: Next, name: 成交质量、成本校准和换月检查, frs: [FR-EXEC-007, FR-SIM-005, FR-EXEC-002, FR-OPS-004], owner: TR, staff: 0.5 Researcher + 0.2 Developer + 0.1 Trader, deliver: 成交质量月报、校准后的成本配置、换月检查清单、人工干预记录模板}
+  - {id: WP-15, horizon: Next, name: CI、发布前检查、告警分派和紧急演练, frs: [FR-INFRA-001, FR-INFRA-004, FR-OPS-003, FR-RISK-004], owner: QD, staff: 0.5 DevOps + 0.1 Risk, deliver: CI、PD-20 决定、告警分派、紧急操作演练、Risk Navigator 决定}
+  - {id: WP-16, horizon: Next, name: 统一权重调整规则, frs: [FR-PORT-002, FR-SIM-006], owner: PM, staff: 0.5 Developer, deliver: risk_adjust_weights 和回测共用}
+  - {id: WP-17, horizon: Next, name: 第一个研究级策略的数据接入, frs: [FR-DATA-006, FR-DATA-012, FR-STR-001], owner: QR, staff: 0.5 Data Engineer + 0.3 Researcher, deliver: WP-02 推荐的数据集接入、数据质量规则}
+  - {id: WP-18, horizon: Later, name: 真实资金准备包, frs: [FR-OPS-002, FR-EXEC-003, FR-RISK-005, FR-INFRA-006, FR-INFRA-005], owner: AO, staff: 0.5 Developer + 0.5 Risk + 0.3 DevOps, deliver: 上线条件清单、压力测试、事故手册、行情订阅决定}
+  - {id: WP-19, horizon: Later, name: 基金 Scorecard, frs: [FR-PORT-003, FR-PERF-006], owner: AO, staff: 1 Developer + 0.3 Risk, deliver: Scorecard PR 12–14}
+  - {id: WP-20, horizon: Later, name: 多策略组合层和研究扩展, frs: [FR-PORT-001, FR-PORT-004, FR-PERF-003, FR-RES-005, FR-DATA-010, FR-DATA-003, FR-STR-002], owner: PM, staff: 0.5 Researcher + 0.3 Developer, deliver: 有第二个研究级策略后再启动}
+  - {id: WP-21, horizon: Later, name: 维护项（随相关工作一起做）, frs: [FR-DATA-005, FR-RES-001, FR-RES-002, FR-RES-004, FR-STR-004, FR-SIM-002, FR-EXEC-004, FR-OPS-001, FR-PERF-001, FR-INFRA-002], owner: QD, staff: 不单独排人, deliver: 各条需求表里的小改进}
 
 # Each view is drawn as one left-to-right dependency diagram; edges come from depends
 dependency_views:
   - name: 关键路径：数据 → 研究 → 上线评审 → 真实资金
-    ids: [FR-DATA-009, FR-DATA-001, FR-RES-007, FR-RES-006, FR-SIM-007, FR-STR-005, FR-RISK-004, FR-EXEC-007, FR-INFRA-005, FR-INFRA-006, FR-OPS-004, FR-OPS-007]
+    ids: [FR-DATA-011, FR-DATA-006, FR-RES-008, FR-RES-003, FR-SIM-003, FR-STR-005, FR-RISK-005, FR-EXEC-003, FR-INFRA-001, FR-INFRA-006, FR-OPS-007, FR-OPS-002]
   - name: 交易与对账：期货 PR 4–9 和基金 Scorecard
-    ids: [FR-DATA-007, FR-DATA-005, FR-DATA-006, FR-OPS-005, FR-OPS-004, FR-EXEC-004, FR-EXEC-005, FR-RISK-003, FR-PORT-002, FR-PERF-005]
+    ids: [FR-DATA-007, FR-DATA-004, FR-DATA-002, FR-OPS-006, FR-OPS-007, FR-EXEC-005, FR-EXEC-006, FR-RISK-002, FR-PORT-003, FR-PERF-006]
   - name: 仿真、日内和归因
-    ids: [FR-SIM-002, FR-PERF-003, FR-EXEC-006, FR-SIM-003, FR-DATA-003, FR-PERF-004, FR-STR-004, FR-SIM-006, FR-PORT-001, FR-SIM-004]
+    ids: [FR-SIM-004, FR-PERF-002, FR-EXEC-007, FR-SIM-005, FR-DATA-001, FR-PERF-005, FR-STR-003, FR-SIM-007, FR-PORT-002, FR-SIM-006]
   - name: 新闻、事件和 AI
-    ids: [FR-ALT-001, FR-AI-001, FR-AI-002, FR-AI-003, FR-DATA-009, FR-ALT-002, FR-DATA-003, FR-RES-009, FR-RES-007, FR-AI-005, FR-AI-006]
+    ids: [FR-DATA-008, FR-AI-001, FR-AI-003, FR-AI-004, FR-DATA-011, FR-DATA-009, FR-DATA-001, FR-RES-007, FR-RES-008, FR-AI-005, FR-AI-002]
 
 # Candidate capabilities from the brief, checked against the repository before calling them new
 candidates_checked:
-  - {name: Research dataset selection, exists: LC4 是没有方法的人工步骤, result: 新提议, id: FR-DATA-009}
-  - {name: Alternative data integration, exists: 没有, result: 新提议, id: FR-ALT-003}
-  - {name: Financial news agent, exists: Fed 新闻 + 假设 agent 已部署, result: 扩展已有功能, id: FR-AI-006}
-  - {name: Economic calendar integration, exists: 没有（只有事后的 Fed 新闻）, result: 新提议, id: FR-ALT-002}
-  - {name: Event-driven research, exists: 没有, result: 新提议, id: FR-RES-009}
-  - {name: Research experiment tracking, exists: 没有；回测结果只在本机、每次覆盖, result: 新提议, id: FR-RES-007}
-  - {name: Factor libraries, exists: factor_library.md 有 1 张卡片, result: 完成部分实现, id: FR-RES-005}
-  - {name: Data quality monitoring, exists: 只有新鲜度告警, result: 完成部分实现, id: FR-DATA-008}
-  - {name: Intraday simulation, exists: 日内 PR 4 已计划, result: 已计划, id: FR-SIM-006}
-  - {name: Transaction cost modelling, exists: 固定手续费和滑点假设, result: 完成部分实现, id: FR-SIM-003}
-  - {name: Portfolio optimisation, exists: 没有；research_spec M7 只有标题, result: 新提议（探索）, id: FR-PORT-003}
-  - {name: Stress testing, exists: 没有；research_spec M6.1 只有标题, result: 新提议, id: FR-RISK-004}
-  - {name: Automated reconciliation, exists: 每日对账表已实现；Flex 对账已计划, result: 已计划, id: FR-OPS-004}
-  - {name: Execution quality analysis, exists: 滑点、成交率已有，缺基准和汇总, result: 完成部分实现, id: FR-EXEC-006}
-  - {name: Performance attribution, exists: 实盘减仿真归因已有；按品种贡献没有, result: 部分实现 + 新提议, id: FR-PERF-006}
-  - {name: Research dashboards, exists: OXS-Strategy 第 02 节 Research 没有数据, result: 并入实验记录, id: FR-RES-007}
+  - {name: Research dataset selection, exists: LC4 是没有方法的人工步骤, result: 新提议, id: FR-DATA-011}
+  - {name: Alternative data integration, exists: 没有, result: 新提议, id: FR-DATA-010}
+  - {name: Financial news agent, exists: Fed 新闻 + 假设 agent 已部署, result: 扩展已有功能, id: FR-AI-002}
+  - {name: Economic calendar integration, exists: 没有（只有事后的 Fed 新闻）, result: 新提议, id: FR-DATA-009}
+  - {name: Event-driven research, exists: 没有, result: 新提议, id: FR-RES-007}
+  - {name: Research experiment tracking, exists: 没有；回测结果只在本机、每次覆盖, result: 新提议, id: FR-RES-008}
+  - {name: Factor libraries, exists: factor_library.md 有 1 张卡片, result: 完成部分实现, id: FR-RES-006}
+  - {name: Data quality monitoring, exists: 只有新鲜度告警, result: 完成部分实现, id: FR-DATA-012}
+  - {name: Intraday simulation, exists: 日内 PR 4 已计划, result: 已计划, id: FR-SIM-007}
+  - {name: Transaction cost modelling, exists: 固定手续费和滑点假设, result: 完成部分实现, id: FR-SIM-005}
+  - {name: Portfolio optimisation, exists: 没有；research_spec M7 只有标题, result: 新提议（探索）, id: FR-PORT-001}
+  - {name: Stress testing, exists: 没有；research_spec M6.1 只有标题, result: 新提议, id: FR-RISK-005}
+  - {name: Automated reconciliation, exists: 每日对账表已实现；Flex 对账已计划, result: 已计划, id: FR-OPS-007}
+  - {name: Execution quality analysis, exists: 滑点、成交率已有，缺基准和汇总, result: 完成部分实现, id: FR-EXEC-007}
+  - {name: Performance attribution, exists: 实盘减仿真归因已有；按品种贡献没有, result: 部分实现 + 新提议, id: FR-PERF-003}
+  - {name: Research dashboards, exists: OXS-Strategy 第 02 节 Research 没有数据, result: 并入实验记录, id: FR-RES-008}
 
 discrepancies:
   - topic: 经济假设 agent 的部署状态
@@ -2789,7 +2939,7 @@ discrepancies:
   - topic: qullamaggie_breakout 的数据
     doc: 策略卡片的数据源是 Sharadar SEP、TICKERS（美股）
     fact: OXS 的 ETL 只有 IBKR 期货和 Fed 新闻；这个策略没有配置和代码，不能在 OXS 上运行
-    fix: 由 FR-DATA-009 决定是否需要美股数据
+    fix: 由 FR-DATA-011 决定是否需要美股数据
   - topic: 网络资源的 Name tag
     doc: 文档和 AD-27 写 rt-public-a、igw-oxs
     fact: 实际是 subnet-public-a、oxs（架构计划第 3 部分第 7 条已记下，等决定）
@@ -2797,55 +2947,56 @@ discrepancies:
   - topic: research_spec 的空章节
     doc: research_spec.md M6 风险与成本、M7 组合构建、M8 回测与执行只有标题
     fact: 代码里只有固定的成本假设和单一的回测报告；不是矛盾，是没定义
-    fix: 由 FR-SIM-003、FR-RISK-004、FR-PORT-003、FR-SIM-007 补
+    fix: 由 FR-SIM-005、FR-RISK-005、FR-PORT-001、FR-SIM-003 补
 
 assumptions:
   - 状态以 a5937a4（2026-12-29）为准；没有登录 AWS 和 IBKR，部署状态来自 Infra 文档、CDK 代码和计划里的部署记录
   - 人员建议都是管理建议；仓库里没有现有人员和人数的信息，本文不判断哪个岗位有缺口
-  - Data Engineer、DevOps / Infrastructure Engineer、AI / ML Engineer 在 roles.csv 里没有，现在由 Quant Developer 兼任；Performance Analyst 对应 roles.csv 的 Simulation / Performance
-  - 已有 component 的业务负责人沿用 workspace.dsl 的验收岗位（例如 agents/hypothesis.py 由 Strategy / Portfolio Manager 验收）
+  - Data Engineer、DevOps / Infrastructure Engineer、AI / ML Engineer 是 Developer 的三个专业方向，在 roles.csv 里都算 Developer
+  - 回测和成本假设归 Researcher，每日仿真、每日盈亏和实盘归因归 Risk，这样核对表现的岗位不是做策略的岗位
+  - 已有 component 的业务负责人沿用 workspace.dsl 的验收岗位（例如 agents/hypothesis.py 由 Portfolio Manager 验收）
   - 优先级是为管理层讨论给出的判断，不是已经决定的事；本文不写交付日期和预算
   - 「（本文判断）」标出的句子是分析结论，不是仓库里的事实
 
 questions:
-  - 资产类别范围：只做 CME 期货，还是也研究美股（qullamaggie_breakout）和中国市场（Tushare、BaoStock）？这决定 FR-DATA-009 的候选范围
+  - 资产类别范围：只做 CME 期货，还是也研究美股（qullamaggie_breakout）和中国市场（Tushare、BaoStock）？这决定 FR-DATA-011 的候选范围
   - 数据和行情预算：付费历史数据和实时行情订阅的费用上限是多少？
-  - 真实资金的条件：谁是 Account Owner 的最终决定人，FR-OPS-007 的条件由谁签字？
+  - 真实资金的条件：谁是 Account Owner 的最终决定人，FR-OPS-002 的条件由谁签字？
   - 报告的读者（registry R8）：回测报告和表现评估报告给谁看？
   - 每个数据域的负责人（registry R8）：是否按本文的业务负责人指定？
-  - AI / ML Engineer：是否等 FR-AI-006 的证据出来再决定招聘？
+  - AI / ML Engineer：是否等 FR-AI-002 的证据出来再决定招聘？
 
 exec_summary:
   title: OXS 已能在 paper 账户上全自动运行一个演示策略；研究级数据和策略是最大的缺口
   can_do:
     - 每个工作日自动采集 6 个 CME 微型期货的行情和 Fed 新闻，按版本保存，能复现当时看到的数据
-    - 每个交易日用 LLM 把新闻变成摘要和经济假设，交 Quant Researcher 评审
+    - 每个交易日用 LLM 把新闻变成摘要和经济假设，交 Researcher 评审
     - strategy_example 在 IBKR paper 账户上每天 14 次自动调仓，每次下单前做全部风控检查
     - 收盘后自动算策略盈亏、写 4 页报告、和 IBKR 净值对账，回撤到线自动降仓并告警
-    - Quant Researcher 在本机评价因子、回测；每日仿真有代码，要手动运行
+    - Researcher 在本机评价因子、回测；每日仿真有代码，要手动运行
   limits:
     - 数据：只有 IBKR 免费数据，历史很短，README 写明只适合演示，不能用于真实研究
     - 策略：唯一能运行的策略是格式演示，还没有研究级策略
     - 对照：每日仿真没部署，多数交易日没有收益归因
-    - 运营：发布、告警、紧急操作都只靠 Quant Developer 一个人
+    - 运营：发布、告警、紧急操作都只靠 Developer 一个人
     - 真实资金：代码只接受 paper 账户；上线条件（PD-20、PD-21、NFR-8）还没定
   top5:
-    - {ids: [FR-DATA-009], who: QR, text: 研究数据集评估矩阵和采购建议}
-    - {ids: [FR-SIM-002, FR-PERF-003], who: QD + PA, text: 部署每日仿真，确认收益归因算式}
+    - {ids: [FR-DATA-011], who: QR, text: 研究数据集评估矩阵和采购建议}
+    - {ids: [FR-SIM-004, FR-PERF-002], who: QD + RA, text: 部署每日仿真，确认收益归因算式}
     - {ids: [FR-STR-005], who: PM + RA, text: 写策略上线评审清单}
-    - {ids: [FR-RES-007, FR-RES-006], who: QR + QD, text: 研究实验记录和时序因子评价}
-    - {ids: [FR-DATA-005, FR-OPS-005, FR-OPS-004], who: QD + RA, text: 期货 PR 4–6：日历、账户字段、Flex 对账}
+    - {ids: [FR-RES-008, FR-RES-003], who: QR + QD, text: 研究实验记录和时序因子评价}
+    - {ids: [FR-DATA-004, FR-OPS-006, FR-OPS-007], who: QD + RA, text: 期货 PR 4–6：日历、账户字段、Flex 对账}
   staffing:
-    - Quant Researcher 最关键：关键路径的起点，没有工程替代
-    - Quant Developer 其次：全部已计划的 PR；现在兼任数据、运维和 AI 工程
-    - 真实资金前：Risk Analyst 到位，DevOps 可由第二个 Quant Developer 兼任
+    - Researcher 最关键：关键路径的起点，没有工程替代
+    - Developer 其次：全部已计划的 PR；现在兼任数据、运维和 AI 工程
+    - 真实资金前：Risk 到位，DevOps 可由第二个 Developer 兼任
     - 先不招 AI / ML Engineer：等 News Reading Agent 的证据
 
 team_models:
   - {name: 每条需求的最低人员, text: 每条需求表里的「最低人员」只说明做这一条要什么人，不能相加：大部分是兼任的零点几个人，而且同一个人会做多条}
-  - {name: 共享的人员, text: 同一岗位的多条需求排队由同一个人做；例如期货 PR 4–9 都由同一个 Quant Developer 按顺序做}
-  - {name: 顺序交付的最小团队, text: 1 Quant Researcher + 1 Quant Developer；PM、RA、TR、PA 的验收由管理层指定兼任的人。Now 的 7 个工作包可以做完，Next 要排队}
-  - {name: 并行交付的建议团队, text: 2 Quant Researcher + 2 Quant Developer（其中一个兼 Data Engineer 和 DevOps）+ 0.5 Risk Analyst；PM、TR、PA 兼任。研究、交易扩展、日内三条线可以同时推进}
+  - {name: 共享的人员, text: 同一岗位的多条需求排队由同一个人做；例如期货 PR 4–9 都由同一个 Developer 按顺序做}
+  - {name: 顺序交付的最小团队, text: 1 Researcher + 1 Developer；Portfolio Manager、Risk、Trader、Architect 的验收由管理层指定兼任的人。Now 的 7 个工作包可以做完，Next 要排队}
+  - {name: 并行交付的建议团队, text: 2 Researcher + 2 Developer（其中一个兼 Data Engineer 和 DevOps）+ 0.5 Risk；Portfolio Manager、Trader、Architect 兼任。研究、交易扩展、日内三条线可以同时推进}
 
 use_cases:
   - name: 研究与数据
@@ -2853,47 +3004,47 @@ use_cases:
     left: [QR, PM]
     right: [IBKR 数据, Fed 新闻, Amazon Bedrock]
     cases:
-      - {label: 读取时点行情, id: FR-DATA-002, actors: [QR, IBKR 数据]}
-      - {label: 评价因子, id: FR-RES-003, actors: [QR]}
+      - {label: 读取时点行情, id: FR-DATA-005, actors: [QR, IBKR 数据]}
+      - {label: 评价因子, id: FR-RES-002, actors: [QR]}
       - {label: 回测策略, id: FR-SIM-001, actors: [QR, PM]}
       - {label: 读新闻摘要, id: FR-AI-001, actors: [QR, Fed 新闻, Amazon Bedrock]}
-      - {label: 评审经济假设, id: FR-AI-003, actors: [QR]}
-      - {label: 选择研究数据集, id: FR-DATA-009, actors: [QR, PM]}
-      - {label: 记录研究实验, id: FR-RES-007, actors: [QR]}
-      - {label: 研究事件影响, id: FR-RES-009, actors: [QR, Fed 新闻]}
+      - {label: 评审经济假设, id: FR-AI-004, actors: [QR]}
+      - {label: 选择研究数据集, id: FR-DATA-011, actors: [QR, PM]}
+      - {label: 记录研究实验, id: FR-RES-008, actors: [QR]}
+      - {label: 研究事件影响, id: FR-RES-007, actors: [QR, Fed 新闻]}
   - name: 上线与调仓
     title: 调仓、风控、下单已经自动；上线评审和人工干预还没有规范
     left: [PM, QD, RA]
     right: [EventBridge 定时器, IBKR, TR]
     cases:
-      - {label: 干跑调仓, id: FR-STR-002, actors: [PM, QD]}
+      - {label: 干跑调仓, id: FR-STR-004, actors: [PM, QD]}
       - {label: 上线 deployment, id: FR-OPS-001, actors: [QD, PM]}
       - {label: 定时调仓, id: FR-EXEC-001, actors: [EventBridge 定时器]}
       - {label: 下单前风控, id: FR-RISK-001, actors: [RA]}
-      - {label: 提交订单, id: FR-EXEC-003, actors: [IBKR, TR]}
-      - {label: 紧急撤单平仓, id: FR-OPS-002, actors: [QD, IBKR]}
-      - {label: 人工干预, id: FR-OPS-006, actors: [TR]}
+      - {label: 提交订单, id: FR-EXEC-004, actors: [IBKR, TR]}
+      - {label: 紧急撤单平仓, id: FR-OPS-003, actors: [QD, IBKR]}
+      - {label: 人工干预, id: FR-OPS-004, actors: [TR]}
       - {label: 上线评审, id: FR-STR-005, actors: [PM, RA]}
   - name: 收盘后评估
     title: 盈亏、报告、每日对账已经自动；归因要靠手动仿真，Flex 对账和基金业绩是计划
-    left: [PA, PM, RA]
+    left: [PM, RA]
     right: [IBKR, AO]
     cases:
-      - {label: 算策略每日盈亏, id: FR-PERF-001, actors: [PA, IBKR]}
-      - {label: 看表现评估报告, id: FR-PERF-002, actors: [PM, RA]}
-      - {label: 每日仿真, id: FR-SIM-002, actors: [PA]}
-      - {label: 实盘和仿真归因, id: FR-PERF-003, actors: [PA, PM]}
-      - {label: 每日对账, id: FR-OPS-003, actors: [RA, IBKR]}
-      - {label: Flex 结单对账, id: FR-OPS-004, actors: [RA, IBKR]}
-      - {label: 基金 Scorecard, id: FR-PERF-005, actors: [AO, PM]}
+      - {label: 算策略每日盈亏, id: FR-PERF-001, actors: [RA, IBKR]}
+      - {label: 看表现评估报告, id: FR-PERF-004, actors: [PM, RA]}
+      - {label: 每日仿真, id: FR-SIM-004, actors: [RA]}
+      - {label: 实盘和仿真归因, id: FR-PERF-002, actors: [RA, PM]}
+      - {label: 每日对账, id: FR-OPS-005, actors: [RA, IBKR]}
+      - {label: Flex 结单对账, id: FR-OPS-007, actors: [RA, IBKR]}
+      - {label: 基金 Scorecard, id: FR-PERF-006, actors: [AO, PM]}
   - name: 平台运维
     title: 定时运行、告警、费用停用已经部署；发布检查和事故恢复还没定
     left: [QD, DEV]
     right: [AWS, AO]
     cases:
-      - {label: 定时运行任务, id: FR-INFRA-001, actors: [AWS, QD]}
-      - {label: 收告警、看 dashboard, id: FR-INFRA-003, actors: [QD, DEV]}
-      - {label: LLM 费用控制, id: FR-AI-004, actors: [QD, AWS]}
-      - {label: 费用到线停用, id: FR-INFRA-004, actors: [AO, AWS]}
-      - {label: 发布和回滚, id: FR-INFRA-005, actors: [QD, DEV]}
+      - {label: 定时运行任务, id: FR-INFRA-002, actors: [AWS, QD]}
+      - {label: 收告警、看 dashboard, id: FR-INFRA-004, actors: [QD, DEV]}
+      - {label: LLM 费用控制, id: FR-AI-006, actors: [QD, AWS]}
+      - {label: 费用到线停用, id: FR-INFRA-005, actors: [AO, AWS]}
+      - {label: 发布和回滚, id: FR-INFRA-001, actors: [QD, DEV]}
       - {label: 事故恢复, id: FR-INFRA-006, actors: [DEV, AO]}

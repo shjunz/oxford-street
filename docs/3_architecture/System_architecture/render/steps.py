@@ -37,7 +37,7 @@ SCENES = {
     "MD": ("data_update 行情数据更新", "每日休市后增量更新，第一次即全量"),
     "FN": ("data_update_fed Fed 新闻下载", "每日休市后"),
     "HY": ("research_hypothesis 经济假设", "每个交易日 17:15（芝加哥时间），在新闻下载之后"),
-    "BT": ("backtest 回测", "Quant Developer 在本机手动运行，不需要账户"),
+    "BT": ("backtest 回测", "Developer 在本机手动运行，不需要账户"),
     "DS": ("daily_sim 每日仿真", "每个交易日，data_update 成功后自动运行"),
 }
 # Folder of each task workflow under C2_Container/: its Workflow_<scene> and C2_<scene> (TK has none)

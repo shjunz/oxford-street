@@ -2,7 +2,7 @@
 
 本文件讲 Oxford Street 的程序在 AWS 上**怎么运行**。程序怎么分见 C4（[workspace.dsl](../System_architecture/render/workspace.dsl)）；数据怎么流、bucket 里的路径和保留规则见 D4（[D3.1](../Data_architecture/D3_physical/D3-1-storage-layout.svg)）。
 
-`oxs-storage`、`oxs-network`、`oxs-identity`、`oxs-compute`、`oxs-ops` 五个 stack 都已部署，CDK 代码在 `infra/`；`strategy_example` 的 paper schedule 已启用；部署步骤见 [I2 计算](I2_Compute/README.md) 的环境与 stack、发布流程，还没做的事见 [待办计划](../../5_next_update/src_update/2026_12_28_plan.md) 第 2、7 部分。
+`oxs-storage`、`oxs-network`、`oxs-identity`、`oxs-compute`、`oxs-ops` 五个 stack 都已部署，CDK 代码在 `infra/`；`strategy_example` 的 paper schedule 已启用；部署步骤见 [I2 计算](I2_Compute/README.md) 的环境与 stack、发布流程，还没做的事见 [Ops 的 next_update](../../5_CICD/5_Ops/next_update/next_update.md)。
 
 基础设施文档分三级，和 C4 的 System_architecture 一样从总览往下看：
 
@@ -21,7 +21,7 @@
 
 ## 1. 总览
 
-每个交易日，EventBridge Scheduler 按策略的调仓时间、收盘后、休市后各启动一次临时的 ECS Fargate task。task 跑几分钟：从 S3 取回上次的记录，经 ib-gateway 服务连 IBKR 读账户、下单，再把记录存回 S3，然后停止。ib-gateway 一直登录 IBKR，是唯一长时间运行的部分；paper 阶段它只在这些 task 前后的时间窗口内运行（AD-55）。所有数据和运行记录都在一个 S3 bucket 里；回测和部署在 Quant Developer 本机做。
+每个交易日，EventBridge Scheduler 按策略的调仓时间、收盘后、休市后各启动一次临时的 ECS Fargate task。task 跑几分钟：从 S3 取回上次的记录，经 ib-gateway 服务连 IBKR 读账户、下单，再把记录存回 S3，然后停止。ib-gateway 一直登录 IBKR，是唯一长时间运行的部分；paper 阶段它只在这些 task 前后的时间窗口内运行（AD-55）。所有数据和运行记录都在一个 S3 bucket 里；回测和部署在 Developer 本机做。
 
 基础设施按 domain 分成 7 个文件夹，每个 domain 管一组 AWS service。我们创建的资源只列在各 domain README 的资源表里，表由 `cdk synth` 生成，名字以它为准。
 
@@ -35,7 +35,7 @@
 | [I6 监控](I6_Monitoring/README.md) | 日志、metric、dashboard、alarm、通知、自动停用；运维 | CloudWatch、EventBridge、SNS、Lambda | `ops_stack.py`、`dashboards.py`、`alert_messages.py`、`cost_stop.py` | I6 |
 | [I7 费用](I7_Cost/README.md) | 费用线、每个 service 的费用估算 | AWS Budgets、Cost Explorer | `ops_stack.py` | I7 |
 
-总览图 I0 只画 AWS 账号和 Region、7 个 domain 和外部系统（IBKR、Amazon Bedrock、Federal Reserve Board、Quant Developer 本机），不画代码；每个 task 怎么启动、开始和结束时读写哪些文件见 I2，哪个代码包跑在哪个任务里见 C2。
+总览图 I0 只画 AWS 账号和 Region、7 个 domain 和外部系统（IBKR、Amazon Bedrock、Federal Reserve Board、Developer 本机），不画代码；每个 task 怎么启动、开始和结束时读写哪些文件见 I2，哪个代码包跑在哪个任务里见 C2。
 
 ![I0 AWS 总览](I0-aws-overview.svg)
 
@@ -48,7 +48,7 @@
 | 环境 | IBKR 账户 | 在哪运行 | AWS 账号 | 选法 |
 |---|---|---|---|---|
 | prod | Account Owner 的账户（先 paper，再真实资金） | AWS | prod 账号（ID 在 `.env` 的 `OXS_PROD_AWS_ACCOUNT`，AD-42） | `cdk -c env=prod` |
-| dev | Quant Developer 的账户（paper） | 本机；以后部署到 AWS 时另开一个账号 | — | `cdk -c env=dev` |
+| dev | Developer 的账户（paper） | 本机；以后部署到 AWS 时另开一个账号 | — | `cdk -c env=dev` |
 
 ### 2.2 非功能需求
 
@@ -64,11 +64,11 @@
 | NFR-8 | 数据 | MVP 不做账号外的备份，用真实资金前再定 |
 | NFR-9 | 数据 | 日志保留 30 天；S3 上的运行记录永久保留，不加对象锁 |
 | NFR-10 | 安全 | 个人或家庭账户，没有合规要求 |
-| NFR-11 | 安全 | 只有 Quant Developer 进 AWS |
+| NFR-11 | 安全 | 只有 Developer 进 AWS |
 | NFR-12 | 安全 | 接受 public subnet 加 public IP、只靠 security group 挡 inbound |
 | NFR-13 | 安全 | 所有进 AWS 的人（含 root）都必须开 MFA |
 | NFR-14 | 成本 | 测试阶段：AWS 当月用量（不算 Amazon Bedrock，Bedrock 见 NFR-21；不扣 credit）预测超过 $10 提前通知，实际超过 $7 通知，实际到 $10 自动停用；正式上线前重新定 |
-| NFR-15 | 运维 | 只有 Quant Developer 处理问题；交易时段 30 分钟内看 alarm |
+| NFR-15 | 运维 | 只有 Developer 处理问题；交易时段 30 分钟内看 alarm |
 | NFR-16 | 运维 | alarm 发邮件加手机推送，不打电话 |
 | NFR-17 | 运维 | 只在周末或收盘后部署 |
 | NFR-18 | 规模 | 一年内同时上线的策略不超过 5 个 |
@@ -108,7 +108,7 @@
 | AD-18 | 只在周末或收盘后发布；例外：只改 oxs-live 的紧急修复可以在交易时段发布 | 发布时 Gateway 可能断开；只改 oxs-live 不碰 Gateway，也不打断正在跑的 task，下一次定时触发才用新版本 | 随时发布 | NFR-17 | I2 |
 | AD-19 | 所有人（含 root）开 MFA；root 不用于日常操作 | — | — | NFR-13 | I4 |
 | AD-20 | MVP 不做跨账号、跨 Region 备份 | versioning 已能防误删；账号级事故的风险暂时接受 | S3 复制到另一个账号、AWS Backup | NFR-8 | I3 |
-| AD-21 | alarm 发邮件加手机推送，只发给 Quant Developer | 只有一个人处理 | 打电话 | NFR-15、NFR-16 | I6 |
+| AD-21 | alarm 发邮件加手机推送，只发给 Developer | 只有一个人处理 | 打电话 | NFR-15、NFR-16 | I6 |
 | AD-22 | 测试阶段的费用线：budget `oxs-live-budget` 算 Amazon Bedrock 以外的用量（不扣 credit，AD-66），预测当月超过 $10 通知，实际超过 $7 通知，实际到 $10 通知并自动停用（AD-47）；2026-12-27 从 $1 / $2 / $3 提高，paper 阶段每月约 $9.8（I7 费用）；Amazon Bedrock 的费用线见 AD-65；正式上线前重新定 | 现在是测试阶段 | 上限 $50，超过 $30 alarm | NFR-14 | I6、I7 |
 | AD-23 | 真钱账户每周手动批准 2FA；没批准时 Gateway 连不上，task 报错退出、不下单 | IBKR 的要求 | — | NFR-5 | I6 |
 | AD-24 | `rebalance --submit` 只在调仓时间点后 `rebalance.window_minutes`（默认 10 分钟）内运行；过了窗口就跳过这一轮 | 过时的信号不下单（`oxs.execution`） | 迟到也照样下单 | NFR-1 | I2 |
@@ -116,8 +116,8 @@
 | AD-26 | EventBridge Scheduler 的 IAM role `oxs-scheduler` 只给 `ecs:RunTask` 和 `iam:PassRole`，限定在 `oxs-live`、`oxs-data-update` 的 task definition | 最小权限：只能启动这两个 task | 用 AWS 自动生成的 role | — | I4 |
 | AD-27 | 命名规则：网络资源用类型前缀（`subnet-`、`igw-`、`vpce-`、`rt-`、`sg-`），名字写在 `Name` tag 里，security group 的 GroupName 不设（EC2 不允许以 `sg-` 开头，2026-12-23 部署时发现）；其他资源用 `oxs` 或 `oxs-` 前缀；log group 用 `/ecs/<task 名>`；SSM 参数用 `/oxs/<来源>/<环境变量名>`：IBKR 连接设置 `/oxs/ibkr/IBKR_*`，IBKR 登录 `/oxs/ibkr/{PAPER,LIVE}_TWS_*`（注入时去掉 `PAPER_`、`LIVE_`） | 在 console 里一眼认出是谁的什么资源；SSM 路径和代码里的环境变量名一一对应 | 不起名，只用 AWS 生成的 ID | — | 各 domain 的资源表 |
 | AD-28 | EventBridge Scheduler 只在启动 task 失败（RunTask 调用失败）时重试，事件最多保留 10 分钟；task 启动以后失败不自动重试 | 和 AD-24 的 10 分钟窗口一致，过了窗口再启动也会跳过这一轮 | EventBridge Scheduler 默认的重试（最多 24 小时） | NFR-1、AD-24；原 PD-1 | I2 |
-| AD-29 | Quant Developer 用 IAM 用户进 AWS，必须开 MFA | 只有一个账号、一个人进 AWS；不用 AWS Organizations 时，IAM Identity Center 不能用来登录 AWS 账号 | IAM Identity Center（要先有 AWS Organizations，见 AD-42） | NFR-11、NFR-13、AD-42；原 PD-4 | I4 |
-| AD-30 | image 先在本机构建；ib-gateway 的 amd64 image 用 buildx 模拟构建 | 只有 Quant Developer 一个人发布，先不搭 CI | CI 构建 | NFR-11；原 PD-6 | I2 |
+| AD-29 | Developer 用 IAM 用户进 AWS，必须开 MFA | 只有一个账号、一个人进 AWS；不用 AWS Organizations 时，IAM Identity Center 不能用来登录 AWS 账号 | IAM Identity Center（要先有 AWS Organizations，见 AD-42） | NFR-11、NFR-13、AD-42；原 PD-4 | I4 |
+| AD-30 | image 先在本机构建；ib-gateway 的 amd64 image 用 buildx 模拟构建 | 只有 Developer 一个人发布，先不搭 CI | CI 构建 | NFR-11；原 PD-6 | I2 |
 | AD-31 | image tag 用 git sha，不用 latest；和 `OXS_GIT_SHA` 一致 | 每个运行中的 task 都能对上一个提交；回滚时有确定的版本可以指回去 | latest | 原 PD-7 | I2 |
 | AD-32 | EventBridge schedule 写死 task definition 的版本号 | 新版本只在发布时生效，回滚时把版本号改回去 | 指向最新版本 | 原 PD-8 | I2 |
 | AD-33 | ib-gateway 用 0.5 vCPU / 2 GB | 1 vCPU 每月约 $36，比 0.5 vCPU 贵约 $15（见 I7 费用） | 1 vCPU / 2 GB | NFR-14；原 PD-11 | I2 |
@@ -139,7 +139,7 @@
 | AD-49 | oxs-live 用 0.5 vCPU / 2 GB（ARM64） | 每次只跑几分钟，费用几乎为零；不够时再调大 | 1 vCPU / 2 GB；1 vCPU / 4 GB | NFR-14；原 PD-12 | I2 |
 | AD-50 | schedule 是否启用由 `cdk.json` 决定：环境的 `schedules_enabled` 为 true，且策略 `config.yaml` 的 `paper.enabled` 为 true，这个策略的 rebalance、performance schedule 才是 ENABLED；data_update 只看 `schedules_enabled`。改了以后 deploy `oxs-compute` | 在 console 里手动启用的 schedule 下一次 deploy 会被改回去；开关写在 git 里才和部署一致 | 在 console 里手动启用、停用 | AD-32 | I2、I6 |
 | AD-51 | EventBridge Scheduler 经 universal target `aws-sdk:ecs:runTask` 启动 task，输入是完整的 RunTask 请求（cluster、task definition 版本、subnet、security group、command） | 请求和 RunTask API 一一对应，没有歧义；command 按 schedule 写死 | templated target `EcsParameters` | AD-26、AD-32 | I2 |
-| AD-52 | IBKR 用户名、密码和每个账户的 `IBKR_*_ACCOUNT_ID` 不进 git，由 Quant Developer 第一次部署后手动放进 SSM（用户名、密码是 SecureString）；CDK 只建其余三个 SSM 参数，登录参数和 `ACCOUNT_ID` 都不在 template 里 | 账户号和密码不进仓库；CloudFormation 建不了 SecureString，也不会覆盖手动放进去的值 | 写在 `cdk.json` | NFR-10、AD-9 | I5 |
+| AD-52 | IBKR 用户名、密码和每个账户的 `IBKR_*_ACCOUNT_ID` 不进 git，由 Developer 第一次部署后手动放进 SSM（用户名、密码是 SecureString）；CDK 只建其余三个 SSM 参数，登录参数和 `ACCOUNT_ID` 都不在 template 里 | 账户号和密码不进仓库；CloudFormation 建不了 SecureString，也不会覆盖手动放进去的值 | 写在 `cdk.json` | NFR-10、AD-9 | I5 |
 | AD-54 | 每个上线的策略在 CloudWatch 上有 4 个 metric（dimension `Strategy`）：`RebalanceFailed`（`--submit` 的一轮被挡住或部分被拒为 1，发出为 0）、`DailyPnl`（最后一个交易日的策略盈亏，USD，扣手续费）、`CumulativeReturn`、`Drawdown`（权益 = 上线以来时间加权日收益的连乘 Π(1 + 日收益)，日收益 = 当天盈亏 ÷ 当天之前的策略权益，和 drawdown 规则同一算法）；`oxs-live` 在 S3 上运行时每个 metric 打印一行 JSON 日志 `{"oxs_metric": 名字, "strategy": …, "value": …}`（`oxs.runtime.task.print_metric`），`oxs-ops` 用 metric filter 生成 metric。每个策略一个回撤 alarm `oxs-drawdown-{strategy}`：当天回撤 ≥ `config.yaml` 的 `drawdown.threshold`（没有规则时 10%）就发邮件；只为 schedule 已启用的策略建（AD-50），策略上线、下线后要 deploy `oxs-ops`。分析（实盘与仿真对比、归因、持仓）仍看表现评估报告 PDF。dimension 已由 AD-60 改成 `Deployment`，alarm 改成每个 deployment 一个 `oxs-drawdown-{deployment}`，dashboard 见 AD-60 | 回答"策略在不在正常跑"；metric filter 不需要给 task 加 IAM 权限，和 AD-46 同一种做法；每个策略 4 个 metric，前 10 个免费，2 个策略以内不收费 | EMF（CloudWatch embedded metric format；要先确认 Fargate 的 awslogs 日志驱动下会不会自动解析，metric filter 不用确认）；task 调 `PutMetricData`（要加 IAM 权限）；Redshift 或 Athena 做策略报表（数据量很小，用不上） | NFR-14、NFR-15 | I6 |
 | AD-55 | paper 阶段（`cdk.json` 的 `trading_mode` 是 paper）ib-gateway 只在时间窗口内运行：每个工作日按启用的 rebalance 时间点、performance（16:15）、data_update（16:45），从第一次运行前 15 分钟到最后一次运行后 50 分钟（task 的时间上限，AD-15），相隔不到 60 分钟的窗口合成一个；每个窗口两条 EventBridge Scheduler schedule `oxs-gateway-start-{HHMM}`、`oxs-gateway-stop-{HHMM}`（芝加哥时间），经 universal target `aws-sdk:ecs:updateService` 把 desired count 改成 1、0，放在 schedule group `oxs-live-sg`；deploy 只在 ib-gateway 的 service 或 task definition 有变化时，才把 desired count 设成 `cdk.json` 的 `ib_gateway_count`（paper 阶段 0），窗口内会停掉 Gateway；只换 `oxs` image 或改 schedule 时 Gateway 不受影响。strategy_example 现在的窗口是 08:15–17:35（08:30–15:00 每 30 分钟调仓）。`trading_mode` 改成 live 时不建窗口，`ib_gateway_count` 改成 1，回到全天运行 | Gateway 全天运行每月约 $28，只在窗口内运行约 $7.9（strategy_example 现在的窗口）；rebalance 每个工作日都先连 IBKR 读时钟再判断是不是调仓日，所以窗口每个工作日都要有；paper 账户登录一般不需要 2FA，每次启动重新登录可以接受 | 全天运行（真钱账户仍用，NFR-5：每次登录都要批准 2FA）；Fargate Spot 全天运行（约 $11，随时被回收后要重新登录） | NFR-5、NFR-14、AD-3、AD-45、AD-47 | I2、I7 |
 | AD-56 | paper 账户和真钱账户用不同的 IBKR 用户名、密码：SSM 里存两套 SecureString `/oxs/ibkr/PAPER_TWS_USERID`、`PAPER_TWS_PASSWORD`、`LIVE_TWS_USERID`、`LIVE_TWS_PASSWORD`，ib-gateway 按 `cdk.json` 的 `trading_mode` 只注入那一套到 `TWS_USERID`、`TWS_PASSWORD`；换成 live 时改 `trading_mode` 再 deploy `oxs-compute`。没有 live 账户时只放 paper 两个 | IBKR 的 paper 账户有自己单独的用户名和密码；参数免费，每套单独一个参数，切换只改一个设置 | 一个 container 同时跑 paper 和 live（gnzsnz 的 `TRADING_MODE=both`，现在不需要） | NFR-10、NFR-14、AD-9、AD-52 | I5 |
@@ -162,7 +162,7 @@
 
 | ID | 待定的事 | 状态 | 建议 | 什么时候必须定 | 图 |
 |---|---|---|---|---|---|
-| PD-4 | Quant Developer 的 IAM 用户的权限范围 | 待定 | — | 部署 S3 bucket 之前 | I4 |
+| PD-4 | Developer 的 IAM 用户的权限范围 | 待定 | — | 部署 S3 bucket 之前 | I4 |
 | PD-20 | 发布前要通过哪些检查 | 待定 | — | 用真实资金之前 | I2 |
 | PD-21 | 事故处理步骤：账本按版本恢复、Gateway 长时间连不上 | 待定 | — | 用真实资金之前（NFR-7） | I3、I6 |
 | PD-22 | daily_sim 的触发方式和 task definition | 待定 | — | 和其他事无关，随时 | I2、I3 |

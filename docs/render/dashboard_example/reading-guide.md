@@ -590,8 +590,8 @@ S3 里的数据有多少、有没有权限或保存出错。
   - `revised`：critic 退回后，hypothesis agent 修改的次数。
   - `corrected`：supervisor 选了不允许的下一步、被代码纠正的次数。
   - `accepts`、`revises`、`rejects`：critic 判为接受、要修改、拒绝的次数；一条假设改过以后会再判一次。
-  - `reviewed_now`：最近一次运行读到的最近 30 天的假设里，有 critic 结论并且 Quant Researcher 已评审的条数。
-  - `agreement_pct`：其中 critic 和 Quant Researcher 一致的百分比：critic 接受并且被采纳，或者 critic 没接受并且被否决。
+  - `reviewed_now`：最近一次运行读到的最近 30 天的假设里，有 critic 结论并且 Researcher 已评审的条数。
+  - `agreement_pct`：其中 critic 和 Researcher 一致的百分比：critic 接受并且被采纳，或者 critic 没接受并且被否决。
   - `missing`：补问以后仍然没有摘要的新闻篇数。
 - 正常：`missing` 是 0；`corrected` 远小于 `runs`。
 - 异常：`agreement_pct` 一直很低，说明 critic 的提示词或模型要换；`accepts` 占全部结论的绝大部分，说明 critic 没起作用。
@@ -817,7 +817,7 @@ Research 在本机运行，结果不进 CloudWatch，这一节只有一行 N/A�
 ### 异常时做什么
 
 - 持仓明细和现金不在这里，在 deployment 的 `records/`：`ibkr-positions.csv`（下单前和收盘后的持仓）、`strategy-pnl.csv`。
-- 保证金接近上限：看这一轮 `rebalance.json` 的 `margin`，和 Risk Analyst 确认是否调整 `limits.max_margin`。
+- 保证金接近上限：看这一轮 `rebalance.json` 的 `margin`，和 Risk 确认是否调整 `limits.max_margin`。
 
 ## 07. Pre-trade Risk
 
@@ -845,7 +845,7 @@ Research 在本机运行，结果不进 CloudWatch，这一节只有一行 N/A�
 
 - blocked：`failures.0` 只显示第一条原因，全部原因在这一轮的 `rebalance.json` 的 `failures`；每条规则和上限见 `src/oxs/risk/pre_trade/README.md` 第 02 节。规则本身没错时不用改，下一个时间点会重新检查。
 - 降仓：这是 `config.yaml` `drawdown` 规则在起作用，回撤回到 `resume`（strategy_example 是 5%）以下自动恢复。
-- 风控阈值在 `config.yaml` 的 `paper.limits` 和 `drawdown`；改阈值要和 Risk Analyst 确认。
+- 风控阈值在 `config.yaml` 的 `paper.limits` 和 `drawdown`；改阈值要和 Risk 确认。
 
 ## 08. Execution
 

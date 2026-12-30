@@ -9,7 +9,7 @@
 |   |   | $cmd("data_update")、$cmd("data_update_fed") | EventBridge 每日休市后启动；每个数据供应商一条 schedule |
 |   |   | $cmd("research_hypothesis") | EventBridge 每个交易日 17:15 启动；Amazon Bedrock 当月到 $3 时 $res("oxs-research-stop") 停用这条 schedule |
 |   |   | $cmd("daily_sim") | $cmd("data_update") 成功后启动；怎么触发：未定义 |
-|   |   | $cmd("backtest") | Quant Developer 在本机手动运行，不在 AWS |
+|   |   | $cmd("backtest") | Developer 在本机手动运行，不在 AWS |
 !endprocedure
 !procedure $STEP_TK2()
 | TK2 | 连接设置（账户 ID、Gateway 地址） | $cmd("rebalance")、$cmd("performance")、$cmd("data_update") | 作为环境变量 IBKR_*_ACCOUNT_ID / _HOST / _PORT 注入 task；下单和下载数据共用；变量名见 provider.yaml 的 connection_env；IBKR 没有 API key |

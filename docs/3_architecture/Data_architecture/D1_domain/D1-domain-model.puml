@@ -22,7 +22,7 @@ title
 <size:14><plain>目的：有哪些业务对象，分属哪个域，以谁为准</plain></size>
 end title
 
-package "STR 策略与调仓\n真相来源：策略配置（QuantConnect LC5 移植、Quant Developer LC7 上线 / 下线）；调仓结果由本系统产生　负责人：未定义" as STR $C_STR {
+package "STR 策略与调仓\n真相来源：策略配置（QuantConnect LC5 移植、Developer LC7 上线 / 下线）；调仓结果由本系统产生　负责人：未定义" as STR $C_STR {
   rectangle "<b>STR-1 Strategy</b> 策略\n参数、调仓频率、品种池\n以策略配置为准" as Strategy
   rectangle "<b>STR-2 UniverseMembership</b> 品种池成员\n某品种的连续合约在某段时间属于某策略\n以策略配置为准" as UniverseMembership
   rectangle "<b>STR-3 Run</b> 调仓运行\n策略在一个交易日的一次调仓\n本系统产生" as Run
@@ -61,11 +61,11 @@ package "CAT 数据目录与运行元数据（关于数据的数据）\n真相�
   rectangle "<b>CAT-12 AccountFence</b> 账户 fence\n现在占着账户的 deployment" as AccountFence
 }
 
-package "RES 研究\n真相来源：新闻以新闻供应商（Federal Reserve Board）为准；摘要、经济假设由本系统经 $aws("Amazon Bedrock") 写出；评审以 Quant Researcher 为准　写入：FN2、HY3、HY5　负责人：未定义" as RES $C_RES {
+package "RES 研究\n真相来源：新闻以新闻供应商（Federal Reserve Board）为准；摘要、经济假设由本系统经 $aws("Amazon Bedrock") 写出；评审以 Researcher 为准　写入：FN2、HY3、HY5　负责人：未定义" as RES $C_RES {
   rectangle "<b>RES-1 NewsArticle</b> 新闻\n一篇新闻稿、FOMC 声明或讲话\n全文只存 15 天" as NewsArticle
   rectangle "<b>RES-2 NewsSummary</b> 新闻摘要\n一次运行给一篇新闻写的摘要\n本系统写出" as NewsSummary
   rectangle "<b>RES-3 EconomicHypothesis</b> 经济假设\n经济逻辑、传导机制、涉及品种、预期方向和时间\n本系统写出，写下后不改" as EconomicHypothesis
-  rectangle "<b>RES-4 HypothesisReview</b> 假设评审\n采纳或否决，和否决原因\n以 Quant Researcher 为准，只追加" as HypothesisReview
+  rectangle "<b>RES-4 HypothesisReview</b> 假设评审\n采纳或否决，和否决原因\n以 Researcher 为准，只追加" as HypothesisReview
 }
 
 package "REF 参考数据\n真相来源：Oxford Street Data Provider（RollSchedule 由本系统算出）　写入：MD4　负责人：未定义" as REF $C_REF {
@@ -181,7 +181,7 @@ legend top left
   | MD7 | 由 gold 算共享特征 |
   | FN2 | 新闻全文存成 bronze，标题、链接、发布时间存成新闻目录 |
   | HY3 | 新闻摘要、经济假设写进共享数据 |
-  | HY5 | Quant Researcher 写回假设的状态和否决原因 |
+  | HY5 | Researcher 写回假设的状态和否决原因 |
 
   <b>真相来源</b>　两个来源冲突时以它为准；来源名字和 C1 的外部系统一致
   <b>负责人</b>　每个域对哪个人负责：未定义（C1 只有角色，没有分配到域）

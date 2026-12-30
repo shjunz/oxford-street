@@ -22,16 +22,14 @@
 | [R1-R2-domains-entities.svg](Data_Entity/R1-R2-domains-entities.svg) | 6 个域各有哪些实体，编号怎么读。生成的，不手改 | 第一次读数据登记表的人 |
 | [R3-datasets.svg](Data_Entity/R3-datasets.svg) | 每一层有哪些数据集，保存哪个实体，什么时候更新。生成的，不手改 | 第一次读数据登记表的人 |
 | [R6-traceability.svg](Data_Entity/R6-traceability.svg) | 每个实体存在哪、由哪一步写、谁来读。生成的，不手改 | 找数据文件的人 |
-| [roles.csv](Role_Entity/roles.csv) | 每个业务验收岗位一行：岗位、C3 简称、tag 代码 | `owners.py`（C3 框上的「验收」和模块 README 的验收表）、workspace.dsl 的 `Owner-`、`Collab-` tag |
-| [role-owner.svg](Role_Entity/role-owner.svg) | 每条需求由谁负责、谁动手做、谁验收，按岗位分组。生成的，不手改 | 新员工、改代码前找负责人 |
-| [role-code.svg](Role_Entity/role-code.svg) | 每条需求对应哪些代码模块（`src/` 的 container、`strategy/`、`infra/`、`tests/`），按岗位分组。生成的，不手改 | 新员工、改需求前找代码 |
+| [roles.csv](Role_Entity/roles.csv) | 每个岗位一行：岗位、C3 简称、tag 代码、文件夹 | `owners.py`（C3 框上的「验收」和模块 README 的验收表）、workspace.dsl 的 `Owner-`、`Collab-` tag |
 | [links.iuml](links.iuml) | 每种网络连接一行：圈字母标号、连接、从 → 到、出口、协议和端口 | Infra_architecture 的 I 图（`!include`） |
 
 R 编号在两个登记表里是同一套：R1–R3、R6–R8 在 data_registry.md，R4、R5 在 workflow_registry.md。
 
 三张 R 图由 `make data-map` 从 [data_registry.md](Data_Entity/data_registry.md) 生成（`make data-diagrams` 也会运行它），改内容时改登记表。
 
-这两张岗位图由 `make role-diagram` 生成（`make functional-requirements` 也会运行它），来源是 [requirements.yaml](../1_Functional_requirements/requirements.yaml)：改负责人时改 `A`、`R`、`acceptor`，改对应代码时改 `evidence` 的 `code`、`tests`。每个代码文件由谁验收见各模块 README 的“谁验收哪个 component”表。
+每个岗位管什么、负责哪些需求和代码、谁担任，见 [5_CICD](../5_CICD/README.md)；它的文件夹按 roles.csv 的“文件夹”一列建立。
 
 这 5 个归类表的内容整理成了一份 10 页的说明 `core-entity`（在 [6_presentation](../6_presentation/) 里），由 `make presentation` 从这些文件生成。
 

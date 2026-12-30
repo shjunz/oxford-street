@@ -12,7 +12,7 @@ AD、NFR、PD 编号（决策、非功能需求、待定）和故障模式见上
 
 ## 1. 告警与自动停用
 
-告警与自动停用指哪些情况会通知 Quant Developer、费用到哪条线时自动停用，以及收到通知后人怎么处理。这部分在 `oxs-ops` stack（`infra/ops_stack.py`）。所有通知都发到 SNS topic `oxs-alerts`，再发邮件给 Quant Developer，手机推送用邮件 App 的通知（AD-21、AD-37）；现在的状态和最近的历史看 dashboard `OXS-Infra`、`OXS-Strategy`（AD-60），见下面的「dashboard」。邮件写成几行能直接看懂的文字（AD-48），见下面的「通知邮件」。出错时系统怎么做见 [Infra README](../README.md) 第 4 节。
+告警与自动停用指哪些情况会通知 Developer、费用到哪条线时自动停用，以及收到通知后人怎么处理。这部分在 `oxs-ops` stack（`infra/ops_stack.py`）。所有通知都发到 SNS topic `oxs-alerts`，再发邮件给 Developer，手机推送用邮件 App 的通知（AD-21、AD-37）；现在的状态和最近的历史看 dashboard `OXS-Infra`、`OXS-Strategy`（AD-60），见下面的「dashboard」。邮件写成几行能直接看懂的文字（AD-48），见下面的「通知邮件」。出错时系统怎么做见 [Infra README](../README.md) 第 4 节。
 
 | 告警 | 状态 | 怎么判断 | 什么时候通知 |
 |---|---|---|---|
@@ -91,7 +91,7 @@ dashboard（AD-60）：
 
 两个 dashboard 的样例 PDF 在 `docs/report_example/2_cloudwatch_dashboard/`：`make dashboard-examples` 读 prod 上部署的 dashboard，逐个运行 widget 的查询、读 metric，没有数据的 widget 用示例数字并在页面上标出。`infra/dashboards.py` 加减表格的列或 metric 时，要同时改 `docs/render/dashboard_example/build.py` 的示例值，改 widget 标题或加减 section 时要同时改 `docs/render/dashboard_example/reading-guide.md`（样例 PDF 每节后面的「怎么看」）；`tests/unit_test/infra/test_dashboard_example.py` 会报出缺的或多的；deploy `oxs-ops` 后重新生成样例。`stats` 的别名不能和查询读的字段同名（例如 `latest(status) as status`），否则 Logs Insights 拒绝这条查询，或者丢掉用到这个字段的列。`@timestamp` 的聚合（`latest`、`min`、`max`）Logs Insights 给的是 epoch 毫秒数，查询里先命名成 `*_ms`，再用 `fromMillis` 转成时间、`display` 只显示要的列（`infra/dashboards.py` 的 `_times`）。
 
-收到通知后，Quant Developer 按下面的步骤处理：
+收到通知后，Developer 按下面的步骤处理：
 
 - **task 失败、Gateway 掉线、data_update 没跑完、调仓没有运行审计**：按 [Infra README](../README.md) 第 4 节对应故障的“怎么恢复”处理。
 - **预测超过 $10**：在 Cost Explorer 按 service 看当月用量，确认是不是预期内的。
@@ -123,8 +123,8 @@ dashboard（AD-60）：
 
 人工操作（已决定）：
 
-- **策略上线**：Quant Developer 把这个策略 `config.yaml` 的 `paper.enabled` 改成 true，用 `python -m oxs.live deployment create ID 策略 账户 --mode paper`（mode 等于这个环境的 `trading_mode`）和 `deployment activate ID` 登记一个 deployment（AD-59），确认 `cdk.json` 里这个环境的 `schedules_enabled` 是 true、`client_id_base` 有这个账户，提交后 deploy `oxs-compute`（AD-50），再 deploy `oxs-ops` 建回撤 alarm 和 dashboard 的图（AD-60）。
-- **策略下线**：Quant Developer 把 `paper.enabled` 改成 false 后 deploy `oxs-compute` 和 `oxs-ops`，再停掉正在运行的 `oxs-live` task；Trader 在 TWS 撤单、平仓。急的时候先在 console 里停用 schedule，下一次 deploy 前把 `config.yaml` 改好。
+- **策略上线**：Developer 把这个策略 `config.yaml` 的 `paper.enabled` 改成 true，用 `python -m oxs.live deployment create ID 策略 账户 --mode paper`（mode 等于这个环境的 `trading_mode`）和 `deployment activate ID` 登记一个 deployment（AD-59），确认 `cdk.json` 里这个环境的 `schedules_enabled` 是 true、`client_id_base` 有这个账户，提交后 deploy `oxs-compute`（AD-50），再 deploy `oxs-ops` 建回撤 alarm 和 dashboard 的图（AD-60）。
+- **策略下线**：Developer 把 `paper.enabled` 改成 false 后 deploy `oxs-compute` 和 `oxs-ops`，再停掉正在运行的 `oxs-live` task；Trader 在 TWS 撤单、平仓。急的时候先在 console 里停用 schedule，下一次 deploy 前把 `config.yaml` 改好。
 - **切换 deployment**（flat switch，AD-59）：同一账户换策略、或要停下一个 deployment 时，按顺序做：
   1. `python -m oxs.live deployment stop ID`，提交后 deploy `oxs-compute`：rebalance 的 schedule 变成 DISABLED，performance 继续跑。急的时候 `deployment pause ID` 也能马上让 rebalance 不下单（任务开始时核对状态）。
   2. `python -m oxs.live flatten 策略 --deployment ID --yes`：撤掉这个账户的挂单，平仓单走订单账本，成交和手续费算旧 deployment 的。

@@ -71,7 +71,7 @@ hide stereotype
 
 rectangle " " as E $C_PIPE {
   rectangle "<size:20><b>$cmd("backtest_{strategy}")</b></size>\n<size:17><b>历史数据回测</b></size>\n独立命令，不是 $awst("ECS task")，不连 IBKR" as E0 <<task>> <<name>>
-  rectangle "<size:20><b>手动</b></size>\nTK1 Quant Developer 在本机运行" as E1 <<when>> <<freq>>
+  rectangle "<size:20><b>手动</b></size>\nTK1 Developer 在本机运行" as E1 <<when>> <<freq>>
   rectangle "<b>BT1 算权重、回测</b>\n读 <b>REF-1、MKT-1</b> gold/、<b>MKT-2</b> feature/" as E2 <<step>> <<box>>
   rectangle "<b>BT2 写报告</b>\n(1) 写 <b>CAT-11</b> 回测报告 PDF\n(2) 写 <b>CAT-11</b> backtest-returns.csv\n(3) 只写本机，不上传 $aws("S3")" as E3 <<step>> <<box>>
 }

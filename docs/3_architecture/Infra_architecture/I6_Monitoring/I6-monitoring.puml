@@ -1,5 +1,5 @@
 @startuml I6-monitoring
-' I6 Monitoring - 告警与自动停用：哪些信号会通知 Quant Developer，费用到哪条线自动停用，通知怎么送到人，停用后还剩什么，dashboard 看什么
+' I6 Monitoring - 告警与自动停用：哪些信号会通知 Developer，费用到哪条线自动停用，通知怎么送到人，停用后还剩什么，dashboard 看什么
 ' 信号有三类：ECS task 停止事件（AD-36、AD-46）、日志里的成功记录（AD-46）、当月花费（AD-22、AD-65）；都发到 SNS topic oxs-alerts。
 ' oxs-live-budget（不算 Amazon Bedrock）到 $10 时另发到 oxs-cost-stop，触发 Lambda 停用两个 schedule group 和 Gateway（AD-47）；
 ' oxs-research-budget（只算 Bedrock）到 $3 时另发到 oxs-research-stop，Lambda 只停用 oxs-research-sg（AD-65）。两个 budget 按不扣 credit 的用量算（AD-66）。处理步骤在本文件夹的 README。
@@ -25,7 +25,7 @@ skinparam rectangle<<grp>> {
 
 title
 <size:22><b>I6 监控：告警与自动停用</b></size>
-<size:14><plain>目的：哪些情况会通知 Quant Developer，费用到哪条线自动停用，通知怎么送到人，在哪里看现在的状态</plain></size>
+<size:14><plain>目的：哪些情况会通知 Developer，费用到哪条线自动停用，通知怎么送到人，在哪里看现在的状态</plain></size>
 end title
 
 legend top left
@@ -63,10 +63,10 @@ rectangle "AWS（一个 prod 账号）" as AWS <<aws>> {
     rectangle "<b>记录停止</b>\n$res("oxs-task-stopped")\ncluster 里每个 task 停止，不发邮件" as R3 <<aws>>
   }
   rectangle "<$CloudWatchLogs{scale=0.4,color=#E7157B}>\n$aws("CloudWatch Logs") $awst("log group")\n$res("/aws/events/oxs-task-stopped")\ncluster 里每个 task 的整条停止事件\n保留 30 天" as STOPLOG <<aws>>
-  rectangle "<$CloudWatch{scale=0.4,color=#E7157B}>\n<b>$aws("CloudWatch") $awst("dashboard") $res("OXS-Infra")</b>\n13 个 section：按 C4 component 看\n运行、启动等待、耗时、成本、异常\n\n<b>$awst("dashboard") $res("OXS-Strategy")</b>\n11 个 section：每个 deployment 的\n收益、风控、执行、IBKR 对账、切换\n\n按账户、策略、deployment、task 筛选\n没有测量的写 N/A\nQuant Developer 在 console 里看\n只用来看，通知不依赖它" as DASH <<aws>>
+  rectangle "<$CloudWatch{scale=0.4,color=#E7157B}>\n<b>$aws("CloudWatch") $awst("dashboard") $res("OXS-Infra")</b>\n13 个 section：按 C4 component 看\n运行、启动等待、耗时、成本、异常\n\n<b>$awst("dashboard") $res("OXS-Strategy")</b>\n11 个 section：每个 deployment 的\n收益、风控、执行、IBKR 对账、切换\n\n按账户、策略、deployment、task 筛选\n没有测量的写 N/A\nDeveloper 在 console 里看\n只用来看，通知不依赖它" as DASH <<aws>>
   rectangle "<$SimpleNotificationService{scale=0.4,color=#E7157B}>\n<b>$aws("SNS") $awst("topic") $res("oxs-cost-stop")</b>\n只有 $10 这一档发到这里\n订阅：$aws("Lambda") $res("oxs-cost-stop")" as STOPT <<aws>>
   rectangle "<$SimpleNotificationService{scale=0.4,color=#E7157B}>\n<b>$aws("SNS") $awst("topic") $res("oxs-research-stop")</b>\n只有 Bedrock 的 $3 这一档发到这里\n订阅：$aws("Lambda") $res("oxs-research-stop")" as STOPR <<aws>>
-  rectangle "<$SimpleNotificationService{scale=0.4,color=#E7157B}>\n<b>$aws("SNS") $awst("topic") $res("oxs-alerts")</b>\n所有通知都发到这里\n订阅：Quant Developer 的邮箱" as ALERTS <<aws>>
+  rectangle "<$SimpleNotificationService{scale=0.4,color=#E7157B}>\n<b>$aws("SNS") $awst("topic") $res("oxs-alerts")</b>\n所有通知都发到这里\n订阅：Developer 的邮箱" as ALERTS <<aws>>
 
 
 
@@ -89,7 +89,7 @@ rectangle "AWS（一个 prod 账号）" as AWS <<aws>> {
   }
 }
 
-rectangle "Quant Developer 的邮箱\n邮件 App 推送到手机" as MAIL <<net>>
+rectangle "Developer 的邮箱\n邮件 App 推送到手机" as MAIL <<net>>
 
 ECS --> R1
 ECS --> R2

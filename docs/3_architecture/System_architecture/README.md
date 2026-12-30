@@ -6,7 +6,7 @@ C4 的图按级别分文件夹：C1 在本文件夹；[C2_Container/](C2_Contain
 
 ![C1 System Context](C1-context.svg)
 
-本系统每个交易日从 Federal Reserve Board 下载新闻稿、FOMC 声明和讲话，经 Amazon Bedrock 调用 Amazon Nova Micro 过滤新闻、写摘要、提出经济假设，交给 Quant Researcher 挑选；Quant Researcher 用 review 命令写回每条假设的状态和否决原因。Quant Researcher 在 QuantConnect 上用 QuantConnect Data Provider API 的数据研究、回测策略（规则策略、因子策略），把策略通用函数移植到本系统的 `src/oxs/research/`；表现好的策略确定并购买它需要的数据（Oxford Street Data Provider，目前只有 IBKR），再移植到 `strategy/`。Quant Developer 负责手动运行本系统的回测（只用历史数据，不需要账户）和实盘交易上线 / 下线。IBKR TWS 既用于交易，也是本系统目前唯一的数据源：本系统经 TWS API（IB Gateway）读账户、下单，也经它下载期货合约信息和日线（图上的 Oxford Street Data Provider）；IBKR 上有两个独立的账户，各有自己的 master 用户名和 paper 账户。prod 环境用 Account Owner 的账户，按用途分五个用户名：Account Owner 用 prod master 用户名，Quant Developer 部署的 IB Gateway 用自动交易用户名，Trader 用手动交易用户名手动调仓、撤单，Quant Researcher 用只读用户名盯盘，prod paper 用户名登录 paper 账户，在用真实资金前试运行。dev 环境用 Quant Developer 的账户：Quant Developer 用 dev master 用户名管理账户，用 dev paper 用户名登录 paper 账户测试下单。谁用哪个用户名画在 [I4-1 IBKR 用户名](../Infra_architecture/I4_Identity/I4-1-ibkr-usernames.svg)，C1 只画这些人和 IBKR TWS。
+本系统每个交易日从 Federal Reserve Board 下载新闻稿、FOMC 声明和讲话，经 Amazon Bedrock 调用 Amazon Nova Micro 过滤新闻、写摘要、提出经济假设，交给 Researcher 挑选；Researcher 用 review 命令写回每条假设的状态和否决原因。Researcher 在 QuantConnect 上用 QuantConnect Data Provider API 的数据研究、回测策略（规则策略、因子策略），把策略通用函数移植到本系统的 `src/oxs/research/`；表现好的策略确定并购买它需要的数据（Oxford Street Data Provider，目前只有 IBKR），再移植到 `strategy/`。Developer 负责手动运行本系统的回测（只用历史数据，不需要账户）和实盘交易上线 / 下线。IBKR TWS 既用于交易，也是本系统目前唯一的数据源：本系统经 TWS API（IB Gateway）读账户、下单，也经它下载期货合约信息和日线（图上的 Oxford Street Data Provider）；IBKR 上有两个独立的账户，各有自己的 master 用户名和 paper 账户。prod 环境用 Account Owner 的账户，按用途分五个用户名：Account Owner 用 prod master 用户名，Developer 部署的 IB Gateway 用自动交易用户名，Trader 用手动交易用户名手动调仓、撤单，Researcher 用只读用户名盯盘，prod paper 用户名登录 paper 账户，在用真实资金前试运行。dev 环境用 Developer 的账户：Developer 用 dev master 用户名管理账户，用 dev paper 用户名登录 paper 账户测试下单。谁用哪个用户名画在 [I4-1 IBKR 用户名](../Infra_architecture/I4_Identity/I4-1-ibkr-usernames.svg)，C1 只画这些人和 IBKR TWS。
 
 ## C2 Container
 
@@ -28,7 +28,7 @@ C1–C3 的箭头起点是数据源，终点是处理这一步的代码所在的
 | [Workflow_MD](C2_Container/MD_DataUpdate/Workflow_MD.svg) | [C2_MD](C2_Container/MD_DataUpdate/C2_MD.svg) | data_update 行情数据更新（MD1–MD7） | oxs-data-update 每日休市后，每个数据供应商一个任务 |
 | [Workflow_FN](C2_Container/FN_FedNews/Workflow_FN.svg) | [C2_FN](C2_Container/FN_FedNews/C2_FN.svg) | data_update_fed Fed 新闻下载（FN1–FN2） | 每个交易日 16:45（芝加哥时间），不连 ib-gateway |
 | [Workflow_HY](C2_Container/HY_Hypothesis/Workflow_HY.svg) | [C2_HY](C2_Container/HY_Hypothesis/C2_HY.svg) | research_hypothesis 经济假设和人工评审（HY1–HY5） | `oxs-research` 每个交易日 17:15（芝加哥时间），在新闻下载之后；review 手动 |
-| [Workflow_BT](C2_Container/BT_Backtest/Workflow_BT.svg) | [C2_BT](C2_Container/BT_Backtest/C2_BT.svg) | backtest 历史数据回测（BT1–BT2） | Quant Developer 在本机手动，`python -m oxs.simulation backtest {name}` |
+| [Workflow_BT](C2_Container/BT_Backtest/Workflow_BT.svg) | [C2_BT](C2_Container/BT_Backtest/C2_BT.svg) | backtest 历史数据回测（BT1–BT2） | Developer 在本机手动，`python -m oxs.simulation backtest {name}` |
 | [Workflow_DS](C2_Container/DS_DailySim/Workflow_DS.svg) | [C2_DS](C2_Container/DS_DailySim/C2_DS.svg) | daily_sim 每日仿真（DS1–DS2） | 每个交易日 data_update 成功后（代码已有，还没部署） |
 
 每张图的表格写了这一步做什么；下面只写表里没有的规则：
@@ -95,4 +95,4 @@ TK 步骤指每个 ECS task 开始和结束时的步骤：怎么启动（TK1）�
 | 策略研究 | 研究用的函数库 | `src/oxs/research/` | [src/oxs/research/README.md](../../../src/oxs/research/README.md) |
 | 经济假设 | 命令行（research_hypothesis，AWS 上每个交易日定时运行） | `src/oxs/agent_hypothesis/` | [src/oxs/agent_hypothesis/README.md](../../../src/oxs/agent_hypothesis/README.md) |
 
-C3 图上一个小块 = 一个代码文件，C4 图画出同一个文件里的函数和类。C3 小块的底色是代码状态：蓝底已实现、黄底部分实现、灰色虚线框计划、橙色点线框待确认；框里的方括号是部署状态：[prod·paper]、[未部署]、[只在本机]。每张 C3 图的图例"框怎么看"列出本图用到的状态。图上画的都是已经决定的设计；代码还没做到的地方列在 [docs/5_next_update/src_update/](../../5_next_update/src_update/)。
+C3 图上一个小块 = 一个代码文件，C4 图画出同一个文件里的函数和类。C3 小块的底色是代码状态：蓝底已实现、黄底部分实现、灰色虚线框计划、橙色点线框待确认；框里的方括号是部署状态：[prod·paper]、[未部署]、[只在本机]。每张 C3 图的图例"框怎么看"列出本图用到的状态。图上画的都是已经决定的设计；代码还没做到的地方列在 [docs/5_CICD/](../../5_CICD/README.md) 各岗位的 `next_update.md`。

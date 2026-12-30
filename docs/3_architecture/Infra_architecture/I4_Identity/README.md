@@ -30,16 +30,16 @@ IAM role 指 AWS 里给 container、AWS service 用的身份，每个 role 只�
 
 ## 2. 人的身份
 
-人的身份指 Quant Developer 和 root 账号怎么进 AWS。现在不用 AWS Organizations，IAM Identity Center 在开 dev 账号时再用（AD-42）。
+人的身份指 Developer 和 root 账号怎么进 AWS。现在不用 AWS Organizations，IAM Identity Center 在开 dev 账号时再用（AD-42）。
 
 | 谁进 AWS | 用来做什么 | 要求 |
 |---|---|---|
-| Quant Developer | `cdk deploy`、本机回测读 S3 | 用 IAM 用户，必须开 MFA（AD-19、AD-29）；权限范围：未定义（PD-4） |
+| Developer | `cdk deploy`、本机回测读 S3 | 用 IAM 用户，必须开 MFA（AD-19、AD-29）；权限范围：未定义（PD-4） |
 | root 账号 | 不用于日常操作 | 开 MFA（AD-19） |
 
 ## 3. IBKR 用户名
 
-IBKR 用户名在 IBKR 里管理，不是 AWS 身份。prod 是 Account Owner 的 IBKR 账户，按用途分五个用户名；dev 是 Quant Developer 的 IBKR 账户，有两个用户名。同一用户名同时只能登录一处（AD-3、AD-56）。IB Gateway 用的自动交易用户名、prod paper 用户名，密码存在 [I5 安全](../I5_Security/README.md) 的 SSM SecureString 里。谁用哪个用户名见下图 I4-1（2026-12-28 从 C1 移来）。
+IBKR 用户名在 IBKR 里管理，不是 AWS 身份。prod 是 Account Owner 的 IBKR 账户，按用途分五个用户名；dev 是 Developer 的 IBKR 账户，有两个用户名。同一用户名同时只能登录一处（AD-3、AD-56）。IB Gateway 用的自动交易用户名、prod paper 用户名，密码存在 [I5 安全](../I5_Security/README.md) 的 SSM SecureString 里。谁用哪个用户名见下图 I4-1（2026-12-28 从 C1 移来）。
 
 ![I4-1 IBKR 用户名](I4-1-ibkr-usernames.svg)
 

@@ -32,7 +32,7 @@
  *   container's folder; function names are in C4 only.
  *   Tag "Library" = shared code, never run on its own (dashed border).
  *   Tag "Aside" = a link left out of C2 and the busier C3 views.
- *   Every box and arrow is the decided design; what the code does not do yet is listed in docs/5_next_update/src_update/.
+ *   Every box and arrow is the decided design; what the code does not do yet is listed in docs/5_CICD/<role>/next_update/next_update.md.
  *   Only C3 marks the code status: no tag = implemented, "Partial" = in use, part of the design not done yet (yellow),
  *   "Planned" = decided, no code file yet (grey dashed), "TBD" = how to do it is not confirmed (orange dotted); and the
  *   deployment status: "Deployed" [prod·paper], "NotDeployed" [未部署], "LocalOnly" [只在本机]; and the business
@@ -45,8 +45,8 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
     model {
 
         # ---------------------------------------------------------------- people
-        qr = person "Quant Researcher" "1：策略研究\n2：策略移植"
-        qd = person "Quant Developer" "1：架构设计\n2：平台部署\n3：平台运维\n4：策略上线 / 下线"
+        qr = person "Researcher" "1：策略研究\n2：策略移植"
+        qd = person "Developer" "1：架构设计\n2：平台部署\n3：平台运维\n4：策略上线 / 下线"
         owner = person "Account Owner" "资金账户持有人\n1：出入金\n2：管理用户名和权限"
         trader = person "Trader" "交易员\n1：盯盘\n2：手动调仓、撤单"
 
@@ -165,84 +165,84 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
         # a file is missing). Tag "Planned" = decided but not written yet: grey dashed box, named by what it will do.
         !element strategy {
             group "策略配置" {
-                config = component "config.yaml" "资产集、调仓频率、回看长度、样本划分、参数、风控上限；\n可选：回撤降仓、成本假设、收益归因、共享特征\n（不填就不启用）" "YAML" "Deployed,Partial,Owner-Strategy,Collab-Risk"
+                config = component "config.yaml" "资产集、调仓频率、回看长度、样本划分、参数、风控上限；\n可选：回撤降仓、成本假设、收益归因、共享特征\n（不填就不启用）" "YAML" "Deployed,Partial,Owner-PM,Collab-Risk"
             }
             group "数据获取" {
-                dataPy = component "data.py" "调用数据ETL 补齐缺失数据，\n再从公有 gold 读本策略品种池的价格表\n（按 data_as_of 过滤，不落盘）" "Python" "Deployed,Partial,Owner-ETL,Collab-Strategy"
+                dataPy = component "data.py" "调用数据ETL 补齐缺失数据，\n再从公有 gold 读本策略品种池的价格表\n（按 data_as_of 过滤，不落盘）" "Python" "Deployed,Partial,Owner-Researcher,Collab-PM"
             }
             group "权重计算" {
-                weightsPy = component "weights.py" "用价格表和策略参数算每个交易日的目标权重；\n限价单还给出限价" "Python" "Deployed,Owner-Strategy,Collab-ETL"
+                weightsPy = component "weights.py" "用价格表和策略参数算每个交易日的目标权重；\n限价单还给出限价" "Python" "Deployed,Owner-PM,Collab-Researcher"
             }
         }
         !element etl {
             group "行情下载" {
-                extractMarket = component "extraction/market/extract_market.py" "MD1–MD3：看下载记录找出缺的数据，按增量规则下载；\n只依赖 MarketSource 接口；\n也列出各策略品种池的品种" "Python" "Deployed,Owner-ETL,Collab-Ops"
-                download = component "extraction/market/ibkr/extract_ibkr.py" "IBKRMarket（MarketSource 的 IBKR 实现）：\n从 IBKR 下载合约信息和 K 线；\n原样存成 bronze，附下载记录；也负责读回" "Python, ib_async" "Deployed,Owner-ETL,Collab-Ops"
+                extractMarket = component "extraction/market/extract_market.py" "MD1–MD3：看下载记录找出缺的数据，按增量规则下载；\n只依赖 MarketSource 接口；\n也列出各策略品种池的品种" "Python" "Deployed,Owner-Researcher,Collab-Developer"
+                download = component "extraction/market/ibkr/extract_ibkr.py" "IBKRMarket（MarketSource 的 IBKR 实现）：\n从 IBKR 下载合约信息和 K 线；\n原样存成 bronze，附下载记录；也负责读回" "Python, ib_async" "Deployed,Owner-Researcher,Collab-Developer"
             }
             group "数据清洗" {
-                transformMarket = component "transform/market/transform_market.py" "MD4–MD6：bronze 转成 gold 的行，\n加写锁合并进公有 gold；\n只依赖 MarketTransform 接口" "Python" "Deployed,Partial,Owner-ETL,Collab-Ops"
-                transformIbkr = component "transform/market/ibkr/transform_ibkr.py" "IBKRTransform（MarketTransform 的 IBKR 实现）：\nIBKR 的日线、日内 K 线和合约信息转成标准行" "Python" "Deployed,Owner-ETL"
-                instruments = component "transform/market/ibkr/instruments.py" "用合约信息建证券主表和代码有效期；\n连续合约的 instrument_id、品种池的交易所日历" "Python" "Deployed,Owner-ETL,Collab-Trader"
-                unify = component "unify.py" "字段改成标准名，日期换成收盘时间戳（UTC）" "Python, CSV" "Deployed,Owner-ETL"
-                gold = component "gold.py" "先加写锁；按主键合并，\n值变了加新版本（known_from），写 Parquet 和同名 .json；\n也负责按 data_as_of 读" "Python" "Deployed,Owner-ETL,Collab-Sim"
-                tradingCalendar = component "transform/market/ibkr/calendars.py" "交易日历、换月日历：由合约信息的交易时段和到期日算出\n每个品种的交易日、开收盘时间、换月日；\n换月规则也给订单生成选合约用" "Python" "Deployed,Owner-ETL,Collab-Trader"
+                transformMarket = component "transform/market/transform_market.py" "MD4–MD6：bronze 转成 gold 的行，\n加写锁合并进公有 gold；\n只依赖 MarketTransform 接口" "Python" "Deployed,Partial,Owner-Researcher,Collab-Developer"
+                transformIbkr = component "transform/market/ibkr/transform_ibkr.py" "IBKRTransform（MarketTransform 的 IBKR 实现）：\nIBKR 的日线、日内 K 线和合约信息转成标准行" "Python" "Deployed,Owner-Researcher"
+                instruments = component "transform/market/ibkr/instruments.py" "用合约信息建证券主表和代码有效期；\n连续合约的 instrument_id、品种池的交易所日历" "Python" "Deployed,Owner-Researcher,Collab-Trader"
+                unify = component "unify.py" "字段改成标准名，日期换成收盘时间戳（UTC）" "Python, CSV" "Deployed,Owner-Researcher"
+                gold = component "gold.py" "先加写锁；按主键合并，\n值变了加新版本（known_from），写 Parquet 和同名 .json；\n也负责按 data_as_of 读" "Python" "Deployed,Owner-Researcher"
+                tradingCalendar = component "transform/market/ibkr/calendars.py" "交易日历、换月日历：由合约信息的交易时段和到期日算出\n每个品种的交易日、开收盘时间、换月日；\n换月规则也给订单生成选合约用" "Python" "Deployed,Owner-Researcher,Collab-Trader"
             }
             group "运行流程" {
-                mdWorkflow = component "workflow/workflow_md.py" "Workflow_MD：按顺序跑 MD1–MD7\n（extract_market.py 下载，transform_market.py 清洗、写 gold，\nfeature.py 算共享特征）；\noxs-data-update 的入口；调仓前策略的 data.py 调用它的 update()" "Python" "Deployed,Owner-ETL,Collab-Ops"
-                fnWorkflow = component "workflow/workflow_fn.py" "Workflow_FN：按顺序跑 FN1、FN2（extract_news.py 和 FedNews）；\noxs-data-update-fed 的入口" "Python" "Deployed,Owner-ETL,Collab-Ops"
+                mdWorkflow = component "workflow/workflow_md.py" "Workflow_MD：按顺序跑 MD1–MD7\n（extract_market.py 下载，transform_market.py 清洗、写 gold，\nfeature.py 算共享特征）；\noxs-data-update 的入口；调仓前策略的 data.py 调用它的 update()" "Python" "Deployed,Owner-Researcher,Collab-Developer"
+                fnWorkflow = component "workflow/workflow_fn.py" "Workflow_FN：按顺序跑 FN1、FN2（extract_news.py 和 FedNews）；\noxs-data-update-fed 的入口" "Python" "Deployed,Owner-Researcher,Collab-Developer"
             }
             group "共享特征" {
-                features = component "feature.py" "只在 data_update 里，写完公有 gold 之后：\n按各策略 config.yaml 的定义算共享特征，\n相同的定义只算一次，写进 feature/；\n也负责给 data.py 读" "Python" "Deployed,Partial,Owner-ETL,Collab-Strategy"
+                features = component "feature.py" "只在 data_update 里，写完公有 gold 之后：\n按各策略 config.yaml 的定义算共享特征，\n相同的定义只算一次，写进 feature/；\n也负责给 data.py 读" "Python" "Deployed,Partial,Owner-Researcher,Collab-PM"
             }
             group "新闻下载" {
-                extractNews = component "extraction/news/extract_news.py" "FN1–FN2：读 RSS，下载新闻网页；\n用新闻目录去重，当天正文到 1 MB 就停；\n全文写 bronze 附下载记录，目录另存；只依赖 NewsSource 接口" "Python" "Deployed,Owner-ETL,Collab-Strategy"
-                fedNews = component "extraction/news/fed/extract_fed.py" "FedNews（NewsSource 的 Fed 实现）：\nFed 的 RSS 地址，解析 RSS，\n取网页 id=\"article\" 一块的正文" "Python" "Deployed,Owner-ETL,Collab-Strategy"
+                extractNews = component "extraction/news/extract_news.py" "FN1–FN2：读 RSS，下载新闻网页；\n用新闻目录去重，当天正文到 1 MB 就停；\n全文写 bronze 附下载记录，目录另存；只依赖 NewsSource 接口" "Python" "Deployed,Owner-Researcher,Collab-PM"
+                fedNews = component "extraction/news/fed/extract_fed.py" "FedNews（NewsSource 的 Fed 实现）：\nFed 的 RSS 地址，解析 RSS，\n取网页 id=\"article\" 一块的正文" "Python" "Deployed,Owner-Researcher,Collab-PM"
             }
             group "文件布局" {
-                layout = component "paths.py" "bronze、gold、feature 的目录和文件名规则" "Python" "Deployed,Owner-ETL,Collab-Ops"
+                layout = component "paths.py" "bronze、gold、feature 的目录和文件名规则" "Python" "Deployed,Owner-Researcher,Collab-Developer"
             }
         }
         !element simulation {
             group "Backtest 运行流程" {
-                simCli = component "__main__.py" "命令行入口：python -m oxs.simulation backtest / daily-sim {name}" "Python" "LocalOnly,Owner-Sim,Collab-Ops"
-                backtestRun = component "workflow/workflow_bt.py" "一次回测的步骤：\n读到最近一个已收盘交易日的公有 gold（不下载、不连 IBKR），\n算每日权重，交给仿真引擎，写报告和每日回测收益" "Python" "LocalOnly,Owner-Sim,Collab-Strategy"
-                simReturns = component "backtest_returns.py" "把每日回测收益写成 backtest-returns.csv" "Python" "LocalOnly,Owner-Sim,Collab-Strategy"
+                simCli = component "__main__.py" "命令行入口：python -m oxs.simulation backtest / daily-sim {name}" "Python" "LocalOnly,Owner-Researcher,Collab-Developer"
+                backtestRun = component "workflow/workflow_bt.py" "一次回测的步骤：\n读到最近一个已收盘交易日的公有 gold（不下载、不连 IBKR），\n算每日权重，交给仿真引擎，写报告和每日回测收益" "Python" "LocalOnly,Owner-Researcher,Collab-PM"
+                simReturns = component "backtest_returns.py" "把每日回测收益写成 backtest-returns.csv" "Python" "LocalOnly,Owner-Researcher,Collab-PM"
             }
             group "Daily Sim 运行流程" {
-                dailySimRun = component "workflow/workflow_ds.py" "每个交易日自动运行，从策略上线日起：\n和 Backtest 同样的步骤、同一个引擎；\n只保存当天的仿真盈亏、仿真持仓，已有就不改" "Python" "NotDeployed,Owner-Sim,Collab-Risk"
+                dailySimRun = component "workflow/workflow_ds.py" "每个交易日自动运行，从策略上线日起：\n和 Backtest 同样的步骤、同一个引擎；\n只保存当天的仿真盈亏、仿真持仓，已有就不改" "Python" "NotDeployed,Owner-Risk,Collab-Researcher"
             }
             group "仿真引擎" {
-                engine = component "simulation_engine.py" "Backtest 和 Daily Sim 共用：t 日信号，t+1 按策略的订单类型成交\n（市价 = 开盘价，moc = 收盘价，限价 = 碰到限价才成交）；\n算每日收益，按 config.yaml 的 costs 扣手续费和滑点；\n和实盘用同一个调仓日历" "Python" "LocalOnly,Partial,Owner-Sim,Collab-Strategy"
+                engine = component "simulation_engine.py" "Backtest 和 Daily Sim 共用：t 日信号，t+1 按策略的订单类型成交\n（市价 = 开盘价，moc = 收盘价，限价 = 碰到限价才成交）；\n算每日收益，按 config.yaml 的 costs 扣手续费和滑点；\n和实盘用同一个调仓日历" "Python" "LocalOnly,Partial,Owner-Researcher,Collab-PM"
             }
             group "仿真报告" {
-                backtestReport = component "simulation_report.py" "把回测收益画成 PDF：\n回测曲线、回撤、IS / Embargo / OOS 指标；\n上线前由人看" "Python, matplotlib" "LocalOnly,Owner-Sim,Collab-Strategy"
-                sampleSplit = component "sample_split.py" "把回测区间分成 IS / Embargo / OOS" "Python" "LocalOnly,Owner-Sim,Collab-ETL"
-                simMetrics = component "performance_metrics.py" "年化收益、波动、Sharpe、最大回撤" "Python" "LocalOnly,Partial,Owner-Sim,Collab-Risk"
-                simTable = component "report_table.py" "在 PDF 里画表格" "Python, matplotlib" "LocalOnly,Owner-Sim"
+                backtestReport = component "simulation_report.py" "把回测收益画成 PDF：\n回测曲线、回撤、IS / Embargo / OOS 指标；\n上线前由人看" "Python, matplotlib" "LocalOnly,Owner-Researcher,Collab-PM"
+                sampleSplit = component "sample_split.py" "把回测区间分成 IS / Embargo / OOS" "Python" "LocalOnly,Owner-Researcher"
+                simMetrics = component "performance_metrics.py" "年化收益、波动、Sharpe、最大回撤" "Python" "LocalOnly,Partial,Owner-Researcher,Collab-Risk"
+                simTable = component "report_table.py" "在 PDF 里画表格" "Python, matplotlib" "LocalOnly,Owner-Researcher"
             }
         }
         !element live {
             group "命令行入口" {
-                cli = component "__main__.py" "解析命令和参数，交给对应的运行流程" "Python" "Deployed,Owner-Ops,Collab-Trader"
+                cli = component "__main__.py" "解析命令和参数，交给对应的运行流程" "Python" "Deployed,Owner-Developer,Collab-Trader"
             }
             group "运行流程" {
-                liveRb = component "workflow/workflow_rb.py" "Workflow_RB：rebalance 按顺序调用 pre-trade 风控\n（先核对上一轮订单）、订单生成与提交；\nstrategy-pnl.csv 没到信号日时先跑一次 performance；\nschedule 打印 EventBridge 的调仓时间" "Python" "Deployed,Partial,Owner-Ops,Collab-Trader"
-                livePf = component "workflow/workflow_pf.py" "Workflow_PF：performance 调用上一轮订单核对、post-trade，\n另读已保存的仿真盈亏、仿真持仓；\n不跑回测和仿真" "Python" "Deployed,Partial,Owner-Ops,Collab-Trader"
-                liveReturns = component "backtest_returns.py" "读回测保存的每日收益（backtest-returns.csv），\n给 performance 对比；每日仿真做好后删掉" "Python" "Deployed,Owner-Sim,Collab-Strategy"
-                simResults = component "simulation_results.py" "读每日仿真保存的仿真盈亏、仿真持仓\n（sim-pnl.csv、sim-positions.csv），给收益归因" "Python" "Deployed,Owner-Sim,Collab-Risk"
+                liveRb = component "workflow/workflow_rb.py" "Workflow_RB：rebalance 按顺序调用 pre-trade 风控\n（先核对上一轮订单）、订单生成与提交；\nstrategy-pnl.csv 没到信号日时先跑一次 performance；\nschedule 打印 EventBridge 的调仓时间" "Python" "Deployed,Partial,Owner-Developer,Collab-Trader"
+                livePf = component "workflow/workflow_pf.py" "Workflow_PF：performance 调用上一轮订单核对、post-trade，\n另读已保存的仿真盈亏、仿真持仓；\n不跑回测和仿真" "Python" "Deployed,Partial,Owner-Developer,Collab-Trader"
+                liveReturns = component "backtest_returns.py" "读回测保存的每日收益（backtest-returns.csv），\n给 performance 对比；每日仿真做好后删掉" "Python" "Deployed,Owner-Researcher,Collab-PM"
+                simResults = component "simulation_results.py" "读每日仿真保存的仿真盈亏、仿真持仓\n（sim-pnl.csv、sim-positions.csv），给收益归因" "Python" "Deployed,Owner-Risk,Collab-Researcher"
             }
             group "deployment 登记" {
-                deploymentsPy = component "deployments.py" "deployment 登记 strategy/deployments.yaml：\n创建、激活、暂停、恢复、停止、关闭；\n一个账户同一时间一个 deployment；\n每次任务开始核对状态和账户 fence" "Python" "Deployed,Owner-Ops,Collab-Strategy"
+                deploymentsPy = component "deployments.py" "deployment 登记 strategy/deployments.yaml：\n创建、激活、暂停、恢复、停止、关闭；\n一个账户同一时间一个 deployment；\n每次任务开始核对状态和账户 fence" "Python" "Deployed,Owner-Developer,Collab-PM"
             }
             group "券商接口" {
-                brokerInit = component "brokers/__init__.py" "按 paper.broker 选券商并连接；支持的券商和订单类型" "Python" "Deployed,Owner-Ops,Collab-Trader"
-                brokerPy = component "brokers/ibkr.py" "唯一连接 IBKR 的地方（经 IB Gateway）：\n账户、持仓、价格、下单、撤单；\n同时读写 IBKR 订单账本、成交账本、净值账本、持仓快照" "Python, ib_async" "Deployed,Owner-Trader,Collab-Ops"
+                brokerInit = component "brokers/__init__.py" "按 paper.broker 选券商并连接；支持的券商和订单类型" "Python" "Deployed,Owner-Developer,Collab-Trader"
+                brokerPy = component "brokers/ibkr.py" "唯一连接 IBKR 的地方（经 IB Gateway）：\n账户、持仓、价格、下单、撤单；\n同时读写 IBKR 订单账本、成交账本、净值账本、持仓快照" "Python, ib_async" "Deployed,Owner-Trader,Collab-Developer"
                 orderTypes = component "订单类型扩展" "Stop、Stop Limit、Trailing、MIT、LIT、TIF、改单；\nBracket、OCA、Combo 只到接口和测试；\n现有策略的订单类型不变" "Python" "Planned,Owner-Trader,Collab-Risk"
             }
         }
         !element strategyLoader {
             group "策略加载" {
-                strategyLoad = component "loader.py" "读取并校验策略配置，导入取数和算权重的代码；\n实盘交易、仿真交易都经它加载策略" "Python" "Deployed,Owner-Ops,Collab-Sim"
+                strategyLoad = component "loader.py" "读取并校验策略配置，导入取数和算权重的代码；\n实盘交易、仿真交易都经它加载策略" "Python" "Deployed,Owner-Architect,Collab-Developer"
             }
         }
         !element preTradeRisk {
@@ -250,8 +250,8 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
                 prevOrders = component "previous_round.py" "rebalance 算出每日权重之后、performance 开头都运行：\n查上一轮本策略订单，撤掉仍未成交的\n（只撤 client_order_id 前缀是本策略的单）；\n撤单后仍有挂单就不让调仓，未成交比例只写进记录" "Python" "Deployed,Owner-Trader,Collab-Risk"
             }
             group "调仓权重检查" {
-                dataFresh = component "data_freshness.py" "数据不为空，且包含信号日" "Python" "Deployed,Owner-Risk,Collab-ETL"
-                weightCheck = component "weight_limits.py" "权重不超过 gross / net / 单个品种 / 做空上限" "Python" "Deployed,Owner-Risk,Collab-Strategy"
+                dataFresh = component "data_freshness.py" "数据不为空，且包含信号日" "Python" "Deployed,Owner-Risk,Collab-Researcher"
+                weightCheck = component "weight_limits.py" "权重不超过 gross / net / 单个品种 / 做空上限" "Python" "Deployed,Owner-Risk,Collab-PM"
                 accountCheck = component "account_status.py" "账户正常，策略资金不超过账户净值" "Python" "Deployed,Owner-Risk,Collab-Trader"
             }
             group "整数手订单检查" {
@@ -262,92 +262,92 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
         }
         !element execution {
             group "调仓日历" {
-                rebalanceSessions = component "rebalance_sessions.py" "按 rebalance.days（D / W / M）判断哪天调仓，\n实盘和回测共用" "Python" "Deployed,Owner-Strategy,Collab-Trader"
-                rebalanceTimes = component "rebalance_schedule.py" "一天里的调仓时间点：这次运行属于哪个时间点；\n生成 EventBridge 定时表达式" "Python" "Deployed,Owner-Ops,Collab-Trader"
+                rebalanceSessions = component "rebalance_sessions.py" "按 rebalance.days（D / W / M）判断哪天调仓，\n实盘和回测共用" "Python" "Deployed,Owner-PM,Collab-Trader"
+                rebalanceTimes = component "rebalance_schedule.py" "一天里的调仓时间点：这次运行属于哪个时间点；\n生成 EventBridge 定时表达式" "Python" "Deployed,Owner-Developer,Collab-Trader"
             }
             group "订单生成" {
-                futures = component "futures_contracts.py" "每个品种当前该交易哪个到期月合约；快到期就换月" "Python" "Deployed,Owner-Trader,Collab-ETL"
+                futures = component "futures_contracts.py" "每个品种当前该交易哪个到期月合约；快到期就换月" "Python" "Deployed,Owner-Trader,Collab-Researcher"
                 tradable = component "tradable_assets.py" "去掉不能交易或不能做空的品种" "Python" "Deployed,Owner-Trader,Collab-Risk"
                 orderPlan = component "order_plan.py" "目标权重 → 整数手订单（含换月的平仓和开仓），算换手；\n限价单按最小价格变动取整" "Python" "Deployed,Owner-Trader,Collab-Risk"
                 protectiveOrders = component "跨轮保护性订单管理" "Stop、Bracket、OCA 等挂单跨调仓轮保留；\n和每轮撤掉上一轮挂单的规则怎么并存，\n等设计草案确认" "Python" "TBD,Owner-Trader,Collab-Risk"
                 comboRoll = component "Combo 换月" "用交易所的日历价差一单完成换月；\n现在是旧合约平仓、新合约开仓两笔，\n是否启用等设计草案确认" "Python" "TBD,Owner-Trader,Collab-Risk"
             }
             group "成本估算" {
-                costEstimate = component "cost_estimate.py" "下单前估算每笔订单的手续费和滑点，\n写进调仓请求记录，不拦单；\n假设由 config.yaml 的 costs 定，不填就不估算" "Python" "Deployed,Owner-Trader,Collab-Sim"
+                costEstimate = component "cost_estimate.py" "下单前估算每笔订单的手续费和滑点，\n写进调仓请求记录，不拦单；\n假设由 config.yaml 的 costs 定，不填就不估算" "Python" "Deployed,Owner-Trader,Collab-Researcher"
             }
             group "订单提交" {
-                orderSubmit = component "order_submit.py" "能否提交（enabled、开盘、下单截止前）；\n按 client_order_id 去重后逐笔提交，临时错误重试" "Python" "Deployed,Owner-Trader,Collab-Ops"
+                orderSubmit = component "order_submit.py" "能否提交（enabled、开盘、下单截止前）；\n按 client_order_id 去重后逐笔提交，临时错误重试" "Python" "Deployed,Owner-Trader,Collab-Developer"
             }
         }
         !element postTradeRisk {
             group "成交核对" {
                 fills = component "fills.py" "每笔订单的成交数量、成交价 vs 收盘价、滑点" "Python" "Deployed,Owner-Trader,Collab-Risk"
-                strategyPnl = component "strategy_pnl.py" "按持仓和成交算策略每日盈亏（不用账户净值）" "Python" "Deployed,Owner-Sim,Collab-Risk"
-                flexRecon = component "IBKR Flex 结单对账" "下载 IBKR Flex 结单（成交、手续费、持仓、净值），\n和订单账本、成交账本、净值账本逐项核对，\n差异写进对账记录" "Python" "Planned,Owner-Risk,Collab-Ops"
+                strategyPnl = component "strategy_pnl.py" "按持仓和成交算策略每日盈亏（不用账户净值）" "Python" "Deployed,Owner-Risk,Collab-PM"
+                flexRecon = component "IBKR Flex 结单对账" "下载 IBKR Flex 结单（成交、手续费、持仓、净值），\n和订单账本、成交账本、净值账本逐项核对，\n差异写进对账记录" "Python" "Planned,Owner-Risk,Collab-Developer"
             }
             group "收益归因" {
-                attribution = component "attribution.py" "同一天的实盘收益减仿真收益，差额拆成：\n成交价差、手续费、未成交、整数手取整、换月、剩余项；\n拆哪几项、滚动天数和阈值由 config.yaml 的 attribution 定" "Python" "Deployed,TBD,Owner-Sim,Collab-Strategy"
+                attribution = component "attribution.py" "同一天的实盘收益减仿真收益，差额拆成：\n成交价差、手续费、未成交、整数手取整、换月、剩余项；\n拆哪几项、滚动天数和阈值由 config.yaml 的 attribution 定" "Python" "Deployed,TBD,Owner-Risk,Collab-PM"
             }
             group "表现评估报告" {
-                liveReport = component "live_report.py" "写 PDF：实盘收益、成交质量、收益归因" "Python, matplotlib" "Deployed,Owner-Strategy,Collab-Risk"
-                postMetrics = component "performance_metrics.py" "年化收益、波动、Sharpe、最大回撤" "Python" "Deployed,Owner-Sim,Collab-Risk"
-                postTable = component "report_table.py" "在 PDF 里画表格" "Python, matplotlib" "Deployed,Owner-Sim"
+                liveReport = component "live_report.py" "写 PDF：实盘收益、成交质量、收益归因" "Python, matplotlib" "Deployed,Owner-PM,Collab-Risk"
+                postMetrics = component "performance_metrics.py" "年化收益、波动、Sharpe、最大回撤" "Python" "Deployed,Owner-Risk"
+                postTable = component "report_table.py" "在 PDF 里画表格" "Python, matplotlib" "Deployed,Owner-Risk"
             }
             group "回撤降仓（rebalance 调用）" {
-                drawdown = component "drawdown.py" "rebalance 调用：按实盘每日盈亏算回撤，\n达到阈值后全部目标权重按比例缩小；\n阈值、比例、恢复线由 config.yaml 的 drawdown 定，\n不填就不启用" "Python" "Deployed,Owner-Risk,Collab-Strategy"
+                drawdown = component "drawdown.py" "rebalance 调用：按实盘每日盈亏算回撤，\n达到阈值后全部目标权重按比例缩小；\n阈值、比例、恢复线由 config.yaml 的 drawdown 定，\n不填就不启用" "Python" "Deployed,Owner-Risk,Collab-PM"
             }
         }
         !element runtime {
             group "任务开始和结束" {
-                taskPy = component "task.py" "任务开始时拿任务锁（deployment 拿账户锁），取回 records/；运行命令；\n任务结束时保存有变化的文件、写运行审计、删除锁，\n出错或被停止时也执行；\n只读命令不拿锁、不上传" "Python" "Deployed,Owner-Ops,Collab-Trader"
+                taskPy = component "task.py" "任务开始时拿任务锁（deployment 拿账户锁），取回 records/；运行命令；\n任务结束时保存有变化的文件、写运行审计、删除锁，\n出错或被停止时也执行；\n只读命令不拿锁、不上传" "Python" "Deployed,Owner-Architect,Collab-Developer"
             }
             group "文件读写和写锁" {
-                storagePy = component "storage.py" "所有文件读写的入口：\n有 OXS_S3_BUCKET 就用 S3，没有就用本机；\n只覆盖自己读过的版本；建锁、接管过期的锁" "Python, boto3" "Deployed,Owner-Ops,Collab-ETL"
+                storagePy = component "storage.py" "所有文件读写的入口：\n有 OXS_S3_BUCKET 就用 S3，没有就用本机；\n只覆盖自己读过的版本；建锁、接管过期的锁" "Python, boto3" "Deployed,Owner-Architect,Collab-Developer"
             }
         }
         !element brokerInterface {
             group "券商接口定义" {
-                brokerBase = component "base.py" "券商接口的定义和数据结构（账户、订单、成交）；\n订单号规则、交易日历和时钟；\n实盘交易、订单生成、风控、策略加载共用" "Python" "Deployed,Owner-Trader,Collab-Ops"
+                brokerBase = component "base.py" "券商接口的定义和数据结构（账户、订单、成交）；\n订单号规则、交易日历和时钟；\n实盘交易、订单生成、风控、策略加载共用" "Python" "Deployed,Owner-Trader,Collab-Architect"
             }
         }
         !element research {
             group "因子算子" {
-                factorOps = component "factor/operators.py" "构造因子用的时间序列和截面算子：\n滞后、滚动最小 / 最大 / 均值、滚动相关、条件选择等，\n输入输出都是 日期 × 品种 的宽表" "Python, numba" "LocalOnly,Owner-ETL"
+                factorOps = component "factor/operators.py" "构造因子用的时间序列和截面算子：\n滞后、滚动最小 / 最大 / 均值、滚动相关、条件选择等，\n输入输出都是 日期 × 品种 的宽表" "Python, numba" "LocalOnly,Owner-Researcher"
             }
             group "样本收益" {
-                sampleReturns = component "sample/returns.py" "从收盘价算前向收益和按目标波动率调整后的收益，\n作为评价因子的标签" "Python" "LocalOnly,Owner-ETL"
+                sampleReturns = component "sample/returns.py" "从收盘价算前向收益和按目标波动率调整后的收益，\n作为评价因子的标签" "Python" "LocalOnly,Owner-Researcher"
             }
             group "因子评价" {
-                factorEval = component "eval/cs/metrics.py" "Rank IC、分组收益、Fama-MacBeth、IC 衰减、换手、尾部风险" "Python" "LocalOnly,Owner-ETL,Collab-Strategy"
+                factorEval = component "eval/cs/metrics.py" "Rank IC、分组收益、Fama-MacBeth、IC 衰减、换手、尾部风险" "Python" "LocalOnly,Owner-Researcher,Collab-PM"
             }
             group "因子组合" {
-                factorCombo = component "combination_factor/combine.py" "每个因子先按截面排名或 z-score 标准化，\n再加权平均成一个信号" "Python" "LocalOnly,Owner-ETL,Collab-Strategy"
+                factorCombo = component "combination_factor/combine.py" "每个因子先按截面排名或 z-score 标准化，\n再加权平均成一个信号" "Python" "LocalOnly,Owner-Researcher,Collab-PM"
             }
         }
         !element hypothesis {
             group "入口和配置" {
-                hypMain = component "__main__.py" "命令行：run（经 run_task 运行）、list、review；\noxs-research 的入口" "Python CLI" "Deployed,Owner-Ops,Collab-ETL"
-                hypConfig = component "config.yaml" "模型 ID、单价、月预算、每次调用的 token 上限、\n能涉及的品种、每次最多几条假设、去重读几天、\nagent 的轮数和工具的上限、用哪个引擎" "YAML" "Deployed,Owner-ETL,Collab-Ops"
+                hypMain = component "__main__.py" "命令行：run（经 run_task 运行）、list、review；\noxs-research 的入口" "Python CLI" "Deployed,Owner-Developer,Collab-Researcher"
+                hypConfig = component "config.yaml" "模型 ID、单价、月预算、每次调用的 token 上限、\n能涉及的品种、每次最多几条假设、去重读几天、\nagent 的轮数和工具的上限、用哪个引擎" "YAML" "Deployed,Owner-Researcher,Collab-Developer"
             }
             group "运行流程" {
-                hypRunner = component "workflow_hy.py" "读当天新闻、已有摘要、当天以前的运行和最近的假设；\n分批过滤、写摘要（每批 10 篇，漏答的再分小批问），\n再把新的有关摘要交给引擎提出经济假设；\n按 D3 schema 校验后写出摘要和这次运行的结果" "Python" "Deployed,Owner-ETL,Collab-Strategy"
+                hypRunner = component "workflow_hy.py" "读当天新闻、已有摘要、当天以前的运行和最近的假设；\n分批过滤、写摘要（每批 10 篇，漏答的再分小批问），\n再把新的有关摘要交给引擎提出经济假设；\n按 D3 schema 校验后写出摘要和这次运行的结果" "Python" "Deployed,Owner-Researcher,Collab-PM"
             }
             group "agents：三个 agent" {
-                hypSupervisor = component "agents/supervisor.py" "supervisor：用 LLM 选下一步（提出、批评、修改、结束），\n代码保证先批评再结束、最多修改 2 次" "Python" "Deployed,Owner-Strategy,Collab-ETL"
-                hypProposer = component "agents/hypothesis.py" "hypothesis agent：提示词（两个引擎共用），\n提出假设，按批评重写假设" "Python" "Deployed,Owner-Strategy,Collab-ETL"
-                hypCritic = component "agents/critic.py" "critic agent：用只读工具核对每条假设，\n给出 accept、revise 或 reject 和理由" "Python" "Deployed,Owner-Strategy,Collab-ETL"
+                hypSupervisor = component "agents/supervisor.py" "supervisor：用 LLM 选下一步（提出、批评、修改、结束），\n代码保证先批评再结束、最多修改 2 次" "Python" "Deployed,Owner-PM,Collab-Researcher"
+                hypProposer = component "agents/hypothesis.py" "hypothesis agent：提示词（两个引擎共用），\n提出假设，按批评重写假设" "Python" "Deployed,Owner-PM,Collab-Researcher"
+                hypCritic = component "agents/critic.py" "critic agent：用只读工具核对每条假设，\n给出 accept、revise 或 reject 和理由" "Python" "Deployed,Owner-PM,Collab-Researcher"
             }
             group "engines：两个引擎" {
-                hypNative = component "engines/native.py" "native 引擎：只有 hypothesis agent，最多 10 轮，\n模型自己选只读工具，最后 record_hypotheses" "Python" "Deployed,Owner-Strategy,Collab-ETL"
-                hypGraph = component "engines/graph.py" "langgraph 引擎：三个 agent 的先后顺序和共享状态；\n流程见 agent-graph.svg" "Python, LangGraph" "Deployed,Owner-Strategy,Collab-ETL"
+                hypNative = component "engines/native.py" "native 引擎：只有 hypothesis agent，最多 10 轮，\n模型自己选只读工具，最后 record_hypotheses" "Python" "Deployed,Owner-PM,Collab-Researcher"
+                hypGraph = component "engines/graph.py" "langgraph 引擎：三个 agent 的先后顺序和共享状态；\n流程见 agent-graph.svg" "Python, LangGraph" "Deployed,Owner-PM,Collab-Researcher"
             }
             group "common：共用" {
-                hypDesk = component "common/desk.py" "当天的有关新闻、4 个只读工具（read_articles、\nsearch_news、past_hypotheses、price_history）和假设的校验：\n只能引用当天的有关新闻、配置里的品种" "Python" "Deployed,Owner-Strategy,Collab-ETL"
-                hypChat = component "common/chat_agent.py" "用 LangChain 跑一个 agent；每次调用前查费用上限，\n调用后把费用和内容交给 llm.py 记录" "Python, LangChain" "Deployed,Owner-Ops,Collab-ETL"
-                hypLlm = component "common/llm.py" "Converse API，每次发一段对话和几个工具，\ntoolChoice 让模型只用工具回答（摘要和最后一轮指定一个）；\n按 token 数 × 单价算费用，当天累计到上限就不再发；\n每次调用写进运行审计（只记新增的消息）和日志" "Python, boto3" "Deployed,Owner-Ops,Collab-ETL"
+                hypDesk = component "common/desk.py" "当天的有关新闻、4 个只读工具（read_articles、\nsearch_news、past_hypotheses、price_history）和假设的校验：\n只能引用当天的有关新闻、配置里的品种" "Python" "Deployed,Owner-PM,Collab-Researcher"
+                hypChat = component "common/chat_agent.py" "用 LangChain 跑一个 agent；每次调用前查费用上限，\n调用后把费用和内容交给 llm.py 记录" "Python, LangChain" "Deployed,Owner-Developer,Collab-Researcher"
+                hypLlm = component "common/llm.py" "Converse API，每次发一段对话和几个工具，\ntoolChoice 让模型只用工具回答（摘要和最后一轮指定一个）；\n按 token 数 × 单价算费用，当天累计到上限就不再发；\n每次调用写进运行审计（只记新增的消息）和日志" "Python, boto3" "Deployed,Owner-Developer,Collab-Researcher"
             }
             group "评审" {
-                hypReview = component "review.py" "追加一条评审：待看、采纳或否决（要写原因）；\n以前的不改，最新的一条是当前状态" "Python" "LocalOnly,Owner-ETL"
+                hypReview = component "review.py" "追加一条评审：待看、采纳或否决（要写原因）；\n以前的不改，最新的一条是当前状态" "Python" "LocalOnly,Owner-Researcher"
             }
         }
 
@@ -555,7 +555,7 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
 
         systemContext oxs "C1-context" "C1 System Context｜Oxford Street 和用它的人、外部系统；系统内部见 C2-containers，每个任务的先后顺序见 C2_Container/ 的各任务文件夹" {
             include *
-            # QuantConnect has no arrow to Oxford Street: the Quant Researcher ports the code by hand
+            # QuantConnect has no arrow to Oxford Street: the Researcher ports the code by hand
             include qc qcDp
             include owner trader
             autoLayout lr
@@ -618,7 +618,7 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
             }
         }
 
-        component simulation "C3-simulation" "C3 Component：仿真交易 /src/oxs/simulation｜backtest 由 Quant Developer 手动运行，不需要账户；Daily Sim 每个交易日自动运行；实盘交易都不调用；输入是策略包算出的原始每日权重，不经过风控和整数手取整" {
+        component simulation "C3-simulation" "C3 Component：仿真交易 /src/oxs/simulation｜backtest 由 Developer 手动运行，不需要账户；Daily Sim 每个交易日自动运行；实盘交易都不调用；输入是策略包算出的原始每日权重，不经过风控和整数手取整" {
             include *
             exclude "relationship.tag==Aside"
             exclude "relationship.tag==Definition"
@@ -796,7 +796,7 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
             }
         }
 
-        dynamic hypothesis "Workflow_HY" "Workflow HY research_hypothesis 经济假设｜{steps}｜每个交易日 17:15（芝加哥时间），在新闻下载之后；review 由 Quant Researcher 手动运行" {
+        dynamic hypothesis "Workflow_HY" "Workflow HY research_hypothesis 经济假设｜{steps}｜每个交易日 17:15（芝加哥时间），在新闻下载之后；review 由 Researcher 手动运行" {
             hypMain -> hypRunner "HY1.1"
             sharedData -> hypRunner "HY1.2"
             sharedData -> hypDesk "HY1.3"
@@ -814,7 +814,7 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
             }
         }
 
-        dynamic simulation "Workflow_BT" "Workflow BT backtest 回测｜{steps}｜Quant Developer 在本机手动运行，随时可跑，不需要账户；上线前必须看过回测报告（LC6）" {
+        dynamic simulation "Workflow_BT" "Workflow BT backtest 回测｜{steps}｜Developer 在本机手动运行，随时可跑，不需要账户；上线前必须看过回测报告（LC6）" {
             qd -> simCli "BT1.1"
             simCli -> backtestRun "BT1.2"
             strategyLoad -> backtestRun "BT1.3"
@@ -890,10 +890,13 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
                 opacity 100
             }
             # business owner: no look of its own; the exporter keeps only styled tags, compact-labels.py draws the role
-            element "Owner-ETL" {
+            element "Owner-Account" {
                 opacity 100
             }
-            element "Owner-Strategy" {
+            element "Owner-Researcher" {
+                opacity 100
+            }
+            element "Owner-PM" {
                 opacity 100
             }
             element "Owner-Risk" {
@@ -902,10 +905,13 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
             element "Owner-Trader" {
                 opacity 100
             }
-            element "Owner-Sim" {
+            element "Owner-Product" {
                 opacity 100
             }
-            element "Owner-Ops" {
+            element "Owner-Architect" {
+                opacity 100
+            }
+            element "Owner-Developer" {
                 opacity 100
             }
             element "Owner-TBD" {
