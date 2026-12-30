@@ -44,7 +44,10 @@ EXPIRED_DAYS = 730
 # the ContractDetails itself
 CONTRACT_FIELDS = ["conId", "secType", "symbol", "localSymbol", "tradingClass", "exchange",
                    "currency", "multiplier", "lastTradeDateOrContractMonth"]
-DETAIL_FIELDS = ["longName", "minTick", "contractMonth"]
+DETAIL_FIELDS = ["longName", "minTick", "contractMonth", "timeZoneId", "lastTradeTime"]
+
+# ContractDetails attributes of the trading calendar: the hours of the next days, as IBKR writes them
+HOURS_FIELDS = ["tradingHours", "liquidHours"]
 
 # Bar attributes kept from each BarData
 BAR_FIELDS = ["date", "open", "high", "low", "close", "volume"]
@@ -122,7 +125,8 @@ def read_bronze(path):
 
     storage.fetch([path, path.with_suffix(".json")])
     rows = pd.read_csv(path, dtype={"conId": "string", "lastTradeDateOrContractMonth": "string",
-                                    "contractMonth": "string"})
+                                    "contractMonth": "string", "timeZoneId": "string", "lastTradeTime": "string",
+                                    "tradingHours": "string", "liquidHours": "string"})
     record = json.loads(path.with_suffix(".json").read_text())
 
     return rows, pd.Timestamp(record["downloaded_at"])
@@ -325,7 +329,7 @@ def download_contracts(ib, symbol, exchange, download_date=None):
     -------
     path : Path
         Bronze CSV of CONTRACT_DETAILS. Columns = CONTRACT_FIELDS,
-        DETAIL_FIELDS; lastTradeDateOrContractMonth as YYYYMMDD.
+        DETAIL_FIELDS, HOURS_FIELDS; lastTradeDateOrContractMonth as YYYYMMDD.
 
     Raises
     ------
@@ -341,7 +345,7 @@ def download_contracts(ib, symbol, exchange, download_date=None):
 
     # One row per contract; the last trade date may carry a time, which is dropped
     rows = pd.DataFrame([{**{f: getattr(d.contract, f) for f in CONTRACT_FIELDS},
-                          **{f: getattr(d, f) for f in DETAIL_FIELDS}} for d in details])
+                          **{f: getattr(d, f) for f in DETAIL_FIELDS + HOURS_FIELDS}} for d in details])
     rows["lastTradeDateOrContractMonth"] = rows["lastTradeDateOrContractMonth"].str[:8]
     rows = rows.sort_values("lastTradeDateOrContractMonth", ignore_index=True)
 

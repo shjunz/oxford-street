@@ -43,6 +43,7 @@ flowchart LR
 | 调仓权重检查 | 已实现 | Risk Analyst | Strategy / Portfolio Manager | `weight_limits.py` |
 | 调仓权重检查 | 已实现 | Risk Analyst | Execution / Trader | `account_status.py` |
 | 整数手订单检查 | 已实现 | Risk Analyst | Execution / Trader | `order_limits.py` |
+| 整数手订单检查 | 已实现 | Risk Analyst | Execution / Trader | `order_approval.py` |
 | 整数手订单检查 | 已实现 | Risk Analyst | Execution / Trader | `margin_limits.py` |
 <!-- component-owners:end -->
 
@@ -64,7 +65,7 @@ Business Workflow 指每一项检查的规则、判断条件和计算方法。
 
 ### RB9、RB11 检查和上限
 
-上限都来自策略 `config.yaml` 的 `paper` 块，任何一条失败就整次不下单：
+上限都来自策略 `config.yaml` 的 `paper` 块，任何一条失败就整次不下单。RB11 由 `risk_approve_orders` 跑完订单和保证金检查，前面的检查也都通过时才生成 `CheckedOrders`，订单提交只接受这个类型：
 
 | 检查 | 停的条件 | 配置项 | strategy_example 的值 |
 | --- | --- | --- | --- |
@@ -168,5 +169,5 @@ Current Status & Roadmap 指已经能用的检查、现在的限制和计划。
 - **C4 代码图**：![C4 Pre-trade 风控](../../../../docs/3_architecture/System_architecture/C4_Code/C4-risk-pre-trade.svg)
 - **运行**：共享库，自己不运行。[oxs.live](../../live/README.md) 的 `rebalance` 调用全部检查，`performance` 只调用上一轮订单核对。
 - **失败原因**：每个检查返回失败原因列表，写进运行记录 JSON 的 `failures`。
-- **文件**：`previous_round.py`（RB7）、`data_freshness.py`、`weight_limits.py`、`account_status.py`（RB9）、`order_limits.py`、`margin_limits.py`（RB11）。
+- **文件**：`previous_round.py`（RB7）、`data_freshness.py`、`weight_limits.py`、`account_status.py`（RB9）、`order_limits.py`、`margin_limits.py`、`order_approval.py`（RB11）。
 - **测试**：[T2 测试架构](../../../../docs/3_architecture/Test_architecture/README.md)。

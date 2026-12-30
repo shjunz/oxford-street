@@ -11,6 +11,8 @@ ibkr,CONTRACT_DETAILS,multiplier,multiplier
 ibkr,CONTRACT_DETAILS,minTick,min_tick
 ibkr,CONTRACT_DETAILS,contractMonth,contract_month
 ibkr,CONTRACT_DETAILS,lastTradeDateOrContractMonth,last_trade_date
+ibkr,CONTRACT_DETAILS,timeZoneId,time_zone
+ibkr,CONTRACT_DETAILS,lastTradeTime,last_trade_time
 ibkr,TRADES,conId,instrument_id
 ibkr,TRADES,date,timestamp
 ibkr,TRADES,open,open

@@ -23,7 +23,7 @@ PROVIDER = "ibkr"
 # Instrument columns (data dictionary: Instrument)
 INSTRUMENT_COLUMNS = ["instrument_id", "sec_type", "symbol", "local_symbol", "trading_class",
                       "name", "exchange", "currency", "multiplier", "min_tick", "contract_month",
-                      "last_trade_date"]
+                      "last_trade_date", "time_zone", "last_trade_time"]
 
 # Years after which a futures code such as ESH5 is used again
 CODE_REUSE_YEARS = 10
@@ -162,7 +162,8 @@ def build_instruments(details):
     -------
     instruments : pd.DataFrame
         Index = row number, Columns = INSTRUMENT_COLUMNS; last_trade_date a
-        date, empty for continuous futures.
+        date, empty for continuous futures; time_zone and last_trade_time
+        (HH:MM) empty for downloads made before these fields were kept.
     identifiers : pd.DataFrame
         Index = row number, Columns = id_type, id_value, valid_from, valid_to,
         instrument_id, known_from. A local symbol points to its contract from
@@ -197,14 +198,17 @@ def build_instruments(details):
     dated["multiplier"] = pd.to_numeric(dated["multiplier"]).astype(float)
     dated["last_trade_date"] = pd.to_datetime(dated["last_trade_date"], format="%Y%m%d").dt.date
     dated = dated.reindex(columns=INSTRUMENT_COLUMNS).reset_index(drop=True)
+    dated = dated.astype({"time_zone": "string", "last_trade_time": "string"})
+    dated["last_trade_time"] = dated["last_trade_time"].str[:5]
 
     # One continuous future per product, described by its latest dated contract
     last = dated.sort_values("last_trade_date").drop_duplicates(["symbol", "exchange"], keep="last")
     cont = last.assign(instrument_id=[contfut_id(s, e) for s, e in zip(last["symbol"], last["exchange"])],
                        sec_type="CONTFUT", local_symbol=pd.NA, contract_month=pd.NA,
-                       last_trade_date=pd.NA)
+                       last_trade_date=pd.NA, last_trade_time=pd.NA)
     instruments = pd.concat([dated, cont], ignore_index=True).astype({"local_symbol": "string",
-                                                                      "contract_month": "string"})
+                                                                      "contract_month": "string",
+                                                                      "last_trade_time": "string"})
 
     # Local symbol validity of each dated contract
     valid_to = pd.to_datetime(dated["last_trade_date"])

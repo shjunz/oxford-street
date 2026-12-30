@@ -51,3 +51,23 @@ def test_main_defaults(monkeypatch):
         products=products, start=start, rebuild=rebuild))
     workflow_md.main(["--account", "TEST"])
     assert seen["products"] is None and seen["rebuild"] is False and seen["start"] == workflow_md.DEFAULT_START
+
+def test_main_no_download_never_connects(monkeypatch):
+    """
+    --no-download replays bronze without an account and never runs the download.
+    """
+
+    calls = []
+    monkeypatch.setattr(workflow_md, "data_update_ibkr", lambda *args, **kwargs: calls.append("download"))
+    monkeypatch.setattr(workflow_md, "replay_bronze", lambda: calls.append("replay"))
+    workflow_md.main(["--no-download"])
+    assert calls == ["replay"]
+
+@pytest.mark.parametrize("argv", [[], ["--no-download", "--products", "MES:CME"], ["--no-download", "--start", "2024-01-02"]])
+def test_main_refuses_unclear_options(argv):
+    """
+    A download needs an account; a replay takes neither products nor a start.
+    """
+
+    with pytest.raises(SystemExit):
+        workflow_md.main(argv)

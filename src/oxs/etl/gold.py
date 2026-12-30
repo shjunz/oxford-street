@@ -8,6 +8,8 @@ and their keys follow the data dictionary
     instrument             one row per instrument, overwritten
     instrument_identifier  one row per code validity, overwritten
     daily_bar              versioned with known_from / known_to, one file per year
+    trading_session        versioned with known_from / known_to, one file per year
+    roll_schedule          one row per dated contract, overwritten
     intraday_bar           versioned with known_from / known_to, one file per UTC
                            date of the bar's end, so an update rewrites only the
                            days it touched
@@ -34,7 +36,7 @@ from oxs.runtime import storage
 # Gold tables: primary key, versioned with known_from / known_to, partition of the
 # timestamp (year, day: the UTC date, or None for one file). complete_per: the new rows
 # hold every row of each value of this column, so stored rows of that value with
-# another key are deleted
+# another key are deleted. time: column the partition comes from, timestamp if not given
 TABLES = {
     "instrument": {"key": ["instrument_id"], "versioned": False, "partition": None},
     "instrument_identifier": {"key": ["id_type", "id_value", "valid_from"], "versioned": False,
@@ -42,6 +44,9 @@ TABLES = {
     "daily_bar": {"key": ["instrument_id", "timestamp"], "versioned": True, "partition": "year"},
     "intraday_bar": {"key": ["instrument_id", "bar_minutes", "timestamp"], "versioned": True,
                      "partition": "day"},
+    "trading_session": {"key": ["instrument_id", "session", "kind", "segment"], "versioned": True,
+                        "partition": "year", "time": "session"},
+    "roll_schedule": {"key": ["instrument_id"], "versioned": False, "partition": None},
 }
 
 # Folder prefix of each partition kind
@@ -327,7 +332,7 @@ def _partitions(table, timestamps):
     table : str
         Gold table name with a partition.
     timestamps : pd.Series
-        UTC timestamp per row.
+        UTC timestamp per row, or a date per row for a table by year.
 
     Returns
     -------
@@ -344,7 +349,7 @@ def _partitions(table, timestamps):
     if TABLES[table]["partition"] == "day":
         return timestamps.dt.tz_convert("UTC").dt.date
 
-    return timestamps.dt.year
+    return pd.to_datetime(timestamps).dt.year
 
 # Partition of one gold file, from its folder name
 def _file_partition(path):
@@ -546,7 +551,7 @@ def _write_record(path, sources, rows=None):
     if rows is None:
         record = {**old, "sources": used}
     else:
-        date_column = "timestamp" if "timestamp" in rows else "valid_from" if "valid_from" in rows else None
+        date_column = next((c for c in ("timestamp", "session", "valid_from") if c in rows), None)
         dates = pd.to_datetime(rows[date_column].dropna(), utc=True) if date_column else pd.Series()
         record = {"start": f"{dates.min():%Y-%m-%d}" if len(dates) else None,
                   "end": f"{dates.max():%Y-%m-%d}" if len(dates) else None,
@@ -623,11 +628,12 @@ def update_table(table, fresh, sources, stored=None):
             _write_record(gold_path(table), sources)
         return added
 
-    # By year or day of timestamp: only the partitions of the new rows are read (one listing) and rewritten
-    parts = _partitions(table, fresh["timestamp"])
+    # By year or day of the time column: only the partitions of the new rows are read (one listing) and rewritten
+    time_column = spec.get("time", "timestamp")
+    parts = _partitions(table, fresh[time_column])
     if stored is None:
         stored, _ = read_table(table, parts.unique())
-    stored_parts = _partitions(table, stored["timestamp"]) if len(stored) else pd.Series(dtype=object)
+    stored_parts = _partitions(table, stored[time_column]) if len(stored) else pd.Series(dtype=object)
     total = 0
     for part in sorted(parts.unique()):
         rows = stored.loc[stored_parts == part].reset_index(drop=True) if len(stored) else pd.DataFrame()

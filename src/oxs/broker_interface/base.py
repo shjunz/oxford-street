@@ -83,6 +83,27 @@ class OrderIntent:
     multiplier: float = 1.0
     limit_price: float | None = None
 
+# Planned orders that passed every pre-trade check
+@dataclass(frozen=True)
+class CheckedOrders:
+    """
+    Planned orders that passed every pre-trade check, the only thing
+    oxs.execution sends. Only risk_approve_orders (oxs.risk.pre_trade)
+    creates it; tests/unit_test/risk/pre_trade/test_order_approval.py checks
+    that no other code does.
+
+    Attributes
+    ----------
+    orders : tuple of OrderIntent
+        Orders to send; empty if nothing has to be traded.
+    order_type : {"market", "moc", "limit"}
+        Order type the margin was checked with; the orders are sent as this
+        type.
+    """
+
+    orders: tuple[OrderIntent, ...]
+    order_type: str
+
 # Account summary
 @dataclass(frozen=True)
 class AccountState:

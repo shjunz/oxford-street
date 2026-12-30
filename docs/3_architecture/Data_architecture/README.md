@@ -159,11 +159,11 @@ C4 图（`docs/3_architecture/System_architecture/`）讲**程序**怎么分；�
 
 **不定时的操作**（不需要单独的任务）：
 
-- 回补历史（命令还没有，见[待更新清单](../../5_next_update/src_update/2026_12_28_plan.md)）：手动运行 data_update，带起止日期。MD2、MD3 写成新的 bronze 文件，MD6 只重写涉及的年分区；写进来的行 `known_from` = 这次的下载时间，所以过去某一时刻的按时点结果不变。
-- 新加字段或新表（命令还没有，见[待更新清单](../../5_next_update/src_update/2026_12_28_plan.md)）：data_update 跳过 MD2 和 MD3，从已有 bronze 重放 MD5、MD6。
+- 回补历史：手动运行 data_update，`--start` 早于已下载的最早起点时从新起点重新下载。没有结束日期的选项：IBKR 的复权日线和连续合约只能取到今天。MD2、MD3 写成新的 bronze 文件，MD6 只重写涉及的年分区；写进来的行 `known_from` = 这次的下载时间，所以过去某一时刻的按时点结果不变。
+- 新加字段或新表：`python -m oxs.etl.workflow.workflow_md --no-download` 跳过 MD1–MD3，不连 IBKR，从已有 bronze 重放 MD4–MD7。
 - 新特征或改特征定义：改策略 config.yaml 的 `features`、`version` 加 1，下一次 data_update 的 MD7 从 gold 全量算，写新的 `v{n}`；旧版本不动。之后每次只从 gold 变了的年份起重算。
 - 特征只按最新 gold 算：gold 修订后，同一版本里受影响的年份重算并覆盖，不保留修订前的值。
-- 使用者本机下载：Quant Researcher / Developer 自己从 S3 拉，不经过 ECS。
+- 使用者本机下载：Quant Researcher / Developer 用 `python -m oxs.etl.copy_local` 从 S3 取 gold 或 bronze，不经过 ECS。
 
 **TK6 保存文件**：跳过 `*.part`、`*.tmp`。
 

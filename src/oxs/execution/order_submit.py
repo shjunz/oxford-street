@@ -7,6 +7,9 @@ execution_submit_gate  reasons orders cannot be sent now (disabled, closed, too 
 execution_submit       send each order once; skip any already sent for the slot, send a rejected one again;
                        retry temporary errors after checking the order did not arrive
 
+execution_submit takes only CheckedOrders, which oxs.risk creates once every
+pre-trade check passed.
+
 The only file in oxs.execution that talks to the broker; it gets the broker
 passed in, so it works with any adapter in oxs.live.brokers.
 '''
@@ -15,7 +18,7 @@ passed in, so it works with any adapter in oxs.live.brokers.
 # Imports
 import time
 
-from oxs.broker_interface.base import FAILED_STATUSES, OPEN_STATUSES
+from oxs.broker_interface.base import FAILED_STATUSES, OPEN_STATUSES, CheckedOrders
 
 # %%
 # Constants
@@ -144,10 +147,10 @@ def _sent_before(order, existing):
     return None
 
 # Send orders
-def execution_submit(broker, orders, prefix, since, order_type="market", retries=0, retry_seconds=0.0):
+def execution_submit(broker, checked, prefix, since, retries=0, retry_seconds=0.0):
     """
-    Send the orders as `order_type` orders, skipping any already sent and
-    any on a contract that still has an open order of the same slot. An order
+    Send orders that passed the pre-trade checks, skipping any already sent
+    and any on a contract that still has an open order of the same slot. An order
     the broker rejected or cancelled before any fill is sent again. A
     temporary error (connection dropped, timeout) is retried up to `retries`
     times; before each retry the broker is asked again for the order, and an
@@ -157,14 +160,12 @@ def execution_submit(broker, orders, prefix, since, order_type="market", retries
     ----------
     broker : Broker
         The strategy's broker.
-    orders : list of OrderIntent
-        Orders to send.
+    checked : CheckedOrders
+        Orders to send and their order type, from risk_approve_orders.
     prefix : str
         client_order_id prefix of this strategy and slot.
     since : datetime
         Look for already-sent orders after this time.
-    order_type : {"market", "moc", "limit"}
-        config.yaml paper.order_type.
     retries : int
         config.yaml paper.submit_retries: retries per order after a temporary error.
     retry_seconds : float
@@ -175,18 +176,23 @@ def execution_submit(broker, orders, prefix, since, order_type="market", retries
     submitted : list of dict
         client_order_id and status of each order.
 
+    Raises
+    ------
+    TypeError
+        If `checked` is not CheckedOrders: the orders skipped the pre-trade checks.
+
     Examples
     --------
     >>> from datetime import datetime
     >>> from types import SimpleNamespace as Broker
-    >>> from oxs.broker_interface import OrderIntent
+    >>> from oxs.broker_interface import CheckedOrders, OrderIntent
     >>> broker = Broker(
     ...     orders_with_prefix=lambda prefix, since: [
     ...         Broker(client_order_id="demo-2024-12-31-SPY-adjust")],
     ...     submit=lambda order, order_type: "accepted")
     >>> orders = [OrderIntent("1", "SPY", "buy", 10, "demo-2024-12-31-SPY-adjust", 0.5, "adjust"),
     ...           OrderIntent("2", "QQQ", "buy", 125, "demo-2024-12-31-QQQ-adjust", 0.5, "adjust")]
-    >>> execution_submit(broker, orders, "demo-2024-12-31-", datetime(2024, 12, 28))
+    >>> execution_submit(broker, CheckedOrders(tuple(orders), "market"), "demo-2024-12-31-", datetime(2024, 12, 28))
       demo-2024-12-31-QQQ-adjust: accepted
     [{'client_order_id': 'demo-2024-12-31-SPY-adjust', 'status': 'already_present'}, {'client_order_id': 'demo-2024-12-31-QQQ-adjust', 'status': 'accepted'}]
 
@@ -199,21 +205,26 @@ def execution_submit(broker, orders, prefix, since, order_type="market", retries
     >>> def orders_with_prefix(prefix, since):
     ...     return [Broker(client_order_id=c, status="accepted") for c in sent]
     >>> broker = Broker(orders_with_prefix=orders_with_prefix, submit=submit)
-    >>> execution_submit(broker, orders[1:], "demo-2024-12-31-", datetime(2024, 12, 28), retries=2)
+    >>> execution_submit(broker, CheckedOrders(tuple(orders[1:]), "market"), "demo-2024-12-31-",
+    ...                  datetime(2024, 12, 28), retries=2)
       demo-2024-12-31-QQQ-adjust: accepted
     [{'client_order_id': 'demo-2024-12-31-QQQ-adjust', 'status': 'accepted'}]
     """
+
+    # Only orders the pre-trade checks approved
+    if not isinstance(checked, CheckedOrders):
+        raise TypeError(f"execution_submit takes CheckedOrders from risk_approve_orders, not {type(checked).__name__}")
 
     # Orders already sent for this slot by an earlier run
     existing = broker.orders_with_prefix(prefix, since)
 
     submitted = []
-    for o in orders:
+    for o in checked.orders:
         present = _sent_before(o, existing)
         if present:
             submitted.append({"client_order_id": o.client_order_id, "status": present})
             continue
-        status = _submit_one(broker, o, prefix, since, order_type, retries, retry_seconds)
+        status = _submit_one(broker, o, prefix, since, checked.order_type, retries, retry_seconds)
         submitted.append({"client_order_id": o.client_order_id, "status": status})
         print(f"  {o.client_order_id}: {status}")
 

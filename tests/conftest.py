@@ -47,7 +47,7 @@ def data_dir(tmp_path, monkeypatch):
         The temporary data folder.
     """
 
-    from oxs.etl import gold, paths
+    from oxs.etl import copy_local, gold, paths
     from oxs.etl.extraction.market import extract_market
     from oxs.etl.extraction.market.ibkr import extract_ibkr
     from oxs.etl.extraction.news import extract_news
@@ -68,6 +68,7 @@ def data_dir(tmp_path, monkeypatch):
                            (review, {"HYPOTHESIS_DIR": hypothesis_dir}),
                            (storage, {"DATA_DIR": root}),
                            (gold, {"DATA_DIR": root, "GOLD_DIR": gold_dir, "GOLD_LOCK": lock}),
+                           (copy_local, {"PROVIDERS_DIR": providers, "GOLD_DIR": gold_dir}),
                            (extract_ibkr, {"PROVIDERS_DIR": providers}),
                            (transform_market, {"PROVIDERS_DIR": providers}),
                            (extract_market, {"STRATEGY_ROOT": tmp_path / "strategy"})):

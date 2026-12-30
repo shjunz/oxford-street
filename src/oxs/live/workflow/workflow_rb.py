@@ -1047,13 +1047,14 @@ def rebalance(name, submit=False, asof=None, force=False, deployment=None):
             if estimate is not None:
                 record["cost_estimate"] = estimate
             record["notes"] += notes + cost_notes
-            failures += risk.risk_orders(orders, prices, to, s.paper["limits"])
-            if orders:
-                impact = broker.margin(orders, order_type)
+            impact = broker.margin(orders, order_type) if orders else None
+            if impact is not None:
                 record["margin"] = {"init_before": round(impact.init_before, 2),
                                     "init_change": round(impact.init_change, 2),
                                     "equity_with_loan": round(impact.equity_with_loan, 2)}
-                failures += risk.risk_margin(impact, capital, s.paper["limits"])
+            checked, order_failures = risk.risk_approve_orders(orders, order_type, prices, to, impact, capital,
+                                                               s.paper["limits"], failures)
+            failures += order_failures
     record["failures"] = failures
 
     # 6. Dry run or blocked: write the record, stop
@@ -1073,8 +1074,8 @@ def rebalance(name, submit=False, asof=None, force=False, deployment=None):
         _write_record(s, record)
         return 1
     with timed("RB12–RB14 submit orders"):
-        record["submitted"] = execution_submit(broker, orders, f"{s.owner}-{round_key}-",
-                                               clock.timestamp - timedelta(days=3), order_type,
+        record["submitted"] = execution_submit(broker, checked, f"{s.owner}-{round_key}-",
+                                               clock.timestamp - timedelta(days=3),
                                                int(s.paper.get("submit_retries") or 0),
                                                float(s.paper.get("submit_retry_seconds") or 0))
     rejected = [x for x in record["submitted"] if x["status"].startswith("rejected")]

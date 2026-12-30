@@ -30,7 +30,7 @@ Business Overview 指这个模块替谁做什么、在整个系统的哪一步�
 | 数据清洗 | 已实现 | ETL / Researcher | Execution / Trader | `transform/market/ibkr/instruments.py` |
 | 数据清洗 | 已实现 | ETL / Researcher | — | `unify.py` |
 | 数据清洗 | 已实现 | ETL / Researcher | Simulation / Performance | `gold.py` |
-| 数据清洗 | 计划 | ETL / Researcher | Execution / Trader | 交易日历、换月日历 |
+| 数据清洗 | 已实现 | ETL / Researcher | Execution / Trader | `transform/market/ibkr/calendars.py` |
 | 运行流程 | 已实现 | ETL / Researcher | Operations / Quant Developer | `workflow/workflow_md.py` |
 | 运行流程 | 已实现 | ETL / Researcher | Operations / Quant Developer | `workflow/workflow_fn.py` |
 | 共享特征 | 部分实现 | ETL / Researcher | Strategy / Portfolio Manager | `feature.py` |
@@ -110,7 +110,7 @@ Available Resources 指你能用的数据、字段、文件和工具。
 
 | 数据集 | 内容 | 频率 | gold 表 |
 | --- | --- | --- | --- |
-| `CONTRACT_DETAILS` | 合约信息，含已到期合约 | 每天一次 | `instrument`、`instrument_identifier` |
+| `CONTRACT_DETAILS` | 合约信息，含已到期合约；时区、最后交易时刻、交易时段 | 每天一次 | `instrument`、`instrument_identifier`、`trading_session`、`roll_schedule` |
 | `TRADES` | 到期月合约的成交价日线：open、high、low、close、volume | 日线 | `daily_bar` |
 | `ADJUSTED_LAST` | 复权价日线：close | 日线 | `daily_bar` |
 | `CONTFUT` | 连续合约日线（回测用）：open、high、low、close、volume | 日线 | `daily_bar` |
@@ -165,9 +165,9 @@ Current Status & Roadmap 指已经能用的功能、现在的限制和计划。
 
 | 类别 | 内容 |
 | --- | --- |
-| 已实现 | IBKR 合约信息、到期月合约日线、复权日线、连续合约日线、连续合约日内 K 线；增量下载、增量写 gold、按版本保存；共享特征；data_update 已部署，每个工作日自动运行；Fed 新闻稿和讲话的全文、新闻目录（data_update_fed） |
-| 现有限制 | 只有 IBKR 免费数据，历史很短；没有逐项的数据完整性、覆盖率指标（出错就停下）；没有交易日历和换月日历 |
-| 计划 | 合约信息补充字段、交易日历、换月日历（[待办计划](../../../docs/5_next_update/src_update/2026_12_28_plan.md) 期货 PR 4）；持仓量、结算价（PR 7，先在 paper 账户验证）；以后接 Tushare、BaoStock 等供应商，沿用同样的 bronze / gold / feature 分层 |
+| 已实现 | IBKR 合约信息、交易日历、换月日历、到期月合约日线、复权日线、连续合约日线、连续合约日内 K 线；增量下载、增量写 gold、按版本保存；共享特征；data_update 已部署，每个工作日自动运行；Fed 新闻稿和讲话的全文、新闻目录（data_update_fed） |
+| 现有限制 | 只有 IBKR 免费数据，历史很短；没有逐项的数据完整性、覆盖率指标（出错就停下）；交易日历只从开始采集那天攒起，没有更早的历史；调仓时间点和换月还没有改成读这两张日历 |
+| 计划 | 持仓量、结算价（[待办计划](../../../docs/5_next_update/src_update/2026_12_30_plan.md) 期货 PR 7，先在 paper 账户验证）；以后接 Tushare、BaoStock 等供应商，沿用同样的 bronze / gold / feature 分层 |
 | 待确认 | 持仓量、结算价能不能免费取到（PR 7）；IBKR 其余数据按四级记在 [IBKR 期货数据能力目录](../../../docs/3_architecture/Data_architecture/provider/IBKR/futures-data-catalog.md)，不采集 |
 
 提出改进的方法见 [新员工阅读导航](../../../README.md) 第 4 部分。
@@ -191,6 +191,16 @@ Current Status & Roadmap 指已经能用的功能、现在的限制和计划。
 
 # 只更新几个品种，从指定日期起
 .venv/bin/python -m oxs.etl.workflow.workflow_md --account STRATEGY_EXAMPLE --products ES:CME,GC:COMEX --start 2020-01-01
+
+# 不连 IBKR，从已有的全部 bronze 重放 MD4–MD7（新加字段或新表以后用）
+.venv/bin/python -m oxs.etl.workflow.workflow_md --no-download
+```
+
+把 S3 上的数据取到本机的 `data/`（先设好 `OXS_S3_BUCKET` 并登录 AWS；只读 S3，本机的同名文件会被覆盖）：
+
+```bash
+.venv/bin/python -m oxs.etl.copy_local gold daily_bar --years 2025,2026
+.venv/bin/python -m oxs.etl.copy_local bronze ibkr CONTFUT --since 2026-12-01
 ```
 
 ```bash
@@ -206,6 +216,8 @@ AWS 上由 EventBridge Scheduler 的 `oxs-data-update-ibkr`、`oxs-data-update-f
 - **合约信息和到期合约**：合约信息每天只下载一次，当天已经下载过就直接用 bronze 里的那份。到期合约的日线要等到期两天后的一次下载才算下载完，之后不再下载；多等一天，是因为文件名里的下载日期按运行下载的机器的时钟记，可能比交易所早一天。
 - **增量写 gold**：data_update 只把这次下载的 bronze，和 gold 清洗记录的 `sources` 里还没有的 bronze 合并进 gold。第一次运行时 gold 为空，所有 bronze 都合并；上次下载后没写完 gold 的文件，下次补上。合约信息同样只读新的，和已有的证券主表合并，已见过的合约保留第一次出现的时间。数据没变时清洗记录也记下用过的 bronze，下次不再读。`--rebuild` 用全部 bronze 重建 gold，并重算全部特征。
 - **证券代码**：到期月合约的 `instrument_id` 是 IBKR 的 `conId`，连续合约的是 `CONTFUT:{代码}:{交易所}`。
+- **交易日历**：每次读合约信息时，把 IBKR 给的今后几天的交易时段写进 `gold.trading_session`，时段变了就加新版本。一段时段归它结束的那一天，结束在周末或休市日的归下一个开市的工作日。同一品种的合约时段不同时（到期合约最后一天提早收盘），取多数合约的时段。时段的写法读不懂时只打印一行 `MD4 no … sessions of …`，不影响证券主表和 K 线。
+- **换月日历**：每次读合约信息时，用证券主表里的全部到期月合约重算 `gold.roll_schedule`。实物交割品种按合约月份前一个月的最后一个交易日，其余按最后交易日；规则在 `calendars.py`，`oxs.execution` 选合约用的也是它。
 - **日内 K 线**：策略 config.yaml 设了 `data.bar_minutes` 时，下载品种池连续期货这个长度的日内 K 线（全部交易时段），写进 `gold.intraday_bar`，按 K 线结束时刻的 UTC 日期分区。IBKR 只给最近一段时间的日内 K 线（30 分钟及以上 30 天，更短的 7 天），所以不回补更早的历史；当天已经下载过时只再下当天，否则从上次下载前 OVERLAP_DAYS 天接着下。还在走的那根 K 线不保存。
 - **日线版本**：值变了就加一个新版本，不覆盖旧值，所以可以按 `data_as_of` 读到当时的数据。比当前版本旧的下载不合并。
 - **重建 gold**：删掉 gold 后，从全部 bronze 按下载先后重新合并，得到同样的版本。例外是同一天用同样的过滤条件下载两次，bronze 只留后一次。改了字段映射也要先删掉 gold 再重建，旧的行才会按新映射重算。
@@ -226,6 +238,8 @@ bronze 文件名里，开头是下载日期，后面是按名字排序的过滤�
 | bronze | `providers/ibkr/bronze/CONTFUT/20261213_date=20240101-_exchange=COMEX_symbol=MGC.csv` | MGC 连续合约从 2024-01-01 起的日线 |
 | bronze | `providers/ibkr/bronze/TRADES/20261213_conId=815824241_date=20261210-.csv` | 一个到期月合约从 2026-12-10 起的日线 |
 | gold | `gold/instrument/instrument.parquet` | 证券主表 |
+| gold | `gold/trading_session/year=2026/trading_session.parquet` | 每个品种 2026 年的交易时段，带版本 |
+| gold | `gold/roll_schedule/roll_schedule.parquet` | 每个到期月合约最晚哪天换月、换到哪个合约 |
 | gold | `gold/daily_bar/year=2026/daily_bar.parquet` | 2026 年的日线，带版本 |
 | bronze | `providers/ibkr/bronze/CONTFUT_INTRADAY/20261224_bar=30_date=20261125-_exchange=CME_symbol=MES.csv` | MES 连续合约从 2026-11-25 起的 30 分钟 K 线 |
 | gold | `gold/intraday_bar/date=2026-12-24/intraday_bar.parquet` | 2026-12-24（UTC）结束的日内 K 线，带版本 |

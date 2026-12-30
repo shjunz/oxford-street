@@ -11,6 +11,10 @@ ibkr,CONTRACT_DETAILS,multiplier,Contract multiplier,合约乘数,text,N,N
 ibkr,CONTRACT_DETAILS,minTick,Minimum tick,最小价格变动,currency,N,N
 ibkr,CONTRACT_DETAILS,contractMonth,Contract month,YYYYMM,text,N,N
 ibkr,CONTRACT_DETAILS,lastTradeDateOrContractMonth,Last trade date,YYYYMMDD,date (YYYYMMDD),N,N
+ibkr,CONTRACT_DETAILS,timeZoneId,Time zone id,交易所时区，例如 US/Central,text,N,N
+ibkr,CONTRACT_DETAILS,lastTradeTime,Last trade time,最后交易日的停止交易时刻，交易所时区,text (HH:MM),N,N
+ibkr,CONTRACT_DETAILS,tradingHours,Trading hours,从下载当天起几天的交易时段，IBKR 原文，例如 20261227:1700-20261228:1600;20270101:CLOSED,text,N,N
+ibkr,CONTRACT_DETAILS,liquidHours,Liquid hours,从下载当天起几天的主要交易时段，格式同 tradingHours,text,N,N
 ibkr,TRADES,conId,Contract id,,text,Y,Y
 ibkr,TRADES,date,Session date,,date (YYYY-MM-DD),Y,Y
 ibkr,TRADES,open,Open,,currency,N,N

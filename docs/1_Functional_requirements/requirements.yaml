@@ -311,10 +311,10 @@ requirements:
     user: TR
     objective: 调仓时间和换月日期以登记过的日历为准，而不是每次当场计算
     behaviour: 系统应保存每个品种的交易时段和每个到期月合约的换月日，并补充合约的时区和最后交易时刻
-    status: planned
+    status: partial
     deploy: none
-    limits: 现在调仓时间用 exchange_calendars，换月日由代码当场算出；日历的使用方式没定（registry R8）
-    gap: 期货 PR 4 还没做
+    limits: 现在调仓时间用 exchange_calendars，换月日由同一份规则当场算出；IBKR 只给今后几天的时段，历史要慢慢攒
+    gap: 代码已写好，还没部署；调仓时间点和换月还没有改成读这两张表（registry R8）
     why: 换月错一天就会多付成本或被 IBKR 强制平仓；日历是 PR 5–9 的基础
     A: QR
     R: [DE, QD]
@@ -323,18 +323,18 @@ requirements:
     I: [PM]
     staffing: 1 QD（或 DE）+ 0.2 TR 验收
     expertise: 期货交易时段、第一通知日、换月规则
-    actions: [按期货 PR 4 实现 TradingSession、RollSchedule, 用已有 bronze 重放迁移（需要 FR-DATA-007 的重放）, 定下日历的使用步骤（R8）]
+    actions: [部署后核对 IBKR 真实的交易时段, 定下日历的使用步骤（R8）]
     deliverables: [期货 PR 4, registry 和 D2、数据字典的更新]
     acceptance: [每个在用品种的换月日和 futures_contracts 当场算出的结果一致, 新列向后兼容，已有测试全部通过]
     depends: [FR-DATA-007]
     horizon: Now
     category: planned
-    reason: 计划第 1 部分已定为下一个要做的 PR；PR 5–9 都排在它后面
+    reason: 代码已写好；还差部署和定下使用步骤
     evidence:
-      docs: [docs/5_next_update/src_update/2026_12_28_plan.md, docs/2_Core_Entity/registry.md]
-      code: [src/oxs/execution/futures_contracts.py]
-      tests: []
-      c4: C3-etl 交易日历、换月日历（计划）
+      docs: [docs/5_next_update/src_update/2026_12_30_plan.md, docs/2_Core_Entity/registry.md]
+      code: [src/oxs/etl/transform/market/ibkr/calendars.py, src/oxs/execution/futures_contracts.py]
+      tests: [tests/unit_test/etl/transform/market/ibkr/test_calendars.py, tests/integration_test/test_etl_pipeline.py]
+      c4: C3-etl transform/market/ibkr/calendars.py
       data: REF-3 TradingSession、REF-4 RollSchedule
 
   - id: FR-DATA-006
@@ -377,11 +377,11 @@ requirements:
     user: QR
     objective: 能补指定区间的历史，能从已有原始数据重建，研究员能把数据取到本机
     behaviour: 系统应支持按起止日期回补、跳过下载直接从 bronze 重放进 gold，并提供从 S3 取 gold 和 bronze 到本机的命令
-    status: planned
+    status: partial
     deploy: none
-    limits: 命令没有结束日期和跳过下载的选项；--rebuild 也要先连 IBKR；没有从 S3 下载的命令
-    gap: 代码待更新清单第 6.2 节的三条
-    why: 期货 PR 4 的迁移要靠重放；研究员现在拿不到 S3 上的数据
+    limits: 回补没有结束日期的选项：IBKR 的复权日线和连续合约只能取到今天
+    gap: 要不要给到期月合约的成交价日线单独加结束日期，还没定
+    why: 新加字段和新表要靠重放；研究员要能拿到 S3 上的数据
     A: QR
     R: [DE]
     acceptor: QR
@@ -389,17 +389,17 @@ requirements:
     I: [PA]
     staffing: 0.5 DE（或 QD）
     expertise: 数据管线、S3
-    actions: [给 pipeline 加起止日期和 --no-download, 加一个从 S3 下载 gold、bronze 的命令]
+    actions: [决定要不要加结束日期]
     deliverables: [两个命令和 README 技术索引的更新]
     acceptance: [不连 IBKR 从 bronze 重建的 gold 和现有 gold 逐行相同, 研究员用一条命令取到指定年份的 gold]
     depends: []
     horizon: Now
     category: planned
-    reason: 工作量小，解除 PR 4 的迁移和研究员取数两处阻塞
+    reason: 重放和本机取数已经能用；只剩结束日期要不要加
     evidence:
-      docs: [docs/5_next_update/src_update/2026_12_28_plan.md, docs/3_architecture/Data_architecture/README.md]
-      code: [src/oxs/etl/extraction/market/extract_market.py, src/oxs/etl/transform/market/transform_market.py]
-      tests: [tests/unit_test/etl/extraction/market/test_extract_market.py, tests/integration_test/test_etl_pipeline.py]
+      docs: [docs/5_next_update/src_update/2026_12_30_plan.md, docs/3_architecture/Data_architecture/README.md]
+      code: [src/oxs/etl/workflow/workflow_md.py, src/oxs/etl/copy_local.py, src/oxs/etl/transform/market/transform_market.py]
+      tests: [tests/unit_test/etl/workflow/test_workflow_md.py, tests/unit_test/etl/test_copy_local.py, tests/integration_test/test_etl_pipeline.py]
       c4: C2 无编号箭头（取到本机）
       data: CAT-6 DownloadRecord、CAT-7 CleanRecord
 
@@ -1626,8 +1626,8 @@ requirements:
     reason: 已在运行；需要有人每天看结果
     evidence:
       docs: [src/oxs/risk/pre_trade/README.md]
-      code: [src/oxs/risk/pre_trade/weight_limits.py, src/oxs/risk/pre_trade/order_limits.py, src/oxs/risk/pre_trade/margin_limits.py]
-      tests: [tests/unit_test/risk/pre_trade/test_weight_limits.py, tests/unit_test/risk/pre_trade/test_margin_limits.py, tests/integration_test/test_rebalance.py]
+      code: [src/oxs/risk/pre_trade/weight_limits.py, src/oxs/risk/pre_trade/order_limits.py, src/oxs/risk/pre_trade/margin_limits.py, src/oxs/risk/pre_trade/order_approval.py]
+      tests: [tests/unit_test/risk/pre_trade/test_weight_limits.py, tests/unit_test/risk/pre_trade/test_margin_limits.py, tests/unit_test/risk/pre_trade/test_order_approval.py, tests/integration_test/test_rebalance.py]
       c4: C3-risk-pre-trade
       data: STR-3 Run failures；RB7、RB9、RB11
 

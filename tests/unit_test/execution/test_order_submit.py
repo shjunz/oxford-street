@@ -10,6 +10,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from oxs.broker_interface import CheckedOrders
 from oxs.execution import execution_submit, execution_submit_gate, order_submit
 from oxs.live.brokers import OrderIntent, OrderRecord
 from tests.fakes import CT
@@ -42,6 +43,14 @@ def _order(symbol):
     """
 
     return OrderIntent("1", symbol, "buy", 1, f"demo-2026-12-14T1445-{symbol}-open", 0.3, "open", 5.0)
+
+# Orders that passed the pre-trade checks
+def _checked(*orders, order_type="market"):
+    """
+    CheckedOrders of some orders, as risk_approve_orders gives them.
+    """
+
+    return CheckedOrders(orders, order_type)
 
 # Broker answering from scripts
 class ScriptedBroker:
@@ -121,13 +130,24 @@ def test_gate_limit_orders_have_no_cutoff():
 # %%
 # Submit
 
+def test_submit_refuses_unchecked_orders():
+    """
+    Orders that skipped risk_approve_orders are refused before the broker is asked anything.
+    """
+
+    broker = ScriptedBroker(["accepted"], [[]])
+    with pytest.raises(TypeError, match="takes CheckedOrders from risk_approve_orders, not list"):
+        execution_submit(broker, [_order("MESZ6")], "demo-", SINCE)
+    assert broker.sent == [] and broker.lookups == [[]]
+
 def test_submit_passes_order_type():
     """
     Each order is sent once with the strategy's order type.
     """
 
     broker = ScriptedBroker(["accepted", "accepted"], [[]])
-    out = execution_submit(broker, [_order("MESZ6"), _order("MGCG7")], "demo-2026-12-14T1445-", SINCE, "limit")
+    checked = _checked(_order("MESZ6"), _order("MGCG7"), order_type="limit")
+    out = execution_submit(broker, checked, "demo-2026-12-14T1445-", SINCE)
     assert broker.sent == [("demo-2026-12-14T1445-MESZ6-open", "limit"), ("demo-2026-12-14T1445-MGCG7-open", "limit")]
     assert [x["status"] for x in out] == ["accepted", "accepted"]
 
@@ -138,7 +158,7 @@ def test_submit_retries_until_exhausted(no_sleep):
     """
 
     broker = ScriptedBroker([TimeoutError("t1"), ConnectionError("c2"), TimeoutError("t3")], [[], [], []])
-    [out] = execution_submit(broker, [_order("MESZ6")], "demo-", SINCE, retries=2, retry_seconds=5)
+    [out] = execution_submit(broker, _checked(_order("MESZ6")), "demo-", SINCE, retries=2, retry_seconds=5)
     assert out["status"] == "rejected: t3" and len(broker.sent) == 3
     assert no_sleep == [5.0, 5.0]
 
@@ -149,7 +169,7 @@ def test_submit_other_errors_are_not_retried():
     """
 
     broker = ScriptedBroker([RuntimeError("201 Order rejected"), "accepted"], [[]])
-    out = execution_submit(broker, [_order("MESZ6"), _order("MGCG7")], "demo-", SINCE, retries=3)
+    out = execution_submit(broker, _checked(_order("MESZ6"), _order("MGCG7")), "demo-", SINCE, retries=3)
     assert [x["status"] for x in out] == ["rejected: 201 Order rejected", "accepted"]
     assert len(broker.sent) == 2
 
@@ -161,7 +181,7 @@ def test_submit_unanswered_lookup_skips_that_attempt():
 
     order = _order("MESZ6")
     broker = ScriptedBroker([TimeoutError("t1")], [[], TimeoutError("lookup"), [order.client_order_id]])
-    [out] = execution_submit(broker, [order], "demo-", SINCE, retries=2)
+    [out] = execution_submit(broker, _checked(order), "demo-", SINCE, retries=2)
     assert out["status"] == "new" and len(broker.sent) == 1
 
 def test_submit_unanswered_lookup_on_last_attempt():
@@ -171,7 +191,7 @@ def test_submit_unanswered_lookup_on_last_attempt():
     """
 
     broker = ScriptedBroker([TimeoutError("t1")], [[], TimeoutError("lookup")])
-    [out] = execution_submit(broker, [_order("MESZ6")], "demo-", SINCE, retries=1)
+    [out] = execution_submit(broker, _checked(_order("MESZ6")), "demo-", SINCE, retries=1)
     assert out["status"] == "rejected: lookup" and len(broker.sent) == 1
 
 # %%
@@ -204,7 +224,7 @@ def test_failed_order_is_sent_again(status):
     """
 
     broker = _holding(_sent("MESH7", status))
-    out = execution_submit(broker, [_order("MESH7")], "demo-", SINCE)
+    out = execution_submit(broker, _checked(_order("MESH7")), "demo-", SINCE)
     assert out == [{"client_order_id": "demo-2026-12-14T1445-MESH7-open", "status": "accepted"}]
     assert len(broker.sent) == 1
 
@@ -215,7 +235,7 @@ def test_live_or_filled_order_is_not_sent_again(status, filled):
     """
 
     broker = _holding(_sent("MESH7", status, filled))
-    assert execution_submit(broker, [_order("MESH7")], "demo-", SINCE)[0]["status"] == "already_present"
+    assert execution_submit(broker, _checked(_order("MESH7")), "demo-", SINCE)[0]["status"] == "already_present"
     assert broker.sent == []
 
 def test_rest_of_a_partly_filled_order_is_not_sent_twice():
@@ -227,11 +247,11 @@ def test_rest_of_a_partly_filled_order_is_not_sent_twice():
 
     rest = OrderIntent("1", "MESH7", "buy", 3, "demo-2026-12-14T1445-MESH7-adjust", 0.3, "adjust", 5.0)
     broker = _holding(_sent("MESH7", "partially_filled", 2.0))
-    assert execution_submit(broker, [rest], "demo-", SINCE) == [
+    assert execution_submit(broker, _checked(rest), "demo-", SINCE) == [
         {"client_order_id": rest.client_order_id, "status": "already_present: demo-2026-12-14T1445-MESH7-open"}]
     assert broker.sent == []
     broker = _holding(_sent("MESH7", "canceled", 2.0))
-    assert execution_submit(broker, [rest], "demo-", SINCE)[0]["status"] == "accepted"
+    assert execution_submit(broker, _checked(rest), "demo-", SINCE)[0]["status"] == "accepted"
 
 def test_open_order_on_another_contract_does_not_block():
     """
@@ -239,7 +259,7 @@ def test_open_order_on_another_contract_does_not_block():
     """
 
     broker = _holding(_sent("MGCG7", "new", instrument_id="2"))
-    assert execution_submit(broker, [_order("MESH7")], "demo-", SINCE)[0]["status"] == "accepted"
+    assert execution_submit(broker, _checked(_order("MESH7")), "demo-", SINCE)[0]["status"] == "accepted"
 
 def test_retry_ignores_the_earlier_rejection(no_sleep):
     """
@@ -249,5 +269,5 @@ def test_retry_ignores_the_earlier_rejection(no_sleep):
 
     broker = _holding(_sent("MESH7", "rejected"))
     broker.submits = [ConnectionError("socket closed"), "accepted"]
-    assert execution_submit(broker, [_order("MESH7")], "demo-", SINCE, retries=1)[0]["status"] == "accepted"
+    assert execution_submit(broker, _checked(_order("MESH7")), "demo-", SINCE, retries=1)[0]["status"] == "accepted"
     assert len(broker.sent) == 2

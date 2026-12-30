@@ -22,6 +22,9 @@ own universe, intraday bars at its own data.bar_minutes.
 Run (IB Gateway or TWS logged into the paper account of IBKR_{ACCOUNT}_*):
     python -m oxs.etl.workflow.workflow_md --account STRATEGY_EXAMPLE
     python -m oxs.etl.workflow.workflow_md --account STRATEGY_EXAMPLE --products ES:CME,GC:COMEX --start 2020-01-01
+
+Without IBKR, e.g. after a new gold table or column:
+    python -m oxs.etl.workflow.workflow_md --no-download
 '''
 
 # %%
@@ -130,10 +133,36 @@ def data_update_ibkr(account, products=None, start=DEFAULT_START, rebuild=False)
 
     return counts
 
+# Gold and features from the bronze already downloaded
+def replay_bronze():
+    """
+    Steps MD4–MD7 from every bronze file, without MD1–MD3 and without a
+    connection to IBKR: fills a new gold table or column from what is
+    already downloaded.
+
+    Parameters
+    ----------
+    None
+
+    Returns
+    -------
+    counts : dict
+        Rows added or changed per gold table.
+    """
+
+    with timed("MD4–MD6 gold"):
+        counts = transform_market.build_gold(IBKRTransform())
+    print(f"MD4–MD6 gold rows added or changed: {counts}")
+    with timed("MD7 features"):
+        years = update_features(extract_market.STRATEGY_ROOT, True)
+    print(f"MD7 feature years written: {years}" if years else "MD7 no strategy has features")
+
+    return counts
+
 # Command line
 def main(argv=None):
     """
-    Run data_update_ibkr from the command line.
+    Run data_update_ibkr, or replay_bronze with --no-download, from the command line.
 
     Parameters
     ----------
@@ -147,20 +176,29 @@ def main(argv=None):
     """
 
     parser = argparse.ArgumentParser(description="IBKR futures data update (steps MD1–MD7)")
-    parser.add_argument("--account", required=True, help="account name of the IBKR_{ACCOUNT}_* settings")
+    parser.add_argument("--account", help="account name of the IBKR_{ACCOUNT}_* settings; needed to download")
     parser.add_argument("--products", help="SYMBOL:EXCHANGE,... (default: every strategy universe)")
     parser.add_argument("--start", type=date.fromisoformat, default=DEFAULT_START,
                         help="earliest date wanted (YYYY-MM-DD); a date before the first download backfills history")
     parser.add_argument("--rebuild", action="store_true",
                         help="load every bronze file into gold (full reconcile), not only the new ones")
+    parser.add_argument("--no-download", action="store_true",
+                        help="skip MD1–MD3 and IBKR: load every bronze file into gold and recompute the features")
     argv = sys.argv[1:] if argv is None else argv
     args = parser.parse_args(argv)
+    if args.no_download and (args.products or args.start != DEFAULT_START):
+        parser.error("--no-download loads every bronze file; leave out --products and --start")
+    if not args.no_download and not args.account:
+        parser.error("--account is needed to download from IBKR")
 
     products = None
     if args.products:
         products = [tuple(p.split(":", 1)) for p in args.products.split(",")]
 
     def run():
+        if args.no_download:
+            replay_bronze()
+            return
         data_update_ibkr(args.account, products, args.start, rebuild=args.rebuild)
 
     return run_task(run, " ".join(["python -m oxs.etl.workflow.workflow_md", *argv]), provider=PROVIDER)

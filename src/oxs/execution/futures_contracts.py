@@ -8,8 +8,8 @@ nearest contract that still has more than paper.roll_days sessions to its
 roll date, so a position rolls roll_days sessions before it: the
 old contract is closed (reason "roll") and the new one opened in the same
 round. The roll date is the last trade date, or the first notice day for a
-physically delivered product (FIRST_NOTICE_PRODUCTS, e.g. MGC). Contracts
-come from the public gold instrument table (step MD4, from IBKR contract
+physically delivered product (e.g. MGC); the rule is in
+oxs.etl.transform.market.ibkr.calendars. Contracts come from the public gold instrument table (step MD4, from IBKR contract
 details).
 '''
 
@@ -19,6 +19,7 @@ from datetime import timedelta
 
 import pandas as pd
 
+from oxs.etl.transform.market.ibkr.calendars import NO_ROLL_RULE_PRODUCTS, roll_by
 from oxs.etl.transform.market.ibkr.instruments import contfut_id, contfut_product
 
 # %%
@@ -26,23 +27,6 @@ from oxs.etl.transform.market.ibkr.instruments import contfut_id, contfut_produc
 
 # config.yaml paper.roll_days default: sessions before the roll date at which to roll
 ROLL_DAYS = 5
-
-# Physically delivered products, (symbol, exchange). They roll by the first
-# notice day, not the last trade date: IBKR closes physically delivered
-# positions before first notice. IBKR contract details have no first notice
-# date; for these products it is the last business day of the month before
-# the contract month.
-FIRST_NOTICE_PRODUCTS = {
-    # Metals
-    *((s, "COMEX") for s in ("GC", "MGC", "SI", "SIL", "HG", "MHG")), *((s, "NYMEX") for s in ("PL", "PA")),
-    # US Treasuries
-    *((s, "CBOT") for s in ("ZT", "ZF", "ZN", "TN", "ZB", "UB")),
-    # Grains and oilseeds
-    *((s, "CBOT") for s in ("ZC", "ZW", "KE", "ZS", "ZM", "ZL", "ZO", "ZR", "YC", "YW", "YK"))}
-
-# Physically delivered products whose first notice day follows another rule,
-# not written yet: they are not traded
-NO_ROLL_RULE_PRODUCTS = {("LE", "CME"), *((s, "NYBOT") for s in ("KC", "CC", "CT", "OJ"))}
 
 # %%
 # Contracts
@@ -71,54 +55,12 @@ def _info(row):
 
     return info
 
-# Date a contract must be rolled by
-def _roll_by(row, cal):
-    """
-    The date a dated contract must be rolled by: the first notice day for a
-    product in FIRST_NOTICE_PRODUCTS, otherwise the last trade date.
-
-    Parameters
-    ----------
-    row : pd.Series
-        Gold instrument row: symbol, exchange, contract_month ("YYYYMM"),
-        last_trade_date (date).
-    cal : exchange_calendars.ExchangeCalendar
-        Calendar of the product.
-
-    Returns
-    -------
-    day : date
-        Last session before the contract month for a physically delivered
-        product; the last trade date otherwise.
-
-    Examples
-    --------
-    >>> import exchange_calendars as xcals
-    >>> from datetime import date
-    >>> cal = xcals.get_calendar("CMES")
-    >>> row = pd.Series({"symbol": "MGC", "exchange": "COMEX", "contract_month": "202702",
-    ...                  "last_trade_date": date(2027, 2, 24)})
-    >>> _roll_by(row, cal)
-    datetime.date(2027, 1, 29)
-    >>> _roll_by(row.replace({"MGC": "MES", "COMEX": "CME"}), cal)
-    datetime.date(2027, 2, 24)
-    """
-
-    last = row["last_trade_date"]
-    month = row.get("contract_month")
-    if (row["symbol"], row["exchange"]) not in FIRST_NOTICE_PRODUCTS or pd.isna(month):
-        return last
-    first = pd.Timestamp(f"{str(month)[:4]}-{str(month)[4:6]}-01")
-    day = cal.date_to_session(min(first - pd.Timedelta(days=1), cal.last_session), direction="previous").date()
-
-    return day
-
 # Dated contract of each universe member
 def execution_trade_contracts(members, instruments, exec_session, calendar, roll_days=ROLL_DAYS):
     """
     The dated contract each member trades on the execution session: the
     nearest one with more than `roll_days` sessions after `exec_session` up
-    to and including its roll date (_roll_by: first notice day for
+    to and including its roll date (roll_by: first notice day for
     physically delivered products, else the last trade date).
 
     Parameters
@@ -191,7 +133,7 @@ def execution_trade_contracts(members, instruments, exec_session, calendar, roll
             continue
         rows = futures[(futures["symbol"] == symbol) & (futures["exchange"] == exchange)]
         for _, row in rows.iterrows():
-            last = min(_roll_by(row, cal), cal.last_session.date())
+            last = min(roll_by(row, cal), cal.last_session.date())
             left = len(cal.sessions_in_range(exec_session + timedelta(days=1), last))
             if left > int(roll_days):
                 contracts[member] = _info(row)

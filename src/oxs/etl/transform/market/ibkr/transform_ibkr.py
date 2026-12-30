@@ -4,7 +4,8 @@ IBKRTransform is the MarketTransform that
 oxs.etl.transform.market.transform_market builds the gold through.
 
     MD4 instruments   Instrument and InstrumentIdentifier from contract
-                      details (instruments.py)
+                      details (instruments.py), TradingSession and
+                      RollSchedule (calendars.py)
     MD5 standardize   bronze bars to DailyBar rows (clean_bars) and
                       IntradayBar rows (clean_intraday_bars), IBKR field
                       names mapped by metadata/field_map.csv
@@ -16,6 +17,7 @@ import pandas as pd
 
 from oxs.etl.extraction.market.extract_market import INTRADAY_DATASET
 from oxs.etl.extraction.market.ibkr.extract_ibkr import PROVIDER, read_bronze
+from oxs.etl.transform.market.ibkr.calendars import build_roll_schedule, build_trading_sessions
 from oxs.etl.transform.market.ibkr.instruments import EXCHANGE_CALENDARS, build_instruments, contfut_id
 from oxs.etl.transform.market.transform_market import ADJUSTED_COLUMNS, TRADE_COLUMNS
 from oxs.etl.unify import STANDARD_FIELDS, map_date_timestamps, rename_fields
@@ -41,6 +43,24 @@ def instruments(detail_paths):
     """
 
     return build_instruments([read_bronze(p) for p in detail_paths])
+
+# Trading calendar of some contract details files
+def trading_sessions(detail_paths):
+    """
+    Step MD4: TradingSession rows of some CONTRACT_DETAILS files.
+
+    Parameters
+    ----------
+    detail_paths : list of Path
+        CONTRACT_DETAILS files, oldest first.
+
+    Returns
+    -------
+    sessions : pd.DataFrame
+        As build_trading_sessions.
+    """
+
+    return build_trading_sessions([read_bronze(p) for p in detail_paths])
 
 # %%
 # MD5 Standardize
@@ -218,6 +238,20 @@ class IBKRTransform:
         """
 
         return instruments(detail_paths)
+
+    def trading_sessions(self, detail_paths):
+        """
+        TradingSession rows (trading_sessions).
+        """
+
+        return trading_sessions(detail_paths)
+
+    def roll_schedule(self, instruments, computed_at):
+        """
+        RollSchedule rows of the whole instrument table (build_roll_schedule).
+        """
+
+        return build_roll_schedule(instruments, computed_at)
 
     def clean_bars(self, paths, exchanges):
         """

@@ -16,13 +16,15 @@ import pytest
 
 pytest.importorskip("ib_async")
 
-from oxs.etl.gold import read_daily_bars, read_intraday_bars, read_table
+from oxs.etl.gold import as_of_rows, read_daily_bars, read_intraday_bars, read_table
 from oxs.etl.extraction.market import extract_market
 from oxs.etl.extraction.market.ibkr.extract_ibkr import IBKRMarket
 from oxs.etl.transform.market import transform_market
 from oxs.etl.transform.market.ibkr import transform_ibkr
 from oxs.etl.transform.market.ibkr.transform_ibkr import IBKRTransform
+from oxs.etl.workflow import workflow_md
 from oxs.runtime import storage
+from tests import fakes
 from tests.fakes import SMALL, TODAY, FakeIB
 from tests.schema_check import schema_errors
 
@@ -174,6 +176,83 @@ def test_revised_last_trade_date_leaves_one_validity(data_dir, download_clock):
     transform_market.build_gold(IBKRTransform(), [])
     ids = read_table("instrument_identifier")[0]
     assert len(ids) == len(stored) and not ids.duplicated(["id_type", "id_value", "instrument_id"]).any()
+
+# %%
+# Trading and Roll Calendars
+
+def test_update_writes_both_calendars(data_dir, download_clock):
+    """
+    One update writes each product's sessions, stamped with the download
+    time, and the roll date of each dated contract; the same data again
+    changes neither table.
+    """
+
+    ib = FakeIB(SMALL)
+    counts = _update(ib, TODAY, FIRST, download_clock)
+    sessions, files = read_table("trading_session")
+    assert counts["trading_session"] == len(sessions) == 2 * (5 + 4)
+    assert [f.parent.name for f in files] == ["year=2026"]
+    assert set(sessions["instrument_id"]) == {"CONTFUT:MES:CME", "CONTFUT:MGC:COMEX"}
+    schedule = read_table("roll_schedule")[0].set_index("instrument_id")
+    assert schedule.loc["1002", ["rule", "roll_by", "next_instrument_id"]].tolist() == \
+        ["last_trade", date(2026, 12, 18), "1003"]
+    assert schedule.loc["1402", ["rule", "roll_by"]].tolist() == ["first_notice", date(2027, 1, 29)]
+
+    counts = _update(ib, date(2026, 12, 14), SECOND, download_clock)
+    assert counts["trading_session"] == 0 and counts["roll_schedule"] == 0
+
+def test_changed_hours_add_a_version(data_dir, download_clock, monkeypatch):
+    """
+    Hours IBKR changed close the old version; reading as of the first
+    download still gives the old hours.
+    """
+
+    ib = FakeIB(SMALL)
+    _update(ib, TODAY, FIRST, download_clock)
+    monkeypatch.setattr(fakes, "TRADING_HOURS", "20261213:1700-20261214:1200")
+    assert _update(ib, date(2026, 12, 14), SECOND, download_clock)["trading_session"] == 2
+    rows = read_table("trading_session")[0]
+    rows = rows[(rows["instrument_id"] == "CONTFUT:MES:CME") & (rows["session"] == date(2026, 12, 14))
+                & (rows["kind"] == "trading")]
+    closes = [as_of_rows(rows, t)["close_at"].item() for t in (pd.Timestamp("2026-12-12", tz="UTC"), None)]
+    assert closes == [pd.Timestamp("2026-12-14 22:00", tz="UTC"), pd.Timestamp("2026-12-14 18:00", tz="UTC")]
+
+def test_old_bronze_still_loads(data_dir, download_clock):
+    """
+    Contract details downloaded before the new fields were kept rebuild the
+    gold: no trading sessions, empty new instrument columns, a full roll schedule.
+    """
+
+    _update(FakeIB(SMALL), TODAY, FIRST, download_clock)
+    for path in (data_dir / "providers" / "ibkr" / "bronze" / "CONTRACT_DETAILS").glob("*.csv"):
+        rows = pd.read_csv(path, dtype=str)
+        rows.drop(columns=["timeZoneId", "lastTradeTime", "tradingHours", "liquidHours"]).to_csv(path, index=False)
+    before = read_table("roll_schedule")[0]
+    for table in ("instrument", "trading_session", "roll_schedule"):
+        shutil.rmtree(data_dir / "gold" / table)
+    counts = transform_market.build_gold(IBKRTransform())
+    assert counts["trading_session"] == 0 and counts["roll_schedule"] == len(before)
+    assert read_table("instrument")[0][["time_zone", "last_trade_time"]].isna().all().all()
+
+def test_replay_gives_the_same_gold(data_dir, download_clock, monkeypatch):
+    """
+    Gold rebuilt from bronze without IBKR equals the gold the updates wrote, versions included.
+    """
+
+    ib = FakeIB(SMALL)
+    _update(ib, TODAY, FIRST, download_clock)
+    ib.scale[("MES", "CME")] = 1.01
+    monkeypatch.setattr(fakes, "TRADING_HOURS", "20261213:1700-20261214:1200")
+    _update(ib, date(2026, 12, 14), SECOND, download_clock)
+    tables = ["instrument", "instrument_identifier", "trading_session", "roll_schedule", "daily_bar"]
+    before = {t: read_table(t)[0] for t in tables}
+    shutil.rmtree(data_dir / "gold")
+    monkeypatch.setattr(workflow_md, "update_features", lambda root, rebuild: [])
+    workflow_md.replay_bronze()
+    for table in tables:
+        after = read_table(table)[0]
+        left_out = [c for c in ("computed_at",) if c in after]
+        pd.testing.assert_frame_equal(after.drop(columns=left_out), before[table].drop(columns=left_out))
 
 # %%
 # Later Updates

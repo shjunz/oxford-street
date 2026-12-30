@@ -231,9 +231,9 @@
 | MD2 | ⑩ | GET 期货合约信息和日线 | src.provider_api → 内存 | (1) rebalance 增量<br>(2) data_update 增量，另合并还没写进 gold 的 bronze；第一次即全量 | Workflow_MD |
 | MD3 | ⑪.1 | 原始数据（bronze）、下载记录 | src.provider_api → bronze | (1) rebalance<br>(2) data_update | Workflow_MD |
 | MD4 | ⑪.2 | 期货合约信息 | MD4.1–MD4.3 的合称：bronze 合约信息 → gold.instrument、gold.instrument_identifier、gold.trading_session、gold.roll_schedule | (1) rebalance 只补新出现、有变化的证券<br>(2) data_update 同上；`--rebuild` 全量重建 | 不单独画，写成子步骤 |
-| MD4.1 | — | 期货合约信息 | 交给 instruments.py 建证券主表和代码有效期 | (1) rebalance 只补新出现、有变化的证券<br>(2) data_update 同上；`--rebuild` 全量重建 | Workflow_MD |
+| MD4.1 | — | 期货合约信息 | 交给 instruments.py 建证券主表和代码有效期，交给 calendars.py 建交易日历和换月日历 | (1) rebalance 只补新出现、有变化的证券<br>(2) data_update 同上；`--rebuild` 全量重建 | Workflow_MD |
 | MD4.2 | — | 证券主表 | 交给 gold.py 合并 | (1) rebalance 只补新出现、有变化的证券<br>(2) data_update 同上；`--rebuild` 全量重建 | Workflow_MD |
-| MD4.3 | — | 证券主表 | 写进 gold/instrument、gold/instrument_identifier | (1) rebalance 只补新出现、有变化的证券<br>(2) data_update 同上；`--rebuild` 全量重建 | Workflow_MD |
+| MD4.3 | — | 证券主表 | 写进 gold/instrument、gold/instrument_identifier、gold/trading_session、gold/roll_schedule | (1) rebalance 只补新出现、有变化的证券<br>(2) data_update 同上；`--rebuild` 全量重建 | Workflow_MD |
 | MD5 | ⑪.3 | 原始数据（bronze） | MD5.1–MD5.2 的合称：bronze → silver | (1) rebalance<br>(2) data_update | 不单独画，写成子步骤 |
 | MD5.1 | — | 原始数据（bronze） | 从 bronze 读回，交给 transform_ibkr.py 清洗 | (1) rebalance<br>(2) data_update | Workflow_MD |
 | MD5.2 | — | 原始数据（bronze） | unify.py 按字段映射改列名；时间换成 UTC；代码换成 instrument_id（silver，不落盘） | (1) rebalance<br>(2) data_update | Workflow_MD |
@@ -289,7 +289,7 @@
 
 | 任务 | 每个 | 步骤 | 触发 |
 |---|---|---|---|
-| `data_update_{provider}` | 数据供应商 | TK1–TK4、MD1–MD7、TK6 | EventBridge，每个交易日 16:45（芝加哥时间），增量更新，第一次即全量；`--rebuild` 手动全量重建 |
+| `data_update_{provider}` | 数据供应商 | TK1–TK4、MD1–MD7、TK6 | EventBridge，每个交易日 16:45（芝加哥时间），增量更新，第一次即全量；`--rebuild` 手动全量重建；`--no-download` 手动从已有 bronze 重放，不连 IBKR |
 | `data_update_fed` | 新闻供应商 Fed | TK1、FN1、FN2、TK6 | EventBridge（`oxs-live-sg`），每个交易日 16:45（芝加哥时间）；不连 ib-gateway；当天的正文到 1 MB 就停止下载，任务仍正常结束 |
 | `research_hypothesis` | — | TK1、HY1–HY3、TK6 | EventBridge（`oxs-research-sg`），每个交易日 17:15（芝加哥时间），在新闻下载之后；当天的 token 到上限时标出触顶，任务仍正常结束 |
 | `trading_round_{strategy}` · 请求 `rebalance` | 策略 | TK1–TK5、RB1–RB15、TK6 | EventBridge，按调仓频率定时触发 |
@@ -405,4 +405,4 @@ C4 图上的"调仓请求记录 JSON""IBKR 订单账本""IBKR 成交账本""IBKR
 | daily_sim 的部署 | D4.1、R5 | 触发方式和 ECS task definition（I 文档 PD-22，待办见 `next_update/src_update/2026_12_28_plan.md` 第 6 部分） |
 | 收益归因各部分的算式 | PerformanceAttribution | 代码里是第一版（`oxs.risk.post_trade.attribution`，算式见 `src/oxs/risk/post_trade/README.md`），要确认 |
 | 一个 IBKR 账户跑多个策略时的持仓 | PositionSnapshot | IBKR 只给整个账户的持仓，怎么分到每个策略 |
-| 交易日历、换月日历的使用方 | TradingSession、RollSchedule | 调仓时间点、换月改成读这两张表的步骤和时间；现在调仓时间点用 `exchange_calendars`，换月日期由 `oxs.execution.futures_contracts` 当场算出 |
+| 交易日历、换月日历的使用方 | TradingSession、RollSchedule | 调仓时间点、换月改成读这两张表的步骤和时间；现在调仓时间点用 `exchange_calendars`，换月日期由 `oxs.execution.futures_contracts` 当场算出，规则和换月日历是同一份代码（`oxs.etl.transform.market.ibkr.calendars`） |

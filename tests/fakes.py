@@ -53,6 +53,12 @@ CATALOG = {
                        "contracts": [("MCLF7", 1502, "20261217", "202701"), ("MCLG7", 1503, "20270120", "202702")]},
 }
 
+# Trading hours of every dated contract, as IBKR writes them: the next sessions from TODAY,
+# with Christmas closed
+TRADING_HOURS = ("20261210:1700-20261211:1600;20261212:CLOSED;20261213:1700-20261214:1600;"
+                 "20261223:1700-20261224:1215;20261225:CLOSED")
+LIQUID_HOURS = "20261211:0830-20261211:1500;20261212:CLOSED;20261214:0830-20261214:1500;20261225:CLOSED"
+
 # Products of the small test universe
 SMALL = [("MES", "CME"), ("MGC", "COMEX")]
 
@@ -142,7 +148,8 @@ class FakeIB:
             contract=SimpleNamespace(conId=cid, secType="FUT", symbol=contract.symbol, localSymbol=local,
                                      tradingClass=contract.symbol, exchange=contract.exchange, currency="USD",
                                      multiplier=spec["multiplier"], lastTradeDateOrContractMonth=last),
-            longName=spec["name"], minTick=spec["min_tick"], contractMonth=month)
+            longName=spec["name"], minTick=spec["min_tick"], contractMonth=month, timeZoneId="US/Central",
+            lastTradeTime="08:30", tradingHours=TRADING_HOURS, liquidHours=LIQUID_HOURS)
             for local, cid, last, month in spec["contracts"]]
 
     def qualifyContracts(self, *contracts):

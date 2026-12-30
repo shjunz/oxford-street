@@ -109,7 +109,8 @@ def test_download_contracts_drops_time_of_last_trade_date(data_dir, download_clo
                                exchange="CME", currency="USD", multiplier="50",
                                lastTradeDateOrContractMonth="20261218 08:30 US/Central")
     ib = SimpleNamespace(reqContractDetails=lambda c: [
-        SimpleNamespace(contract=contract, longName="E-mini", minTick=0.25, contractMonth="202612")])
+        SimpleNamespace(contract=contract, longName="E-mini", minTick=0.25, contractMonth="202612",
+                        timeZoneId="US/Central", lastTradeTime="08:30", tradingHours="", liquidHours="")])
     rows, _ = read_bronze(download_contracts(ib, "ES", "CME", TODAY))
     assert rows["lastTradeDateOrContractMonth"].tolist() == ["20261218"]
 

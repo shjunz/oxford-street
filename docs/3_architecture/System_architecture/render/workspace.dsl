@@ -185,7 +185,7 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
                 instruments = component "transform/market/ibkr/instruments.py" "用合约信息建证券主表和代码有效期；\n连续合约的 instrument_id、品种池的交易所日历" "Python" "Deployed,Owner-ETL,Collab-Trader"
                 unify = component "unify.py" "字段改成标准名，日期换成收盘时间戳（UTC）" "Python, CSV" "Deployed,Owner-ETL"
                 gold = component "gold.py" "先加写锁；按主键合并，\n值变了加新版本（known_from），写 Parquet 和同名 .json；\n也负责按 data_as_of 读" "Python" "Deployed,Owner-ETL,Collab-Sim"
-                tradingCalendar = component "交易日历、换月日历" "由合约信息的交易时段和到期日算出：\n每个品种的交易日、开收盘时间、换月日；\n给调仓日历和换月判断用" "Python" "Planned,Owner-ETL,Collab-Trader"
+                tradingCalendar = component "transform/market/ibkr/calendars.py" "交易日历、换月日历：由合约信息的交易时段和到期日算出\n每个品种的交易日、开收盘时间、换月日；\n换月规则也给订单生成选合约用" "Python" "NotDeployed,Owner-ETL,Collab-Trader"
             }
             group "运行流程" {
                 mdWorkflow = component "workflow/workflow_md.py" "Workflow_MD：按顺序跑 MD1–MD7\n（extract_market.py 下载，transform_market.py 清洗、写 gold，\nfeature.py 算共享特征）；\noxs-data-update 的入口；调仓前策略的 data.py 调用它的 update()" "Python" "Deployed,Owner-ETL,Collab-Ops"
@@ -256,6 +256,7 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
             }
             group "整数手订单检查" {
                 orderCheck = component "order_limits.py" "订单数、单笔金额、换手率不超上限" "Python" "Deployed,Owner-Risk,Collab-Trader"
+                orderApproval = component "order_approval.py" "跑完订单和保证金检查，全部通过才生成 CheckedOrders；\n订单提交只接受这个类型，没检查过的订单发不出去" "Python" "NotDeployed,Owner-Risk,Collab-Trader"
                 marginCheck = component "margin_limits.py" "下单后的初始保证金不超上限\n（IBKR what-if 估算，不会真的下单）" "Python" "Deployed,Owner-Risk,Collab-Trader"
             }
         }
@@ -386,6 +387,7 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
         download -> sharedData "bronze、下载记录"
         download -> transformIbkr "bronze"
         transformIbkr -> instruments "期货合约信息"
+        transformIbkr -> tradingCalendar "期货合约信息"
         transformIbkr -> unify "bronze"
         transformIbkr -> transformMarket "证券主表、标准化的日线"
         instruments -> unify "合约信息"
@@ -396,7 +398,7 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
         layout -> download "bronze 的目录和文件名"
         layout -> features "feature 的目录和文件名"
         layout -> gold "gold 的目录和文件名"
-        instruments -> tradingCalendar "交易时段、到期日"
+        instruments -> tradingCalendar "连续合约 ID、交易所日历"
         fed -> extractNews "新闻目录和正文" "HTTPS（RSS、网页）"
         fedNews -> extractNews "RSS 地址、解析后的新闻目录和正文"
         extractNews -> sharedData "新闻全文、新闻目录"
@@ -455,8 +457,9 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
         weightCheck -> tradable "通过检查的调仓权重"
         orderPlan -> orderCheck "整数手订单"
         orderPlan -> marginCheck "整数手订单"
-        orderCheck -> orderSubmit "通过检查的订单"
-        marginCheck -> orderSubmit "通过检查的订单"
+        orderCheck -> orderApproval "订单检查的结果"
+        marginCheck -> orderApproval "保证金检查的结果"
+        orderApproval -> orderSubmit "通过检查的订单（CheckedOrders）"
 
         # execution
         brokerPy -> tradable "可交易、可做空"
@@ -539,7 +542,8 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
         brokerBase -> livePf "订单号规则、交易时段"
         brokerBase -> strategyLoad "支持的券商、订单类型"
         brokerBase -> orderPlan "订单数据结构"
-        brokerBase -> orderSubmit "订单状态"
+        brokerBase -> orderSubmit "订单状态、CheckedOrders"
+        brokerBase -> orderApproval "CheckedOrders"
         brokerBase -> prevOrders "订单号规则、交易日历"
         brokerBase -> fills "订单号规则"
         brokerBase -> strategyPnl "订单号规则"
@@ -731,7 +735,7 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
             liveRb -> weightCheck "RB9｜检查信号日调仓权重"
             weightCheck -> tradable "RB10｜RB9 的检查全部通过才继续"
             orderPlan -> orderCheck "RB11｜订单超限就停"
-            orderCheck -> orderSubmit "RB12｜干跑到此为止"
+            orderApproval -> orderSubmit "RB12｜干跑到此为止"
             records -> orderSubmit "RB13"
             orderSubmit -> brokerPy "RB14.1｜逐笔提交"
             brokerPy -> broker "RB14.2｜先写进 IBKR 订单账本再发"
@@ -770,6 +774,7 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
             dp -> download "MD2"
             download -> sharedData "MD3｜写进 providers/{provider}/bronze/"
             transformIbkr -> instruments "MD4.1"
+            transformIbkr -> tradingCalendar "MD4.1"
             transformMarket -> gold "MD4.2"
             gold -> sharedData "MD4.3"
             download -> transformIbkr "MD5.1"

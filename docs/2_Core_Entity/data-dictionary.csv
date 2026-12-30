@@ -25,7 +25,7 @@ REF,REF-3,TradingSession,3,kind,PK,,trading | liquid,是,trading = IBKR tradingH
 REF,REF-3,TradingSession,4,segment,PK,,int,是,同一交易日、同一种类的第几段，从 1 开始；中间休市时分成多段,1
 REF,REF-3,TradingSession,5,known_from,PK,,datetime,是,第一次在 IBKR 合约信息里看到这一行的 downloaded_at,2026-12-24T22:45:10Z
 REF,REF-3,TradingSession,6,known_to,,,datetime,否,空 = 当前版本；交易所改了时段（例如新加假日）时给旧版本写上,
-REF,REF-3,TradingSession,7,closed,,,bool,是,true = 这天休市（IBKR 写 CLOSED），open_at、close_at 为空,false
+REF,REF-3,TradingSession,7,closed,,,bool,是,true = 这天休市（IBKR 写 CLOSED），或者交易所取消了这一段；open_at、close_at 为空,false
 REF,REF-3,TradingSession,8,open_at,,,datetime,否,时段开始，UTC,2026-12-27T23:00:00Z
 REF,REF-3,TradingSession,9,close_at,,,datetime,否,时段结束，UTC,2026-12-28T22:00:00Z
 REF,REF-3,TradingSession,10,time_zone,,,string,是,IBKR 给时段用的时区，IBKR timeZoneId,US/Central

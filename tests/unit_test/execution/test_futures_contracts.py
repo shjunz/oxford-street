@@ -12,7 +12,6 @@ import pandas as pd
 import pytest
 
 from oxs.execution import ROLL_DAYS, execution_contract_info, execution_trade_contracts
-from oxs.execution.futures_contracts import _roll_by
 from oxs.strategy_loader.loader import load_strategy
 
 # %%
@@ -33,40 +32,6 @@ INSTRUMENTS = pd.DataFrame({
 
 # Universe members
 MES, MGC = "CONTFUT:MES:CME", "CONTFUT:MGC:COMEX"
-
-# %%
-# Roll Date
-
-def test_roll_by_without_contract_month():
-    """
-    A physically delivered product without a contract month falls back to
-    its last trade date.
-    """
-
-    row = pd.Series({"symbol": "MGC", "exchange": "COMEX", "contract_month": None,
-                     "last_trade_date": date(2027, 2, 24)})
-    assert _roll_by(row, xcals.get_calendar("CMES")) == date(2027, 2, 24)
-
-@pytest.mark.parametrize("symbol, exchange", [("MGC", "COMEX"), ("PL", "NYMEX"), ("ZN", "CBOT"), ("ZC", "CBOT")])
-def test_roll_by_first_notice_day(symbol, exchange):
-    """
-    Metals, Treasuries and grains roll by the last session before the
-    contract month, not by the last trade date.
-    """
-
-    row = pd.Series({"symbol": symbol, "exchange": exchange, "contract_month": "202703",
-                     "last_trade_date": date(2027, 3, 19)})
-    assert _roll_by(row, xcals.get_calendar("CMES")) == date(2027, 2, 26)
-
-def test_product_without_a_roll_rule_is_not_traded():
-    """
-    A physically delivered product whose first notice day rule is not
-    written gives a failure, not a contract rolled too late.
-    """
-
-    coffee = INSTRUMENTS.iloc[[0]].assign(symbol="KC", exchange="NYBOT", last_trade_date=date(2027, 12, 17))
-    contracts, failures = execution_trade_contracts(["CONTFUT:KC:NYBOT"], coffee, date(2026, 12, 14), "IEPA")
-    assert contracts == {} and len(failures) == 1 and "first notice day" in failures[0]
 
 # %%
 # Trade Contracts

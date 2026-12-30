@@ -170,4 +170,5 @@ Current Status & Roadmap 指已经能用的功能、现在的限制和计划。
 - **C4 代码图**：![C4 订单生成与提交](../../../docs/3_architecture/System_architecture/C4_Code/C4-execution.svg)
 - **运行**：共享库，自己不运行。由 [oxs.live](../live/README.md) 调用；[oxs.simulation](../simulation/README.md) 也用其中的调仓日历。
 - **文件**：`rebalance_sessions.py`、`rebalance_schedule.py`（调仓日历）、`futures_contracts.py`、`tradable_assets.py`、`order_plan.py`（RB10）、`cost_estimate.py`、`order_submit.py`（RB13、RB14）。
-- **常量**：实物交割、用第一通知日换月的品种在 `FIRST_NOTICE_PRODUCTS`；规则还没写的品种在 `NO_ROLL_RULE_PRODUCTS`。
+- **常量**：实物交割、用第一通知日换月的品种在 `FIRST_NOTICE_PRODUCTS`；规则还没写的品种在 `NO_ROLL_RULE_PRODUCTS`；都在 `oxs.etl.transform.market.ibkr.calendars`，和换月日历共用。
+- **只提交检查过的订单**：`execution_submit` 只接受 `CheckedOrders`，它只由 Pre-trade 风控的 `risk_approve_orders` 在全部检查通过后生成；传别的类型就报 `TypeError`，一笔都不发。

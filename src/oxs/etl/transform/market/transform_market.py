@@ -4,7 +4,9 @@ bronze files to gold rows through the MarketTransform of one data provider
 (ibkr/transform_ibkr.py IBKRTransform), merged into the public gold.
 
     MD4 instruments   Instrument and InstrumentIdentifier from the contract
-                      details (MarketTransform.instruments)
+                      details (MarketTransform.instruments), then
+                      TradingSession (trading_sessions) and RollSchedule
+                      (roll_schedule)
     MD5 standardize   bronze bars to DailyBar and IntradayBar rows
                       (MarketTransform.clean_bars, clean_intraday_bars)
     MD6 public gold   merge into gold/ under the write lock (oxs.etl.gold)
@@ -52,6 +54,16 @@ class MarketTransform(Protocol):
         Instrument and InstrumentIdentifier rows of some contract details files.
         """
 
+    def trading_sessions(self, detail_paths: list[Path]) -> pd.DataFrame:
+        """
+        TradingSession rows of some contract details files, one version per download.
+        """
+
+    def roll_schedule(self, instruments: pd.DataFrame, computed_at: pd.Timestamp) -> pd.DataFrame:
+        """
+        RollSchedule rows of every dated contract in the instrument table.
+        """
+
     def clean_bars(self, paths: list[Path], exchanges: pd.Series) -> tuple[pd.DataFrame, pd.DataFrame]:
         """
         DailyBar rows of some daily bar files: the trade-price and adjusted halves.
@@ -61,6 +73,106 @@ class MarketTransform(Protocol):
         """
         IntradayBar rows of some intraday bar files.
         """
+
+# %%
+# MD4 Calendars
+
+# Sessions with the segments an exchange took away
+def with_dropped_segments(sessions, stored):
+    """
+    TradingSession rows plus one closed row for every segment a download no
+    longer lists though an earlier download or the gold had it, e.g. when a
+    holiday turns two segments into one: a versioned table keeps a key that
+    is not in the new rows, so the old segment would stay open.
+
+    Parameters
+    ----------
+    sessions : pd.DataFrame
+        Output of MarketTransform.trading_sessions.
+    stored : pd.DataFrame
+        Stored trading_session rows of the years of `sessions`; may be empty.
+
+    Returns
+    -------
+    sessions : pd.DataFrame
+        `sessions` and the added rows. Index = row number, Columns as `sessions`.
+
+    Examples
+    --------
+    >>> from datetime import date
+    >>> t0, t1 = pd.Timestamp("2026-12-01", tz="UTC"), pd.Timestamp("2026-12-02", tz="UTC")
+    >>> rows = pd.DataFrame({"instrument_id": "CONTFUT:ES:CME", "session": date(2026, 12, 28), "kind": "trading",
+    ...     "segment": [1, 2, 1], "known_from": [t0, t0, t1], "closed": False, "open_at": t0, "close_at": t1,
+    ...     "time_zone": "US/Central"})
+    >>> with_dropped_segments(rows, pd.DataFrame())[["segment", "known_from", "closed"]].tail(1).to_string(header=False)
+    '3  2 2026-12-02 00:00:00+00:00  True'
+    """
+
+    key = ["instrument_id", "session", "kind"]
+    if sessions.empty:
+        return sessions
+
+    # Segments per download, and the most any download before it had
+    counts = sessions.groupby([*key, "known_from"], as_index=False).agg(
+        segments=("segment", "max"), time_zone=("time_zone", "first")).sort_values([*key, "known_from"])
+    before = counts.groupby(key)["segments"].transform(lambda s: s.cummax().shift()).fillna(0)
+    if len(stored):
+        had = stored.groupby(key, as_index=False)["segment"].max().rename(columns={"segment": "had"})
+        before = np.maximum(before.to_numpy(), counts.merge(had, on=key, how="left")["had"].fillna(0).to_numpy())
+    counts["before"] = np.asarray(before, dtype="int64")
+
+    # One closed row per segment taken away
+    dropped = [{**{k: row[k] for k in key}, "segment": n, "known_from": row["known_from"], "closed": True,
+                "open_at": pd.NaT, "close_at": pd.NaT, "time_zone": row["time_zone"]}
+               for row in counts[counts["before"] > counts["segments"]].to_dict("records")
+               for n in range(row["segments"] + 1, row["before"] + 1)]
+    if not dropped:
+        return sessions
+    added = pd.DataFrame(dropped)
+    for col in ("known_from", "open_at", "close_at"):
+        added[col] = pd.to_datetime(added[col], utc=True)
+
+    return pd.concat([sessions, added[sessions.columns]], ignore_index=True)
+
+# Trading and roll calendars into the public gold
+def _update_calendars(transform, detail_paths):
+    """
+    Step MD4: merge the trading sessions of some contract details files into
+    the gold, and recompute the roll schedule of every stored contract. The
+    caller holds gold_lock() and has written the instrument table.
+
+    Parameters
+    ----------
+    transform : MarketTransform
+        Data provider's transform.
+    detail_paths : list of Path
+        CONTRACT_DETAILS files, oldest first.
+
+    Returns
+    -------
+    counts : dict
+        Rows added or changed in trading_session and roll_schedule.
+    """
+
+    # Trading sessions, only the years of the new rows
+    sessions = transform.trading_sessions(detail_paths)
+    stored, _ = read_table("trading_session", pd.to_datetime(sessions["session"]).dt.year.unique())
+    counts = {"trading_session": update_table("trading_session", with_dropped_segments(sessions, stored),
+                                              detail_paths, stored)}
+
+    # Roll schedule; a row whose dates did not change keeps the time it was first computed at
+    instruments, _ = read_table("instrument")
+    schedule = transform.roll_schedule(instruments, pd.Timestamp.now(tz="UTC").floor("s"))
+    old, _ = read_table("roll_schedule")
+    if len(old):
+        values = [c for c in schedule.columns if c != "computed_at"]
+        same = schedule[values].astype("string").fillna("").merge(
+            old[values].astype("string").fillna("").assign(computed_before=old["computed_at"]), on=values, how="left")
+        kept = pd.to_datetime(same["computed_before"], utc=True)
+        schedule["computed_at"] = kept.where(kept.notna(), schedule["computed_at"])
+    counts["roll_schedule"] = update_table("roll_schedule", schedule, detail_paths, old)
+
+    return counts
 
 # %%
 # MD6 Daily Bars
@@ -308,6 +420,8 @@ def build_gold(transform, paths=None, catch_up=False):
         # MD6 Merge into the public gold
         counts = {"instrument": update_table("instrument", instruments, detail_paths),
                   "instrument_identifier": update_table("instrument_identifier", identifiers, detail_paths)}
+        if detail_paths:
+            counts.update(_update_calendars(transform, detail_paths))
         bars, stored = _daily_bar_rows(trades, adjusted, provider)
         counts["daily_bar"] = update_table("daily_bar", bars, bar_paths, stored)
         if intraday_paths:

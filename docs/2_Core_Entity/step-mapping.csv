@@ -75,9 +75,9 @@ MD1,已有数据、下载记录,看下载记录；找出每张表上次下载到
 MD2,GET 期货合约信息和日线,按表增量下载，重下最近 3 天以补上供应商的修订；只把这次下载和还没写进 gold 的 bronze 合并进 gold（第一次运行即全量）,⑩,C3-etl,D4-1、D4-2、D4-3
 MD3,原始数据（bronze）、下载记录,原样保存,⑪.1,C3-etl,D4-1、D4-2、D4-3
 MD4,期货合约信息,建证券主表,⑪.2,C3-etl,D4-1、D4-2、D4-3
-MD4.1,期货合约信息,交给 instruments.py 建证券主表和代码有效期,,C3-etl,D4-3
+MD4.1,期货合约信息,交给 instruments.py 建证券主表和代码有效期，交给 calendars.py 建交易日历和换月日历,,C3-etl,D4-3
 MD4.2,证券主表,交给 gold.py 合并,,C3-etl,D4-3
-MD4.3,证券主表,写进 gold/instrument、gold/instrument_identifier,,C3-etl,D4-3
+MD4.3,证券主表,写进 gold/instrument、gold/instrument_identifier、gold/trading_session、gold/roll_schedule,,C3-etl,D4-3
 MD5,原始数据（bronze）,标准化，按字段映射改列名；时间换成 UTC；代码换成 instrument_id（silver，不落盘）,⑪.3,C3-etl,D4-1、D4-2、D4-3
 MD5.1,原始数据（bronze）,从 bronze 读回，交给 transform_ibkr.py 清洗,,C3-etl,D4-3
 MD5.2,原始数据（bronze）,unify.py 按字段映射改列名；时间换成 UTC；代码换成 instrument_id（silver，不落盘）,,C3-etl,D4-3
