@@ -8,8 +8,10 @@ workflow_hy.py - The oxs_hypothesis workflow (research_hypothesis): steps HY1–
 #                  their latest review
 #     HY2 ask      Amazon Bedrock, in batches, which articles matter for the
 #                  futures traded and a summary of each; then let the
-#                  hypothesis agent (agent.py) propose at most max_hypotheses
-#                  economic hypotheses citing them, in at most max_rounds rounds
+#                  hypothesis agent (engines/native.py) propose at most max_hypotheses
+#                  economic hypotheses citing them, in at most max_rounds rounds;
+#                  with engine langgraph in config.yaml, a supervisor, a hypothesis
+#                  and a critic agent do it (engines/graph.py)
 #     HY3 save     the new summaries into research/news/date={day}/summary.jsonl
 #                  and the run into research/hypothesis/date={day}/{run_id}.json
 #
@@ -30,8 +32,8 @@ from zoneinfo import ZoneInfo
 
 from oxs.etl.paths import (HYPOTHESIS_DIR, HYPOTHESIS_REVIEW_DIR, bronze_path, hypothesis_path, news_index_path,
                            news_summary_path)
-from oxs.agent_hypothesis.agent import Agent
-from oxs.agent_hypothesis.llm import CHARS_PER_TOKEN, REQUEST_OVERHEAD_TOKENS, Llm, load_config, schema_errors
+from oxs.agent_hypothesis.common.llm import CHARS_PER_TOKEN, REQUEST_OVERHEAD_TOKENS, Llm, load_config, schema_errors
+from oxs.agent_hypothesis.engines.native import Agent
 from oxs.runtime import storage
 from oxs.runtime.task import print_event, print_research_metric
 from oxs.runtime.timing import timed
@@ -343,7 +345,7 @@ def summarise(llm, articles, run, checks=None):
         messages = [{"role": "user", "content": [{"text": _summary_message(group)}]}]
         tool = {"toolSpec": {"name": SUMMARY_TOOL_NAME, "description": "Record whether each article is relevant and its summary",
                              "inputSchema": {"json": SUMMARY_TOOL}}}
-        message = llm.turn("HY2 filter and summarise", system, messages, [tool], SUMMARY_TOOL_NAME)
+        message = llm.turn("HY2 filter and summarise", system, messages, [tool], SUMMARY_TOOL_NAME, "summary")
         if message is None:
             break
         answer = next(c["toolUse"].get("input") or {} for c in message["content"] if "toolUse" in c)
@@ -398,6 +400,39 @@ def _next_number(runs):
     numbers = [int(h["hypothesis_id"].rsplit("-", 1)[1]) for r in runs for h in r["hypotheses"]]
 
     return max(numbers, default=0) + 1
+
+# Agent or team that proposes
+def make_proposer(engine, *args):
+    """
+    The engine that proposes the hypotheses of one run.
+
+    Parameters
+    ----------
+    engine : str
+        native (native.Agent) or langgraph (graph.Team; needs the agent extra).
+    *args
+        Arguments of desk.Desk.
+
+    Returns
+    -------
+    proposer : Agent or Team
+        work() and the counts rounds, tool_calls, checked and invalid.
+
+    Raises
+    ------
+    ValueError
+        If the engine is unknown.
+    """
+
+    if engine == "native":
+        return Agent(*args)
+    if engine == "langgraph":
+        # Only here: LangChain and LangGraph are not in the oxs image
+        from oxs.agent_hypothesis.engines.graph import Team
+
+        return Team(*args)
+
+    raise ValueError(f"config.yaml: engine {engine!r} is not native or langgraph")
 
 # Nightly hypothesis workflow entry point
 def research_hypothesis(day=None, client=None):
@@ -462,7 +497,7 @@ def research_hypothesis(day=None, client=None):
         else:
             with timed("HY2 propose hypotheses"):
                 by_id = {a["news_id"]: a for a in articles}
-                agent = Agent(llm, day, fresh, by_id, past, _next_number(runs), run)
+                agent = make_proposer(config["engine"], llm, day, fresh, by_id, past, _next_number(runs), run)
                 answer = agent.work()
             if answer is not None:
                 hypotheses, proposed = answer, True
@@ -472,7 +507,8 @@ def research_hypothesis(day=None, client=None):
             document = {"run_id": run, "trading_day": day.isoformat(),
                         "created_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "model": config["model"],
                         "prompt_version": config["prompt_version"], "cost_usd": round(llm.cost, 6), "capped": llm.capped,
-                        "proposed": proposed, "rounds": agent.rounds if agent else 0, "hypotheses": hypotheses}
+                        "proposed": proposed, "rounds": agent.rounds if agent else 0,
+                        "engine": config["engine"], "hypotheses": hypotheses}
             errors = schema_errors("economic-hypothesis", document)
             if errors:
                 raise ValueError(f"HY3 run file does not match its schema: {'; '.join(errors)}")
@@ -489,7 +525,11 @@ def research_hypothesis(day=None, client=None):
         print_event(RESEARCH, {"run_id": run, "trading_day": day.isoformat(), "articles": len(articles),
                                "new_summaries": len(new), "hypotheses": len(hypotheses), "llm_calls": llm.calls,
                                "cost_usd": round(llm.cost, 6), "day_cost_usd": round(spent, 6), "capped": llm.capped,
-                               "proposed": proposed, "rounds": agent.rounds if agent else 0,
+                               "proposed": proposed, "engine": config["engine"],
+                               "rounds": agent.rounds if agent else 0,
+                               "revisions": getattr(agent, "revisions", 0),
+                               "overruled": getattr(agent, "overruled", 0),
+                               **{f"critic_{v}": n for v, n in getattr(agent, "verdicts", {}).items()},
                                "tool_calls": agent.tool_calls if agent else 0,
                                "summaries_checked": checks["checked"], "summaries_invalid": checks["invalid"],
                                "hypotheses_checked": agent.checked if agent else 0,

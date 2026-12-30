@@ -330,6 +330,8 @@ package "RES 研究" $C_RES {
     * cited_news_ids : string[] <<FK>>
     * model / prompt_version : string
     * cost_usd / capped / proposed（那次运行的费用、是否触顶、是否做完提出假设）
+    engine : native | langgraph
+    critique : verdict、reason、revisions（只有 langgraph 写）
   }
   entity "RES-4 HypothesisReview 假设评审" as HypothesisReview {
     * hypothesis_id : string <<PK,FK>>

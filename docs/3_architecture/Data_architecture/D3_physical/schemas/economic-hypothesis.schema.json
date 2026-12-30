@@ -15,7 +15,8 @@
     "cost_usd": {"type": "number", "minimum": 0, "description": "这次运行所有 LLM 调用的费用（USD，token 数 × 配置里的单价）；同一个交易日各次运行的和不超过每天的上限"},
     "capped": {"type": "boolean", "description": "true = 这次运行到了当天的费用上限，后面的调用没有发出"},
     "proposed": {"type": "boolean", "description": "true = 这次运行做完了提出假设这一步（agent 调用了 record_hypotheses，或当天没有有关新闻）；同一个交易日再运行时，只用这次以后新写的有关摘要再提出假设"},
-    "rounds": {"type": "integer", "minimum": 0, "description": "提出假设的 agent 这次运行用了几轮（每轮调用一次模型，不算写摘要的调用）；没有启动 agent 时为 0；PR 11 起每次都写，PR 8 写的文件没有这个字段"},
+    "rounds": {"type": "integer", "minimum": 0, "description": "提出假设的 agent 这次运行用了几轮（每轮调用一次模型，不算写摘要的调用）；没有启动 agent 时为 0；PR 11 起每次都写，PR 8 写的文件没有这个字段；engine 是 langgraph 时是三个 agent 的轮数之和"},
+    "engine": {"enum": ["native", "langgraph"], "description": "提出假设的引擎：native = 单个 agent，langgraph = supervisor、hypothesis、critic 三个 agent；2026-12-30 以前写的文件没有这个字段，都是 native"},
     "hypotheses": {
       "type": "array",
       "description": "这次运行提出的假设；没有可提的假设时为空数组",
@@ -30,7 +31,18 @@
           "instruments": {"type": "array", "minItems": 1, "items": {"type": "string"}, "description": "涉及的品种代码", "examples": [["MES"]]},
           "expected_direction": {"enum": ["up", "down", "spread"], "description": "up / down / spread（品种之间的相对强弱）"},
           "horizon_days": {"type": "integer", "minimum": 1, "description": "预期在多少个交易日内体现"},
-          "cited_news_ids": {"type": "array", "minItems": 1, "items": {"type": "string"}, "description": "引用的新闻 ID（RES-1 的 news_id），必须是当天有关的新闻"}
+          "cited_news_ids": {"type": "array", "minItems": 1, "items": {"type": "string"}, "description": "引用的新闻 ID（RES-1 的 news_id），必须是当天有关的新闻"},
+          "critique": {
+            "type": "object",
+            "description": "critic agent 对这条假设的最后一次批评，只有 langgraph 引擎写；只供 Quant Researcher 参考，采纳与否见 hypothesis-review",
+            "required": ["verdict", "reason", "revisions"],
+            "additionalProperties": false,
+            "properties": {
+              "verdict": {"enum": ["accept", "revise", "reject"], "description": "accept = 没有大问题；revise = 用完修改次数后仍有问题；reject = 不成立"},
+              "reason": {"type": "string", "minLength": 1, "description": "批评的理由"},
+              "revisions": {"type": "integer", "minimum": 0, "description": "这条假设按批评修改过几次"}
+            }
+          }
         }
       }
     }

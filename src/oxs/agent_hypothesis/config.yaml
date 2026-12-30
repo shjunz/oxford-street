@@ -1,4 +1,4 @@
-# oxs_hypothesis（python -m oxs.agent_hypothesis run）的配置：摘要由 workflow_hy.py 分批做，经济假设由 agent.py 的 agent 提出；读取文件：llm.py
+# oxs_hypothesis（python -m oxs.agent_hypothesis run）的配置：摘要由 workflow_hy.py 分批做，经济假设由 engines/ 里的引擎提出；读取文件：common/llm.py
 # 换模型、改单价或预算只改这里，不改代码（AD-61）
 
 # 模型：经 Amazon Bedrock 的 Converse API 调用，eu-west-2 直接调用，不经 cross-region inference profile
@@ -10,8 +10,8 @@ additional_request_fields:
   inferenceConfig:
     topK: 1
 
-# 提示词的版本：改 workflow_hy.py 或 agent.py 里的提示词时加一，写进每条摘要和每次运行的结果
-prompt_version: v3
+# 提示词的版本：改 workflow_hy.py 或 agents/ 里的提示词时加一，写进每条摘要和每次运行的结果
+prompt_version: v4
 
 # 单价（USD / 百万 token，AWS Pricing API，eu-west-2）：每次调用的费用 = token 数 × 单价
 price_per_million:
@@ -40,3 +40,21 @@ max_rounds: 10
 max_read_articles: 8
 max_article_chars: 20000
 max_price_days: 90
+
+# 提出假设用哪个引擎：native = engines/native.py，只有 hypothesis agent；langgraph = engines/graph.py，supervisor、hypothesis、critic 三个 agent
+# （要装 agent extra，oxs image 里没有，所以 AWS 上只能用 native）
+engine: native
+
+# langgraph 引擎：critic 最多把假设退回修改几次
+max_revisions: 2
+
+# langgraph 引擎每个 agent 自己的值，没写的用上面的共用值；可以写 model、additional_request_fields、price_per_million、
+# max_input_tokens、max_output_tokens、max_rounds。换模型时必须同时写 price_per_million，部署前还要在
+# infra/identity_stack.py 里允许这个模型
+agents:
+  supervisor:
+    max_rounds: 1       # 每次决定下一步只调用一次模型
+  hypothesis:
+    max_rounds: 10
+  critic:
+    max_rounds: 6

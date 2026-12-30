@@ -12,7 +12,8 @@ import pytest
 from oxs.etl import paths
 from oxs.etl.extraction.news import extract_news
 from oxs.etl.extraction.news.fed.extract_fed import FedNews
-from oxs.agent_hypothesis import llm, review, workflow_hy
+from oxs.agent_hypothesis import review, workflow_hy
+from oxs.agent_hypothesis.common import llm
 from tests.fakes import FakeBedrock
 from tests.schema_check import schema_errors
 

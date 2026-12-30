@@ -896,8 +896,8 @@ requirements:
     reason: 已部署，只差核对和抽查
     evidence:
       docs: [src/oxs/agent_hypothesis/README.md]
-      code: [src/oxs/agent_hypothesis/workflow_hy.py, src/oxs/agent_hypothesis/llm.py]
-      tests: [tests/unit_test/agent_hypothesis/test_workflow_hy.py, tests/unit_test/agent_hypothesis/test_llm.py]
+      code: [src/oxs/agent_hypothesis/workflow_hy.py, src/oxs/agent_hypothesis/common/llm.py]
+      tests: [tests/unit_test/agent_hypothesis/test_workflow_hy.py, tests/unit_test/agent_hypothesis/common/test_llm.py]
       c4: C3-agent_hypothesis workflow、Bedrock 调用
       data: RES-2 NewsSummary；HY1–HY3
 
@@ -929,8 +929,8 @@ requirements:
     reason: 已部署，只差核对和文档更正
     evidence:
       docs: [src/oxs/agent_hypothesis/README.md, docs/5_next_update/src_update/2026_12_26_architecture_folder_hypothesis_agent_fund_scorecard_plan.md]
-      code: [src/oxs/agent_hypothesis/agent.py]
-      tests: [tests/unit_test/agent_hypothesis/test_agent.py]
+      code: [src/oxs/agent_hypothesis/agents/hypothesis.py, src/oxs/agent_hypothesis/engines/native.py, src/oxs/agent_hypothesis/common/desk.py]
+      tests: [tests/unit_test/agent_hypothesis/engines/test_native.py]
       c4: C3-agent_hypothesis 提出假设的 agent
       data: RES-3 EconomicHypothesis；HY2
 
@@ -995,8 +995,8 @@ requirements:
     reason: 已部署，只差核对
     evidence:
       docs: [src/oxs/agent_hypothesis/README.md, docs/3_architecture/Infra_architecture/README.md]
-      code: [src/oxs/agent_hypothesis/llm.py, infra/dashboards.py]
-      tests: [tests/unit_test/agent_hypothesis/test_llm.py, tests/unit_test/infra/test_ops_stack.py]
+      code: [src/oxs/agent_hypothesis/common/llm.py, infra/dashboards.py]
+      tests: [tests/unit_test/agent_hypothesis/common/test_llm.py, tests/unit_test/infra/test_ops_stack.py]
       c4: C3-agent_hypothesis Bedrock 调用；I6、I7
       data: CAT-9 AuditLog
 
@@ -1061,7 +1061,7 @@ requirements:
     reason: 在采纳率和事件研究给出证据之后再投入，避免先建后找用途
     evidence:
       docs: [src/oxs/agent_hypothesis/README.md, docs/3_architecture/Infra_architecture/README.md]
-      code: [src/oxs/agent_hypothesis/agent.py]
+      code: [src/oxs/agent_hypothesis/agents/hypothesis.py, src/oxs/agent_hypothesis/engines/native.py, src/oxs/agent_hypothesis/common/desk.py]
       tests: []
       c4: C3-agent_hypothesis（扩展）
       data: 需要新实体
@@ -2804,7 +2804,7 @@ assumptions:
   - 状态以 a5937a4（2026-12-29）为准；没有登录 AWS 和 IBKR，部署状态来自 Infra 文档、CDK 代码和计划里的部署记录
   - 人员建议都是管理建议；仓库里没有现有人员和人数的信息，本文不判断哪个岗位有缺口
   - Data Engineer、DevOps / Infrastructure Engineer、AI / ML Engineer 在 roles.csv 里没有，现在由 Quant Developer 兼任；Performance Analyst 对应 roles.csv 的 Simulation / Performance
-  - 已有 component 的业务负责人沿用 workspace.dsl 的验收岗位（例如 agent.py 由 Strategy / Portfolio Manager 验收）
+  - 已有 component 的业务负责人沿用 workspace.dsl 的验收岗位（例如 agents/hypothesis.py 由 Strategy / Portfolio Manager 验收）
   - 优先级是为管理层讨论给出的判断，不是已经决定的事；本文不写交付日期和预算
   - 「（本文判断）」标出的句子是分析结论，不是仓库里的事实
 

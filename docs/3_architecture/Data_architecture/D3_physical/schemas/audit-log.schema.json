@@ -197,6 +197,10 @@
           "type": "string",
           "description": "哪一步的调用，以步骤编号（step-mapping.csv）开头，例如 HY2 filter and summarise；agent 写第几轮，例如 HY2 agent round 3"
         },
+        "agent": {
+          "enum": ["summary", "hypothesis", "supervisor", "critic"],
+          "description": "谁发出的调用：summary = 写摘要，其余是提出假设的 agent；2026-12-30 以前写的记录没有这个字段"
+        },
         "trading_day": {
           "type": "string",
           "format": "date",

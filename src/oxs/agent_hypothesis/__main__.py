@@ -1,11 +1,12 @@
 """
-__main__.py - Command line of the oxs_hypothesis workflow: run (HY1–HY3), list (HY4) and review (HY5).
+__main__.py - Command line of the oxs_hypothesis workflow: run (HY1–HY3), list (HY4), review (HY5) and compare.
 """
 
 # Run:
 #     python -m oxs.agent_hypothesis run [--date YYYY-MM-DD]
 #     python -m oxs.agent_hypothesis list [--days 30] [--status pending]
 #     python -m oxs.agent_hypothesis review 2026-12-28-01 --status rejected --reason "..."
+#     python -m oxs.agent_hypothesis compare --date YYYY-MM-DD
 
 # %%
 # Imports
@@ -44,6 +45,8 @@ def _print_list(days, status):
         print(f"{h['hypothesis_id']}  [{h['status']}{reason}]  {', '.join(h['instruments'])} {h['expected_direction']}, "
               f"{h['horizon_days']} days\n    logic: {h['economic_logic']}\n    mechanism: {h['mechanism']}\n"
               f"    news: {', '.join(h['cited_news_ids'])}")
+        if "critique" in h:
+            print(f"    critic: {h['critique']['verdict']}, {h['critique']['reason']}")
     print(f"{len(found)} hypotheses")
 
     return len(found)
@@ -77,6 +80,8 @@ def main(argv=None):
     review_parser.add_argument("--status", choices=STATUSES, required=True)
     review_parser.add_argument("--reason", help="why it is rejected; required with --status rejected")
     review_parser.add_argument("--reviewer", help="who reviews; the login name if left out")
+    compare_parser = commands.add_parser("compare", help="run both engines on one day's summaries, for a blind review")
+    compare_parser.add_argument("--date", type=date.fromisoformat, required=True, help="trading day with summaries")
     argv = sys.argv[1:] if argv is None else argv
     args = parser.parse_args(argv)
 
@@ -90,6 +95,12 @@ def main(argv=None):
             print(exc.args[0], file=sys.stderr)
             return 1
         print(f"HY5 {record['hypothesis_id']}: {record['status']} at {record['reviewed_at']}")
+        return 0
+
+    if args.command == "compare":
+        from oxs.agent_hypothesis.compare import compare
+
+        compare(args.date)
         return 0
 
     def run():

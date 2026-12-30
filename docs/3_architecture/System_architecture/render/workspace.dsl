@@ -326,16 +326,24 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
         !element hypothesis {
             group "入口和配置" {
                 hypMain = component "__main__.py" "命令行：run（经 run_task 运行）、list、review；\noxs-research 的入口" "Python CLI" "Deployed,Owner-Ops,Collab-ETL"
-                hypConfig = component "config.yaml" "模型 ID、单价、月预算、每次调用的 token 上限、\n能涉及的品种、每次最多几条假设、去重读几天、\nagent 的轮数和工具的上限" "YAML" "Deployed,Owner-ETL,Collab-Ops"
+                hypConfig = component "config.yaml" "模型 ID、单价、月预算、每次调用的 token 上限、\n能涉及的品种、每次最多几条假设、去重读几天、\nagent 的轮数和工具的上限、用哪个引擎" "YAML" "Deployed,Owner-ETL,Collab-Ops"
             }
             group "运行流程" {
-                hypRunner = component "workflow_hy.py" "读当天新闻、已有摘要、当天以前的运行和最近的假设；\n分批过滤、写摘要（每批 10 篇，由代码固定），\n再把新的有关摘要交给 agent.py 提出经济假设；\n按 D3 schema 校验后写出摘要和这次运行的结果" "Python" "Deployed,Owner-ETL,Collab-Strategy"
+                hypRunner = component "workflow_hy.py" "读当天新闻、已有摘要、当天以前的运行和最近的假设；\n分批过滤、写摘要（每批 10 篇，由代码固定），\n再把新的有关摘要交给引擎提出经济假设；\n按 D3 schema 校验后写出摘要和这次运行的结果" "Python" "Deployed,Owner-ETL,Collab-Strategy"
             }
-            group "提出假设的 agent" {
-                hypAgent = component "agent.py" "从当天新的有关摘要开始，最多 10 轮：\n模型自己选只读工具（read_articles、search_news、\npast_hypotheses、price_history），最后 record_hypotheses；\n假设只能引用当天的有关新闻、配置里的品种" "Python" "NotDeployed,Owner-Strategy,Collab-ETL"
+            group "agents：三个 agent" {
+                hypSupervisor = component "agents/supervisor.py" "supervisor：用 LLM 选下一步（提出、批评、修改、结束），\n代码保证先批评再结束、最多修改 2 次" "Python" "LocalOnly,Owner-Strategy,Collab-ETL"
+                hypProposer = component "agents/hypothesis.py" "hypothesis agent：提示词（两个引擎共用），\n提出假设，按批评重写假设" "Python" "NotDeployed,Owner-Strategy,Collab-ETL"
+                hypCritic = component "agents/critic.py" "critic agent：用只读工具核对每条假设，\n给出 accept、revise 或 reject 和理由" "Python" "LocalOnly,Owner-Strategy,Collab-ETL"
             }
-            group "Bedrock 调用" {
-                hypLlm = component "llm.py" "Converse API，每次发一段对话和几个工具，\ntoolChoice 让模型只用工具回答（摘要和最后一轮指定一个）；\n按 token 数 × 单价算费用，当天累计到上限就不再发；\n每次调用写进运行审计（只记新增的消息）和日志" "Python, boto3" "Deployed,Owner-Ops,Collab-ETL"
+            group "engines：两个引擎" {
+                hypNative = component "engines/native.py" "native 引擎：只有 hypothesis agent，最多 10 轮，\n模型自己选只读工具，最后 record_hypotheses" "Python" "NotDeployed,Owner-Strategy,Collab-ETL"
+                hypGraph = component "engines/graph.py" "langgraph 引擎：三个 agent 的先后顺序和共享状态；\n流程见 agent-graph.svg" "Python, LangGraph" "LocalOnly,Owner-Strategy,Collab-ETL"
+            }
+            group "common：共用" {
+                hypDesk = component "common/desk.py" "当天的有关新闻、4 个只读工具（read_articles、\nsearch_news、past_hypotheses、price_history）和假设的校验：\n只能引用当天的有关新闻、配置里的品种" "Python" "NotDeployed,Owner-Strategy,Collab-ETL"
+                hypChat = component "common/chat_agent.py" "用 LangChain 跑一个 agent；每次调用前查费用上限，\n调用后把费用和内容交给 llm.py 记录" "Python, LangChain" "LocalOnly,Owner-Ops,Collab-ETL"
+                hypLlm = component "common/llm.py" "Converse API，每次发一段对话和几个工具，\ntoolChoice 让模型只用工具回答（摘要和最后一轮指定一个）；\n按 token 数 × 单价算费用，当天累计到上限就不再发；\n每次调用写进运行审计（只记新增的消息）和日志" "Python, boto3" "Deployed,Owner-Ops,Collab-ETL"
             }
             group "评审" {
                 hypReview = component "review.py" "追加一条评审：待看、采纳或否决（要写原因）；\n以前的不改，最新的一条是当前状态" "Python" "LocalOnly,Owner-ETL"
@@ -501,10 +509,22 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
         hypMain -> hypRunner "run 命令"
         hypConfig -> hypLlm "模型、单价、上限"
         sharedData -> hypRunner "新闻、以前的运行和假设"
-        sharedData -> hypAgent "新闻正文、摘要、日线"
+        sharedData -> hypDesk "新闻正文、摘要、日线"
         hypRunner -> hypLlm "过滤、写摘要的请求"
-        hypRunner -> hypAgent "有关摘要、最近的假设"
-        hypAgent -> hypLlm "agent 每一轮的请求"
+        hypRunner -> hypNative "有关摘要、最近的假设"
+        hypNative -> hypLlm "agent 每一轮的请求"
+        hypRunner -> hypGraph "有关摘要、最近的假设"
+        hypProposer -> hypNative "提示词"
+        hypDesk -> hypNative "工具结果、校验过的假设"
+        hypGraph -> hypSupervisor "假设、批评、剩余修改次数"
+        hypGraph -> hypProposer "要改的假设和批评"
+        hypGraph -> hypCritic "要批评的假设"
+        hypSupervisor -> hypChat "提示词、工具"
+        hypProposer -> hypChat "提示词、工具"
+        hypCritic -> hypChat "提示词、工具"
+        hypDesk -> hypChat "工具结果"
+        hypChat -> hypLlm "费用上限的检查、调用记录"
+        hypChat -> bedrock "Converse API 请求" "HTTPS（Bedrock Converse API）"
         hypLlm -> bedrock "Converse API 请求" "HTTPS（Bedrock Converse API）"
         hypRunner -> sharedData "新闻摘要、经济假设"
         sharedData -> hypMain "最近的假设和状态"
@@ -774,10 +794,10 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
         dynamic hypothesis "Workflow_HY" "Workflow HY research_hypothesis 经济假设｜{steps}｜每个交易日 17:15（芝加哥时间），在新闻下载之后；review 由 Quant Researcher 手动运行" {
             hypMain -> hypRunner "HY1.1"
             sharedData -> hypRunner "HY1.2"
-            sharedData -> hypAgent "HY1.3"
+            sharedData -> hypDesk "HY1.3"
             hypRunner -> hypLlm "HY2.1"
-            hypRunner -> hypAgent "HY2.2"
-            hypAgent -> hypLlm "HY2.3"
+            hypRunner -> hypNative "HY2.2"
+            hypNative -> hypLlm "HY2.3"
             hypLlm -> bedrock "HY2.4"
             hypRunner -> sharedData "HY3｜写进 research/news/date=…/summary.jsonl、research/hypothesis/date=…/{run_id}.json；运行出错也写出这次的费用"
             sharedData -> hypMain "HY4｜list 命令打印最近的假设和最新状态"

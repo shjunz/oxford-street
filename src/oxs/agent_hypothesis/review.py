@@ -14,7 +14,7 @@ import json
 from datetime import datetime, timezone
 
 from oxs.etl.paths import HYPOTHESIS_DIR, hypothesis_review_path
-from oxs.agent_hypothesis.llm import schema_errors
+from oxs.agent_hypothesis.common.llm import schema_errors
 from oxs.runtime import storage
 
 # %%

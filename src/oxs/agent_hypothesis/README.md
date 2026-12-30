@@ -26,8 +26,14 @@ Business Overview 指这个模块替谁做什么、在整个系统的哪一步�
 | 入口和配置 | 已实现 | Operations / Quant Developer | ETL / Researcher | `__main__.py` |
 | 入口和配置 | 已实现 | ETL / Researcher | Operations / Quant Developer | `config.yaml` |
 | 运行流程 | 已实现 | ETL / Researcher | Strategy / Portfolio Manager | `workflow_hy.py` |
-| 提出假设的 agent | 已实现 | Strategy / Portfolio Manager | ETL / Researcher | `agent.py` |
-| Bedrock 调用 | 已实现 | Operations / Quant Developer | ETL / Researcher | `llm.py` |
+| agents：三个 agent | 已实现 | Strategy / Portfolio Manager | ETL / Researcher | `agents/supervisor.py` |
+| agents：三个 agent | 已实现 | Strategy / Portfolio Manager | ETL / Researcher | `agents/hypothesis.py` |
+| agents：三个 agent | 已实现 | Strategy / Portfolio Manager | ETL / Researcher | `agents/critic.py` |
+| engines：两个引擎 | 已实现 | Strategy / Portfolio Manager | ETL / Researcher | `engines/native.py` |
+| engines：两个引擎 | 已实现 | Strategy / Portfolio Manager | ETL / Researcher | `engines/graph.py` |
+| common：共用 | 已实现 | Strategy / Portfolio Manager | ETL / Researcher | `common/desk.py` |
+| common：共用 | 已实现 | Operations / Quant Developer | ETL / Researcher | `common/chat_agent.py` |
+| common：共用 | 已实现 | Operations / Quant Developer | ETL / Researcher | `common/llm.py` |
 | 评审 | 已实现 | ETL / Researcher | — | `review.py` |
 <!-- component-owners:end -->
 
@@ -65,6 +71,31 @@ flowchart LR
 
 每次调用都用 Converse API 的工具，`toolChoice` 让模型只能用工具回答，不从文字里解析 JSON：写摘要的每一批只给 `record_summaries` 并指定它；agent 的每一轮给 5 个工具、由模型选，最后一轮只给 `record_hypotheses` 并指定它。新闻在请求里用短编号（N1、N2…），模型回答编号，代码再换回新闻 ID，因为模型会把很长的新闻 ID 缩短。Nova 偶尔返回 `ModelErrorException`（工具调用的输出不完整），同一个请求最多再发 2 次。提出假设的工具 schema 从 D3 的 `economic-hypothesis.schema.json` 生成，去掉 `hypothesis_id`（由代码编号），品种只能从 `config.yaml` 的 `instruments` 里选。
 
+### 多 agent 引擎（langgraph）
+
+提出假设有两个引擎，由 `config.yaml` 的 `engine` 选。默认的 `native` 是上面的单个 agent；`langgraph` 用 LangChain 和 LangGraph 跑三个 agent，目前只在本机用。
+
+- **Supervisor**：每一步调用一次模型，选下一步是提出（`propose`）、批评（`criticise`）、修改（`revise`）还是结束（`finish`）。代码检查两条规则：没有批评的假设不能结束，最多修改 `max_revisions` 次。选了不允许的一步时，代码改走允许的那一步，并计入 `overruled`。
+- **Hypothesis agent**：提示词和工具与 `native` 相同。修改时只重写 critic 判为 `revise` 的假设，编号不变；重写后没通过校验的保留原来的版本。
+- **Critic agent**：用同样的只读工具核对每条假设，给出 `accept`、`revise` 或 `reject` 和理由。被 `reject` 的假设也写出，批评写在假设的 `critique` 里，采纳与否仍由 Quant Researcher 决定。
+- **费用上限和审计**：LangChain 自己调用模型，`common/chat_agent.py` 的 middleware 在每次调用前查输入上限和当天的费用上限，调用后把费用和内容记进运行审计，`agent` 字段写明是谁发的。
+
+流程图由 `make agent-graph` 从 `engines/graph.py` 生成，虚线是 supervisor 可以选的去向：
+
+![LangGraph 流程](agent-graph.svg)
+
+两个引擎用 2026-12-27 的同一批摘要各跑一次，三个 agent 都用 Nova Micro，结果如下。只有一天、各一次，不足以说明哪个更好；采纳率要等盲评。
+
+| 指标 | native | langgraph |
+| --- | --- | --- |
+| 提出的假设 | 3 | 3 |
+| 没通过校验 | 0 / 3 | 0 / 4 |
+| 模型调用次数 | 5 | 20 |
+| 费用 | $0.0023 | $0.0047 |
+| 耗时 | 5.0 秒 | 13.3 秒 |
+| 修改次数 | — | 1 |
+| supervisor 选错、被规则纠正 | — | 2 |
+
 ### 每天的费用上限
 
 每天的上限 = 月预算 ÷ 每月交易日数，现在是 $3 ÷ 22 ≈ $0.136。每次调用前，按估算的输入 token 和最长的回答算出最多花多少钱，加上当天已经花的会超过上限时就不发，这次运行标出 `capped`、正常结束。
@@ -86,15 +117,15 @@ Available Resources 指你能用的命令、配置和数据。
 
 | 资源 | 内容 | 位置 |
 | --- | --- | --- |
-| 命令 | `run`（HY1–HY3）、`list`（HY4）、`review`（HY5） | `__main__.py` |
-| 配置 | 模型 ID、Region、模型自己的请求参数（Nova 的 topK）、提示词版本、单价、月预算、每月交易日数、每次调用的 token 上限、品种、每次最多几条假设、去重读几天、agent 的轮数（`max_rounds`）、`read_articles` 和 `price_history` 的上限 | `config.yaml` |
+| 命令 | `run`（HY1–HY3）、`list`（HY4）、`review`（HY5）、`compare`（对比两个引擎） | `__main__.py` |
+| 配置 | 模型 ID、Region、模型自己的请求参数（Nova 的 topK）、提示词版本、单价、月预算、每月交易日数、每次调用的 token 上限、品种、每次最多几条假设、去重读几天、agent 的轮数（`max_rounds`）、引擎（`engine`）、最多修改几次（`max_revisions`）、langgraph 每个 agent 自己的模型和轮数（`agents`）、`read_articles` 和 `price_history` 的上限 | `config.yaml` |
 | 新闻 | 新闻目录 `research/news/date=…/index.jsonl`；正文 `providers/fed/bronze/news/`（15 天后删掉） | 见 [数据ETL](../etl/README.md) |
 | 摘要 | `research/news/date=…/summary.jsonl`，长期保存 | D3 `news-summary.schema.json` |
 | 假设 | `research/hypothesis/date=…/{run_id}.json`，每次运行一份 | D3 `economic-hypothesis.schema.json` |
 | 评审 | `research/hypothesis_review/{hypothesis_id}/{reviewed_at}.json`，只追加 | D3 `hypothesis-review.schema.json` |
 | 行情 | 公有 gold 的 `instrument`、`daily_bar`（`price_history` 只读） | 见 [数据ETL](../etl/README.md) |
 | 每次调用的记录 | 在 S3 上运行时写进运行审计 `research/_meta/audit/{run_id}.json` 的 `llm_calls`：输入（agent 只记每轮新增的消息）、输出（工具调用）、token 数、费用、耗时；日志里每次调用一行 `oxs_event` `llm_call`，agent 每次工具调用一行 `agent_tool`、每轮一行 `agent_round` | D3 `audit-log.schema.json` |
-| 每次运行的评估 | 日志里每次运行最后一行 `oxs_event` `hypothesis`：摘要和假设各校验了几条、丢掉几条（`summaries_checked`、`summaries_invalid`、`hypotheses_checked`、`hypotheses_invalid`），HY1 读到的最近 `lookback_days` 天的假设里采纳、否决、待看各几条（`adopted`、`rejected`、`pending`）；dashboard `OXS-Infra` 第 14 节算成校验失败率和采纳率 | — |
+| 每次运行的评估 | 日志里每次运行最后一行 `oxs_event` `hypothesis`：摘要和假设各校验了几条、丢掉几条（`summaries_checked`、`summaries_invalid`、`hypotheses_checked`、`hypotheses_invalid`），HY1 读到的最近 `lookback_days` 天的假设里采纳、否决、待看各几条（`adopted`、`rejected`、`pending`）、引擎（`engine`），langgraph 另有修改次数、supervisor 被纠正的次数和 critic 三种结论的条数（`revisions`、`overruled`、`critic_accept`、`critic_revise`、`critic_reject`）；dashboard `OXS-Infra` 第 14 节算成校验失败率和采纳率 | — |
 
 ## 04. Daily Operations
 
@@ -107,6 +138,8 @@ Daily Operations 指 Quant Researcher 每天怎么看假设、写回状态。
 
 在本机手动运行一次：`python -m oxs.agent_hypothesis run --date 2026-12-28`。读写 S3 时先设 `OXS_S3_BUCKET`，并用 `aws login --region eu-west-2` 登录；Bedrock 的费用进 AWS 账单。
 
+对比两个引擎：先运行 `uv sync --all-extras`（会装 `agent` extra），再运行 `python -m oxs.agent_hypothesis compare --date 2026-12-27`，那一天要已经有摘要。结果写进 `build/agent_compare/{日期}/`，不写进 `research/`：先评 `blind.md`（顺序打乱、不写引擎），评完再打开 `key.json` 看每条来自哪个引擎。它真的调用 Bedrock，每个引擎最多花一天的上限，不计入 `oxs-research` 当天的费用。
+
 **权限边界：** 本模块在 `oxs` image 里运行，不能导入 `oxs.research` 里用到 research extra（scipy、statsmodels、numba）的模块。
 
 ## 05. Current Status & Roadmap
@@ -115,14 +148,32 @@ Current Status & Roadmap 指已经能用的功能、现在的限制和计划。
 
 | 类别 | 内容 |
 | --- | --- |
-| 已实现 | 分批过滤、写摘要；提出经济假设的 agent（PR 11，还没部署）；每天的费用上限；运行审计里记下每次调用；`list`、`review` 命令 |
-| 现有限制 | 新闻只有 Fed 一家 |
+| 已实现 | 分批过滤、写摘要；提出经济假设的 agent（PR 11，还没部署）；每天的费用上限；运行审计里记下每次调用；langgraph 引擎和 `compare` 命令（只在本机）；`list`、`review` 命令 |
+| 现有限制 | 新闻只有 Fed 一家；`oxs` image 不装 `agent` extra，AWS 上只能用 `native` |
 | 计划 | 部署 PR 11（push image，部署 `oxs-identity`、`oxs-compute`） |
 | 待确认 | 没有 |
 
 ## 技术索引
 
 - **C4 代码图**：![C4 经济假设](../../../docs/3_architecture/System_architecture/C4_Code/C4-agent_hypothesis.svg)
-- **依赖**：`boto3`（aws extra）调用 Bedrock；`jsonschema` 校验回答和写出的文件，D3 schema 由 Dockerfile 拷进 image。本机用 `aws login` 的凭证时要装 `botocore[crt]`（dev extra）。
-- **文件**：`__main__.py`（入口）、`config.yaml`、`workflow_hy.py`（HY1–HY3）、`agent.py`（HY2 提出假设）、`llm.py`（HY2 Bedrock 调用）、`review.py`（HY5）。
-- **测试**：`tests/unit_test/research/hypothesis/`，用 `tests/fakes.py` 的 `FakeBedrock` 代替 Bedrock。
+- **依赖**：`boto3`（aws extra）调用 Bedrock；`jsonschema` 校验回答和写出的文件，D3 schema 由 Dockerfile 拷进 image。本机用 `aws login` 的凭证时要装 `botocore[crt]`（dev extra）；langgraph 引擎要装 `langchain`、`langgraph`、`langchain-aws`（agent extra）。
+- **文件**：根目录放任务和命令，三个文件夹各管一类：
+
+  | 位置 | 文件 | 内容 |
+  | --- | --- | --- |
+  | 根目录 | `__main__.py`、`config.yaml` | 命令行入口、配置 |
+  | 根目录 | `workflow_hy.py` | HY1–HY3 的流程、HY2 写摘要 |
+  | 根目录 | `review.py`、`compare.py` | 评审（HY5）、对比两个引擎 |
+  | `agents/` | `supervisor.py` | supervisor 的提示词、规则、选下一步 |
+  | `agents/` | `hypothesis.py` | hypothesis agent 的提示词、提出和重写假设 |
+  | `agents/` | `critic.py` | critic agent 的提示词、批评 |
+  | `engines/` | `native.py` | 只用 hypothesis agent 的引擎 |
+  | `engines/` | `graph.py` | 三个 agent 的 LangGraph 引擎 |
+  | `common/` | `llm.py` | Bedrock 调用、费用上限、审计、schema 校验 |
+  | `common/` | `desk.py` | 只读工具、假设的校验 |
+  | `common/` | `chat_agent.py` | 用 LangChain 跑一个 agent |
+
+- **从哪读起**：`workflow_hy.py` → `engines/graph.py` → `agents/` 里的三个文件；`common/` 用到再看。
+- **流程图**：改了 `engines/graph.py` 的节点或连线后运行 `make agent-graph`。
+- **LangSmith**：LangChain 只在设了 `LANGSMITH_TRACING` 时才把 trace 发给外部的 LangSmith；不要设。
+- **测试**：`tests/unit_test/agent_hypothesis/`，用 `tests/fakes.py` 的 `FakeBedrock` 代替 Bedrock。

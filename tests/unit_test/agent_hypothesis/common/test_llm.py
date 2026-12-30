@@ -1,5 +1,5 @@
 """
-test_llm.py - Unit tests of oxs.agent_hypothesis.llm: one agent round through the Converse API and the daily cost limit.
+test_llm.py - Unit tests of oxs.agent_hypothesis.common.llm: one agent round through the Converse API and the daily cost limit.
 """
 
 # %%
@@ -8,7 +8,7 @@ from datetime import date
 
 import pytest
 
-from oxs.agent_hypothesis import llm
+from oxs.agent_hypothesis.common import llm
 from oxs.runtime import storage, task
 from tests.fakes import FakeBedrock
 

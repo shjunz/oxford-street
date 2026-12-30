@@ -1,5 +1,5 @@
 """
-test_agent.py - Unit tests of oxs.agent_hypothesis.agent: the hypothesis agent of HY2 and its tools.
+test_native.py - Unit tests of the native engine and the desk: the hypothesis agent of HY2 and its tools.
 """
 
 # %%
@@ -12,7 +12,9 @@ import pytest
 from oxs.etl import gold
 from oxs.etl.extraction.news import extract_news
 from oxs.etl.extraction.news.fed.extract_fed import FedNews
-from oxs.agent_hypothesis import agent, llm, workflow_hy
+from oxs.agent_hypothesis import workflow_hy
+from oxs.agent_hypothesis.common import desk, llm
+from oxs.agent_hypothesis.engines import native
 from tests.fakes import FakeBedrock
 
 # %%
@@ -47,7 +49,7 @@ def _hypothesis(cited=("N1",), instruments=("MES",)):
 def _agent(turns, config=None, past=(), first_number=1):
     client = FakeBedrock(turns)
     calls = llm.Llm(config or llm.load_config(), TODAY, 0.0, client, "20261228T230001Z")
-    bot = agent.Agent(calls, TODAY, [S1, S2], {A1["news_id"]: A1, A2["news_id"]: A2}, list(past), first_number,
+    bot = native.Agent(calls, TODAY, [S1, S2], {A1["news_id"]: A1, A2["news_id"]: A2}, list(past), first_number,
                       "20261228T230001Z")
     return bot, client
 
@@ -121,10 +123,10 @@ def test_texts_are_dropped_near_the_input_limit(data_dir):
     articles = {A1["news_id"]: {**A1, "body": "x" * 14000}, A2["news_id"]: A2}
     client = FakeBedrock([[("read_articles", {"refs": ["N1"]})], DONE])
     config = {**llm.load_config(), "max_input_tokens": 6000}
-    bot = agent.Agent(llm.Llm(config, TODAY, 0.0, client), TODAY, [S1, S2], articles, [])
+    bot = native.Agent(llm.Llm(config, TODAY, 0.0, client), TODAY, [S1, S2], articles, [])
     bot.work()
     read, = _results(client, 1)
-    assert read["content"][0]["json"]["articles"][0]["text"] == agent.DROPPED
+    assert read["content"][0]["json"]["articles"][0]["text"] == desk.DROPPED
 
 def test_tool_errors_go_back_to_the_model(data_dir):
     """

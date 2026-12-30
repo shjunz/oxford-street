@@ -39,13 +39,13 @@ GIT_SHA     := $(shell git rev-parse HEAD)
 OXS_IMAGE   := oxs
 IB_GATEWAY_SOURCE  := ghcr.io/gnzsnz/ib-gateway
 IB_GATEWAY_VERSION ?= $(shell $(PY) -c "import json; print(json.load(open('infra/cdk.json'))['context']['environments']['prod']['ib_gateway_version'])")
-.PHONY: help install lock upgrade env clean clean-bronze diagram-tools diagrams diagrams-preview data-diagrams test-diagrams infra-resources infra-diagrams strategy-diagrams presentation functional-requirements dashboard-examples docs-copy docs-copy-watch gitnexus alert-preview image push-image ib-gateway-image
+.PHONY: help install lock upgrade env clean clean-bronze diagram-tools diagrams diagrams-preview data-diagrams test-diagrams infra-resources infra-diagrams strategy-diagrams presentation functional-requirements dashboard-examples docs-copy docs-copy-watch gitnexus agent-graph alert-preview image push-image ib-gateway-image
 
 help:  ## List available commands
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-13s %s\n", $$1, $$2}'
 
-install:  ## Build .venv with the exact versions in uv.lock (incl. live and research extras)
-	uv sync --locked --extra live --extra research
+install:  ## Build .venv with the exact versions in uv.lock (incl. live, research and agent extras)
+	uv sync --locked --extra live --extra research --extra agent
 
 lock:  ## Re-resolve uv.lock after editing pyproject.toml by hand
 	uv lock
@@ -133,6 +133,12 @@ docs-copy:  ## Copy every hand-written file in docs/ (no SVG, script, README or 
 
 docs-copy-watch:  ## Keep docs/copy/ in sync with docs/, checking every second until Ctrl-C
 	$(PY) docs/render/copy-sources.py . --watch
+
+agent-graph:  ## Draw the LangGraph graph of oxs.agent_hypothesis as src/oxs/agent_hypothesis/agent-graph.svg (needs the agent extra)
+	mkdir -p $(PUML)
+	PYTHONPATH=src uv run --no-sync python $(ARCH)/render/agent-graph.py $(PUML)/agent-graph.puml
+	$(JAVA) -Djava.awt.headless=true -jar $(TOOLS)/plantuml.jar -tsvg -charset UTF-8 $(LAYOUT) $(PUML)/agent-graph.puml
+	cp $(PUML)/agent-graph.svg src/oxs/agent_hypothesis/agent-graph.svg
 
 gitnexus:  ## Rebuild the GitNexus code graph in .gitnexus/ (git-ignored) and its block in CLAUDE.md / AGENTS.md
 	gitnexus analyze

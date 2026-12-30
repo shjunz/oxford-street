@@ -39,6 +39,11 @@ research = [        # src/oxs/research only, not in the oxs image (about 430 MB)
 aws = [             # S3 storage backend (src/oxs/runtime/storage.py), used when OXS_S3_BUCKET is set
     "boto3>=1.41",  # conditional DeleteObject (IfMatch) on general purpose buckets
 ]
+agent = [           # langgraph engine of src/oxs/agent_hypothesis (engines/graph.py, agents/, common/chat_agent.py); not in the oxs image, which oxs-live uses too: uv sync --extra agent
+    "langchain>=1.0",
+    "langgraph>=1.0",
+    "langchain-aws>=1.0",
+]
 infra = [           # AWS CDK app (infra/); `cdk synth` also needs Node.js
     "aws-cdk-lib>=2.170",
     "constructs",

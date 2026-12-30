@@ -138,7 +138,7 @@ def research_model_arn(stack):
         arn:aws:bedrock:{region}::foundation-model/{model}.
     """
 
-    from oxs.agent_hypothesis.llm import load_config
+    from oxs.agent_hypothesis.common.llm import load_config
 
     config = load_config()
 
