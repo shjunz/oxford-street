@@ -11,7 +11,7 @@
  * starts and ends (TK steps) is drawn in Infra_architecture/I2_Compute/I2-compute.puml, not here:
  *   C1-context            people, this system, external systems
  *   C2-containers         runnable parts, shared libraries, data stores
- *   Workflow_<scene>      one sequence diagram per scene (task workflow): LC, RB, PF, MD, FN, HY, BT, DS (render/steps.py
+ *   Workflow_<scene>      one sequence diagram per scene (task workflow): LC, RB, PF, MD, FN, HY, BT, DS, FS (render/steps.py
  *                         SCENES); a step drawn by several arrows is split into sub-steps (LC6.1, LC6.2) in workflow_registry.md
  *   C2_<scene>            not a view here: the full C2 cut down to one workflow by render/compact-labels.py
  *   C3-<container>        one per container: one box = one code file, grouped by responsibility; fill = code status,
@@ -36,7 +36,8 @@
  *   Only C3 marks the code status: no tag = implemented, "Partial" = in use, part of the design not done yet (yellow),
  *   "Planned" = decided, no code file yet (grey dashed), "TBD" = how to do it is not confirmed (orange dotted); and the
  *   deployment status: "Deployed" [prod·paper], "NotDeployed" [未部署], "LocalOnly" [只在本机]; and the business
- *   owner: "Owner-<role>" (one, drawn on the box) and "Collab-<role>" (roles in Core_Entity/Role_Entity/roles.csv; render/owners.py
+ *   owner: "Owner-<role>" (one, responsible for the file), "Accept-<role>" (signs it off, only if not the owner; the
+ *   box shows who signs off) and "Collab-<role>" (roles in Core_Entity/Role_Entity/roles.csv; render/owners.py
  *   writes the owner table of each module README from them; "Owner-TBD" = owner not confirmed yet).
  *   Container arrows are declared before the component arrows, so Structurizr adds no implied arrow next to them.
  */
@@ -47,7 +48,7 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
         # ---------------------------------------------------------------- people
         qr = person "Researcher" "1：策略研究\n2：策略移植"
         qd = person "Developer" "1：架构设计\n2：平台部署\n3：平台运维\n4：策略上线 / 下线"
-        owner = person "Account Owner" "资金账户持有人\n1：出入金\n2：管理用户名和权限"
+        owner = person "Account Owner" "资金账户持有人\n1：出入金\n2：管理用户名和权限\n3：记录投资人的入金、赎回\n4：给投资人看基金报告"
         trader = person "Trader" "交易员\n1：盯盘\n2：手动调仓、撤单"
 
         # ------------------------------------------------------ external systems
@@ -75,12 +76,14 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
                 brokerInterface = container "券商接口定义" "券商接口和它交换的数据结构；\n订单号规则、交易日历" "Python library" "Library"
                 research = container "策略研究" "研究阶段用的函数，实盘不调用" "Python library" "Library"
                 hypothesis = container "经济假设" "用 LLM 读 Fed 新闻，\n提出经济假设" "Python CLI"
+                fund = container "基金" "把策略的盈亏算成基金净值和\n每个投资人的市值，写两份报告" "Python CLI"
             }
 
             # Stores on S3, drawn outside the code; 策略数据 = strategy/{name}/ (records/, _meta/, config and code copies); market data is only in 共享数据
             group "AWS S3 · Oxford Street 云数据 · s3://oxs-s3-bucket-1213/" {
                 records = container "策略数据" "每个策略的运行记录、报告、\n账本和锁" "Files" "Store"
                 sharedData = container "共享数据" "供应商数据、公有 gold、\n共享特征和研究数据" "Files" "Store"
+                fundData = container "基金数据" "每个基金的设置、投资人、\n资金进出、净值和报告" "Files" "Store"
             }
         }
 
@@ -100,6 +103,8 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
         oxs -> bedrock "过滤、写摘要、提假设的请求" "HTTPS（Bedrock Converse API）"
         oxs -> qr "待看的假设、本机数据副本"
         oxs -> qd "本机数据副本"
+        owner -> oxs "投资人的入金、赎回"
+        oxs -> owner "基金 Scorecard、投资人对账单"
 
         # ------------------------------------------------- C2 relationships
         qr -> research "策略通用函数"
@@ -140,6 +145,12 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
         postTradeRisk -> records "每日盈亏、收益归因、报告"
         sharedData -> hypothesis "新闻、以前的假设"
         hypothesis -> sharedData "新闻摘要、经济假设、评审"
+        owner -> fund "投资人的入金、赎回"
+        records -> fund "策略的每日盈亏、回测收益"
+        sharedData -> fund "基准价格（gold）"
+        fund -> fundData "资金进出、净值、份额、报告"
+        fundData -> fund "设置、投资人、资金进出"
+        fundData -> owner "基金 Scorecard、投资人对账单"
         records -> runtime "上次保存的文件"
         runtime -> records "本策略的文件、运行审计"
         runtime -> sharedData "供应商目录、运行审计"
@@ -154,6 +165,9 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
         brokerInterface -> preTradeRisk "订单号规则、交易日历" "Python import" "Definition"
         brokerInterface -> postTradeRisk "订单号规则、交易日历" "Python import" "Definition"
         brokerInterface -> strategyLoader "支持的券商、订单类型" "Python import" "Definition"
+        live -> fund "deployment 登记" "Python import" "Definition"
+        strategyLoader -> fund "策略的 paper 资金" "Python import" "Definition"
+        postTradeRisk -> fund "日收益的算法" "Python import" "Definition"
         # Planned, no code yet (src/oxs/simulation/README.md 05. Current Status & Roadmap): grey dashed
         simulation -> preTradeRisk "权重调整规则（计划）" "" "Aside,Planned"
         research -> simulation "评价指标（计划）" "" "Aside,Planned"
@@ -250,14 +264,14 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
                 prevOrders = component "previous_round.py" "rebalance 算出每日权重之后、performance 开头都运行：\n查上一轮本策略订单，撤掉仍未成交的\n（只撤 client_order_id 前缀是本策略的单）；\n撤单后仍有挂单就不让调仓，未成交比例只写进记录" "Python" "Deployed,Owner-Trader,Collab-Risk"
             }
             group "调仓权重检查" {
-                dataFresh = component "data_freshness.py" "数据不为空，且包含信号日" "Python" "Deployed,Owner-Risk,Collab-Researcher"
-                weightCheck = component "weight_limits.py" "权重不超过 gross / net / 单个品种 / 做空上限" "Python" "Deployed,Owner-Risk,Collab-PM"
-                accountCheck = component "account_status.py" "账户正常，策略资金不超过账户净值" "Python" "Deployed,Owner-Risk,Collab-Trader"
+                dataFresh = component "data_freshness.py" "数据不为空，且包含信号日" "Python" "Deployed,Owner-Risk,Accept-Architect,Collab-Researcher"
+                weightCheck = component "weight_limits.py" "权重不超过 gross / net / 单个品种 / 做空上限" "Python" "Deployed,Owner-Risk,Accept-Architect,Collab-PM"
+                accountCheck = component "account_status.py" "账户正常，策略资金不超过账户净值" "Python" "Deployed,Owner-Risk,Accept-Architect,Collab-Trader"
             }
             group "整数手订单检查" {
-                orderCheck = component "order_limits.py" "订单数、单笔金额、换手率不超上限" "Python" "Deployed,Owner-Risk,Collab-Trader"
-                orderApproval = component "order_approval.py" "跑完订单和保证金检查，全部通过才生成 CheckedOrders；\n订单提交只接受这个类型，没检查过的订单发不出去" "Python" "Deployed,Owner-Risk,Collab-Trader"
-                marginCheck = component "margin_limits.py" "下单后的初始保证金不超上限\n（IBKR what-if 估算，不会真的下单）" "Python" "Deployed,Owner-Risk,Collab-Trader"
+                orderCheck = component "order_limits.py" "订单数、单笔金额、换手率不超上限" "Python" "Deployed,Owner-Risk,Accept-Architect,Collab-Trader"
+                orderApproval = component "order_approval.py" "跑完订单和保证金检查，全部通过才生成 CheckedOrders；\n订单提交只接受这个类型，没检查过的订单发不出去" "Python" "Deployed,Owner-Risk,Accept-Architect,Collab-Trader"
+                marginCheck = component "margin_limits.py" "下单后的初始保证金不超上限\n（IBKR what-if 估算，不会真的下单）" "Python" "Deployed,Owner-Risk,Accept-Architect,Collab-Trader"
             }
         }
         !element execution {
@@ -282,19 +296,19 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
         !element postTradeRisk {
             group "成交核对" {
                 fills = component "fills.py" "每笔订单的成交数量、成交价 vs 收盘价、滑点" "Python" "Deployed,Owner-Trader,Collab-Risk"
-                strategyPnl = component "strategy_pnl.py" "按持仓和成交算策略每日盈亏（不用账户净值）" "Python" "Deployed,Owner-Risk,Collab-PM"
-                flexRecon = component "IBKR Flex 结单对账" "下载 IBKR Flex 结单（成交、手续费、持仓、净值），\n和订单账本、成交账本、净值账本逐项核对，\n差异写进对账记录" "Python" "Planned,Owner-Risk,Collab-Developer"
+                strategyPnl = component "strategy_pnl.py" "按持仓和成交算策略每日盈亏（不用账户净值）" "Python" "Deployed,Owner-Risk,Accept-Architect,Collab-PM"
+                flexRecon = component "IBKR Flex 结单对账" "下载 IBKR Flex 结单（成交、手续费、持仓、净值），\n和订单账本、成交账本、净值账本逐项核对，\n差异写进对账记录" "Python" "Planned,Owner-Risk,Accept-Architect,Collab-Developer"
             }
             group "收益归因" {
-                attribution = component "attribution.py" "同一天的实盘收益减仿真收益，差额拆成：\n成交价差、手续费、未成交、整数手取整、换月、剩余项；\n拆哪几项、滚动天数和阈值由 config.yaml 的 attribution 定" "Python" "Deployed,TBD,Owner-Risk,Collab-PM"
+                attribution = component "attribution.py" "同一天的实盘收益减仿真收益，差额拆成：\n成交价差、手续费、未成交、整数手取整、换月、剩余项；\n拆哪几项、滚动天数和阈值由 config.yaml 的 attribution 定" "Python" "Deployed,TBD,Owner-Risk,Accept-Architect,Collab-PM"
             }
             group "表现评估报告" {
                 liveReport = component "live_report.py" "写 PDF：实盘收益、成交质量、收益归因" "Python, matplotlib" "Deployed,Owner-PM,Collab-Risk"
-                postMetrics = component "performance_metrics.py" "年化收益、波动、Sharpe、最大回撤" "Python" "Deployed,Owner-Risk"
-                postTable = component "report_table.py" "在 PDF 里画表格" "Python, matplotlib" "Deployed,Owner-Risk"
+                postMetrics = component "performance_metrics.py" "年化收益、波动、Sharpe、最大回撤" "Python" "Deployed,Owner-Risk,Accept-Architect"
+                postTable = component "report_table.py" "在 PDF 里画表格" "Python, matplotlib" "Deployed,Owner-Risk,Accept-Architect"
             }
             group "回撤降仓（rebalance 调用）" {
-                drawdown = component "drawdown.py" "rebalance 调用：按实盘每日盈亏算回撤，\n达到阈值后全部目标权重按比例缩小；\n阈值、比例、恢复线由 config.yaml 的 drawdown 定，\n不填就不启用" "Python" "Deployed,Owner-Risk,Collab-PM"
+                drawdown = component "drawdown.py" "rebalance 调用：按实盘每日盈亏算回撤，\n达到阈值后全部目标权重按比例缩小；\n阈值、比例、恢复线由 config.yaml 的 drawdown 定，\n不填就不启用" "Python" "Deployed,Owner-Risk,Accept-Architect,Collab-PM"
             }
         }
         !element runtime {
@@ -348,6 +362,25 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
             }
             group "评审" {
                 hypReview = component "review.py" "追加一条评审：待看、采纳或否决（要写原因）；\n以前的不改，最新的一条是当前状态" "Python" "LocalOnly,Owner-Researcher"
+            }
+        }
+        !element fund {
+            group "入口和流程" {
+                fundMain = component "__main__.py" "命令行：flow 录入入金、赎回、更正，\nscorecard、statement 生成报告" "Python" "LocalOnly,Owner-Developer,Accept-Account"
+                fundWorkflow = component "workflow_fs.py" "Workflow_FS：读输入、算净值和份额、写报告；\n每次从第一天重算，--asof 选过去任何一天，\n--issue 另存一份不再覆盖的" "Python" "LocalOnly,Owner-Developer,Accept-Account"
+            }
+            group "输入和保存" {
+                fundFiles = component "fund_files.py" "基金的设置、投资人、资金进出（只追加）；\n保存结果表和发出去的报告" "Python" "LocalOnly,Owner-Developer,Accept-Account"
+                fundResults = component "strategy_results.py" "每个策略的每日盈亏和资金：\nlive、paper 读 strategy-pnl.csv，backtest 读回测收益；\n算资金配比，剩下的是现金" "Python" "LocalOnly,Owner-Developer,Accept-Risk,Collab-PM"
+            }
+            group "净值和费用" {
+                fundAccounting = component "accounting.py" "每份价格；每笔入金单独算份额、管理费、\n高水位和业绩报酬；赎回先赎最早的一笔" "Python" "LocalOnly,Owner-Developer,Accept-Risk"
+                fundFigures = component "figures.py" "收益、波动、Sharpe、回撤、VaR、和基准的比较、\n资金加权收益；不满一年不年化" "Python" "LocalOnly,Owner-Developer,Accept-Risk"
+            }
+            group "报告" {
+                fundScorecard = component "scorecard.py" "基金 Scorecard PDF：表现、风险、组合、\n每个策略一页、说明；不出现投资人" "Python, matplotlib" "LocalOnly,Owner-Developer,Accept-Account,Collab-PM"
+                fundStatement = component "statement.py" "投资人对账单 PDF：市值怎么变的、收益率、\n每笔入金、全部交易" "Python, matplotlib" "LocalOnly,Owner-Developer,Accept-Account"
+                fundPage = component "report_page.py" "两份 PDF 共用的页眉、模拟标记、图和表格" "Python, matplotlib" "LocalOnly,Owner-Developer,Accept-Account"
             }
         }
 
@@ -535,6 +568,28 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
         hypMain -> hypReview "评审"
         hypReview -> sharedData "评审记录"
 
+        # fund: contributions and redemptions, net value per contribution, the two reports
+        owner -> fundMain "flow 命令"
+        fundMain -> fundWorkflow "要做的命令"
+        fundWorkflow -> fundFiles "三张结果表"
+        fundMain -> fundFiles "一笔入金、赎回或更正"
+        fundFiles -> fundData "资金进出、结果表、发出的报告"
+        fundData -> fundFiles "设置、投资人、资金进出"
+        fundFiles -> fundWorkflow "核对过的设置、投资人、资金进出"
+        records -> fundResults "每日盈亏或回测收益"
+        fundResults -> fundWorkflow "每个策略的盈亏和资金"
+        sharedData -> fundWorkflow "基准的日线"
+        fundWorkflow -> fundAccounting "基金盈亏、资金进出、费率"
+        fundAccounting -> fundResults "基金净值"
+        fundWorkflow -> fundScorecard "净值、资金配比、基准"
+        fundWorkflow -> fundStatement "一个投资人的入金、市值、费用"
+        fundFigures -> fundScorecard "收益和风险指标"
+        fundFigures -> fundStatement "时间加权、资金加权收益"
+        fundPage -> fundScorecard "页面、图、表格"
+        fundPage -> fundStatement "页面、图、表格"
+        fundScorecard -> fundData "基金 Scorecard PDF"
+        fundStatement -> fundData "投资人对账单 PDF"
+
         # broker interface: what each file imports from base.py
         brokerBase -> brokerPy "接口定义、数据结构"
         brokerBase -> orderTypes "订单接口定义"
@@ -656,6 +711,15 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
         }
 
         component hypothesis "C3-agent_hypothesis" "C3 Component：经济假设 /src/oxs/agent_hypothesis｜新闻下载见 C3-etl；顺序见 Workflow_HY" {
+            include *
+            exclude "relationship.tag==Definition"
+            autoLayout lr
+            properties {
+                "plantuml.includes" "../../docs/3_architecture/System_architecture/render/layout-elk.puml"
+            }
+        }
+
+        component fund "C3-fund" "C3 Component：基金 /src/oxs/fund｜只读策略的盈亏，不连 IBKR、不下单；顺序见 Workflow_FS" {
             include *
             exclude "relationship.tag==Definition"
             autoLayout lr
@@ -843,6 +907,31 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
             }
         }
 
+        dynamic fund "Workflow_FS" "Workflow FS 基金 Scorecard 和对账单｜{steps}｜人工在本机运行；不连 IBKR，不下单" {
+            owner -> fundMain "FS1.1"
+            fundMain -> fundFiles "FS1.2"
+            fundFiles -> fundData "FS1.3"
+            fundMain -> fundWorkflow "FS2.1"
+            fundData -> fundFiles "FS2.2"
+            fundFiles -> fundWorkflow "FS2.3"
+            records -> fundResults "FS2.4"
+            fundResults -> fundWorkflow "FS2.5"
+            sharedData -> fundWorkflow "FS2.6"
+            fundWorkflow -> fundAccounting "FS3.1"
+            fundAccounting -> fundResults "FS3.2"
+            fundWorkflow -> fundFiles "FS3.3"
+            fundFiles -> fundData "FS3.4"
+            fundWorkflow -> fundScorecard "FS4.1"
+            fundFigures -> fundScorecard "FS4.2"
+            fundScorecard -> fundData "FS4.3"
+            fundWorkflow -> fundStatement "FS5.1"
+            fundFigures -> fundStatement "FS5.2"
+            fundStatement -> fundData "FS5.3"
+            properties {
+                "plantuml.sequenceDiagram" "true"
+            }
+        }
+
         styles {
             element "Element" {
                 color #ffffff
@@ -903,6 +992,15 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
                 opacity 100
             }
             element "Owner-Trader" {
+                opacity 100
+            }
+            element "Accept-Architect" {
+                opacity 100
+            }
+            element "Accept-Risk" {
+                opacity 100
+            }
+            element "Accept-Account" {
                 opacity 100
             }
             element "Owner-Product" {

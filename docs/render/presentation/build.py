@@ -2,7 +2,7 @@
 build.py - Write docs/6_presentation/oxs-architecture_<date>.pdf, the founders' walk-through of the current OXS architecture.
 
 The deck is generated: change the slides here and rerun, do not edit the PDF. It must follow the code and the architecture
-docs, so update the slides in the same change; decks.py puts the date of the last change in the file name. Each page is one 16:9 slide drawn
+docs, but is updated only when a person asks for it: check the slides here first; decks.py puts the date of the last change in the file name. Each page is one 16:9 slide drawn
 with matplotlib; positions are in inches from the top-left corner of the slide. Run from the repository root with
 `make presentation`, which keeps the matplotlib cache inside the repository:
 

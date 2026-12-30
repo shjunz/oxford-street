@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:oxs:schema:issued-report:1",
+  "title": "IssuedReport 发出的报告",
+  "description": "python -m oxs.fund scorecard 或 statement 带 --issue 时，和 PDF 一起写的记录（FS4、FS5）；写下后不改，同一份报告再发时另存一份。S3 key: fund_record/{fund}/records/issued/{PDF 文件名}.json",
+  "type": "object",
+  "required": ["report", "investor", "asof", "nav", "file", "sha256", "git_sha", "issued_at"],
+  "additionalProperties": false,
+  "properties": {
+    "report": {"enum": ["scorecard", "statement"], "description": "基金 Scorecard 或投资人对账单"},
+    "investor": {"type": ["string", "null"], "description": "对账单是给哪个投资人的（代号）；scorecard 是 null", "examples": ["A"]},
+    "asof": {"type": "string", "format": "date", "description": "报告的最后交易日"},
+    "nav": {"type": "number", "description": "那天的基金净值，USD"},
+    "file": {"type": "string", "pattern": "\\.pdf$", "description": "PDF 文件名", "examples": ["2026-12-11-scorecard.pdf"]},
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$", "description": "PDF 内容的 sha256"},
+    "git_sha": {"type": "string", "description": "生成时的代码版本"},
+    "issued_at": {"type": "string", "format": "date-time", "description": "发出时间（UTC）"}
+  },
+  "if": {"properties": {"report": {"const": "statement"}}},
+  "then": {"properties": {"investor": {"type": "string"}}},
+  "else": {"properties": {"investor": {"type": "null"}}}
+}

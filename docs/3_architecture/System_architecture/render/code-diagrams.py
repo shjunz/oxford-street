@@ -43,6 +43,7 @@ DIAGRAMS = {
     "C4-research": ("策略研究", "/src/oxs/research", "src/oxs/research", "oxs.research", "C3-research"),
     "C4-agent_hypothesis": ("经济假设", "/src/oxs/agent_hypothesis", "src/oxs/agent_hypothesis",
                       "oxs.agent_hypothesis", "C3-agent_hypothesis"),
+    "C4-fund": ("基金", "/src/oxs/fund", "src/oxs/fund", "oxs.fund", "C3-fund"),
     "C4-runtime": ("任务运行与存储", "/src/oxs/runtime", "src/oxs/runtime", "oxs.runtime", "C3-runtime"),
     "C4-strategy-loader": ("策略加载", "/src/oxs/strategy_loader", "src/oxs/strategy_loader", "oxs.strategy_loader",
                            "C3-strategy-loader"),

@@ -11,8 +11,7 @@
 
 | 日期 | 想法 | 谁提的 | 需求编号 |
 | --- | --- | --- | --- |
-| 2026-12-30 | CI：每个 PR 自动跑 `pytest` 和 `cdk synth`，没通过不能合并（PD-20） | llx | FR-INFRA-001 |
-| 2026-12-30 | 代码也用 `CODEOWNERS` 按 C3 图的验收岗位自动请人 review | llx | FR-INFRA-001 |
+| 2026-12-30 | PR 自动请负责岗位 review（`role-scope` 现在只拦下，不通知） | llx | FR-INFRA-001 |
 | 2026-12-30 | CD：有人批准后自动部署，只在收盘后或周末 | llx | FR-INFRA-001 |
 | 2026-12-30 | I1 的 Ⓔ Ⓣ 线：IGW 到 Internet 的线贴着 ECS cluster 的右边往下走。试过两种排法都更乱，暂时不改（`Infra_architecture/I1-network.puml`） | llx | 无 |
 
@@ -190,18 +189,34 @@
 
 进行中指已经开始写，或已经部署、还在等检查结果的改动。
 
-### 让 next_update 的修改权限和贡献确认生效
+### CI：自动测试和岗位职责范围检查
+
+- **需求编号**：FR-INFRA-001
+- **谁做**：Developer；zsj 改 GitHub 设置
+- **为什么改**：原来没有 CI，每个岗位都可能改到别人负责的代码。改完以后，测试没通过的 PR 不能合并；改到别人负责的文件的 PR 先拦下，负责的岗位批准后才能合并
+- **范围和接口**：`.github/workflows/ci.yml`、`role-scope.yml`、`.github/scripts/role_scope.py`；读 roles.csv 和 workspace.dsl 的 `Owner-` tag；不改 `src/`，不用部署。规则见 [5_CICD](../../README.md) 第 6 节
+- **待决定**：没有登记岗位的代码和 `infra/` 现在默认归 Developer，Architect 确认
+- **步骤**：
+  1. 已完成（2026-12-30，还没提交）：workflow、检查脚本和测试
+  2. 合并进 `main`，先只用 `ci.yml`；`role-scope.yml` 停用（llx，2026-12-30：拿到所有人的 GitHub 用户名之前不启用）
+  3. gsh 提供 GitHub 用户名，填进 roles.csv；再把 GitHub 仓库变量 `ROLE_SCOPE_ENABLED` 设成 `true`，启用 `role-scope.yml`
+  4. zsj 在 GitHub 的 `main` 分支设置里把 `test (unit)`、`test (integration)`、`test (doctest)`、`synth` 设成必须通过；`role-scope` 启用以后再加，停用时设了会让所有 PR 都合并不了
+  5. 开两个测试 PR 核对验收标准
+- **验收标准**：测试没通过的 PR 不能合并；改到别人负责的文件的 PR 被拦下，负责的岗位批准后能合并；职责内的 PR 直接通过
+- **大小**：待商定
+
+### 让 PR 批准规则和贡献确认生效
 
 - **需求编号**：FR-INFRA-001
 - **谁做**：Account Owner（zsj）改 GitHub 设置；gsh 提供 GitHub 用户名；Developer 改文件
-- **为什么改**：`.github/CODEOWNERS` 已经写好，但要在 GitHub 上打开才生效；起点记录还没有别人确认，不能用来结算
-- **范围和接口**：`.github/CODEOWNERS`、`docs/5_CICD/people.csv`、`history/2026_12_30_baseline.md`
+- **为什么改**：`.github/CODEOWNERS` 已经写好（llx，2026-12-30：每个 PR 都要 llx 批准），但要在 GitHub 上打开才生效；起点记录还没有别人确认，不能用来结算
+- **范围和接口**：`.github/CODEOWNERS`、`docs/2_Core_Entity/Role_Entity/roles.csv`、`history/2026_12_30_baseline.md`
 - **待决定**：分成规则（怎么从占比和大小算到钱）由三个人在仓库外书面约定
 - **步骤**：
-  1. gsh 提供 GitHub 用户名，Developer 填进 people.csv，并写进 CODEOWNERS 的 `3_Risk`、`4_Trader`
-  2. 仓库在 `shjunz` 名下，由 zsj 在 GitHub 给 `main` 打开“Require a pull request before merging”和“Require review from Code Owners”
+  1. gsh 提供 GitHub 用户名，Developer 填进 roles.csv
+  2. 仓库在 `shjunz` 名下，由 zsj 在 GitHub 给 `main` 打开“Require a pull request before merging”（Required approvals 填 1）、“Require review from Code Owners”和“Dismiss stale pull request approvals when new commits are pushed”；bypass list 加 Repository admin，用来合并 llx 自己的 PR
   3. zsj 看 [起点记录](history/2026_12_30_baseline.md)，重点看 FR-RES-001、FR-RES-002 和 FR-DATA-006：`src/oxs/research/factor/operators.py`、`src/oxs/research/eval/cs/metrics.py`、`src/oxs/research/sample/returns.py`、`src/oxs/etl/unify.py`、`src/oxs/etl/paths.py` 现在还有 1376 行在 git 里记在 shjunz 名下；没有异议就把“确认人”写成 zsj，有异议就先改占比
-- **验收标准**：别人改某个岗位的 next_update 时，没有这个岗位批准就不能合并；起点记录有确认人
+- **验收标准**：别人开的 PR 没有 llx 批准就不能合并；llx 自己的 PR 由 zsj 合并；起点记录有确认人
 - **大小**：待商定
 
 ### 任务流程文件改名和 ETL 拆分的核对

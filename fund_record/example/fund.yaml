@@ -1,0 +1,33 @@
+# 示例基金：资金A、资金B 是虚拟客户，金额和费率都是虚构的，只用来看报告的格式。
+# 读取文件：src/oxs/fund/fund_files.py
+name: Oxford Street 示例基金
+description: 用 IBKR 微型股指、国债、外汇期货做多资产动量策略
+
+# 业绩来源：live = 真钱 deployment；paper = IBKR paper 账户；backtest = 策略的回测收益。
+# paper 和 backtest 的报告每页都标“模拟”；三种来源不会合在一起
+mode: backtest
+
+# 只有 mode 是 backtest 时填：每个策略从哪天收盘后起管理多少资金（美元）。
+# live、paper 的资金来自 strategy/deployments.yaml
+strategies:
+  - strategy: strategy_example
+    capital:
+      - {from: 2024-06-28, amount: 300000}
+      - {from: 2025-07-31, amount: 430000}
+
+# 费率：改费率时给旧的一行写上 valid_to（最后一天），再加一行新的，不改以前的数字
+fees:
+  - valid_from: 2024-01-01
+    valid_to: null
+    management: 0.01      # 管理费：每年 1%，按自然天数每天计提
+    performance: 0.05     # 业绩报酬：超过高水位的部分收 5%，每年结算一次
+
+# 基金管理人自己投的钱（investors.csv 的 is_manager 是 true）收不收费：true = 收，false = 不收
+manager_pays_fees: false
+
+# 基准：公有 gold 里的连续合约；期货收益大致等于标普 500 总回报减去无风险利率
+benchmark:
+  name: 标普 500 期货（MES 连续合约，不含无风险利率）
+  instrument_id: CONTFUT:MES:CME
+
+redemption: 随时可以赎回，当天收盘后生效，不收赎回费

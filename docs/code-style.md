@@ -381,6 +381,7 @@ paths:
     | 包 | 任务流程文件 | Workflow 图 |
     | --- | --- | --- |
     | `oxs.agent_hypothesis` | `workflow_hy.py` | Workflow_HY |
+    | `oxs.fund` | `workflow_fs.py` | Workflow_FS |
     | `oxs.simulation` | `workflow/workflow_bt.py`、`workflow/workflow_ds.py` | Workflow_BT、Workflow_DS |
     | `oxs.live` | `workflow/workflow_rb.py`、`workflow/workflow_pf.py` | Workflow_RB、Workflow_PF |
     | `oxs.etl` | `workflow/workflow_md.py`、`workflow/workflow_fn.py` | Workflow_MD、Workflow_FN |

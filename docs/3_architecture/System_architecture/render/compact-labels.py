@@ -24,7 +24,7 @@ import sys
 from pathlib import Path
 
 from arrows import arrow_guide
-from owners import OWNER, ROLES
+from owners import OWNER, ROLES, acceptor_of
 from steps import SCENE_FOLDERS, SCENES, STEP_RE, expand_steps, join_steps, load_steps, scene_of, split_steps, step_key, step_ranges, step_refs
 
 REL = re.compile(r'^(\S+) --> (\S+) <<(Relationship-([A-Za-z0-9+/=]+))>>(?: : "(.*)")?$')
@@ -54,6 +54,7 @@ SCENE_COLOURS = {
     "HY": "#8c564b",
     "BT": "#b8860b",
     "DS": "#c2489f",
+    "FS": "#00796b",
 }
 # Boundary titles in container and component views: Oxford Street, and each container with its code path
 SYSTEM_TITLE = "Oxford Street"
@@ -67,6 +68,7 @@ CONTAINER_PATHS = {
     "订单生成与提交": "/src/oxs/execution",
     "策略研究": "/src/oxs/research",
     "经济假设": "/src/oxs/agent_hypothesis",
+    "基金": "/src/oxs/fund",
     "任务运行与存储": "/src/oxs/runtime",
     "策略加载": "/src/oxs/strategy_loader",
     "券商接口定义": "/src/oxs/broker_interface",
@@ -75,6 +77,7 @@ CONTAINER_PATHS = {
 STORE_PATHS = {
     "策略数据": "/strategy/{name}",
     "共享数据": "/providers、/gold、/feature、/research",
+    "基金数据": "/fund_record/{fund}",
 }
 STATIC_VIEWS = ("System Context View:", "Container View:", "Component View:")
 # Static views whose arrows show only a number, valid in that view only, at the arrow's start
@@ -154,8 +157,8 @@ def deploy_badges(puml: str) -> str:
         m = COMPONENT_BOX.match(line)
         tags = tags_of(m.group(3)) if m else set()
         parts = [f"<color:{c}>{t}</color>" for tag, (t, c) in DEPLOY_BADGES.items() if tag in tags]
-        parts += [f"<color:{OWNER_COLOUR}>验收：{ROLES[t[len(OWNER):]][1]}</color>"
-                  for t in sorted(tags) if t.startswith(OWNER) and t[len(OWNER):] in ROLES]
+        if any(t.startswith(OWNER) for t in tags) and acceptor_of(tags) in ROLES:
+            parts.append(f"<color:{OWNER_COLOUR}>验收：{ROLES[acceptor_of(tags)][1]}</color>")
         if parts:
             line = f"{m.group(1)}\\n<size:20><b>{'　'.join(parts)}</b></size>{m.group(2)}"
         out.append(line)

@@ -68,6 +68,16 @@ package "RES 研究\n真相来源：新闻以新闻供应商（Federal Reserve B
   rectangle "<b>RES-4 HypothesisReview</b> 假设评审\n采纳或否决，和否决原因\n以 Researcher 为准，只追加" as HypothesisReview
 }
 
+package "FND 基金\n真相来源：基金设置、投资人、资金进出以人工录入为准；净值、份额、配比由本系统算出　写入：人工、FS1、FS3–FS5　负责人：Account Owner" as FND $C_FND {
+  rectangle "<b>FND-1 Fund</b> 基金\n设置：盈亏来源、费率、基准、赎回规则\n以 fund.yaml 为准" as Fund
+  rectangle "<b>FND-2 Investor</b> 投资人\n用代号，可以是基金管理人自己" as Investor
+  rectangle "<b>FND-3 CapitalFlow</b> 资金进出\n一笔入金、赎回或更正，只追加" as CapitalFlow
+  rectangle "<b>FND-4 FundDaily</b> 基金每日表现\n盈亏、每份价格、费用、净值\n本系统算出" as FundDaily
+  rectangle "<b>FND-5 InvestorLot</b> 每笔入金的份额\n份数、高水位、业绩报酬、市值\n本系统算出" as InvestorLot
+  rectangle "<b>FND-6 Allocation</b> 资金配比\n每个策略和现金占净值多少\n本系统算出" as Allocation
+  rectangle "<b>FND-7 IssuedReport</b> 发出的报告\nScorecard 或对账单，发出后不改" as IssuedReport
+}
+
 package "REF 参考数据\n真相来源：Oxford Street Data Provider（RollSchedule 由本系统算出）　写入：MD4　负责人：未定义" as REF $C_REF {
   rectangle "<b>REF-1 Instrument</b> 证券\n一个可交易的合约，ID 不随代码变" as Instrument
   rectangle "<b>REF-2 InstrumentIdentifier</b> 代码有效期\n某个代码在某段时间指向哪个证券" as InstrumentIdentifier
@@ -139,6 +149,15 @@ NewsArticle " <b>52</b> " --> NewsSummary
 NewsArticle " <b>53</b> " --> EconomicHypothesis
 EconomicHypothesis " <b>54</b> " --> HypothesisReview
 Provider " <b>55</b> " -[norank]-> NewsArticle
+Fund " <b>56</b> " --> Investor
+Investor " <b>57</b> " --> CapitalFlow
+CapitalFlow " <b>58</b> " --> InvestorLot
+Fund " <b>59</b> " --> FundDaily
+StrategyPnl " <b>60</b> " -[norank]-> FundDaily
+FundDaily " <b>61</b> " --> InvestorLot
+FundDaily " <b>62</b> " --> Allocation
+FundDaily " <b>63</b> " --> IssuedReport
+InvestorLot " <b>64</b> " --> IssuedReport
 
 ' 只管排版：见文件开头的布局说明
 FieldMap -[hidden]-> IntradayBar
@@ -170,7 +189,10 @@ legend top left
   | 46 | Deployment → Order | 订单号前缀 | 47 | Instrument → TradingSession | 品种的交易时段 | 48 | Instrument → RollSchedule | 到期月合约的换月日 |
   | 49 | TradingSession → RollSchedule | 算出换月日 | 50 | Order → OrderEvent | 状态变化 | 51 | Strategy → MarginSnapshot | 下单前、收盘后 |
   | 52 | NewsArticle → NewsSummary | 写摘要 | 53 | NewsArticle → EconomicHypothesis | 被假设引用 | 54 | EconomicHypothesis → HypothesisReview | 评审（只追加） |
-  | 55 | Provider → NewsArticle | 提供 | | | | | | |
+  | 55 | Provider → NewsArticle | 提供 | 56 | Fund → Investor | 有哪些投资人 | 57 | Investor → CapitalFlow | 入金、赎回 |
+  | 58 | CapitalFlow → InvestorLot | 一笔入金一份 | 59 | Fund → FundDaily | 每个交易日一个 | 60 | StrategyPnl → FundDaily | 各策略盈亏之和 |
+  | 61 | FundDaily → InvestorLot | 每份价格 | 62 | FundDaily → Allocation | 占净值多少 | 63 | FundDaily → IssuedReport | 基金 Scorecard |
+  | 64 | InvestorLot → IssuedReport | 投资人对账单 | | | | | | |
 
   <b>步骤编号</b>　域标题里的 MD4 这类编号是业务步骤编号（和 workflow_registry.md R4、任务流程图同一套），不是上面的连线编号
   |= 步骤 |= 内容 |
@@ -182,12 +204,17 @@ legend top left
   | FN2 | 新闻全文存成 bronze，标题、链接、发布时间存成新闻目录 |
   | HY3 | 新闻摘要、经济假设写进共享数据 |
   | HY5 | Researcher 写回假设的状态和否决原因 |
+  | FS1 | 记录入金、赎回、更正 |
+  | FS3 | 算出基金净值、每笔入金的份额、资金配比 |
+  | FS4 | 写基金 Scorecard |
+  | FS5 | 写投资人对账单 |
 
   <b>真相来源</b>　两个来源冲突时以它为准；来源名字和 C1 的外部系统一致
-  <b>负责人</b>　每个域对哪个人负责：未定义（C1 只有角色，没有分配到域）
-  <b>读完应知道</b>：业务对象分六个域；证券（Instrument）是 REF、MKT、STR、EXE 共同指向的中心；
+  <b>负责人</b>　每个域对哪个人负责：除 FND 外未定义（C1 只有角色，没有分配到域）
+  <b>读完应知道</b>：业务对象分七个域；证券（Instrument）是 REF、MKT、STR、EXE 共同指向的中心；
   日线和日内 K 线以供应商为准，共享特征由本系统算出，策略以配置为准，订单状态、成交、净值、持仓、收盘价以 IBKR 为准，
-  订单意图和去重以本系统为准；实盘收益（StrategyPnl）和仿真收益（SimPnl）每天各记一份、格式相同，差额的归因记在 PerformanceAttribution
+  订单意图和去重以本系统为准；实盘收益（StrategyPnl）和仿真收益（SimPnl）每天各记一份、格式相同，差额的归因记在 PerformanceAttribution；
+基金（FND）只读 StrategyPnl，往上算到净值和每个投资人的市值
 endlegend
 
 @enduml

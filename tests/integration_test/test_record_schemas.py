@@ -32,6 +32,7 @@ FILES = {
     "order-ledger": "strategy/*/records/ibkr-orders.json",
     "economic-hypothesis": "data/research/hypothesis/**/*.json",
     "hypothesis-review": "data/research/hypothesis_review/**/*.json",
+    "issued-report": "fund_record/*/records/issued/*.json",
 }
 
 # %%
@@ -194,6 +195,23 @@ def test_previous_round_unfilled_recorded(run):
     assert record["previous_round"]["unfilled_ratio"] == 1.0
     assert record["status"] == "submitted" and record["failures"] == []
     assert schema_errors("run-record", record) == []
+
+# %%
+# Fund Reports
+
+# Record beside a report that was given to someone
+@pytest.mark.parametrize("report, investor", [("scorecard", None), ("statement", "A")])
+def test_issued_report_matches_schema(tmp_path, monkeypatch, report, investor):
+    """
+    records/issued/*.json written by issue_report matches issued-report.schema.json.
+    """
+
+    from oxs.fund import fund_files
+
+    monkeypatch.setattr(fund_files, "FUND_ROOT", tmp_path)
+    details = {"report": report, "investor": investor, "asof": "2026-12-11", "nav": 434760.12}
+    issued = fund_files.issue_report("demo", tmp_path / "demo" / "records" / f"2026-12-11-{report}.pdf", b"pdf", details, "abc")
+    assert schema_errors("issued-report", json.loads(issued.with_suffix(".json").read_text())) == []
 
 # %%
 # IBKR Ledgers

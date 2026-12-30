@@ -5,16 +5,16 @@ requirements.yaml is the only source, so change the registry and rerun, do not e
 
     F1-Requirements/        the capabilities (pillars) on one map
     F2-Pillars/             one table per pillar: what each requirement does, how far it is, who does it, in which code
-    docs/6_presentation/    functional-requirements_<date>.pdf and roadmap_<date>.pdf (saved by decks.py)
+    docs/6_presentation/    functional-requirements_<date>.pdf and roadmap_<date>.pdf (saved by decks.py), only with --decks
 
 The same requirements by role are drawn by docs/5_CICD/render/role-map.py, which
 uses the drawing helpers and code_modules of this script. The script first validates the registry (unique IDs, one
 accountable owner each, dependencies exist and have no cycle, every requirement is in a work package, evidence paths
 exist and code paths belong to a module) and stops with a list of problems if any check fails. Run from the repository
-root with `make functional-requirements`, which keeps the matplotlib cache inside the repository:
+root with `make functional-requirements` (the SVGs) or `make presentation` (also the decks), which keeps the matplotlib cache inside the repository:
 
     MPLCONFIGDIR=docs/1_Functional_requirements/render/.mplconfig uv run --no-project python \\
-        docs/1_Functional_requirements/render/build.py <repo root> [--preview <folder>]
+        docs/1_Functional_requirements/render/build.py <repo root> [--decks] [--preview <folder>]
 """
 
 # %%
@@ -55,6 +55,7 @@ PILLAR_DIR = FR_DIR / "F2-Pillars"
 # holds a path is its module
 MODULES = [("src/oxs/etl", "etl", "src"), ("src/oxs/research", "research", "src"),
            ("src/oxs/agent_hypothesis", "agent_hypothesis", "src"), ("src/oxs/strategy_loader", "strategy_loader", "src"),
+           ("src/oxs/fund", "fund", "src"),
            ("src/oxs/simulation", "simulation", "src"), ("src/oxs/execution", "execution", "src"),
            ("src/oxs/risk/pre_trade", "risk/pre_trade", "src"), ("src/oxs/risk/post_trade", "risk/post_trade", "src"),
            ("src/oxs/live", "live", "src"), ("src/oxs/broker_interface", "broker_interface", "src"),
@@ -1542,14 +1543,14 @@ def draw_roadmap_deck(pdf, d):
         n = draw(pdf, n, d, part="")
 
 
-def build(root, preview_dir=None):
+def build(root, preview_dir=None, with_decks=False):
     """
-    Validate the registry, then write the SVGs and the two decks under `root`.
+    Validate the registry, then write the SVGs and, if `with_decks`, the two decks under `root`.
 
     Returns
     -------
     decks : list of (Path, bool, int)
-        Path, True if its content changed, and number of pages of each deck.
+        Path, True if its content changed, and number of pages of each deck; empty without `with_decks`.
     """
     d = load(root)
     problems = validate(d, root)
@@ -1567,6 +1568,8 @@ def build(root, preview_dir=None):
 
     preview("svg")
     write_svgs(d, root)
+    if not with_decks:
+        return []
     preview("functional-requirements")
     requirements = save_deck(root, "functional-requirements", d["meta"]["title"], lambda pdf: draw_requirements(pdf, d))
     preview("roadmap")
@@ -1578,8 +1581,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.strip().splitlines()[0])
     parser.add_argument("root", nargs="?", default=".", help="repository root")
     parser.add_argument("--preview", type=Path, help="also write one PNG per page and per SVG into this folder")
+    parser.add_argument("--decks", action="store_true", help="also write the two decks in docs/6_presentation/")
     args = parser.parse_args()
-    for path, changed, pages in build(args.root, args.preview):
+    for path, changed, pages in build(args.root, args.preview, args.decks):
         print(f"{'wrote' if changed else 'unchanged'} {path} ({pages} pages)")
     print(f"wrote the F1 and F2 SVGs in {FR_DIR}")
 

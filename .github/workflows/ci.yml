@@ -1,0 +1,48 @@
+# Tests and cdk synth of every pull request and of main. No AWS login and no secrets: synth gets a made-up account.
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: unit, paths: tests/unit_test}
+          - {name: integration, paths: tests/integration_test tests/functional_test}
+          - {name: doctest, paths: src .github/scripts}
+    name: test (${{ matrix.name }})
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --locked --all-extras
+      - run: uv run --no-sync pytest -q ${{ matrix.paths }}
+
+  synth:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v6
+      - run: npx --yes aws-cdk@2 synth -c env=prod --quiet
+        working-directory: infra
+        env:
+          OXS_PROD_AWS_ACCOUNT: "000000000000"
+          OXS_PROD_ALERT_EMAIL: ""

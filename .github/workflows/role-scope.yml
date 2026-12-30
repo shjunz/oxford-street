@@ -1,0 +1,36 @@
+# Commit status "role-scope": a pull request that changes files of another role needs that role's approval.
+# The base branch is checked out, so the rules (.github/scripts/role_scope.py) are those of the base branch and no code of
+# the pull request runs here. A review starts it again, so an approval turns the status green.
+#
+# Off for now: the job is skipped until the repository variable ROLE_SCOPE_ENABLED is "true" (GitHub: Settings > Secrets
+# and variables > Actions > Variables). Switch it on only when roles.csv has the GitHub user name of every role: nobody
+# can approve for a role without one.
+name: role-scope
+
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened]
+  pull_request_review:
+    types: [submitted, edited, dismissed]
+
+permissions:
+  contents: read
+  pull-requests: read
+  statuses: write
+
+concurrency:
+  group: role-scope-${{ github.event.pull_request.number }}
+
+jobs:
+  check:
+    if: vars.ROLE_SCOPE_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.ref }}
+          persist-credentials: false
+      - run: python3 .github/scripts/role_scope.py
+        env:
+          GITHUB_TOKEN: ${{ github.token }}

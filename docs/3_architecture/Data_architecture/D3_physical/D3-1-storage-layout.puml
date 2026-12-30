@@ -41,6 +41,9 @@ skinparam rectangle<<cat>> {
 skinparam rectangle<<res>> {
   BackgroundColor $C_RES
 }
+skinparam rectangle<<fnd>> {
+  BackgroundColor $C_FND
+}
 hide stereotype
 <style>
 .entity {
@@ -93,6 +96,22 @@ package "s3://$res("oxs-s3-bucket-1213")/　$awst("versioning") 开启，$awst("
     rectangle "<b>STR-3、STR-4</b>　records/{exec_session}T{HHMM}-rebalance.json\n<color:#555555>保留：永不删除，旧版本也保留</color>" as Sf2 <<str>> <<file>>
     rectangle "<b>STR-1</b> Strategy + <b>STR-2</b> UniverseMembership" as Se1 <<str>> <<entity>>
     rectangle "<b>STR-1、STR-2</b>　config.yaml\n<color:#555555>保留：永不删除</color>" as Sf1 <<str>> <<file>>
+  }
+  package "fund_record/{fund}/　每个基金一份；真实基金只存 S3，git 里只有示例基金 example" as N #FFFFFF {
+    rectangle "<b>FND-7</b> IssuedReport" as Ne7 <<fnd>> <<entity>>
+    rectangle "<b>FND-7</b>　records/issued/{最后交易日}-scorecard.pdf、-statement-{投资人}.pdf + 同名 .json\n<color:#555555>保留：永不删除，旧版本也保留</color>" as Nf7 <<fnd>> <<file>>
+    rectangle "<b>FND-6</b> Allocation" as Ne6 <<fnd>> <<entity>>
+    rectangle "<b>FND-6</b>　records/allocation.csv\n<color:#555555>保留：永不删除，旧版本也保留</color>" as Nf6 <<fnd>> <<file>>
+    rectangle "<b>FND-5</b> InvestorLot" as Ne5 <<fnd>> <<entity>>
+    rectangle "<b>FND-5</b>　records/investor-lots.csv\n<color:#555555>保留：永不删除，旧版本也保留</color>" as Nf5 <<fnd>> <<file>>
+    rectangle "<b>FND-4</b> FundDaily" as Ne4 <<fnd>> <<entity>>
+    rectangle "<b>FND-4</b>　records/fund-daily.csv\n<color:#555555>保留：永不删除，旧版本也保留</color>" as Nf4 <<fnd>> <<file>>
+    rectangle "<b>FND-3</b> CapitalFlow" as Ne3 <<fnd>> <<entity>>
+    rectangle "<b>FND-3</b>　flows.csv\n<color:#555555>保留：永不删除，旧版本也保留</color>" as Nf3 <<fnd>> <<file>>
+    rectangle "<b>FND-2</b> Investor" as Ne2 <<fnd>> <<entity>>
+    rectangle "<b>FND-2</b>　investors.csv\n<color:#555555>保留：永不删除，旧版本也保留</color>" as Nf2 <<fnd>> <<file>>
+    rectangle "<b>FND-1</b> Fund" as Ne1 <<fnd>> <<entity>>
+    rectangle "<b>FND-1</b>　fund.yaml\n<color:#555555>保留：永不删除，旧版本也保留</color>" as Nf1 <<fnd>> <<file>>
   }
   package "research/　新闻和经济假设，全系统一份，所有策略只读" as R #FFFFFF {
     rectangle "<b>CAT-9</b> AuditLog + <b>CAT-10</b> ObjectEntry" as Re5 <<cat>> <<entity>>
@@ -174,6 +193,13 @@ Se4 --> Sf4
 Se3 --> Sf3
 Se2 --> Sf2
 Se1 --> Sf1
+Ne7 --> Nf7
+Ne6 --> Nf6
+Ne5 --> Nf5
+Ne4 --> Nf4
+Ne3 --> Nf3
+Ne2 --> Nf2
+Ne1 --> Nf1
 Re5 --> Rf5
 Re4 --> Rf4
 Re3 --> Rf3

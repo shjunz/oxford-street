@@ -1,6 +1,6 @@
 @startuml D2-1-logical-model-business
 ' D2.1 Logical Data Model - Business 逻辑数据模型：业务实体（crow's foot）
-' 把 D1 的 REF、MKT、STR、EXE、RES 五个域的概念实体展开成逻辑实体：主键、外键、字段、基数、两个时间。
+' 把 D1 的 REF、MKT、STR、EXE、RES、FND 六个域的概念实体展开成逻辑实体：主键、外键、字段、基数、两个时间。
 ' 不写文件、格式、存储（D3）。
 ' 字段的完整定义见 data-dictionary.csv。
 ' 连线上只写编号，文字写在顶部 legend 的编号表；加、删、改连线时两处一起改。
@@ -343,6 +343,77 @@ package "RES 研究" $C_RES {
   }
 }
 
+package "FND 基金" $C_FND {
+  entity "FND-1 Fund 基金" as Fund {
+    * fund : string <<PK>>
+    --
+    * name : string
+    * mode : live | paper | backtest（盈亏来源）
+    strategies : object[]（只有 backtest 填）
+    * fees : object[]（valid_from、valid_to、management、performance）
+    * manager_pays_fees : bool
+    benchmark : object / redemption : string
+  }
+  entity "FND-2 Investor 投资人" as Investor {
+    * fund : string <<PK,FK>>
+    * investor : string <<PK>>（代号）
+    --
+    * name : string
+    * is_manager : bool
+  }
+  entity "FND-3 CapitalFlow 资金进出" as CapitalFlow {
+    * fund : string <<PK,FK>>
+    * flow_id : string <<PK>>
+    --
+    date : date（事件时间，当天收盘后生效）
+    investor : string <<FK>>
+    type : contribution | redemption
+    amount : number（USD）| all
+    voids : string <<FK>>（更正：撤掉哪一条）
+    * recorded_at : datetime
+  }
+  entity "FND-4 FundDaily 基金每日表现" as FundDaily {
+    * fund : string <<PK,FK>>
+    * session : date <<PK>>（事件时间）
+    --
+    * pnl : number（USD，各策略之和）
+    * return / price : float（扣费前）
+    * net_index : float（扣费后，第一天 = 1）
+    * management_fee / performance_fee : number（USD）
+    * contributions / redemptions : number（USD）
+    * accrued_fee / nav : number（USD）
+  }
+  entity "FND-5 InvestorLot 每笔入金的份额" as InvestorLot {
+    * fund : string <<PK,FK>>
+    * session : date <<PK,FK>>（事件时间）
+    * lot : string <<PK,FK>>（入金的 flow_id）
+    --
+    * investor : string <<FK>>
+    * opened : date / entry_price : float
+    * units / price : float
+    * value / high_water_mark : number（USD）
+    * accrued_fee / net_value : number（USD）
+    当天的 pnl、费用、入金、赎回 : number（USD）
+  }
+  entity "FND-6 Allocation 资金配比" as Allocation {
+    * fund : string <<PK,FK>>
+    * session : date <<PK,FK>>（事件时间）
+    * strategy : string <<PK,FK>>（文件里每个策略一列）
+    --
+    * share : float（和 cash 合计 1）
+  }
+  entity "FND-7 IssuedReport 发出的报告" as IssuedReport {
+    * fund : string <<PK,FK>>
+    * file : string <<PK>>
+    --
+    * report : scorecard | statement
+    investor : string <<FK>>
+    * asof : date / nav : number（USD）
+    * sha256 / git_sha : string
+    * issued_at : datetime
+  }
+}
+
 Instrument " <b>1</b> " ||--|{ InstrumentIdentifier
 Instrument ||--o{ " <b>2</b> " DailyBar
 Instrument " <b>3</b> " ||--o{ UniverseMembership
@@ -378,6 +449,14 @@ Strategy " <b>32</b> " ||--o{ MarginSnapshot
 NewsArticle " <b>33</b> " ||--o{ NewsSummary
 NewsArticle " <b>34</b> " }|--o{ EconomicHypothesis
 EconomicHypothesis " <b>35</b> " ||--o{ HypothesisReview
+Fund " <b>36</b> " ||--o{ Investor
+Investor " <b>37</b> " ||--o{ CapitalFlow
+CapitalFlow " <b>38</b> " ||--o{ InvestorLot
+Fund " <b>39</b> " ||--o{ FundDaily
+FundDaily " <b>40</b> " ||--|{ InvestorLot
+FundDaily " <b>41</b> " ||--|{ Allocation
+Fund " <b>42</b> " ||--o{ IssuedReport
+StrategyPnl " <b>43</b> " }o--o{ FundDaily
 
 InstrumentIdentifier -[hidden]-> DailyBar
 DailyBar -[hidden]-> Strategy
@@ -406,6 +485,9 @@ legend top left
   | 27 | StrategyPnl → Reconciliation | 同一天的 OXS 盈亏 | 28 | Deployment → Settlement | 关闭前结算一次 | 29 | Instrument → TradingSession | 品种每个交易日的时段 |
   | 30 | Instrument → RollSchedule | 到期月合约的换月日 | 31 | Order → OrderEvent | 一笔订单多次状态变化 | 32 | Strategy → MarginSnapshot | 下单前、收盘后 |
   | 33 | NewsArticle → NewsSummary | 每次运行一条摘要 | 34 | NewsArticle → EconomicHypothesis | 一条假设引用 1 篇或多篇新闻 | 35 | EconomicHypothesis → HypothesisReview | 只追加，最新一条是当前状态 |
+  | 36 | Fund → Investor | 基金的投资人 | 37 | Investor → CapitalFlow | 入金、赎回 | 38 | CapitalFlow → InvestorLot | 一笔入金每个交易日一行 |
+  | 39 | Fund → FundDaily | 每个交易日一行 | 40 | FundDaily → InvestorLot | 同一天的每笔入金 | 41 | FundDaily → Allocation | 同一天每个策略和现金 |
+  | 42 | Fund → IssuedReport | 发出去的报告 | 43 | StrategyPnl → FundDaily | 同一天各策略的盈亏之和 | | | |
 
   <b>两个时间</b>　事件时间 = 值描述的时刻；known_from / known_to = 系统知道这个值的区间（UTC）
   供应商改历史时不覆盖：给旧版本写 known_to，再加一个新版本
@@ -416,7 +498,8 @@ legend top left
   FeatureValue 由 DailyBar 的最新版本算出，重算时覆盖，不带 known_from；
   SimPnl、SimPosition 写下后不改，所以能看到当天的代码和数据算出来是多少；
   它们和实盘的 StrategyPnl、PositionSnapshot 同一套字段，可以直接相减；
-  经济假设写下后不改，状态由 HypothesisReview 追加，没有评审记录的假设是待看
+  经济假设写下后不改，状态由 HypothesisReview 追加，没有评审记录的假设是待看；
+CapitalFlow 只追加，FundDaily、InvestorLot、Allocation 每次从第一天重算，所以过去任何一天的报告都能重新生成
 endlegend
 
 @enduml

@@ -18,20 +18,20 @@ Business Overview 指这个模块替谁做什么、在整个系统的哪一步�
 
 ### 谁验收哪个 component
 
-下表列出本模块 C3 图上每个 component 的验收岗位（审查它的业务规则、确认结果对不对）和协作岗位（用到它的结果），C3 图上每个框也标着验收岗位。各岗位的职责范围见 [根目录 README](../../../README.md) 第 3 部分。
+下表列出本模块 C3 图上每个 component 的负责岗位（别人改这个文件时要它批准）、验收岗位（审查它的业务规则、确认结果对不对）和协作岗位（用到它的结果），C3 图上每个框也标着验收岗位。各岗位的职责范围见 [根目录 README](../../../README.md) 第 3 部分。
 
 <!-- component-owners:start（make diagrams 从 workspace.dsl 生成，不要手改） -->
-| C3 分组 | 状态 | 验收岗位 | 协作岗位 | component |
-| --- | --- | --- | --- | --- |
-| 调仓日历 | 已实现 | Strategy / Portfolio Manager | Execution / Trader | `rebalance_sessions.py` |
-| 调仓日历 | 已实现 | Operations / Quant Developer | Execution / Trader | `rebalance_schedule.py` |
-| 订单生成 | 已实现 | Execution / Trader | ETL / Researcher | `futures_contracts.py` |
-| 订单生成 | 已实现 | Execution / Trader | Risk Analyst | `tradable_assets.py` |
-| 订单生成 | 已实现 | Execution / Trader | Risk Analyst | `order_plan.py` |
-| 订单生成 | 待确认 | Execution / Trader | Risk Analyst | 跨轮保护性订单管理 |
-| 订单生成 | 待确认 | Execution / Trader | Risk Analyst | Combo 换月 |
-| 成本估算 | 已实现 | Execution / Trader | Simulation / Performance | `cost_estimate.py` |
-| 订单提交 | 已实现 | Execution / Trader | Operations / Quant Developer | `order_submit.py` |
+| C3 分组 | 状态 | 负责岗位 | 验收岗位 | 协作岗位 | component |
+| --- | --- | --- | --- | --- | --- |
+| 调仓日历 | 已实现 | Portfolio Manager | Portfolio Manager | Trader | `rebalance_sessions.py` |
+| 调仓日历 | 已实现 | Developer | Developer | Trader | `rebalance_schedule.py` |
+| 订单生成 | 已实现 | Trader | Trader | Researcher | `futures_contracts.py` |
+| 订单生成 | 已实现 | Trader | Trader | Risk | `tradable_assets.py` |
+| 订单生成 | 已实现 | Trader | Trader | Risk | `order_plan.py` |
+| 订单生成 | 待确认 | Trader | Trader | Risk | 跨轮保护性订单管理 |
+| 订单生成 | 待确认 | Trader | Trader | Risk | Combo 换月 |
+| 成本估算 | 已实现 | Trader | Trader | Researcher | `cost_estimate.py` |
+| 订单提交 | 已实现 | Trader | Trader | Developer | `order_submit.py` |
 <!-- component-owners:end -->
 
 ## 02. Business Workflow

@@ -21,8 +21,8 @@
 
 - **编号**：图上把 `FR-DATA-001` 简写成 `DATA-001`，登记表和其他文档写全称。2026-12-30 按图上从上到下的顺序重排过一次，更早的 commit 里是旧编号。
 - **requirements.yaml**：需求登记表，唯一手写的来源。图和演示都从它生成，不手改。
-- **render/build.py**：校验登记表，生成 F1、F2 的图和两份演示。按岗位看的图由 `docs/5_CICD/render/role-map.py` 生成。
-- **演示**：在 [docs/6_presentation/](../6_presentation/) 里，`functional-requirements` 是 16:9 的完整材料，`roadmap` 是路线图和四张依赖图。文件名带内容最后一次改变的日期。
+- **render/build.py**：校验登记表，生成 F1、F2 的图；加 `--decks` 时也生成两份演示。按岗位看的图由 `docs/5_CICD/render/role-map.py` 生成。
+- **演示**：在 [docs/6_presentation/](../6_presentation/) 里，`functional-requirements` 是 16:9 的完整材料，`roadmap` 是路线图和四张依赖图。只在有人要求时用 `make presentation` 更新，所以内容可能比登记表旧，以文件名里的日期为准。
 
 状态以登记表 `meta.assessed_commit` 写的 commit 为准。部署状态没有登录 AWS 核实，取自 Infra 文档、CDK 代码和计划里的部署记录。
 
@@ -82,7 +82,7 @@
 改需求时只改 `requirements.yaml`，再在仓库根目录运行：
 
 ```bash
-make functional-requirements            # 校验，再写 F1、F2 的图、两份演示和岗位图
+make functional-requirements            # 校验，再写 F1、F2 的图和岗位图，不写演示
 make functional-requirements PREVIEW=1  # 同时把每页 PNG 写进 render/.preview/，用来检查排版
 ```
 

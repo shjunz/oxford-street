@@ -39,6 +39,7 @@ SCENES = {
     "HY": ("research_hypothesis 经济假设", "每个交易日 17:15（芝加哥时间），在新闻下载之后"),
     "BT": ("backtest 回测", "Developer 在本机手动运行，不需要账户"),
     "DS": ("daily_sim 每日仿真", "每个交易日，data_update 成功后自动运行"),
+    "FS": ("基金 Scorecard 和对账单", "人工：Account Owner、Developer 在本机运行"),
 }
 # Folder of each task workflow under C2_Container/: its Workflow_<scene> and C2_<scene> (TK has none)
 SCENE_FOLDERS = {
@@ -50,8 +51,9 @@ SCENE_FOLDERS = {
     "HY": "HY_Hypothesis",
     "BT": "BT_Backtest",
     "DS": "DS_DailySim",
+    "FS": "FS_FundReport",
 }
-# Task each scene runs as; LC is done by hand, TK steps belong to every task ("TK1[rebalance] ..." names one)
+# Task each scene runs as; LC and FS are done by hand, TK steps belong to every task ("TK1[rebalance] ..." names one)
 SCENE_TASKS = {
     "LC": [],
     "TK": ["rebalance", "performance", "data_update", "data_update_fed", "research_hypothesis", "backtest", "daily_sim"],
@@ -62,6 +64,7 @@ SCENE_TASKS = {
     "HY": ["research_hypothesis"],
     "BT": ["backtest"],
     "DS": ["daily_sim"],
+    "FS": [],
 }
 TASKS = SCENE_TASKS["TK"]
 

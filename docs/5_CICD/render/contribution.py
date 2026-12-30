@@ -5,7 +5,7 @@ each pillar and who did the finished ones.
 Nothing is decided here, everything is read, so change the sources and rerun:
 
     <role>/next_update/history/*.md     table with the columns 需求编号, 谁, 做了什么, 占比, 证据: one record per finished change
-    people.csv                          short names, GitHub user names and roles
+    roles.csv                           who holds each role
     requirements.yaml                   pillars, requirements and their status
 
 Run by `make role-diagram`:
@@ -29,6 +29,7 @@ from pathlib import Path
 # Inputs and output, relative to the repository root
 DRAWING = Path("docs/1_Functional_requirements/render/build.py")
 CICD = Path("docs/5_CICD")
+ROLES = Path("docs/2_Core_Entity/Role_Entity/roles.csv")
 OUT = CICD / "contribution-overview.svg"
 
 # Every next_update.md has these sections, and every change in the last two these fields
@@ -42,7 +43,7 @@ UNCONFIRMED = "待确认"
 # Requirement states that count as finished work
 DONE, PARTIAL = "implemented", "partial"
 
-# One colour and one light fill per person, in the order of people.csv
+# One colour and one light fill per person, in the order of roles.csv
 COLOURS = [("#0F766E", "#D5EBE8"), ("#3A6EA5", "#DAE6F3"), ("#B8741A", "#F6E7CF"), ("#8A4F7D", "#EEDFEA")]
 
 # Side margin, width of the pillar panel, size of a requirement and requirements per row, in inches
@@ -137,7 +138,7 @@ def check_record(text, people, requirements):
     text : str
         Markdown of the record.
     people : set of str
-        Short names of people.csv.
+        Short names of roles.csv.
     requirements : set of str
         Requirement ids.
 
@@ -160,7 +161,7 @@ def check_record(text, people, requirements):
     problems, shares = [], defaultdict(int)
     for row in rows:
         if row["谁"] not in people:
-            problems.append(f"{row['谁']} 不在 people.csv 里")
+            problems.append(f"{row['谁']} 不在 roles.csv 里")
         if row["需求编号"] != "无" and row["需求编号"] not in requirements:
             problems.append(f"需求 {row['需求编号']} 不存在")
         if not row.get("证据"):
@@ -177,7 +178,7 @@ def check_record(text, people, requirements):
         names = [name for name in re.split(r"[、,，\s]+", confirmed[1]) if name in people]
         doers = {row["谁"] for row in rows}
         if not names:
-            problems.append(f"确认人 {confirmed[1]} 不在 people.csv 里")
+            problems.append(f"确认人 {confirmed[1]} 不在 roles.csv 里")
         problems += [f"确认人 {name} 也是贡献人，要由别人确认" for name in names if name in doers]
     return problems
 
@@ -226,7 +227,7 @@ def draw(d, data, people, shares, unconfirmed):
     data : dict
         Registry (load of build.py).
     people : list of str
-        Short names in the order of people.csv.
+        Short names in the order of roles.csv.
     shares : dict
         Output of credit.
     unconfirmed : list of str
@@ -336,8 +337,8 @@ def main(argv=None):
     args = parser.parse_args(argv)
     d = load_module(args.root / DRAWING)
     data = d.load(args.root)
-    with open(args.root / CICD / "people.csv", encoding="utf-8") as f:
-        people = list(dict.fromkeys(row["简称"] for row in csv.DictReader(f)))
+    with open(args.root / ROLES, encoding="utf-8") as f:
+        people = list(dict.fromkeys(row["负责人"] for row in csv.DictReader(f) if row["负责人"]))
 
     problems, records, unconfirmed = [], [], []
     for folder in sorted((args.root / CICD).glob("[0-9]_*")):

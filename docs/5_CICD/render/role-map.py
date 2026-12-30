@@ -134,7 +134,7 @@ def module_owners(root, owners):
     found = {}
     for container, readme in owners.READMES.items():
         name = str(Path(readme).parent).removeprefix("src/oxs/")
-        found[name] = Counter(owners.owner_of(c["tags"])[0] for c in components.values() if c["container"] == container
+        found[name] = Counter(owners.acceptor_of(c["tags"]) for c in components.values() if c["container"] == container
                               and owners.status_of(c["tags"]) in ("已实现", "部分实现"))
     return found
 

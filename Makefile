@@ -40,7 +40,7 @@ OXS_IMAGE   := oxs
 AGENT_IMAGE := oxs-agent
 IB_GATEWAY_SOURCE  := ghcr.io/gnzsnz/ib-gateway
 IB_GATEWAY_VERSION ?= $(shell $(PY) -c "import json; print(json.load(open('infra/cdk.json'))['context']['environments']['prod']['ib_gateway_version'])")
-.PHONY: help install lock upgrade env clean clean-bronze diagram-tools diagrams diagrams-preview data-diagrams test-diagrams infra-resources infra-diagrams strategy-diagrams presentation functional-requirements role-diagram data-map dashboard-examples docs-copy docs-copy-watch gitnexus agent-graph alert-preview image push-image ib-gateway-image
+.PHONY: help install lock upgrade env clean clean-bronze diagram-tools diagrams diagrams-preview data-diagrams test-diagrams infra-resources infra-diagrams strategy-diagrams presentation functional-requirements role-diagram data-map dashboard-examples task-report-examples fund-scorecard-example docs-copy docs-copy-watch gitnexus agent-graph alert-preview image push-image ib-gateway-image
 
 help:  ## List available commands
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-13s %s\n", $$1, $$2}'
@@ -120,11 +120,12 @@ test-diagrams:  ## Count the tests and render the test diagrams in docs/3_archit
 strategy-diagrams:  ## Draw 1-daily-schedule.svg, 2-run-duration.svg in docs/4_Deployed_Schedule/{Strategy,Agent}/ for every deployed strategy and News schedule from AWS (ENV=prod, DAYS=10; needs an AWS login)
 	$(PY) docs/4_Deployed_Schedule/render/deployed-strategy.py . --env $(or $(ENV),prod) --days $(or $(DAYS),10)
 
-presentation:  ## Write docs/6_presentation/{oxs-architecture,core-entity}_<date>.pdf from docs/render/presentation/{build,core_entity}.py; the date changes only with the content, archive/ is never touched (PREVIEW=1 also writes PNGs to its .preview/)
+presentation:  ## Only when asked for: write the four decks docs/6_presentation/{oxs-architecture,core-entity,functional-requirements,roadmap}_<date>.pdf; a deck whose content changed moves its old version to archive/ (PREVIEW=1 also writes PNGs to the .preview/ folders)
 	MPLCONFIGDIR=$(CURDIR)/docs/render/presentation/.mplconfig $(PY) docs/render/presentation/build.py . $(if $(PREVIEW),--preview docs/render/presentation/.preview)
 	MPLCONFIGDIR=$(CURDIR)/docs/render/presentation/.mplconfig $(PY) docs/render/presentation/core_entity.py . $(if $(PREVIEW),--preview docs/render/presentation/.preview/core-entity)
+	MPLCONFIGDIR=$(CURDIR)/docs/1_Functional_requirements/render/.mplconfig $(PY) docs/1_Functional_requirements/render/build.py . --decks $(if $(PREVIEW),--preview docs/1_Functional_requirements/render/.preview)
 
-functional-requirements:  ## Validate docs/1_Functional_requirements/requirements.yaml, then write its F1 and F2 SVGs, docs/6_presentation/{functional-requirements,roadmap}_<date>.pdf and the role diagrams (PREVIEW=1 also writes PNGs to its render/.preview/)
+functional-requirements:  ## Validate docs/1_Functional_requirements/requirements.yaml, then write its F1 and F2 SVGs and the role diagrams, not the decks (PREVIEW=1 also writes PNGs to its render/.preview/)
 	MPLCONFIGDIR=$(CURDIR)/docs/1_Functional_requirements/render/.mplconfig $(PY) docs/1_Functional_requirements/render/build.py . $(if $(PREVIEW),--preview docs/1_Functional_requirements/render/.preview)
 	$(MAKE) role-diagram
 
@@ -138,6 +139,12 @@ data-map:  ## Write docs/2_Core_Entity/Data_Entity/{R1-R2-domains-entities,R3-da
 
 dashboard-examples:  ## Write docs/4_Deployed_Schedule/report_example/2_cloudwatch_dashboard/{OXS-Infra,OXS-Strategy}.{json,pdf} from the dashboards in prod (needs an AWS login; FROM_JSON=1 redraws the PDFs only, PREVIEW=1 also writes PNGs to its .preview/)
 	MPLCONFIGDIR=$(CURDIR)/docs/render/dashboard_example/.mplconfig $(PY) docs/render/dashboard_example/build.py . $(if $(FROM_JSON),--from-json) $(if $(PREVIEW),--preview docs/render/dashboard_example/.preview)
+
+task-report-examples:  ## Replay strategy_example on data/gold and write the backtest, daily-sim and live samples in docs/4_Deployed_Schedule/report_example/3_Task_report/ (offline, about 30 s)
+	uv run --no-sync python docs/render/task_report_example/build.py .
+
+fund-scorecard-example:  ## Write the scorecard and the two statements of fund_record/example in docs/4_Deployed_Schedule/report_example/1_Fund_scorecard/ (offline, needs MES in data/gold)
+	uv run --no-sync python docs/render/fund_scorecard_example/build.py .
 
 docs-copy:  ## Copy every hand-written file in docs/ (no SVG, script, README or other generated file) flat into docs/copy/ (git-ignored)
 	$(PY) docs/render/copy-sources.py .

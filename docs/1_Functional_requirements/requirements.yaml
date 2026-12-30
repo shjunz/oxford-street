@@ -1,7 +1,7 @@
 # 功能需求登记表：本文件夹的图、docs/5_CICD/ 各岗位文件夹的 owner.svg 和 code.svg、
 # docs/6_presentation/ 的 functional-requirements 和 roadmap 两份演示的唯一来源。
 # 改了本文件后运行 make functional-requirements，脚本先校验（编号唯一、每条需求只有一个 A、依赖存在且无环、
-# 证据路径存在、代码路径都属于一个代码模块），再重新生成上面的图和演示。
+# 证据路径存在、代码路径都属于一个代码模块），再重新生成上面的图；演示只在有人要求时用 make presentation 更新。
 # 每条需求的字段按五类信息排列：需求（id–why）、功能（behaviour）、实现情况（status–acceptance）、
 # 谁负责（A–expertise）、对应代码（evidence）。字段含义见同一文件夹的 README.md。
 
@@ -61,14 +61,14 @@ roles:
   - id: QD
     name: Developer
     repo: Developer
-    focus: 写代码和测试，部署和运行交易系统
+    focus: 维护 CI，和业务岗位合作写代码，写平台代码，部署和运行交易系统
     headline: Developer 承担全部已计划的 PR，现在还兼任数据、运维和 AI 工程
     skills: [Python 和测试, IBKR API, AWS ECS、EventBridge、CDK, 交易系统的幂等和账本]
     evaluation: [PR 按计划合并、测试全部通过, 部署后检查按时做完, 没有重复下单、没有丢账本]
     staffing_min: 1
     staffing_parallel: 2（交易与运营 1，数据与平台 1，兼 Data Engineer、DevOps）
     hiring: 高
-    hiring_reason: 期货 PR 4–9、日内 PR 2–4、Scorecard PR 12–14 都需要 Developer
+    hiring_reason: 期货 PR 4–9、日内 PR 2–4、Scorecard PR 14、15 都需要 Developer
   - id: DE
     name: Data Engineer
     repo: Developer
@@ -94,7 +94,7 @@ roles:
   - id: RA
     name: Risk
     repo: Risk
-    focus: 下单前检查、回撤、对账、风险上限；独立核对实盘表现和归因
+    focus: 下单前检查、回撤、对账、风险上限；收益归因和独立的 model validation
     headline: Risk 现在看检查结果，真实资金前要建压力测试和对账
     skills: [期货风控和保证金, 对账, 压力测试和情景分析, 业绩归因]
     evaluation: [每日监看和月度上限复核按时完成, Flex 对账差异为 0 或有解释, 压力测试在上线评审中使用, 归因的剩余项在阈值内]
@@ -1654,16 +1654,16 @@ requirements:
     objective: 记下每个策略分到多少资金，能重算任何一天的基金表现
     why: 基金业绩和投资人报告的基础
     behaviour: 系统应在 deployment 修改资金、上线或下线时追加一条资金配比记录，配比和现金每天合计 100%
-    status: planned
-    deploy: none
-    limits: 现在只有一个策略；strategy_example 的 deployment 资金是 null
-    gap: Scorecard PR 12–13
+    status: partial
+    deploy: local
+    limits: 现在只有一个策略；strategy_example 的 deployment 资金是 null；配比由策略的资金算出，运行中的 deployment 还不能改资金
+    gap: Scorecard PR 15（改资金的命令和变更记录）
     horizon: Later
-    category: planned
-    reason: 计划排在期货 PR 4–9 之后；现在不融资
+    category: complete
+    reason: 每天的配比已能算出；改资金的命令排在期货 PR 5–9 之后
     depends: [FR-OPS-006]
-    actions: [按 Scorecard PR 12 设计实体, 先验证总账户加 additional account 的结构]
-    deliverables: [Scorecard PR 12–13]
+    actions: [先验证总账户加 additional account 的结构, 按 Scorecard PR 15 加改资金的命令]
+    deliverables: [Scorecard PR 15]
     acceptance: [任意一天各策略和现金的配比合计 100%]
     A: PM
     R: [QD]
@@ -1674,10 +1674,10 @@ requirements:
     expertise: 基金会计
     evidence:
       docs: [docs/5_CICD/0_Account_Owner/next_update/next_update.md]
-      code: [src/oxs/live/deployments.py]
-      tests: []
-      c4: 无（计划）
-      data: 资金配比（计划的新实体）
+      code: [src/oxs/fund/strategy_results.py, src/oxs/live/deployments.py]
+      tests: [tests/unit_test/fund/test_strategy_results.py]
+      c4: C3-fund
+      data: FND-6 Allocation
 
   - id: FR-PORT-004
     cap: PORT
@@ -1735,8 +1735,8 @@ requirements:
     deliverables: [月度上限复核记录]
     acceptance: [复核记录写明每个上限的当前用量]
     A: RA
-    R: [QD]
-    acceptor: RA
+    R: [RA, QD]
+    acceptor: ARC
     C: [TR, PM]
     I: [AO]
     staffing: 0.2 Risk（每天看 OXS-Strategy 第 07 节）
@@ -1769,8 +1769,8 @@ requirements:
     deliverables: [检查规则表, 代码和测试]
     acceptance: [每种新订单类型都有触发价的金额和保证金测试]
     A: RA
-    R: [QD]
-    acceptor: RA
+    R: [RA, QD]
+    acceptor: ARC
     C: [TR]
     I: [PM]
     staffing: 0.2 Risk + 0.3 Developer
@@ -1803,8 +1803,8 @@ requirements:
     deliverables: [阈值确认记录]
     acceptance: [阈值写进上线评审清单]
     A: RA
-    R: [QD]
-    acceptor: RA
+    R: [RA, QD]
+    acceptor: ARC
     C: [PM]
     I: [QR]
     staffing: 0.1 Risk
@@ -1871,9 +1871,9 @@ requirements:
     deliverables: [情景清单, 压力测试报告]
     acceptance: [每个上线策略在评审时有压力测试报告]
     A: RA
-    R: [QR, QD]
-    acceptor: RA
-    C: [PM, TR]
+    R: [RA, QD]
+    acceptor: ARC
+    C: [PM, TR, QR]
     I: [AO]
     staffing: 0.5 Risk + 0.3 Developer
     expertise: 风险建模、期货保证金
@@ -2110,11 +2110,11 @@ requirements:
     deliverables: [成交质量月报]
     acceptance: [月报按品种和时间点给出滑点均值和样本数]
     A: TR
-    R: [QR, QD]
+    R: [TR, QD]
     acceptor: TR
-    C: [RA]
+    C: [RA, QR]
     I: [PM]
-    staffing: 0.3 Researcher + 0.2 Developer
+    staffing: 0.3 Trader + 0.2 Developer
     expertise: TCA
     evidence:
       docs: [src/oxs/risk/post_trade/README.md]
@@ -2385,7 +2385,7 @@ requirements:
     deliverables: [无单独交付物]
     acceptance: [已有测试全部通过]
     A: RA
-    R: [QD]
+    R: [RA, QD]
     acceptor: PM
     C: [QR]
     I: []
@@ -2406,7 +2406,7 @@ requirements:
     en: Live vs simulation attribution
     user: RA
     objective: 说清楚实盘为什么和仿真不一样
-    why: 归因是判断「策略问题还是执行问题」的主要工具
+    why: 归因是判断「策略问题还是执行问题」的主要工具；由 Risk 做，不由做策略的 Researcher 做，是独立的 model validation
     behaviour: 系统应把每天的实盘收益减仿真收益拆成成交价、手续费、没成交、取整和降仓、换月基差和剩余项，并汇总滚动差额
     status: partial
     deploy: prod_paper
@@ -2420,11 +2420,11 @@ requirements:
     deliverables: [算式确认记录]
     acceptance: [R8 这一行移到已决定, 剩余项的滚动均值在阈值内]
     A: RA
-    R: [QR, QD]
+    R: [RA, QD]
     acceptor: PM
-    C: [TR]
+    C: [TR, QR]
     I: []
-    staffing: 0.3 Risk + 0.2 Researcher
+    staffing: 0.5 Risk + 0.2 Developer
     expertise: 业绩归因
     evidence:
       docs: [src/oxs/risk/post_trade/README.md, docs/2_Core_Entity/Data_Entity/data_registry.md]
@@ -2455,11 +2455,11 @@ requirements:
     deliverables: [贡献汇总页]
     acceptance: [各品种贡献之和等于策略盈亏]
     A: PM
-    R: [QR, QD]
+    R: [RA, QD]
     acceptor: PM
-    C: [RA]
+    C: [QR]
     I: []
-    staffing: 0.3 Researcher
+    staffing: 0.3 Risk
     expertise: 业绩归因
     evidence:
       docs: [src/oxs/risk/post_trade/README.md]
@@ -2480,14 +2480,14 @@ requirements:
     behaviour: 系统应每个交易日收盘后写一份表现评估报告（收益回撤、持仓和成本、成交和滑点、归因四页），并更新 OXS-Strategy 和 OXS-Infra dashboard
     status: implemented
     deploy: prod_verify
-    limits: 2026-12-29 部署的持仓页和订单数量修复要等当天运行后确认；报告样例是加持仓页之前生成的；报告的读者没定（registry R8）；不到 2 个交易日不写报告
-    gap: 核对部署、重新生成样例、定读者
+    limits: 2026-12-29 部署的持仓页和订单数量修复要等当天运行后确认；报告的读者没定（registry R8）；不到 2 个交易日不写报告
+    gap: 核对部署、定读者
     horizon: Now
     category: improve
-    reason: 已部署，只差核对和样例
+    reason: 已部署，只差核对和定读者
     depends: []
-    actions: [确认 2026-12-29 报告第 2 页是持仓和成本, 写重放脚本重新生成样例, Portfolio Manager 定报告读者]
-    deliverables: [核对记录, 重放脚本和新样例]
+    actions: [确认 2026-12-29 报告第 2 页是持仓和成本, Portfolio Manager 定报告读者]
+    deliverables: [核对记录]
     acceptance: [样例 PDF 有 4 页且和代码一致]
     A: PM
     R: [QD]
@@ -2525,7 +2525,7 @@ requirements:
     deliverables: [日内 PR 2]
     acceptance: [一天内各时间点的收益连乘等于当天收盘的日收益]
     A: RA
-    R: [QD]
+    R: [RA, QD]
     acceptor: PM
     C: [QR]
     I: []
@@ -2545,20 +2545,20 @@ requirements:
     name: 基金 Scorecard 与投资人报告
     en: Fund scorecard and investor report
     user: AO
-    objective: 记录整个基金的表现，以后向投资人展示
-    why: 融资的前提；现在不融资
-    behaviour: 系统应按资金配比汇总各策略和现金利息，扣管理费和业绩报酬，剔除资金进出，算出基金每日表现和基准对比，并生成投资人报告
-    status: planned
-    deploy: none
-    limits: 只用 mode 为 live 的 deployment，现在没有；融资前要专业人士确认合规（FCA COBS 4.6 等）
-    gap: Scorecard PR 12–14
+    objective: 随时生成给潜在投资人看的基金 Scorecard，和给已投资的人看的个人对账单
+    why: 会有几个投资人在不同时间入金，要向每个人说明自己的回报；也是以后融资的前提
+    behaviour: 系统应按份额记账，汇总各策略盈亏和现金利息，扣管理费，按每笔入金的高水位扣业绩报酬，算出任何一天的基金表现、基准对比和每个投资人的市值，并生成基金 Scorecard 和投资人对账单
+    status: partial
+    deploy: local
+    limits: 只有示例基金（虚拟客户、回测业绩）；还没有 mode 为 live 的 deployment；现金利息、无风险利率、敞口、保证金、换手率和交易成本明细写"没有数据"；收外部资金前要专业人士确认合规（FCA COBS 4.6 等）
+    gap: Scorecard PR 14（利息、无风险利率、每日定时）、PR 15（运行中改资金）
     horizon: Later
-    category: planned
-    reason: 计划已排在期货 PR 之后；没有真实资金时没有业绩可展示
+    category: complete
+    reason: PR 12、13 已写完，两份报告能用；剩下的要等期货 PR 5、6
     depends: [FR-PORT-003, FR-OPS-007, FR-OPS-006]
-    actions: [按 PR 12–14 实现, 融资前找专业人士确认合规]
-    deliverables: [Scorecard PR 12–14, 投资人报告样例]
-    acceptance: [用 strategy_example 的数据生成的样例能重算]
+    actions: [Risk 核对净值和费用的算式, 按 PR 14、15 接真实数据, 收外部资金前找专业人士确认合规]
+    deliverables: [基金 Scorecard 和投资人对账单的样例（已有）, Scorecard PR 14、15]
+    acceptance: [用 strategy_example 的数据生成的样例能重算, 任何一天所有投资人的市值合计等于基金净值]
     A: AO
     R: [QD, RA]
     acceptor: AO
@@ -2567,11 +2567,11 @@ requirements:
     staffing: 1 Developer + 0.3 Risk
     expertise: 基金会计、业绩展示规范
     evidence:
-      docs: [docs/5_CICD/0_Account_Owner/next_update/next_update.md, docs/4_Deployed_Schedule/report_example/README.md]
-      code: []
-      tests: []
-      c4: 无（计划）
-      data: 资金配比、基金每日表现（计划的新实体）
+      docs: [docs/5_CICD/0_Account_Owner/next_update/next_update.md, docs/4_Deployed_Schedule/report_example/README.md, src/oxs/fund/README.md]
+      code: [src/oxs/fund/workflow_fs.py, src/oxs/fund/accounting.py, src/oxs/fund/figures.py, src/oxs/fund/scorecard.py, src/oxs/fund/statement.py]
+      tests: [tests/unit_test/fund/test_accounting.py, tests/unit_test/fund/test_figures.py, tests/unit_test/fund/test_workflow_fs.py]
+      c4: C3-fund
+      data: FND-1 到 FND-7
 
 # ---------------------------------------------------------------- INFRA
   - id: FR-INFRA-001
@@ -2582,18 +2582,18 @@ requirements:
     user: QD
     objective: 每次发布都可追溯、可回滚，发布前有固定检查
     why: AD-30 的理由是「只有一个人发布」；增加贡献者后这个前提不再成立
-    behaviour: 系统应按 git sha 构建和标记 image，只在收盘后或周末发布，可按版本回滚，并在发布前运行固定的检查清单
+    behaviour: 系统应按 git sha 构建和标记 image，只在收盘后或周末发布，可按版本回滚，在发布前运行固定的检查清单；PR 改到别人负责的文件时，由负责的岗位批准后才能合并
     status: partial
     deploy: manual
-    limits: image 在 Developer 本机构建，没有 CI（AD-30）；发布前要通过哪些检查没定（PD-20）
-    gap: CI 和发布前检查清单
+    limits: image 在 Developer 本机构建，CI（测试、cdk synth、岗位职责范围检查）已写好，还没有合并和启用；发布前要通过哪些检查没定（PD-20）
+    gap: 启用 CI；发布前检查清单
     horizon: Next
     category: complete
     reason: 新贡献者加入前就要有
     depends: []
-    actions: [决定 PD-20, 在 PR 上自动跑 pytest 和 cdk synth]
+    actions: [决定 PD-20, 登记 gsh 的 GitHub 用户名, 合并 CI 并在 GitHub 把检查设成必须通过]
     deliverables: [PD-20 的决定, CI 配置]
-    acceptance: [每个合并到 main 的 PR 都有通过的测试记录]
+    acceptance: [每个合并到 main 的 PR 都有通过的测试记录, 改到别人负责的文件的测试 PR 被拦下、负责的岗位批准后能合并]
     A: QD
     R: [DEV]
     acceptor: ARC
@@ -2604,7 +2604,7 @@ requirements:
     evidence:
       docs: [docs/3_architecture/Infra_architecture/I2_Compute/README.md, docs/3_architecture/Infra_architecture/README.md]
       code: [infra/app.py, infra/deploy_config.py]
-      tests: [tests/unit_test/infra/test_deploy_config.py]
+      tests: [tests/unit_test/infra/test_deploy_config.py, tests/unit_test/infra/test_role_scope.py]
       c4: I2 计算（发布流程）
       data: 无
 
@@ -2885,7 +2885,7 @@ work_packages:
   - {id: WP-16, horizon: Next, name: 统一权重调整规则, frs: [FR-PORT-002, FR-SIM-006], owner: PM, staff: 0.5 Developer, deliver: risk_adjust_weights 和回测共用}
   - {id: WP-17, horizon: Next, name: 第一个研究级策略的数据接入, frs: [FR-DATA-006, FR-DATA-012, FR-STR-001], owner: QR, staff: 0.5 Data Engineer + 0.3 Researcher, deliver: WP-02 推荐的数据集接入、数据质量规则}
   - {id: WP-18, horizon: Later, name: 真实资金准备包, frs: [FR-OPS-002, FR-EXEC-003, FR-RISK-005, FR-INFRA-006, FR-INFRA-005], owner: AO, staff: 0.5 Developer + 0.5 Risk + 0.3 DevOps, deliver: 上线条件清单、压力测试、事故手册、行情订阅决定}
-  - {id: WP-19, horizon: Later, name: 基金 Scorecard, frs: [FR-PORT-003, FR-PERF-006], owner: AO, staff: 1 Developer + 0.3 Risk, deliver: Scorecard PR 12–14}
+  - {id: WP-19, horizon: Later, name: 基金 Scorecard, frs: [FR-PORT-003, FR-PERF-006], owner: AO, staff: 1 Developer + 0.3 Risk, deliver: Scorecard PR 14、15（PR 12、13 已写完）}
   - {id: WP-20, horizon: Later, name: 多策略组合层和研究扩展, frs: [FR-PORT-001, FR-PORT-004, FR-PERF-003, FR-RES-005, FR-DATA-010, FR-DATA-003, FR-STR-002], owner: PM, staff: 0.5 Researcher + 0.3 Developer, deliver: 有第二个研究级策略后再启动}
   - {id: WP-21, horizon: Later, name: 维护项（随相关工作一起做）, frs: [FR-DATA-005, FR-RES-001, FR-RES-002, FR-RES-004, FR-STR-004, FR-SIM-002, FR-EXEC-004, FR-OPS-001, FR-PERF-001, FR-INFRA-002], owner: QD, staff: 不单独排人, deliver: 各条需求表里的小改进}
 
@@ -2934,8 +2934,8 @@ discrepancies:
     fix: 等你决定
   - topic: 实盘报告样例
     doc: report_example 的实盘报告样例没有第 2 页持仓和成本
-    fact: live_report.py 已画第 2 页；仓库里没有重放脚本（计划第 6.1 节）
-    fix: 写重放脚本后重新生成
+    fact: live_report.py 已画第 2 页
+    fix: 已改正：2026-12-30 加了重放脚本（make task-report-examples），样例重新生成，现在有 4 页
   - topic: qullamaggie_breakout 的数据
     doc: 策略卡片的数据源是 Sharadar SEP、TICKERS（美股）
     fact: OXS 的 ETL 只有 IBKR 期货和 Fed 新闻；这个策略没有配置和代码，不能在 OXS 上运行

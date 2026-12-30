@@ -20,7 +20,7 @@ C4 图（`docs/3_architecture/System_architecture/`）讲**程序**怎么分；�
 | ID | 图 | 视角 | 回答的问题 | 上级 | 文件 |
 |---|---|---|---|---|---|
 | D1 | 领域模型 | 概念实体 | 有哪些业务对象，分属哪个域，以谁为准？ | [C1-context](../System_architecture/C1-context.svg) | [svg](D1_domain/D1-domain-model.svg) · [源](D1_domain/D1-domain-model.puml) |
-| D2.1 | 逻辑数据模型：业务实体 | ERD | 每个业务实体的主键、字段、基数，怎么按时点取数？ | D1 REF、MKT、STR、EXE、RES | [svg](D2_logical/D2-1-logical-model-business.svg) · [源](D2_logical/D2-1-logical-model-business.puml) |
+| D2.1 | 逻辑数据模型：业务实体 | ERD | 每个业务实体的主键、字段、基数，怎么按时点取数？ | D1 REF、MKT、STR、EXE、RES、FND | [svg](D2_logical/D2-1-logical-model-business.svg) · [源](D2_logical/D2-1-logical-model-business.puml) |
 | D2.2 | 逻辑数据模型：数据目录与运行元数据 | ERD | 每份数据从哪来、哪次任务写的？ | D1 CAT | [svg](D2_logical/D2-2-logical-model-metadata.svg) · [源](D2_logical/D2-2-logical-model-metadata.puml) |
 | — | 数据字典 | 字段契约 | 每个实体的字段、类型、必填、时间语义 | D2.1、D2.2 | [data-dictionary.csv](../../2_Core_Entity/Data_Entity/data-dictionary.csv) |
 | D3.1 | 目标存储布局和保留规则 | 存储、生命周期 | 每个实体存在哪个文件，放多久、什么时候删？ | D2.1、D2.2、D4.2 | [svg](D3_physical/D3-1-storage-layout.svg) · [源](D3_physical/D3-1-storage-layout.puml) |
@@ -53,13 +53,13 @@ C4 图（`docs/3_architecture/System_architecture/`）讲**程序**怎么分；�
 
 每张图的标题只写编号、名称和一行目的；视角和上级见第 2 节的图清单。图例不解释形状、颜色、边框（统一写在下面），只写箭头的含义、图上看不出的内容和 D1、D2 的连线编号表。D3、D4 的图例只写箭头的含义，规则写在第 5、6 节。
 
-- **ID**：域（`REF`、`MKT`、`STR`、`EXE`、`RES`、`CAT`）、实体（PascalCase）、数据集（`层.名字`）、步骤（`LC1`、`RB5` 这类场景前缀加序号）、任务（`data_update_{provider}`、`data_update_fed`、`research_hypothesis`、`trading_round_{strategy}`、`backtest_{strategy}`、`daily_sim_{strategy}`）在所有图里写法一致，定义见 data_registry.md。
+- **ID**：域（`REF`、`MKT`、`STR`、`EXE`、`RES`、`FND`、`CAT`）、实体（PascalCase）、数据集（`层.名字`）、步骤（`LC1`、`RB5` 这类场景前缀加序号）、任务（`data_update_{provider}`、`data_update_fed`、`research_hypothesis`、`trading_round_{strategy}`、`backtest_{strategy}`、`daily_sim_{strategy}`）在所有图里写法一致，定义见 data_registry.md。
 - **实体编号**：每个实体有一个固定编号 `域-序号`，例如 `STR-3` = Run，全表见 data_registry.md R2。D1、D2 标在实体名前，D3、D4 标在实体名和它的文件名前，数据字典是"实体编号"列；搜同一个编号就能找到这个实体的定义、文件和读写它的步骤。
-- **底色只表示域**：绿 = REF，蓝 = MKT，橙 = STR，粉 = EXE，米黄 = RES，紫 = CAT，黄 = 系统外部，灰 = 数据层或基础设施。D1、D2.1、D2.2、D3.1、D4.2 用同一套颜色，所以同一个实体在各级图上颜色相同。例外是 D4.1：深蓝卡片 = 任务名，黄色卡片 = 触发频率。
+- **底色只表示域**：绿 = REF，蓝 = MKT，橙 = STR，粉 = EXE，米黄 = RES，青 = FND，紫 = CAT，黄 = 系统外部，灰 = 数据层或基础设施。D1、D2.1、D2.2、D3.1、D4.2 用同一套颜色，所以同一个实体在各级图上颜色相同。例外是 D4.1：深蓝卡片 = 任务名，黄色卡片 = 触发频率。
 - **文字颜色**：和 C4、I 图用同一套：AWS service（S3、EventBridge）不上色，紫底白字 = AWS 资源类型和概念（ECS task、versioning），深灰底白字 = ECS task、ECS service 的名字（`oxs-live`、`oxs-data-update`），红底白字 = 我们的命令和任务（`rebalance`、`data_update`），绿底白字 = 我们给 AWS 资源起的名字（`oxs-s3-bucket-1213`）。`.puml` 里写成 `$aws("S3")`、`$awst("ECS task")`、`$ecs("oxs-live")`、`$cmd("rebalance")`、`$res("oxs-s3-bucket-1213")`，函数在 C4 的 [render/text-colors.iuml](../System_architecture/render/text-colors.iuml)。
 - **换行**：方框文字不按宽度自动换行（`common/style.iuml` 设了 `wrapWidth 0`，C4 和 I 图也一样），每行在意思完整的地方手动写 `\n`，一行不超过约 28 个汉字。
 - **边框**：实线黑框 = 已经决定的设计；橙色点线框 = 未定义。图上只画已经决定的设计，代码还没做到的地方列在 [docs/5_CICD/](../../5_CICD/README.md) 各岗位的 `next_update.md`。
-- **编号**：步骤编号只有一套，定义在 [workflow_registry.md](../../2_Core_Entity/Workflow_Entity/workflow_registry.md)，任务流程图（C2_Container/ 的各任务文件夹）、I2 计算与调度图和数据图直接用。编号由场景前缀和序号组成：LC 策略生命周期、TK 任务启动和文件存取、RB rebalance、PF performance、MD data_update、FN data_update_fed、HY research_hypothesis、BT backtest、DS daily_sim；带小数点的是子步骤，例如 RB7.2 是 RB7 的第 2 步。全表见 workflow_registry.md R4。生成图之前脚本会检查：D 图用了 workflow_registry.md 没有的编号，或 R4 的「D4」列和 D4 图不一致，就报错。
+- **编号**：步骤编号只有一套，定义在 [workflow_registry.md](../../2_Core_Entity/Workflow_Entity/workflow_registry.md)，任务流程图（C2_Container/ 的各任务文件夹）、I2 计算与调度图和数据图直接用。编号由场景前缀和序号组成：LC 策略生命周期、TK 任务启动和文件存取、RB rebalance、PF performance、MD data_update、FN data_update_fed、HY research_hypothesis、BT backtest、DS daily_sim、FS 基金报告；带小数点的是子步骤，例如 RB7.2 是 RB7 的第 2 步。全表见 workflow_registry.md R4。生成图之前脚本会检查：D 图用了 workflow_registry.md 没有的编号，或 R4 的「D4」列和 D4 图不一致，就报错。
 - **一步有多个作用**：按执行顺序写成 (1)、(2)、(3)，每个占一行，不用"｜"连成一句；C4 图里的表格也一样。
 - **箭头**：每张图的图例写明本图每种箭头的含义。各图的箭头意思不同：D1 = 业务关系，D2 = 记录怎么对应，D3 = 存在哪个文件、按什么规则保留，D4.1 = 先后顺序，D4.2 = 数据流，D4.3 = 向下是先后顺序、向右是这一步读写什么。C1–C3 = 数据流，C4 = 代码依赖。图例缺箭头说明，生成图时会报错。
 - **连线编号**：D1、D2.1、D2.2 的连线上只写 1、2、3…，每个编号的含义写在图顶部的编号表里。这些编号只在本图内有效，和上面的步骤编号无关。改连线时，同步改 `.puml` 里的编号表。
@@ -94,6 +94,12 @@ C4 图（`docs/3_architecture/System_architecture/`）讲**程序**怎么分；�
 | EXE-11 OrderEvent | CSV | 策略 | client_order_id, event_at, seq | 只增不改，同一个事件已有就不写；写完立刻上传 |
 | EXE-7 ClosePrice | CSV | 策略 | session, instrument_id | performance 只向 IBKR 要还持有或新交易过的合约最近几天的收盘价，同一天的新值覆盖旧值；有变化时整文件重写 |
 | CAT-11 Report | PDF；每日回测收益是 CSV | 策略 | — | PDF 一次运行一个文件；backtest-returns.csv 每次回测覆盖 |
+| FND-1 Fund | YAML | 基金 | — | 人工改；改费率时旧的一行写上 valid_to，再加一行 |
+| FND-2 Investor | CSV | 基金 | — | 人工改 |
+| FND-3 CapitalFlow | CSV | 基金 | flow_id | 只追加；更正也是追加一行 |
+| FND-4 FundDaily、FND-6 Allocation | CSV | 基金 | session | 每次从第一天重算并覆盖；和上次不同时打印从哪天起不同 |
+| FND-5 InvestorLot | CSV | 基金 | session, lot | 和 FundDaily 一起重算并覆盖 |
+| FND-7 IssuedReport | PDF + JSON | 基金 | — | 一份报告一个文件，不覆盖；JSON 见 [issued-report.schema.json](D3_physical/schemas/issued-report.schema.json) |
 | CAT-9 AuditLog + CAT-10 ObjectEntry | JSON | 供应商 / 策略 | — | 每个任务一个文件 |
 
 **账本怎么写**：账本只存在 S3（和 I2 一致）。
@@ -156,6 +162,8 @@ C4 图（`docs/3_architecture/System_architecture/`）讲**程序**怎么分；�
 - 订单：`client_order_id` 由策略、执行日、调仓时间点、合约、原因决定，先写账本再发单。同一个 id 已有的跳过，但被拒、被撤销或过期而且一手都没成交的重新发送；同一时间点、同一合约还有挂单时，新订单也跳过，等挂单成交或撤销。
 - rebalance.json：已提交（submitted / partial）的记录只会被另一次已提交的记录覆盖，dry run 和被拦下的运行都不覆盖。
 - sim-pnl.csv、sim-positions.csv：这个交易日已有行就不写。
+
+**基金报告不是定时任务**：`python -m oxs.fund` 的三个命令由 Account Owner 或 Developer 在本机运行（FS1–FS5），所以 D4.1 不画。它只读策略的盈亏，失败不影响任何任务，修好后重跑。
 
 **不定时的操作**（不需要单独的任务）：
 

@@ -7,22 +7,23 @@
 3. next_update 的规范
 4. 跨岗位的执行顺序
 5. 每个 PR 都要做的事
-6. 生成和检查
+6. CI 自动检查什么
+7. 生成和检查
 
 ## 1. 岗位和文件
 
-岗位指负责一类业务或技术结果的角色，登记在 [roles.csv](../2_Core_Entity/Role_Entity/roles.csv)。谁担任哪个岗位写在 [people.csv](people.csv)，一个人可以兼几个岗位。
+岗位指负责一类业务或技术结果的角色，登记在 [roles.csv](../2_Core_Entity/Role_Entity/roles.csv)。谁担任哪个岗位、GitHub 用户名是什么也写在里面，一个人可以兼几个岗位。
 
 | 文件夹 | 岗位 | 现在是谁 | 管什么 |
 | --- | --- | --- | --- |
 | [0_Account_Owner](0_Account_Owner/) | Account Owner | zsj | IBKR 账户、出入金、真实资金的最终决定 |
 | [1_Researcher](1_Researcher/) | Researcher | zsj | 数据需求、因子和策略研究、回测和成本假设的方法 |
 | [2_PM](2_PM/) | Portfolio Manager | zsj | 策略设定、上线和修订、资金配比 |
-| [3_Risk](3_Risk/) | Risk | gsh | 下单前检查、回撤、对账；独立核对每日仿真、盈亏和归因 |
+| [3_Risk](3_Risk/) | Risk | gsh | 下单前检查、回撤、对账（风控代码由 Ops 验收）；收益归因和独立的 model validation，不由做策略的 Researcher 做 |
 | [4_Trader](4_Trader/) | Trader | gsh | 订单、换月、成交质量、人工干预 |
 | [5_Ops](5_Ops/) | Product Manager | llx | 需求登记表：优先级、时段、实现情况 |
 | [5_Ops](5_Ops/) | Architect | llx | 模块边界、接口和字段，验收 Developer 负责的需求 |
-| [5_Ops](5_Ops/) | Developer | llx | 写代码和测试、CI、部署、监控，包括 Data Engineer、DevOps、AI / ML Engineer |
+| [5_Ops](5_Ops/) | Developer | llx | 维护 CI、平台代码、部署、监控，和业务岗位合作写代码，包括 Data Engineer、DevOps、AI / ML Engineer |
 
 `PM` 只指 Portfolio Manager，Product Manager 写全称。每个文件夹里的文件相同：
 
@@ -40,9 +41,10 @@
 
 ## 2. 谁可以改哪一份 next_update
 
-每一份由担任这个岗位的人维护，别人要改时提 PR，由这个人批准。规则写在 [.github/CODEOWNERS](../../.github/CODEOWNERS)，在 GitHub 的 `main` 分支设置里打开"Require review from Code Owners"以后才生效。
+每一份由担任这个岗位的人维护，别人要改时提 PR。合并前要两种批准，各由一个机制检查：
 
-GitHub 不允许作者批准自己的 PR，所以每个文件夹登记两个人，另一个人负责批准。
+- **llx 批准**：和其他 PR 一样，见第 6 节的"PR 批准"。
+- **这个岗位的人批准**：由第 6 节的"岗位职责范围"检查，现在停用，启用以前靠自觉先问对方。
 
 ## 3. next_update 的规范
 
@@ -64,7 +66,7 @@ GitHub 不允许作者批准自己的 PR，所以每个文件夹登记两个人�
 ```markdown
 # <岗位>：next_update
 
-- **负责人**：<people.csv 的简称>
+- **负责人**：<roles.csv 的负责人简称>
 - **最后更新**：YYYY-MM-DD
 
 ## 1. 想法
@@ -107,7 +109,7 @@ GitHub 不允许作者批准自己的 PR，所以每个文件夹登记两个人�
 | 完成日期 | YYYY-MM-DD |
 | 上线 | <commit、image、上线后检查的结果；没有部署写"无"> |
 | 大小 | <S = 1 分 / M = 3 分 / L = 8 分> |
-| 确认人 | <people.csv 的简称，不能是贡献人；还没确认写"待确认"> |
+| 确认人 | <roles.csv 的负责人简称，不能是贡献人；还没确认写"待确认"> |
 
 ## 1. 做了什么
 
@@ -131,7 +133,7 @@ GitHub 不允许作者批准自己的 PR，所以每个文件夹登记两个人�
 
 1. **先查部署结果**：各岗位"进行中"里的核对。
 2. **再做期货 PR 5–9**：PR 5、6 在 Risk，PR 7 在 Researcher，PR 8、9 在 Trader。PR 5 改账户快照时顺手加上 IBKR 应计利息，基金 Scorecard 就不用再改账户代码；PR 6 的 Flex 对账也用来核对每月入账的利息。
-3. **最后做基金 Scorecard**（Account Owner，PR 12–14）：用到期货 PR 5、6 的结果。
+3. **最后做基金 Scorecard PR 14、15**（Account Owner）：用到期货 PR 5、6 的结果。PR 12、13 不依赖期货 PR，2026-12-30 决定提前做，已写完、等验收。
 4. **还没排进顺序的**：按调仓时间点运行（Researcher）、架构评审 7.2–7.6（Ops）和其他条目，开始前再定。7.2 影响下单安全，建议排在按调仓时间点运行之前。
 5. **Agent PR 3**（Ops）：不改交易代码，和上面几项没有先后依赖。
 
@@ -147,23 +149,43 @@ PR 编号沿用原来的计划：期货 PR 来自 12-25 的计划，Scorecard PR
 - **需求登记表**：实现状态变了，就更新 [requirements.yaml](../1_Functional_requirements/requirements.yaml)。
 - **Schema**：运行记录的格式变了，就同步改 `docs/3_architecture/Data_architecture/D3_physical/schemas/`，并让 `tests/integration_test/test_record_schemas.py` 通过。
 - **图**：发现图本身画错了，在同一个 PR 里改图；C1、C2 只在 Architect 明确同意时才改。不手改生成的文件，生成出错时修文档或代码，不绕过检查。
-- **架构文档**：按 `.claude/rules/architecture-docs.md` 同步，运行对应的 `make diagrams`、`make data-diagrams`、`make infra-diagrams`、`make test-diagrams`。
+- **`docs/` 的更新顺序**：按 `.claude/rules/architecture-docs.md` 第 2 节，从需求、核心登记、架构、运行结果到 CI/CD 依次检查和更新，运行对应的 make 命令。
 - **成本**：改到数据量、模型、调用次数或 AWS 资源时，同步更新 Infra README 第 6 节的费用。
 - **报告样例**：改到回测报告、每日仿真、实盘报告、投资人报告或两个 dashboard 的格式时，用 strategy_example 的数据重新生成 `docs/4_Deployed_Schedule/report_example/` 里对应的样例。
 - **测试**：`uv run pytest` 全部通过；交易相关的验证只在 dev 的 paper 账户做。
-- **演示**：`docs/6_presentation/` 里的演示随 PR 更新，来源变了就运行 `make presentation`、`make functional-requirements`；`archive/` 里的不改。
+- **演示**：`docs/6_presentation/` 里的演示不随 PR 更新，只在有人明确要求时运行 `make presentation`，旧的一版自动移进 `archive/`；`archive/` 里的不改。
 - **合并后**：运行 `make gitnexus` 重建索引。
 
-## 6. 生成和检查
+## 6. CI 自动检查什么
+
+CI 指 GitHub 在每个 PR 上自动运行的检查，写在 `.github/workflows/`。合并进 `main`，并在 GitHub 的 `main` 分支设置里设成必须通过以后，才会拦下 PR。
+
+- **测试**（`ci.yml`）：分 3 组同时跑 `pytest`（unit、integration 和 functional、doctest），再跑一次 `cdk synth`。不登录 AWS，不用密钥。
+- **PR 批准**（[.github/CODEOWNERS](../../.github/CODEOWNERS)，llx，2026-12-30）：每个 PR 不管改哪个文件，都要 llx（`Liangxiao-LI`）批准才能合并。这个文件进了 `main`，并在 `main` 的分支设置里打开"Require review from Code Owners"以后才生效。GitHub 不让作者批准自己的 PR，所以 llx 自己的 PR 由仓库所有者 zsj 看过后用 ruleset 的 bypass 合并。
+- **岗位职责范围**（`role-scope.yml`，**现在停用**：roles.csv 里每个岗位都有 GitHub 用户名以后，把 GitHub 仓库变量 `ROLE_SCOPE_ENABLED` 设成 `true` 才开始运行）：PR 改到别人负责的文件时不通过，负责那个文件的岗位在 GitHub 上批准后自动变成通过。批准后又推了新 commit，要重新批准。
+
+一个文件归哪个岗位，按下表判断：
+
+| 文件 | 归谁 |
+| --- | --- |
+| 模块 README"谁验收哪个 component"表里的代码 | 表里的"负责岗位"（workspace.dsl 的 `Owner-` tag） |
+| `tests/unit_test/` 里的测试 | 和它测的代码文件相同；对不上代码文件的不检查 |
+| `docs/5_CICD/<岗位>/next_update/` | 这个文件夹的岗位 |
+| 其他测试、其他文档、README | 不检查：每次改代码都要一起改 |
+| 其他文件：`infra/`、`.github/`、`.claude/`、`Makefile`、没有登记岗位的代码，以及 roles.csv、workspace.dsl、owners.py | Developer |
+
+这个检查用来防误改，防不住故意绕过：能推 branch 的人也能改 workflow，但改动会显示在 PR 里。
+
+## 7. 生成和检查
 
 图都由 `make role-diagram` 生成（`make functional-requirements` 也会运行它），不手改：
 
-- **owner.svg、code.svg**：来源是 [requirements.yaml](../1_Functional_requirements/requirements.yaml)。改负责人时改 `A`、`R`、`acceptor`，改对应代码时改 `evidence` 的 `code`、`tests`。每个代码文件由谁验收见各模块 README 的"谁验收哪个 component"表。
-- **ci-cd-overview.svg**：条数和验收岗位从 requirements.yaml、workspace.dsl 读取，步骤写在 `render/ci-cd.py` 里，和 [I2 计算](../3_architecture/Infra_architecture/I2_Compute/README.md) 第 4 节的发布流程一起改。
+- **owner.svg、code.svg**：来源是 [requirements.yaml](../1_Functional_requirements/requirements.yaml)。改负责人时改 `A`、`R`、`acceptor`，改对应代码时改 `evidence` 的 `code`、`tests`。每个代码文件由谁负责、谁验收见各模块 README 的"谁验收哪个 component"表。
+- **ci-cd-overview.svg**：第 3 步的模块从 requirements.yaml 的 `R` 读取，业务岗位和 Developer 合作写的模块只列在业务岗位，Ops 只列没有业务岗位写的模块和 `infra`，第 5 步验收的模块从 workspace.dsl 读取，5_Ops 的三个岗位合成一行 Ops。第 8 步每个岗位看哪份 report 写在 `render/ci-cd.py` 的 `READS` 里，只能用 `docs/4_Deployed_Schedule/report_example/` 里有的，找不到文件就报错。步骤也写在 `render/ci-cd.py` 里，和 [I2 计算](../3_architecture/Infra_architecture/I2_Compute/README.md) 第 4 节的发布流程一起改。
 - **contribution-overview.svg**：贡献从各岗位的 `history/` 读取，实现状态从 requirements.yaml 读取。一条需求出现在几个文件里时，取各文件占比的平均。
 
 生成贡献图前会先检查，任何一项不通过就报错停下：
 
 - 6 份 `next_update.md` 都在，都有第 3.2 节的三个章节，每个改动都写了 8 项。
-- `history/` 里每条需求的占比合计 100%，写了证据，贡献人在 people.csv 里，确认人不是贡献人。
+- `history/` 里每条需求的占比合计 100%，写了证据，贡献人在 roles.csv 里，确认人不是贡献人。
 - requirements.yaml 里每条"已实现"的需求都有贡献记录。

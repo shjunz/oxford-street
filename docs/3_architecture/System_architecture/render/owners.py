@@ -1,8 +1,10 @@
 """
 owners.py - Business acceptance role of every C3 component, and the generated tables in the module READMEs.
 
-workspace.dsl tags each component with one "Owner-<role>" (the role that signs off its business rules) and any
-number of "Collab-<role>" (roles that use its results). compact-labels.py draws the owner on the C3 box;
+workspace.dsl tags each component with one "Owner-<role>" (the role that is responsible for the file: a pull request of
+anyone else that changes it needs this role's approval, .github/scripts/role_scope.py) and any number of "Collab-<role>"
+(roles that use its results). The owner also signs off the business rules, unless "Accept-<role>" names another role, as
+for the risk code that Risk writes itself. compact-labels.py draws the role that signs off on the C3 box;
 this script writes, between the markers below, one table per module README. Run as a script (by
 `make diagrams`) it stops with an error when a component has no owner or two, a tag names an unknown role,
 or a README has lost its markers. The roles are listed in docs/2_Core_Entity/Role_Entity/roles.csv, one row each.
@@ -27,6 +29,7 @@ with open(ROLES_CSV, encoding="utf-8") as f:
     ROLES = {row["tag 代码"]: (row["岗位"], row["C3 简称"]) for row in csv.DictReader(f)}
 OWNER = "Owner-"
 COLLAB = "Collab-"
+ACCEPT = "Accept-"
 
 # Code status tags -> text in the README tables; no tag = implemented
 CODE_STATUS = {"TBD": "待确认", "Planned": "计划", "Partial": "部分实现"}
@@ -42,6 +45,7 @@ READMES = {
     "execution": "src/oxs/execution/README.md",
     "research": "src/oxs/research/README.md",
     "hypothesis": "src/oxs/agent_hypothesis/README.md",
+    "fund": "src/oxs/fund/README.md",
     "runtime": "src/oxs/runtime/README.md",
     "strategyLoader": "src/oxs/strategy_loader/README.md",
     "brokerInterface": "src/oxs/broker_interface/README.md",
@@ -117,6 +121,28 @@ def owner_of(tags):
     return sorted(t[len(OWNER):] for t in tags if t.startswith(OWNER))
 
 
+def acceptor_of(tags):
+    """
+    Role key that signs off a component: its "Accept-" tag, else its owner.
+
+    Parameters
+    ----------
+    tags : set of str
+        Tags of the component.
+
+    Returns
+    -------
+    acceptor : str
+        Role key.
+
+    Examples
+    --------
+    >>> acceptor_of({"Owner-Risk", "Collab-PM"}), acceptor_of({"Owner-Risk", "Accept-Architect"})
+    ('Risk', 'Architect')
+    """
+    return next((t[len(ACCEPT):] for t in sorted(tags) if t.startswith(ACCEPT)), None) or owner_of(tags)[0]
+
+
 def collaborators_of(tags):
     """
     Role keys of the collaborator tags of a component, in ROLES order.
@@ -159,7 +185,10 @@ def check(components, root):
         owners = owner_of(c["tags"])
         if len(owners) != 1:
             errors.append(f"workspace.dsl: {cid}（{c['name']}）要有且只有一个 {OWNER}<岗位> tag，现在是 {owners}")
-        for key in owners + collaborators_of(c["tags"]):
+        accept = [t[len(ACCEPT):] for t in c["tags"] if t.startswith(ACCEPT)]
+        if len(accept) > 1:
+            errors.append(f"workspace.dsl: {cid}（{c['name']}）最多一个 {ACCEPT}<岗位> tag，现在是 {accept}")
+        for key in owners + accept + collaborators_of(c["tags"]):
             if key not in ROLES:
                 errors.append(f"workspace.dsl: {cid} 的岗位 {key} 不在 Core_Entity/Role_Entity/roles.csv 里")
         if c["container"] not in READMES:
@@ -207,13 +236,14 @@ def owner_table(components, container):
         Markdown table, one row per component.
     """
     rows = sorted((c for c in components.values() if c["container"] == container), key=lambda c: c["order"])
-    lines = ["| C3 分组 | 状态 | 验收岗位 | 协作岗位 | component |", "| --- | --- | --- | --- | --- |"]
+    lines = ["| C3 分组 | 状态 | 负责岗位 | 验收岗位 | 协作岗位 | component |", "| --- | --- | --- | --- | --- | --- |"]
     for c in rows:
         owner = "、".join(ROLES.get(k, (k,))[0] for k in owner_of(c["tags"]))
+        accept = ROLES[acceptor_of(c["tags"])][0]
         collab = "、".join(ROLES.get(k, (k,))[0] for k in collaborators_of(c["tags"])) or "—"
         # A file name is code; a planned box is named by what it will do
         name = f"`{c['name']}`" if re.search(r"\.\w+$", c["name"]) else c["name"]
-        lines.append(f"| {c['group'] or '—'} | {status_of(c['tags'])} | {owner} | {collab} | {name} |")
+        lines.append(f"| {c['group'] or '—'} | {status_of(c['tags'])} | {owner} | {accept} | {collab} | {name} |")
     return "\n".join(lines)
 
 

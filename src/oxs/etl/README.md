@@ -18,25 +18,25 @@ Business Overview 指这个模块替谁做什么、在整个系统的哪一步�
 
 ### 谁验收哪个 component
 
-下表列出本模块 C3 图上每个 component 的验收岗位（审查它的业务规则、确认结果对不对）和协作岗位（用到它的结果），C3 图上每个框也标着验收岗位。各岗位的职责范围见 [根目录 README](../../../README.md) 第 3 部分。
+下表列出本模块 C3 图上每个 component 的负责岗位（别人改这个文件时要它批准）、验收岗位（审查它的业务规则、确认结果对不对）和协作岗位（用到它的结果），C3 图上每个框也标着验收岗位。各岗位的职责范围见 [根目录 README](../../../README.md) 第 3 部分。
 
 <!-- component-owners:start（make diagrams 从 workspace.dsl 生成，不要手改） -->
-| C3 分组 | 状态 | 验收岗位 | 协作岗位 | component |
-| --- | --- | --- | --- | --- |
-| 行情下载 | 已实现 | ETL / Researcher | Operations / Quant Developer | `extraction/market/extract_market.py` |
-| 行情下载 | 已实现 | ETL / Researcher | Operations / Quant Developer | `extraction/market/ibkr/extract_ibkr.py` |
-| 数据清洗 | 部分实现 | ETL / Researcher | Operations / Quant Developer | `transform/market/transform_market.py` |
-| 数据清洗 | 已实现 | ETL / Researcher | — | `transform/market/ibkr/transform_ibkr.py` |
-| 数据清洗 | 已实现 | ETL / Researcher | Execution / Trader | `transform/market/ibkr/instruments.py` |
-| 数据清洗 | 已实现 | ETL / Researcher | — | `unify.py` |
-| 数据清洗 | 已实现 | ETL / Researcher | Simulation / Performance | `gold.py` |
-| 数据清洗 | 已实现 | ETL / Researcher | Execution / Trader | `transform/market/ibkr/calendars.py` |
-| 运行流程 | 已实现 | ETL / Researcher | Operations / Quant Developer | `workflow/workflow_md.py` |
-| 运行流程 | 已实现 | ETL / Researcher | Operations / Quant Developer | `workflow/workflow_fn.py` |
-| 共享特征 | 部分实现 | ETL / Researcher | Strategy / Portfolio Manager | `feature.py` |
-| 新闻下载 | 已实现 | ETL / Researcher | Strategy / Portfolio Manager | `extraction/news/extract_news.py` |
-| 新闻下载 | 已实现 | ETL / Researcher | Strategy / Portfolio Manager | `extraction/news/fed/extract_fed.py` |
-| 文件布局 | 已实现 | ETL / Researcher | Operations / Quant Developer | `paths.py` |
+| C3 分组 | 状态 | 负责岗位 | 验收岗位 | 协作岗位 | component |
+| --- | --- | --- | --- | --- | --- |
+| 行情下载 | 已实现 | Researcher | Researcher | Developer | `extraction/market/extract_market.py` |
+| 行情下载 | 已实现 | Researcher | Researcher | Developer | `extraction/market/ibkr/extract_ibkr.py` |
+| 数据清洗 | 部分实现 | Researcher | Researcher | Developer | `transform/market/transform_market.py` |
+| 数据清洗 | 已实现 | Researcher | Researcher | — | `transform/market/ibkr/transform_ibkr.py` |
+| 数据清洗 | 已实现 | Researcher | Researcher | Trader | `transform/market/ibkr/instruments.py` |
+| 数据清洗 | 已实现 | Researcher | Researcher | — | `unify.py` |
+| 数据清洗 | 已实现 | Researcher | Researcher | — | `gold.py` |
+| 数据清洗 | 已实现 | Researcher | Researcher | Trader | `transform/market/ibkr/calendars.py` |
+| 运行流程 | 已实现 | Researcher | Researcher | Developer | `workflow/workflow_md.py` |
+| 运行流程 | 已实现 | Researcher | Researcher | Developer | `workflow/workflow_fn.py` |
+| 共享特征 | 部分实现 | Researcher | Researcher | Portfolio Manager | `feature.py` |
+| 新闻下载 | 已实现 | Researcher | Researcher | Portfolio Manager | `extraction/news/extract_news.py` |
+| 新闻下载 | 已实现 | Researcher | Researcher | Portfolio Manager | `extraction/news/fed/extract_fed.py` |
+| 文件布局 | 已实现 | Researcher | Researcher | Developer | `paths.py` |
 <!-- component-owners:end -->
 
 ## 02. Business Workflow

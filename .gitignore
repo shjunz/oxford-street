@@ -233,6 +233,12 @@ strategy/*/data/
 strategy/*/records/*.bak
 strategy/*/deployments/*/records/*.bak
 
+# Funds hold investors' names and money and this repository is public: only the example with virtual clients is
+# committed; the others live in S3 and on the machine that writes the reports
+/fund_record/*
+!/fund_record/example/
+/fund_record/example/records/
+
 # Local copy of the hand-written docs/ files, kept in sync by `make docs-copy` / `make docs-copy-watch`
 /docs/copy/
 

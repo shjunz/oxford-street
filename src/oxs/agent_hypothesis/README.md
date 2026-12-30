@@ -18,23 +18,23 @@ Business Overview 指这个模块替谁做什么、在整个系统的哪一步�
 
 ### 谁验收哪个 component
 
-下表列出本模块 C3 图上每个 component 的验收岗位（审查它的业务规则、确认结果对不对）和协作岗位（用到它的结果），C3 图上每个框也标着验收岗位。各岗位的职责范围见 [根目录 README](../../../README.md) 第 3 部分。
+下表列出本模块 C3 图上每个 component 的负责岗位（别人改这个文件时要它批准）、验收岗位（审查它的业务规则、确认结果对不对）和协作岗位（用到它的结果），C3 图上每个框也标着验收岗位。各岗位的职责范围见 [根目录 README](../../../README.md) 第 3 部分。
 
 <!-- component-owners:start（make diagrams 从 workspace.dsl 生成，不要手改） -->
-| C3 分组 | 状态 | 验收岗位 | 协作岗位 | component |
-| --- | --- | --- | --- | --- |
-| 入口和配置 | 已实现 | Operations / Quant Developer | ETL / Researcher | `__main__.py` |
-| 入口和配置 | 已实现 | ETL / Researcher | Operations / Quant Developer | `config.yaml` |
-| 运行流程 | 已实现 | ETL / Researcher | Strategy / Portfolio Manager | `workflow_hy.py` |
-| agents：三个 agent | 已实现 | Strategy / Portfolio Manager | ETL / Researcher | `agents/supervisor.py` |
-| agents：三个 agent | 已实现 | Strategy / Portfolio Manager | ETL / Researcher | `agents/hypothesis.py` |
-| agents：三个 agent | 已实现 | Strategy / Portfolio Manager | ETL / Researcher | `agents/critic.py` |
-| engines：两个引擎 | 已实现 | Strategy / Portfolio Manager | ETL / Researcher | `engines/native.py` |
-| engines：两个引擎 | 已实现 | Strategy / Portfolio Manager | ETL / Researcher | `engines/graph.py` |
-| common：共用 | 已实现 | Strategy / Portfolio Manager | ETL / Researcher | `common/desk.py` |
-| common：共用 | 已实现 | Operations / Quant Developer | ETL / Researcher | `common/chat_agent.py` |
-| common：共用 | 已实现 | Operations / Quant Developer | ETL / Researcher | `common/llm.py` |
-| 评审 | 已实现 | ETL / Researcher | — | `review.py` |
+| C3 分组 | 状态 | 负责岗位 | 验收岗位 | 协作岗位 | component |
+| --- | --- | --- | --- | --- | --- |
+| 入口和配置 | 已实现 | Developer | Developer | Researcher | `__main__.py` |
+| 入口和配置 | 已实现 | Researcher | Researcher | Developer | `config.yaml` |
+| 运行流程 | 已实现 | Researcher | Researcher | Portfolio Manager | `workflow_hy.py` |
+| agents：三个 agent | 已实现 | Portfolio Manager | Portfolio Manager | Researcher | `agents/supervisor.py` |
+| agents：三个 agent | 已实现 | Portfolio Manager | Portfolio Manager | Researcher | `agents/hypothesis.py` |
+| agents：三个 agent | 已实现 | Portfolio Manager | Portfolio Manager | Researcher | `agents/critic.py` |
+| engines：两个引擎 | 已实现 | Portfolio Manager | Portfolio Manager | Researcher | `engines/native.py` |
+| engines：两个引擎 | 已实现 | Portfolio Manager | Portfolio Manager | Researcher | `engines/graph.py` |
+| common：共用 | 已实现 | Portfolio Manager | Portfolio Manager | Researcher | `common/desk.py` |
+| common：共用 | 已实现 | Developer | Developer | Researcher | `common/chat_agent.py` |
+| common：共用 | 已实现 | Developer | Developer | Researcher | `common/llm.py` |
+| 评审 | 已实现 | Researcher | Researcher | — | `review.py` |
 <!-- component-owners:end -->
 
 ## 02. Business Workflow

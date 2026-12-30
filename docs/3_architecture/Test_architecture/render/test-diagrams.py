@@ -35,6 +35,7 @@ CONTAINERS = {
     "post": ("Post-trade 风控", "src/oxs/risk/post_trade"),
     "research": ("策略研究", "src/oxs/research"),
     "hypothesis": ("经济假设", "src/oxs/agent_hypothesis"),
+    "fund": ("基金", "src/oxs/fund"),
     "runtime": ("任务运行与存储", "src/oxs/runtime"),
     "loader": ("策略加载", "src/oxs/strategy_loader"),
     "brokerif": ("券商接口定义", "src/oxs/broker_interface"),
@@ -61,6 +62,11 @@ GROUPS = [
      ["engines/graph.py", "agents/supervisor.py", "agents/hypothesis.py", "agents/critic.py", "common/chat_agent.py",
       "compare.py"], "HY2"),
     ("unit", "假设评审", ["hypothesis"], ["agent_hypothesis/test_review.py"], ["review.py", "__main__.py"], "HY4 HY5"),
+    ("unit", "基金净值、费用、份额", ["fund"], ["fund/test_accounting.py"], ["accounting.py"], "FS3"),
+    ("unit", "基金的文件和策略盈亏", ["fund"], ["fund/test_fund_files.py", "fund/test_strategy_results.py"],
+     ["fund_files.py", "strategy_results.py"], "FS1 FS2 FS3"),
+    ("unit", "基金指标和两份报告", ["fund"], ["fund/test_figures.py", "fund/test_workflow_fs.py"],
+     ["figures.py", "workflow_fs.py", "__main__.py", "scorecard.py", "statement.py", "report_page.py"], "FS1 FS2 FS3 FS4 FS5"),
     ("unit", "证券主表、交易日历、换月日历", ["etl"],
      ["etl/transform/market/ibkr/test_instruments.py", "etl/transform/market/ibkr/test_calendars.py"],
      ["transform/market/ibkr/instruments.py", "transform/market/ibkr/calendars.py"], "MD4"),
@@ -128,6 +134,7 @@ GROUPS = [
     ("unit", "S3 bucket 和保留规则", ["common"], ["infra/test_storage_stack.py"], ["infra/storage_stack.py"], ""),
     ("unit", "告警邮件文字", ["common"], ["infra/test_alert_messages.py"], ["infra/alert_messages.py"], ""),
     ("unit", "部署设置和策略清单", ["common"], ["infra/test_deploy_config.py"], ["infra/deploy_config.py"], ""),
+    ("unit", "CI 岗位职责范围", ["common"], ["infra/test_role_scope.py"], [".github/scripts/role_scope.py"], ""),
     ("unit", "VPC 和 security group", ["common"], ["infra/test_network_stack.py"], ["infra/network_stack.py"], ""),
     ("unit", "IAM role、SSM 参数", ["common"], ["infra/test_identity_stack.py"], ["infra/identity_stack.py"], ""),
     ("unit", "ECS、ECR 和 schedule", ["common"], ["infra/test_compute_stack.py"], ["infra/compute_stack.py"], ""),
@@ -234,7 +241,7 @@ def problems(groups, counts, rows):
     covered = set()
     for g in groups:
         folder = ROOT / CONTAINERS[g["containers"][0]][1]
-        covered |= {ROOT / c if c.startswith(("src/", "infra/")) else folder / c for c in g["code"]}
+        covered |= {ROOT / c if c.startswith(("src/", "infra/", ".github/")) else folder / c for c in g["code"]}
     errors += [f"{p.relative_to(ROOT)}: 没有这个文件" for p in sorted(covered) if not p.exists()]
     errors += [f"{p.relative_to(ROOT)}: 没有写在任何一组的代码里" for p in sorted((ROOT / "src/oxs").rglob("*.py"))
                if p.name != "__init__.py" and p not in covered]

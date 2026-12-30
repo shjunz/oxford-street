@@ -30,6 +30,7 @@ C1–C3 的箭头起点是数据源，终点是处理这一步的代码所在的
 | [Workflow_HY](C2_Container/HY_Hypothesis/Workflow_HY.svg) | [C2_HY](C2_Container/HY_Hypothesis/C2_HY.svg) | research_hypothesis 经济假设和人工评审（HY1–HY5） | `oxs-research` 每个交易日 17:15（芝加哥时间），在新闻下载之后；review 手动 |
 | [Workflow_BT](C2_Container/BT_Backtest/Workflow_BT.svg) | [C2_BT](C2_Container/BT_Backtest/C2_BT.svg) | backtest 历史数据回测（BT1–BT2） | Developer 在本机手动，`python -m oxs.simulation backtest {name}` |
 | [Workflow_DS](C2_Container/DS_DailySim/Workflow_DS.svg) | [C2_DS](C2_Container/DS_DailySim/C2_DS.svg) | daily_sim 每日仿真（DS1–DS2） | 每个交易日 data_update 成功后（代码已有，还没部署） |
+| [Workflow_FS](C2_Container/FS_FundReport/Workflow_FS.svg) | [C2_FS](C2_Container/FS_FundReport/C2_FS.svg) | 基金 Scorecard 和投资人对账单（FS1–FS5） | 人工，`python -m oxs.fund flow / scorecard / statement {fund}` |
 
 每张图的表格写了这一步做什么；下面只写表里没有的规则：
 
@@ -40,6 +41,7 @@ C1–C3 的箭头起点是数据源，终点是处理这一步的代码所在的
 - **research_hypothesis**：当天的 token 到上限时不再调用，任务标出触顶后正常结束；当月 Bedrock 的用量超过 $2 时发邮件通知，到 $3 时由 `oxs-research-budget` 停用 schedule（[基础设施架构](../Infra_architecture/README.md) AD-65）。
 - **daily_sim**：从策略上线日起运行，paper 和真实账户都跑，不连 IBKR。触发方式和 ECS task 未定义，见 [data_registry.md](../../2_Core_Entity/Data_Entity/data_registry.md) R8。
 - **backtest**：只用历史数据，不需要 paper 或真实账户；实盘交易和仿真交易互不调用。回测报告 PDF、每日回测收益写入本机的运行记录，不上传 S3。策略上线（LC7，先 paper 账户，再真实账户）前必须看过回测报告（LC6）。
+- **基金报告**：只读策略已有的盈亏，不连 IBKR、不下单，不在 AWS 上定时运行。每次从第一笔入金重算，所以过去任何一天的报告都能重新生成；发出去的报告（`--issue`）另存一份，不覆盖。
 
 rebalance 和 performance 都按 deployment 运行：deployment 是一个策略在一个账户上的一段运行，登记在 `strategy/deployments.yaml`，一个账户同一时间只有一个 deployment，schedule 的命令带 `--deployment {id}`。"本策略"指这个 deployment：TK5 取回、TK6 保存的是 deployment 文件夹 `strategy/{name}/deployments/{id}/` 的 `records/`（这个文件出现之前的 deployment 用策略文件夹），任务锁是账户的锁；RB7、PF1–PF3 只看、只撤订单号前缀是这个 deployment id 的订单，撤单和 RB14 提交订单前都先核对账户 fence `accounts/{账户}/_meta/deployment.json`，fence 写的是别的 deployment 时不撤单、不下单。切换账户上的策略、每次运行写的日志行和两个 dashboard（`OXS-Infra`、`OXS-Strategy`）见 [oxs.live](../../../src/oxs/live/README.md#deployment策略在哪个账户上运行) 和[基础设施架构](../Infra_architecture/README.md) AD-59、AD-60。
 
@@ -94,5 +96,6 @@ TK 步骤指每个 ECS task 开始和结束时的步骤：怎么启动（TK1）�
 | 任务运行与存储 | 共享库 | `src/oxs/runtime/` | [src/oxs/runtime/README.md](../../../src/oxs/runtime/README.md) |
 | 策略研究 | 研究用的函数库 | `src/oxs/research/` | [src/oxs/research/README.md](../../../src/oxs/research/README.md) |
 | 经济假设 | 命令行（research_hypothesis，AWS 上每个交易日定时运行） | `src/oxs/agent_hypothesis/` | [src/oxs/agent_hypothesis/README.md](../../../src/oxs/agent_hypothesis/README.md) |
+| 基金 | 命令行（手动）：投资人的份额和费用、基金 Scorecard、投资人对账单 | `src/oxs/fund/` | [src/oxs/fund/README.md](../../../src/oxs/fund/README.md) |
 
 C3 图上一个小块 = 一个代码文件，C4 图画出同一个文件里的函数和类。C3 小块的底色是代码状态：蓝底已实现、黄底部分实现、灰色虚线框计划、橙色点线框待确认；框里的方括号是部署状态：[prod·paper]、[未部署]、[只在本机]。每张 C3 图的图例"框怎么看"列出本图用到的状态。图上画的都是已经决定的设计；代码还没做到的地方列在 [docs/5_CICD/](../../5_CICD/README.md) 各岗位的 `next_update.md`。

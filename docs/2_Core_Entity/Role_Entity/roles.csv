@@ -1,10 +1,10 @@
-岗位,C3 简称,tag 代码,文件夹
-Account Owner,Account Owner,Account,0_Account_Owner
-Researcher,Researcher,Researcher,1_Researcher
-Portfolio Manager,PM,PM,2_PM
-Risk,Risk,Risk,3_Risk
-Trader,Trader,Trader,4_Trader
-Product Manager,Product Manager,Product,5_Ops
-Architect,Architect,Architect,5_Ops
-Developer,Developer,Developer,5_Ops
-待确认,待确认,TBD,
+岗位,C3 简称,tag 代码,文件夹,负责人,GitHub 用户名
+Account Owner,Account Owner,Account,0_Account_Owner,zsj,shjunz
+Researcher,Researcher,Researcher,1_Researcher,zsj,shjunz
+Portfolio Manager,PM,PM,2_PM,zsj,shjunz
+Risk,Risk,Risk,3_Risk,gsh,待填
+Trader,Trader,Trader,4_Trader,gsh,待填
+Product Manager,Product Manager,Product,5_Ops,llx,Liangxiao-LI
+Architect,Architect,Architect,5_Ops,llx,Liangxiao-LI
+Developer,Developer,Developer,5_Ops,llx,Liangxiao-LI
+待确认,待确认,TBD,,,

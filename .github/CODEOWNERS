@@ -1,12 +1,8 @@
-# Who has to approve a pull request that changes a next_update folder (docs/5_CICD/README.md, section 2).
-# One approval per folder is enough, and nobody can approve their own pull request, so every folder has a second name.
-# Takes effect only with "Require review from Code Owners" switched on for main in the GitHub settings.
-# gsh's GitHub user name is not known yet: until it is added to 3_Risk and 4_Trader, the two others approve there.
+# Every pull request needs the approval of Liangxiao-LI, whatever file it changes (docs/5_CICD/README.md, section 6).
+# One line and one name on purpose: with two names on a line either approval is enough, and a later line for a path
+# replaces this one.
+# Takes effect once this file is on main and "Require review from Code Owners" is switched on for main in the GitHub settings.
+# GitHub does not let authors approve their own pull request: the repository owner (shjunz) merges those of Liangxiao-LI
+# with the bypass of the main ruleset.
 
-/docs/5_CICD/people.csv                      @Liangxiao-LI @shjunz
-/docs/5_CICD/0_Account_Owner/next_update/    @shjunz @Liangxiao-LI
-/docs/5_CICD/1_Researcher/next_update/       @shjunz @Liangxiao-LI
-/docs/5_CICD/2_PM/next_update/               @shjunz @Liangxiao-LI
-/docs/5_CICD/3_Risk/next_update/             @Liangxiao-LI @shjunz
-/docs/5_CICD/4_Trader/next_update/           @Liangxiao-LI @shjunz
-/docs/5_CICD/5_Ops/next_update/              @Liangxiao-LI @shjunz
+*    @Liangxiao-LI

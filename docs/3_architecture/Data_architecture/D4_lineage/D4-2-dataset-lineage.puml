@@ -43,6 +43,9 @@ skinparam rectangle<<cat>> {
 skinparam rectangle<<res>> {
   BackgroundColor $C_RES
 }
+skinparam rectangle<<fnd>> {
+  BackgroundColor $C_FND
+}
 skinparam rectangle<<ext>> {
   BackgroundColor $C_EXT
 }
@@ -121,6 +124,17 @@ package "6　新闻和经济假设（不连 IBKR）" as R $C_PIPE {
   rectangle "HY4–HY5　Researcher 评审\n采用或否决，否决写原因\n<b>任务</b>　人工（review 命令）" as Rs5 <<step>>
   rectangle "<b>research.hypothesis_review</b>\n→ <b>RES-4</b> HypothesisReview" as Ro5 <<res>> <<output>>
 }
+package "7　基金（不连 IBKR，不下单）" as N $C_PIPE {
+  rectangle "Account Owner（flow 命令）\n<b>FND-2</b>　fund.investor" as Ni1 <<none>> <<input>>
+  rectangle "FS1　记录入金、赎回、更正，只追加\n<b>任务</b>　人工（flow 命令）" as Ns1 <<step>>
+  rectangle "<b>fund.capital_flow</b>\n→ <b>FND-3</b> CapitalFlow" as No1 <<fnd>> <<output>>
+  rectangle "<b>FND-1</b>　fund.fund\n<b>FND-3</b>　fund.capital_flow\n<b>EXE-5</b>　run_output.strategy_pnl\n<b>CAT-11</b>　run_output.report（只有回测基金）" as Ni2 <<none>> <<input>>
+  rectangle "FS2–FS3　合并各策略盈亏，算净值\n每笔入金单独扣管理费、业绩报酬\n<b>任务</b>　人工（scorecard、statement 命令）" as Ns2 <<step>>
+  rectangle "<b>fund.fund_daily</b>\n→ <b>FND-4</b> FundDaily\n<b>fund.investor_lot</b>\n→ <b>FND-5</b> InvestorLot\n<b>fund.allocation</b>\n→ <b>FND-6</b> Allocation" as No2 <<fnd>> <<output>>
+  rectangle "<b>FND-1</b>　fund.fund\n<b>FND-2</b>　fund.investor\n<b>FND-4</b>　fund.fund_daily\n<b>FND-5</b>　fund.investor_lot\n<b>FND-6</b>　fund.allocation\n<b>MKT-1</b>　gold.daily_bar（基准）" as Ni3 <<none>> <<input>>
+  rectangle "FS4　写基金 Scorecard\nFS5　写投资人对账单\n带 --issue 时另存一份，不再覆盖\n<b>任务</b>　人工（scorecard、statement 命令）" as Ns3 <<step>>
+  rectangle "<b>fund.issued_report</b>\n→ <b>FND-7</b> IssuedReport" as No3 <<fnd>> <<output>>
+}
 package "4　调仓与同步券商" as D $C_PIPE {
   rectangle "strategy_input.signal_panel" as Di1 <<none>> <<input>>
   rectangle "RB5　算每日权重\n<b>任务</b>　$cmd("trading_round_{strategy} · rebalance")" as Ds1 <<step>>
@@ -196,6 +210,12 @@ Ri4 -right-> Rs4
 Rs4 -right-> Ro4
 Ri5 -right-> Rs5
 Rs5 -right-> Ro5
+Ni1 -right-> Ns1
+Ns1 -right-> No1
+Ni2 -right-> Ns2
+Ns2 -right-> No2
+Ni3 -right-> Ns3
+Ns3 -right-> No3
 Di1 -right-> Ds1
 Ds1 -right-> Do1
 Di2 -right-> Ds2
@@ -221,7 +241,7 @@ Es4 -right-> Eo4
 Ei5 -right-> Es5
 Es5 -right-> Eo5
 
-' 隐藏的线固定上下顺序：左边 1 → 2 → 3 → 6，右边 4 → 5
+' 隐藏的线固定上下顺序：左边 1 → 2 → 3 → 6 → 7，右边 4 → 5
 Ai1 -[hidden]down-> Ai2
 As1 -[hidden]down-> As2
 Ao1 -[hidden]down-> Ao2
@@ -270,6 +290,15 @@ Ro3 -[hidden]down-> Ro4
 Ri4 -[hidden]down-> Ri5
 Rs4 -[hidden]down-> Rs5
 Ro4 -[hidden]down-> Ro5
+Ri5 -[hidden]down-> Ni1
+Rs5 -[hidden]down-> Ns1
+Ro5 -[hidden]down-> No1
+Ni1 -[hidden]down-> Ni2
+Ns1 -[hidden]down-> Ns2
+No1 -[hidden]down-> No2
+Ni2 -[hidden]down-> Ni3
+Ns2 -[hidden]down-> Ns3
+No2 -[hidden]down-> No3
 Di1 -[hidden]down-> Di2
 Ds1 -[hidden]down-> Ds2
 Do1 -[hidden]down-> Do2

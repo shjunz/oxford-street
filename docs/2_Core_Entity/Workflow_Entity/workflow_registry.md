@@ -11,7 +11,7 @@
 
 ## R4 步骤
 
-步骤编号是 D4.2 的线、D4.1 的步骤、D4.3 的每一步共用的 ID。编号只有一套，全表就是下面这张，C4 的任务流程图（C2_Container/ 的各任务文件夹）、I2 计算与调度图和 D 图直接用，同一个编号在各处是同一步。编号由场景前缀和序号组成，场景前缀如下：LC 策略生命周期、TK 任务启动和文件存取、RB rebalance、PF performance、MD data_update、FN data_update_fed、HY research_hypothesis、BT backtest、DS daily_sim。带小数点的是子步骤；只写 RB7 时指 RB7.1–RB7.3 全部。
+步骤编号是 D4.2 的线、D4.1 的步骤、D4.3 的每一步共用的 ID。编号只有一套，全表就是下面这张，C4 的任务流程图（C2_Container/ 的各任务文件夹）、I2 计算与调度图和 D 图直接用，同一个编号在各处是同一步。编号由场景前缀和序号组成，场景前缀如下：LC 策略生命周期、TK 任务启动和文件存取、RB rebalance、PF performance、MD data_update、FN data_update_fed、HY research_hypothesis、BT backtest、DS daily_sim、FS 基金报告。带小数点的是子步骤；只写 RB7 时指 RB7.1–RB7.3 全部。
 
 各列的含义如下：
 
@@ -149,6 +149,30 @@
 | DS1.4 | 每日权重 | 用当天的代码算 | 用当天的代码算 | daily_sim（每个交易日自动） | C3-strategy | Workflow_DS | D4-2 |
 | DS1.5 | 每日权重、价格 | 和 Backtest 同一个引擎跑一遍，只取当天的结果 | 和 Backtest 同一个引擎跑一遍，只取当天的结果 | daily_sim（每个交易日自动） | C3-simulation | Workflow_DS | D4-2 |
 | DS2 | 当天的仿真盈亏、仿真持仓 | 追加进运行记录，已有就不改；给 performance 做收益归因 | signal_panel → sim_pnl、sim_position（只写当天） | daily_sim | C3-simulation | Workflow_DS | D4-1、D4-2 |
+| FS1 | 入金、赎回、更正 | 只追加进 flows.csv，以前的不改；当天收盘后生效 | FS1.1–FS1.3 的合称：→ fund.capital_flow | 人工（flow 命令） | C3-fund | 不单独画，写成子步骤 | D4-2 |
+| FS1.1 | flow 命令：日期、投资人、类型、金额，或要撤掉的编号 | Account Owner 运行 python -m oxs.fund flow {fund} | Account Owner 运行 python -m oxs.fund flow {fund} | 人工（flow 命令） | C3-fund | Workflow_FS |  |
+| FS1.2 | 一笔入金、赎回或更正 | 检查命令，交给 fund_files.py | 检查命令，交给 fund_files.py | 人工（flow 命令） | C3-fund | Workflow_FS |  |
+| FS1.3 | flows.csv 的新一行 | 核对投资人、类型、金额后追加，以前的行不改 | 核对投资人、类型、金额后追加，以前的行不改 | 人工（flow 命令） | C3-fund | Workflow_FS |  |
+| FS2 | 基金的设置、投资人、资金进出，策略的盈亏，基准价格 | 作为计算的输入；live、paper、backtest 三种盈亏不混在一起 | FS2.1–FS2.6 的合称：读 fund.fund、fund.investor、fund.capital_flow、run_output.strategy_pnl 或 run_output.report、gold.daily_bar | 人工（scorecard、statement 命令） | C3-fund | 不单独画，写成子步骤 | D4-2 |
+| FS2.1 | scorecard、statement 命令 | python -m oxs.fund scorecard {fund} 或 statement {fund} {投资人}；--asof 选过去任何一天 | python -m oxs.fund scorecard {fund} 或 statement {fund} {投资人}；--asof 选过去任何一天 | 人工（scorecard、statement 命令） | C3-fund | Workflow_FS | D4-2 |
+| FS2.2 | fund.yaml、investors.csv、flows.csv | 读基金自己的文件 | 读基金自己的文件 | 人工（scorecard、statement 命令） | C3-fund | Workflow_FS | D4-2 |
+| FS2.3 | 基金设置、投资人、有效的资金进出 | 核对费率和投资人；去掉被更正的行 | 核对费率和投资人；去掉被更正的行 | 人工（scorecard、statement 命令） | C3-fund | Workflow_FS | D4-2 |
+| FS2.4 | strategy-pnl.csv；示例基金是 backtest-returns.csv | 按 fund.yaml 的 mode 只读一种盈亏 | 按 fund.yaml 的 mode 只读一种盈亏 | 人工（scorecard、statement 命令） | C3-fund | Workflow_FS | D4-2 |
+| FS2.5 | 每个策略的每日盈亏和资金 | 各策略按日期合并成基金的盈亏 | 各策略按日期合并成基金的盈亏 | 人工（scorecard、statement 命令） | C3-fund | Workflow_FS | D4-2 |
+| FS2.6 | 基准的日线收盘价（公有 gold） | 对齐到基金的交易日 | 对齐到基金的交易日 | 人工（scorecard、statement 命令） | C3-fund | Workflow_FS | D4-2 |
+| FS3 | 每日净值、每笔入金的份额和费用、资金配比 | 从第一天重算；和上次保存的不同时打印从哪天起不同 | → fund.fund_daily、fund.investor_lot、fund.allocation | 人工（scorecard、statement 命令） | C3-fund | 不单独画，写成子步骤 | D4-2 |
+| FS3.1 | 基金盈亏、资金进出、费率 | 算每份价格；每笔入金单独算管理费、高水位、业绩报酬 | 算每份价格；每笔入金单独算管理费、高水位、业绩报酬 | 人工（scorecard、statement 命令） | C3-fund | Workflow_FS |  |
+| FS3.2 | 每日净值、每笔入金的份额和费用 | 策略的资金除以净值得到资金配比，剩下的是现金 | 策略的资金除以净值得到资金配比，剩下的是现金 | 人工（scorecard、statement 命令） | C3-fund | Workflow_FS |  |
+| FS3.3 | 三张结果表 | 交给 fund_files.py 保存；带 --asof 时不保存 | 交给 fund_files.py 保存；带 --asof 时不保存 | 人工（scorecard、statement 命令） | C3-fund | Workflow_FS |  |
+| FS3.4 | fund-daily.csv、investor-lots.csv、allocation.csv | 覆盖上次的结果 | 覆盖上次的结果 | 人工（scorecard、statement 命令） | C3-fund | Workflow_FS |  |
+| FS4 | 基金 Scorecard PDF | 给还没投资的人看，不出现任何投资人的信息；--issue 时另存一份不再覆盖的 | fund_daily、allocation、gold.daily_bar → fund.issued_report | 人工（scorecard、statement 命令） | C3-fund | 不单独画，写成子步骤 | D4-2 |
+| FS4.1 | 每日净值、资金配比、基准 | 写成 PDF | 写成 PDF | 人工（scorecard、statement 命令） | C3-fund | Workflow_FS |  |
+| FS4.2 | 收益和风险指标 | 不满一年不年化；没有的数据写“没有数据”，不当作 0 | 不满一年不年化；没有的数据写“没有数据”，不当作 0 | 人工（scorecard、statement 命令） | C3-fund | Workflow_FS |  |
+| FS4.3 | {最后交易日}-scorecard.pdf | 存进 fund_record/{fund}/records/ | 存进 fund_record/{fund}/records/ | 人工（scorecard、statement 命令） | C3-fund | Workflow_FS |  |
+| FS5 | 投资人对账单 PDF | 给已投资的人看，只有他自己的数字；--issue 时另存一份不再覆盖的 | fund_daily、investor_lot、gold.daily_bar → fund.issued_report | 人工（scorecard、statement 命令） | C3-fund | 不单独画，写成子步骤 | D4-2 |
+| FS5.1 | 这个投资人的每笔入金、市值、费用 | 核对期初 + 变动 = 期末，写成 PDF | 核对期初 + 变动 = 期末，写成 PDF | 人工（scorecard、statement 命令） | C3-fund | Workflow_FS |  |
+| FS5.2 | 时间加权收益、资金加权收益 | 和基金、基准比较 | 和基金、基准比较 | 人工（scorecard、statement 命令） | C3-fund | Workflow_FS |  |
+| FS5.3 | {最后交易日}-statement-{投资人}.pdf | 存进 fund_record/{fund}/records/ | 存进 fund_record/{fund}/records/ | 人工（scorecard、statement 命令） | C3-fund | Workflow_FS |  |
 
 ## R5 任务和基础设施
 

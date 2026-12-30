@@ -33,18 +33,18 @@ flowchart LR
 
 ### 谁验收哪个 component
 
-下表列出本模块 C3 图上每个 component 的验收岗位（审查它的业务规则、确认结果对不对）和协作岗位（用到它的结果），C3 图上每个框也标着验收岗位。各岗位的职责范围见 [根目录 README](../../../../README.md) 第 3 部分。
+下表列出本模块 C3 图上每个 component 的负责岗位（别人改这个文件时要它批准）、验收岗位（审查它的业务规则、确认结果对不对）和协作岗位（用到它的结果），C3 图上每个框也标着验收岗位。各岗位的职责范围见 [根目录 README](../../../../README.md) 第 3 部分。
 
 <!-- component-owners:start（make diagrams 从 workspace.dsl 生成，不要手改） -->
-| C3 分组 | 状态 | 验收岗位 | 协作岗位 | component |
-| --- | --- | --- | --- | --- |
-| 上一轮订单核对 | 已实现 | Execution / Trader | Risk Analyst | `previous_round.py` |
-| 调仓权重检查 | 已实现 | Risk Analyst | ETL / Researcher | `data_freshness.py` |
-| 调仓权重检查 | 已实现 | Risk Analyst | Strategy / Portfolio Manager | `weight_limits.py` |
-| 调仓权重检查 | 已实现 | Risk Analyst | Execution / Trader | `account_status.py` |
-| 整数手订单检查 | 已实现 | Risk Analyst | Execution / Trader | `order_limits.py` |
-| 整数手订单检查 | 已实现 | Risk Analyst | Execution / Trader | `order_approval.py` |
-| 整数手订单检查 | 已实现 | Risk Analyst | Execution / Trader | `margin_limits.py` |
+| C3 分组 | 状态 | 负责岗位 | 验收岗位 | 协作岗位 | component |
+| --- | --- | --- | --- | --- | --- |
+| 上一轮订单核对 | 已实现 | Trader | Trader | Risk | `previous_round.py` |
+| 调仓权重检查 | 已实现 | Risk | Architect | Researcher | `data_freshness.py` |
+| 调仓权重检查 | 已实现 | Risk | Architect | Portfolio Manager | `weight_limits.py` |
+| 调仓权重检查 | 已实现 | Risk | Architect | Trader | `account_status.py` |
+| 整数手订单检查 | 已实现 | Risk | Architect | Trader | `order_limits.py` |
+| 整数手订单检查 | 已实现 | Risk | Architect | Trader | `order_approval.py` |
+| 整数手订单检查 | 已实现 | Risk | Architect | Trader | `margin_limits.py` |
 <!-- component-owners:end -->
 
 ## 02. Business Workflow

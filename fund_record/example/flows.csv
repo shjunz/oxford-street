@@ -1,0 +1,4 @@
+flow_id,date,investor,type,amount,voids,recorded_at,note
+F0001,2024-06-28,A,contribution,350000,,2026-12-30T00:00:00+00:00,虚拟客户，示例
+F0002,2025-07-31,B,contribution,150000,,2026-12-30T00:00:00+00:00,虚拟客户，示例
+F0003,2026-03-02,A,redemption,50000,,2026-12-30T00:00:00+00:00,虚拟客户，示例

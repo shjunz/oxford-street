@@ -1,6 +1,6 @@
 # report_example：报告样例
 
-这里是系统写出的报告和 dashboard 的样例，全部用 [strategy_example](../../../strategy/strategy_example/README.md) 的数据生成：任务报告用本机重放，dashboard 用 prod 上 strategy_example 运行时的日志和 metric。样例只放在 git 仓库里，不上传 S3；报告或 dashboard 的格式改了，同一个 PR 里重新生成对应的样例。上线后，任务报告的同名文件在 S3 的 `strategy/{name}/records/` 里。
+这里是系统写出的报告和 dashboard 的样例，全部用 [strategy_example](../../../strategy/strategy_example/README.md) 的数据生成：基金报告用下面的回测样例，任务报告用本机重放，dashboard 用 prod 上 strategy_example 运行时的日志和 metric。样例只放在 git 仓库里，不上传 S3；报告或 dashboard 的格式改了，同一个 PR 里重新生成对应的样例。上线后，任务报告的同名文件在 S3 的 `strategy/{name}/records/` 里。
 
 **数字只用来看格式，不代表真实业绩**：任务报告没有连过 IBKR，实盘部分的成交是模拟的，见[怎么生成的](#怎么生成的)；dashboard 样例里标了「示例数字」的 widget 在 prod 上还没有数据，见 [dashboard 样例](#dashboard-样例)。
 
@@ -8,9 +8,22 @@
 
 | 文件夹 | 内容 |
 | --- | --- |
-| `1_Fund_scorecard/` | 基金 Scorecard 的投资人报告样例（还没有） |
+| [1_Fund_scorecard/](1_Fund_scorecard/) | 基金 Scorecard 和投资人对账单的样例，见 [基金报告样例](#基金报告样例) |
 | [2_cloudwatch_dashboard/](2_cloudwatch_dashboard/) | `OXS-Infra`、`OXS-Strategy` 两个 dashboard 的样例 PDF |
 | [3_Task_report/](3_Task_report/) | 回测报告、每日仿真、实盘报告的样例 |
+
+## 基金报告样例
+
+基金报告样例指示例基金 [fund_record/example](../../../fund_record/example/fund.yaml) 的两种 PDF。资金A、资金B 是虚拟客户，金额和费率都是虚构的，业绩来自 strategy_example 的回测，每页都标"模拟业绩"。
+
+| 文件 | 给谁看 | 内容 |
+| --- | --- | --- |
+| `1_Fund_scorecard/{最后交易日}-scorecard.pdf` | 还没投资的人 | 概要、风险、组合、每个策略一页、说明；不出现投资人 |
+| `1_Fund_scorecard/{最后交易日}-statement-A.pdf`、`-statement-B.pdf` | 已投资的人，每人一份 | 市值怎么变的、收益率、每笔入金、全部交易 |
+
+- **虚构的设置**：资金A 2024-06-28 入金 350,000、2026-03-02 赎回 50,000，资金B 2025-07-31 入金 150,000（美元）；管理费每年 1%，业绩报酬 5%。
+- **怎么生成**：在仓库根目录运行 `make fund-scorecard-example`，由 [build.py](../../render/fund_scorecard_example/build.py) 用 `3_Task_report/backtest/backtest-returns.csv` 和本机 gold 的 MES 日线（基准）生成，几秒，不连 IBKR 和 AWS。重新生成回测样例以后也要运行。
+- **写的命令和算法**：见 [oxs.fund](../../../src/oxs/fund/README.md)。
 
 ## 三种任务报告
 
@@ -44,12 +57,12 @@
 
 ## 怎么生成的
 
-用仓库里的代码，把 strategy_example 从 2026-10-01 到 2026-12-11 逐日重放：每月第一个交易日调仓，每天收盘后跑每日仿真和 performance。和真实运行的差别只有这些：
+三种任务报告的样例由 [build.py](../../render/task_report_example/build.py) 生成，在仓库根目录运行 `make task-report-examples`，约 30 秒，不连 IBKR 和 AWS，中间文件都在临时文件夹。它用仓库里的代码，把 strategy_example 从 2026-10-01 到 2026-12-11 逐日重放：每月第一个交易日调仓，每天收盘后跑每日仿真和 performance。和真实运行的差别只有这些：
 
 - **行情**：是本机公有 gold 里真实的 IBKR 连续合约日线。gold 里没有微型期货各到期月合约的日线，所以合约价格用同品种的连续合约代替，归因里的 `roll_basis` 因此是 0。
 - **成交**：每笔订单按当天收盘价、再差 1 个最小价格变动全部成交，每手手续费 0.62 美元。
 - **账户**：模拟账户，起始净值 350,000 美元。
-- **配置**：和 [config.yaml](../../../strategy/strategy_example/config.yaml) 相同，只把 `paper.enabled` 改成 true、`data.download` 改成 false；`data.today_bar: false` 按重放的时刻判断哪些日线已收盘。
+- **配置**：和 [config.yaml](../../../strategy/strategy_example/config.yaml) 相同，只把 `data.download` 改成 false，把调仓从每 30 分钟一次改成每月第一个交易日 14:30 一次，因为重放里一天只有一个价格；`data.today_bar: false` 按重放的时刻判断哪些日线已收盘。
 - **缺的一天**：2026-11-26（感恩节）gold 没有日线，所以没有仿真，第二天的归因会有一条 `WARNING`。
 
 ## dashboard 样例

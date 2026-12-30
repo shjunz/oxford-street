@@ -22,6 +22,7 @@ AD、NFR、PD 编号（决策、非功能需求、待定）和故障模式见上
 | 删除 | 删 stack 时保留 bucket 和数据；stack 开启 termination protection |
 | storage class | `research/news/` 写入时直接用 Glacier Instant Retrieval（AD-62）；其他全部 Standard：文件小，S3 默认不把 128 KB 以下的对象转到便宜的类别 |
 | lifecycle rules | 没传完的 multipart upload 7 天后清理；`gold/`、`feature/` 被覆盖的旧版本 30 天后删除；`providers/fed/bronze/news/` 15 天后删除，旧版本再过 1 天删（AD-62）；其他 prefix 没有规则（D3.1） |
+| `fund_record/` 的权限 | 没有给任何 ECS task 权限，只有 Account Owner 和 Developer 在本机用自己的登录读写 |
 
 下表的文件只存在这个 bucket 里，丢了不能重建；`strategy/` 没有 lifecycle rules，旧版本一直保留，可以按版本恢复。bronze、gold、feature 能从供应商、bronze、gold 重建。
 
@@ -33,6 +34,8 @@ AD、NFR、PD 编号（决策、非功能需求、待定）和故障模式见上
 | `strategy/{name}/records/ibkr-positions.csv` | 缺持仓快照 |
 | `strategy/{name}/deployments/{id}/records/` 里的 4 个账本 | 和上面 4 行相同（AD-59） |
 | `accounts/{account}/_meta/deployment.json` | 账户归属丢失，所有 deployment 都不能交易，要按 registry 重写 |
+| `fund_record/{fund}/flows.csv`、`investors.csv`、`fund.yaml` | 算不出每个投资人的份额和市值；示例基金在 git 里，不受影响 |
+| `fund_record/{fund}/records/issued/` | 缺已经发给投资人的报告 |
 
 - **备份**：备份到另一个 Region 或账号，MVP 不做（AD-20），用真实资金前再定。
 - **恢复**：恢复步骤（找回哪个版本、谁来做、做完怎么核对）未定义（PD-21）。
