@@ -39,7 +39,7 @@
 
 ## 3. 基金报告
 
-基金报告分两种，各一个文件夹：[raise_report/](fund/fund_example/raise_report/) 用来募资，[Investor_report/](fund/fund_example/Investor_report/) 给已投资的人。两个文件夹现在只放样例，不能发给投资人；还没做的部分见 [Ops 的计划](../5_CICD/5_Ops/next_update/next_update.md)。客户A、客户B 是虚拟客户，金额和费率都是虚构的，业绩来自期货动量的回测，每页都标"模拟业绩"。
+基金报告分两种，各一个文件夹：[raise_report/](fund/fund_example/raise_report/) 用来募资，[Investor_report/](fund/fund_example/Investor_report/) 给已投资的人。两个文件夹现在只放样例，不能发给投资人；还没做的部分见 [Ops 的计划](../5_CICD/3_Ops/next_update.md)。客户A、客户B 是虚拟客户，金额和费率都是虚构的，业绩来自期货动量的回测，每页都标"模拟业绩"。
 
 | 文件 | 给谁看 | 内容 |
 | --- | --- | --- |

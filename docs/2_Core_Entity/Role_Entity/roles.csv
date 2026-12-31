@@ -1,10 +1,6 @@
-岗位,C3 简称,tag 代码,文件夹,负责人,GitHub 用户名
-Account Owner,Account Owner,Account,0_Account_Owner,zsj,shjunz
-Researcher,Researcher,Researcher,1_Researcher,zsj,shjunz
-Portfolio Manager,PM,PM,2_PM,zsj,shjunz
-Risk,Risk,Risk,3_Risk,gsh,待填
-Trader,Trader,Trader,4_Trader,gsh,待填
-Product Manager,Product Manager,Product,5_Ops,llx,Liangxiao-LI
-Architect,Architect,Architect,5_Ops,llx,Liangxiao-LI
-Developer,Developer,Developer,5_Ops,llx,Liangxiao-LI
-待确认,待确认,TBD,,,
+岗位,C3 简称,tag 代码,文件夹,负责人,GitHub 用户名,管什么
+Account Owner,Account Owner,Account,0_Account_Owner,zsj,shjunz,IBKR 账户、出入金、真实资金的最终决定
+Researcher & PM,Researcher & PM,ResearcherPM,1_Researcher_PM,zsj,shjunz,数据、因子和策略研究、回测；策略设定、上线和修订、资金配比
+Risk & Trader,Risk & Trader,RiskTrader,2_Risk_Trader,gsh,待填,下单前检查、回撤、对账、收益归因；订单、换月、成交质量、人工干预
+Ops,Ops,Ops,3_Ops,llx,Liangxiao-LI,需求优先级、模块边界和接口、平台代码、CI、部署和监控
+待确认,待确认,TBD,,,,

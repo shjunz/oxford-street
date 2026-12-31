@@ -1,4 +1,4 @@
-# Every pull request needs the approval of Liangxiao-LI, whatever file it changes (docs/5_CICD/README.md, section 6).
+# Every pull request needs the approval of Liangxiao-LI, whatever file it changes (docs/5_CICD/README.md, section 4).
 # One line and one name on purpose: with two names on a line either approval is enough, and a later line for a path
 # replaces this one.
 # Takes effect once this file is on main and "Require review from Code Owners" is switched on for main in the GitHub settings.

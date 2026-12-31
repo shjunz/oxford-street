@@ -1,4 +1,4 @@
-# 功能需求登记表：本文件夹的图、docs/5_CICD/ 各岗位文件夹的 owner.svg 和 code.svg、
+# 功能需求登记表：本文件夹的图、docs/5_CICD/ 的 ci-cd-overview.svg、
 # docs/7_presentation/ 的 functional-requirements 和 roadmap 两份演示的唯一来源。
 # 改了本文件后运行 make functional-requirements，脚本先校验（编号唯一、每条需求只有一个 A、依赖存在且无环、
 # 证据路径存在、代码路径都属于一个代码模块），再重新生成上面的图；演示只在有人要求时用 make presentation 更新。
@@ -49,7 +49,7 @@ categories:
 roles:
   - id: QR
     name: Researcher
-    repo: Researcher
+    repo: Researcher & PM
     focus: 数据需求、因子和策略研究、回测和成本假设的方法
     headline: Researcher 是关键路径的起点：先定数据，再出研究级结论
     skills: [期货和宏观研究, 因子统计（Rank IC、Newey-West、Fama-MacBeth）, point-in-time 和回测偏差, 数据供应商评估, Python 和 pandas]
@@ -60,7 +60,7 @@ roles:
     hiring_reason: 关键路径最上游的 FR-DATA-011 只需要 Researcher，没有工程替代
   - id: QD
     name: Developer
-    repo: Developer
+    repo: Ops
     focus: 维护 CI，和业务岗位合作写代码，写平台代码，部署和运行交易系统
     headline: Developer 承担全部已计划的 PR，现在还兼任数据、运维和 AI 工程
     skills: [Python 和测试, IBKR API, AWS ECS、EventBridge、CDK, 交易系统的幂等和账本]
@@ -71,7 +71,7 @@ roles:
     hiring_reason: 期货 PR 4–9、日内 PR 2–4、Scorecard PR 14、15 都需要 Developer
   - id: DE
     name: Data Engineer
-    repo: Developer
+    repo: Ops
     focus: 数据供应商接入、数据管线、数据质量
     headline: Data Engineer 在采购决定之后才需要专职
     skills: [数据管线, 供应商 API 和限速, 数据质量规则, S3 和 parquet]
@@ -82,7 +82,7 @@ roles:
     hiring_reason: 采购决定之前没有足够的专职工作
   - id: PM
     name: Portfolio Manager
-    repo: Portfolio Manager
+    repo: Researcher & PM
     focus: 策略设定、上线和修订、资金配比的决定
     headline: Portfolio Manager 是每个上线决定的明确负责人
     skills: [策略设计, 组合构建和风险预算, 上线和修订决策]
@@ -93,7 +93,7 @@ roles:
     hiring_reason: 现在只有一个演示策略，决策量小；但上线评审需要明确的决定人
   - id: RA
     name: Risk
-    repo: Risk
+    repo: Risk & Trader
     focus: 下单前检查、回撤、对账、风险上限；收益归因和独立的 model validation
     headline: Risk 现在看检查结果，真实资金前要建压力测试和对账
     skills: [期货风控和保证金, 对账, 压力测试和情景分析, 业绩归因]
@@ -104,7 +104,7 @@ roles:
     hiring_reason: paper 阶段检查是自动的，人工审查量小
   - id: TR
     name: Trader
-    repo: Trader
+    repo: Risk & Trader
     focus: 订单、换月、成交质量、人工干预
     headline: Trader 负责换月和成交质量，订单本身已经全自动
     skills: [期货执行和换月, IBKR TWS, 交易成本分析]
@@ -115,7 +115,7 @@ roles:
     hiring_reason: 订单全自动，paper 阶段只需要监看和换月检查
   - id: PDM
     name: Product Manager
-    repo: Product Manager
+    repo: Ops
     focus: 汇总各岗位的需求，排优先级和时段，跟踪实现情况
     headline: Product Manager 让每条需求都有优先级、负责人和验收标准
     skills: [需求分析和优先级, 交易和研究流程, 验收标准的写法]
@@ -126,7 +126,7 @@ roles:
     hiring_reason: 需求登记表已经在用，现在的工作量是更新和排序
   - id: ARC
     name: Architect
-    repo: Architect
+    repo: Ops
     focus: 模块边界、接口和字段，存储和权限，验收 Developer 负责的需求
     headline: Architect 定模块边界，让各岗位能独立更新
     skills: [系统设计和接口设计, Python, AWS 架构, 数据建模]
@@ -137,7 +137,7 @@ roles:
     hiring_reason: 多个岗位同时改代码之前，要先定清楚接口
   - id: DEV
     name: DevOps / Infrastructure Engineer
-    repo: Developer
+    repo: Ops
     focus: AWS、发布、监控、事故恢复
     headline: DevOps 解决单人发布、单人值守的运营风险
     skills: [AWS ECS、EventBridge、IAM、S3, AWS CDK, CI/CD, 事故响应]
@@ -148,7 +148,7 @@ roles:
     hiring_reason: AD-30、AD-21 的前提是只有一个人发布、一个人值守
   - id: AIE
     name: AI / ML Engineer
-    repo: Developer
+    repo: Ops
     focus: LLM 工作流、agent、模型评估
     headline: AI / ML Engineer 先不专职招聘，等 News Reading Agent 有证据
     skills: [LLM 工作流和工具调用, 结构化输出和 schema, 评估集设计, LLM 成本控制]
@@ -241,7 +241,7 @@ requirements:
     staffing: 0.2 Data Engineer（兼）
     expertise: 日内数据、K 线对齐、IBKR 历史数据限速
     evidence:
-      docs: [src/oxs/etl/README.md, docs/5_CICD/1_Researcher/next_update/next_update.md]
+      docs: [src/oxs/etl/README.md, docs/5_CICD/1_Researcher_PM/next_update.md]
       code: [src/oxs/etl/workflow/workflow_md.py, src/oxs/etl/extraction/market/extract_market.py, strategy/strategy_example/data.py]
       tests: [tests/unit_test/etl/workflow/test_workflow_md.py, tests/unit_test/etl/extraction/market/test_extract_market.py]
       c4: C3-etl 行情下载
@@ -276,7 +276,7 @@ requirements:
     staffing: 0.2 Data Engineer
     expertise: IBKR 数据权限、期货结算
     evidence:
-      docs: [docs/5_CICD/1_Researcher/next_update/next_update.md, docs/3_architecture/Data_architecture/provider/IBKR/futures-data-catalog.md]
+      docs: [docs/5_CICD/1_Researcher_PM/next_update.md, docs/3_architecture/Data_architecture/provider/IBKR/futures-data-catalog.md]
       code: []
       tests: []
       c4: C3-etl 行情下载
@@ -346,7 +346,7 @@ requirements:
     staffing: 1 Developer（或 Data Engineer）+ 0.2 Trader 验收
     expertise: 期货交易时段、第一通知日、换月规则
     evidence:
-      docs: [docs/5_CICD/1_Researcher/next_update/next_update.md, docs/2_Core_Entity/Data_Entity/data_registry.md]
+      docs: [docs/5_CICD/1_Researcher_PM/next_update.md, docs/2_Core_Entity/Data_Entity/data_registry.md]
       code: [src/oxs/etl/transform/market/ibkr/calendars.py, src/oxs/execution/futures_contracts.py]
       tests: [tests/unit_test/etl/transform/market/ibkr/test_calendars.py, tests/integration_test/test_etl_pipeline.py]
       c4: C3-etl transform/market/ibkr/calendars.py
@@ -451,7 +451,7 @@ requirements:
     staffing: 0.5 Data Engineer（或 Developer）
     expertise: 数据管线、S3
     evidence:
-      docs: [docs/5_CICD/1_Researcher/next_update/next_update.md, docs/3_architecture/Data_architecture/README.md]
+      docs: [docs/5_CICD/1_Researcher_PM/next_update.md, docs/3_architecture/Data_architecture/README.md]
       code: [src/oxs/etl/workflow/workflow_md.py, src/oxs/etl/copy_local.py, src/oxs/etl/transform/market/transform_market.py]
       tests: [tests/unit_test/etl/workflow/test_workflow_md.py, tests/unit_test/etl/test_copy_local.py, tests/integration_test/test_etl_pipeline.py]
       c4: C2 无编号箭头（取到本机）
@@ -486,7 +486,7 @@ requirements:
     staffing: 0.1 Developer（核对）
     expertise: RSS、网页解析
     evidence:
-      docs: [src/oxs/etl/README.md, docs/5_CICD/1_Researcher/next_update/next_update.md]
+      docs: [src/oxs/etl/README.md, docs/5_CICD/1_Researcher_PM/next_update.md]
       code: [src/oxs/etl/workflow/workflow_fn.py, src/oxs/etl/extraction/news/extract_news.py, src/oxs/etl/extraction/news/fed/extract_fed.py]
       tests: [tests/unit_test/etl/extraction/news/test_extract_news.py, tests/unit_test/etl/extraction/news/fed/test_extract_fed.py]
       c4: C3-etl 新闻下载；Workflow_FN
@@ -1048,7 +1048,7 @@ requirements:
     staffing: 0.1 Developer（核对）
     expertise: agent 设计、经济学
     evidence:
-      docs: [src/oxs/agent_hypothesis/README.md, docs/5_CICD/5_Ops/next_update/next_update.md]
+      docs: [src/oxs/agent_hypothesis/README.md, docs/5_CICD/3_Ops/next_update.md]
       code: [src/oxs/agent_hypothesis/agents/hypothesis.py, src/oxs/agent_hypothesis/engines/native.py, src/oxs/agent_hypothesis/common/desk.py, src/oxs/agent_hypothesis/engines/graph.py, src/oxs/agent_hypothesis/agents/supervisor.py, src/oxs/agent_hypothesis/agents/critic.py, src/oxs/agent_hypothesis/common/chat_agent.py]
       tests: [tests/unit_test/agent_hypothesis/engines/test_native.py, tests/unit_test/agent_hypothesis/engines/test_graph.py]
       c4: C3-agent_hypothesis 提出假设的 agent
@@ -1222,7 +1222,7 @@ requirements:
     staffing: 0.3 Developer
     expertise: 回测偏差
     evidence:
-      docs: [docs/5_CICD/2_PM/next_update/next_update.md, docs/2_Core_Entity/Data_Entity/data_registry.md]
+      docs: [docs/5_CICD/1_Researcher_PM/next_update.md, docs/2_Core_Entity/Data_Entity/data_registry.md]
       code: [strategy/strategy_example/data.py]
       tests: []
       c4: C3-strategy 数据获取 RB4.1
@@ -1256,7 +1256,7 @@ requirements:
     staffing: 1 Developer + 0.3 Researcher
     expertise: 日内策略、K 线对齐
     evidence:
-      docs: [docs/5_CICD/1_Researcher/next_update/next_update.md, strategy/README.md]
+      docs: [docs/5_CICD/1_Researcher_PM/next_update.md, strategy/README.md]
       code: [strategy/strategy_example/weights.py, src/oxs/risk/pre_trade/data_freshness.py]
       tests: []
       c4: C3-strategy 权重计算
@@ -1395,7 +1395,7 @@ requirements:
     staffing: 0.3 Developer
     expertise: 指标实现
     evidence:
-      docs: [docs/5_CICD/1_Researcher/next_update/next_update.md]
+      docs: [docs/5_CICD/1_Researcher_PM/next_update.md]
       code: [src/oxs/simulation/performance_metrics.py, src/oxs/research/eval/cs/metrics.py]
       tests: [tests/unit_test/simulation/test_performance_metrics.py]
       c4: C2「策略研究 → 仿真交易」（计划）
@@ -1535,7 +1535,7 @@ requirements:
     staffing: 0.5 Developer
     expertise: 风控规则、仿真
     evidence:
-      docs: [docs/5_CICD/1_Researcher/next_update/next_update.md, src/oxs/simulation/README.md]
+      docs: [docs/5_CICD/1_Researcher_PM/next_update.md, src/oxs/simulation/README.md]
       code: [src/oxs/risk/post_trade/drawdown.py, src/oxs/risk/pre_trade/weight_limits.py]
       tests: []
       c4: C2「仿真交易 → Pre-trade 风控」（计划）
@@ -1570,7 +1570,7 @@ requirements:
     staffing: 1 Developer + 0.2 Researcher
     expertise: 日内仿真
     evidence:
-      docs: [docs/5_CICD/1_Researcher/next_update/next_update.md]
+      docs: [docs/5_CICD/1_Researcher_PM/next_update.md]
       code: [src/oxs/simulation/simulation_engine.py]
       tests: []
       c4: C3-simulation 仿真引擎
@@ -1673,7 +1673,7 @@ requirements:
     staffing: 0.5 Developer
     expertise: 基金会计
     evidence:
-      docs: [docs/5_CICD/0_Account_Owner/next_update/next_update.md]
+      docs: [docs/5_CICD/0_Account_Owner/next_update.md]
       code: [src/oxs/fund/strategy_results.py, src/oxs/live/deployments.py]
       tests: [tests/unit_test/fund/test_strategy_results.py]
       c4: C3-fund
@@ -1776,7 +1776,7 @@ requirements:
     staffing: 0.2 Risk + 0.3 Developer
     expertise: 订单类型、保证金
     evidence:
-      docs: [src/oxs/risk/pre_trade/README.md, docs/5_CICD/4_Trader/next_update/next_update.md]
+      docs: [src/oxs/risk/pre_trade/README.md, docs/5_CICD/2_Risk_Trader/next_update.md]
       code: [src/oxs/risk/pre_trade/order_limits.py]
       tests: []
       c4: C3-risk-pre-trade 整数手订单检查
@@ -2049,7 +2049,7 @@ requirements:
     staffing: 1 Developer + 0.2 Trader
     expertise: IBKR 订单 API
     evidence:
-      docs: [docs/5_CICD/4_Trader/next_update/next_update.md, src/oxs/broker_interface/README.md]
+      docs: [docs/5_CICD/2_Risk_Trader/next_update.md, src/oxs/broker_interface/README.md]
       code: [src/oxs/broker_interface/base.py, src/oxs/live/brokers/ibkr.py]
       tests: [tests/unit_test/broker_interface/test_base.py]
       c4: C3-live 券商接口：订单类型扩展（计划）
@@ -2083,7 +2083,7 @@ requirements:
     staffing: 0.3 Developer + 0.2 Trader
     expertise: 订单生命周期、日历价差
     evidence:
-      docs: [src/oxs/execution/README.md, docs/5_CICD/4_Trader/next_update/next_update.md]
+      docs: [src/oxs/execution/README.md, docs/5_CICD/2_Risk_Trader/next_update.md]
       code: []
       tests: []
       c4: C3-execution 跨轮保护性订单管理、Combo 换月（待确认）
@@ -2322,7 +2322,7 @@ requirements:
     staffing: 1 Developer
     expertise: IBKR 账户数据
     evidence:
-      docs: [docs/5_CICD/3_Risk/next_update/next_update.md, docs/2_Core_Entity/Data_Entity/data_registry.md]
+      docs: [docs/5_CICD/2_Risk_Trader/next_update.md, docs/2_Core_Entity/Data_Entity/data_registry.md]
       code: [src/oxs/live/brokers/ibkr.py]
       tests: []
       c4: C3-live 券商接口
@@ -2356,7 +2356,7 @@ requirements:
     staffing: 1 Developer + 0.2 Risk
     expertise: IBKR Flex、对账
     evidence:
-      docs: [docs/5_CICD/3_Risk/next_update/next_update.md, src/oxs/risk/post_trade/README.md]
+      docs: [docs/5_CICD/2_Risk_Trader/next_update.md, src/oxs/risk/post_trade/README.md]
       code: []
       tests: []
       c4: C3-risk-post-trade IBKR Flex 结单对账（计划）
@@ -2532,7 +2532,7 @@ requirements:
     staffing: 1 Developer
     expertise: 盈亏核算、日内数据
     evidence:
-      docs: [docs/5_CICD/1_Researcher/next_update/next_update.md]
+      docs: [docs/5_CICD/1_Researcher_PM/next_update.md]
       code: [src/oxs/live/workflow/workflow_pf.py, src/oxs/risk/post_trade/strategy_pnl.py]
       tests: []
       c4: C3-risk-post-trade
@@ -2551,7 +2551,7 @@ requirements:
     status: partial
     deploy: local
     limits: 只有示例基金（虚拟客户、回测业绩）；还没有 mode 为 live 的 deployment；报告不含现金利息、无风险利率、敞口、保证金、换手率和交易成本明细；收外部资金前要专业人士确认合规（FCA COBS 4.6 等）
-    gap: 募资报告加投资目标和敞口、投资人报告加各品种盈亏和每期说明（暂缓，决定募资或有外部投资人时再做，见 5_Ops 的计划）；Scorecard PR 14（利息、无风险利率、每日定时）、PR 15（运行中改资金）
+    gap: 募资报告加投资目标和敞口、投资人报告加各品种盈亏和每期说明（暂缓，决定募资或有外部投资人时再做，见 3_Ops 的计划）；Scorecard PR 14（利息、无风险利率、每日定时）、PR 15（运行中改资金）
     horizon: Later
     category: complete
     reason: PR 12、13 已写完，两份报告能用；剩下的要等期货 PR 5、6
@@ -2567,7 +2567,7 @@ requirements:
     staffing: 1 Developer + 0.3 Risk
     expertise: 基金会计、业绩展示规范
     evidence:
-      docs: [docs/5_CICD/0_Account_Owner/next_update/next_update.md, docs/6_fund_record/README.md, src/oxs/fund/README.md]
+      docs: [docs/5_CICD/0_Account_Owner/next_update.md, docs/6_fund_record/README.md, src/oxs/fund/README.md]
       code: [src/oxs/fund/workflow_fs.py, src/oxs/fund/accounting.py, src/oxs/fund/figures.py, src/oxs/fund/scorecard.py, src/oxs/fund/statement.py, src/oxs/fund/strategy_pages.py]
       tests: [tests/unit_test/fund/test_accounting.py, tests/unit_test/fund/test_figures.py, tests/unit_test/fund/test_workflow_fs.py]
       c4: C3-fund
@@ -2778,6 +2778,40 @@ requirements:
       c4: I3 存储、I6 监控
       data: D3.1 存储布局
 
+  - id: FR-INFRA-007
+    cap: INFRA
+    stage: Run 定时运行
+    name: 日常运行维护
+    en: Daily operation and maintenance
+    user: QD
+    objective: 已上线的任务每天正常运行，出了问题当天处理
+    why: 系统上线以后每天都要有人看，这部分工作不属于任何一个新功能
+    behaviour: 系统应在上线后每天有人看运行结果和告警、修线上问题、重新部署和控制费用
+    status: implemented
+    deploy: prod
+    limits: 现在只有一个人值守（AD-21），paper 阶段工作量小
+    gap: 没有第二个值守的人
+    horizon: Now
+    category: improve
+    reason: 每天都在做，没有终点
+    depends: [FR-INFRA-002, FR-INFRA-004]
+    actions: [上真实资金之前重新估计工作量，再定要不要两个人轮流值守]
+    deliverables: [告警和线上问题的处理记录]
+    acceptance: [每次告警当天都有处理结果]
+    A: QD
+    R: [DEV]
+    acceptor: ARC
+    C: [TR]
+    I: [AO]
+    staffing: 0.1 DevOps
+    expertise: CloudWatch、ECS、IBKR Gateway
+    evidence:
+      docs: [docs/3_architecture/Infra_architecture/I6_Monitoring/README.md]
+      code: []
+      tests: []
+      c4: I6 监控
+      data: CAT-9 AuditLog
+
 # ---------------------------------------------------------------- case studies
 examples:
   A:
@@ -2887,7 +2921,7 @@ work_packages:
   - {id: WP-18, horizon: Later, name: 真实资金准备包, frs: [FR-OPS-002, FR-EXEC-003, FR-RISK-005, FR-INFRA-006, FR-INFRA-005], owner: AO, staff: 0.5 Developer + 0.5 Risk + 0.3 DevOps, deliver: 上线条件清单、压力测试、事故手册、行情订阅决定}
   - {id: WP-19, horizon: Later, name: 基金 Scorecard, frs: [FR-PORT-003, FR-PERF-006], owner: AO, staff: 1 Developer + 0.3 Risk, deliver: Scorecard PR 14、15（PR 12、13 已写完）}
   - {id: WP-20, horizon: Later, name: 多策略组合层和研究扩展, frs: [FR-PORT-001, FR-PORT-004, FR-PERF-003, FR-RES-005, FR-DATA-010, FR-DATA-003, FR-STR-002], owner: PM, staff: 0.5 Researcher + 0.3 Developer, deliver: 有第二个研究级策略后再启动}
-  - {id: WP-21, horizon: Later, name: 维护项（随相关工作一起做）, frs: [FR-DATA-005, FR-RES-001, FR-RES-002, FR-RES-004, FR-STR-004, FR-SIM-002, FR-EXEC-004, FR-OPS-001, FR-PERF-001, FR-INFRA-002], owner: QD, staff: 不单独排人, deliver: 各条需求表里的小改进}
+  - {id: WP-21, horizon: Later, name: 维护项（随相关工作一起做）, frs: [FR-INFRA-007, FR-DATA-005, FR-RES-001, FR-RES-002, FR-RES-004, FR-STR-004, FR-SIM-002, FR-EXEC-004, FR-OPS-001, FR-PERF-001, FR-INFRA-002], owner: QD, staff: 不单独排人, deliver: 各条需求表里的小改进}
 
 # Each view is drawn as one left-to-right dependency diagram; edges come from depends
 dependency_views:
@@ -2954,7 +2988,7 @@ assumptions:
   - 人员建议都是管理建议；仓库里没有现有人员和人数的信息，本文不判断哪个岗位有缺口
   - Data Engineer、DevOps / Infrastructure Engineer、AI / ML Engineer 是 Developer 的三个专业方向，在 roles.csv 里都算 Developer
   - 回测和成本假设归 Researcher，每日仿真、每日盈亏和实盘归因归 Risk，这样核对表现的岗位不是做策略的岗位
-  - 已有 component 的业务负责人沿用 workspace.dsl 的验收岗位（例如 agents/hypothesis.py 由 Portfolio Manager 验收）
+  - 已有 component 的业务负责人沿用 workspace.dsl 的负责岗位（例如 agents/hypothesis.py 由 Researcher & PM 负责）
   - 优先级是为管理层讨论给出的判断，不是已经决定的事；本文不写交付日期和预算
   - 「（本文判断）」标出的句子是分析结论，不是仓库里的事实
 

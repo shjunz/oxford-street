@@ -24,7 +24,7 @@ import sys
 from pathlib import Path
 
 from arrows import arrow_guide
-from owners import OWNER, ROLES, acceptor_of
+from owners import ROLES, owner_of
 from steps import SCENE_FOLDERS, SCENES, STEP_RE, expand_steps, join_steps, load_steps, scene_of, split_steps, step_key, step_ranges, step_refs
 
 REL = re.compile(r'^(\S+) --> (\S+) <<(Relationship-([A-Za-z0-9+/=]+))>>(?: : "(.*)")?$')
@@ -151,14 +151,15 @@ COMPONENT_BOX = re.compile(r'^(\s*rectangle "==[^"]*?\[Component: [^\]]*\]</size
 
 def deploy_badges(puml: str) -> str:
     """Component views: under its technology, each box shows its deployment status as a coloured badge and the
-    role that signs off its business rules (owners.py)."""
+    role that owns it (owners.py)."""
     out = []
     for line in puml.split("\n"):
         m = COMPONENT_BOX.match(line)
         tags = tags_of(m.group(3)) if m else set()
         parts = [f"<color:{c}>{t}</color>" for tag, (t, c) in DEPLOY_BADGES.items() if tag in tags]
-        if any(t.startswith(OWNER) for t in tags) and acceptor_of(tags) in ROLES:
-            parts.append(f"<color:{OWNER_COLOUR}>验收：{ROLES[acceptor_of(tags)][1]}</color>")
+        owners = [key for key in owner_of(tags) if key in ROLES]
+        if owners:
+            parts.append(f"<color:{OWNER_COLOUR}>负责：{ROLES[owners[0]][1]}</color>")
         if parts:
             line = f"{m.group(1)}\\n<size:20><b>{'　'.join(parts)}</b></size>{m.group(2)}"
         out.append(line)

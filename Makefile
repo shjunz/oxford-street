@@ -129,7 +129,7 @@ functional-requirements:  ## Validate docs/1_Functional_requirements/requirement
 	MPLCONFIGDIR=$(CURDIR)/docs/1_Functional_requirements/render/.mplconfig $(PY) docs/1_Functional_requirements/render/build.py . $(if $(PREVIEW),--preview docs/1_Functional_requirements/render/.preview)
 	$(MAKE) role-diagram
 
-role-diagram:  ## Write docs/5_CICD/<role>/{owner,code,data}.svg (who is on each requirement, which code modules it is in, which data the role looks at), ci-cd-overview.svg and contribution-overview.svg; checks the next_update files
+role-diagram:  ## Write docs/5_CICD/<role>/{code,data}.svg (which code files the role may change and whom to contact, which data it looks at), ci-cd-overview.svg and contribution-overview.svg (who did each stage of each requirement); checks the next_update files
 	MPLCONFIGDIR=$(CURDIR)/docs/1_Functional_requirements/render/.mplconfig $(PY) docs/5_CICD/render/role-map.py .
 	MPLCONFIGDIR=$(CURDIR)/docs/1_Functional_requirements/render/.mplconfig $(PY) docs/5_CICD/render/role-data.py .
 	MPLCONFIGDIR=$(CURDIR)/docs/1_Functional_requirements/render/.mplconfig $(PY) docs/5_CICD/render/ci-cd.py .

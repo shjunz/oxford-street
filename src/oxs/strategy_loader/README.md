@@ -11,19 +11,19 @@ Business Overview 指这个模块替谁做什么、在整个系统的哪一步�
 | 项目 | 内容 |
 | --- | --- |
 | 业务目标 | 配置写错时，在下单和回测之前就停下；回测和实盘按同一套规则读同一份配置 |
-| 适用岗位 | Operations / Quant Developer（主）、Simulation / Performance、Strategy / Portfolio Manager |
+| 适用岗位 | Ops（主）、Researcher & PM |
 | 职责 | RB1 读取并校验 `config.yaml`，导入 `data.py`、`weights.py`，交给调用方 |
 | 不做的事 | 不取数、不算权重、不下单；不读写 S3 |
 | 什么时候运行 | 自己不运行，由 `oxs.live` 的 rebalance、performance 和 `oxs.simulation` 的 backtest、daily-sim 在开始时调用 |
 
-### 谁验收哪个 component
+### 谁负责哪个 component
 
-下表列出本模块 C3 图上每个 component 的负责岗位（别人改这个文件时要它批准）、验收岗位（审查它的业务规则、确认结果对不对）和协作岗位（用到它的结果），C3 图上每个框也标着验收岗位。各岗位的职责范围见 [根目录 README](../../../README.md) 第 3 部分。
+下表列出本模块 C3 图上每个 component 由哪个岗位负责：负责的岗位可以直接改，别人要改先找它。改了计算规则、输出字段或函数接口，还要联系“改了找谁”里的岗位；只改内部写法不用。由 `make diagrams` 生成。
 
 <!-- component-owners:start（make diagrams 从 workspace.dsl 生成，不要手改） -->
-| C3 分组 | 状态 | 负责岗位 | 验收岗位 | 协作岗位 | component |
-| --- | --- | --- | --- | --- | --- |
-| 策略加载 | 已实现 | Architect | Architect | Developer | `loader.py` |
+| C3 分组 | 状态 | 负责岗位 | 改了找谁 | component |
+| --- | --- | --- | --- | --- |
+| 策略加载 | 已实现 | Ops | Researcher & PM、Risk & Trader | `loader.py` |
 <!-- component-owners:end -->
 
 ## 02. Business Workflow
@@ -71,7 +71,7 @@ Current Status & Roadmap 指已经能用的功能、现在的限制和计划。
 | --- | --- |
 | 已实现 | 读取并校验策略配置；导入取数和算权重的代码；实盘交易、仿真交易共用一份 |
 | 现有限制 | 校验券商和订单类型时 import 了 `oxs.live.brokers`，所以仿真交易仍间接依赖实盘交易的代码 |
-| 计划 | 券商接口里的领域定义抽到共享包以后，不再 import `oxs.live`（[Ops 的 next_update](../../../docs/5_CICD/5_Ops/next_update/next_update.md)） |
+| 计划 | 券商接口里的领域定义抽到共享包以后，不再 import `oxs.live`（[Ops 的 next_update](../../../docs/5_CICD/3_Ops/next_update.md)） |
 
 ## 技术索引
 

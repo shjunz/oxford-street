@@ -27,7 +27,7 @@ flowchart LR
 
 | 什么时候 | 做什么 | 谁触发 | 现在的状态 |
 | --- | --- | --- | --- |
-| 随时 | 研究、回测 | Quant Researcher、Quant Developer 手动 | 在本机运行 |
+| 随时 | 研究、回测 | Researcher & PM、Ops 手动 | 在本机运行 |
 | 每个调仓时间点（strategy_example：芝加哥时间 08:30–15:00 每 30 分钟） | rebalance：取数、算目标权重、风控、下单 | AWS EventBridge 定时 | 已部署，paper 账户 |
 | 每个交易日 16:15（芝加哥时间） | performance：核对成交、算盈亏、写报告 | AWS EventBridge 定时 | 已部署，paper 账户 |
 | 每个交易日 16:45（芝加哥时间） | data_update：下载当天行情 | AWS EventBridge 定时 | 已部署 |
@@ -51,22 +51,20 @@ flowchart LR
 
 - **底色 = 代码状态**：蓝底已实现；黄底部分实现（在用，但设计里还有一部分没做到）；灰色虚线框是计划（已经决定、还没写）；橙色点线框待确认（做法还没最终确认）。
 - **框里的方括号 = 部署状态**：`[prod·paper]` 已部署到 AWS，用 paper 账户定时运行；`[未部署]` 只能手动运行；`[只在本机]` 只在个人电脑上运行，不部署。
-- **「验收：岗位」= 业务验收岗位**：审查这个框的业务规则、确认结果对不对的岗位，岗位职责见第 3 部分。
+- **「负责：岗位」= 负责岗位**：规则由它定，结果错了找它；别人要改这个文件先找它。岗位职责见第 3 部分。
 - **分组名前的编号**：这一组负责的步骤，按业务执行顺序排列。
 - **箭头**：数据流，起点给出数据，终点收到后处理；每张图左上角的表格写着每个编号的数据和作用。
 
 ## 3. 岗位职责和阅读顺序
 
-岗位职责和阅读顺序指每个岗位负责什么业务、审查和验收哪些业务规则，以及先读哪几份 README。C1 图上只有 Quant Researcher、Quant Developer、Account Owner、Trader 四个人；Risk Analyst、Portfolio Manager 等岗位在 C1 上没有单独的人，下表按这些岗位需要知道的内容列出。每个 component 由谁验收，列在各模块 README 第 01 部分的"谁验收哪个 component"表里；C3 图上每个框也标着「验收：岗位」。
+岗位职责和阅读顺序指每个岗位负责什么业务、负责哪些代码，以及先读哪几份 README。每个岗位能改哪些文件、改了找谁，看 [docs/5_CICD/](docs/5_CICD/README.md) 里自己文件夹的 `code.svg`；C3 图上每个框也标着「负责：岗位」。
 
-| 岗位 | 业务职责 | 业务审查与验收范围 | 先读 | 再读 | 常用资源 | 协作岗位 |
-| --- | --- | --- | --- | --- | --- | --- |
-| **ETL / Researcher** | 行情和合约数据的下载、清洗、版本；因子研究 | 数据ETL 全部（下载、证券主表、公有 gold、共享特征、交易日历和换月日历）<br>策略取数 `data.py`<br>策略研究的因子算子、前向收益、评价指标、因子组合 | [数据ETL](src/oxs/etl/README.md) | [策略研究](src/oxs/research/README.md)<br>[策略包](strategy/README.md)（`data.py`）<br>[D4 数据架构](docs/3_architecture/Data_architecture/README.md) | 公有 gold<br>数据字典<br>IBKR 数据实测报告 | Strategy / Portfolio Manager<br>Simulation / Performance<br>Execution / Trader<br>Operations / Quant Developer |
-| **Strategy / Portfolio Manager** | 策略设定、目标权重、上线和修订的决定 | 策略配置、目标权重、调仓日、表现评估报告 | [策略包](strategy/README.md) | [仿真交易](src/oxs/simulation/README.md)<br>[Post-trade 风控](src/oxs/risk/post_trade/README.md)<br>[订单生成与提交](src/oxs/execution/README.md)（调仓日） | 回测报告<br>表现评估报告<br>dashboard `OXS-Strategy` | ETL / Researcher<br>Risk Analyst<br>Execution / Trader |
-| **Risk Analyst** | 下单前检查、回撤降仓、对账 | Pre-trade 的数据、权重、账户、订单、保证金检查<br>回撤降仓<br>IBKR Flex 结单对账（计划） | [Pre-trade 风控](src/oxs/risk/pre_trade/README.md) | [Post-trade 风控](src/oxs/risk/post_trade/README.md)<br>[订单生成与提交](src/oxs/execution/README.md) | 调仓请求记录<br>表现评估报告<br>IBKR 对账表 | ETL / Researcher<br>Strategy / Portfolio Manager<br>Execution / Trader<br>Operations / Quant Developer |
-| **Execution / Trader** | 订单生成、提交和成交质量 | 上一轮订单核对、换月、可交易品种、整数手订单、成本估算、订单提交、券商接口、成交质量<br>订单类型扩展（计划）<br>跨轮保护性订单、Combo 换月（待确认） | [订单生成与提交](src/oxs/execution/README.md) | [实盘交易](src/oxs/live/README.md)<br>[Pre-trade 风控](src/oxs/risk/pre_trade/README.md)<br>[Post-trade 风控](src/oxs/risk/post_trade/README.md)（成交质量） | TWS（手动交易用户名）<br>订单账本<br>`status` / `halt` / `flatten` | ETL / Researcher<br>Risk Analyst<br>Simulation / Performance<br>Operations / Quant Developer |
-| **Simulation / Performance** | 回测、每日仿真、盈亏和收益归因 | 回测和每日仿真、业绩指标、策略每日盈亏、收益归因（待确认）、实盘读取回测和仿真结果 | [仿真交易](src/oxs/simulation/README.md) | [Post-trade 风控](src/oxs/risk/post_trade/README.md)<br>[实盘交易](src/oxs/live/README.md)（读回测、仿真结果）<br>[策略包](strategy/README.md) | 回测报告<br>每日仿真结果<br>收益归因 | ETL / Researcher<br>Strategy / Portfolio Manager<br>Risk Analyst<br>Operations / Quant Developer |
-| **Operations / Quant Developer** | 命令、定时运行、deployment、任务运行 | 实盘的命令和运行流程、deployment 登记、券商连接、调仓时间点、任务锁和文件读写、AWS 资源 | [实盘交易](src/oxs/live/README.md) | [任务运行与存储](src/oxs/runtime/README.md)<br>[订单生成与提交](src/oxs/execution/README.md)（调仓时间点）<br>[AWS 资源](infra/README.md) | dashboard `OXS-Infra`<br>告警邮件<br>CloudWatch Logs | ETL / Researcher<br>Strategy / Portfolio Manager<br>Execution / Trader |
+| 岗位 | 业务职责 | 负责的代码 | 先读 | 再读 | 常用资源 |
+| --- | --- | --- | --- | --- | --- |
+| **Researcher & PM** | 数据、因子和策略研究、回测；策略设定、上线和修订 | 数据ETL 全部、策略包、策略研究、回测、经济假设、调仓日、表现评估报告 | [数据ETL](src/oxs/etl/README.md)<br>[策略包](strategy/README.md) | [策略研究](src/oxs/research/README.md)<br>[仿真交易](src/oxs/simulation/README.md)<br>[经济假设](src/oxs/agent_hypothesis/README.md)<br>[Post-trade 风控](src/oxs/risk/post_trade/README.md) | 公有 gold、数据字典<br>回测报告、表现评估报告<br>dashboard `OXS-Strategy` |
+| **Risk & Trader** | 下单前检查、回撤、对账、收益归因；订单、换月、成交质量 | Pre-trade 风控、Post-trade 风控、订单生成与提交、券商接口、IBKR 连接、每日仿真 | [Pre-trade 风控](src/oxs/risk/pre_trade/README.md)<br>[订单生成与提交](src/oxs/execution/README.md) | [Post-trade 风控](src/oxs/risk/post_trade/README.md)<br>[实盘交易](src/oxs/live/README.md)<br>[仿真交易](src/oxs/simulation/README.md) | TWS（手动交易用户名）<br>调仓请求记录、订单账本<br>收益归因、IBKR 对账表 |
+| **Ops** | 命令、定时运行、deployment、AWS、CI；模块边界和接口 | 实盘的命令和运行流程、deployment 登记、任务锁和文件读写、策略加载、基金报告的代码、AWS 资源 | [实盘交易](src/oxs/live/README.md)<br>[AWS 资源](infra/README.md) | [任务运行与存储](src/oxs/runtime/README.md)<br>[策略加载](src/oxs/strategy_loader/README.md)<br>[基金](src/oxs/fund/README.md) | dashboard `OXS-Infra`<br>告警邮件<br>CloudWatch Logs |
+| **Account Owner** | IBKR 账户、出入金、真实资金的最终决定 | 不负责代码；基金报告改了要确认 | [报告样例](docs/6_fund_record/README.md) | [基金](src/oxs/fund/README.md) | 募资报告、投资人对账单 |
 
 报告长什么样见 [报告样例](docs/6_fund_record/README.md)。
 
@@ -78,7 +76,7 @@ flowchart LR
 2. **写清楚问题**：用一个真实或示例的数字说明哪里不合理，例如某天的调仓请求记录。
 3. **写清楚建议**：要改成什么规则，影响哪个步骤。
 4. **写验收标准**：改完以后用什么检查它对了，例如"用 2026-12-14 的数据干跑，`failures` 为空、订单手数为 X"；能写成测试的，开发会把它写进测试。
-5. **交给 Quant Developer**：先把建议写进自己岗位 `next_update.md` 的"想法"，确认后移到"已确认，等着做"，再排进 PR。核心交易规则、风控上限、费用和交易安全的改动，都要先确认才动代码。
+5. **交给 Ops**：先把建议写进自己岗位 `next_update.md` 的"想法"，确认后移到"已确认，等着做"，再排进 PR。核心交易规则、风控上限、费用和交易安全的改动，都要先确认才动代码。
 
 ## 5. 读完要能回答的问题
 

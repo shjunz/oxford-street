@@ -10,7 +10,7 @@ import base64
 import re
 import sys
 
-from owners import ACCEPT, OWNER, ROLES, acceptor_of
+from owners import OWNER, ROLES
 from steps import STEP_RE, expand_steps, join_steps, step_key
 
 _BOX = re.compile(r'^\s*(?:rectangle|database|person|component|participant|actor|node) "(.*)" (.*)$')
@@ -111,12 +111,12 @@ def status_guide(tags: set[str]) -> list[str]:
     """Legend lines for the code and deployment status of the C3 boxes in a view; none when the view has no C3 box."""
     if not tags:
         return []
-    out = ["**框怎么看**　底色 = 代码状态，框里的方括号 = 部署状态，「验收」= 审查这个框业务规则的岗位"]
+    out = ["**框怎么看**　底色 = 代码状态，框里的方括号 = 部署状态，「负责」= 定这个框的规则、别人要改先找的岗位"]
     for table in (CODE_STATUS, DEPLOY_STATUS):
         out += [f"* {text}" for tag, text in table.items() if tag in tags]
-    acceptors = [ROLES[k] for k in ROLES if ACCEPT + k in tags]
-    if acceptors:
-        out.append("* 验收：" + "，".join(f"{short} = {name}" for name, short in acceptors))
+    roles = [ROLES[k] for k in ROLES if OWNER + k in tags]
+    if roles:
+        out.append("* 负责：" + "，".join(short for _, short in roles))
     return out
 
 
@@ -135,8 +135,7 @@ def arrow_guide(view: str, lines: list[str], sequence: bool = False, numbered: b
                 # a box with no other code status is implemented ("Component" stands for it)
                 code = names & (set(CODE_STATUS) - {"Component"}) or {"Component"}
                 statuses |= code | (names & set(DEPLOY_STATUS))
-                if any(n.startswith(OWNER) for n in names):
-                    statuses.add(ACCEPT + acceptor_of(names))  # the role drawn on the box, often the owner
+                statuses |= {n for n in names if n.startswith(OWNER)}
 
     short = {}  # number of several sub-steps as drawn on an arrow -> the sub-steps it stands for
     found = {}  # (start, end, has arrowhead) -> numbers

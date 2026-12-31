@@ -11,7 +11,7 @@ Business Overview 指这个模块替谁做什么、在整个系统的哪一步�
 | 项目 | 内容 |
 | --- | --- |
 | 业务目标 | 回答三个问题：成交得怎么样（滑点、成交率）、策略赚了多少（每日盈亏、回撤）、实盘为什么和仿真不一样（收益归因） |
-| 适用岗位 | Risk Analyst、Simulation / Performance、Strategy / Portfolio Manager、Execution / Trader（成交质量） |
+| 适用岗位 | Risk & Trader（主）、Researcher & PM（表现评估报告） |
 | 职责 | PF6 按订单和成交算策略每日盈亏；PF8 成交质量和收益归因；PF9 写表现评估报告 PDF；RB6 回撤降仓给 rebalance 用 |
 | 不做的事 | 不下单、不撤单（撤单是 Pre-trade 的 PF2）；不跑回测和仿真，只读已保存的仿真结果 |
 | 什么时候运行 | performance 每个交易日 16:15（芝加哥时间）收盘后；回撤降仓在每次 rebalance 的风控检查之前 |
@@ -31,21 +31,21 @@ flowchart TD
     D --> R["IBKR 对账表<br/>OXS 盈亏 vs IBKR 净值变化"]
 ```
 
-### 谁验收哪个 component
+### 谁负责哪个 component
 
-下表列出本模块 C3 图上每个 component 的负责岗位（别人改这个文件时要它批准）、验收岗位（审查它的业务规则、确认结果对不对）和协作岗位（用到它的结果），C3 图上每个框也标着验收岗位。各岗位的职责范围见 [根目录 README](../../../../README.md) 第 3 部分。
+下表列出本模块 C3 图上每个 component 由哪个岗位负责：负责的岗位可以直接改，别人要改先找它。改了计算规则、输出字段或函数接口，还要联系“改了找谁”里的岗位；只改内部写法不用。由 `make diagrams` 生成。
 
 <!-- component-owners:start（make diagrams 从 workspace.dsl 生成，不要手改） -->
-| C3 分组 | 状态 | 负责岗位 | 验收岗位 | 协作岗位 | component |
-| --- | --- | --- | --- | --- | --- |
-| 成交核对 | 已实现 | Trader | Trader | Risk | `fills.py` |
-| 成交核对 | 已实现 | Risk | Architect | Portfolio Manager | `strategy_pnl.py` |
-| 成交核对 | 计划 | Risk | Architect | Developer | IBKR Flex 结单对账 |
-| 收益归因 | 待确认 | Risk | Architect | Portfolio Manager | `attribution.py` |
-| 表现评估报告 | 已实现 | Portfolio Manager | Portfolio Manager | Risk | `live_report.py` |
-| 表现评估报告 | 已实现 | Risk | Architect | — | `performance_metrics.py` |
-| 表现评估报告 | 已实现 | Risk | Architect | — | `report_table.py` |
-| 回撤降仓（rebalance 调用） | 已实现 | Risk | Architect | Portfolio Manager | `drawdown.py` |
+| C3 分组 | 状态 | 负责岗位 | 改了找谁 | component |
+| --- | --- | --- | --- | --- |
+| 成交核对 | 已实现 | Risk & Trader | Researcher & PM | `fills.py` |
+| 成交核对 | 已实现 | Risk & Trader | Researcher & PM | `strategy_pnl.py` |
+| 成交核对 | 计划 | Risk & Trader | Ops | IBKR Flex 结单对账 |
+| 收益归因 | 待确认 | Risk & Trader | Researcher & PM | `attribution.py` |
+| 表现评估报告 | 已实现 | Researcher & PM | Risk & Trader | `live_report.py` |
+| 表现评估报告 | 已实现 | Risk & Trader | Researcher & PM | `performance_metrics.py` |
+| 表现评估报告 | 已实现 | Risk & Trader | Researcher & PM | `report_table.py` |
+| 回撤降仓（rebalance 调用） | 已实现 | Risk & Trader | Researcher & PM | `drawdown.py` |
 <!-- component-owners:end -->
 
 ## 02. Business Workflow
@@ -131,7 +131,7 @@ flowchart LR
 
 ## 03. Available Resources
 
-Available Resources 指你分析表现、调查差异时能用的数据、报告和工具。文件都在 S3 `strategy/{策略}/deployments/{id}/records/`，找 Quant Developer 取；样例见 [报告样例](../../../../docs/6_fund_record/README.md)。
+Available Resources 指你分析表现、调查差异时能用的数据、报告和工具。文件都在 S3 `strategy/{策略}/deployments/{id}/records/`，找 Ops 取；样例见 [报告样例](../../../../docs/6_fund_record/README.md)。
 
 | 资源 | 内容 | 文件或位置 |
 | --- | --- | --- |
@@ -174,8 +174,8 @@ Daily Operations 指收盘后每天要看什么、发现差异怎么查、能改
 
 **权限边界：**
 
-- 只读这些报告；归因拆哪几项、回撤阈值写在 `config.yaml`，改它要提交到 git 并由 Quant Developer 部署。
-- 回撤告警后的处理：先看报告和 `OXS-Strategy`，需要停策略时由 Quant Developer 按 [实盘交易](../../live/README.md) 的 deployment 切换流程操作。
+- 只读这些报告；归因拆哪几项、回撤阈值写在 `config.yaml`，改它要提交到 git 并由 Ops 部署。
+- 回撤告警后的处理：先看报告和 `OXS-Strategy`，需要停策略时由 Ops 按 [实盘交易](../../live/README.md) 的 deployment 切换流程操作。
 
 ## 05. Current Status & Roadmap
 
@@ -185,7 +185,7 @@ Current Status & Roadmap 指已经能用的功能、现在的限制和计划。
 | --- | --- |
 | 已实现 | 策略每日盈亏、成交质量、收益归因（第一版）、回撤降仓、IBKR 对账表、表现评估报告；已部署在 AWS prod，paper 账户 |
 | 现有限制 | 每日仿真还没部署，所以归因只有手动补跑过仿真的日子才有；paper 账户的报告还和回测收益对比，每日仿真部署好以后删掉这项对比；盈亏只按每日收盘价算，不按调仓时间点算 |
-| 计划 | IBKR Flex 结单对账：下载 IBKR 官方结单，和订单账本、成交账本、净值账本逐项核对（[Risk 的 next_update](../../../../docs/5_CICD/3_Risk/next_update/next_update.md) 期货 PR 6）；表现评估按调仓时间点算收益（[Researcher 的 next_update](../../../../docs/5_CICD/1_Researcher/next_update/next_update.md)） |
+| 计划 | IBKR Flex 结单对账：下载 IBKR 官方结单，和订单账本、成交账本、净值账本逐项核对（[Risk & Trader 的 next_update](../../../../docs/5_CICD/2_Risk_Trader/next_update.md) 期货 PR 6）；表现评估按调仓时间点算收益（[Researcher & PM 的 next_update](../../../../docs/5_CICD/1_Researcher_PM/next_update.md)） |
 | 待确认 | 收益归因各部分的算式（registry R8）；报告的读者是谁 |
 
 提出改进的方法见 [新员工阅读导航](../../../../README.md) 第 4 部分。

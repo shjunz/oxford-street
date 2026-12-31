@@ -11,20 +11,20 @@ Business Overview 指这个模块替谁做什么、在整个系统的哪一步�
 | 项目 | 内容 |
 | --- | --- |
 | 业务目标 | 保证每个任务：同一账户同时只有一个在运行；出错或被停止也留下记录；每一步花了多长时间、多少钱都能查 |
-| 适用岗位 | Operations / Quant Developer（主）、Execution / Trader、Risk Analyst |
+| 适用岗位 | Ops（主）、Risk & Trader |
 | 职责 | TK5 任务开始：拿锁、从 S3 取回文件；TK6 任务结束：保存文件、写运行审计、删锁；全程记录每个环节的耗时 |
 | 不做的事 | 不算权重、不下单、不检查风控；不定义 AWS 资源 |
 | 什么时候运行 | 自己不运行，由 `oxs.live`、`oxs.simulation`、`oxs.etl` 的每个命令在开始和结束时调用 |
 
-### 谁验收哪个 component
+### 谁负责哪个 component
 
-下表列出本模块 C3 图上每个 component 的负责岗位（别人改这个文件时要它批准）、验收岗位（审查它的业务规则、确认结果对不对）和协作岗位（用到它的结果），C3 图上每个框也标着验收岗位。各岗位的职责范围见 [根目录 README](../../../README.md) 第 3 部分。
+下表列出本模块 C3 图上每个 component 由哪个岗位负责：负责的岗位可以直接改，别人要改先找它。改了计算规则、输出字段或函数接口，还要联系“改了找谁”里的岗位；只改内部写法不用。由 `make diagrams` 生成。
 
 <!-- component-owners:start（make diagrams 从 workspace.dsl 生成，不要手改） -->
-| C3 分组 | 状态 | 负责岗位 | 验收岗位 | 协作岗位 | component |
-| --- | --- | --- | --- | --- | --- |
-| 任务开始和结束 | 已实现 | Architect | Architect | Developer | `task.py` |
-| 文件读写和写锁 | 已实现 | Architect | Architect | Developer | `storage.py` |
+| C3 分组 | 状态 | 负责岗位 | 改了找谁 | component |
+| --- | --- | --- | --- | --- |
+| 任务开始和结束 | 已实现 | Ops | Researcher & PM | `task.py` |
+| 文件读写和写锁 | 已实现 | Ops | Researcher & PM、Risk & Trader | `storage.py` |
 <!-- component-owners:end -->
 
 ## 02. Business Workflow

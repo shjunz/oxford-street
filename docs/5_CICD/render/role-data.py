@@ -1,7 +1,6 @@
 """
 role-data.py - Write data.svg in docs/5_CICD/<role>/: which data each role looks at, the question each one answers, where
-the file is and which fields to read first. Roles that share a folder in roles.csv (5_Ops) share one file, one section
-per role.
+the file is and which fields to read first.
 
 Which role looks at what is decided in role-data.csv; everything else is read, so change the sources and rerun:
 
@@ -241,20 +240,14 @@ def main(argv=None):
     args = parser.parse_args(argv)
     chart = load_module(args.root / ROLE_MAP)
     d = load_module(args.root / chart.DRAWING)
-    groups, _ = chart.role_groups(d.load(args.root), args.root)
+    groups = chart.role_groups(args.root)
     rows = role_rows(args.root, [g["key"] for g in groups])
-    pages = {}
     for role in groups:
-        pages.setdefault(role["folder"], []).append((role, draw_data(d, chart, role, rows[role["key"]])))
-    for folder, drawn in pages.items():
         if args.preview:
-            args.preview.mkdir(parents=True, exist_ok=True)
-            for role, page in drawn:
-                page.fig.savefig(args.preview / f"{role['key']}.png", dpi=80, facecolor=d.WHITE)
-        charts = [page for _, page in drawn]
-        cover = [chart.draw_cover(d, folder, [role for role, _ in drawn], charts[0].w)] if len(drawn) > 1 else []
-        chart.save_pages(cover + charts, args.root / OUT_DIR / folder / "data.svg")
-        print(f"wrote {OUT_DIR / folder}/data.svg")
+            d.Page.preview_dir = args.preview / role["folder"]
+            d.Page.preview_dir.mkdir(parents=True, exist_ok=True)
+        draw_data(d, chart, role, rows[role["key"]]).save_svg(args.root / OUT_DIR / role["folder"] / "data.svg")
+        print(f"wrote {OUT_DIR / role['folder']}/data.svg")
     return 0
 
 

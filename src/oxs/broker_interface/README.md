@@ -11,19 +11,19 @@ Business Overview 指这个模块替谁做什么、在整个系统的哪一步�
 | 项目 | 内容 |
 | --- | --- |
 | 业务目标 | 所有库按同一套订单号规则认出本策略的订单，按同一个交易日历判断交易日和收盘；换券商时只换实现，不改其他库 |
-| 适用岗位 | Execution / Trader（主）、Operations / Quant Developer、Risk Analyst |
+| 适用岗位 | Risk & Trader（主）、Ops |
 | 职责 | 定义券商接口和数据结构；订单号的格式和解析；交易日历、交易时段和时钟 |
 | 不做的事 | 不连券商、不下单、不读写文件；不 import `oxs.live` |
 | 什么时候运行 | 自己不运行，由 `oxs.live`、`oxs.execution`、`oxs.risk`、`oxs.strategy_loader` import |
 
-### 谁验收哪个 component
+### 谁负责哪个 component
 
-下表列出本模块 C3 图上每个 component 的负责岗位（别人改这个文件时要它批准）、验收岗位（审查它的业务规则、确认结果对不对）和协作岗位（用到它的结果），C3 图上每个框也标着验收岗位。各岗位的职责范围见 [根目录 README](../../../README.md) 第 3 部分。
+下表列出本模块 C3 图上每个 component 由哪个岗位负责：负责的岗位可以直接改，别人要改先找它。改了计算规则、输出字段或函数接口，还要联系“改了找谁”里的岗位；只改内部写法不用。由 `make diagrams` 生成。
 
 <!-- component-owners:start（make diagrams 从 workspace.dsl 生成，不要手改） -->
-| C3 分组 | 状态 | 负责岗位 | 验收岗位 | 协作岗位 | component |
-| --- | --- | --- | --- | --- | --- |
-| 券商接口定义 | 已实现 | Trader | Trader | Architect | `base.py` |
+| C3 分组 | 状态 | 负责岗位 | 改了找谁 | component |
+| --- | --- | --- | --- | --- |
+| 券商接口定义 | 已实现 | Risk & Trader | Ops | `base.py` |
 <!-- component-owners:end -->
 
 ## 02. Business Workflow

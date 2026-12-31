@@ -1,6 +1,6 @@
 # 经济假设（oxs.agent_hypothesis）
 
-oxs_hypothesis 每个交易日读当天下载的新闻，经 Amazon Bedrock 调用 Amazon Nova Micro 过滤新闻、写摘要、提出经济假设，交给 Quant Researcher 挑选；Quant Researcher 用 review 命令写回每条假设的状态和否决原因。过滤和写摘要由代码固定分批做，每篇新闻都问到；提出假设由 agent 做，模型自己决定还要读哪些正文、查哪些背景和行情。
+oxs_hypothesis 每个交易日读当天下载的新闻，经 Amazon Bedrock 调用 Amazon Nova Micro 过滤新闻、写摘要、提出经济假设，交给 Researcher & PM 挑选；Researcher & PM 用 review 命令写回每条假设的状态和否决原因。过滤和写摘要由代码固定分批做，每篇新闻都问到；提出假设由 agent 做，模型自己决定还要读哪些正文、查哪些背景和行情。
 
 本文按从业务到技术的顺序分为 5 部分，技术索引附在文末：01. Business Overview、02. Business Workflow、03. Available Resources、04. Daily Operations、05. Current Status & Roadmap。
 
@@ -10,31 +10,31 @@ Business Overview 指这个模块替谁做什么、在整个系统的哪一步�
 
 | 项目 | 内容 |
 | --- | --- |
-| 业务目标 | 每天把当天的新闻变成几条可以检验的经济假设，Quant Researcher 不用自己读完所有新闻 |
-| 适用岗位 | ETL / Quant Researcher（主）、Strategy / Portfolio Manager、Operations / Quant Developer |
-| 职责 | HY1 读当天新闻和以前提出过的假设；HY2 过滤、写摘要、提出经济假设；HY3 写出摘要和假设；HY4、HY5 Quant Researcher 查看假设、写回状态 |
+| 业务目标 | 每天把当天的新闻变成几条可以检验的经济假设，Researcher & PM 不用自己读完所有新闻 |
+| 适用岗位 | Researcher & PM（主）、Ops |
+| 职责 | HY1 读当天新闻和以前提出过的假设；HY2 过滤、写摘要、提出经济假设；HY3 写出摘要和假设；HY4、HY5 Researcher & PM 查看假设、写回状态 |
 | 不做的事 | 不写数学公式、不写因子定义、不做统计检验；不写策略包、不进 rebalance、不下单；不读写 `strategy/`、`accounts/` |
-| 什么时候运行 | `run`：ECS task `oxs-research`，每个交易日芝加哥时间 17:15，在新闻下载之后（schedule group `oxs-research-sg`）；`list`、`review`：Quant Researcher 在本机手动运行 |
+| 什么时候运行 | `run`：ECS task `oxs-research`，每个交易日芝加哥时间 17:15，在新闻下载之后（schedule group `oxs-research-sg`）；`list`、`review`：Researcher & PM 在本机手动运行 |
 
-### 谁验收哪个 component
+### 谁负责哪个 component
 
-下表列出本模块 C3 图上每个 component 的负责岗位（别人改这个文件时要它批准）、验收岗位（审查它的业务规则、确认结果对不对）和协作岗位（用到它的结果），C3 图上每个框也标着验收岗位。各岗位的职责范围见 [根目录 README](../../../README.md) 第 3 部分。
+下表列出本模块 C3 图上每个 component 由哪个岗位负责：负责的岗位可以直接改，别人要改先找它。改了计算规则、输出字段或函数接口，还要联系“改了找谁”里的岗位；只改内部写法不用。由 `make diagrams` 生成。
 
 <!-- component-owners:start（make diagrams 从 workspace.dsl 生成，不要手改） -->
-| C3 分组 | 状态 | 负责岗位 | 验收岗位 | 协作岗位 | component |
-| --- | --- | --- | --- | --- | --- |
-| 入口和配置 | 已实现 | Developer | Developer | Researcher | `__main__.py` |
-| 入口和配置 | 已实现 | Researcher | Researcher | Developer | `config.yaml` |
-| 运行流程 | 已实现 | Researcher | Researcher | Portfolio Manager | `workflow_hy.py` |
-| agents：三个 agent | 已实现 | Portfolio Manager | Portfolio Manager | Researcher | `agents/supervisor.py` |
-| agents：三个 agent | 已实现 | Portfolio Manager | Portfolio Manager | Researcher | `agents/hypothesis.py` |
-| agents：三个 agent | 已实现 | Portfolio Manager | Portfolio Manager | Researcher | `agents/critic.py` |
-| engines：两个引擎 | 已实现 | Portfolio Manager | Portfolio Manager | Researcher | `engines/native.py` |
-| engines：两个引擎 | 已实现 | Portfolio Manager | Portfolio Manager | Researcher | `engines/graph.py` |
-| common：共用 | 已实现 | Portfolio Manager | Portfolio Manager | Researcher | `common/desk.py` |
-| common：共用 | 已实现 | Developer | Developer | Researcher | `common/chat_agent.py` |
-| common：共用 | 已实现 | Developer | Developer | Researcher | `common/llm.py` |
-| 评审 | 已实现 | Researcher | Researcher | — | `review.py` |
+| C3 分组 | 状态 | 负责岗位 | 改了找谁 | component |
+| --- | --- | --- | --- | --- |
+| 入口和配置 | 已实现 | Ops | Researcher & PM | `__main__.py` |
+| 入口和配置 | 已实现 | Researcher & PM | Ops | `config.yaml` |
+| 运行流程 | 已实现 | Researcher & PM | — | `workflow_hy.py` |
+| agents：三个 agent | 已实现 | Researcher & PM | — | `agents/supervisor.py` |
+| agents：三个 agent | 已实现 | Researcher & PM | — | `agents/hypothesis.py` |
+| agents：三个 agent | 已实现 | Researcher & PM | — | `agents/critic.py` |
+| engines：两个引擎 | 已实现 | Researcher & PM | — | `engines/native.py` |
+| engines：两个引擎 | 已实现 | Researcher & PM | — | `engines/graph.py` |
+| common：共用 | 已实现 | Researcher & PM | — | `common/desk.py` |
+| common：共用 | 已实现 | Ops | Researcher & PM | `common/chat_agent.py` |
+| common：共用 | 已实现 | Ops | Researcher & PM | `common/llm.py` |
+| 评审 | 已实现 | Researcher & PM | — | `review.py` |
 <!-- component-owners:end -->
 
 ## 02. Business Workflow
@@ -52,7 +52,7 @@ flowchart LR
     S --> H[HY2 agent 提出经济假设<br>最多 10 轮、每次最多 3 条]
     P[工具：当天正文、以前的摘要、<br>最近 30 天的假设和评审、gold 日线] --> H
     H --> R[research/hypothesis/date=…/run_id.json]
-    R --> Q[Quant Researcher<br>list、review]
+    R --> Q[Researcher & PM<br>list、review]
     Q --> V[research/hypothesis_review/]
 ```
 
@@ -77,7 +77,7 @@ flowchart LR
 
 - **Supervisor**：每一步调用一次模型，选下一步是提出（`propose`）、批评（`criticise`）、修改（`revise`）还是结束（`finish`）。代码检查两条规则：没有批评的假设不能结束，最多修改 `max_revisions` 次。选了不允许的一步时，代码改走允许的那一步，并计入 `overruled`。
 - **Hypothesis agent**：提示词和工具与 `native` 相同。修改时只重写 critic 判为 `revise` 的假设，编号不变；重写后没通过校验的保留原来的版本。
-- **Critic agent**：用同样的只读工具核对每条假设，给出 `accept`、`revise` 或 `reject` 和理由。被 `reject` 的假设也写出，批评写在假设的 `critique` 里，采纳与否仍由 Quant Researcher 决定。
+- **Critic agent**：用同样的只读工具核对每条假设，给出 `accept`、`revise` 或 `reject` 和理由。被 `reject` 的假设也写出，批评写在假设的 `critique` 里，采纳与否仍由 Researcher & PM 决定。
 - **费用上限和审计**：LangChain 自己调用模型，`common/chat_agent.py` 的 middleware 在每次调用前查输入上限和当天的费用上限，调用后把费用和内容记进运行审计，`agent` 字段写明是谁发的。
 
 - **Trace**：AWS 上用 `opentelemetry-instrument` 启动，每次运行一条 trace，能看到每个 agent、每次模型调用的 prompt 和 token、每次工具调用；`session.id` 就是 `run_id`，和运行审计对得上。在 console 的 CloudWatch → GenAI Observability 里看，发不出去时运行照常结束。本机运行不发 trace。
@@ -131,12 +131,12 @@ Available Resources 指你能用的命令、配置和数据。
 
 ## 04. Daily Operations
 
-Daily Operations 指 Quant Researcher 每天怎么看假设、写回状态。
+Daily Operations 指 Researcher & PM 每天怎么看假设、写回状态。
 
 1. 查看最近的假设：`python -m oxs.agent_hypothesis list --status pending`，默认读最近 30 天。
 2. 采纳一条：`python -m oxs.agent_hypothesis review 2026-12-28-01 --status adopted`。
 3. 否决一条，必须写原因：`python -m oxs.agent_hypothesis review 2026-12-28-01 --status rejected --reason "已经反映在价格里"`。原因会出现在以后提出假设的输入里，避免模型再提同样的假设。
-4. 采纳的假设由 Quant Researcher 写成数学公式和因子，用 [策略研究](../research/README.md) 的函数检验。
+4. 采纳的假设由 Researcher & PM 写成数学公式和因子，用 [策略研究](../research/README.md) 的函数检验。
 
 在本机手动运行一次（先运行 `uv sync --all-extras`，langgraph 引擎要 `agent` extra）：`python -m oxs.agent_hypothesis run --date 2026-12-28`。读写 S3 时先设 `OXS_S3_BUCKET`，并用 `aws login --region eu-west-2` 登录；Bedrock 的费用进 AWS 账单。
 

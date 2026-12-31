@@ -13,22 +13,22 @@ Business Overview 指这个模块替谁做什么、在整个系统的哪一步�
 | 项目 | 内容 |
 | --- | --- |
 | 业务目标 | 在写成策略之前，用统一的指标回答"这个因子有没有用、能用多久、风险多大" |
-| 适用岗位 | Quant Researcher（主）、Strategy / Portfolio Manager |
+| 适用岗位 | Researcher & PM |
 | 职责 | LC3 从 QuantConnect 移植的策略通用函数：因子算子、前向收益、因子评价指标、因子组合 |
 | 不做的事 | 不下载数据、不下单；不在 AWS 上运行；策略包和定时任务不能导入本模块 |
 | 什么时候运行 | 自己不运行，研究员在本机的研究代码里导入使用 |
 
-### 谁验收哪个 component
+### 谁负责哪个 component
 
-下表列出本模块 C3 图上每个 component 的负责岗位（别人改这个文件时要它批准）、验收岗位（审查它的业务规则、确认结果对不对）和协作岗位（用到它的结果），C3 图上每个框也标着验收岗位。各岗位的职责范围见 [根目录 README](../../../README.md) 第 3 部分。
+下表列出本模块 C3 图上每个 component 由哪个岗位负责：负责的岗位可以直接改，别人要改先找它。改了计算规则、输出字段或函数接口，还要联系“改了找谁”里的岗位；只改内部写法不用。由 `make diagrams` 生成。
 
 <!-- component-owners:start（make diagrams 从 workspace.dsl 生成，不要手改） -->
-| C3 分组 | 状态 | 负责岗位 | 验收岗位 | 协作岗位 | component |
-| --- | --- | --- | --- | --- | --- |
-| 因子算子 | 已实现 | Researcher | Researcher | — | `factor/operators.py` |
-| 样本收益 | 已实现 | Researcher | Researcher | — | `sample/returns.py` |
-| 因子评价 | 已实现 | Researcher | Researcher | Portfolio Manager | `eval/cs/metrics.py` |
-| 因子组合 | 已实现 | Researcher | Researcher | Portfolio Manager | `combination_factor/combine.py` |
+| C3 分组 | 状态 | 负责岗位 | 改了找谁 | component |
+| --- | --- | --- | --- | --- |
+| 因子算子 | 已实现 | Researcher & PM | — | `factor/operators.py` |
+| 样本收益 | 已实现 | Researcher & PM | — | `sample/returns.py` |
+| 因子评价 | 已实现 | Researcher & PM | — | `eval/cs/metrics.py` |
+| 因子组合 | 已实现 | Researcher & PM | — | `combination_factor/combine.py` |
 <!-- component-owners:end -->
 
 ## 02. Business Workflow

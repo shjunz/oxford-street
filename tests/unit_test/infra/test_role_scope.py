@@ -32,9 +32,9 @@ def role_scope():
 @pytest.fixture
 def run(role_scope, monkeypatch, tmp_path):
     """
-    Run main() on a pull request of the Researcher's user, with GitHub replaced; returns the status it wrote.
+    Run main() on a pull request of the user of Researcher & PM, with GitHub replaced; returns the status it wrote.
     """
-    author = role_scope.read_roles(role_scope.ROOT)["Researcher"]["GitHub 用户名"]
+    author = role_scope.read_roles(role_scope.ROOT)["ResearcherPM"]["GitHub 用户名"]
     event = tmp_path / "event.json"
     monkeypatch.setenv("GITHUB_EVENT_PATH", str(event))
     monkeypatch.setenv("GITHUB_REPOSITORY", "owner/repo")
@@ -56,7 +56,7 @@ def run(role_scope, monkeypatch, tmp_path):
 
 def test_every_owned_file_of_the_repo_has_a_role(role_scope):
     owners, roles = role_scope.read_owners(role_scope.ROOT), role_scope.read_roles(role_scope.ROOT)
-    assert owners[RISK_FILE] == "Risk"
+    assert owners[RISK_FILE] == "RiskTrader"
     assert role_scope.roles_of("strategy/strategy_example/config.yaml", owners, roles)
     assert set(owners.values()) <= set(roles) | {"TBD"}
 
@@ -80,8 +80,8 @@ def test_moving_a_file_away_needs_its_role(run):
 
 
 def test_approval_of_the_owner_counts_for_the_last_commit_only(run, role_scope):
-    developer = role_scope.read_roles(role_scope.ROOT)["Developer"]["GitHub 用户名"]
-    review = {"user": {"login": developer}, "state": "APPROVED", "commit_id": "new"}
+    ops = role_scope.read_roles(role_scope.ROOT)["Ops"]["GitHub 用户名"]
+    review = {"user": {"login": ops}, "state": "APPROVED", "commit_id": "new"}
     assert run([{"filename": "infra/app.py"}], [review])["state"] == "success"
     assert run([{"filename": "infra/app.py"}], [{**review, "commit_id": "old"}])["state"] == "failure"
 

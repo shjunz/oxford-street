@@ -15,13 +15,13 @@
 | --- | --- |
 | [F1-Requirements/F1-overview.svg](F1-Requirements/F1-overview.svg) | 有哪些 pillar，各有几条需求，做到哪一步 |
 | [F2-Pillars/](F2-Pillars/) | 每个 pillar 一张图 `F2-<编号>-<能力>.svg`：每条需求要做什么、实现和部署状态、限制和缺口、下一步、谁负责、谁动手做、对应代码。需求按工作阶段排，例如 `1-DATA` 按 ETL 阶段；`DATA`、`RES`、`AI`、`SIM`、`PERF` 先按对象分成几部分，例如市场数据和另类数据 |
-| [5_CICD/](../5_CICD/README.md) 的 `owner.svg`、`code.svg` | 同样的需求按岗位看：谁负责、谁动手做、谁验收，在哪些代码模块里 |
+| [5_CICD/](../5_CICD/README.md) 的 `code.svg` | 按岗位看代码：能改哪些文件，改了找谁。来源是 `workspace.dsl`，不是本登记表 |
 
 其他文件如下：
 
 - **编号**：图上把 `FR-DATA-001` 简写成 `DATA-001`，登记表和其他文档写全称。2026-12-30 按图上从上到下的顺序重排过一次，更早的 commit 里是旧编号。
 - **requirements.yaml**：需求登记表，唯一手写的来源。图和演示都从它生成，不手改。
-- **render/build.py**：校验登记表，生成 F1、F2 的图；加 `--decks` 时也生成两份演示。按岗位看的图由 `docs/5_CICD/render/role-map.py` 生成。
+- **render/build.py**：校验登记表，生成 F1、F2 的图；加 `--decks` 时也生成两份演示。按岗位看的图由 `docs/5_CICD/render/` 的脚本生成。
 - **演示**：在 [docs/7_presentation/](../7_presentation/) 里，`functional-requirements` 是 16:9 的完整材料，`roadmap` 是路线图和四张依赖图。只在有人要求时用 `make presentation` 更新，所以内容可能比登记表旧，以文件名里的日期为准。
 
 状态以登记表 `meta.assessed_commit` 写的 commit 为准。部署状态没有登录 AWS 核实，取自 Infra 文档、CDK 代码和计划里的部署记录。
@@ -46,6 +46,7 @@
 | 3 实现情况 | 时段，`Now`、`Next` 或 `Later` | `horizon` |
 | 3 实现情况 | 工作类别，取 `categories` 的键 | `category` |
 | 3 实现情况 | 排在这个时段的理由 | `reason` |
+| 3 实现情况 | 大小，`S`、`M` 或 `L`，用来算贡献（[5_CICD](../5_CICD/README.md) 第 3.4 节）；三个人还没定时不填 | `size` |
 | 3 实现情况 | 依赖的需求编号 | `depends` |
 | 3 实现情况 | 下一步、交付物、验收标准 | `actions`、`deliverables`、`acceptance` |
 | 4 谁负责 | 负责结果的岗位，只能有一个 | `A` |
@@ -68,7 +69,7 @@
 需求以外的键如下：
 
 - **capabilities**：11 个 pillar 的编号、名称、分组和概述，`stage_name` 是图上第一列的列名，`stages` 是阶段的顺序，`parts` 是各部分的顺序。
-- **roles**：11 个岗位的编号、对应的仓库验收岗位、技能、评价方式、人员建议和招聘优先级。`repo` 是 `docs/2_Core_Entity/Role_Entity/roles.csv` 里的岗位名；Data Engineer、DevOps、AI / ML Engineer 是 Developer 的专业方向，`repo` 都写 Developer。
+- **roles**：11 个岗位的编号、对应的仓库岗位、技能、评价方式、人员建议和招聘优先级。`repo` 是 `docs/2_Core_Entity/Role_Entity/roles.csv` 里的岗位名；仓库只分 4 个岗位，这里分得更细，用来排人员和招聘，例如 Developer、Data Engineer、DevOps、AI / ML Engineer 的 `repo` 都是 Ops。
 - **work_packages**：工作包，每个列出需求、负责岗位、人员和交付物；每条需求至少在一个工作包里。
 - **dependency_views**：每张依赖图包含的需求，箭头由各需求的 `depends` 画出。
 - **use_cases**：UML 用例图的参与者和用例。

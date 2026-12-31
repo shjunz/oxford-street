@@ -23,7 +23,7 @@
 | 2 核心登记 | `2_Core_Entity/` | 实体、字段、数据集、步骤、任务、岗位、网络连接的名字或编号变了 | 对应的登记表：`data_registry.md`、`data-dictionary.csv`、`workflow_registry.md`、`roles.csv`、`role-data.csv`（岗位要看的数据）、`links.iuml` | `make data-map`；改了 `role-data.csv` 或它用到的实体、字段时第 5 步的 `make role-diagram` |
 | 3 架构 | `3_architecture/` | 见第 2.1 节的表 | System → Data → Infra → Test | 见第 2.1 节的表 |
 | 4 运行结果 | `4_Deployed_Schedule/` | 定时、运行环节或已部署的策略、agent 变了 | 该文件夹的 README | 部署后 `make strategy-diagrams`（要 AWS 登录） |
-| 5 CI/CD | `5_CICD/` | 待办做完、做了一部分或发现新问题；岗位、验收模块、发布流程或各岗位看的 report 变了 | 对应岗位的 `next_update.md`、`history/`，按该文件夹 README 第 3 节；发布流程和 report 改 `render/ci-cd.py`；人员变了改 `docs/2_Core_Entity/Role_Entity/roles.csv`；批准 PR 的人变了改 `.github/CODEOWNERS` | 第 1–3 步改过来源时 `make functional-requirements`（包含 `make role-diagram`），否则只运行 `make role-diagram` |
+| 5 CI/CD | `5_CICD/` | 待办做完、做了一部分或发现新问题；岗位、负责的文件、发布流程或各岗位看的 report 变了 | 对应岗位的 `next_update.md`、`history/`，按该文件夹 README 第 3 节；发布流程和 report 改 `render/ci-cd.py`；人员变了改 `docs/2_Core_Entity/Role_Entity/roles.csv`；批准 PR 的人变了改 `.github/CODEOWNERS` | 第 1–3 步改过来源时 `make functional-requirements`（包含 `make role-diagram`），否则只运行 `make role-diagram` |
 | 6 基金记录 | `6_fund_record/` | 基金的投资人、费率或策略变了；策略新增、上线、下线或理念、品种变了；部署的 stack、定时变了；回测报告、每日仿真、实盘报告、基金报告、dashboard 的格式或 `strategy_example` 变了 | `README.md`、对应基金的概要 `fund/{基金}/README.md` 和里面带编号的策略文件夹（`S01_…`，编号不重复使用）、`infra/` 的 README；样例重新生成；dashboard 变了还要改 `docs/render/dashboard_example/` 的 `build.py`、`reading-guide.md` | `make task-report-examples`、`make fund-scorecard-example`（本机重放，不用登录，按这个顺序）；`make dashboard-examples`（要 AWS 登录） |
 
 - **演示 `7_presentation/`**：默认不更新，来源变了也不更新，不运行 `make presentation`。只有用户明确要求更新演示时才更新：先核对 `docs/render/presentation/` 里手写的文字，再运行 `make presentation`，内容变了的演示的旧版自动移进 `7_presentation/archive/`。`archive/` 里的文件不改、不删。
@@ -37,7 +37,7 @@
 
 | 代码的变化 | 要更新的文档 | 重新生成 |
 | --- | --- | --- |
-| 新增、改名、删除代码文件 | `docs/3_architecture/Test_architecture/render/test-diagrams.py` 的 `GROUPS`；`workspace.dsl` 的 C3 组件只在两种情况下改：这个文件实现了 C4 步骤（有 RB5 这类步骤编号）或是 container 的入口，或者改名、删除的文件已经列在 C3 里。其他文件不用进 C3，C4 代码图自动把它们放进"其他文件（C3 未列出）"组；C3 新增 component 时在 `workspace.dsl` 末尾的 C3 business owners 块给它加一个 `Owner-<岗位>`（负责这个文件，CI 按它检查职责范围）、需要的 `Collab-<岗位>`，验收人不是负责岗位时再加 `Accept-<岗位>` tag（岗位见 `docs/2_Core_Entity/Role_Entity/roles.csv`，没定下来写 `Owner-TBD`），模块 README 的"谁验收哪个 component"表由 `make diagrams` 生成 | `make diagrams`、`make test-diagrams` |
+| 新增、改名、删除代码文件 | `docs/3_architecture/Test_architecture/render/test-diagrams.py` 的 `GROUPS`；`workspace.dsl` 的 C3 组件只在两种情况下改：这个文件实现了 C4 步骤（有 RB5 这类步骤编号）或是 container 的入口，或者改名、删除的文件已经列在 C3 里。其他文件不用进 C3，C4 代码图自动把它们放进"其他文件（C3 未列出）"组；C3 新增 component 时在 `workspace.dsl` 末尾的 C3 business owners 块给它加一个 `Owner-<岗位>`（负责这个文件，CI 按它检查职责范围）和需要的 `Collab-<岗位>`（用到它的结果，改了要联系；import 它的岗位自动算出，不用写）（岗位见 `docs/2_Core_Entity/Role_Entity/roles.csv`，没定下来写 `Owner-TBD`），模块 README 的"谁负责哪个 component"表由 `make diagrams` 生成 | `make diagrams`、`make test-diagrams` |
 | 公开函数、类的参数、返回值或文件间的导入变了 | 不用手改，C4 图从代码生成 | `make diagrams` |
 | 新增 container、外部系统，或 container 之间的数据流变了 | `workspace.dsl`；`docs/3_architecture/System_architecture/README.md` | `make diagrams` |
 | 步骤的含义、顺序、编号变了 | `workspace.dsl`；`workflow_registry.md` R4；`docs/3_architecture/System_architecture/README.md`；用到这个编号的 D4 图和代码注释 | `make diagrams`、`make data-diagrams`、`make infra-diagrams`、`make test-diagrams` |

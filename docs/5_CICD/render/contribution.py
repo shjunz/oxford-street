@@ -1,14 +1,15 @@
 """
-contribution.py - Check the next_update files in docs/5_CICD/ and write contribution-overview.svg: the requirements of
-each pillar and who did the finished ones.
+contribution.py - Check the next_update files in docs/5_CICD/ and write contribution-overview.svg: the four stages of every
+requirement, who did each one and the points that gives.
 
-Nothing is decided here, everything is read, so change the sources and rerun:
+Nothing is decided here except the weights (STAGES), everything is read, so change the sources and rerun:
 
-    <role>/next_update/history/*.md     table with the columns 需求编号, 谁, 做了什么, 占比, 证据: one record per finished change
-    roles.csv                           who holds each role
-    requirements.yaml                   pillars, requirements and their status
+    <role>/history/*.md         contribution table (TABLE_HEAD) of a finished change
+    <role>/next_update.md       the same table under a change that is not finished yet
+    roles.csv                   the people
+    requirements.yaml           pillars, requirements, their status, deployment and size
 
-Run by `make role-diagram`:
+Points of a person = size of the requirement x weight of the stage x share in the stage. Run by `make role-diagram`:
 
     uv run --no-project python docs/5_CICD/render/contribution.py <repo root> [--preview <folder>]
 """
@@ -32,22 +33,35 @@ CICD = Path("docs/5_CICD")
 ROLES = Path("docs/2_Core_Entity/Role_Entity/roles.csv")
 OUT = CICD / "contribution-overview.svg"
 
-# Every next_update.md has these sections, and every change in the last two these fields
+# Every next_update.md has these sections, and every change in the last two these parts with these fields
 SECTIONS = ["## 1. 想法", "## 2. 已确认，等着做", "## 3. 进行中"]
-FIELDS = ["需求编号", "谁做", "为什么改", "范围和接口", "待决定", "步骤", "验收标准", "大小"]
+PARTS = {"想法": ["谁做", "状态", "为什么改"], "草案": ["谁做", "状态", "范围和接口", "待决定", "验收标准"],
+         "代码": ["谁做", "状态"], "部署": ["谁做", "状态"]}
 
-# Heading of the contribution table in a record, and the text of a confirmation that is still missing
-TABLE_HEAD = ["需求编号", "谁", "做了什么", "占比", "证据"]
-UNCONFIRMED = "待确认"
+# How far a part is; a part that is not needed only says so
+STATUS, NOT_NEEDED = ("没开始", "进行中", "做完", "不需要"), "不需要"
 
-# Requirement states that count as finished work
-DONE, PARTIAL = "implemented", "partial"
+# Stages of a requirement and their weights, a proposal until the three people agree (AGREED); a stage that a requirement
+# does not have gives its weight to the others in proportion
+STAGES = {"想法": 0.10, "草案": 0.25, "代码": 0.40, "部署": 0.25}
+AGREED = False
+IDEA, CODE, DEPLOY = "想法", "代码", "部署"
+
+# Points of a requirement by its size, and of one whose size is not decided yet
+SIZES, NO_SIZE = {"S": 1, "M": 3, "L": 8}, 1
+
+# Heading of the contribution table
+TABLE_HEAD = ["需求编号", "阶段", "谁", "占比", "做了什么", "证据"]
+
+# States of requirements.yaml: built, not decided yet; deployed and checked, never deployed
+DONE, UNDECIDED = "implemented", ("proposed", "confirm")
+DEPLOYED, NOT_DEPLOYED = ("prod", "prod_paper"), ("manual", "local", "external")
 
 # One colour and one light fill per person, in the order of roles.csv
-COLOURS = [("#0F766E", "#D5EBE8"), ("#3A6EA5", "#DAE6F3"), ("#B8741A", "#F6E7CF"), ("#8A4F7D", "#EEDFEA")]
+COLOURS = [("#0F766E", "#D5EBE8"), ("#B8741A", "#F6E7CF"), ("#3A6EA5", "#DAE6F3"), ("#8A4F7D", "#EEDFEA")]
 
 # Side margin, width of the pillar panel, size of a requirement and requirements per row, in inches
-SIDE, PANEL_W, CHIP_W, CHIP_H, PER_ROW = 0.5, 4.3, 2.9, 0.56, 5
+SIDE, PANEL_W, CHIP_W, CHIP_H, PER_ROW = 0.5, 4.3, 3.95, 0.66, 4
 
 
 # %%
@@ -73,40 +87,45 @@ def load_module(path):
     return module
 
 
-def read_contributions(text):
+def read_table(text, head):
     """
-    Rows of the contribution table of a record.
+    Rows of the first table with a given heading.
 
     Parameters
     ----------
     text : str
-        Markdown of the record.
+        Markdown.
+    head : list of str
+        Column names.
 
     Returns
     -------
     rows : list of dict
-        One per table row, keys TABLE_HEAD. Empty if the record has no such table.
+        One per table row. Empty if there is no such table.
 
     Examples
     --------
-    >>> read_contributions("| 需求编号 | 谁 | 做了什么 | 占比 | 证据 |\\n| --- | --- | --- | --- | --- |\\n| FR-X-001 | a | b | 100% | c |")
-    [{'需求编号': 'FR-X-001', '谁': 'a', '做了什么': 'b', '占比': '100%', '证据': 'c'}]
+    >>> read_table("| 月份 | 谁 |\\n| --- | --- |\\n| 2027-01 | a |\\n\\nx", ["月份", "谁"])
+    [{'月份': '2027-01', '谁': 'a'}]
     """
     rows, inside = [], False
     for line in text.splitlines():
         cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
-        if cells == TABLE_HEAD:
+        if cells == head:
             inside = True
         elif inside and not line.startswith("|"):
             break
         elif inside and not set(line) <= set("|- "):
-            rows.append(dict(zip(TABLE_HEAD, cells)))
+            rows.append(dict(zip(head, cells + [""] * len(head))))
     return rows
 
 
+# %%
+# Checks
+
 def check_plan(text):
     """
-    Problems in a next_update.md: missing sections, and changes with missing fields.
+    Problems in a next_update.md: missing sections, and changes with missing parts, fields or states.
 
     Parameters
     ----------
@@ -121,104 +140,267 @@ def check_plan(text):
     if [line for line in text.splitlines() if line.startswith("## ")] != SECTIONS:
         return [f"二级标题要正好是 {'、'.join(SECTIONS)}"]
     problems = []
-    for block in re.split(r"^### ", text[text.index(SECTIONS[1]):], flags=re.M)[1:]:
-        found = re.findall(r"^- \*\*(.+?)\*\*：", block, flags=re.M)
-        missing = [field for field in FIELDS if field not in found]
-        if missing:
-            problems.append(f"“{block.splitlines()[0]}”缺少 {'、'.join(missing)}")
+    for block in changes(text):
+        title, (head, *parts) = block.splitlines()[0], re.split(r"^#### ", block, flags=re.M)
+        if "- **需求编号**：" not in head:
+            problems.append(f"“{title}”缺少 需求编号")
+        names = [part.splitlines()[0] for part in parts]
+        if names[:len(PARTS)] != list(PARTS):
+            problems.append(f"“{title}”要依次有 {'、'.join(PARTS)} 四段")
+            continue
+        for name, part in zip(PARTS, parts, strict=False):
+            found = dict(re.findall(r"^- \*\*(.+?)\*\*：(.*)", part, flags=re.M))
+            state = re.split("[；（]", found.get("状态", ""))[0]
+            missing = [field for field in PARTS[name] if field not in found and state != NOT_NEEDED]
+            if missing:
+                problems.append(f"“{title}”的{name}缺少 {'、'.join(missing)}")
+            elif state not in STATUS:
+                problems.append(f"“{title}”的{name}：状态要以 {'、'.join(STATUS)} 开头")
     return problems
 
 
-def check_record(text, people, requirements):
+# The changes of a next_update.md, each from its heading to the next one
+def changes(text):
+    return re.split(r"^### ", text[text.index(SECTIONS[1]):], flags=re.M)[1:]
+
+
+def check_shares(rows, keys, people):
     """
-    Problems in a record of history/.
+    Problems with the people, shares and evidence of table rows.
 
     Parameters
     ----------
-    text : str
-        Markdown of the record.
-    people : set of str
+    rows : list of dict
+        Table rows.
+    keys : list of str
+        Columns whose rows share 100%.
+    people : list of str
         Short names of roles.csv.
-    requirements : set of str
-        Requirement ids.
 
     Returns
     -------
     problems : list of str
-        Empty if the record can be counted.
+        Empty if the rows can be counted.
 
     Examples
     --------
-    >>> head = "| 确认人 | b |\\n\\n| 需求编号 | 谁 | 做了什么 | 占比 | 证据 |\\n| --- | --- | --- | --- | --- |\\n"
-    >>> check_record(head + "| FR-X-001 | a | x | 60% | y |", {"a", "b"}, {"FR-X-001"})
-    ['FR-X-001 的占比合计 60%，要正好 100%']
-    >>> check_record(head + "| FR-X-001 | b | x | 100% | y |", {"a", "b"}, {"FR-X-001"})
-    ['确认人 b 也是贡献人，要由别人确认']
+    >>> check_shares([{"月份": "2027-01", "谁": "a", "占比": "60%", "证据": "x"}], ["月份"], ["a"])
+    ['2027-01 的占比合计 60%，要正好 100%']
     """
-    rows = read_contributions(text)
-    if not rows:
-        return [] if "## 贡献" in text and "2026_12_30_baseline.md" in text else ["没有贡献表"]
-    problems, shares = [], defaultdict(int)
+    problems, sums = [], defaultdict(int)
     for row in rows:
+        name = " ".join(row[key] for key in keys)
         if row["谁"] not in people:
-            problems.append(f"{row['谁']} 不在 roles.csv 里")
-        if row["需求编号"] != "无" and row["需求编号"] not in requirements:
-            problems.append(f"需求 {row['需求编号']} 不存在")
-        if not row.get("证据"):
-            problems.append(f"{row['需求编号']} 没有证据")
-        if not re.fullmatch(r"\d+%", row["占比"]):
-            problems.append(f"{row['需求编号']} 的占比要写成 60% 这样")
-            continue
-        shares[row["需求编号"]] += int(row["占比"][:-1])
-    problems += [f"{fr} 的占比合计 {total}%，要正好 100%" for fr, total in shares.items() if total != 100]
-    confirmed = re.search(r"^\| 确认人 \| (.+?) \|", text, flags=re.M)
-    if not confirmed:
-        problems.append("没有写确认人")
-    elif confirmed[1] != UNCONFIRMED:
-        names = [name for name in re.split(r"[、,，\s]+", confirmed[1]) if name in people]
-        doers = {row["谁"] for row in rows}
-        if not names:
-            problems.append(f"确认人 {confirmed[1]} 不在 roles.csv 里")
-        problems += [f"确认人 {name} 也是贡献人，要由别人确认" for name in names if name in doers]
+            problems.append(f"{name}：{row['谁']} 不在 roles.csv 里")
+        if not row["证据"]:
+            problems.append(f"{name} 没有证据")
+        if re.fullmatch(r"\d+%", row["占比"]):
+            sums[name] += int(row["占比"][:-1])
+        else:
+            problems.append(f"{name} 的占比要写成 60% 这样")
+    return problems + [f"{name} 的占比合计 {total}%，要正好 100%" for name, total in sums.items() if total != 100]
+
+
+def check_rows(rows, by_id, people):
+    """
+    Problems in the contribution rows of a record.
+
+    Parameters
+    ----------
+    rows : list of dict
+        Output of read_table.
+    by_id : dict
+        Requirement id -> requirement.
+    people : list of str
+        Short names of roles.csv.
+
+    Returns
+    -------
+    problems : list of str
+        Empty if the rows can be counted.
+
+    Examples
+    --------
+    >>> row = {"需求编号": "FR-X-001", "阶段": "部署", "谁": "a", "占比": "100%", "证据": "x"}
+    >>> check_rows([row], {"FR-X-001": {"deploy": "local"}}, ["a"])
+    ['FR-X-001 的 deploy 是 local，没有部署并检查通过，不能写部署']
+    """
+    problems = check_shares(rows, ["需求编号", "阶段"], people)
+    for row in rows:
+        fr, stage = row["需求编号"], row["阶段"]
+        if fr != "无" and fr not in by_id:
+            problems.append(f"需求 {fr} 不存在")
+        elif stage not in STAGES:
+            problems.append(f"{fr} 的阶段 {stage} 不是 {'、'.join(STAGES)}")
+        elif fr != "无" and stage == DEPLOY and by_id[fr]["deploy"] not in DEPLOYED:
+            problems.append(f"{fr} 的 deploy 是 {by_id[fr]['deploy']}，没有部署并检查通过，不能写部署")
     return problems
+
+
+# %%
+# Points
+
+def weights_of(requirement):
+    """
+    Weight of each stage a requirement has; they add up to 1.
+
+    Parameters
+    ----------
+    requirement : dict
+        Item of requirements.yaml.
+
+    Returns
+    -------
+    weights : dict
+        Stage -> weight. Without 部署 if the requirement is never deployed.
+
+    Examples
+    --------
+    >>> {stage: round(w, 2) for stage, w in weights_of({"deploy": "local"}).items()}
+    {'想法': 0.13, '草案': 0.33, '代码': 0.53}
+    """
+    kept = {s: w for s, w in STAGES.items() if s != DEPLOY or requirement["deploy"] not in NOT_DEPLOYED}
+    return {stage: weight / sum(kept.values()) for stage, weight in kept.items()}
 
 
 def credit(records):
     """
-    Share of each person in each requirement: the mean over the records that name the requirement.
+    Share of each person in each stage: the mean over the records that name it.
 
     Parameters
     ----------
     records : list of list of dict
-        Output of read_contributions, one per record.
+        Rows of each record.
 
     Returns
     -------
     found : dict
-        Requirement id -> person -> share between 0 and 1.
+        (requirement id, stage) -> person -> share between 0 and 1.
 
     Examples
     --------
-    >>> a = [{"需求编号": "FR-X-001", "谁": "a", "占比": "100%"}]
-    >>> b = [{"需求编号": "FR-X-001", "谁": "a", "占比": "50%"}, {"需求编号": "FR-X-001", "谁": "b", "占比": "50%"}]
-    >>> credit([a, b])
-    {'FR-X-001': {'a': 0.75, 'b': 0.25}}
+    >>> def row(who, share):
+    ...     return {"需求编号": "FR-X-001", "阶段": "代码", "谁": who, "占比": share}
+    >>> credit([[row("a", "100%")], [row("a", "50%"), row("b", "50%")]])
+    {('FR-X-001', '代码'): {'a': 0.75, 'b': 0.25}}
     """
-    sums, count = defaultdict(lambda: defaultdict(float)), defaultdict(int)
+    count, found = defaultdict(int), defaultdict(lambda: defaultdict(float))
     for rows in records:
-        for fr in dict.fromkeys(row["需求编号"] for row in rows):
-            count[fr] += 1
+        for key in {(row["需求编号"], row["阶段"]) for row in rows}:
+            count[key] += 1
+    for rows in records:
         for row in rows:
-            sums[row["需求编号"]][row["谁"]] += int(row["占比"][:-1]) / 100
-    return {fr: {who: share / count[fr] for who, share in found.items()} for fr, found in sums.items()}
+            key = row["需求编号"], row["阶段"]
+            found[key][row["谁"]] += int(row["占比"][:-1]) / 100 / count[key]
+    return {key: dict(share) for key, share in found.items()}
+
+
+def state_of(requirement, stage, shares):
+    """
+    How far a stage of a requirement is.
+
+    Parameters
+    ----------
+    requirement : dict
+        Item of requirements.yaml.
+    stage : str
+        One of STAGES.
+    shares : dict
+        Output of credit.
+
+    Returns
+    -------
+    state : str
+        "none" (the requirement has no such stage), "open", "part" (not all of it, or an idea nobody decided to build yet)
+        or "done". Only a stage that is done gives points.
+
+    Examples
+    --------
+    >>> r = {"id": "FR-X-001", "status": "partial", "deploy": "prod"}
+    >>> found = {("FR-X-001", "草案"): {"a": 1.0}, ("FR-X-001", "代码"): {"a": 1.0}}
+    >>> [state_of(r, stage, found) for stage in STAGES]
+    ['open', 'done', 'part', 'open']
+    """
+    if stage not in weights_of(requirement):
+        return "none"
+    if (requirement["id"], stage) not in shares:
+        return "open"
+    if stage == IDEA:
+        return "part" if requirement["status"] in UNDECIDED else "done"
+    return "part" if stage in (CODE, DEPLOY) and requirement["status"] != DONE else "done"
+
+
+def points(requirements, shares):
+    """
+    Points of each person.
+
+    Parameters
+    ----------
+    requirements : list of dict
+        Items of requirements.yaml.
+    shares : dict
+        Output of credit.
+
+    Returns
+    -------
+    found : dict
+        Person -> points.
+
+    Examples
+    --------
+    >>> r = {"id": "FR-X-001", "status": "implemented", "deploy": "prod", "size": "M"}
+    >>> found = points([r], {("FR-X-001", "想法"): {"b": 1.0}, ("FR-X-001", "代码"): {"a": 1.0}})
+    >>> {who: round(value, 2) for who, value in found.items()}
+    {'b': 0.3, 'a': 1.2}
+    """
+    found = defaultdict(float)
+    for r in requirements:
+        size = SIZES.get(r.get("size"), NO_SIZE)
+        for stage, weight in weights_of(r).items():
+            if state_of(r, stage, shares) == "done":
+                for who, share in shares[r["id"], stage].items():
+                    found[who] += size * weight * share
+    return dict(found)
 
 
 # %%
 # Drawing
 
-def draw(d, data, people, shares, unconfirmed):
+def draw_cell(page, d, x, y, w, h, stage, state, shares, colour):
     """
-    One band per pillar: how much of it is finished and by whom, and one box per requirement.
+    One stage of one requirement: filled in the colours of the people who did it, outlined if it is only partly done.
+
+    Parameters
+    ----------
+    page : build.Page
+        Page to draw on.
+    d : module
+        build.py.
+    x, y, w, h : float
+        The cell in inches.
+    stage, state : str
+        Item of STAGES and output of state_of.
+    shares : dict
+        Person -> share of this stage.
+    colour : dict
+        Person -> strong and light colour.
+    """
+    label, text = f"{stage} {'、'.join(shares)}", d.WHITE if state == "done" else d.TEXT
+    if state in ("done", "part"):
+        px = x
+        for who, share in shares.items():
+            strong = colour[who][0]
+            page.rect(px, y, w * share, h, strong if state == "done" else d.WHITE, edge=strong, lw=0.8, zorder=4)
+            px += w * share
+    else:
+        page.rect(x, y, w, h, d.LINE if state == "none" else d.WHITE, edge=d.LINE, zorder=4)
+        label, text = "不用部署" if state == "none" else stage, d.GRAY
+    page.text(label, x, y, w, h, size=8.5, bold=state == "done", color=text, align="center", valign="middle", max_lines=1, zorder=6)
+
+
+def draw(d, data, people, shares):
+    """
+    One card per person, then one band per pillar with the four stages of each requirement.
 
     Parameters
     ----------
@@ -230,8 +412,6 @@ def draw(d, data, people, shares, unconfirmed):
         Short names in the order of roles.csv.
     shares : dict
         Output of credit.
-    unconfirmed : list of str
-        Names of the records nobody has confirmed yet.
 
     Returns
     -------
@@ -242,80 +422,122 @@ def draw(d, data, people, shares, unconfirmed):
     bands = []
     for cap in data["capabilities"]:
         rows = [r for r in data["requirements"] if r["cap"] == cap["id"]]
-        bands.append((cap, rows, max(1.5, -(-len(rows) // PER_ROW) * (CHIP_H + 0.1) + 0.24)))
-    top = 2.5
-    page = d.Page(w=2 * SIDE + PANEL_W + PER_ROW * (CHIP_W + 0.1), h=top + sum(h + 0.12 for *_, h in bands) + 0.75)
+        bands.append((cap, rows, max(1.35, -(-len(rows) // PER_ROW) * (CHIP_H + 0.1) + 0.24)))
+    top = 3.05
+    page = d.Page(w=2 * SIDE + PANEL_W + PER_ROW * (CHIP_W + 0.1), h=top + sum(h + 0.12 for *_, h in bands) + 0.55)
     width = page.w - 2 * SIDE
 
-    def total(who, rows, status):
-        return sum(shares.get(r["id"], {}).get(who, 0) for r in rows if r["status"] == status)
-
-    def count(value):
+    def number(value):
         return f"{value:.1f}".removesuffix(".0")
 
-    # Title, one card per person and the key
-    page.text("每个 pillar 完成了哪些功能目标，是谁完成的", SIDE, 0.3, width, size=22, bold=True, color=d.DARK)
-    note = "一条需求由几个人完成时，按占比分。"
-    if unconfirmed:
-        note += f"还没有别人确认的记录：{'、'.join(unconfirmed)}，确认后才能用于结算。"
-    page.text(note, SIDE, 0.85, width, size=12, color=d.GRAY)
-    x = SIDE
+    def finished(who, stage):
+        return sum(shares[r["id"], stage].get(who, 0) for r in data["requirements"] if state_of(r, stage, shares) == "done")
+
+    # Title and how the points are counted
+    page.text("贡献总览：每个人完成了哪些需求的哪几步", SIDE, 0.3, width, size=22, bold=True, color=d.DARK)
+    weights = "、".join(f"{stage} {weight:.0%}" for stage, weight in STAGES.items())
+    unsized = sum(r.get("size") not in SIZES for r in data["requirements"])
+    page.text(f"得分 = 需求大小 × 阶段权重 × 占比。权重：{weights}{'' if AGREED else '（建议值，三个人还没定）'}。"
+              + (f"{unsized} 条需求还没定大小，暂按 {NO_SIZE} 分算。" if unsized else ""), SIDE, 0.85, width, size=12, color=d.GRAY)
+
+    # One card per person: points, and stages finished
+    total, x, w = points(data["requirements"], shares), SIDE, (width + 0.15) / len(people)
     for who in people:
-        done, part = (total(who, data["requirements"], status) for status in (DONE, PARTIAL))
-        page.box(x, 1.25, 3.7, 0.62, colour[who][1])
-        page.text(who, x + 0.15, 1.25, 0.7, 0.62, size=17, bold=True, color=colour[who][0], valign="middle")
-        page.text(f"已实现 {count(done)} 条，部分实现 {count(part)} 条", x + 0.85, 1.25, 2.8, 0.62, size=11, bold=True, valign="middle")
-        x += 3.85
-    x = SIDE
-    for fill, edge, label in [(d.GRAY, d.GRAY, "实心：已实现"), (d.LINE, d.GRAY, "浅色：部分实现，颜色是做完那部分的人"), (d.WHITE, d.LINE, "白框：还没做")]:
-        page.box(x, 2.08, 0.3, 0.2, fill, radius=0.04, edge=edge)
-        page.text(label, x + 0.38, 2.05, 5, size=10.5)
-        x += 0.38 + d._width(label, 10.5, False) + 0.35
+        page.box(x, 1.25, w - 0.15, 1.18, colour[who][1])
+        page.text(who, x + 0.18, 1.33, w - 0.5, size=16, bold=True, color=colour[who][0])
+        page.text(f"{number(total.get(who, 0))} 分", x + 0.18, 1.7, w - 0.5, size=13, bold=True)
+        page.text("做完的阶段：" + "，".join(f"{stage} {number(finished(who, stage))}" for stage in STAGES), x + 0.18, 2.03, w - 0.5, size=10.5)
+        x += w
+
+    # Key
+    x, sample = SIDE, people[0]
+    for state, found, label in [("done", {sample: 1}, "做完，颜色是做这一步的人"), ("part", {sample: 1}, "只做了一部分，或还没决定要做，不计分"),
+                                ("open", {}, "还没做完")]:
+        draw_cell(page, d, x, 2.6, 0.8, 0.26, CODE, state, found, colour)
+        page.text(label, x + 0.88, 2.6, 5, 0.26, size=10.5, valign="middle")
+        x += 0.88 + d._width(label, 10.5, False) + 0.35
 
     y = top
     for cap, rows, h in bands:
         page.box(SIDE, y, width, h, d.ROW)
-        finished = sum(r["status"] == DONE for r in rows)
-        partial = sum(r["status"] == PARTIAL for r in rows)
         page.text(f"{d.pillar_code(data, cap)}  {cap['name']}", SIDE + 0.2, y + 0.13, PANEL_W - 0.4, size=14, bold=True, color=d.DARK)
-        page.text(f"共 {len(rows)} 条：已实现 {finished}，部分实现 {partial}，还没做 {len(rows) - finished - partial}", SIDE + 0.2, y + 0.45,
-                  PANEL_W - 0.4, size=10.5, color=d.GRAY)
+        full = sum(SIZES.get(r.get("size"), NO_SIZE) for r in rows)
+        earned = points(rows, shares)
+        got = sum(earned.values())
+        page.text(f"{len(rows)} 条需求，共 {full} 分，做完 {number(got)} 分", SIDE + 0.2, y + 0.45, PANEL_W - 0.4, size=10.5, color=d.GRAY)
 
-        # Bar: finished, partly finished, open, in the colours of the people
+        # Bar: points of each person
         bar, bx = PANEL_W - 0.5, SIDE + 0.2
-        page.rect(bx, y + 0.76, bar, 0.2, d.WHITE, edge=d.LINE, zorder=3)
-        for status, tone in ((DONE, 0), (PARTIAL, 1)):
-            for who in people:
-                w = bar * total(who, rows, status) / len(rows)
-                if w:
-                    page.rect(bx, y + 0.76, w, 0.2, colour[who][tone], edge=colour[who][0], zorder=4)
-                    bx += w
-        lines = [f"{who}：{count(total(who, rows, DONE))} 条已实现，{count(total(who, rows, PARTIAL))} 条部分实现" for who in people
-                 if total(who, rows, DONE) + total(who, rows, PARTIAL)]
-        page.text("\n".join(lines) or "还没有人完成", SIDE + 0.2, y + 1.06, PANEL_W - 0.4, size=10.5, bold=True)
+        page.rect(bx, y + 0.72, bar, 0.18, d.WHITE, edge=d.LINE, zorder=3)
+        for who, value in earned.items():
+            page.rect(bx, y + 0.72, bar * value / full, 0.18, colour[who][0], zorder=4)
+            bx += bar * value / full
+        lines = "，".join(f"{who} {value:.2g}" for who, value in earned.items())
+        page.text(lines or "还没有人得分", SIDE + 0.2, y + 0.98, PANEL_W - 0.4, size=10.5, bold=True)
 
         for i, r in enumerate(rows):
             cx = SIDE + PANEL_W + i % PER_ROW * (CHIP_W + 0.1)
             cy = y + 0.12 + i // PER_ROW * (CHIP_H + 0.1)
-            found = sorted(shares.get(r["id"], {}).items(), key=lambda item: -item[1])
-            fill, edge, text = d.WHITE, d.LINE, d.GRAY
-            if found and r["status"] in (DONE, PARTIAL):
-                strong, light = colour[found[0][0]]
-                fill, edge, text = (strong, strong, d.WHITE) if r["status"] == DONE else (light, strong, d.TEXT)
-            page.box(cx, cy, CHIP_W, CHIP_H, fill, radius=0.05, edge=edge, lw=1.0)
-            names = found[0][0] if len(found) == 1 else "、".join(f"{who} {share:.0%}" for who, share in found)
-            label = names if r["status"] in (DONE, PARTIAL) and found else data["statuses"][r["status"]]["label"]
-            page.text(r["id"].removeprefix("FR-"), cx + 0.1, cy + 0.05, 1.2, size=9.5, bold=True, color=text)
-            page.text(label, cx + 1.2, cy + 0.05, CHIP_W - 1.3, size=9.5, bold=True, color=text, align="right", max_lines=1)
-            page.text(r["name"], cx + 0.1, cy + 0.28, CHIP_W - 0.2, size=9.5, color=text, max_lines=1)
+            page.box(cx, cy, CHIP_W, CHIP_H, d.WHITE, radius=0.05, edge=d.LINE, lw=0.8)
+            size = f"（{r['size']}）" if r.get("size") else ""
+            page.text(f"{r['id'].removeprefix('FR-')} {r['name']}{size}", cx + 0.1, cy + 0.05, CHIP_W - 0.35, size=9.5, bold=True, max_lines=1)
+            cell = (CHIP_W - 0.2) / len(STAGES)
+            for n, stage in enumerate(STAGES):
+                draw_cell(page, d, cx + 0.1 + n * cell, cy + 0.33, cell - 0.05, 0.25, stage, state_of(r, stage, shares),
+                          shares.get((r["id"], stage), {}), colour)
         y += h + 0.12
-    page.text("由 make role-diagram 从各岗位 next_update/history/ 的贡献表生成；实现状态取自 requirements.yaml。没有贡献记录的需求不算在任何人名下。",
+    page.text("由 make role-diagram 从 history/、next_update.md 的贡献表生成；状态、部署和大小取自 requirements.yaml。怎么记、怎么算见 README 第 3.4 节。",
               SIDE, y + 0.05, width, size=9.5, color=d.GRAY)
     return page
 
 
 # %%
 # Command Line
+
+def read_files(root, folders, by_id, people):
+    """
+    Read and check every next_update.md and record.
+
+    Parameters
+    ----------
+    root : Path
+        Repository root.
+    folders : list of str
+        Role folders.
+    by_id : dict
+        Requirement id -> requirement.
+    people : list of str
+        Short names of roles.csv.
+
+    Returns
+    -------
+    records : list of list of dict
+        Contribution rows, one list per record or unfinished change that has them.
+    problems : list of str
+        Empty if every file follows the template.
+    """
+    records, problems = [], []
+
+    def add(text, where):
+        rows = read_table(text, TABLE_HEAD)
+        problems.extend(f"{where}: {p}" for p in check_rows(rows, by_id, people))
+        if rows:
+            records.append(rows)
+        return rows
+
+    for folder in folders:
+        plan = CICD / folder / "next_update.md"
+        text = (root / plan).read_text(encoding="utf-8") if (root / plan).exists() else ""
+        found = check_plan(text) if text else ["文件不存在"]
+        problems += [f"{plan}: {p}" for p in found]
+        for block in changes(text) if not found else []:
+            add(block, f"{plan} “{block.splitlines()[0]}”")
+        for file in sorted((root / CICD / folder / "history").glob("*.md")):
+            text, where = file.read_text(encoding="utf-8"), file.relative_to(root)
+            if not add(text, where) and not ("## 贡献" in text and "2026_12_30_baseline.md" in text):
+                problems.append(f"{where}: 没有贡献表")
+    return records, problems
+
 
 def main(argv=None):
     """
@@ -338,23 +560,13 @@ def main(argv=None):
     d = load_module(args.root / DRAWING)
     data = d.load(args.root)
     with open(args.root / ROLES, encoding="utf-8") as f:
-        people = list(dict.fromkeys(row["负责人"] for row in csv.DictReader(f) if row["负责人"]))
+        roles = [row for row in csv.DictReader(f) if row["文件夹"]]
+    people, folders = (list(dict.fromkeys(row[key] for row in roles)) for key in ("负责人", "文件夹"))
 
-    problems, records, unconfirmed = [], [], []
-    for folder in sorted((args.root / CICD).glob("[0-9]_*")):
-        plan = folder / "next_update/next_update.md"
-        found = check_plan(plan.read_text(encoding="utf-8")) if plan.exists() else ["文件不存在"]
-        problems += [f"{plan.relative_to(args.root)}: {p}" for p in found]
-        for file in sorted((folder / "next_update/history").glob("*.md")):
-            text = file.read_text(encoding="utf-8")
-            problems += [f"{file.relative_to(args.root)}: {p}" for p in check_record(text, set(people), set(data["by_id"]))]
-            rows = read_contributions(text)
-            if rows:
-                records.append(rows)
-                if f"| 确认人 | {UNCONFIRMED} |" in text:
-                    unconfirmed.append(file.stem)
-    finished = {row["需求编号"] for rows in records for row in rows}
-    problems += [f"{r['id']} 已实现，但 history/ 里没有贡献记录" for r in data["requirements"] if r["status"] == DONE and r["id"] not in finished]
+    records, problems = read_files(args.root, folders, data["by_id"], people)
+    written = {(row["需求编号"], row["阶段"]) for rows in records for row in rows}
+    problems += [f"{r['id']} 已实现，但没有{stage}阶段的贡献记录" for r in data["requirements"] if r["status"] == DONE
+                 for stage in weights_of(r) if (r["id"], stage) not in written and not (stage == DEPLOY and r["deploy"] not in DEPLOYED)]
     if problems:
         print("\n".join(problems), file=sys.stderr)
         return 1
@@ -362,7 +574,7 @@ def main(argv=None):
     if args.preview:
         args.preview.mkdir(parents=True, exist_ok=True)
         d.Page.preview_dir = args.preview
-    draw(d, data, people, credit(records), unconfirmed).save_svg(args.root / OUT)
+    draw(d, data, people, credit(records)).save_svg(args.root / OUT)
     print(f"wrote {OUT}")
     return 0
 

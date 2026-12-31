@@ -11,32 +11,32 @@ Business Overview 指这个模块替谁做什么、在整个系统的哪一步�
 | 项目 | 内容 |
 | --- | --- |
 | 业务目标 | 给所有策略、回测、仿真提供同一份可追溯的历史行情：同一个日期、同一个 `data_as_of` 读到的永远是同一个值 |
-| 适用岗位 | ETL / Quant Researcher（主）、Strategy / Portfolio Manager、Simulation / Performance |
+| 适用岗位 | Researcher & PM（主）、Risk & Trader |
 | 职责 | MD1–MD3 从 IBKR 下载原始数据进 bronze；MD4–MD6 清洗、统一格式、按版本合并进公有 gold；MD7 算共享特征 |
 | 不做的事 | 不下单、不读账户；不按策略保存数据（策略文件夹里不放数据）；不修补供应商的数据 |
 | 什么时候运行 | 每个工作日芝加哥时间 16:45（CME 休市后）自动运行一次 data_update；每次调仓前策略的 `data.py` 只补本策略缺的部分 |
 
-### 谁验收哪个 component
+### 谁负责哪个 component
 
-下表列出本模块 C3 图上每个 component 的负责岗位（别人改这个文件时要它批准）、验收岗位（审查它的业务规则、确认结果对不对）和协作岗位（用到它的结果），C3 图上每个框也标着验收岗位。各岗位的职责范围见 [根目录 README](../../../README.md) 第 3 部分。
+下表列出本模块 C3 图上每个 component 由哪个岗位负责：负责的岗位可以直接改，别人要改先找它。改了计算规则、输出字段或函数接口，还要联系“改了找谁”里的岗位；只改内部写法不用。由 `make diagrams` 生成。
 
 <!-- component-owners:start（make diagrams 从 workspace.dsl 生成，不要手改） -->
-| C3 分组 | 状态 | 负责岗位 | 验收岗位 | 协作岗位 | component |
-| --- | --- | --- | --- | --- | --- |
-| 行情下载 | 已实现 | Researcher | Researcher | Developer | `extraction/market/extract_market.py` |
-| 行情下载 | 已实现 | Researcher | Researcher | Developer | `extraction/market/ibkr/extract_ibkr.py` |
-| 数据清洗 | 部分实现 | Researcher | Researcher | Developer | `transform/market/transform_market.py` |
-| 数据清洗 | 已实现 | Researcher | Researcher | — | `transform/market/ibkr/transform_ibkr.py` |
-| 数据清洗 | 已实现 | Researcher | Researcher | Trader | `transform/market/ibkr/instruments.py` |
-| 数据清洗 | 已实现 | Researcher | Researcher | — | `unify.py` |
-| 数据清洗 | 已实现 | Researcher | Researcher | — | `gold.py` |
-| 数据清洗 | 已实现 | Researcher | Researcher | Trader | `transform/market/ibkr/calendars.py` |
-| 运行流程 | 已实现 | Researcher | Researcher | Developer | `workflow/workflow_md.py` |
-| 运行流程 | 已实现 | Researcher | Researcher | Developer | `workflow/workflow_fn.py` |
-| 共享特征 | 部分实现 | Researcher | Researcher | Portfolio Manager | `feature.py` |
-| 新闻下载 | 已实现 | Researcher | Researcher | Portfolio Manager | `extraction/news/extract_news.py` |
-| 新闻下载 | 已实现 | Researcher | Researcher | Portfolio Manager | `extraction/news/fed/extract_fed.py` |
-| 文件布局 | 已实现 | Researcher | Researcher | Developer | `paths.py` |
+| C3 分组 | 状态 | 负责岗位 | 改了找谁 | component |
+| --- | --- | --- | --- | --- |
+| 行情下载 | 已实现 | Researcher & PM | Ops | `extraction/market/extract_market.py` |
+| 行情下载 | 已实现 | Researcher & PM | Ops | `extraction/market/ibkr/extract_ibkr.py` |
+| 数据清洗 | 部分实现 | Researcher & PM | Ops | `transform/market/transform_market.py` |
+| 数据清洗 | 已实现 | Researcher & PM | — | `transform/market/ibkr/transform_ibkr.py` |
+| 数据清洗 | 已实现 | Researcher & PM | Risk & Trader | `transform/market/ibkr/instruments.py` |
+| 数据清洗 | 已实现 | Researcher & PM | — | `unify.py` |
+| 数据清洗 | 已实现 | Researcher & PM | Risk & Trader | `gold.py` |
+| 数据清洗 | 已实现 | Researcher & PM | Risk & Trader | `transform/market/ibkr/calendars.py` |
+| 运行流程 | 已实现 | Researcher & PM | Ops | `workflow/workflow_md.py` |
+| 运行流程 | 已实现 | Researcher & PM | Ops | `workflow/workflow_fn.py` |
+| 共享特征 | 部分实现 | Researcher & PM | — | `feature.py` |
+| 新闻下载 | 已实现 | Researcher & PM | — | `extraction/news/extract_news.py` |
+| 新闻下载 | 已实现 | Researcher & PM | — | `extraction/news/fed/extract_fed.py` |
+| 文件布局 | 已实现 | Researcher & PM | Ops | `paths.py` |
 <!-- component-owners:end -->
 
 ## 02. Business Workflow
@@ -167,7 +167,7 @@ Current Status & Roadmap 指已经能用的功能、现在的限制和计划。
 | --- | --- |
 | 已实现 | IBKR 合约信息、交易日历、换月日历、到期月合约日线、复权日线、连续合约日线、连续合约日内 K 线；增量下载、增量写 gold、按版本保存；共享特征；data_update 已部署，每个工作日自动运行；Fed 新闻稿和讲话的全文、新闻目录（data_update_fed） |
 | 现有限制 | 只有 IBKR 免费数据，历史很短；没有逐项的数据完整性、覆盖率指标（出错就停下）；交易日历只从开始采集那天攒起，没有更早的历史；调仓时间点和换月还没有改成读这两张日历 |
-| 计划 | 持仓量、结算价（[Researcher 的 next_update](../../../docs/5_CICD/1_Researcher/next_update/next_update.md) 期货 PR 7，先在 paper 账户验证）；以后接 Tushare、BaoStock 等供应商，沿用同样的 bronze / gold / feature 分层 |
+| 计划 | 持仓量、结算价（[Researcher & PM 的 next_update](../../../docs/5_CICD/1_Researcher_PM/next_update.md) 期货 PR 7，先在 paper 账户验证）；以后接 Tushare、BaoStock 等供应商，沿用同样的 bronze / gold / feature 分层 |
 | 待确认 | 持仓量、结算价能不能免费取到（PR 7）；IBKR 其余数据按四级记在 [IBKR 期货数据能力目录](../../../docs/3_architecture/Data_architecture/provider/IBKR/futures-data-catalog.md)，不采集 |
 
 提出改进的方法见 [新员工阅读导航](../../../README.md) 第 4 部分。

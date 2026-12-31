@@ -11,7 +11,7 @@ Business Overview 指这个模块替谁做什么、在整个系统的哪一步�
 | 项目 | 内容 |
 | --- | --- |
 | 业务目标 | 随时能拿出任何一天的基金表现，给没投资的人看；也能告诉已投资的人他的钱怎么样了 |
-| 适用岗位 | Account Owner（主）、Risk、Portfolio Manager |
+| 适用岗位 | Ops（主）；Account Owner 看报告，Risk & Trader 核对净值和费用 |
 | 职责 | 记录入金和赎回、算基金净值、按每笔入金收管理费和业绩报酬、写基金 Scorecard 和投资人对账单 |
 | 不做的事 | 不转账、不改策略的资金、不下单、不修改策略的记录；不声称符合 GIPS |
 | 什么时候运行 | 手动，在本机运行 |
@@ -27,22 +27,22 @@ Business Overview 指这个模块替谁做什么、在整个系统的哪一步�
 
 样例见 [募资报告](../../../docs/6_fund_record/fund/fund_example/raise_report/)、[投资人报告](../../../docs/6_fund_record/fund/fund_example/Investor_report/)的样例，用两个虚拟客户（客户A、客户B）和策略回测生成，不是真钱。
 
-### 谁验收哪个 component
+### 谁负责哪个 component
 
-下表列出本模块 C3 图上每个 component 的负责岗位（别人改这个文件时要它批准）、验收岗位（审查它的业务规则、确认结果对不对）和协作岗位（用到它的结果），C3 图上每个框也标着验收岗位。各岗位的职责范围见 [根目录 README](../../../README.md) 第 3 部分。
+下表列出本模块 C3 图上每个 component 由哪个岗位负责：负责的岗位可以直接改，别人要改先找它。改了计算规则、输出字段或函数接口，还要联系“改了找谁”里的岗位；只改内部写法不用。由 `make diagrams` 生成。
 
 <!-- component-owners:start（make diagrams 从 workspace.dsl 生成，不要手改） -->
-| C3 分组 | 状态 | 负责岗位 | 验收岗位 | 协作岗位 | component |
-| --- | --- | --- | --- | --- | --- |
-| 入口和流程 | 已实现 | Developer | Account Owner | — | `__main__.py` |
-| 入口和流程 | 已实现 | Developer | Account Owner | — | `workflow_fs.py` |
-| 输入和保存 | 已实现 | Developer | Account Owner | — | `fund_files.py` |
-| 输入和保存 | 已实现 | Developer | Risk | Portfolio Manager | `strategy_results.py` |
-| 净值和费用 | 已实现 | Developer | Risk | — | `accounting.py` |
-| 净值和费用 | 已实现 | Developer | Risk | — | `figures.py` |
-| 报告 | 已实现 | Developer | Account Owner | Portfolio Manager | `scorecard.py` |
-| 报告 | 已实现 | Developer | Account Owner | — | `statement.py` |
-| 报告 | 已实现 | Developer | Account Owner | — | `report_page.py` |
+| C3 分组 | 状态 | 负责岗位 | 改了找谁 | component |
+| --- | --- | --- | --- | --- |
+| 入口和流程 | 已实现 | Ops | Account Owner | `__main__.py` |
+| 入口和流程 | 已实现 | Ops | Account Owner | `workflow_fs.py` |
+| 输入和保存 | 已实现 | Ops | Account Owner | `fund_files.py` |
+| 输入和保存 | 已实现 | Ops | Researcher & PM、Risk & Trader | `strategy_results.py` |
+| 净值和费用 | 已实现 | Ops | Risk & Trader | `accounting.py` |
+| 净值和费用 | 已实现 | Ops | Risk & Trader | `figures.py` |
+| 报告 | 已实现 | Ops | Account Owner、Researcher & PM | `scorecard.py` |
+| 报告 | 已实现 | Ops | Account Owner | `statement.py` |
+| 报告 | 已实现 | Ops | Account Owner | `report_page.py` |
 <!-- component-owners:end -->
 
 ## 02. Business Workflow
@@ -136,7 +136,7 @@ python -m oxs.fund flow my_fund --void F0002               # 录错了：撤掉 
 
 ## 05. Current Status & Roadmap
 
-Current Status 指现在能用到什么程度。没做完的事在 [Account Owner 的 next_update](../../../docs/5_CICD/0_Account_Owner/next_update/next_update.md)。
+Current Status 指现在能用到什么程度。没做完的事在 [Account Owner 的 next_update](../../../docs/5_CICD/0_Account_Owner/next_update.md)。
 
 - **已完成**：三个命令、两份报告、示例基金和样例。
 - **还没有的数据**：现金利息、无风险利率（Sharpe 按 0 算）、总敞口、保证金、换手率、交易成本明细。

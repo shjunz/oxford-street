@@ -1,6 +1,6 @@
 # AWS 资源定义（infra）
 
-AWS 资源用 AWS CDK（Python）定义，分成 5 个 stack，每个 stack 部署成一个 CloudFormation stack。设计见 [I 基础设施架构](../docs/3_architecture/Infra_architecture/README.md)，还没做的事见 [Ops 的 next_update](../docs/5_CICD/5_Ops/next_update/next_update.md)。
+AWS 资源用 AWS CDK（Python）定义，分成 5 个 stack，每个 stack 部署成一个 CloudFormation stack。设计见 [I 基础设施架构](../docs/3_architecture/Infra_architecture/README.md)，还没做的事见 [Ops 的 next_update](../docs/5_CICD/3_Ops/next_update.md)。
 
 本文按从业务到技术的顺序分为 5 部分，技术索引附在文末：01. Business Overview、02. Business Workflow、03. Available Resources、04. Daily Operations、05. Current Status & Roadmap。
 
@@ -11,7 +11,7 @@ Business Overview 指 AWS 上运行着什么、替谁做什么。
 | 项目 | 内容 |
 | --- | --- |
 | 业务目标 | 让策略按时自动调仓、收盘后自动评估、休市后自动更新数据，出了问题发邮件，每月费用不失控 |
-| 适用岗位 | Operations / Quant Developer（主）；其他岗位只需要知道每天的时间表和去哪里看 dashboard |
+| 适用岗位 | Ops（主）；其他岗位只需要知道每天的时间表和去哪里看 dashboard |
 | 职责 | 定时启动任务（EventBridge Scheduler）、运行任务（ECS Fargate）、连接 IBKR（ib-gateway）、保存文件（S3）、告警和 dashboard（CloudWatch）、费用控制（AWS Budgets） |
 | 不做的事 | 不含任何交易逻辑：算权重、风控、下单都在 `oxs` image 里的 Python 代码 |
 | 什么时候运行 | 每个工作日按下面的时间表；region 是 eu-west-2（London），时间按芝加哥时间 |
@@ -91,7 +91,7 @@ Daily Operations 指 Operations 平时要做的事。完整步骤见 [I6 监控�
 
 **每月：** 测试阶段的停用线是 $10（按不扣 credit 的用量），paper 阶段每月约 $9.7，Gateway 运行得比估算久的月份会在月底前被自动停用；停用后查出花钱的 service，处理后手动恢复 schedule 和 Gateway。
 
-**策略上线、下线、切换：** 由 Quant Developer 按 [deployment：策略在哪个账户上运行](../src/oxs/live/README.md#deployment策略在哪个账户上运行) 改 `strategy/deployments.yaml`，再 deploy `oxs-compute` 和 `oxs-ops`（见技术索引）。
+**策略上线、下线、切换：** 由 Ops 按 [deployment：策略在哪个账户上运行](../src/oxs/live/README.md#deployment策略在哪个账户上运行) 改 `strategy/deployments.yaml`，再 deploy `oxs-compute` 和 `oxs-ops`（见技术索引）。
 
 **权限边界：** 部署用 IAM 用户 `oxs-deployer`；`cdk.json` 的 `trading_mode`、`schedules_enabled`、`ib_gateway_count` 属于生产配置，要经过评审；在 console 里手动改的 schedule 下一次 deploy 会被改回去。
 
@@ -103,7 +103,7 @@ Current Status & Roadmap 指已经部署的资源、现在的限制和计划。
 | --- | --- |
 | 已实现 | 5 个 stack 都已部署到 prod；strategy_example 的 rebalance、performance 和 data_update 每个工作日自动运行；两个 dashboard、告警、$10 自动停用 |
 | 现有限制 | 测试阶段的停用线 $10 只比 paper 阶段的月费（约 $9.7）高一点，Gateway 运行得久的月份会被自动停用；没有账号外的备份 |
-| 计划 | 每日仿真的 task definition（registry R8、I 文档 PD-22）；Flex 对账用的新 secret（[Risk 的 next_update](../docs/5_CICD/3_Risk/next_update/next_update.md) 期货 PR 6，每月约多 $0.40） |
+| 计划 | 每日仿真的 task definition（registry R8、I 文档 PD-22）；Flex 对账用的新 secret（[Risk & Trader 的 next_update](../docs/5_CICD/2_Risk_Trader/next_update.md) 期货 PR 6，每月约多 $0.40） |
 | 待确认 | 正式上线前的费用线（NFR-14）；事故处理步骤（PD-21） |
 
 提出改进的方法见 [新员工阅读导航](../README.md) 第 4 部分。

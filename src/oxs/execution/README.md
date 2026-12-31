@@ -11,27 +11,27 @@ Business Overview 指这个模块替谁做什么、在整个系统的哪一步�
 | 项目 | 内容 |
 | --- | --- |
 | 业务目标 | 把"持有多少比例"变成"买卖哪个合约多少手"，按规则换月，不重复下单 |
-| 适用岗位 | Execution / Trader（主）、Risk Analyst、Strategy / Portfolio Manager（调仓日）、Operations / Quant Developer（调仓时间点） |
+| 适用岗位 | Risk & Trader（主）、Researcher & PM（调仓日）、Ops（调仓时间点） |
 | 职责 | 判断今天、现在是不是调仓时间；选当前交易的到期月合约，到期前换月；RB10 目标权重 → 整数手订单；估算成本；RB13 去重；RB14 逐笔提交 |
 | 不做的事 | 不改目标权重；风控检查在 Pre-trade（RB9、RB11）；撤上一轮的单在 Pre-trade（RB7） |
 | 什么时候运行 | 每次 rebalance 调仓的最后一段；调仓日历也给回测用，保证回测和实盘在同一天调仓 |
 
-### 谁验收哪个 component
+### 谁负责哪个 component
 
-下表列出本模块 C3 图上每个 component 的负责岗位（别人改这个文件时要它批准）、验收岗位（审查它的业务规则、确认结果对不对）和协作岗位（用到它的结果），C3 图上每个框也标着验收岗位。各岗位的职责范围见 [根目录 README](../../../README.md) 第 3 部分。
+下表列出本模块 C3 图上每个 component 由哪个岗位负责：负责的岗位可以直接改，别人要改先找它。改了计算规则、输出字段或函数接口，还要联系“改了找谁”里的岗位；只改内部写法不用。由 `make diagrams` 生成。
 
 <!-- component-owners:start（make diagrams 从 workspace.dsl 生成，不要手改） -->
-| C3 分组 | 状态 | 负责岗位 | 验收岗位 | 协作岗位 | component |
-| --- | --- | --- | --- | --- | --- |
-| 调仓日历 | 已实现 | Portfolio Manager | Portfolio Manager | Trader | `rebalance_sessions.py` |
-| 调仓日历 | 已实现 | Developer | Developer | Trader | `rebalance_schedule.py` |
-| 订单生成 | 已实现 | Trader | Trader | Researcher | `futures_contracts.py` |
-| 订单生成 | 已实现 | Trader | Trader | Risk | `tradable_assets.py` |
-| 订单生成 | 已实现 | Trader | Trader | Risk | `order_plan.py` |
-| 订单生成 | 待确认 | Trader | Trader | Risk | 跨轮保护性订单管理 |
-| 订单生成 | 待确认 | Trader | Trader | Risk | Combo 换月 |
-| 成本估算 | 已实现 | Trader | Trader | Researcher | `cost_estimate.py` |
-| 订单提交 | 已实现 | Trader | Trader | Developer | `order_submit.py` |
+| C3 分组 | 状态 | 负责岗位 | 改了找谁 | component |
+| --- | --- | --- | --- | --- |
+| 调仓日历 | 已实现 | Researcher & PM | Risk & Trader | `rebalance_sessions.py` |
+| 调仓日历 | 已实现 | Ops | Risk & Trader | `rebalance_schedule.py` |
+| 订单生成 | 已实现 | Risk & Trader | Researcher & PM | `futures_contracts.py` |
+| 订单生成 | 已实现 | Risk & Trader | — | `tradable_assets.py` |
+| 订单生成 | 已实现 | Risk & Trader | — | `order_plan.py` |
+| 订单生成 | 待确认 | Risk & Trader | — | 跨轮保护性订单管理 |
+| 订单生成 | 待确认 | Risk & Trader | — | Combo 换月 |
+| 成本估算 | 已实现 | Risk & Trader | Researcher & PM | `cost_estimate.py` |
+| 订单提交 | 已实现 | Risk & Trader | Ops | `order_submit.py` |
 <!-- component-owners:end -->
 
 ## 02. Business Workflow
@@ -124,7 +124,7 @@ Available Resources 指你查看订单、成交和手动操作时能用的数据
 | dashboard `OXS-Strategy` 第 08 节 Execution | 订单数、发出、被拒、换手率、估算成本、滑点、没成交 | AWS console → CloudWatch → Dashboards |
 | dashboard `OXS-Infra` 第 10 节 Execution | RB10–RB15 的耗时、发出和被拒的订单 | 同上 |
 | IBKR TWS | 实时订单、成交；手动交易用户名可以手动调仓、撤单 | TWS |
-| `status`、`halt`、`flatten` | 看账户和最近订单；撤掉全部挂单；撤单并平掉全部持仓 | Quant Developer 运行，见 [实盘交易](../live/README.md) |
+| `status`、`halt`、`flatten` | 看账户和最近订单；撤掉全部挂单；撤单并平掉全部持仓 | Ops 运行，见 [实盘交易](../live/README.md) |
 | 合约信息 | 乘数、最小价格变动、最后交易日 | 公有 gold `gold/instrument/`，见 [数据ETL](../etl/README.md) |
 
 ## 04. Daily Operations
@@ -149,8 +149,8 @@ Daily Operations 指 Trader 每天要看什么、怎么人工干预、权限到�
 **人工干预：**
 
 - **手动调仓、撤单**：Trader 用手动交易用户名在 TWS 操作。系统只撤 `client_order_id` 前缀是本策略的订单，不动人工下的单。
-- **紧急撤单、平仓**：Quant Developer 运行 `halt`（撤单）或 `flatten --yes`（撤单并平仓）。
-- **注意**：在 TWS 手动交易会让策略的持仓和由成交推出的持仓不一致，盈亏报告会写 `WARNING`；手动操作后告诉 Quant Developer。
+- **紧急撤单、平仓**：Ops 运行 `halt`（撤单）或 `flatten --yes`（撤单并平仓）。
+- **注意**：在 TWS 手动交易会让策略的持仓和由成交推出的持仓不一致，盈亏报告会写 `WARNING`；手动操作后告诉 Ops。
 
 ## 05. Current Status & Roadmap
 
@@ -160,7 +160,7 @@ Current Status & Roadmap 指已经能用的功能、现在的限制和计划。
 | --- | --- |
 | 已实现 | 调仓日历、选合约和换月、整数手订单、市价单和限价单、去重和重发、成本估算；已部署在 AWS prod，paper 账户 |
 | 现有限制 | 只支持 paper 账户；收盘市价单 CME 期货不接受；换月是旧合约平仓、新合约开仓两笔，有腿间价差风险；还没订阅实时行情，没有报价的合约用历史日线的最近收盘价，只用于 paper 阶段 |
-| 计划 | 订单类型扩展：Stop、Stop Limit、Trailing、MIT、LIT、TIF、改单；Bracket、OCA、Combo 只到接口和测试；现有策略的行为不变（[Trader 的 next_update](../../../docs/5_CICD/4_Trader/next_update/next_update.md) 期货 PR 8） |
+| 计划 | 订单类型扩展：Stop、Stop Limit、Trailing、MIT、LIT、TIF、改单；Bracket、OCA、Combo 只到接口和测试；现有策略的行为不变（[Risk & Trader 的 next_update](../../../docs/5_CICD/2_Risk_Trader/next_update.md) 期货 PR 8） |
 | 待确认 | 跨轮保护性订单管理（Stop、Bracket 等挂单跨调仓轮保留，和"每轮先撤掉上一轮挂单"的规则怎么并存）；Combo 换月（用日历价差一单换月）。两项先交设计草案（PR 9），确认后再决定是否启用 |
 
 提出改进的方法见 [新员工阅读导航](../../../README.md) 第 4 部分。

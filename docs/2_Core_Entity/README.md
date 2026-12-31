@@ -23,7 +23,7 @@
 | [R1-R2-domains-entities.svg](Data_Entity/R1-R2-domains-entities.svg) | 7 个域各有哪些实体，编号怎么读。生成的，不手改 | 第一次读数据登记表的人 |
 | [R3-datasets.svg](Data_Entity/R3-datasets.svg) | 每一层有哪些数据集，保存哪个实体，什么时候更新。生成的，不手改 | 第一次读数据登记表的人 |
 | [R6-traceability.svg](Data_Entity/R6-traceability.svg) | 每个实体存在哪、由哪一步写、谁来读。生成的，不手改 | 找数据文件的人 |
-| [roles.csv](Role_Entity/roles.csv) | 每个岗位一行：岗位、C3 简称、tag 代码、文件夹、负责人（简称）、GitHub 用户名（还不知道写"待填"） | `owners.py`（C3 框上的「验收」和模块 README 的验收表）、workspace.dsl 的 `Owner-`、`Accept-`、`Collab-` tag、CI 的岗位职责范围检查（`.github/scripts/role_scope.py`）、贡献图 |
+| [roles.csv](Role_Entity/roles.csv) | 每个岗位一行：岗位、C3 简称、tag 代码、文件夹、负责人（简称）、GitHub 用户名（还不知道写"待填"）、管什么 | `owners.py`（C3 框上的「负责」和模块 README 的负责表）、workspace.dsl 的 `Owner-`、`Collab-` tag、CI 的岗位职责范围检查（`.github/scripts/role_scope.py`）、贡献图 |
 | [role-data.csv](Role_Entity/role-data.csv) | 每个岗位要看的数据，一个问题一行：tag 代码、什么时候看、要回答的问题、实体编号、先看的字段（字段名加短的含义，用"；"分开）、现状 | [5_CICD](../5_CICD/README.md) 每个岗位的 `data.svg` |
 | [links.iuml](links.iuml) | 每种网络连接一行：圈字母标号、连接、从 → 到、出口、协议和端口 | Infra_architecture 的 I 图（`!include`） |
 

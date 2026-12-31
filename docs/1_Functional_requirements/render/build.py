@@ -7,8 +7,7 @@ requirements.yaml is the only source, so change the registry and rerun, do not e
     F2-Pillars/             one table per pillar: what each requirement does, how far it is, who does it, in which code
     docs/7_presentation/    functional-requirements_<date>.pdf and roadmap_<date>.pdf (saved by decks.py), only with --decks
 
-The same requirements by role are drawn by docs/5_CICD/render/role-map.py, which
-uses the drawing helpers and code_modules of this script. The script first validates the registry (unique IDs, one
+The scripts of docs/5_CICD/render/ use the drawing helpers of this script. The script first validates the registry (unique IDs, one
 accountable owner each, dependencies exist and have no cycle, every requirement is in a work package, evidence paths
 exist and code paths belong to a module) and stops with a list of problems if any check fails. Run from the repository
 root with `make functional-requirements` (the SVGs) or `make presentation` (also the decks), which keeps the matplotlib cache inside the repository:
@@ -435,6 +434,8 @@ def validate(data, root):
                            ("category", "categories")):
             if r[key] not in data[table]:
                 problems.append(f"{rid}: {key} {r[key]!r} 不在 {table} 里")
+        if r.get("size", "S") not in ("S", "M", "L"):
+            problems.append(f"{rid}: size {r['size']!r} 要写 S、M 或 L，没定就不写")
         if not r["behaviour"].startswith("系统应"):
             problems.append(f"{rid}: behaviour 要以「系统应」开头")
         if r["status"] in ("planned", "proposed", "confirm") and not r["acceptance"]:

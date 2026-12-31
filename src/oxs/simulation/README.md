@@ -11,10 +11,10 @@ Business Overview 指这个模块替谁做什么、在整个系统的哪一步�
 | 项目 | 内容 |
 | --- | --- |
 | 业务目标 | 上线前：证明策略在历史上值得上线（回测报告）；上线后：给出"如果按仿真假设执行，策略今天应该赚多少"，作为实盘的对照 |
-| 适用岗位 | Simulation / Performance（主）、Strategy / Portfolio Manager、Quant Researcher |
+| 适用岗位 | Researcher & PM（主）、Risk & Trader（每日仿真） |
 | 职责 | BT1、DS1 读公有 gold、用策略代码算每日权重、按假设成交、算每日收益；BT2 写回测报告和每日回测收益，DS2 写当天的仿真盈亏、仿真持仓 |
 | 不做的事 | 不连 IBKR、不下载数据、不下单；不经过风控和整数手取整（输入是策略算出的原始每日权重） |
-| 什么时候运行 | 回测：Quant Developer 随时手动运行，上线前必须看过报告；每日仿真：从策略上线日起每个交易日一次（计划在 data_update 之后自动运行） |
+| 什么时候运行 | 回测：Ops 随时手动运行，上线前必须看过报告；每日仿真：从策略上线日起每个交易日一次（计划在 data_update 之后自动运行） |
 
 | 对比 | 回测（Backtest） | 每日仿真（Daily Sim） |
 | --- | --- | --- |
@@ -23,22 +23,22 @@ Business Overview 指这个模块替谁做什么、在整个系统的哪一步�
 | 写法 | 每次覆盖 | 只追加，已有的日子不改 |
 | 用途 | 上线前决策 | 收益归因（实盘减仿真） |
 
-### 谁验收哪个 component
+### 谁负责哪个 component
 
-下表列出本模块 C3 图上每个 component 的负责岗位（别人改这个文件时要它批准）、验收岗位（审查它的业务规则、确认结果对不对）和协作岗位（用到它的结果），C3 图上每个框也标着验收岗位。各岗位的职责范围见 [根目录 README](../../../README.md) 第 3 部分。
+下表列出本模块 C3 图上每个 component 由哪个岗位负责：负责的岗位可以直接改，别人要改先找它。改了计算规则、输出字段或函数接口，还要联系“改了找谁”里的岗位；只改内部写法不用。由 `make diagrams` 生成。
 
 <!-- component-owners:start（make diagrams 从 workspace.dsl 生成，不要手改） -->
-| C3 分组 | 状态 | 负责岗位 | 验收岗位 | 协作岗位 | component |
-| --- | --- | --- | --- | --- | --- |
-| Backtest 运行流程 | 已实现 | Researcher | Researcher | Developer | `__main__.py` |
-| Backtest 运行流程 | 已实现 | Researcher | Researcher | Portfolio Manager | `workflow/workflow_bt.py` |
-| Backtest 运行流程 | 已实现 | Researcher | Researcher | Portfolio Manager | `backtest_returns.py` |
-| Daily Sim 运行流程 | 已实现 | Risk | Risk | Researcher | `workflow/workflow_ds.py` |
-| 仿真引擎 | 部分实现 | Researcher | Researcher | Portfolio Manager | `simulation_engine.py` |
-| 仿真报告 | 已实现 | Researcher | Researcher | Portfolio Manager | `simulation_report.py` |
-| 仿真报告 | 已实现 | Researcher | Researcher | — | `sample_split.py` |
-| 仿真报告 | 部分实现 | Researcher | Researcher | Risk | `performance_metrics.py` |
-| 仿真报告 | 已实现 | Researcher | Researcher | — | `report_table.py` |
+| C3 分组 | 状态 | 负责岗位 | 改了找谁 | component |
+| --- | --- | --- | --- | --- |
+| Backtest 运行流程 | 已实现 | Researcher & PM | Ops | `__main__.py` |
+| Backtest 运行流程 | 已实现 | Researcher & PM | Risk & Trader | `workflow/workflow_bt.py` |
+| Backtest 运行流程 | 已实现 | Researcher & PM | — | `backtest_returns.py` |
+| Daily Sim 运行流程 | 已实现 | Risk & Trader | Researcher & PM | `workflow/workflow_ds.py` |
+| 仿真引擎 | 部分实现 | Researcher & PM | Risk & Trader | `simulation_engine.py` |
+| 仿真报告 | 已实现 | Researcher & PM | — | `simulation_report.py` |
+| 仿真报告 | 已实现 | Researcher & PM | — | `sample_split.py` |
+| 仿真报告 | 部分实现 | Researcher & PM | Risk & Trader | `performance_metrics.py` |
+| 仿真报告 | 已实现 | Researcher & PM | — | `report_table.py` |
 <!-- component-owners:end -->
 
 ## 02. Business Workflow
@@ -130,7 +130,7 @@ Daily Operations 指上线前、上线后各要做什么，结果怎么看，异
 
 **上线前（每个新策略或改参数后）：**
 
-1. Quant Developer 运行回测，你读回测报告。
+1. Ops 运行回测，你读回测报告。
 2. 只按 IS 段的结果选参数；OOS 段只看，不拿来改参数。
 3. 看换手、最大回撤是否和风控上限（`paper.limits`）匹配，不匹配就先收紧上限或改策略。
 
@@ -158,7 +158,7 @@ Current Status & Roadmap 指已经能用的功能、现在的限制和计划。
 | --- | --- |
 | 已实现 | 回测和回测报告、每日仿真、成本假设、IS / Embargo / OOS；回测只在本机运行 |
 | 现有限制 | 每日仿真没有部署，只能手动运行；只用日线，不模拟日内调仓时间点；IBKR 连续合约的日线历史很短（strategy_example 的品种从 2022-12 到 2023-12 不等），只适合演示，不能用于真实研究；回测结果不在 S3，paper 账户的报告要对比时手动上传 `backtest-returns.csv` |
-| 计划 | 每日仿真在 data_update 成功后自动运行；回测和 Pre-trade 共用同一套权重调整规则（按上限调整、回撤降仓）；回测报告改用 [策略研究](../research/README.md) 的评价指标；回测和每日仿真按调仓时间点运行（[Researcher 的 next_update](../../../docs/5_CICD/1_Researcher/next_update/next_update.md)） |
+| 计划 | 每日仿真在 data_update 成功后自动运行；回测和 Pre-trade 共用同一套权重调整规则（按上限调整、回撤降仓）；回测报告改用 [策略研究](../research/README.md) 的评价指标；回测和每日仿真按调仓时间点运行（[Researcher & PM 的 next_update](../../../docs/5_CICD/1_Researcher_PM/next_update.md)） |
 | 待确认 | 每日仿真的触发方式和 ECS task definition（registry R8）；日内回测能用多长的 IBKR 日内历史 |
 
 提出改进的方法见 [新员工阅读导航](../../../README.md) 第 4 部分。

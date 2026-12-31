@@ -80,7 +80,7 @@ Developer 在本机 `infra/` 下运行 `npx aws-cdk deploy <stack> -c env=prod`�
 
 发布流程指代码从 Git 仓库到正在运行的 task 要经过的步骤，以及出错时怎么回滚。
 
-1. **测试**：每个 PR 由 GitHub Actions 跑 `pytest`、`cdk synth` 和岗位职责范围检查（AD-68，规则见 [5_CICD](../../../5_CICD/README.md) 第 6 节），合并和启用之前在本机跑 `uv run pytest`。部署前还要通过哪些检查：未定义（PD-20）。
+1. **测试**：每个 PR 由 GitHub Actions 跑 `pytest`、`cdk synth` 和岗位职责范围检查（AD-68，规则见 [5_CICD](../../../5_CICD/README.md) 第 4 节），合并和启用之前在本机跑 `uv run pytest`。部署前还要通过哪些检查：未定义（PD-20）。
 2. **构建**：在 Developer 本机构建、准备三个 image（AD-30）。
    - `oxs`：仓库根目录的 `Dockerfile`，`make image` 构建 linux/arm64（Graviton）；image 里设 `OXS_GIT_SHA` = 当前提交，工作区有没提交的改动时拒绝构建。只装 task 用到的依赖，不加 provenance、SBOM 记录，ECR 只保留最近 3 个（AD-58）。image 里只有 `src/`、`strategy/` 和 `docs/3_architecture/Data_architecture/D3_physical/schemas/`：`oxs.agent_hypothesis` 用这些 D3 schema 校验模型的回答和写出的文件。task 运行时只写 `data/`、`strategy/`、`accounts/`，这三个文件夹归非 root 用户 `oxs`，其他地方不可写；代码新增写本地的文件夹时要同时改 `Dockerfile`，`tests/unit_test/runtime/test_task.py` 会检查。
    - `oxs-agent`：同一个 `Dockerfile`，`make image` 一起构建，多装 `agent` extra，不装 `live` extra，只给 `oxs-research` 用（AD-67）；ECR 也只保留最近 3 个。

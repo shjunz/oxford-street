@@ -6,9 +6,9 @@ Who holds a role is read from docs/2_Core_Entity/Role_Entity/roles.csv, which ro
 "Owner-<role>" tags of workspace.dsl (owners.py). What has no tag:
 
     tests/unit_test/<module>/test_x.py      the role of src/oxs/<module>/x.py
-    docs/5_CICD/<role>/next_update/         the roles of that folder
+    docs/5_CICD/<role>/next_update.md       the role of that folder, history/ too
     other tests, other docs, *.md           nobody: anyone may change them, since every change updates them
-    everything else                         Developer: infra/, .github/, .claude/, Makefile, files of src/ without a tag
+    everything else                         Ops: infra/, .github/, .claude/, Makefile, files of src/ without a tag
 
 An approval counts for the commit it was given for, so new commits need a new one. Run by .github/workflows/role-scope.yml
 from the checked-out base branch, so no code of the pull request runs. It stops mistakes, not intent: whoever can push a
@@ -39,7 +39,7 @@ CONTEXT = "role-scope"
 API = "https://api.github.com"
 
 # Role of the code that has no owner of its own, and text of a GitHub user name that is not known yet
-DEFAULT, UNKNOWN = "Developer", "待填"
+DEFAULT, UNKNOWN = "Ops", "待填"
 
 # Files that decide who owns what: not free to change like the rest of docs/
 GUARDED = (ROLES, WORKSPACE, OWNERS)
@@ -115,29 +115,29 @@ def roles_of(path, owners, roles):
     Examples
     --------
     >>> owners = {"src/oxs/risk/pre_trade/order_limits.py": "Risk", "strategy/*/weights.py": "PM", "src/oxs/etl/x.py": "TBD"}
-    >>> roles = {"Risk": {"文件夹": "3_Risk"}, "PM": {"文件夹": "2_PM"}, "Developer": {"文件夹": "5_Ops"}}
+    >>> roles = {"Risk": {"文件夹": "2_Risk"}, "PM": {"文件夹": "1_PM"}, "Ops": {"文件夹": "3_Ops"}}
     >>> for path in ["src/oxs/risk/pre_trade/order_limits.py", "tests/unit_test/risk/pre_trade/test_order_limits.py",
     ...              "strategy/new/weights.py", "src/oxs/etl/x.py", "infra/app.py", ".claude/rules/doc-style.md",
-    ...              "docs/5_CICD/3_Risk/next_update/next_update.md", "docs/5_CICD/3_Risk/owner.svg", "src/oxs/etl/README.md",
+    ...              "docs/5_CICD/2_Risk/next_update.md", "docs/5_CICD/2_Risk/code.svg", "src/oxs/etl/README.md",
     ...              "tests/fakes.py", ROLES]:
     ...     print(sorted(roles_of(path, owners, roles)))
     ['Risk']
     ['Risk']
     ['PM']
-    ['Developer']
-    ['Developer']
-    ['Developer']
+    ['Ops']
+    ['Ops']
+    ['Ops']
     ['Risk']
     []
     []
     []
-    ['Developer']
+    ['Ops']
     """
     parts = PurePosixPath(path).parts
     if path.startswith("tests/unit_test/"):
         path = "/".join(("src/oxs", *parts[2:-1], parts[-1].removeprefix("test_")))
         return {owners[path]} & set(roles) if path in owners else set()
-    if path.startswith(CICD) and len(parts) > 3 and parts[3] == "next_update":
+    if path.startswith(CICD) and len(parts) > 3 and parts[3] in ("next_update.md", "history"):
         return {key for key, row in roles.items() if row["文件夹"] == parts[2]}
     if path.startswith("strategy/") and len(parts) == 3:
         path = f"strategy/*/{parts[2]}"
@@ -172,8 +172,8 @@ def check(paths, author, approvers, owners, roles):
     Examples
     --------
     >>> owners = {"src/oxs/risk/pre_trade/order_limits.py": "Risk", "src/oxs/research/factor/operators.py": "Researcher"}
-    >>> roles = {"Risk": {"文件夹": "3_Risk", "GitHub 用户名": "gg"}, "Researcher": {"文件夹": "1_Researcher", "GitHub 用户名": "ZZ"},
-    ...          "Developer": {"文件夹": "5_Ops", "GitHub 用户名": "ll"}}
+    >>> roles = {"Risk": {"文件夹": "2_Risk", "GitHub 用户名": "gg"}, "Researcher": {"文件夹": "1_Research", "GitHub 用户名": "ZZ"},
+    ...          "Ops": {"文件夹": "3_Ops", "GitHub 用户名": "ll"}}
     >>> check(["src/oxs/research/factor/operators.py", "README.md"], "zz", set(), owners, roles)
     {}
     >>> check(["src/oxs/risk/pre_trade/order_limits.py"], "zz", {"ll"}, owners, roles)

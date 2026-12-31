@@ -2,7 +2,7 @@
 
 本文件讲 Oxford Street 的程序在 AWS 上**怎么运行**。程序怎么分见 C4（[workspace.dsl](../System_architecture/render/workspace.dsl)）；数据怎么流、bucket 里的路径和保留规则见 D4（[D3.1](../Data_architecture/D3_physical/D3-1-storage-layout.svg)）。
 
-`oxs-storage`、`oxs-network`、`oxs-identity`、`oxs-compute`、`oxs-ops` 五个 stack 都已部署，CDK 代码在 `infra/`；`strategy_example` 的 paper schedule 已启用；部署步骤见 [I2 计算](I2_Compute/README.md) 的环境与 stack、发布流程，还没做的事见 [Ops 的 next_update](../../5_CICD/5_Ops/next_update/next_update.md)。
+`oxs-storage`、`oxs-network`、`oxs-identity`、`oxs-compute`、`oxs-ops` 五个 stack 都已部署，CDK 代码在 `infra/`；`strategy_example` 的 paper schedule 已启用；部署步骤见 [I2 计算](I2_Compute/README.md) 的环境与 stack、发布流程，还没做的事见 [Ops 的 next_update](../../5_CICD/3_Ops/next_update.md)。
 
 基础设施文档分三级，和 C4 的 System_architecture 一样从总览往下看：
 

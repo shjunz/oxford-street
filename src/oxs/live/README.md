@@ -11,37 +11,37 @@ Business Overview 指这个模块替谁做什么、在整个系统的哪一步�
 | 项目 | 内容 |
 | --- | --- |
 | 业务目标 | 让上线的策略按时、按规则、不重复地在账户里调仓，并每天给出可核对的表现 |
-| 适用岗位 | Execution / Trader、Operations / Quant Developer（主）、Simulation / Performance（读回测、仿真结果）；Risk Analyst、Portfolio Manager 看它产出的记录 |
+| 适用岗位 | Ops（主）、Risk & Trader；Researcher & PM 看它产出的记录 |
 | 职责 | LC7 管理 deployment（哪个策略在哪个账户运行）；rebalance（RB1–RB5、RB7–RB15）；performance（PF1–PF9）；唯一连接 IBKR 的地方（RB2、RB7、RB8、RB14、PF1–PF4） |
 | 不做的事 | 不跑回测和每日仿真（在 [仿真交易](../simulation/README.md)），只读它们保存的结果 |
 | 什么时候运行 | AWS EventBridge 定时：每个调仓时间点一次 rebalance；每个交易日 16:15（芝加哥时间）一次 performance |
 
 | 命令 | 一句话 | 谁运行 |
 | --- | --- | --- |
-| `rebalance` | 一次调仓：取数、算权重、风控、下单 | 定时；Quant Developer 可以干跑 |
+| `rebalance` | 一次调仓：取数、算权重、风控、下单 | 定时；Ops 可以干跑 |
 | `performance` | 收盘后核对成交、算盈亏、写报告 | 定时 |
-| `status` | 看账户、持仓和最近的订单 | Quant Developer |
-| `halt` / `flatten` | 紧急撤单 / 撤单并平仓 | Quant Developer |
-| `deployment …` | 上线、暂停、停止、关闭 | Quant Developer |
-| `history` | 策略在每个 deployment 上的盈亏连起来 | Quant Developer |
-| `schedule` | 打印调仓时间点的定时表达式 | Quant Developer |
+| `status` | 看账户、持仓和最近的订单 | Ops |
+| `halt` / `flatten` | 紧急撤单 / 撤单并平仓 | Ops |
+| `deployment …` | 上线、暂停、停止、关闭 | Ops |
+| `history` | 策略在每个 deployment 上的盈亏连起来 | Ops |
+| `schedule` | 打印调仓时间点的定时表达式 | Ops |
 
-### 谁验收哪个 component
+### 谁负责哪个 component
 
-下表列出本模块 C3 图上每个 component 的负责岗位（别人改这个文件时要它批准）、验收岗位（审查它的业务规则、确认结果对不对）和协作岗位（用到它的结果），C3 图上每个框也标着验收岗位。各岗位的职责范围见 [根目录 README](../../../README.md) 第 3 部分。
+下表列出本模块 C3 图上每个 component 由哪个岗位负责：负责的岗位可以直接改，别人要改先找它。改了计算规则、输出字段或函数接口，还要联系“改了找谁”里的岗位；只改内部写法不用。由 `make diagrams` 生成。
 
 <!-- component-owners:start（make diagrams 从 workspace.dsl 生成，不要手改） -->
-| C3 分组 | 状态 | 负责岗位 | 验收岗位 | 协作岗位 | component |
-| --- | --- | --- | --- | --- | --- |
-| 命令行入口 | 已实现 | Developer | Developer | Trader | `__main__.py` |
-| 运行流程 | 部分实现 | Developer | Developer | Trader | `workflow/workflow_rb.py` |
-| 运行流程 | 部分实现 | Developer | Developer | Trader | `workflow/workflow_pf.py` |
-| 运行流程 | 已实现 | Researcher | Researcher | Portfolio Manager | `backtest_returns.py` |
-| 运行流程 | 已实现 | Risk | Risk | Researcher | `simulation_results.py` |
-| deployment 登记 | 已实现 | Developer | Developer | Portfolio Manager | `deployments.py` |
-| 券商接口 | 已实现 | Developer | Developer | Trader | `brokers/__init__.py` |
-| 券商接口 | 已实现 | Trader | Trader | Developer | `brokers/ibkr.py` |
-| 券商接口 | 计划 | Trader | Trader | Risk | 订单类型扩展 |
+| C3 分组 | 状态 | 负责岗位 | 改了找谁 | component |
+| --- | --- | --- | --- | --- |
+| 命令行入口 | 已实现 | Ops | Risk & Trader | `__main__.py` |
+| 运行流程 | 部分实现 | Ops | Risk & Trader | `workflow/workflow_rb.py` |
+| 运行流程 | 部分实现 | Ops | Risk & Trader | `workflow/workflow_pf.py` |
+| 运行流程 | 已实现 | Researcher & PM | — | `backtest_returns.py` |
+| 运行流程 | 已实现 | Risk & Trader | Researcher & PM | `simulation_results.py` |
+| deployment 登记 | 已实现 | Ops | Researcher & PM | `deployments.py` |
+| 券商接口 | 已实现 | Ops | Risk & Trader | `brokers/__init__.py` |
+| 券商接口 | 已实现 | Risk & Trader | Researcher & PM、Ops | `brokers/ibkr.py` |
+| 券商接口 | 计划 | Risk & Trader | — | 订单类型扩展 |
 <!-- component-owners:end -->
 
 ## 02. Business Workflow
@@ -116,7 +116,7 @@ stateDiagram-v2
 
 ## 03. Available Resources
 
-Available Resources 指你能用的记录、报告、dashboard 和命令。实盘的文件都在 S3 `strategy/{策略}/deployments/{id}/records/`（`deployments.yaml` 出现之前的 deployment 在 `strategy/{策略}/records/`），找 Quant Developer 取。
+Available Resources 指你能用的记录、报告、dashboard 和命令。实盘的文件都在 S3 `strategy/{策略}/deployments/{id}/records/`（`deployments.yaml` 出现之前的 deployment 在 `strategy/{策略}/records/`），找 Ops 取。
 
 | 资源 | 内容 | 文件或位置 |
 | --- | --- | --- |
@@ -129,7 +129,7 @@ Available Resources 指你能用的记录、报告、dashboard 和命令。实�
 | dashboard `OXS-Infra` | 每种任务的运行结果、耗时、成本、错误日志 | 同上 |
 | 告警邮件 | task 失败、Gateway 掉线、调仓没有运行审计、回撤、费用 | 邮件，[I6 监控](../../../docs/3_architecture/Infra_architecture/I6_Monitoring/README.md) 第 1 节 |
 | 运行时间图 | 每天几点触发、每个环节多长时间 | [docs/4_Deployed_Schedule/](../../../docs/4_Deployed_Schedule/README.md) |
-| 命令 | 第 01 节的命令表 | Quant Developer 运行 |
+| 命令 | 第 01 节的命令表 | Ops 运行 |
 
 ## 04. Daily Operations
 
@@ -168,9 +168,9 @@ Daily Operations 指每天的节奏、出问题时怎么查和恢复、谁能做
 
 | 人 | 能做什么 |
 | --- | --- |
-| Quant Developer | 运行全部命令、部署、改 `deployments.yaml` |
-| Trader | 用手动交易用户名在 TWS 手动调仓、撤单 |
-| Quant Researcher | 用只读用户名在 TWS 盯盘，不能下单 |
+| Ops | 运行全部命令、部署、改 `deployments.yaml` |
+| Risk & Trader | 用手动交易用户名在 TWS 手动调仓、撤单 |
+| Researcher & PM | 用只读用户名在 TWS 盯盘，不能下单 |
 | Account Owner | 出入金、管理用户名和权限 |
 | IB Gateway | 用自动交易用户名，只给定时任务下单 |
 
@@ -182,7 +182,7 @@ Current Status & Roadmap 指已经能用的功能、现在的限制和计划。
 | --- | --- |
 | 已实现 | deployment 生命周期、rebalance、performance、IBKR 账本、对账、紧急命令；2026-12-23 起 strategy_example 在 AWS prod 用 paper 账户定时运行 |
 | 现有限制 | 只支持 IBKR paper 账户；没有报价的合约用历史日线的最近收盘价，用真实资金前改成取不到就不下单；performance 还和回测收益对比；每月费用超过 $3 的停用线时，schedule 会被自动停用（[Infra README](../../../docs/3_architecture/Infra_architecture/README.md) AD-47） |
-| 计划 | 每个调仓时间点也跑一次表现评估（[Researcher 的 next_update](../../../docs/5_CICD/1_Researcher/next_update/next_update.md)）；账户保证金和流动性字段、IBKR realizedPNL、订单状态变化事件、Flex 结单对账、订单类型扩展（[Risk](../../../docs/5_CICD/3_Risk/next_update/next_update.md)、[Trader](../../../docs/5_CICD/4_Trader/next_update/next_update.md) 的 next_update） |
+| 计划 | 每个调仓时间点也跑一次表现评估（[Researcher & PM 的 next_update](../../../docs/5_CICD/1_Researcher_PM/next_update.md)）；账户保证金和流动性字段、IBKR realizedPNL、订单状态变化事件、Flex 结单对账、订单类型扩展（[Risk & Trader](../../../docs/5_CICD/2_Risk_Trader/next_update.md)、[Trader](../../../docs/5_CICD/2_Risk_Trader/next_update.md) 的 next_update） |
 | 待确认 | 一个 IBKR 账户跑多个策略时持仓怎么分（registry R8）；$3 停用线是否提高 |
 
 提出改进的方法见 [新员工阅读导航](../../../README.md) 第 4 部分。

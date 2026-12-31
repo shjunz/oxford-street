@@ -11,21 +11,21 @@ Business Overview 指策略包替谁做什么、在整个系统的哪一步。
 | 项目 | 内容 |
 | --- | --- |
 | 业务目标 | 把一个研究想法写成"每个调仓时间点、每个品种该持有多少权重"，并让回测、仿真、实盘用完全相同的规则 |
-| 适用岗位 | Strategy / Portfolio Manager（主）、Quant Researcher、Quant Developer |
+| 适用岗位 | Researcher & PM（主）、Ops |
 | 职责 | RB1 策略配置（`config.yaml`）；RB4.1–RB4.2 从公有 gold 读数据（`data.py`）；RB5 算目标权重（`weights.py`） |
 | 不做的事 | 不保存数据、不下单、不做风控、不取整成整数手：这些由 [数据ETL](../src/oxs/etl/README.md)、[实盘交易](../src/oxs/live/README.md)、[Pre-trade 风控](../src/oxs/risk/pre_trade/README.md)、[订单执行](../src/oxs/execution/README.md) 负责 |
 | 什么时候运行 | 策略包自己不运行，由实盘的每次调仓、回测和每日仿真加载 |
 
-### 谁验收哪个 component
+### 谁负责哪个 component
 
-下表列出本模块 C3 图上每个 component 的负责岗位（别人改这个文件时要它批准）、验收岗位（审查它的业务规则、确认结果对不对）和协作岗位（用到它的结果），C3 图上每个框也标着验收岗位。各岗位的职责范围见 [根目录 README](../README.md) 第 3 部分。
+下表列出本模块 C3 图上每个 component 由哪个岗位负责：负责的岗位可以直接改，别人要改先找它。改了计算规则、输出字段或函数接口，还要联系“改了找谁”里的岗位；只改内部写法不用。由 `make diagrams` 生成。
 
 <!-- component-owners:start（make diagrams 从 workspace.dsl 生成，不要手改） -->
-| C3 分组 | 状态 | 负责岗位 | 验收岗位 | 协作岗位 | component |
-| --- | --- | --- | --- | --- | --- |
-| 策略配置 | 部分实现 | Portfolio Manager | Portfolio Manager | Risk | `config.yaml` |
-| 数据获取 | 部分实现 | Researcher | Researcher | Portfolio Manager | `data.py` |
-| 权重计算 | 已实现 | Portfolio Manager | Portfolio Manager | Researcher | `weights.py` |
+| C3 分组 | 状态 | 负责岗位 | 改了找谁 | component |
+| --- | --- | --- | --- | --- |
+| 策略配置 | 部分实现 | Researcher & PM | Risk & Trader | `config.yaml` |
+| 数据获取 | 部分实现 | Researcher & PM | — | `data.py` |
+| 权重计算 | 已实现 | Researcher & PM | — | `weights.py` |
 <!-- component-owners:end -->
 
 ## 02. Business Workflow
@@ -97,7 +97,7 @@ Available Resources 指你能用的文件、报告和工具。报告长什么样
 
 ## 04. Daily Operations
 
-Daily Operations 指新建策略、上线、上线后每天各要做什么。命令由 Quant Developer 运行，你负责填配置、读结果、做决定。
+Daily Operations 指新建策略、上线、上线后每天各要做什么。命令由 Ops 运行，你负责填配置、读结果、做决定。
 
 ### 新建一个策略
 
@@ -131,7 +131,7 @@ Daily Operations 指新建策略、上线、上线后每天各要做什么。命
    | 5 | paper.enabled | 保持 false，第 7 步再改 |
 
 6. 回测和干跑（两个独立的命令，互不调用）：
-   - **回测**：`python -m oxs.simulation backtest 策略名`，由 Quant Developer 手动运行，随时可跑，不需要账户；只读公有 gold、不连 IBKR，gold 不够新或不够长会打印 WARNING，先更新数据再重跑。结果是 records/ 里的回测报告 PDF 和 `backtest-returns.csv`（每日回测收益）。
+   - **回测**：`python -m oxs.simulation backtest 策略名`，由 Ops 手动运行，随时可跑，不需要账户；只读公有 gold、不连 IBKR，gold 不够新或不够长会打印 WARNING，先更新数据再重跑。结果是 records/ 里的回测报告 PDF 和 `backtest-returns.csv`（每日回测收益）。
    - **干跑**：`python -m oxs.live rebalance 策略名 --asof YYYY-MM-DD`，不下单，只写 records/ 里的运行记录 JSON（目标权重、检查结果、计划订单），可用 `--asof` 指定任意信号日，随时可跑。
 7. 核对回测报告和干跑记录：按报告里的换手率、记录里的计划订单收紧 paper.limits 并留余量，再干跑一次确认全部检查通过；无误后把 paper.enabled 改为 true。
 8. 上线：用 `python -m oxs.live deployment create ID 策略名 账户 --mode paper` 在 [deployments.yaml](deployments.yaml) 登记一个 deployment，再 `deployment activate ID`（账户被别的 deployment 占着时要先按 [deployment：策略在哪个账户上运行](../src/oxs/live/README.md#deployment策略在哪个账户上运行) 切换），然后 deploy `oxs-compute`：每个调仓时间点建一条 EventBridge Scheduler schedule（`python -m oxs.live schedule 策略名` 打印 cron 表达式，见 [AWS 定时运行](../src/oxs/live/README.md#aws-定时运行)），运行 `python -m oxs.live rebalance 策略名 --deployment ID --submit`，非调仓日或不在时间点窗口内自动跳过。paper trading 要求 `paper.enabled: true`、市场开盘（`paper.order_type: moc` 时还要离收盘超过 `moc_cutoff_minutes`），订单提交到 IBKR paper 账户（模拟资金，不涉及真钱）。
@@ -152,7 +152,7 @@ Current Status & Roadmap 指已经有的策略、现在的限制和计划。
 | --- | --- |
 | 已实现 | 策略模板、strategy_example（已上线 paper 账户 STRATEGY_EXAMPLE，每个交易日 08:30–15:00 每 30 分钟调仓）；回测、干跑、paper trading 用同一份代码 |
 | 现有限制 | weights.py 只用日线（`data.bar_minutes` 下载的日内 K 线还没有用到）；strategy_example 没有用到共享特征，只演示写法；IBKR 免费数据历史很短，strategy_example 只是格式演示；`qullamaggie_breakout` 只有策略卡片，还没有配置和代码 |
-| 计划 | 按调仓时间点用日内 K 线算权重（[Researcher 的 next_update](../docs/5_CICD/1_Researcher/next_update/next_update.md)） |
+| 计划 | 按调仓时间点用日内 K 线算权重（[Researcher & PM 的 next_update](../docs/5_CICD/1_Researcher_PM/next_update.md)） |
 | 待确认 | 没有 |
 
 提出改进的方法见 [新员工阅读导航](../README.md) 第 4 部分。

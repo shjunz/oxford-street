@@ -1,6 +1,6 @@
 # Account Owner：next_update
 
-本文放 Account Owner 还没做完的事，做完一件就移进 [history/](history/)。格式和规则见 [5_CICD](../../README.md) 第 3 节。
+本文放 Account Owner 还没做完的事，做完一件就移进 [history/](history/)。格式和规则见 [5_CICD](../README.md) 第 3 节。
 
 - **负责人**：zsj
 - **最后更新**：2026-12-31
@@ -20,9 +20,17 @@
 ### 基金 Scorecard（Scorecard PR 12–15）
 
 - **需求编号**：FR-PERF-006、FR-PORT-003
-- **谁做**：Developer 写代码；Risk 核对净值和费用的算式；Portfolio Manager 核对资金配比；Account Owner 验收
+
+#### 想法
+
+- **谁做**：llx
+- **状态**：做完
 - **为什么改**：现在没有记录整个基金表现的实体。改完以后，任何一天都能生成两份报告：给潜在投资人看的基金 Scorecard，给已投资的人看的个人对账单
-- **进度**：PR 12、13 的代码和文档 2026-12-30 写完，等验收，见第 3 节；这里剩下 PR 14、15
+
+#### 草案
+
+- **谁做**：llx
+- **状态**：进行中；还有问题待决定
 - **范围和接口**：模块 `src/oxs/fund` 已有；PR 14 改 `src/oxs/etl`，PR 15 改 `src/oxs/live` 和下单用的资金
 - **已决定**（12-30）：
   - 现在只有自己家里的钱，没有外部资金；示例用客户A、客户B 两个虚拟客户
@@ -31,16 +39,14 @@
   - PR 12、13 排在期货 PR 5–9 前面
 - **待决定**：
   - paper 账户是否计提利息、一个 Gateway 登录能否读所有 additional account，在 PR 14 里验证
-- **步骤**：见下面的 PR 表，按顺序合并
 - **验收标准**：
   - 任何一天，所有投资人的份额市值加起来等于基金净值，误差小于 1 美分
   - 过去任何一天的两份报告都能重算，结果相同
   - 用 strategy_example 的数据和虚构的投资人，各生成一份样例，每页标明"模拟"
-- **大小**：待商定
 
-#### 设计
+##### 设计
 
-设计按 PR、两份报告、净值和费用的算法、数据、基准、展示规则、合规分为 7 部分。2026-12-30 改过的决定标"（12-30 改）"。PR 12、13 做完的部分以代码和 [oxs.fund 的 README](../../../../src/oxs/fund/README.md) 为准。
+设计按 PR、两份报告、净值和费用的算法、数据、基准、展示规则、合规分为 7 部分。2026-12-30 改过的决定标"（12-30 改）"。PR 12、13 做完的部分以代码和 [oxs.fund 的 README](../../../src/oxs/fund/README.md) 为准。
 
 **1. PR**
 
@@ -104,10 +110,10 @@ PR 15 必须做的原因：现在每个 deployment 从头到尾只用一个资�
 
 **4. 数据**
 
-实体已登记在 [data_registry.md](../../../2_Core_Entity/Data_Entity/data_registry.md) 的 `FND` 域（FND-1 到 FND-7），存放位置见 R6。以下决定继续有效：
+实体已登记在 [data_registry.md](../../2_Core_Entity/Data_Entity/data_registry.md) 的 `FND` 域（FND-1 到 FND-7），存放位置见 R6。以下决定继续有效：
 
 - **隐私**：仓库是公开的（AD-42），投资人和真钱金额不进 git。报告和文件名只用代号，真实姓名只在 S3 的 Investor 里；`.gitignore` 只放行 `docs/6_fund_record/fund/fund_example/`。
-- **权限**：只有 Account Owner 和 Developer 能读 S3 的 `fund_record/`；`oxs-live`、`oxs-research` 不给权限。
+- **权限**：只有 Account Owner 和 Ops 能读 S3 的 `fund_record/`；`oxs-live`、`oxs-research` 不给权限。
 - **重算**：FundDaily、InvestorLot、Allocation 每次都从头重算。和上次保存的不同时打印从哪天起不同，不覆盖已发出的 PDF。
 - **改资金的记录存 S3**（PR 15）：沿用 12-26 的决定，因为真钱的资金数不能写进公开的 `strategy/deployments.yaml`。
 - **没分配的现金**：等于基金净值减去各策略的资金和盈亏，作为一行 `cash`，配比每天合计 100%。
@@ -161,16 +167,45 @@ risk_free:                       # 算 Sharpe、Sortino 和超额收益
 - **IBKR 账户类型**：个人账户能不能管理别人的钱，要先问 IBKR。
 - 以上以 FCA Handbook 当时的原文和专业意见为准。
 
+#### 代码
+
+- **谁做**：Ops 写代码；Risk & Trader 核对净值和费用的算式；Researcher & PM 核对资金配比；Account Owner 验收
+- **状态**：进行中；PR 12、13 写完，PR 14、15 没开始
+- **进度**：PR 12、13 的代码和文档 2026-12-30 写完，等验收，见第 3 节；这里剩下 PR 14、15
+- **步骤**：见草案里的 PR 表，按顺序合并
+
+#### 部署
+
+- **谁做**：Ops
+- **状态**：没开始；PR 12、13 在本机手动运行，不部署；PR 14 的每日定时要部署，PR 15 要不要部署开工前写明
+
 ### 查 credit 的余额和到期日
 
 - **需求编号**：FR-INFRA-005
-- **谁做**：Account Owner
+
+#### 想法
+
+- **谁做**：llx
+- **状态**：做完
 - **为什么改**：budget 已经不扣 credit（AD-66），查清楚才知道 credit 用完以后每月实际要付多少
+
+#### 草案
+
+- **谁做**：llx
+- **状态**：做完
 - **范围和接口**：不改代码
 - **待决定**：无
-- **步骤**：在 Billing 的 Credits 页看剩下多少 credit、哪天到期；API 读不到余额
 - **验收标准**：余额和到期日写进 I7 费用 README
-- **大小**：待商定
+
+#### 代码
+
+- **谁做**：Account Owner
+- **状态**：没开始；不改代码，只查账单和改文档
+- **步骤**：在 Billing 的 Credits 页看剩下多少 credit、哪天到期；API 读不到余额
+
+#### 部署
+
+- **状态**：不需要
 
 ## 3. 进行中
 
@@ -179,24 +214,69 @@ risk_free:                       # 算 Sharpe、Sortino 和超额收益
 ### 基金 Scorecard PR 12、13：验收
 
 - **需求编号**：FR-PERF-006、FR-PORT-003
-- **谁做**：Risk 核对净值和费用的算式（`accounting.py`、`figures.py`、`strategy_results.py`）；Account Owner 验收两份报告
+
+#### 想法
+
+- **谁做**：llx
+- **状态**：做完
 - **为什么改**：代码、测试、样例和设计图已写完（2026-12-30），还没有人验收，也还没合并
+
+#### 草案
+
+- **谁做**：llx
+- **状态**：做完
 - **范围和接口**：模块 `src/oxs/fund`，在本机手动运行，不部署；其他模块的代码没有改
 - **待决定**：无
-- **步骤**：
-  - Account Owner 看样例里的数字：[募资报告](../../../6_fund_record/fund/fund_example/raise_report/)、[投资人报告](../../../6_fund_record/fund/fund_example/Investor_report/)；两份报告都已写明钱怎么运作（12-31），还没做的部分见 [Ops 的计划](../../5_Ops/next_update/next_update.md)的“基金报告重新设计”
-  - Risk 用手算核对一笔入金的管理费、业绩报酬和高水位
-  - 都通过后合并，移进 `history/` 并写上贡献
 - **验收标准**：见上面"基金 Scorecard"的 3 条，已由 `tests/unit_test/fund/` 检查
-- **大小**：待商定
+
+#### 代码
+
+- **谁做**：llx 写代码（已写完）；Risk & Trader 核对净值和费用的算式（`accounting.py`、`figures.py`、`strategy_results.py`）；Account Owner 验收两份报告
+- **状态**：进行中；写完，等验收和合并
+- **步骤**：
+  - Account Owner 看样例里的数字：[募资报告](../../6_fund_record/fund/fund_example/raise_report/)、[投资人报告](../../6_fund_record/fund/fund_example/Investor_report/)；两份报告都已写明钱怎么运作（12-31），还没做的部分见 [Ops 的计划](../3_Ops/next_update.md)的“基金报告重新设计”
+  - Risk & Trader 用手算核对一笔入金的管理费、业绩报酬和高水位
+  - 都通过后合并，移进 `history/` 并写上贡献
+
+#### 部署
+
+- **状态**：不需要；在本机手动运行
+
+#### 贡献
+
+| 需求编号 | 阶段 | 谁 | 占比 | 做了什么 | 证据 |
+| --- | --- | --- | --- | --- | --- |
+| FR-PERF-006 | 想法 | llx | 100% | 基金 Scorecard 与投资人报告 | llx 2026-12-31 说明 |
+| FR-PERF-006 | 草案 | llx | 100% | 同代码 | commit e6755b4 |
+| FR-PERF-006 | 代码 | llx | 100% | `oxs.fund`：份额、费用、基金 Scorecard 和投资人对账单（PR 12、13，已做完的部分） | commit e6755b4 |
+| FR-PORT-003 | 想法 | llx | 100% | 多策略资金配比 | llx 2026-12-31 说明 |
+| FR-PORT-003 | 草案 | llx | 100% | 同代码 | commit e6755b4 |
+| FR-PORT-003 | 代码 | llx | 100% | 每个策略的资金配比（PR 13，已做完的部分） | commit e6755b4 |
 
 ### 用账单核对 LLM 费用的估算
 
 - **需求编号**：FR-AI-006、FR-INFRA-005
-- **谁做**：Developer
+
+#### 想法
+
+- **谁做**：llx
+- **状态**：做完
 - **为什么改**：摘要和 agent 每月约 $0.36 是估算，还没和 AWS 账单核对过
+
+#### 草案
+
+- **谁做**：llx
+- **状态**：做完
 - **范围和接口**：只更新 Infra README 第 6 节的费用
 - **待决定**：无
-- **步骤**：第一个月结束后，用 AWS 账单核对，再更新文档
 - **验收标准**：文档里的费用是账单上的数字
-- **大小**：待商定
+
+#### 代码
+
+- **谁做**：Ops
+- **状态**：进行中；等第一个月结束；不改代码，只改文档
+- **步骤**：第一个月结束后，用 AWS 账单核对，再更新文档
+
+#### 部署
+
+- **状态**：不需要

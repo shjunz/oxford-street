@@ -11,7 +11,7 @@ Business Overview 指这个模块替谁做什么、在整个系统的哪一步�
 | 项目 | 内容 |
 | --- | --- |
 | 业务目标 | 不让有问题的调仓下单：数据过期、权重超限、账户异常、订单过大、保证金不够时一律拦下 |
-| 适用岗位 | Risk Analyst（主）、Trader、Quant Developer |
+| 适用岗位 | Risk & Trader（主）、Ops |
 | 职责 | RB7 核对上一轮订单并撤掉没成交的本策略订单；RB9 检查数据、权重、账户；RB11 检查整数手订单和保证金 |
 | 不做的事 | 不改目标权重、不提交订单；超限一律整次拦下，不自动缩减 |
 | 什么时候运行 | 每次 rebalance 调仓，在算出目标权重之后、下单之前；收盘后的 performance 也调用同一个上一轮订单核对（PF1–PF3） |
@@ -31,20 +31,20 @@ flowchart LR
     P20 -- 不通过 --> X
 ```
 
-### 谁验收哪个 component
+### 谁负责哪个 component
 
-下表列出本模块 C3 图上每个 component 的负责岗位（别人改这个文件时要它批准）、验收岗位（审查它的业务规则、确认结果对不对）和协作岗位（用到它的结果），C3 图上每个框也标着验收岗位。各岗位的职责范围见 [根目录 README](../../../../README.md) 第 3 部分。
+下表列出本模块 C3 图上每个 component 由哪个岗位负责：负责的岗位可以直接改，别人要改先找它。改了计算规则、输出字段或函数接口，还要联系“改了找谁”里的岗位；只改内部写法不用。由 `make diagrams` 生成。
 
 <!-- component-owners:start（make diagrams 从 workspace.dsl 生成，不要手改） -->
-| C3 分组 | 状态 | 负责岗位 | 验收岗位 | 协作岗位 | component |
-| --- | --- | --- | --- | --- | --- |
-| 上一轮订单核对 | 已实现 | Trader | Trader | Risk | `previous_round.py` |
-| 调仓权重检查 | 已实现 | Risk | Architect | Researcher | `data_freshness.py` |
-| 调仓权重检查 | 已实现 | Risk | Architect | Portfolio Manager | `weight_limits.py` |
-| 调仓权重检查 | 已实现 | Risk | Architect | Trader | `account_status.py` |
-| 整数手订单检查 | 已实现 | Risk | Architect | Trader | `order_limits.py` |
-| 整数手订单检查 | 已实现 | Risk | Architect | Trader | `order_approval.py` |
-| 整数手订单检查 | 已实现 | Risk | Architect | Trader | `margin_limits.py` |
+| C3 分组 | 状态 | 负责岗位 | 改了找谁 | component |
+| --- | --- | --- | --- | --- |
+| 上一轮订单核对 | 已实现 | Risk & Trader | — | `previous_round.py` |
+| 调仓权重检查 | 已实现 | Risk & Trader | Researcher & PM | `data_freshness.py` |
+| 调仓权重检查 | 已实现 | Risk & Trader | Researcher & PM | `weight_limits.py` |
+| 调仓权重检查 | 已实现 | Risk & Trader | — | `account_status.py` |
+| 整数手订单检查 | 已实现 | Risk & Trader | — | `order_limits.py` |
+| 整数手订单检查 | 已实现 | Risk & Trader | — | `order_approval.py` |
+| 整数手订单检查 | 已实现 | Risk & Trader | — | `margin_limits.py` |
 <!-- component-owners:end -->
 
 ## 02. Business Workflow
@@ -116,17 +116,17 @@ Available Resources 指你查看检查结果、调整上限时能用的数据、
 
 | 资源 | 内容 | 怎么拿到 |
 | --- | --- | --- |
-| 调仓请求记录 JSON | 每次调仓一份：`status`（`blocked` = 被拦下）、`failures`（没通过的检查）、`notes`、`margin`、`turnover`、计划订单 | S3 `strategy/{策略}/deployments/{id}/records/{执行日}T{时间点}-rebalance.json`，找 Quant Developer 取 |
+| 调仓请求记录 JSON | 每次调仓一份：`status`（`blocked` = 被拦下）、`failures`（没通过的检查）、`notes`、`margin`、`turnover`、计划订单 | S3 `strategy/{策略}/deployments/{id}/records/{执行日}T{时间点}-rebalance.json`，找 Ops 取 |
 | dashboard `OXS-Strategy` 第 07 节 Pre-trade Risk | 回撤、降仓比例、保证金、上一轮未成交比例、被挡住的原因 | AWS console → CloudWatch → Dashboards |
 | dashboard `OXS-Infra` 第 09 节 Pre-trade Risk | RB7–RB9 的耗时、被挡住的调仓和原因 | 同上 |
 | 策略的风控上限 | 第 02 节表里的配置项 | `strategy/{策略}/config.yaml` 的 `paper.limits`，在 git 里 |
-| 当前账户、持仓、最近的订单 | — | Quant Developer 运行 `python -m oxs.live status {策略}` |
+| 当前账户、持仓、最近的订单 | — | Ops 运行 `python -m oxs.live status {策略}` |
 | IBKR TWS | 实时账户、持仓、保证金 | 只读用户名登录 TWS |
 | IBKR Risk Navigator | TWS 自带的组合风险工具 | OXS 现在没有接入，也没有规定使用流程（待确认） |
 
 ## 04. Daily Operations
 
-Daily Operations 指 Risk Analyst 每天要看什么、发现异常怎么查、能改什么。
+Daily Operations 指 Risk & Trader 每天要看什么、发现异常怎么查、能改什么。
 
 **每天：**
 
@@ -146,8 +146,8 @@ Daily Operations 指 Risk Analyst 每天要看什么、发现异常怎么查、�
 
 **权限边界：**
 
-- 上限写在 `config.yaml`，改它要提交到 git 并由 Quant Developer 部署，不能在运行时手改。
-- 紧急撤单、平仓：Quant Developer 运行 `halt` / `flatten`，或 Trader 在 TWS 用手动交易用户名操作。
+- 上限写在 `config.yaml`，改它要提交到 git 并由 Ops 部署，不能在运行时手改。
+- 紧急撤单、平仓：Ops 运行 `halt` / `flatten`，或 Trader 在 TWS 用手动交易用户名操作。
 - 只读用户名不能下单，适合盯盘。
 
 ## 05. Current Status & Roadmap
@@ -160,7 +160,7 @@ Current Status & Roadmap 指已经能用的检查、现在的限制和计划。
 | 现有限制 | 只支持 paper 账户；IBKR API 没有账户冻结之类的状态字段，连上 paper 账户即视为正常；取不到最新价时用历史日线的最近收盘价，用真实资金前改成取不到就不下单 |
 | 计划 | 按上限调整权重（`risk_adjust_weights`）：开启后 `max_weight` 超限只裁到上限，`max_gross` 超限按比例缩小，其他上限仍然整次拦下；回测和 Pre-trade 共用同一套权重调整规则 |
 | 待确认 | 一个 IBKR 账户跑多个策略时，账户持仓怎么分到每个策略（registry R8）；IBKR Risk Navigator 怎么用于日常审查 |
-| 新订单类型 | Stop、Bracket 等订单的检查规则（按触发价算金额和保证金）随订单类型扩展一起设计，见 [Trader 的 next_update](../../../../docs/5_CICD/4_Trader/next_update/next_update.md) 期货 PR 8 |
+| 新订单类型 | Stop、Bracket 等订单的检查规则（按触发价算金额和保证金）随订单类型扩展一起设计，见 [Risk & Trader 的 next_update](../../../../docs/5_CICD/2_Risk_Trader/next_update.md) 期货 PR 8 |
 
 提出改进的方法见 [新员工阅读导航](../../../../README.md) 第 4 部分。
 
