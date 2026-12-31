@@ -235,9 +235,11 @@ strategy/*/deployments/*/records/*.bak
 
 # Funds hold investors' names and money and this repository is public: only the example with virtual clients is
 # committed; the others live in S3 and on the machine that writes the reports
-/fund_record/*
-!/fund_record/example/
-/fund_record/example/records/
+/docs/6_fund_record/fund/*
+!/docs/6_fund_record/fund/fund_example/
+/docs/6_fund_record/fund/fund_example/records/
+# The folder before 2026-12-31: a copy left on another machine stays out of git too
+/fund_record/
 
 # Local copy of the hand-written docs/ files, kept in sync by `make docs-copy` / `make docs-copy-watch`
 /docs/copy/

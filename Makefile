@@ -120,7 +120,7 @@ test-diagrams:  ## Count the tests and render the test diagrams in docs/3_archit
 strategy-diagrams:  ## Draw 1-daily-schedule.svg, 2-run-duration.svg in docs/4_Deployed_Schedule/{Strategy,Agent}/ for every deployed strategy and News schedule from AWS (ENV=prod, DAYS=10; needs an AWS login)
 	$(PY) docs/4_Deployed_Schedule/render/deployed-strategy.py . --env $(or $(ENV),prod) --days $(or $(DAYS),10)
 
-presentation:  ## Only when asked for: write the four decks docs/6_presentation/{oxs-architecture,core-entity,functional-requirements,roadmap}_<date>.pdf; a deck whose content changed moves its old version to archive/ (PREVIEW=1 also writes PNGs to the .preview/ folders)
+presentation:  ## Only when asked for: write the four decks docs/7_presentation/{oxs-architecture,core-entity,functional-requirements,roadmap}_<date>.pdf; a deck whose content changed moves its old version to archive/ (PREVIEW=1 also writes PNGs to the .preview/ folders)
 	MPLCONFIGDIR=$(CURDIR)/docs/render/presentation/.mplconfig $(PY) docs/render/presentation/build.py . $(if $(PREVIEW),--preview docs/render/presentation/.preview)
 	MPLCONFIGDIR=$(CURDIR)/docs/render/presentation/.mplconfig $(PY) docs/render/presentation/core_entity.py . $(if $(PREVIEW),--preview docs/render/presentation/.preview/core-entity)
 	MPLCONFIGDIR=$(CURDIR)/docs/1_Functional_requirements/render/.mplconfig $(PY) docs/1_Functional_requirements/render/build.py . --decks $(if $(PREVIEW),--preview docs/1_Functional_requirements/render/.preview)
@@ -129,21 +129,22 @@ functional-requirements:  ## Validate docs/1_Functional_requirements/requirement
 	MPLCONFIGDIR=$(CURDIR)/docs/1_Functional_requirements/render/.mplconfig $(PY) docs/1_Functional_requirements/render/build.py . $(if $(PREVIEW),--preview docs/1_Functional_requirements/render/.preview)
 	$(MAKE) role-diagram
 
-role-diagram:  ## Write docs/5_CICD/<role>/{owner,code}.svg (who is on each requirement, which code modules it is in), ci-cd-overview.svg and contribution-overview.svg; checks the next_update files
+role-diagram:  ## Write docs/5_CICD/<role>/{owner,code,data}.svg (who is on each requirement, which code modules it is in, which data the role looks at), ci-cd-overview.svg and contribution-overview.svg; checks the next_update files
 	MPLCONFIGDIR=$(CURDIR)/docs/1_Functional_requirements/render/.mplconfig $(PY) docs/5_CICD/render/role-map.py .
+	MPLCONFIGDIR=$(CURDIR)/docs/1_Functional_requirements/render/.mplconfig $(PY) docs/5_CICD/render/role-data.py .
 	MPLCONFIGDIR=$(CURDIR)/docs/1_Functional_requirements/render/.mplconfig $(PY) docs/5_CICD/render/ci-cd.py .
 	MPLCONFIGDIR=$(CURDIR)/docs/1_Functional_requirements/render/.mplconfig $(PY) docs/5_CICD/render/contribution.py .
 
-data-map:  ## Write docs/2_Core_Entity/Data_Entity/{R1-R2-domains-entities,R3-datasets,R6-traceability}.svg from data_registry.md (data-diagrams runs it too)
+data-map:  ## Write docs/2_Core_Entity/Data_Entity/{R1-R2-domains-entities,R3-datasets,R6-traceability}.svg from data_registry.md and data-location.csv from the D1 and D3.1 diagrams (data-diagrams runs it too)
 	MPLCONFIGDIR=$(CURDIR)/docs/1_Functional_requirements/render/.mplconfig $(PY) docs/2_Core_Entity/Data_Entity/render/data-map.py .
 
-dashboard-examples:  ## Write docs/4_Deployed_Schedule/report_example/2_cloudwatch_dashboard/{OXS-Infra,OXS-Strategy}.{json,pdf} from the dashboards in prod (needs an AWS login; FROM_JSON=1 redraws the PDFs only, PREVIEW=1 also writes PNGs to its .preview/)
+dashboard-examples:  ## Write docs/6_fund_record/infra/OXS-Infra.{json,pdf} and fund/fund_example/S01_futures_momentum/aws_dashboard/OXS-Strategy.{json,pdf} from the dashboards in prod (needs an AWS login; FROM_JSON=1 redraws the PDFs only, PREVIEW=1 also writes PNGs to its .preview/)
 	MPLCONFIGDIR=$(CURDIR)/docs/render/dashboard_example/.mplconfig $(PY) docs/render/dashboard_example/build.py . $(if $(FROM_JSON),--from-json) $(if $(PREVIEW),--preview docs/render/dashboard_example/.preview)
 
-task-report-examples:  ## Replay strategy_example on data/gold and write the backtest, daily-sim and live samples in docs/4_Deployed_Schedule/report_example/3_Task_report/ (offline, about 30 s)
+task-report-examples:  ## Replay strategy_example on data/gold and write the backtest, daily-sim and live samples in docs/6_fund_record/fund/fund_example/S01_futures_momentum/{backtest,daily_sim,live}_report/ (offline, about 30 s)
 	uv run --no-sync python docs/render/task_report_example/build.py .
 
-fund-scorecard-example:  ## Write the scorecard and the two statements of fund_record/example in docs/4_Deployed_Schedule/report_example/1_Fund_scorecard/ (offline, needs MES in data/gold)
+fund-scorecard-example:  ## Write the scorecard and the two statements of the example fund in docs/6_fund_record/fund/fund_example/{raise,Investor}_report/ (offline, needs MES in data/gold)
 	uv run --no-sync python docs/render/fund_scorecard_example/build.py .
 
 docs-copy:  ## Copy every hand-written file in docs/ (no SVG, script, README or other generated file) flat into docs/copy/ (git-ignored)

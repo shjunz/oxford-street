@@ -1,0 +1,67 @@
+@startuml D2-1-MKT-market
+' D2.1-MKT Logical Data Model 逻辑数据模型：市场数据（crow's foot）
+' MKT 域每个实体的主键、外键、字段和基数。字段的完整定义见 data-dictionary.csv；文件和存储见 D3.1；怎么算出来的见 D4.2。
+' 一条关系只画一次：画在有外键的（或由对方算出的）实体所在的图里；另一端在别的域时画成虚线框，只写主键。
+' 关系直接写在连线上，不编号。
+
+!include ../common/style.iuml
+!include ../common/erd.iuml
+
+title
+<size:22><b>D2.1-MKT 逻辑数据模型：市场数据</b></size>
+<size:14><plain>目的：每个合约的价格、成交量和共享特征</plain></size>
+end title
+
+entity "Instrument 证券\n<size:11>见 D2.1-REF</size>" as Instrument $C_REF ##[dashed]777777 {
+  * instrument_id <<PK>>
+}
+
+package "MKT 市场数据" $C_MKT {
+  entity "MKT-1 DailyBar 日线" as DailyBar {
+    * instrument_id : string <<PK,FK>>
+    * timestamp : datetime <<PK>>（事件时间：收盘时刻 UTC）
+    * known_from : datetime <<PK>>
+    --
+    known_to : datetime
+    open / high / low / close : float（TRADES）
+    close_raw : float（TRADES）
+    close_adj : float（ADJUSTED_LAST）
+    volume : float（TRADES）
+    * provider : string（→ D2.2 Provider）
+  }
+  entity "MKT-3 IntradayBar 日内 K 线" as IntradayBar {
+    * instrument_id : string <<PK,FK>>（连续期货）
+    * bar_minutes : int <<PK>>（K 线长度，分钟）
+    * timestamp : datetime <<PK>>（事件时间：K 线结束时刻 UTC）
+    * known_from : datetime <<PK>>
+    --
+    known_to : datetime
+    open / high / low / close : float（TRADES）
+    volume : float（TRADES）
+    * provider : string（→ D2.2 Provider）
+  }
+  entity "MKT-2 FeatureValue 共享特征" as FeatureValue {
+    * feature_set : string <<PK>>
+    * version : int <<PK>>（定义版本）
+    * instrument_id : string <<PK,FK>>
+    * timestamp : datetime <<PK>>（事件时间：收盘时刻 UTC）
+    --
+    每个特征一列 : float
+  }
+}
+
+Instrument ||--o{ DailyBar : 日线
+Instrument ||--o{ FeatureValue : 共享特征
+Instrument ||--o{ IntradayBar : 日内 K 线
+
+legend top left
+  <b>箭头怎么看</b>　连线没有箭头，表示两个实体的记录怎么对应，不是数据流；两端的符号 = 另一端的 1 条记录对应这一端几条
+!include ../common/erd-legend.iuml
+  <b>虚线框</b>　别的域的实体，只写主键；全部字段看框里写的那张图
+  <b>两个时间</b>　事件时间 = 值描述的时刻；known_from / known_to = 系统知道这个值的区间（UTC）
+  供应商改历史时不覆盖：给旧版本写 known_to，再加一个新版本
+  按时点 t 取数：known_from ≤ t 且（known_to 为空 或 t < known_to），所以回测不会用到事后修订的值
+  <b>FeatureValue</b>　由 DailyBar 的最新版本算出（见 D4.2），重算时覆盖，不带 known_from
+endlegend
+
+@enduml

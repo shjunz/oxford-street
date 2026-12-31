@@ -1,0 +1,40 @@
+tag 代码,什么时候看,要回答的问题,实体编号,先看的字段,现状
+Account,每天,账户现在有多少钱,EXE-3,session 交易日；equity 收盘后的账户净值,
+Account,每天,策略今天赚了还是亏了,EXE-5,session 交易日；pnl 当天盈亏（扣手续费）；return 当天收益率,
+Account,每月,基金净值和费用是多少,FND-4,session 交易日；nav 基金净值；return 当天收益率；management_fee 管理费；performance_fee 业绩报酬的变化,基金报告要手动运行
+Account,每月,每个投资人现在值多少钱,FND-5,investor 投资人代号；net_value 扣费后的价值；pnl 当天扣费前盈亏；accrued_fee 还没结算的业绩报酬,基金报告要手动运行
+Account,有出入金时,入金和赎回记对了没有,FND-3,date 日期；investor 投资人代号；type 入金/赎回/更正；amount 金额（USD）,手工录入
+Researcher,做研究时,日线行情,MKT-1,instrument_id 合约或品种；timestamp 收盘时间；close 收盘价；close_adj 复权收盘价；volume 成交量,
+Researcher,做研究时,30 分钟行情,MKT-3,instrument_id 品种的连续合约；timestamp K 线结束时刻；bar_minutes K 线长度；close 收盘价；volume 成交量,
+Researcher,做研究时,每个代码是什么品种、一手多大,REF-1,symbol 品种代码；name 品种名；multiplier 合约乘数；min_tick 最小价格变动；last_trade_date 最后交易日,
+Researcher,做研究时,已经算好、可以直接用的特征,MKT-2,feature_set 特征集名；version 定义版本；{特征名} 每个特征一列,
+Researcher,做完回测,回测每天的收益和换手,CAT-11,session 交易日；strategy 策略收益；benchmark 品种池等权的收益；turnover 单边换手,手动回测后才有
+Researcher,每天,有没有新的经济假设要评审,RES-3,economic_logic 经济逻辑；mechanism 传导机制；instruments 涉及的品种；expected_direction 预期方向；horizon_days 几个交易日内体现,
+Researcher,每天,假设依据的新闻讲了什么,RES-2,news_id 哪条新闻；relevant 是否相关；summary 摘要,
+Researcher,评审之后,哪些假设采用、哪些否决,RES-4,hypothesis_id 哪条假设；status 评审结果；reason 否决原因,
+PM,每天,每次调仓的目标权重,STR-4,exec_session 交易日；slot 调仓时间点；instrument_id 品种；weight 目标权重,
+PM,每天,每次调仓有没有完成、为什么没下单,STR-3,status 运行结果；failures 失败原因；signal_session 用哪天的数据；turnover 换手；drawdown 回撤和降仓比例,
+PM,每天,策略赚了多少,EXE-5,session 交易日；pnl 当天盈亏（扣手续费）；return 当天收益率,
+PM,每天,现在实际持有什么,EXE-4,taken_at 读取时刻；instrument_id 合约；qty 手数；market_value 名义市值,
+PM,上线或修订前,回测表现够不够好,CAT-11,session 交易日；strategy 策略收益；benchmark 品种池等权的收益；turnover 单边换手,手动回测后才有
+PM,上线或修订前,哪个版本在哪个账户运行、用多少资金,STR-7,id 编号；strategy 策略；account 账户；status 状态；capital 资金；config_version 配置版本,
+Risk,每天,我们算的盈亏和 IBKR 对得上吗,EXE-8,session 交易日；oxs_pnl 我们算的盈亏；ibkr_change IBKR 净值变化；difference 两者之差,
+Risk,每天,保证金够不够,EXE-10,init_margin 初始保证金；maint_margin 维持保证金；available_funds 可用资金；excess_liquidity 剩余流动性,
+Risk,每天,下单前检查拦下了什么、回撤多少,STR-3,status 运行结果；failures 被拦下的原因；margin 估算的保证金；drawdown 回撤和降仓比例,
+Risk,每天,持仓有没有过于集中,EXE-4,instrument_id 合约；qty 手数；market_value 名义市值,
+Risk,每天,实盘和仿真差在哪里,EXE-6,live_return 实盘收益；sim_return 仿真收益；diff 两者之差；residual 解释不了的部分；within_threshold 是否在阈值内,每日仿真还没部署
+Risk,和仿真差得多时,仿真的盈亏是怎么来的,STR-5,position_pnl 隔夜持仓盈亏；trade_pnl 当天成交盈亏；commission 假设的手续费；slippage 假设的滑点,每日仿真还没部署
+Trader,每天,订单成交了没有、均价多少,EXE-1,symbol 合约；qty 下单手数；filled_qty 已成交手数；filled_avg_price 成交均价；status 订单状态,
+Trader,每天,每笔成交的价格和手续费,EXE-2,exec_id 成交编号；price 成交价；filled_at 成交时间；commission 手续费,
+Trader,每天,收盘后还拿着哪些合约,EXE-4,instrument_id 合约；qty 手数；price 价格,
+Trader,换月前,哪天之前必须换月、换到哪个合约,REF-4,product 品种；contract_month 合约月份；roll_by 最晚在这天之前换月；next_instrument_id 换到哪个合约,
+Trader,订单异常时,订单什么时候变成什么状态、为什么被拒,EXE-11,event_at 变化的时刻；status 变成什么状态；remaining_qty 还没成交的手数；error_code IBKR 错误代码；message IBKR 的说明,
+Product,排优先级时,每个策略上线到哪一步,STR-7,strategy 策略；mode paper 或 live；status 状态；start 开始时间,
+Product,排优先级时,调仓实际运行得怎么样,STR-3,status 运行结果；failures 失败原因；notes 提示,
+Architect,改接口前,供应商字段对应哪个标准字段,CAT-4,dataset 供应商的表；source_field 供应商字段名；field 我们的标准字段名,
+Architect,改接口前,从供应商下载了哪些表,CAT-2,dataset 供应商的表；title 一句话说明；primary_key 主键；frequency 数据频率,
+Architect,改接口前,一次任务写了哪些文件,CAT-9,command 运行的命令；objects 写了哪些文件；deleted 删了哪些文件,
+Developer,每天,任务成功没有、哪一步慢,CAT-9,command 运行的命令；exit_code 0 是成功；started_at 开始时间；steps 每个环节的耗时,
+Developer,数据缺失时,原始数据下载了没有、下载了什么范围,CAT-6,table 供应商的表；filters 下载条件；columns 下载的列；downloaded_at 下载时间（UTC）,
+Developer,数据缺失时,清洗后的日线有没有更新,MKT-1,instrument_id 合约或品种；timestamp 收盘时间；known_from 第一次下载到的时间,
+Developer,任务被拦下时,账户现在被哪个 deployment 占着,CAT-12,deployment 谁占着账户；status 是否占着；updated_at 最后更新时间,

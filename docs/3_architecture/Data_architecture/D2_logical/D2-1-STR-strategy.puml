@@ -1,0 +1,124 @@
+@startuml D2-1-STR-strategy
+' D2.1-STR Logical Data Model 逻辑数据模型：策略与调仓（crow's foot）
+' STR 域每个实体的主键、外键、字段和基数。字段的完整定义见 data-dictionary.csv；文件和存储见 D3.1；怎么算出来的见 D4.2。
+' 一条关系只画一次：画在有外键的（或由对方算出的）实体所在的图里；另一端在别的域时画成虚线框，只写主键。
+' 关系直接写在连线上，不编号。
+
+!include ../common/style.iuml
+!include ../common/erd.iuml
+
+title
+<size:22><b>D2.1-STR 逻辑数据模型：策略与调仓</b></size>
+<size:14><plain>目的：策略怎么配置，每次调仓定了什么目标，仿真结果是多少</plain></size>
+end title
+
+entity "Instrument 证券\n<size:11>见 D2.1-REF</size>" as Instrument $C_REF ##[dashed]777777 {
+  * instrument_id <<PK>>
+}
+
+package "STR 策略与调仓" $C_STR {
+  entity "STR-1 Strategy 策略" as Strategy {
+    * strategy : string <<PK>>
+    --
+    * rebalance : object（days、times …）
+    * lookback_sessions : int
+    data : object（download、today_bar）
+    params / split / paper : object
+    drawdown / costs / attribution / features : object
+  }
+  entity "STR-2 UniverseMembership 品种池成员" as UniverseMembership {
+    * strategy : string <<PK,FK>>
+    * instrument_id : string <<PK,FK>>
+    * valid_from : date <<PK>>
+    --
+    valid_to : date
+  }
+  entity "STR-3 Run 调仓运行" as Run {
+    * strategy : string <<PK,FK>>
+    * exec_session : date <<PK>>（事件时间：下单的交易日）
+    * slot : HH:MM <<PK>>（事件时间：调仓时间点）
+    --
+    * signal_session : date（信号用到哪一天的数据）
+    data_as_of : datetime（读 gold 的时点 t）
+    * run_at : datetime
+    * mode : dry_run | submit
+    * status : dry_run | blocked | submitted | partial
+    turnover : float
+    drawdown / cost_estimate : object
+    gold_inputs / feature_inputs : object[]
+    * failures / notes : string[]
+  }
+  entity "STR-4 TargetWeight 目标权重" as TargetWeight {
+    * strategy : string <<PK,FK>>
+    * exec_session : date <<PK,FK>>
+    * slot : HH:MM <<PK,FK>>
+    * instrument_id : string <<PK,FK>>
+    --
+    * weight : float
+  }
+  entity "STR-5 SimPnl 仿真盈亏" as SimPnl {
+    * strategy : string <<PK,FK>>
+    * session : date <<PK>>（事件时间）
+    --
+    同 StrategyPnl 的字段：
+    * position_pnl / trade_pnl : number（USD）
+    * commission : number（USD，假设的）
+    * pnl : number（USD）
+    * return : float（pnl / capital）
+    只有仿真有：
+    * commission_per_contract / slippage_ticks : number
+    * slippage : number（USD，已含在 trade_pnl 里）
+    * data_as_of : datetime（读 gold 的时点）
+    * git_sha : string（代码版本）
+    * run_at : datetime
+  }
+  entity "STR-6 SimPosition 仿真持仓" as SimPosition {
+    * strategy : string <<PK,FK>>
+    * taken_at : datetime <<PK>>（收盘时刻）
+    * instrument_id : string <<PK,FK>>（连续合约）
+    --
+    同 PositionSnapshot 的字段：
+    * session : date
+    slot : 总是空（收盘后）
+    * qty : number（不取整）
+    * price / multiplier : number
+    * market_value : number（USD）
+  }
+  entity "STR-7 Deployment 部署" as Deployment {
+    * deployment_id : string <<PK>>（历史 deployment = 策略名）
+    --
+    * strategy : string <<FK>>
+    * account : string（IBKR 账户名，一个账户同一时间一个）
+    * mode : paper | live（账户种类，同一账户的 deployment 相同）
+    * status : created | active | paused | stopped | closed
+    start / end : datetime（UTC；空 = 未知 / 还在运行）
+    capital : number（USD；空 = paper.capital）
+    * config_version : string（config.yaml 的 sha256 前 12 位，或 UNKNOWN）
+    * folder : string（records/、_meta/ 所在文件夹）
+  }
+}
+
+Instrument ||--o{ UniverseMembership : 属于哪些策略
+Strategy ||--o{ UniverseMembership : 品种池
+Strategy ||--o{ Run : 每次调仓一条
+Run ||--o{ TargetWeight : 目标权重
+Instrument ||--o{ TargetWeight : 权重对应的证券
+Strategy ||--o{ SimPnl : 每个交易日一行
+SimPnl ||--|{ SimPosition : 同一天的仿真持仓
+Instrument ||--o{ SimPosition : 持仓的证券
+Strategy ||--o{ Deployment : 每次上线一个
+Deployment ||--o{ Run : 这段运行里的调仓
+
+legend top left
+  <b>箭头怎么看</b>　连线没有箭头，表示两个实体的记录怎么对应，不是数据流；两端的符号 = 另一端的 1 条记录对应这一端几条
+!include ../common/erd-legend.iuml
+  <b>虚线框</b>　别的域的实体，只写主键；全部字段看框里写的那张图
+  <b>别的图里谁用到这个域</b>　Run：D2.1-EXE 的 Order；
+  Strategy：D2.1-EXE 的 EquitySnapshot、PositionSnapshot、StrategyPnl、ClosePrice、MarginSnapshot；
+  SimPnl：D2.1-EXE 的 PerformanceAttribution；
+  Deployment：D2.1-EXE 的 Reconciliation、Settlement
+  <b>仿真</b>　SimPnl、SimPosition 写下后不改，所以能看到当天的代码和数据算出来是多少
+  它们和实盘的 StrategyPnl、PositionSnapshot（D2.1-EXE）同一套字段，可以直接相减
+endlegend
+
+@enduml

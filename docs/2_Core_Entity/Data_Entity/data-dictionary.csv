@@ -252,7 +252,7 @@ EXE,EXE-11,OrderEvent,7,remaining_qty,,,number ≥ 0,是,还没成交的手数,0
 EXE,EXE-11,OrderEvent,8,error_code,,,int | null,否,IBKR 错误代码；没有为 null,201
 EXE,EXE-11,OrderEvent,9,message,,,string,否,IBKR 的说明，例如拒单原因、whyHeld,
 EXE,EXE-11,OrderEvent,10,observed_at,,,datetime,是,本系统收到这个事件的时刻；只记连着 IB Gateway 时收到的事件,2026-11-21T20:00:15Z
-RES,RES-1,NewsArticle,1,provider,PK,,string,是,新闻供应商名,fed
+RES,RES-1,NewsArticle,1,provider,"PK,FK",Provider,string,是,新闻供应商名,fed
 RES,RES-1,NewsArticle,2,news_id,PK,,string,是,RSS 的 guid，通常就是原文网页的地址,https://www.federalreserve.gov/newsevents/pressreleases/monetary20261209a.htm
 RES,RES-1,NewsArticle,3,feed,,,string,是,来自哪个 RSS：press_all = 全部新闻稿（含 FOMC 声明），speeches = 讲话,press_all
 RES,RES-1,NewsArticle,4,title,,,string,是,RSS 的 title,Federal Reserve issues FOMC statement
@@ -292,7 +292,7 @@ RES,RES-4,HypothesisReview,2,reviewed_at,PK,,datetime,是,运行 review 命令�
 RES,RES-4,HypothesisReview,3,reviewer,,,string,是,评审人,
 RES,RES-4,HypothesisReview,4,status,,,string,是,pending = 待看，adopted = 采纳，rejected = 否决；最新一条是当前状态,rejected
 RES,RES-4,HypothesisReview,5,reason,,,string,否,否决原因；status 为 rejected 时必填,
-FND,FND-1,Fund,1,fund,PK,,string,是,基金代号 = fund_record/ 下的文件夹名；不在文件里，从路径解析,example
+FND,FND-1,Fund,1,fund,PK,,string,是,基金代号 = docs/6_fund_record/fund/（S3 上是 fund_record/）下的文件夹名；不在文件里，从路径解析,fund_example
 FND,FND-1,Fund,2,name,,,string,是,报告上的基金名,Oxford Street 示例基金
 FND,FND-1,Fund,3,description,,,string,否,一句话说明策略,
 FND,FND-1,Fund,4,mode,,,string,是,盈亏来源：live = 真钱 deployment，paper = IBKR paper 账户，backtest = 回测；后两种报告每页标“模拟”,backtest
@@ -304,11 +304,17 @@ FND,FND-1,Fund,9,fees.performance,,,number 0–1,是,业绩报酬，超过高水
 FND,FND-1,Fund,10,manager_pays_fees,,,bool,是,基金管理人自己的钱收不收费,false
 FND,FND-1,Fund,11,benchmark,,Instrument,object,否,基准：name、instrument_id（公有 gold 的连续合约）,CONTFUT:MES:CME
 FND,FND-1,Fund,12,redemption,,,string,否,报告上写的赎回规则,随时可以赎回，当天收盘后生效
-FND,FND-2,Investor,1,fund,"PK,FK",Fund,string,是,不在文件里，从路径解析,example
+FND,FND-1,Fund,13,profiles.id,,,string,否,profiles 的键是策略代码名，两份报告用它解释钱怎么运作；没写的策略只显示代码名。这一项是策略编号,S01
+FND,FND-1,Fund,14,profiles.name / summary,,,string,否,策略的名称、一句话介绍；写了 profiles 就必填,期货动量
+FND,FND-1,Fund,15,profiles.why / how / loses / risk,,,string[],否,为什么这么做、怎么操作、什么时候会亏、怎么控制风险；写了 profiles 就必填,
+FND,FND-1,Fund,16,profiles.signal,,,string,否,momentum = 报告列出每个品种换仓前的涨幅和排名；空 = 不列,momentum
+FND,FND-1,Fund,17,products,,,object,否,品种代码 → 报告上的中文名；没写的显示代码,MES: 标普 500 期货（MES）
+FND,FND-1,Fund,18,suits / unsuitable,,,string[],否,适合谁、不适合谁，募资报告第 1 页用；空 = 不显示,需要保本，或者近期要用这笔钱的人
+FND,FND-2,Investor,1,fund,"PK,FK",Fund,string,是,不在文件里，从路径解析,fund_example
 FND,FND-2,Investor,2,investor,PK,,string,是,投资人代号，文件名和命令里只用代号,A
-FND,FND-2,Investor,3,name,,,string,是,报告上的称呼；真实基金的只存 S3，不进 git,资金A
+FND,FND-2,Investor,3,name,,,string,是,报告上的称呼；真实基金的只存 S3，不进 git,客户A
 FND,FND-2,Investor,4,is_manager,,,bool,是,是不是基金管理人自己的钱,false
-FND,FND-3,CapitalFlow,1,fund,"PK,FK",Fund,string,是,不在文件里，从路径解析,example
+FND,FND-3,CapitalFlow,1,fund,"PK,FK",Fund,string,是,不在文件里，从路径解析,fund_example
 FND,FND-3,CapitalFlow,2,flow_id,PK,,string,是,F + 4 位序号，按录入顺序,F0001
 FND,FND-3,CapitalFlow,3,date,,,date,否,事件时间：当天收盘后生效；不是交易日时等下一个交易日；更正行为空,2024-06-28
 FND,FND-3,CapitalFlow,4,investor,,Investor,string,否,投资人代号；更正行为空,A
@@ -317,7 +323,7 @@ FND,FND-3,CapitalFlow,6,amount,,,number > 0 或 all,否,USD；all = 全部赎回
 FND,FND-3,CapitalFlow,7,voids,,CapitalFlow,string,否,更正：撤掉哪一条；空 = 不是更正,
 FND,FND-3,CapitalFlow,8,recorded_at,,,datetime,是,录入时间（UTC）,2026-12-30T00:00:00+00:00
 FND,FND-3,CapitalFlow,9,note,,,string,否,备注,
-FND,FND-4,FundDaily,1,fund,"PK,FK",Fund,string,是,不在文件里，从路径解析,example
+FND,FND-4,FundDaily,1,fund,"PK,FK",Fund,string,是,不在文件里，从路径解析,fund_example
 FND,FND-4,FundDaily,2,session,PK,,date,是,交易日，事件时间；第一行是第一笔入金的日子,2026-12-11
 FND,FND-4,FundDaily,3,pnl,,,number,是,各策略当天盈亏之和，USD；还不含现金利息,
 FND,FND-4,FundDaily,4,return,,,float,是,pnl ÷ 前一交易日各笔入金的市值之和，扣费前,
@@ -329,7 +335,7 @@ FND,FND-4,FundDaily,9,contributions,,,number ≥ 0,是,当天生效的入金，U
 FND,FND-4,FundDaily,10,redemptions,,,number ≥ 0,是,当天生效的赎回，USD,
 FND,FND-4,FundDaily,11,accrued_fee,,,number ≥ 0,是,已计提、还没结算的业绩报酬，USD,
 FND,FND-4,FundDaily,12,nav,,,number,是,基金净值 = 所有入金的 net_value 之和，USD,
-FND,FND-5,InvestorLot,1,fund,"PK,FK",Fund,string,是,不在文件里，从路径解析,example
+FND,FND-5,InvestorLot,1,fund,"PK,FK",Fund,string,是,不在文件里，从路径解析,fund_example
 FND,FND-5,InvestorLot,2,session,PK,,date,是,交易日，事件时间；第一行是第一笔入金的日子,2026-12-11
 FND,FND-5,InvestorLot,3,lot,"PK,FK",CapitalFlow,string,是,入金的 flow_id,F0001
 FND,FND-5,InvestorLot,4,investor,,Investor,string,是,投资人代号,A
@@ -346,7 +352,7 @@ FND,FND-5,InvestorLot,14,management_fee,,,number ≥ 0,是,当天收的管理费
 FND,FND-5,InvestorLot,15,performance_fee,,,number,是,当天计提的业绩报酬的变化，USD,
 FND,FND-5,InvestorLot,16,contribution,,,number ≥ 0,是,当天的入金，USD,
 FND,FND-5,InvestorLot,17,redemption,,,number ≥ 0,是,当天从这笔入金里赎回的钱，USD；先赎回最早的一笔,
-FND,FND-6,Allocation,1,fund,"PK,FK",Fund,string,是,不在文件里，从路径解析,example
+FND,FND-6,Allocation,1,fund,"PK,FK",Fund,string,是,不在文件里，从路径解析,fund_example
 FND,FND-6,Allocation,2,session,PK,,date,是,交易日，事件时间；第一行是第一笔入金的日子,2026-12-11
 FND,FND-6,Allocation,3,{strategy},"PK,FK",Deployment,float,是,每个策略一列：策略的资金 ÷ 基金净值；列名是 deployment id，回测是策略名,0.985
 FND,FND-6,Allocation,4,cash,,,float,是,1 − 各策略之和；负数 = 策略的资金超过基金净值,0.015

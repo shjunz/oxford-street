@@ -8,7 +8,7 @@ C4 图（`docs/3_architecture/System_architecture/`）讲**程序**怎么分；�
 
 | 级别 | 回答什么 | 只画什么 | 不画什么 |
 |---|---|---|---|
-| **D1 数据域** | 有哪些业务对象、分属哪个域、以谁为准 | 域、概念实体、业务关系、真相来源、负责人 | 字段、主键、文件、任务 |
+| **D1 数据域** | 有哪些业务对象、分属哪个域、以谁为准 | 7 个域、每个域有哪些实体、域和域之间的关系、以谁为准 | 实体之间的关系、字段、主键、文件、任务 |
 | **D2 逻辑数据模型** | 实体怎么定义 | 逻辑实体和字段、数据契约 | 数据集、文件路径、格式、存储、任务、代码 |
 | **D3 物理数据架构** | 存在哪、放多久 | 存储布局、物理 schema、保留规则 | 转换、任务 |
 | **D4 数据血缘** | 数据怎么流动、由哪个任务跑 | 数据集血缘、任务 DAG、执行流程 | 字段定义 |
@@ -19,8 +19,13 @@ C4 图（`docs/3_architecture/System_architecture/`）讲**程序**怎么分；�
 
 | ID | 图 | 视角 | 回答的问题 | 上级 | 文件 |
 |---|---|---|---|---|---|
-| D1 | 领域模型 | 概念实体 | 有哪些业务对象，分属哪个域，以谁为准？ | [C1-context](../System_architecture/C1-context.svg) | [svg](D1_domain/D1-domain-model.svg) · [源](D1_domain/D1-domain-model.puml) |
-| D2.1 | 逻辑数据模型：业务实体 | ERD | 每个业务实体的主键、字段、基数，怎么按时点取数？ | D1 REF、MKT、STR、EXE、RES、FND | [svg](D2_logical/D2-1-logical-model-business.svg) · [源](D2_logical/D2-1-logical-model-business.puml) |
+| D1 | 领域模型 | 域 | 有哪几类数据，每类有哪些实体、以谁为准，类和类之间什么关系？ | [C1-context](../System_architecture/C1-context.svg) | [svg](D1_domain/D1-domain-model.svg) · [源](D1_domain/D1-domain-model.puml) |
+| D2.1-REF | 逻辑数据模型：参考数据 | ERD | 交易什么合约，什么时候能交易，什么时候换月？ | D1 REF | [svg](D2_logical/D2-1-REF-reference.svg) · [源](D2_logical/D2-1-REF-reference.puml) |
+| D2.1-MKT | 逻辑数据模型：市场数据 | ERD | 每个合约的价格、成交量和特征，怎么按时点取数？ | D1 MKT | [svg](D2_logical/D2-1-MKT-market.svg) · [源](D2_logical/D2-1-MKT-market.puml) |
+| D2.1-STR | 逻辑数据模型：策略与调仓 | ERD | 策略怎么配置，每次调仓定了什么目标，仿真结果是多少？ | D1 STR | [svg](D2_logical/D2-1-STR-strategy.svg) · [源](D2_logical/D2-1-STR-strategy.puml) |
+| D2.1-EXE | 逻辑数据模型：执行与账户 | ERD | 下了什么订单，成交多少，盈亏多少，和 IBKR 对不对得上？ | D1 EXE | [svg](D2_logical/D2-1-EXE-execution.svg) · [源](D2_logical/D2-1-EXE-execution.puml) |
+| D2.1-RES | 逻辑数据模型：研究 | ERD | 读了哪些新闻，提出了什么经济假设，采纳了没有？ | D1 RES | [svg](D2_logical/D2-1-RES-research.svg) · [源](D2_logical/D2-1-RES-research.puml) |
+| D2.1-FND | 逻辑数据模型：基金 | ERD | 谁投了多少钱，每天值多少，发过哪些报告？ | D1 FND | [svg](D2_logical/D2-1-FND-fund.svg) · [源](D2_logical/D2-1-FND-fund.puml) |
 | D2.2 | 逻辑数据模型：数据目录与运行元数据 | ERD | 每份数据从哪来、哪次任务写的？ | D1 CAT | [svg](D2_logical/D2-2-logical-model-metadata.svg) · [源](D2_logical/D2-2-logical-model-metadata.puml) |
 | — | 数据字典 | 字段契约 | 每个实体的字段、类型、必填、时间语义 | D2.1、D2.2 | [data-dictionary.csv](../../2_Core_Entity/Data_Entity/data-dictionary.csv) |
 | D3.1 | 目标存储布局和保留规则 | 存储、生命周期 | 每个实体存在哪个文件，放多久、什么时候删？ | D2.1、D2.2、D4.2 | [svg](D3_physical/D3-1-storage-layout.svg) · [源](D3_physical/D3-1-storage-layout.puml) |
@@ -29,12 +34,21 @@ C4 图（`docs/3_architecture/System_architecture/`）讲**程序**怎么分；�
 | D4.2 | 数据集血缘 | 血缘 | 每个数据集由谁经过什么转换得到？ | D4.1；实现 D2.1、D2.2 的实体 | [svg](D4_lineage/D4-2-dataset-lineage.svg) · [源](D4_lineage/D4-2-dataset-lineage.puml) |
 | D4.3 | 实盘交易轮执行流程 | 任务内部流程 | 一轮里每一步读写哪个对象？ | D4.1 | [svg](D4_lineage/D4-3-trading-round-execution.svg) · [源](D4_lineage/D4-3-trading-round-execution.puml) |
 
+**先看哪张**：
+
+- 第一次了解有哪些数据：看 D1，一张图看完 7 个域。
+- 要写代码或查一张表的主键、字段、和谁对应：看 D2.1 里这个域的那张；CAT 域看 D2.2。实体编号的前三个字母就是域，例如 `EXE-5` 在 D2.1-EXE。
+- 要知道一个数是怎么算出来的：看 D4.2。
+- 要找文件：看 [data-location.csv](../../2_Core_Entity/Data_Entity/data-location.csv)。
+
+**D2.1 指六张图**：每个业务域一张。一条关系只画一次，画在有外键的实体所在的图里；另一端在别的域时画成虚线框，框里写去哪张图看。
+
 **ERD、DAG、血缘、部署各自分开**：ERD 是 D2.1、D2.2；DAG 是 D4.1、D4.3；血缘是 D4.2；部署是 I2。
 
 另有三个不是图的文件：
 
 - [data_registry.md](../../2_Core_Entity/Data_Entity/data_registry.md)：数据登记表。所有图用的域、实体、数据集的名字和 ID（步骤、任务、基础设施在 [workflow_registry.md](../../2_Core_Entity/Workflow_Entity/workflow_registry.md)），以及实体 → 数据集 → 物理对象 → 步骤的追溯矩阵（R6）、术语统一（R7）、未定义的信息（R8）。
-- [common/](common/)：所有图共用的样式（`style.iuml`）和数据平台步骤说明（`steps.iuml`）。
+- [common/](common/)：所有图共用的样式（`style.iuml`）、D2.1 六张图共用的排版（`erd.iuml`）和符号表（`erd-legend.iuml`）、数据平台步骤说明（`steps.iuml`）。
 - [provider/IBKR/futures-data-catalog.md](provider/IBKR/futures-data-catalog.md)：IBKR 期货数据能力目录。IBKR 能给的每项期货数据按"Schema 支持 / IBKR 可提供 / 实际采集 / 生产启用"四级标出；只有决定采集的才进 registry 和 D2。
 
 ## 3. 和 C4 的对应
@@ -51,18 +65,18 @@ C4 图（`docs/3_architecture/System_architecture/`）讲**程序**怎么分；�
 
 ## 4. 读图约定
 
-每张图的标题只写编号、名称和一行目的；视角和上级见第 2 节的图清单。图例不解释形状、颜色、边框（统一写在下面），只写箭头的含义、图上看不出的内容和 D1、D2 的连线编号表。D3、D4 的图例只写箭头的含义，规则写在第 5、6 节。
+每张图的标题只写编号、名称和一行目的；视角和上级见第 2 节的图清单。图例不解释形状、颜色、边框（统一写在下面），只写箭头的含义、图上看不出的内容和 D2.2 的连线编号表。D3、D4 的图例只写箭头的含义，规则写在第 5、6 节。
 
 - **ID**：域（`REF`、`MKT`、`STR`、`EXE`、`RES`、`FND`、`CAT`）、实体（PascalCase）、数据集（`层.名字`）、步骤（`LC1`、`RB5` 这类场景前缀加序号）、任务（`data_update_{provider}`、`data_update_fed`、`research_hypothesis`、`trading_round_{strategy}`、`backtest_{strategy}`、`daily_sim_{strategy}`）在所有图里写法一致，定义见 data_registry.md。
-- **实体编号**：每个实体有一个固定编号 `域-序号`，例如 `STR-3` = Run，全表见 data_registry.md R2。D1、D2 标在实体名前，D3、D4 标在实体名和它的文件名前，数据字典是"实体编号"列；搜同一个编号就能找到这个实体的定义、文件和读写它的步骤。
+- **实体编号**：每个实体有一个固定编号 `域-序号`，例如 `STR-3` = Run，全表见 data_registry.md R2。D1、D2 标在实体名前（D1 是框里表格的第一列），D3、D4 标在实体名和它的文件名前，数据字典是"实体编号"列；搜同一个编号就能找到这个实体的定义、文件和读写它的步骤。
 - **底色只表示域**：绿 = REF，蓝 = MKT，橙 = STR，粉 = EXE，米黄 = RES，青 = FND，紫 = CAT，黄 = 系统外部，灰 = 数据层或基础设施。D1、D2.1、D2.2、D3.1、D4.2 用同一套颜色，所以同一个实体在各级图上颜色相同。例外是 D4.1：深蓝卡片 = 任务名，黄色卡片 = 触发频率。
 - **文字颜色**：和 C4、I 图用同一套：AWS service（S3、EventBridge）不上色，紫底白字 = AWS 资源类型和概念（ECS task、versioning），深灰底白字 = ECS task、ECS service 的名字（`oxs-live`、`oxs-data-update`），红底白字 = 我们的命令和任务（`rebalance`、`data_update`），绿底白字 = 我们给 AWS 资源起的名字（`oxs-s3-bucket-1213`）。`.puml` 里写成 `$aws("S3")`、`$awst("ECS task")`、`$ecs("oxs-live")`、`$cmd("rebalance")`、`$res("oxs-s3-bucket-1213")`，函数在 C4 的 [render/text-colors.iuml](../System_architecture/render/text-colors.iuml)。
 - **换行**：方框文字不按宽度自动换行（`common/style.iuml` 设了 `wrapWidth 0`，C4 和 I 图也一样），每行在意思完整的地方手动写 `\n`，一行不超过约 28 个汉字。
 - **边框**：实线黑框 = 已经决定的设计；橙色点线框 = 未定义。图上只画已经决定的设计，代码还没做到的地方列在 [docs/5_CICD/](../../5_CICD/README.md) 各岗位的 `next_update.md`。
 - **编号**：步骤编号只有一套，定义在 [workflow_registry.md](../../2_Core_Entity/Workflow_Entity/workflow_registry.md)，任务流程图（C2_Container/ 的各任务文件夹）、I2 计算与调度图和数据图直接用。编号由场景前缀和序号组成：LC 策略生命周期、TK 任务启动和文件存取、RB rebalance、PF performance、MD data_update、FN data_update_fed、HY research_hypothesis、BT backtest、DS daily_sim、FS 基金报告；带小数点的是子步骤，例如 RB7.2 是 RB7 的第 2 步。全表见 workflow_registry.md R4。生成图之前脚本会检查：D 图用了 workflow_registry.md 没有的编号，或 R4 的「D4」列和 D4 图不一致，就报错。
 - **一步有多个作用**：按执行顺序写成 (1)、(2)、(3)，每个占一行，不用"｜"连成一句；C4 图里的表格也一样。
-- **箭头**：每张图的图例写明本图每种箭头的含义。各图的箭头意思不同：D1 = 业务关系，D2 = 记录怎么对应，D3 = 存在哪个文件、按什么规则保留，D4.1 = 先后顺序，D4.2 = 数据流，D4.3 = 向下是先后顺序、向右是这一步读写什么。C1–C3 = 数据流，C4 = 代码依赖。图例缺箭头说明，生成图时会报错。
-- **连线编号**：D1、D2.1、D2.2 的连线上只写 1、2、3…，每个编号的含义写在图顶部的编号表里。这些编号只在本图内有效，和上面的步骤编号无关。改连线时，同步改 `.puml` 里的编号表。
+- **箭头**：每张图的图例写明本图每种箭头的含义。各图的箭头意思不同：D1 = 域和域之间的关系，D2 = 记录怎么对应，D3 = 存在哪个文件、按什么规则保留，D4.1 = 先后顺序，D4.2 = 数据流，D4.3 = 向下是先后顺序、向右是这一步读写什么。C1–C3 = 数据流，C4 = 代码依赖。图例缺箭头说明，生成图时会报错。
+- **连线上的字**：D1、D2.1 直接写关系。D2.2 只写 1、2、3…，含义在图顶部的编号表里；编号只在本图内有效，和上面的步骤编号无关，改连线时同步改 `.puml` 里的编号表。
 
 ## 5. D3 物理规则
 
@@ -101,6 +115,8 @@ C4 图（`docs/3_architecture/System_architecture/`）讲**程序**怎么分；�
 | FND-5 InvestorLot | CSV | 基金 | session, lot | 和 FundDaily 一起重算并覆盖 |
 | FND-7 IssuedReport | PDF + JSON | 基金 | — | 一份报告一个文件，不覆盖；JSON 见 [issued-report.schema.json](D3_physical/schemas/issued-report.schema.json) |
 | CAT-9 AuditLog + CAT-10 ObjectEntry | JSON | 供应商 / 策略 | — | 每个任务一个文件 |
+
+**基金报告的预留位置**：`fund_record/{fund}/` 下留出 `raise_report/`（募资报告）、`Investor_report/`（投资人报告），以及报告要用的按品种持仓和盈亏、敞口、成本、每期说明。命令现在不写这两个文件夹，只有示例基金放样例（对账单每人一个 `Client_{投资人}/`）；其他数据不记录，所以没有实体编号、字段和 schema；开始做时再按第 8 节登记。FND-1 到 FND-7 已经实现，只在手动运行 `python -m oxs.fund` 时写。
 
 **账本怎么写**：账本只存在 S3（和 I2 一致）。
 
@@ -204,7 +220,7 @@ gold 的格式和引擎都不用改。新供应商能给哪些数据，照 [IBKR
 
 ## 8. 修改和重新生成
 
-- **改名或加实体、数据集、步骤**：先改 [data_registry.md](../../2_Core_Entity/Data_Entity/data_registry.md)（步骤改 [workflow_registry.md](../../2_Core_Entity/Workflow_Entity/workflow_registry.md)），再改用到它的图。实体或关系变了，同步 D1、D2.1 / D2.2 和数据字典；数据集或转换变了，同步 D4.2；存放位置变了，同步 D3.1 和 registry R6。
+- **改名或加实体、数据集、步骤**：先改 [data_registry.md](../../2_Core_Entity/Data_Entity/data_registry.md)（步骤改 [workflow_registry.md](../../2_Core_Entity/Workflow_Entity/workflow_registry.md)），再改用到它的图。加实体或改中文名，改 D1 里这个域的表格（`data-location.csv` 从这里读中文名，格式不能变）；实体、字段或实体之间的关系变了，改 D2.1 里这个域的图（CAT 改 D2.2）和数据字典；域和域之间的关系变了，改 D1 的连线；数据集或转换变了，同步 D4.2；存放位置变了，同步 D3.1 和 registry R6。
 - **改图**：编辑 `*.puml`，然后在仓库根目录运行 `make data-diagrams` 生成 SVG（用和 C4 图同一个 PlantUML jar，没有就先 `make diagram-tools`）。
 - **改字段**：JSON 文件先改 `D3_physical/schemas/*.schema.json`，再同步数据字典。数据字典是一个 CSV（UTF-8 带 BOM，Excel 可以直接打开），每个字段一行。用 Excel 看可以，改的时候用文本编辑器，因为 Excel 保存会改写日期、长数字这类示例值。
 - **校验已有文件是否符合 schema**：

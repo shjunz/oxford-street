@@ -112,7 +112,7 @@ strategy_example：IS 到 2025-06-30，Embargo 21 个交易日，之后是 OOS�
 
 ## 03. Available Resources
 
-Available Resources 指你能用的报告、数据和工具。样例见 [报告样例](../../../docs/4_Deployed_Schedule/report_example/README.md)。
+Available Resources 指你能用的报告、数据和工具。样例见 [报告样例](../../../docs/6_fund_record/README.md)。
 
 | 资源 | 内容 | 文件或位置 |
 | --- | --- | --- |

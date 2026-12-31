@@ -1,220 +1,135 @@
 @startuml D1-domain-model
 ' D1 Domain Model - 领域模型（概念层）
-' 只画域、概念实体、业务关系、真相来源和写入方。不画字段、主键、基数（见 D2.1 / D2.2），
-' 不画数据集和转换（见 D4.2），不画文件、存储、任务实现（见 D3）。
-' 实体 ID = 框里的英文名，和 D2、D3、D4、data_registry.md 完全一致。
-' 连线上只写编号，文字写在顶部 legend 的编号表；加、删、改连线时两处一起改。
+' 一个域一个框，框里列出它的实体；只画域和域之间的关系，关系直接写在线上。
+' 实体之间的关系、主键、字段、基数见 D2.1 / D2.2；数据怎么算出来见 D4.2；文件和存储见 D3。
+' 实体表每行是「编号 | 中文名 英文名 | 是什么」，data-map.py 从这里读中文名写 data-location.csv，格式不要改。
 
 !include ../common/style.iuml
 top to bottom direction
-skinparam nodesep 35
-skinparam ranksep 55
-skinparam packageStyle rectangle
-skinparam linetype ortho
-skinparam ArrowFontSize 16
+skinparam nodesep 90
+skinparam ranksep 90
+skinparam ArrowFontSize 15
 skinparam ArrowFontColor #1F5FA8
-' 布局：业务链从上到下 STR → EXE → REF；CAT 在左边，MKT 排在 CAT 下面（隐藏的线 FieldMap → IntradayBar），31 不穿过 EXE；RES 排在 CAT 左边（隐藏的线 NewsArticle → Provider），55 不穿过 STR。
-' 跨域到 CAT/MKT 的箭头用 [norank]，不参与分层，否则 Graphviz 会把 CAT 拉到中间、箭头穿过别的域。
-' Order→Instrument 同理。
+skinparam ArrowThickness 1.6
 
 title
 <size:22><b>D1 领域模型</b></size>
-<size:14><plain>目的：有哪些业务对象，分属哪个域，以谁为准</plain></size>
+<size:14><plain>目的：系统里有哪几类数据，每类以谁为准，类和类之间什么关系</plain></size>
 end title
 
-package "STR 策略与调仓\n真相来源：策略配置（QuantConnect LC5 移植、Developer LC7 上线 / 下线）；调仓结果由本系统产生　负责人：未定义" as STR $C_STR {
-  rectangle "<b>STR-1 Strategy</b> 策略\n参数、调仓频率、品种池\n以策略配置为准" as Strategy
-  rectangle "<b>STR-2 UniverseMembership</b> 品种池成员\n某品种的连续合约在某段时间属于某策略\n以策略配置为准" as UniverseMembership
-  rectangle "<b>STR-3 Run</b> 调仓运行\n策略在一个交易日的一次调仓\n本系统产生" as Run
-  rectangle "<b>STR-4 TargetWeight</b> 目标权重\n一次调仓里每个证券的权重\n本系统产生" as TargetWeight
-  rectangle "<b>STR-5 SimPnl</b> 仿真盈亏\n当天代码和数据算出的仿真收益\n本系统产生，写下后不改" as SimPnl
-  rectangle "<b>STR-6 SimPosition</b> 仿真持仓\n仿真在收盘时的持仓和价格\n本系统产生，写下后不改" as SimPosition
-  rectangle "<b>STR-7 Deployment</b> 部署\n一个策略在一个账户上的一段运行\n以 deployment 登记为准" as Deployment
-}
+rectangle CAT $C_CAT [
+<size:18><b>CAT 数据目录与运行元数据</b></size>
+每份数据从哪来、哪次任务写的
+<color:#555555>以谁为准：供应商目录以人工维护的为准；其余由写数据的步骤产生</color>
+----
+| CAT-1 | 数据供应商 Provider | 数据从哪一家来 |
+| CAT-2 | 供应商数据表 ProviderDataset | 一种 API 请求返回的数据 |
+| CAT-3 | 字段 ProviderField | 供应商表的一个字段和代码表 |
+| CAT-4 | 字段映射 FieldMap | 供应商字段 → 标准字段（契约） |
+| CAT-5 | 数据文件 DataFile | 每个保存下来的数据文件 |
+| CAT-6 | 下载记录 DownloadRecord | 一个 bronze 文件的下载条件和时间 |
+| CAT-7 | 清洗记录 CleanRecord | 一个 gold 文件的日期范围和来源 |
+| CAT-8 | 特征记录 FeatureRecord | 一个 feature 文件的特征定义和来源 |
+| CAT-9 | 运行审计 AuditLog | 一次任务写了哪些文件 |
+| CAT-10 | 写入对象 ObjectEntry | 一次任务写的一个对象和版本 |
+| CAT-11 | 报告 Report | 回测报告、每日回测收益、表现评估报告 |
+| CAT-12 | 账户 fence AccountFence | 现在占着账户的 deployment |
+]
 
-package "EXE 执行与账户\n真相来源见框内　负责人：未定义" as EXE $C_EXE {
-  rectangle "<b>EXE-1 Order</b> 订单\n下单意图和去重：以本系统为准\n状态：以 IBKR 为准" as Order
-  rectangle "<b>EXE-2 Fill</b> 成交\n订单的一笔成交\n以 IBKR 为准" as Fill
-  rectangle "<b>EXE-3 EquitySnapshot</b> 账户净值\n策略每个交易日的净值\n以 IBKR 为准" as EquitySnapshot
-  rectangle "<b>EXE-4 PositionSnapshot</b> 持仓快照\n下单前、收盘后的持仓和价格\n以 IBKR 为准" as PositionSnapshot
-  rectangle "<b>EXE-5 StrategyPnl</b> 策略每日盈亏\n按持仓和成交算的实盘收益\n本系统算出" as StrategyPnl
-  rectangle "<b>EXE-6 PerformanceAttribution</b> 收益归因\n实盘和仿真差多少、差在哪\n本系统算出" as PerformanceAttribution
-  rectangle "<b>EXE-7 ClosePrice</b> 合约收盘价\n策略交易过的合约每个交易日的收盘价\n以 IBKR 为准" as ClosePrice
-  rectangle "<b>EXE-8 Reconciliation</b> IBKR 对账\nOXS 盈亏和 IBKR 净值变化并排，互不覆盖\n本系统算出" as Reconciliation
-  rectangle "<b>EXE-9 Settlement</b> 切换结算\n平仓、没有挂单、手续费都到了才能关闭\n本系统算出" as Settlement
-  rectangle "<b>EXE-10 MarginSnapshot</b> 账户保证金\n下单前、收盘后的保证金和流动性\n以 IBKR 为准" as MarginSnapshot
-  rectangle "<b>EXE-11 OrderEvent</b> 订单状态变化\n连着 IBKR 时收到的每次状态变化\n以 IBKR 为准" as OrderEvent
-}
+rectangle RES $C_RES [
+<size:18><b>RES 研究</b></size>
+新闻和经济假设
+<color:#555555>以谁为准：新闻以供应商为准；摘要、假设由本系统写出；评审以 Researcher 为准</color>
+----
+| RES-1 | 新闻 NewsArticle | 一篇新闻稿、FOMC 声明或讲话；全文只存 15 天 |
+| RES-2 | 新闻摘要 NewsSummary | 一次运行给一篇新闻写的摘要；本系统写出 |
+| RES-3 | 经济假设 EconomicHypothesis | 经济逻辑、传导机制、涉及品种、预期方向和时间；本系统写出，写下后不改 |
+| RES-4 | 假设评审 HypothesisReview | 采纳或否决，和否决原因；以 Researcher 为准，只追加 |
+]
 
-package "CAT 数据目录与运行元数据（关于数据的数据）\n真相来源：供应商目录以人工维护的版本为准（维护人未定义）；其余由写数据的步骤产生　负责人：未定义" as CAT $C_CAT {
-  rectangle "<b>CAT-11 Report</b> 报告\n回测报告、每日回测收益、表现评估报告" as Report
-  rectangle "<b>CAT-1 Provider</b> 数据供应商" as Provider
-  rectangle "<b>CAT-2 ProviderDataset</b> 供应商数据表\n一种 API 请求返回的数据" as ProviderDataset
-  rectangle "<b>CAT-3 ProviderField</b> 字段\n供应商表的一个字段和代码表" as ProviderField
-  rectangle "<b>CAT-9 AuditLog</b> 运行审计\n一次任务写了哪些文件" as AuditLog
-  rectangle "<b>CAT-4 FieldMap</b> 字段映射\n供应商字段 → 标准字段（契约）" as FieldMap
-  rectangle "<b>CAT-5 DataFile</b> 数据文件\n每个保存下来的数据文件" as DataFile
-  rectangle "<b>CAT-6 DownloadRecord</b> 下载记录\n一个 bronze 文件的下载条件和时间" as DownloadRecord
-  rectangle "<b>CAT-7 CleanRecord</b> 清洗记录\n一个 gold 文件的日期范围和来源" as CleanRecord
-  rectangle "<b>CAT-8 FeatureRecord</b> 特征记录\n一个 feature 文件的特征定义和来源" as FeatureRecord
-  rectangle "<b>CAT-10 ObjectEntry</b> 写入对象\n一次任务写的一个对象和版本" as ObjectEntry
-  rectangle "<b>CAT-12 AccountFence</b> 账户 fence\n现在占着账户的 deployment" as AccountFence
-}
+rectangle STR $C_STR [
+<size:18><b>STR 策略与调仓</b></size>
+策略怎么配置、每次调仓的目标、仿真结果
+<color:#555555>以谁为准：策略配置；调仓和仿真结果由本系统产生</color>
+----
+| STR-1 | 策略 Strategy | 参数、调仓频率、品种池；以策略配置为准 |
+| STR-2 | 品种池成员 UniverseMembership | 某品种的连续合约在某段时间属于某策略；以策略配置为准 |
+| STR-3 | 调仓运行 Run | 策略在一个交易日的一次调仓；本系统产生 |
+| STR-4 | 目标权重 TargetWeight | 一次调仓里每个证券的权重；本系统产生 |
+| STR-5 | 仿真盈亏 SimPnl | 当天代码和数据算出的仿真收益；本系统产生，写下后不改 |
+| STR-6 | 仿真持仓 SimPosition | 仿真在收盘时的持仓和价格；本系统产生，写下后不改 |
+| STR-7 | 部署 Deployment | 一个策略在一个账户上的一段运行；以 deployment 登记为准 |
+]
 
-package "RES 研究\n真相来源：新闻以新闻供应商（Federal Reserve Board）为准；摘要、经济假设由本系统经 $aws("Amazon Bedrock") 写出；评审以 Researcher 为准　写入：FN2、HY3、HY5　负责人：未定义" as RES $C_RES {
-  rectangle "<b>RES-1 NewsArticle</b> 新闻\n一篇新闻稿、FOMC 声明或讲话\n全文只存 15 天" as NewsArticle
-  rectangle "<b>RES-2 NewsSummary</b> 新闻摘要\n一次运行给一篇新闻写的摘要\n本系统写出" as NewsSummary
-  rectangle "<b>RES-3 EconomicHypothesis</b> 经济假设\n经济逻辑、传导机制、涉及品种、预期方向和时间\n本系统写出，写下后不改" as EconomicHypothesis
-  rectangle "<b>RES-4 HypothesisReview</b> 假设评审\n采纳或否决，和否决原因\n以 Researcher 为准，只追加" as HypothesisReview
-}
+rectangle MKT $C_MKT [
+<size:18><b>MKT 市场数据</b></size>
+价格、成交量和共享特征
+<color:#555555>以谁为准：数据供应商；共享特征由本系统算出</color>
+----
+| MKT-1 | 日线 DailyBar | 证券每个交易日的价格和成交量 |
+| MKT-2 | 共享特征 FeatureValue | 多个策略共用的特征值，由日线算出；本系统算出 |
+| MKT-3 | 日内 K 线 IntradayBar | 连续期货每根日内 K 线的价格和成交量 |
+]
 
-package "FND 基金\n真相来源：基金设置、投资人、资金进出以人工录入为准；净值、份额、配比由本系统算出　写入：人工、FS1、FS3–FS5　负责人：Account Owner" as FND $C_FND {
-  rectangle "<b>FND-1 Fund</b> 基金\n设置：盈亏来源、费率、基准、赎回规则\n以 fund.yaml 为准" as Fund
-  rectangle "<b>FND-2 Investor</b> 投资人\n用代号，可以是基金管理人自己" as Investor
-  rectangle "<b>FND-3 CapitalFlow</b> 资金进出\n一笔入金、赎回或更正，只追加" as CapitalFlow
-  rectangle "<b>FND-4 FundDaily</b> 基金每日表现\n盈亏、每份价格、费用、净值\n本系统算出" as FundDaily
-  rectangle "<b>FND-5 InvestorLot</b> 每笔入金的份额\n份数、高水位、业绩报酬、市值\n本系统算出" as InvestorLot
-  rectangle "<b>FND-6 Allocation</b> 资金配比\n每个策略和现金占净值多少\n本系统算出" as Allocation
-  rectangle "<b>FND-7 IssuedReport</b> 发出的报告\nScorecard 或对账单，发出后不改" as IssuedReport
-}
+rectangle EXE $C_EXE [
+<size:18><b>EXE 执行与账户</b></size>
+订单、成交、持仓、盈亏
+<color:#555555>以谁为准：订单状态、成交、净值、持仓、收盘价以 IBKR 为准；盈亏和归因由本系统算出</color>
+----
+| EXE-1 | 订单 Order | 下单意图和去重：以本系统为准；状态：以 IBKR 为准 |
+| EXE-2 | 成交 Fill | 订单的一笔成交；以 IBKR 为准 |
+| EXE-3 | 账户净值 EquitySnapshot | 策略每个交易日的净值；以 IBKR 为准 |
+| EXE-4 | 持仓快照 PositionSnapshot | 下单前、收盘后的持仓和价格；以 IBKR 为准 |
+| EXE-5 | 策略每日盈亏 StrategyPnl | 按持仓和成交算的实盘收益；本系统算出 |
+| EXE-6 | 收益归因 PerformanceAttribution | 实盘和仿真差多少、差在哪；本系统算出 |
+| EXE-7 | 合约收盘价 ClosePrice | 策略交易过的合约每个交易日的收盘价；以 IBKR 为准 |
+| EXE-8 | IBKR 对账 Reconciliation | OXS 盈亏和 IBKR 净值变化并排，互不覆盖；本系统算出 |
+| EXE-9 | 切换结算 Settlement | 平仓、没有挂单、手续费都到了才能关闭；本系统算出 |
+| EXE-10 | 账户保证金 MarginSnapshot | 下单前、收盘后的保证金和流动性；以 IBKR 为准 |
+| EXE-11 | 订单状态变化 OrderEvent | 连着 IBKR 时收到的每次状态变化；以 IBKR 为准 |
+]
 
-package "REF 参考数据\n真相来源：Oxford Street Data Provider（RollSchedule 由本系统算出）　写入：MD4　负责人：未定义" as REF $C_REF {
-  rectangle "<b>REF-1 Instrument</b> 证券\n一个可交易的合约，ID 不随代码变" as Instrument
-  rectangle "<b>REF-2 InstrumentIdentifier</b> 代码有效期\n某个代码在某段时间指向哪个证券" as InstrumentIdentifier
-  rectangle "<b>REF-3 TradingSession</b> 交易日历\n品种每个交易日的交易时段" as TradingSession
-  rectangle "<b>REF-4 RollSchedule</b> 换月日历\n到期月合约最晚哪天换月、换到哪个合约\n本系统算出" as RollSchedule
-}
+rectangle REF $C_REF [
+<size:18><b>REF 参考数据</b></size>
+交易什么合约、什么时候能交易
+<color:#555555>以谁为准：数据供应商；换月日历由本系统算出</color>
+----
+| REF-1 | 证券 Instrument | 一个可交易的合约，ID 不随代码变 |
+| REF-2 | 代码有效期 InstrumentIdentifier | 某个代码在某段时间指向哪个证券 |
+| REF-3 | 交易日历 TradingSession | 品种每个交易日的交易时段 |
+| REF-4 | 换月日历 RollSchedule | 到期月合约最晚哪天换月、换到哪个合约；本系统算出 |
+]
 
-package "MKT 市场数据\n真相来源：DailyBar、IntradayBar 是 Oxford Street Data Provider，FeatureValue 是本系统　写入：MD6、MD7　负责人：未定义" as MKT $C_MKT {
-  rectangle "<b>MKT-1 DailyBar</b> 日线\n证券每个交易日的价格和成交量" as DailyBar
-  rectangle "<b>MKT-3 IntradayBar</b> 日内 K 线\n连续期货每根日内 K 线的价格和成交量" as IntradayBar
-  rectangle "<b>MKT-2 FeatureValue</b> 共享特征\n多个策略共用的特征值，由日线算出\n本系统算出" as FeatureValue
-}
+rectangle FND $C_FND [
+<size:18><b>FND 基金</b></size>
+投资人的钱、基金净值、发出的报告
+<color:#555555>以谁为准：设置、投资人、资金进出以人工录入为准；净值和份额由本系统算出</color>
+----
+| FND-1 | 基金 Fund | 设置：盈亏来源、费率、基准、赎回规则；以 fund.yaml 为准 |
+| FND-2 | 投资人 Investor | 用代号，可以是基金管理人自己 |
+| FND-3 | 资金进出 CapitalFlow | 一笔入金、赎回或更正，只追加 |
+| FND-4 | 基金每日表现 FundDaily | 盈亏、每份价格、费用、净值；本系统算出 |
+| FND-5 | 每笔入金的份额 InvestorLot | 份数、高水位、业绩报酬、市值；本系统算出 |
+| FND-6 | 资金配比 Allocation | 每个策略和现金占净值多少；本系统算出 |
+| FND-7 | 发出的报告 IssuedReport | Scorecard 或对账单，发出后不改 |
+]
 
-Strategy " <b>1</b> " --> UniverseMembership
-Strategy " <b>2</b> " --> Run
-Run " <b>3</b> " --> TargetWeight
-Run " <b>4</b> " --> Order
-Order " <b>5</b> " --> Fill
-Strategy --> " <b>6</b> " EquitySnapshot
-Strategy " <b>7</b> " --> SimPnl
-Strategy --> " <b>8</b> " SimPosition
-Strategy " <b>9</b> " --> PositionSnapshot
-Fill " <b>10</b> " --> StrategyPnl
-StrategyPnl " <b>11</b> " --> PerformanceAttribution
-SimPnl " <b>12</b> " --> PerformanceAttribution
-SimPosition " <b>13</b> " --> PerformanceAttribution
-PositionSnapshot " <b>14</b> " --> PerformanceAttribution
-
-UniverseMembership " <b>15</b> " --> Instrument
-TargetWeight " <b>16</b> " --> Instrument
-Order " <b>17</b> " -[norank]-> Instrument
-
-Instrument " <b>18</b> " --> InstrumentIdentifier
-Instrument " <b>19</b> " --> DailyBar
-
-Strategy " <b>20</b> " -[norank]-> Report
-Fill " <b>21</b> " -[norank]-> Report
-Provider " <b>22</b> " --> ProviderDataset
-ProviderDataset " <b>23</b> " --> ProviderField
-ProviderField " <b>24</b> " --> FieldMap
-ProviderDataset " <b>25</b> " --> DataFile
-DataFile " <b>26</b> " --> DownloadRecord
-DataFile " <b>27</b> " --> CleanRecord
-CleanRecord " <b>28</b> " .[norank].> DataFile
-AuditLog " <b>29</b> " --> ObjectEntry
-ObjectEntry " <b>30</b> " -[norank]-> DataFile
-FieldMap " <b>31</b> " .[norank].> MKT
-Instrument " <b>32</b> " --> FeatureValue
-DailyBar " <b>33</b> " --> FeatureValue
-Strategy -[norank]-> " <b>34</b> " FeatureValue
-DataFile " <b>35</b> " --> FeatureRecord
-FeatureRecord " <b>36</b> " .[norank].> DataFile
-ClosePrice " <b>37</b> " --> StrategyPnl
-ClosePrice " <b>38</b> " -[norank]-> Instrument
-Instrument " <b>39</b> " --> IntradayBar
-Strategy " <b>40</b> " --> Deployment
-Deployment " <b>41</b> " --> Run
-Deployment " <b>42</b> " --> Settlement
-StrategyPnl " <b>43</b> " --> Reconciliation
-EquitySnapshot " <b>44</b> " --> Reconciliation
-AccountFence " <b>45</b> " .[norank].> Deployment
-Deployment " <b>46</b> " --> Order
-Instrument " <b>47</b> " --> TradingSession
-Instrument " <b>48</b> " --> RollSchedule
-TradingSession " <b>49</b> " --> RollSchedule
-Order " <b>50</b> " --> OrderEvent
-Strategy " <b>51</b> " --> MarginSnapshot
-NewsArticle " <b>52</b> " --> NewsSummary
-NewsArticle " <b>53</b> " --> EconomicHypothesis
-EconomicHypothesis " <b>54</b> " --> HypothesisReview
-Provider " <b>55</b> " -[norank]-> NewsArticle
-Fund " <b>56</b> " --> Investor
-Investor " <b>57</b> " --> CapitalFlow
-CapitalFlow " <b>58</b> " --> InvestorLot
-Fund " <b>59</b> " --> FundDaily
-StrategyPnl " <b>60</b> " -[norank]-> FundDaily
-FundDaily " <b>61</b> " --> InvestorLot
-FundDaily " <b>62</b> " --> Allocation
-FundDaily " <b>63</b> " --> IssuedReport
-InvestorLot " <b>64</b> " --> IssuedReport
-
-' 只管排版：见文件开头的布局说明
-FieldMap -[hidden]-> IntradayBar
-NewsArticle -[hidden]right- Provider
+CAT --> RES : 提供新闻
+CAT --> MKT : 规定行情有哪些字段
+STR --> EXE : 发出订单，记下成交、持仓和净值；\n仿真结果拿来和实盘比较
+STR --> MKT : 规定算哪些特征
+STR --> REF : 选哪些证券来交易
+EXE --> REF : 买卖、持有哪个合约
+REF --> MKT : 每个证券有自己的价格和特征
+EXE --> FND : 各策略每天的盈亏加起来
+CAT ..> STR : 记下哪个 deployment 占着账户
+STR ..> CAT : 写出回测报告
+EXE ..> CAT : 写出实盘报告
 
 legend top left
-  <b>箭头怎么看</b>　箭头 = 业务关系，不是数据流，也不是代码调用
-  |= 箭头 |= 含义 |
-  | 实体 → 实体 | 起点的对象有、产生或指向终点的对象；具体是哪种关系，按编号看下表 |
-  | 实体 → 域 | 起点的对象定义这个域里从供应商来的字段（只有 31） |
-
-  <b>连线编号</b>　编号写在连线的起点旁边（6、8、34 和别的编号挤在一起，写在终点旁边）；只在本图内有效，和业务步骤编号（LC1、RB5 这类，见 workflow_registry.md）无关
-  |= 编号 |= 从 → 到 |= 关系 |= 编号 |= 从 → 到 |= 关系 |= 编号 |= 从 → 到 |= 关系 |
-  | 1 | Strategy → UniverseMembership | 品种池 | 13 | SimPosition → PerformanceAttribution | 仿真持仓 | 25 | ProviderDataset → DataFile | 每次采集产生 |
-  | 2 | Strategy → Run | 每次调仓一次 | 14 | PositionSnapshot → PerformanceAttribution | 下单前的持仓和价格 | 26 | DataFile → DownloadRecord | bronze 文件的记录 |
-  | 3 | Run → TargetWeight | 产生 | 15 | UniverseMembership → Instrument | 指向 | 27 | DataFile → CleanRecord | gold 文件的记录 |
-  | 4 | Run → Order | 发出 | 16 | TargetWeight → Instrument | 指向 | 28 | CleanRecord → DataFile | 用到的 bronze |
-  | 5 | Order → Fill | 成交为 | 17 | Order → Instrument | 买卖 | 29 | AuditLog → ObjectEntry | 本次写入 |
-  | 6 | Strategy → EquitySnapshot | 每个交易日一个 | 18 | Instrument → InstrumentIdentifier | 有多个代码（随时间变化） | 30 | ObjectEntry → DataFile | 哪个文件 |
-  | 7 | Strategy → SimPnl | 每个交易日一个 | 19 | Instrument → DailyBar | 被描述 | 31 | FieldMap → MKT | 定义 DailyBar、IntradayBar 和 REF 的标准字段 |
-  | 8 | Strategy → SimPosition | 每个交易日收盘 | 20 | Strategy → Report | 回测报告（独立命令，手动） | 32 | Instrument → FeatureValue | 被描述 |
-  | 9 | Strategy → PositionSnapshot | 下单前、收盘后 | 21 | Fill → Report | 表现评估报告 | 33 | DailyBar → FeatureValue | 算出 |
-  | 10 | Fill → StrategyPnl | 算出 | 22 | Provider → ProviderDataset | 提供 | 34 | Strategy → FeatureValue | 定义算哪些特征 |
-  | 11 | StrategyPnl → PerformanceAttribution | 实盘收益 | 23 | ProviderDataset → ProviderField | 字段 | 35 | DataFile → FeatureRecord | feature 文件的记录 |
-  | 12 | SimPnl → PerformanceAttribution | 仿真收益 | 24 | ProviderField → FieldMap | 映射到标准字段 | 36 | FeatureRecord → DataFile | 用到的 gold |
-  | 37 | ClosePrice → StrategyPnl | 算出 | 38 | ClosePrice → Instrument | 指向 | 39 | Instrument → IntradayBar | 被描述 |
-  | 40 | Strategy → Deployment | 每次上线一个 | 41 | Deployment → Run | 每次调仓一次 | 42 | Deployment → Settlement | 切换前结算 |
-  | 43 | StrategyPnl → Reconciliation | OXS 盈亏 | 44 | EquitySnapshot → Reconciliation | IBKR 净值 | 45 | AccountFence → Deployment | 占着账户的那个 |
-  | 46 | Deployment → Order | 订单号前缀 | 47 | Instrument → TradingSession | 品种的交易时段 | 48 | Instrument → RollSchedule | 到期月合约的换月日 |
-  | 49 | TradingSession → RollSchedule | 算出换月日 | 50 | Order → OrderEvent | 状态变化 | 51 | Strategy → MarginSnapshot | 下单前、收盘后 |
-  | 52 | NewsArticle → NewsSummary | 写摘要 | 53 | NewsArticle → EconomicHypothesis | 被假设引用 | 54 | EconomicHypothesis → HypothesisReview | 评审（只追加） |
-  | 55 | Provider → NewsArticle | 提供 | 56 | Fund → Investor | 有哪些投资人 | 57 | Investor → CapitalFlow | 入金、赎回 |
-  | 58 | CapitalFlow → InvestorLot | 一笔入金一份 | 59 | Fund → FundDaily | 每个交易日一个 | 60 | StrategyPnl → FundDaily | 各策略盈亏之和 |
-  | 61 | FundDaily → InvestorLot | 每份价格 | 62 | FundDaily → Allocation | 占净值多少 | 63 | FundDaily → IssuedReport | 基金 Scorecard |
-  | 64 | InvestorLot → IssuedReport | 投资人对账单 | | | | | | |
-
-  <b>步骤编号</b>　域标题里的 MD4 这类编号是业务步骤编号（和 workflow_registry.md R4、任务流程图同一套），不是上面的连线编号
-  |= 步骤 |= 内容 |
-  | LC5 | 表现好的策略移植到 strategy/ |
-  | LC7 | 策略实盘交易上线 / 下线 |
-  | MD4 | 期货合约信息写成证券、代码有效期、交易日历，再算出换月日历 |
-  | MD6 | silver 合并进公有 gold |
-  | MD7 | 由 gold 算共享特征 |
-  | FN2 | 新闻全文存成 bronze，标题、链接、发布时间存成新闻目录 |
-  | HY3 | 新闻摘要、经济假设写进共享数据 |
-  | HY5 | Researcher 写回假设的状态和否决原因 |
-  | FS1 | 记录入金、赎回、更正 |
-  | FS3 | 算出基金净值、每笔入金的份额、资金配比 |
-  | FS4 | 写基金 Scorecard |
-  | FS5 | 写投资人对账单 |
-
-  <b>真相来源</b>　两个来源冲突时以它为准；来源名字和 C1 的外部系统一致
-  <b>负责人</b>　每个域对哪个人负责：除 FND 外未定义（C1 只有角色，没有分配到域）
-  <b>读完应知道</b>：业务对象分七个域；证券（Instrument）是 REF、MKT、STR、EXE 共同指向的中心；
-  日线和日内 K 线以供应商为准，共享特征由本系统算出，策略以配置为准，订单状态、成交、净值、持仓、收盘价以 IBKR 为准，
-  订单意图和去重以本系统为准；实盘收益（StrategyPnl）和仿真收益（SimPnl）每天各记一份、格式相同，差额的归因记在 PerformanceAttribution；
-基金（FND）只读 StrategyPnl，往上算到净值和每个投资人的市值
+  <b>箭头怎么看</b>　顺着箭头读：起点的域 + 线上的字 + 终点的域，例如「策略与调仓 选哪些证券来交易 参考数据」；不是数据流
+  <b>虚线</b>　运行记录和报告，第一次看可以跳过
+  <b>接着看</b>　某个域里的实体怎么连起来：D2.1 里同名的那张（CAT 看 D2.2）；数据是哪一步算出来的：D4.2；每个域由哪些步骤写入、谁负责：data_registry.md R1
 endlegend
 
 @enduml

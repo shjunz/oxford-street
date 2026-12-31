@@ -1,13 +1,15 @@
 """
-strategy_results.py - P&L and money of every strategy of a fund per session, from the strategies' own records.
+strategy_results.py - P&L, money and positions of every strategy of a fund per session, from the strategies' own records.
 """
 
 # %%
 # Imports
 import pandas as pd
 
+from oxs.etl.gold import read_instruments
 from oxs.live import deployments
 from oxs.live.shared import STRATEGY_PNL
+from oxs.live.simulation_results import SIM_POSITIONS
 from oxs.risk import risk_strategy_returns
 from oxs.strategy_loader import loader
 
@@ -15,6 +17,7 @@ from oxs.strategy_loader import loader
 # Constants
 
 BACKTEST_RETURNS = "backtest-returns.csv"
+IBKR_POSITIONS = "ibkr-positions.csv"
 
 
 # %%
@@ -151,3 +154,87 @@ def allocation(results, daily):
     shares["cash"] = 1 - shares.sum(axis=1)
 
     return shares
+
+
+# %%
+# Positions
+
+# Product symbol per instrument id: CONTFUT:MES:CME or an IBKR conId
+def _symbols(ids):
+    known = {i: i.split(":")[1] for i in ids if i.startswith("CONTFUT:")}
+    if len(known) < len(ids):
+        table, _ = read_instruments()
+        if not table.empty:
+            known |= dict(zip(table["instrument_id"].astype(str), table["symbol"]))
+    return {i: known.get(i, i) for i in ids}
+
+
+def read_positions(settings, results):
+    """
+    What every strategy held after the close, as shares of its money.
+
+    A backtest keeps no positions, so the daily simulation's are used: it applies the same rules to the same prices.
+
+    Parameters
+    ----------
+    settings : Fund
+        The fund.
+    results : dict of str to pd.DataFrame
+        Output of read_results. Index = pd.DatetimeIndex.
+
+    Returns
+    -------
+    held : dict of str to pd.DataFrame
+        Name as in results -> contract value over the strategy's money, negative for a short. Index = session
+        (pd.DatetimeIndex), Columns = product symbol. A strategy without saved positions is left out.
+    """
+    held, registry = {}, {} if settings.mode == "backtest" else {d.id: d for d in deployments.load_registry()}
+    for name, result in results.items():
+        folder = registry[name].folder if registry else loader.STRATEGY_ROOT / name
+        path = folder / "records" / (IBKR_POSITIONS if registry else SIM_POSITIONS)
+        if not path.exists():
+            continue
+        rows = pd.read_csv(path, dtype={"instrument_id": str, "slot": str}, parse_dates=["session"])
+
+        # Only the last snapshot after each close; one before a rebalance has a slot
+        rows = rows[rows["slot"].isna() & (rows["session"] <= result.index[-1])]
+        rows = rows[rows["taken_at"] == rows.groupby("session")["taken_at"].transform("max")]
+        if rows.empty:
+            continue
+        rows = rows.assign(symbol=rows["instrument_id"].map(_symbols(rows["instrument_id"].unique())))
+        value = rows.pivot_table(index="session", columns="symbol", values="market_value", aggfunc="sum").fillna(0.0)
+
+        # The simulation always trades the capital of the config, a deployment has its own equity
+        money = result["equity"].reindex(value.index).ffill() if registry else loader.load_strategy(name).paper["capital"]
+        held[name] = value.div(money, axis=0) if registry else value / money
+
+    return held
+
+
+def position_changes(held):
+    """
+    Sessions on which a product was bought into or left, latest first; a roll into the next contract is not one.
+
+    Parameters
+    ----------
+    held : pd.DataFrame
+        One strategy of read_positions.
+
+    Returns
+    -------
+    changes : list of tuple
+        (session, symbols that came in, symbols that went out). The first saved session is never one.
+
+    Examples
+    --------
+    >>> held = pd.DataFrame({"MES": [0.3, 0.3, 0.0], "MCL": [0.0, 0.0, 0.3]}, index=pd.date_range("2026-03-02", periods=3))
+    >>> [(str(s.date()), new, old) for s, new, old in position_changes(held)]
+    [('2026-03-04', ['MCL'], ['MES'])]
+    """
+    changes, before = [], None
+    for session, row in held.iterrows():
+        now = set(row.index[row != 0])
+        if before is not None and now != before:
+            changes.append((session, sorted(now - before), sorted(before - now)))
+        before = now
+    return changes[::-1]

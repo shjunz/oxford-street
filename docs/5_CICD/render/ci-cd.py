@@ -9,7 +9,7 @@ Everything else is read:
     roles.csv                 the roles; those that share a folder (5_Ops) are drawn as one lane
     requirements.yaml         which roles work on requirements and accept them, and the code modules those are in
     workspace.dsl             the role that signs off each code file, counted per module (module_owners of role-map.py)
-    report_example/           the reports a role reads after deployment (REPORTS); a missing one stops the script
+    6_fund_record/            the reports a role reads after deployment (REPORTS); a missing one stops the script
 
 Run by `make role-diagram`:
 
@@ -30,7 +30,7 @@ from pathlib import Path
 # Inputs and output, relative to the repository root
 ROLE_MAP = Path("docs/5_CICD/render/role-map.py")
 OUT = Path("docs/5_CICD/ci-cd-overview.svg")
-REPORT_DIR = Path("docs/4_Deployed_Schedule/report_example")
+REPORT_DIR = Path("docs/6_fund_record")
 
 # Side margin, width of the role column, of a step and least height of a role's lane, in inches
 SIDE, LANE_W, STEP_W, LANE_H = 0.5, 2.5, 2.35, 1.5
@@ -56,10 +56,10 @@ STEPS = [
 
 # Reports a role can be sent to: name on the chart -> file in REPORT_DIR (* for the dates in its name)
 REPORTS = {
-    "AWS dashboard OXS-Infra": "2_cloudwatch_dashboard/OXS-Infra.pdf",
-    "AWS dashboard OXS-Strategy": "2_cloudwatch_dashboard/OXS-Strategy.pdf",
-    "实盘报告 live-trading.pdf": "3_Task_report/live/*-live-trading.pdf",
-    "归因 performance-attribution.csv": "3_Task_report/live/performance-attribution.csv",
+    "AWS dashboard OXS-Infra": "infra/OXS-Infra.pdf",
+    "AWS dashboard OXS-Strategy": "fund/fund_example/S01_futures_momentum/aws_dashboard/OXS-Strategy.pdf",
+    "实盘报告 live-trading.pdf": "fund/fund_example/S01_futures_momentum/live_report/*-live-trading.pdf",
+    "归因 performance-attribution.csv": "fund/fund_example/S01_futures_momentum/live_report/performance-attribution.csv",
 }
 
 # Step 8: lane key -> reports to read and what to look at; the numbers are the dashboard's sections
@@ -324,7 +324,7 @@ def draw(d, groups, actions, modules):
     notes = ["Ops 包括 Product Manager、Architect 和 Developer（Data Engineer、DevOps、AI / ML Engineer 都算 Developer）；"
              "一个人可以兼几个岗位。infra/ 和 tests/ 没有登记逐个文件的验收岗位。",
              "第 3 步的模块取自 requirements.yaml，和 Developer 合作写的只列在业务岗位；第 8 步的 AWS dashboard 在 CloudWatch 上看，"
-             "样例在 docs/4_Deployed_Schedule/report_example/。由 make role-diagram 生成。"]
+             "样例在 docs/6_fund_record/。由 make role-diagram 生成。"]
     for i, note in enumerate(notes):
         page.text(note, SIDE, y + 0.82 + module_rows + i * 0.2, width, size=9.5, color=d.GRAY)
     return page

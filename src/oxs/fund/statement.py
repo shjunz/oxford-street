@@ -1,5 +1,6 @@
 """
-statement.py - The statement PDF of one investor: what was paid in, what it is worth, what it earned and what it cost.
+statement.py - The statement PDF of one investor: where the money is, how and why it is
+traded, what it is worth, what it earned and what it cost.
 """
 
 # %%
@@ -10,6 +11,7 @@ from oxs.fund.figures import money_weighted_return, period_return
 from oxs.fund.report_page import (GRAY, LEFT, NONE, SERIES, TEAL, cards, chart, heading, open_report, paragraphs, pct,
                                   table, usd)
 from oxs.fund.scorecard import BANNERS
+from oxs.fund.strategy_pages import benchmark_name, operation_page, reason_page
 
 # %%
 # Constants
@@ -47,7 +49,7 @@ def period_moves(history, start):
 # %%
 # Report
 
-def write_statement(path, settings, fee, investor, history, lots, flows, daily, benchmark):
+def write_statement(path, settings, fee, investor, history, lots, flows, daily, benchmark, views):
     """
     Write the statement of one investor. No other investor appears in it.
 
@@ -71,6 +73,8 @@ def write_statement(path, settings, fee, investor, history, lots, flows, daily, 
         The fund, from fund_ledger. Index = pd.DatetimeIndex.
     benchmark : pd.Series or None
         Benchmark value on the sessions of `daily`.
+    views : list of StrategyView
+        Strategies the investor's money is in; empty after everything was redeemed.
 
     Returns
     -------
@@ -94,6 +98,15 @@ def write_statement(path, settings, fee, investor, history, lots, flows, daily, 
             y = cards(fig, 0.885, [("现在的市值", usd(total["closing"])), ("累计入金", usd(paid_in)),
                                    ("累计赎回", usd(paid_out)), ("总盈亏（扣费后）", usd(gain)),
                                    ("总盈亏 ÷ 累计入金", pct(gain / paid_in))])
+            if views:
+                cash = 1 - sum(v.share for v in views)
+                rows = [[" ".join(filter(None, [(v.profile or {}).get("id"), v.name])), usd(v.share * total["closing"]), pct(v.share, 1)]
+                        for v in views] + [["现金（没有投出去）", usd(cash * total["closing"]), pct(cash, 1)]]
+                y = table(fig, y - 0.035, rows, ["", "你的钱", "占比"], [0.50, 0.18, 0.18], "你的钱在哪里")
+                fig.text(LEFT, y - 0.017, "你的钱和基金里其他的钱放在一起运作，盈亏按份额分。每个策略怎么操作、为什么这么操作，见后面几页。",
+                         fontsize=7.5, color=GRAY)
+                y -= 0.017
+
             def line(label, key, sign=1):
                 return [label, *(usd(sign * p[key]) for p in periods)]
             y = table(fig, y - 0.035, [
@@ -104,17 +117,23 @@ def write_statement(path, settings, fee, investor, history, lots, flows, daily, 
             y = table(fig, y - 0.035, [
                 ["你的收益（时间加权，扣费后）", *(pct(p["return"]) for p in periods)],
                 ["基金（成立第一天入金，扣费后）", *(pct(period_return(daily["net_index"], s)) for s in since)],
-                ["基准", *(pct(period_return(benchmark, s)) if benchmark is not None else NONE for s in since)],
+                [benchmark_name(settings), *(pct(period_return(benchmark, s)) if benchmark is not None else NONE for s in since)],
                 ["你的收益（资金加权" + ("，年化" if full_year else "") + "）", "", "", pct(own_rate)]],
                 ["", "本月", "本年", "入金以来"], [0.32, 0.18, 0.18, 0.18], "收益率")
             fig.text(LEFT, y - 0.017, "时间加权：不受入金、赎回时点影响，用来和基金、基准比较。资金加权：反映你在什么时候投入了多少钱。",
                      fontsize=7.5, color=GRAY)
-            ax = chart(fig, y - 0.265, 0.20, "市值和净投入", percent=False)
+            height = min(0.20, y - 0.135)
+            ax = chart(fig, y - 0.065 - height, height, "市值和净投入", percent=False)
             invested = (history["contribution"] - history["redemption"]).cumsum()
             ax.plot(history.index, history["net_value"], color=TEAL, lw=1.4, label="市值（扣费后）")
             ax.step(history.index, invested, where="post", color=SERIES[1], lw=1, label="累计入金 - 累计赎回")
             ax.yaxis.set_major_formatter(lambda v, _: f"{v:,.0f}")
             ax.legend(fontsize=7.5, frameon=False, loc="upper left")
+
+        for view in views:
+            operation_page(report, view, view.share * total["closing"], settings.products, starts[0], first, investor)
+            if view.profile:
+                reason_page(report, view, benchmark, benchmark_name(settings), first, investor)
 
         with report.page("入金明细和交易记录", investor) as fig:
             y = table(fig, 0.88, [
@@ -123,7 +142,7 @@ def write_statement(path, settings, fee, investor, history, lots, flows, daily, 
                 ["入金编号", "生效日", "入金价格", "剩余份数", "市值", "高水位", "已计提报酬", "扣费后市值"],
                 [0.11, 0.115, 0.10, 0.12, 0.105, 0.105, 0.10, 0.105], "每笔入金", size=7.6)
             y = table(fig, y - 0.035, [[f.flow_id, str(f.date), FLOW_NAMES[f.type], usd(f.paid)] for f in flows.itertuples()],
-                      ["编号", "生效日", "类型", "金额"], [0.20, 0.22, 0.22, 0.22], "全部交易")
+                      ["编号", "生效日", "类型", "金额"], [0.20, 0.22, 0.22, 0.22], "你的入金和赎回")
             heading(fig, y - 0.035, "说明")
             charged = lots.empty or settings.manager_pays_fees or total["management_fee"] > 0
             paragraphs(fig, y - 0.063, [
@@ -133,7 +152,7 @@ def write_statement(path, settings, fee, investor, history, lots, flows, daily, 
                 "每年结算后提高到结算时的市值，所以不会为入金以前的收益付费，也不会为同一段收益付两次费。",
                 "“扣费后市值”已经减去还没结算的业绩报酬，是现在全部赎回能拿到的钱。",
                 f"赎回：{settings.redemption or NONE}。先赎回最早的一笔入金。",
-                "基金的风险、持仓和策略见同一天的基金 Scorecard。",
+                "整个基金的风险指标见同一天的基金 Scorecard。",
                 *(["本对账单的业绩是模拟的，不是真钱业绩。"] if BANNERS[settings.mode] else [])])
 
     return path

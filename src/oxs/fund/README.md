@@ -21,10 +21,11 @@ Business Overview 指这个模块替谁做什么、在整个系统的哪一步�
 | | 基金 Scorecard | 投资人对账单 |
 | --- | --- | --- |
 | 给谁看 | 还没投资的人 | 已投资的人，每人一份 |
+| 怎么投资的 | 按投入 100,000 美元说明买了什么、为什么、什么时候会亏、付多少费用 | 他的钱在哪个策略、买了什么、为什么、什么时候会亏 |
 | 收益按什么算 | 成立第一天入金、扣掉全部费用后的收益，旁边列扣费前 | 他自己每笔入金扣费后的收益 |
 | 不会出现 | 任何投资人的信息 | 其他投资人的信息 |
 
-样例见 [report_example/1_Fund_scorecard](../../../docs/4_Deployed_Schedule/report_example/1_Fund_scorecard/)，用虚拟客户资金A、资金B 和策略回测生成，不是真钱。
+样例见 [募资报告](../../../docs/6_fund_record/fund/fund_example/raise_report/)、[投资人报告](../../../docs/6_fund_record/fund/fund_example/Investor_report/)的样例，用两个虚拟客户（客户A、客户B）和策略回测生成，不是真钱。
 
 ### 谁验收哪个 component
 
@@ -77,20 +78,24 @@ A 还赚着，付 5%；B 亏了，不付。整个基金共用一条高水位时�
 - 还没接入的数据写"没有数据"，不当作 0。
 - 盈亏来自 paper 账户或回测时，每一页都标"模拟业绩"；三种来源不会合在一起。
 
+- 盈亏来自回测、策略设了 `split` 时，Scorecard 把选参数用的时段（IS）和之后的时段（OOS）分开列。
+
 ## 03. Available Resources
 
-Available Resources 指一个基金的文件，都在 `fund_record/{fund}/` 里；字段见 [data-dictionary.csv](../../../docs/2_Core_Entity/Data_Entity/data-dictionary.csv) 的 `FND`。
+Available Resources 指一个基金的文件，本机在 `docs/6_fund_record/fund/{fund}/`，S3 上在 `fund_record/{fund}/`；字段见 [data-dictionary.csv](../../../docs/2_Core_Entity/Data_Entity/data-dictionary.csv) 的 `FND`。
 
 | 文件 | 内容 | 谁写 |
 | --- | --- | --- |
-| `fund.yaml` | 名字、盈亏来源 `mode`、费率和有效期、管理人自己的钱收不收费 `manager_pays_fees`、基准、赎回规则 | 人工 |
+| `fund.yaml` | 名字、盈亏来源 `mode`、费率和有效期、管理人自己的钱收不收费 `manager_pays_fees`、基准、赎回规则、适合谁 `suits`、不适合谁 `unsuitable`、策略说明 `profiles`、品种中文名 `products` | 人工 |
 | `investors.csv` | 投资人代号、称呼、是不是基金管理人自己的钱 | 人工 |
 | `flows.csv` | 每笔入金、赎回、更正，只追加 | `flow` 命令 |
 | `records/fund-daily.csv`、`investor-lots.csv`、`allocation.csv` | 每天的净值、每笔入金的份额、资金配比；每次重算并覆盖 | 不带 `--asof` 的 `scorecard`、`statement` |
 | `records/{最后交易日}-scorecard.pdf`、`-statement-{投资人}.pdf` | 两份报告，可以重算 | `scorecard`、`statement` |
 | `records/issued/` | 发出去的报告和记录，不覆盖 | 带 `--issue` 的命令 |
 
-**真实基金不进 git**：仓库是公开的，`.gitignore` 只放行示例基金 `fund_record/example/`。
+**真实基金不进 git**：仓库是公开的，`.gitignore` 只放行示例基金 `docs/6_fund_record/fund/fund_example/`。
+
+报告上的持仓：`live`、`paper` 读 `ibkr-positions.csv` 收盘后的记录；回测不保存持仓，读每日仿真的 `sim-positions.csv`，两者规则和价格相同。最后一天没有持仓记录时写"没有数据"。
 
 `mode` 决定盈亏从哪来：
 
@@ -105,11 +110,11 @@ Available Resources 指一个基金的文件，都在 `fund_record/{fund}/` 里�
 Daily Operations 指常用的操作，都在仓库根目录运行。
 
 ```bash
-python -m oxs.fund scorecard example                       # 基金 Scorecard，到最近一个有盈亏的交易日
-python -m oxs.fund statement example A                     # 资金A 的对账单
-python -m oxs.fund scorecard example --asof 2025-12-31     # 过去任何一天
-python -m oxs.fund statement example A --issue             # 要发给别人时：另存一份，不再覆盖
-make fund-scorecard-example                                # 重新生成 report_example 里的样例
+python -m oxs.fund scorecard fund_example                       # 基金 Scorecard，到最近一个有盈亏的交易日
+python -m oxs.fund statement fund_example A                     # 客户A 的对账单
+python -m oxs.fund scorecard fund_example --asof 2025-12-31     # 过去任何一天
+python -m oxs.fund statement fund_example A --issue             # 要发给别人时：另存一份，不再覆盖
+make fund-scorecard-example                                # 重新生成示例基金的报告样例
 ```
 
 记录资金进出：

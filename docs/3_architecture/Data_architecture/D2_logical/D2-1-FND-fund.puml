@@ -1,0 +1,111 @@
+@startuml D2-1-FND-fund
+' D2.1-FND Logical Data Model 逻辑数据模型：基金（crow's foot）
+' FND 域每个实体的主键、外键、字段和基数。字段的完整定义见 data-dictionary.csv；文件和存储见 D3.1；怎么算出来的见 D4.2。
+' 一条关系只画一次：画在有外键的（或由对方算出的）实体所在的图里；另一端在别的域时画成虚线框，只写主键。
+' 关系直接写在连线上，不编号。
+
+!include ../common/style.iuml
+!include ../common/erd.iuml
+
+title
+<size:22><b>D2.1-FND 逻辑数据模型：基金</b></size>
+<size:14><plain>目的：谁投了多少钱，每天值多少，发过哪些报告</plain></size>
+end title
+
+entity "StrategyPnl 策略每日盈亏\n<size:11>见 D2.1-EXE</size>" as StrategyPnl $C_EXE ##[dashed]777777 {
+  * strategy <<PK>>
+  * session <<PK>>
+}
+
+package "FND 基金" $C_FND {
+  entity "FND-1 Fund 基金" as Fund {
+    * fund : string <<PK>>
+    --
+    * name : string
+    * mode : live | paper | backtest（盈亏来源）
+    strategies : object[]（只有 backtest 填）
+    * fees : object[]（valid_from、valid_to、management、performance）
+    * manager_pays_fees : bool
+    benchmark : object / redemption : string
+    profiles : object（策略说明，两份报告用）
+    suits / unsuitable : string[]（适合谁、不适合谁）
+    products : object（品种的中文名）
+  }
+  entity "FND-2 Investor 投资人" as Investor {
+    * fund : string <<PK,FK>>
+    * investor : string <<PK>>（代号）
+    --
+    * name : string
+    * is_manager : bool
+  }
+  entity "FND-3 CapitalFlow 资金进出" as CapitalFlow {
+    * fund : string <<PK,FK>>
+    * flow_id : string <<PK>>
+    --
+    date : date（事件时间，当天收盘后生效）
+    investor : string <<FK>>
+    type : contribution | redemption
+    amount : number（USD）| all
+    voids : string <<FK>>（更正：撤掉哪一条）
+    * recorded_at : datetime
+  }
+  entity "FND-4 FundDaily 基金每日表现" as FundDaily {
+    * fund : string <<PK,FK>>
+    * session : date <<PK>>（事件时间）
+    --
+    * pnl : number（USD，各策略之和）
+    * return / price : float（扣费前）
+    * net_index : float（扣费后，第一天 = 1）
+    * management_fee / performance_fee : number（USD）
+    * contributions / redemptions : number（USD）
+    * accrued_fee / nav : number（USD）
+  }
+  entity "FND-5 InvestorLot 每笔入金的份额" as InvestorLot {
+    * fund : string <<PK,FK>>
+    * session : date <<PK,FK>>（事件时间）
+    * lot : string <<PK,FK>>（入金的 flow_id）
+    --
+    * investor : string <<FK>>
+    * opened : date / entry_price : float
+    * units / price : float
+    * value / high_water_mark : number（USD）
+    * accrued_fee / net_value : number（USD）
+    当天的 pnl、费用、入金、赎回 : number（USD）
+  }
+  entity "FND-6 Allocation 资金配比" as Allocation {
+    * fund : string <<PK,FK>>
+    * session : date <<PK,FK>>（事件时间）
+    * strategy : string <<PK,FK>>（文件里每个策略一列）
+    --
+    * share : float（和 cash 合计 1）
+  }
+  entity "FND-7 IssuedReport 发出的报告" as IssuedReport {
+    * fund : string <<PK,FK>>
+    * file : string <<PK>>
+    --
+    * report : scorecard | statement
+    investor : string <<FK>>
+    * asof : date / nav : number（USD）
+    * sha256 / git_sha : string
+    * issued_at : datetime
+  }
+}
+
+Fund ||--o{ Investor : 基金的投资人
+Investor ||--o{ CapitalFlow : 入金、赎回
+CapitalFlow ||--o{ InvestorLot : 一笔入金每个交易日一行
+Fund ||--o{ FundDaily : 每个交易日一行
+FundDaily ||--|{ InvestorLot : 同一天的每笔入金
+FundDaily ||--|{ Allocation : 同一天每个策略和现金
+Fund ||--o{ IssuedReport : 发出去的报告
+StrategyPnl }o--o{ FundDaily : 同一天各策略的盈亏之和
+
+legend top left
+  <b>箭头怎么看</b>　连线没有箭头，表示两个实体的记录怎么对应，不是数据流；两端的符号 = 另一端的 1 条记录对应这一端几条
+!include ../common/erd-legend.iuml
+  <b>虚线框</b>　别的域的实体，只写主键；全部字段看框里写的那张图
+  <b>可以重算</b>　CapitalFlow 只追加；FundDaily、InvestorLot、Allocation 每次从第一天重算，
+  所以过去任何一天的报告都能重新生成
+endlegend
+
+@enduml

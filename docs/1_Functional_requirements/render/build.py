@@ -5,7 +5,7 @@ requirements.yaml is the only source, so change the registry and rerun, do not e
 
     F1-Requirements/        the capabilities (pillars) on one map
     F2-Pillars/             one table per pillar: what each requirement does, how far it is, who does it, in which code
-    docs/6_presentation/    functional-requirements_<date>.pdf and roadmap_<date>.pdf (saved by decks.py), only with --decks
+    docs/7_presentation/    functional-requirements_<date>.pdf and roadmap_<date>.pdf (saved by decks.py), only with --decks
 
 The same requirements by role are drawn by docs/5_CICD/render/role-map.py, which
 uses the drawing helpers and code_modules of this script. The script first validates the registry (unique IDs, one
@@ -1581,7 +1581,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.strip().splitlines()[0])
     parser.add_argument("root", nargs="?", default=".", help="repository root")
     parser.add_argument("--preview", type=Path, help="also write one PNG per page and per SVG into this folder")
-    parser.add_argument("--decks", action="store_true", help="also write the two decks in docs/6_presentation/")
+    parser.add_argument("--decks", action="store_true", help="also write the two decks in docs/7_presentation/")
     args = parser.parse_args()
     for path, changed, pages in build(args.root, args.preview, args.decks):
         print(f"{'wrote' if changed else 'unchanged'} {path} ({pages} pages)")

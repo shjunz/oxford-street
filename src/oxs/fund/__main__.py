@@ -52,14 +52,14 @@ def main(argv=None):
     Examples
     --------
     >>> main(["scorecard", "no_such_fund"])
-    no_such_fund: no fund_record/no_such_fund/fund.yaml
+    no_such_fund: no docs/6_fund_record/fund/no_such_fund/fund.yaml
     1
     """
     parser = argparse.ArgumentParser(prog="python -m oxs.fund", description="Scorecard and statements of a fund")
     commands = parser.add_subparsers(dest="command", required=True)
 
     flow = commands.add_parser("flow", help="record a contribution, a redemption or a correction")
-    flow.add_argument("fund", help="folder name under fund_record/")
+    flow.add_argument("fund", help="folder name under docs/6_fund_record/fund/")
     flow.add_argument("--date", type=date.fromisoformat, help="day of the flow, YYYY-MM-DD; effective after its close")
     flow.add_argument("--investor", help="investor id in investors.csv")
     flow.add_argument("--type", choices=FLOW_TYPES)
@@ -68,7 +68,7 @@ def main(argv=None):
     flow.add_argument("--note", default="")
     for name, text in [("scorecard", "fund scorecard, without any investor"), ("statement", "statement of one investor")]:
         p = commands.add_parser(name, help=text)
-        p.add_argument("fund", help="folder name under fund_record/")
+        p.add_argument("fund", help="folder name under docs/6_fund_record/fund/")
         if name == "statement":
             p.add_argument("investor", help="investor id in investors.csv")
         p.add_argument("--asof", type=date.fromisoformat, help="last day, YYYY-MM-DD; default the last session with P&L")

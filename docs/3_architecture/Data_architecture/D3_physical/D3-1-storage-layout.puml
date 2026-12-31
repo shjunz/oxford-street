@@ -21,6 +21,7 @@ end title
 
 legend top left
   <b>箭头怎么看</b>　实体 → 文件：左边的实体存在右边的文件里，文件框里灰字是保留规则；不是数据流，也不表示先后
+  <b>灰色虚线框</b>　预留位置：现在不写文件，没有实体编号、字段和 schema
 endlegend
 
 skinparam rectangle<<ref>> {
@@ -43,6 +44,12 @@ skinparam rectangle<<res>> {
 }
 skinparam rectangle<<fnd>> {
   BackgroundColor $C_FND
+}
+skinparam rectangle<<reserved>> {
+  BackgroundColor #FFFFFF
+  BorderColor #999999
+  BorderStyle dashed
+  FontColor #777777
 }
 hide stereotype
 <style>
@@ -97,7 +104,13 @@ package "s3://$res("oxs-s3-bucket-1213")/　$awst("versioning") 开启，$awst("
     rectangle "<b>STR-1</b> Strategy + <b>STR-2</b> UniverseMembership" as Se1 <<str>> <<entity>>
     rectangle "<b>STR-1、STR-2</b>　config.yaml\n<color:#555555>保留：永不删除</color>" as Sf1 <<str>> <<file>>
   }
-  package "fund_record/{fund}/　每个基金一份；真实基金只存 S3，git 里只有示例基金 example" as N #FFFFFF {
+  package "fund_record/{fund}/　每个基金一份；真实基金只存 S3，git 里只有示例基金 fund_example" as N #FFFFFF {
+    rectangle "报告要用的新数据（预留）" as Ne10 <<reserved>> <<entity>>
+    rectangle "按品种的持仓和盈亏、敞口、成本、每期说明\n文件名未定，现在不记录" as Nf10 <<reserved>> <<file>>
+    rectangle "投资人报告（预留）" as Ne9 <<reserved>> <<entity>>
+    rectangle "Investor_report/Client_{投资人}/\n现在只有示例基金的样例" as Nf9 <<reserved>> <<file>>
+    rectangle "募资报告（预留）" as Ne8 <<reserved>> <<entity>>
+    rectangle "raise_report/\n现在只有示例基金的样例" as Nf8 <<reserved>> <<file>>
     rectangle "<b>FND-7</b> IssuedReport" as Ne7 <<fnd>> <<entity>>
     rectangle "<b>FND-7</b>　records/issued/{最后交易日}-scorecard.pdf、-statement-{投资人}.pdf + 同名 .json\n<color:#555555>保留：永不删除，旧版本也保留</color>" as Nf7 <<fnd>> <<file>>
     rectangle "<b>FND-6</b> Allocation" as Ne6 <<fnd>> <<entity>>
@@ -193,6 +206,9 @@ Se4 --> Sf4
 Se3 --> Sf3
 Se2 --> Sf2
 Se1 --> Sf1
+Ne10 --> Nf10
+Ne9 --> Nf9
+Ne8 --> Nf8
 Ne7 --> Nf7
 Ne6 --> Nf6
 Ne5 --> Nf5

@@ -6,8 +6,8 @@ infra/dashboards.py as deployed. Every Logs Insights table runs its own query an
 metrics over the time range the dashboard opens with; a widget with no data there is filled with the example
 values of this file and marked 示例数字 on the page. Per dashboard it writes
 
-    docs/4_Deployed_Schedule/report_example/2_cloudwatch_dashboard/{dashboard}.json   what was read (no AWS account ids, ARNs or IBKR accounts, AD-42)
-    docs/4_Deployed_Schedule/report_example/2_cloudwatch_dashboard/{dashboard}.pdf    the sample, drawn from the .json only
+    {OUT_DIRS}/{dashboard}.json   what was read (no AWS account ids, ARNs or IBKR accounts, AD-42)
+    {OUT_DIRS}/{dashboard}.pdf    the sample, drawn from the .json only
 
 After each section comes a reading page («怎么看») with the text of reading-guide.md next to this file, for each
 dashboard that has a # part there; a section or titled widget that is only in one of the two stops the script.
@@ -48,9 +48,17 @@ REGION = "eu-west-2"
 
 # Output folder, the strategy_example replay whose daily P&L stands in for the strategy metrics, and the text of
 # the reading page after each section, relative to the repository root
-OUT_DIR = Path("docs/4_Deployed_Schedule/report_example/2_cloudwatch_dashboard")
-REPLAY_PNL = Path("docs/4_Deployed_Schedule/report_example/3_Task_report/live/strategy-pnl.csv")
+OUT_DIRS = {"OXS-Infra": Path("docs/6_fund_record/infra"),
+            "OXS-Strategy": Path("docs/6_fund_record/fund/fund_example/S01_futures_momentum/aws_dashboard")}
+REPLAY_PNL = Path("docs/6_fund_record/fund/fund_example/S01_futures_momentum/live_report/strategy-pnl.csv")
 GUIDE = Path("docs/render/dashboard_example/reading-guide.md")
+
+# What the sample of a strategy dashboard is about, first thing on its cover: the fund, the strategy, the id of its
+# deployment in strategy/deployments.yaml, and the text to type in each filter (infra/dashboards.py VARIABLES)
+SUBJECTS = {"OXS-Strategy": {
+    "fund": "Oxford Street 示例基金（fund_example）", "strategy": "S01 期货动量（futures_momentum）",
+    "deployment": "strategy_example",
+    "filters": {"Account": ".*", "Strategy": ".*", "Deployment": "^strategy_example$", "Task": ".*"}}}
 
 # The ### headings of every section of the reading guide, in order, and the key of a dashboard's cover text
 GUIDE_HEADINGS = ["这一节回答什么问题", "每个 widget 怎么看", "异常时做什么"]
@@ -212,6 +220,7 @@ REDACTIONS = [
 
 # Page: grid units of a dashboard (24 across), inches per unit, margins
 COLUMNS, UNIT_W, UNIT_H, MARGIN = 24, 0.66, 0.42, 0.5
+FILTER_BOX = 1.0  # height of the row of filter boxes on the cover, inches
 
 # Colours by role
 TEXT, MUTED, GRID, PANEL = "#1B2430", "#6B7B8C", "#E3E8EC", "#F7F9FA"
@@ -1072,40 +1081,73 @@ def _draw_guide(pdf, doc, section, blocks, preview):
         y += size * 1.7 / 72
     _save(pdf, fig, preview, f"{section['title'][:2]}-guide")
 
-# First page: what the sample is, where its numbers come from, whether reading pages follow the sections, and
+# How to see one strategy of one fund on the real dashboard: a line for guide_lines per step, and the filter boxes
+def _subject_blocks(name, subject):
+    return ([("h3", f"在 AWS CloudWatch 上只看这个策略：{subject['fund']} · {subject['strategy']}"),
+             ("bullet", f"第 1 步：登录 AWS，Region 选 {REGION}（London），打开 CloudWatch → Dashboards → {name}。"),
+             ("bullet", "第 2 步：在页面顶部的 4 个输入框里照下面填，每填一个按一次回车：")],
+            [("bullet", "第 3 步：右上角选时间范围，默认是最近 90 天。"),
+             ("bullet", "第 4 步：看业绩。01 节表格「每个 deployment 最近一次 performance」，有净值、盈亏、累计收益、Sharpe 和回撤；"
+                        "09 节表格有每个交易日的盈亏和回撤。"),
+             ("bullet", f"01 节的回撤 alarm 和两张图不跟着 filter 变，总是显示全部 deployment；在图例里找 "
+                        f"{subject['deployment']} 这条线。"),
+             ("bullet", "dashboard 上没有 Fund 这个 filter。一个 deployment 只属于一个基金，所以填 deployment id 就是只看"
+                        "这个基金里的这个策略。"),
+             ("bullet", "dashboard 显示的是策略在 IBKR paper 账户（模拟账户）上的运行结果；示例基金报告里的收益来自回测，两边的数字不会相同。")])
+
+# First page: for a strategy dashboard first what to type in the filters; then what the sample is, where its numbers come from, whether reading pages follow the sections, and
 # the cover text of the reading guide (e.g. what to type in the filters)
 def _draw_cover(pdf, doc, preview, guided, cover):
     data = [w for s in doc["sections"] for w in s["widgets"] if w["type"] in ("log", "metric")]
     examples = sum(1 for w in data if w["example"])
+    subject = SUBJECTS.get(doc["dashboard"])
+    before, after = _subject_blocks(doc["dashboard"], subject) if subject else ([], [])
+    height = lambda rows: sum(a + s * 1.7 / 72 for _, s, _, _, a, _ in rows)
     lines = [
-        f"CloudWatch dashboard {doc['dashboard']} 样例",
+        f"AWS CloudWatch dashboard {doc['dashboard']} 样例",
         f"数字来自 prod（{REGION}）上部署的 dashboard，读于 {doc['read_at'][:16].replace('T', ' ')} UTC；时间范围是 "
         f"dashboard 打开时的 {doc['start']}（{doc['from'][:10]} 至 {doc['to'][:10]}）。",
         f"每个表格运行它自己的 Logs Insights 查询，每张图读它自己的 metric。{len(data)} 个表格和图里有 {examples} 个"
         "在这段时间没有数据，标了「示例数字」，",
         "数字是 docs/render/dashboard_example/build.py 里的示例值，策略的累计收益、回撤和每日 PnL 用 strategy_example "
-        "的本机重放（docs/4_Deployed_Schedule/report_example/3_Task_report/live/）。",
+        "的本机重放（S01_futures_momentum/live_report/）。",
         "AWS 账号 ID、ARN、IBKR 账户号和邮箱已去掉。版式和 CloudWatch 上不完全一样，每个 metric、每个表格的每一列都画出来了。",
         *([f"每节后面一页「怎么看」：这一节回答什么问题、每个 widget 怎么看、异常时做什么；只在样例 PDF 里，文字在 {GUIDE}。"]
           if guided else []),
         *_wrap("Section：" + "、".join(s["title"] for s in doc["sections"]), 190).split("\n"),
     ]
     # Heights in inches: the title, then 0.42 per line, then the cover text of the reading guide
-    extra = _guide_lines(cover)
+    extra, before, after = _guide_lines(cover), _guide_lines(before), _guide_lines(after)
+    top = height(before) + FILTER_BOX + height(after) + 0.4 if subject else 0.0
     page_w = MARGIN * 2 + COLUMNS * UNIT_W
-    page_h = max(6.0, 0.84 + 0.84 + 0.42 * (len(lines) - 1) + sum(a + s * 1.7 / 72 for _, s, _, _, a, _ in extra)
-                 + MARGIN)
+    page_h = max(6.0, 0.84 + 0.84 + top + 0.42 * (len(lines) - 1) + height(extra) + MARGIN)
     fig = plt.figure(figsize=(page_w, page_h))
+
+    def write(rows, y):
+        for indent, size, colour, bold, above, text in rows:
+            y += above
+            fig.text((MARGIN + indent) / page_w, 1 - y / page_h, text, fontsize=size, color=colour, va="top",
+                     fontweight="bold" if bold else "normal")
+            y += size * 1.7 / 72
+        return y
+
     y = 0.84
     for i, line in enumerate(lines):
         fig.text(MARGIN / page_w, 1 - y / page_h, line, fontsize=20 if i == 0 else 9,
                  fontweight="bold" if i == 0 else "normal", color=TEXT, va="top")
         y += 0.84 if i == 0 else 0.42
-    for indent, size, colour, bold, above, text in extra:
-        y += above
-        fig.text((MARGIN + indent) / page_w, 1 - y / page_h, text, fontsize=size, color=colour, va="top",
-                 fontweight="bold" if bold else "normal")
-        y += size * 1.7 / 72
+        if i == 0 and subject:
+            y = write(before, y - 0.3)
+            for j, (label, value) in enumerate(subject["filters"].items()):
+                left, typed = MARGIN + 0.3 + j * 3.7, value != ".*"
+                fig.add_artist(FancyBboxPatch((left / page_w, 1 - (y + 0.85) / page_h), 3.4 / page_w, 0.7 / page_h,
+                                              boxstyle="square,pad=0", facecolor=PANEL, linewidth=2.0 if typed else 0.8,
+                                              edgecolor=EXAMPLE if typed else MUTED, transform=fig.transFigure))
+                fig.text((left + 0.12) / page_w, 1 - (y + 0.23) / page_h, label, fontsize=8, color=MUTED, va="top")
+                fig.text((left + 0.12) / page_w, 1 - (y + 0.48) / page_h, value, fontsize=13, color=TEXT, va="top",
+                         fontweight="bold" if typed else "normal")
+            y = write(after, y + FILTER_BOX) + 0.7
+    write(extra, y)
     _save(pdf, fig, preview, "00")
 
 # PDF of one dashboard
@@ -1150,7 +1192,6 @@ def main():
     parser.add_argument("--from-json", action="store_true", help="redraw from the saved .json, without AWS")
     parser.add_argument("--preview", type=Path, help="also write each page as PNG into this folder")
     args = parser.parse_args()
-    out = args.root / OUT_DIR
 
     if not args.from_json:
         import boto3
@@ -1162,16 +1203,17 @@ def main():
         now = datetime.now(timezone.utc).replace(microsecond=0)
         for name, body in bodies.items():
             doc = redact(read_dashboard(name, body, session, now, args.root))
-            (out / f"{name}.json").write_text(json.dumps(doc, ensure_ascii=False, indent=1) + "\n")
+            (args.root / OUT_DIRS[name] / f"{name}.json").write_text(json.dumps(doc, ensure_ascii=False, indent=1) + "\n")
 
     guide = reading_guide((args.root / GUIDE).read_text())
     for name in DASHBOARDS:
+        out = args.root / OUT_DIRS[name]
         doc = json.loads((out / f"{name}.json").read_text())
         if name in guide:
             check_guide(name, guide[name], [(s["title"], [(w["title"], w.get("columns", [])) for w in s["widgets"]
                                                           if w["title"]]) for s in doc["sections"]])
         draw(doc, out / f"{name}.pdf", args.preview / name if args.preview else None, guide.get(name))
-        print(f"wrote {OUT_DIR / name}.pdf")
+        print(f"wrote {OUT_DIRS[name] / name}.pdf")
 
 
 if __name__ == "__main__":

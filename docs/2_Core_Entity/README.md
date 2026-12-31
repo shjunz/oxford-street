@@ -19,19 +19,27 @@
 | [data_registry.md](Data_Entity/data_registry.md) | R1 域、R2 实体、R3 数据集、R6 追溯矩阵、R7 术语统一、R8 未定义的信息 | D1–D4 图、T 图、`steps.py`、`test-diagrams.py` |
 | [workflow_registry.md](Workflow_Entity/workflow_registry.md) | R4 步骤：每个步骤一行，写编号、转移数据、作用、逻辑转换、任务、代码位置、画了它的 C4 图和 D4 图；R5 任务和基础设施 | C2 任务流程图、C4 代码图、D 图、I 图、T 图、`steps.py` |
 | [data-dictionary.csv](Data_Entity/data-dictionary.csv) | 每个实体的每个字段一行：域、实体编号、实体、序号、字段、键、外键指向、类型、必填、说明、示例 | D2 图、代码注释、各模块 README |
+| [data-location.csv](Data_Entity/data-location.csv) | **找数据先看这份**：每个实体在 S3 和本机的哪个文件夹、哪个文件、保留多久；存在几个地方的实体有几行。生成的，不手改 | 所有人，用 Excel 打开 |
 | [R1-R2-domains-entities.svg](Data_Entity/R1-R2-domains-entities.svg) | 7 个域各有哪些实体，编号怎么读。生成的，不手改 | 第一次读数据登记表的人 |
 | [R3-datasets.svg](Data_Entity/R3-datasets.svg) | 每一层有哪些数据集，保存哪个实体，什么时候更新。生成的，不手改 | 第一次读数据登记表的人 |
 | [R6-traceability.svg](Data_Entity/R6-traceability.svg) | 每个实体存在哪、由哪一步写、谁来读。生成的，不手改 | 找数据文件的人 |
 | [roles.csv](Role_Entity/roles.csv) | 每个岗位一行：岗位、C3 简称、tag 代码、文件夹、负责人（简称）、GitHub 用户名（还不知道写"待填"） | `owners.py`（C3 框上的「验收」和模块 README 的验收表）、workspace.dsl 的 `Owner-`、`Accept-`、`Collab-` tag、CI 的岗位职责范围检查（`.github/scripts/role_scope.py`）、贡献图 |
+| [role-data.csv](Role_Entity/role-data.csv) | 每个岗位要看的数据，一个问题一行：tag 代码、什么时候看、要回答的问题、实体编号、先看的字段（字段名加短的含义，用"；"分开）、现状 | [5_CICD](../5_CICD/README.md) 每个岗位的 `data.svg` |
 | [links.iuml](links.iuml) | 每种网络连接一行：圈字母标号、连接、从 → 到、出口、协议和端口 | Infra_architecture 的 I 图（`!include`） |
 
 R 编号在两个登记表里是同一套：R1–R3、R6–R8 在 data_registry.md，R4、R5 在 workflow_registry.md。
 
-三张 R 图由 `make data-map` 从 [data_registry.md](Data_Entity/data_registry.md) 生成（`make data-diagrams` 也会运行它），改内容时改登记表。
+三张 R 图和 data-location.csv 由 `make data-map` 生成（`make data-diagrams` 也会运行它）：R 图的内容在 [data_registry.md](Data_Entity/data_registry.md) 里改；data-location.csv 的中文名在 D1 图里改，文件夹、文件名和保留时间在 D3.1 图里改。
+
+data-location.csv 的用法：
+
+- **S3 文件夹**：在 bucket `oxs-s3-bucket-1213` 里的位置，真实运行的数据以 S3 为准。策略写的是现在运行的 `strategy_example`，供应商写的是 `ibkr`，看别的按备注替换。
+- **本机文件夹**：从仓库根目录算起。本机只有在这台电脑上运行或下载过的文件，可能是空的或旧的。
+- **大括号**：运行时才定的部分，例如 `{YYYY}` 是年份，`{run_id}` 是一次运行的编号。
 
 每个岗位管什么、负责哪些需求和代码、谁担任，见 [5_CICD](../5_CICD/README.md)；它的文件夹按 roles.csv 的“文件夹”一列建立。
 
-这 5 个归类表的内容整理成了一份 10 页的说明 `core-entity`（在 [6_presentation](../6_presentation/) 里），由 `make presentation` 从这些文件生成。
+除 role-data.csv 以外的 5 个归类表的内容整理成了一份 10 页的说明 `core-entity`（在 [7_presentation](../7_presentation/) 里），由 `make presentation` 从这些文件生成。
 
 ## 2. 层级
 

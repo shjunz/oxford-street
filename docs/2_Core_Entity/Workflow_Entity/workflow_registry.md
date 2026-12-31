@@ -165,12 +165,12 @@
 | FS3.2 | 每日净值、每笔入金的份额和费用 | 策略的资金除以净值得到资金配比，剩下的是现金 | 策略的资金除以净值得到资金配比，剩下的是现金 | 人工（scorecard、statement 命令） | C3-fund | Workflow_FS |  |
 | FS3.3 | 三张结果表 | 交给 fund_files.py 保存；带 --asof 时不保存 | 交给 fund_files.py 保存；带 --asof 时不保存 | 人工（scorecard、statement 命令） | C3-fund | Workflow_FS |  |
 | FS3.4 | fund-daily.csv、investor-lots.csv、allocation.csv | 覆盖上次的结果 | 覆盖上次的结果 | 人工（scorecard、statement 命令） | C3-fund | Workflow_FS |  |
-| FS4 | 基金 Scorecard PDF | 给还没投资的人看，不出现任何投资人的信息；--issue 时另存一份不再覆盖的 | fund_daily、allocation、gold.daily_bar → fund.issued_report | 人工（scorecard、statement 命令） | C3-fund | 不单独画，写成子步骤 | D4-2 |
-| FS4.1 | 每日净值、资金配比、基准 | 写成 PDF | 写成 PDF | 人工（scorecard、statement 命令） | C3-fund | Workflow_FS |  |
+| FS4 | 基金 Scorecard PDF | 给还没投资的人看，说明钱怎么运作、为什么、业绩、风险和费用，不出现任何投资人的信息；--issue 时另存一份不再覆盖的 | fund.fund、fund_daily、allocation、position_snapshot（回测基金是 sim_position）、gold.daily_bar → fund.issued_report | 人工（scorecard、statement 命令） | C3-fund | 不单独画，写成子步骤 | D4-2 |
+| FS4.1 | 每日净值、资金配比、基准、收盘持仓、策略说明、投入 100,000 美元的例子 | 按 100,000 美元说明钱投在哪里、付多少费用；回测分 IS、OOS 两段，写成 PDF | 按 100,000 美元说明钱投在哪里、付多少费用；回测分 IS、OOS 两段，写成 PDF | 人工（scorecard、statement 命令） | C3-fund | Workflow_FS |  |
 | FS4.2 | 收益和风险指标 | 不满一年不年化；没有的数据写“没有数据”，不当作 0 | 不满一年不年化；没有的数据写“没有数据”，不当作 0 | 人工（scorecard、statement 命令） | C3-fund | Workflow_FS |  |
 | FS4.3 | {最后交易日}-scorecard.pdf | 存进 fund_record/{fund}/records/ | 存进 fund_record/{fund}/records/ | 人工（scorecard、statement 命令） | C3-fund | Workflow_FS |  |
-| FS5 | 投资人对账单 PDF | 给已投资的人看，只有他自己的数字；--issue 时另存一份不再覆盖的 | fund_daily、investor_lot、gold.daily_bar → fund.issued_report | 人工（scorecard、statement 命令） | C3-fund | 不单独画，写成子步骤 | D4-2 |
-| FS5.1 | 这个投资人的每笔入金、市值、费用 | 核对期初 + 变动 = 期末，写成 PDF | 核对期初 + 变动 = 期末，写成 PDF | 人工（scorecard、statement 命令） | C3-fund | Workflow_FS |  |
+| FS5 | 投资人对账单 PDF | 给已投资的人看，只有他自己的数字，并说明钱在哪个策略、买了什么、为什么；--issue 时另存一份不再覆盖的 | fund.fund、fund_daily、investor_lot、allocation、position_snapshot（回测基金是 sim_position）、gold.daily_bar → fund.issued_report | 人工（scorecard、statement 命令） | C3-fund | 不单独画，写成子步骤 | D4-2 |
+| FS5.1 | 这个投资人的每笔入金、市值、费用；各策略的配比、收盘持仓、换仓前的涨幅排名、策略说明 | 核对期初 + 变动 = 期末；按配比算出他的钱在每个策略、每个品种有多少，写成 PDF | 核对期初 + 变动 = 期末；按配比算出他的钱在每个策略、每个品种有多少，写成 PDF | 人工（scorecard、statement 命令） | C3-fund | Workflow_FS |  |
 | FS5.2 | 时间加权收益、资金加权收益 | 和基金、基准比较 | 和基金、基准比较 | 人工（scorecard、statement 命令） | C3-fund | Workflow_FS |  |
 | FS5.3 | {最后交易日}-statement-{投资人}.pdf | 存进 fund_record/{fund}/records/ | 存进 fund_record/{fund}/records/ | 人工（scorecard、statement 命令） | C3-fund | Workflow_FS |  |
 

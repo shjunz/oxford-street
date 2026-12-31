@@ -66,7 +66,7 @@ GROUPS = [
     ("unit", "基金的文件和策略盈亏", ["fund"], ["fund/test_fund_files.py", "fund/test_strategy_results.py"],
      ["fund_files.py", "strategy_results.py"], "FS1 FS2 FS3"),
     ("unit", "基金指标和两份报告", ["fund"], ["fund/test_figures.py", "fund/test_workflow_fs.py"],
-     ["figures.py", "workflow_fs.py", "__main__.py", "scorecard.py", "statement.py", "report_page.py"], "FS1 FS2 FS3 FS4 FS5"),
+     ["figures.py", "workflow_fs.py", "__main__.py", "scorecard.py", "statement.py", "strategy_pages.py", "report_page.py"], "FS1 FS2 FS3 FS4 FS5"),
     ("unit", "证券主表、交易日历、换月日历", ["etl"],
      ["etl/transform/market/ibkr/test_instruments.py", "etl/transform/market/ibkr/test_calendars.py"],
      ["transform/market/ibkr/instruments.py", "transform/market/ibkr/calendars.py"], "MD4"),

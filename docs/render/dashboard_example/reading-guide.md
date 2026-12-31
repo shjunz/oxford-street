@@ -708,7 +708,7 @@ Research 在本机运行，结果不进 CloudWatch，这一节只有一行 N/A�
 
 ### 异常时做什么
 
-看策略的研究报告和回测报告（`docs/4_Deployed_Schedule/report_example/3_Task_report/backtest/` 是样例）。
+看策略的研究报告和回测报告（`docs/6_fund_record/fund/fund_example/S01_futures_momentum/backtest_report/` 是样例）。
 
 ## 03. Strategy
 

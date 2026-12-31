@@ -1,0 +1,173 @@
+@startuml D2-1-EXE-execution
+' D2.1-EXE Logical Data Model 逻辑数据模型：执行与账户（crow's foot）
+' EXE 域每个实体的主键、外键、字段和基数。字段的完整定义见 data-dictionary.csv；文件和存储见 D3.1；怎么算出来的见 D4.2。
+' 一条关系只画一次：画在有外键的（或由对方算出的）实体所在的图里；另一端在别的域时画成虚线框，只写主键。
+' 关系直接写在连线上，不编号。
+
+!include ../common/style.iuml
+!include ../common/erd.iuml
+
+title
+<size:22><b>D2.1-EXE 逻辑数据模型：执行与账户</b></size>
+<size:14><plain>目的：下了什么订单，成交多少，赚了还是亏了，和 IBKR 对不对得上</plain></size>
+end title
+
+entity "Run 调仓运行\n<size:11>见 D2.1-STR</size>" as Run $C_STR ##[dashed]777777 {
+  * strategy <<PK>>
+  * exec_session <<PK>>
+  * slot <<PK>>
+}
+entity "Instrument 证券\n<size:11>见 D2.1-REF</size>" as Instrument $C_REF ##[dashed]777777 {
+  * instrument_id <<PK>>
+}
+entity "Strategy 策略\n<size:11>见 D2.1-STR</size>" as Strategy $C_STR ##[dashed]777777 {
+  * strategy <<PK>>
+}
+entity "SimPnl 仿真盈亏\n<size:11>见 D2.1-STR</size>" as SimPnl $C_STR ##[dashed]777777 {
+  * strategy <<PK>>
+  * session <<PK>>
+}
+entity "Deployment 部署\n<size:11>见 D2.1-STR</size>" as Deployment $C_STR ##[dashed]777777 {
+  * deployment_id <<PK>>
+}
+
+package "EXE 执行与账户" $C_EXE {
+  entity "EXE-1 Order 订单" as Order {
+    * strategy : string <<PK,FK>>
+    * client_order_id : string <<PK>>（{strategy}-{exec_session}T{HHMM}-{symbol}-{reason}，T{HHMM} = Run 的 slot）
+    --
+    exec_session : date <<FK>>（Run）
+    instrument_id : string <<FK>>
+    * side : buy | sell
+    * qty : number
+    reason : open | close | adjust | roll
+    * status : string（最新状态）
+    * submitted_at : datetime | null（事件时间）
+    updated_at : datetime（最后一次和券商同步）
+  }
+  entity "EXE-2 Fill 成交" as Fill {
+    * broker : string <<PK>>
+    * exec_id : string <<PK>>（券商的成交编号）
+    --
+    * client_order_id : string <<FK>>
+    * qty : number
+    * price : number
+    * filled_at : datetime（事件时间）
+    commission : number
+    realized_pnl : number（平仓成交，已扣手续费）
+  }
+  entity "EXE-3 EquitySnapshot 账户净值" as EquitySnapshot {
+    * strategy : string <<PK,FK>>
+    * session : date <<PK>>（事件时间）
+    * known_from : datetime <<PK>>
+    --
+    known_to : datetime
+    * equity : number（USD）
+    * source : NetLiquidation | PreviousDayEquityWithLoanValue
+  }
+  entity "EXE-4 PositionSnapshot 持仓快照" as PositionSnapshot {
+    * strategy : string <<PK,FK>>
+    * taken_at : datetime <<PK>>（事件时间）
+    * instrument_id : string <<PK,FK>>
+    --
+    * session : date
+    slot : HH:MM（空 = 收盘后）
+    * qty : number（负 = 空头，0 = 没有持仓）
+    * price / multiplier : number
+    * market_value : number（USD）
+  }
+  entity "EXE-5 StrategyPnl 策略每日盈亏" as StrategyPnl {
+    * strategy : string <<PK,FK>>
+    * session : date <<PK>>（事件时间）
+    --
+    * position_pnl / trade_pnl : number（USD）
+    * commission : number（USD）
+    * pnl : number（USD）
+    * return : float（pnl / capital）
+  }
+  entity "EXE-6 PerformanceAttribution 收益归因" as PerformanceAttribution {
+    * strategy : string <<PK,FK>>
+    * session : date <<PK,FK>>
+    --
+    * live_return / sim_return / diff / residual : float
+    fill_price / commission / unfilled : float
+    rounding / roll_basis : float
+    rolling_diff : float
+    within_threshold : bool
+  }
+  entity "EXE-7 ClosePrice 合约收盘价" as ClosePrice {
+    * strategy : string <<PK,FK>>
+    * session : date <<PK>>（事件时间）
+    * instrument_id : string <<PK,FK>>（到期月合约）
+    --
+    * close : number（IBKR 的收盘价）
+  }
+  entity "EXE-8 Reconciliation IBKR 对账" as Reconciliation {
+    * deployment_id : string <<PK,FK>>
+    * session : date <<PK>>（事件时间）
+    --
+    * oxs_pnl : number（USD，= StrategyPnl.pnl）
+    ibkr_equity / ibkr_change : number（USD；IBKR 没有时 N/A）
+    difference : number（ibkr_change - oxs_pnl）
+  }
+  entity "EXE-9 Settlement 切换结算" as Settlement {
+    * deployment_id : string <<PK,FK>>
+    --
+    * settled_at : datetime
+    * ok : bool
+    * failures : string[]
+    * trading_mode : paper | live
+    positions / open_orders / commissions_missing
+  }
+  entity "EXE-10 MarginSnapshot 账户保证金" as MarginSnapshot {
+    * strategy : string <<PK,FK>>
+    * taken_at : datetime <<PK>>（事件时间）
+    --
+    * session : date
+    slot : HH:MM（空 = 收盘后）
+    * net_liquidation : number（USD）
+    * init_margin / maint_margin : number（USD）
+    * available_funds / excess_liquidity / buying_power : number（USD）
+  }
+  entity "EXE-11 OrderEvent 订单状态变化" as OrderEvent {
+    * strategy : string <<PK,FK>>
+    * client_order_id : string <<PK,FK>>
+    * event_at : datetime <<PK>>（事件时间）
+    * seq : int <<PK>>
+    --
+    * status : string
+    * filled_qty / remaining_qty : number
+    error_code : int / message : string
+    * observed_at : datetime（本系统收到的时刻）
+  }
+}
+
+Run ||--o{ Order : 发出的订单
+Instrument ||--o{ Order : 买卖的证券
+Order ||--o{ Fill : 一笔订单多笔成交
+Strategy ||--o{ EquitySnapshot : 每个交易日的净值
+Strategy ||--o{ PositionSnapshot : 下单前、收盘后
+Instrument ||--o{ PositionSnapshot : 持仓的证券
+Strategy ||--o{ StrategyPnl : 每个交易日一行
+StrategyPnl ||--o| PerformanceAttribution : 同一天的实盘收益
+SimPnl ||--o| PerformanceAttribution : 同一天的仿真收益
+Strategy ||--o{ ClosePrice : 交易过的合约每个交易日一行
+Instrument ||--o{ ClosePrice : 收盘价对应的证券
+Deployment ||--o{ Reconciliation : 每个交易日一行
+StrategyPnl ||--o| Reconciliation : 同一天的 OXS 盈亏
+Deployment ||--o| Settlement : 关闭前结算一次
+Order ||--o{ OrderEvent : 一笔订单多次状态变化
+Strategy ||--o{ MarginSnapshot : 下单前、收盘后
+EquitySnapshot }o--o{ Reconciliation : 当天和前一天的净值
+
+legend top left
+  <b>箭头怎么看</b>　连线没有箭头，表示两个实体的记录怎么对应，不是数据流；两端的符号 = 另一端的 1 条记录对应这一端几条
+!include ../common/erd-legend.iuml
+  <b>虚线框</b>　别的域的实体，只写主键；全部字段看框里写的那张图
+  <b>别的图里谁用到这个域</b>　StrategyPnl：D2.1-FND 的 FundDaily
+  <b>两个时间</b>　事件时间 = 值描述的时刻；known_from / known_to = 系统知道这个值的区间（UTC）
+  EquitySnapshot 带 known_from / known_to：IBKR 改净值时加新版本，不覆盖
+  <b>算出来的实体</b>　StrategyPnl、PerformanceAttribution、Reconciliation 由哪些数据算出，见 D4.2
+endlegend
+
+@enduml

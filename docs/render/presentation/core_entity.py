@@ -1,5 +1,5 @@
 """
-core_entity.py - Write docs/6_presentation/core-entity_<date>.pdf, a walk-through of the classification tables in docs/2_Core_Entity/.
+core_entity.py - Write docs/7_presentation/core-entity_<date>.pdf, a walk-through of the classification tables in docs/2_Core_Entity/.
 
 Every count, name and example on the pages is read from the files of docs/2_Core_Entity/ (data_registry.md,
 workflow_registry.md, data-dictionary.csv, roles.csv, links.iuml) when the PDF is built, so it follows the tables. The
@@ -413,7 +413,7 @@ def page_rules(pdf, n):
 
 def build(root, preview_dir=None):
     """
-    Write the deck to docs/6_presentation/ under `root`.
+    Write the deck to docs/7_presentation/ under `root`.
 
     Parameters
     ----------

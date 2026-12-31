@@ -1,0 +1,10 @@
+' erd.iuml - D2.1 各张 ERD 共用的排版
+set separator none
+hide circle
+hide empty members
+hide stereotype
+top to bottom direction
+skinparam nodesep 60
+skinparam ranksep 80
+skinparam ArrowFontSize 13
+skinparam ArrowFontColor #1F5FA8

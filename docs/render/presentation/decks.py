@@ -1,9 +1,9 @@
 """
-decks.py - Save a generated deck in docs/6_presentation/ with the date of its last change in the file name.
+decks.py - Save a generated deck in docs/7_presentation/ with the date of its last change in the file name.
 
 One file per deck, `<name>_<YYYY-MM-DD>.pdf`. The date moves only when the content changes: the new PDF is compared with
 the saved one, an equal one is thrown away, a different one takes its place and the old one moves to
-docs/6_presentation/archive/. A file in the archive is never overwritten or deleted.
+docs/7_presentation/archive/. A file in the archive is never overwritten or deleted.
 
 Decks are written only when a person asks for it, by `make presentation`; no other make command runs this.
 """
@@ -20,7 +20,7 @@ from matplotlib.backends.backend_pdf import PdfPages
 # Constants
 
 # Folder of the decks, relative to the repository root
-DECK_DIR = Path("docs/6_presentation")
+DECK_DIR = Path("docs/7_presentation")
 
 # Folder in DECK_DIR of the replaced decks
 ARCHIVE = "archive"
@@ -38,7 +38,7 @@ def archive_deck(path):
     Parameters
     ----------
     path : Path
-        Deck in docs/6_presentation/.
+        Deck in docs/7_presentation/.
 
     Returns
     -------
@@ -76,7 +76,7 @@ def save_deck(root, name, title, draw, today=None):
     Returns
     -------
     path : Path
-        The deck in docs/6_presentation/.
+        The deck in docs/7_presentation/.
     changed : bool
         True if the content differs from the deck saved before.
     pages : int

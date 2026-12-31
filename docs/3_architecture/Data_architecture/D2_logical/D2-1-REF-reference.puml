@@ -1,0 +1,76 @@
+@startuml D2-1-REF-reference
+' D2.1-REF Logical Data Model 逻辑数据模型：参考数据（crow's foot）
+' REF 域每个实体的主键、外键、字段和基数。字段的完整定义见 data-dictionary.csv；文件和存储见 D3.1；怎么算出来的见 D4.2。
+' 一条关系只画一次：画在有外键的（或由对方算出的）实体所在的图里；另一端在别的域时画成虚线框，只写主键。
+' 关系直接写在连线上，不编号。
+
+!include ../common/style.iuml
+!include ../common/erd.iuml
+
+title
+<size:22><b>D2.1-REF 逻辑数据模型：参考数据</b></size>
+<size:14><plain>目的：交易什么合约，什么时候能交易，什么时候换月</plain></size>
+end title
+
+
+package "REF 参考数据" $C_REF {
+  entity "REF-1 Instrument 证券" as Instrument {
+    * instrument_id : string <<PK>>（IBKR conId）
+    --
+    * sec_type : string（FUT …）
+    * symbol / local_symbol / trading_class : string
+    * name : string
+    * exchange / currency : string
+    * multiplier / min_tick : float
+    * contract_month : string（YYYYMM）
+    * last_trade_date : date
+    time_zone / last_trade_time : string（补充字段）
+  }
+  entity "REF-2 InstrumentIdentifier 代码有效期" as InstrumentIdentifier {
+    * id_type : string <<PK>>（local_symbol）
+    * id_value : string <<PK>>
+    * valid_from : date <<PK>>
+    --
+    * instrument_id : string <<FK>>
+    valid_to : date（最后交易日）
+    * known_from : datetime
+  }
+  entity "REF-3 TradingSession 交易日历" as TradingSession {
+    * instrument_id : string <<PK,FK>>（连续合约 = 品种）
+    * session : date <<PK>>（事件时间：交易日）
+    * kind : trading | liquid <<PK>>
+    * segment : int <<PK>>（第几段）
+    * known_from : datetime <<PK>>
+    --
+    known_to : datetime
+    * closed : bool
+    open_at / close_at : datetime（UTC）
+    * time_zone : string
+  }
+  entity "REF-4 RollSchedule 换月日历" as RollSchedule {
+    * instrument_id : string <<PK,FK>>（到期月合约）
+    --
+    * product : string <<FK>>（连续合约 = 品种）
+    * contract_month : string / last_trade_date : date
+    * rule : first_notice | last_trade | none
+    roll_by : date（最晚换月日）
+    next_instrument_id : string <<FK>>
+    * computed_at : datetime
+  }
+}
+
+Instrument ||--|{ InstrumentIdentifier : 代码历史
+Instrument ||--o{ TradingSession : 品种每个交易日的时段
+Instrument ||--o| RollSchedule : 到期月合约的换月日
+
+legend top left
+  <b>箭头怎么看</b>　连线没有箭头，表示两个实体的记录怎么对应，不是数据流；两端的符号 = 另一端的 1 条记录对应这一端几条
+!include ../common/erd-legend.iuml
+  <b>别的图里谁用到这个域</b>　Instrument：D2.1-MKT 的 DailyBar、FeatureValue、IntradayBar；
+  Instrument：D2.1-STR 的 UniverseMembership、TargetWeight、SimPosition；
+  Instrument：D2.1-EXE 的 Order、PositionSnapshot、ClosePrice
+  <b>两个时间</b>　事件时间 = 值描述的时刻；known_from / known_to = 系统知道这个值的区间（UTC）
+  <b>instrument_id</b>　IBKR conId；所有事实都用它，不用合约代码，因为期货合约代码约十年重复一次
+endlegend
+
+@enduml

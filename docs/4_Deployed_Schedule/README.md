@@ -64,4 +64,4 @@ LLM 写摘要和多 agent 协作（agent orchestration）是 `oxs-research` 同�
 
 ## 5. 报告样例
 
-报告样例指系统写出的回测报告、每日仿真、实盘报告和 dashboard 的样例，放在 [report_example/](report_example/README.md)，全部用 strategy_example 的数据生成，数字只用来看格式，不代表真实业绩。每种报告是什么、什么时候写、怎么生成的写在那里的 README。
+报告样例指系统写出的回测报告、每日仿真、实盘报告和 dashboard 的样例，放在 [6_fund_record](../6_fund_record/README.md)，每个策略一个文件夹，系统 dashboard 在 `infra/`，全部用 strategy_example 的数据生成，数字只用来看格式，不代表真实业绩。每种报告是什么、什么时候写、怎么生成的写在那里的 README。

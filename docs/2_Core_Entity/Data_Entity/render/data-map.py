@@ -1,11 +1,14 @@
 """
-data-map.py - Write the three diagrams that explain data_registry.md, in docs/2_Core_Entity/Data_Entity/.
+data-map.py - Write the three diagrams that explain data_registry.md and the table of where each entity is stored, in
+docs/2_Core_Entity/Data_Entity/.
 
     R1-R2-domains-entities.svg    the domains and the entities in each
     R3-datasets.svg               the datasets of each layer and the entity each one holds
     R6-traceability.svg           entity -> dataset -> stored object -> steps that write and read it
+    data-location.csv             for people: which folder and file each entity is in, one row per place
 
-Everything is read from the tables of data_registry.md, so change those and rerun. The tables are read with the functions
+The diagrams are read from the tables of data_registry.md, so change those and rerun. data-location.csv takes the names from
+the D1 diagram and the folders, files and retention from the D3.1 diagram, and stops if an entity of R2 is missing. The tables are read with the functions
 of the core-entity deck (core_entity.py) and drawn with the helpers of the functional requirements (build.py). Run by
 `make data-map`, which `make data-diagrams` runs too:
 
@@ -15,6 +18,7 @@ of the core-entity deck (core_entity.py) and drawn with the helpers of the funct
 # %%
 # Imports
 import argparse
+import csv
 import importlib.util
 import re
 import sys
@@ -30,6 +34,28 @@ from core_entity import md_table, registry_sections, scenes  # noqa: E402
 # Inputs and outputs, relative to the repository root
 DRAWING = Path("docs/1_Functional_requirements/render/build.py")
 OUT_DIR = Path("docs/2_Core_Entity/Data_Entity")
+
+# Diagrams data-location.csv is read from
+NAMES = Path("docs/3_architecture/Data_architecture/D1_domain/D1-domain-model.puml")
+STORAGE = Path("docs/3_architecture/Data_architecture/D3_physical/D3-1-storage-layout.puml")
+
+# Columns of data-location.csv
+LOCATION_COLUMNS = ["域", "实体编号", "中文名", "实体", "是什么", "S3 文件夹", "文件", "本机文件夹", "保留多久", "备注"]
+
+# First folder of an S3 key -> folder of the repository it is in; the others have the same path in both
+LOCAL = {"gold": "data/gold", "feature": "data/feature", "providers": "data/providers", "research": "data/research",
+         "fund_record": "docs/6_fund_record/fund"}
+
+# What the placeholders of a folder are today, so a path can be used as it is, and what to change for the others
+TODAY = {"{name}": ("strategy_example", "别的策略：把 strategy_example 换成策略名"),
+         "{provider}": ("ibkr", "Fed 的数据：把 ibkr 换成 fed"),
+         "{fund}": ("fund_example", "示例基金只在本机，S3 上还没有真实基金")}
+
+# Entities whose files are in the folder of a deployment, not of the strategy (R6)
+PER_DEPLOYMENT = re.compile(r"EXE-|STR-[34]$")
+
+# Entities that are only in the git repository, so not on the D3.1 diagram: folder, file, note
+IN_GIT = {"STR-7": ("strategy/", "deployments.yaml", "只在 git 仓库")}
 
 # Side margin, width of a group's panel, width of a card, cards per row, in inches
 SIDE, PANEL_W, CARD_W, COLUMNS = 0.5, 4.3, 3.9, 3
@@ -194,11 +220,103 @@ def draw_trace(d, root, sections):
 
 
 # %%
+# Location Table
+
+def place(prefix, text):
+    """
+    Folder and file of one line of a file box on the D3.1 diagram.
+
+    Examples
+    --------
+    >>> place("gold/", "daily_bar/year={YYYY}/daily_bar.parquet")
+    ('gold/daily_bar/year={YYYY}/', 'daily_bar.parquet')
+    >>> place("providers/{provider}/", "metadata/fields.csv、codes.csv")
+    ('providers/{provider}/metadata/', 'fields.csv、codes.csv')
+    >>> place("gold/", "每个 .parquet 旁边的同名 .json")
+    ('gold/', '每个 .parquet 旁边的同名 .json')
+    """
+    first, *others = text.split("、")
+    folder, slash, file = first.rpartition("/")
+    return prefix + folder + slash, "、".join([file, *others])
+
+
+def location_rows(root, sections):
+    """
+    Where each entity is stored, from the D1 and D3.1 diagrams.
+
+    Parameters
+    ----------
+    root : Path
+        Repository root.
+    sections : dict
+        Sections of data_registry.md.
+
+    Returns
+    -------
+    rows : list of dict
+        LOCATION_COLUMNS -> text, one per entity and place, in the order of R1 and the entity numbers.
+
+    Raises
+    ------
+    ValueError
+        If an entity of R2 has no name on D1 or no place on D3.1.
+    """
+    names = {}
+    # A row of a domain's table: number | Chinese name, English name | what it is
+    for key, name, meaning in re.findall(r"^\| ([A-Z]+-\d+) \| (.+) \w+ \| (.+) \|$", (root / NAMES).read_text(), re.M):
+        names[key] = name, meaning
+
+    # Folder cards hold the entity and file boxes; arrows join an entity box to its file box
+    places, prefix, boxes, entities = [], "", {}, {}
+    text = (root / STORAGE).read_text()
+    for line in text.splitlines():
+        if m := re.match(r'\s*package "([^\s"]+)', line):
+            prefix = m.group(1)
+        elif m := re.match(r'\s*rectangle "(.*)" as (\w+) <<\w+>> <<(entity|file)>>', line):
+            (entities if m.group(3) == "entity" else boxes)[m.group(2)] = prefix, m.group(1)
+        elif m := re.match(r"(\w+) --> (\w+)$", line):
+            label = entities[m.group(1)][1]
+            folder, box = boxes[m.group(2)]
+            *files, kept = re.sub(r"</?(b|color[^>]*)>", "", box).split("\\n")
+            scope = re.search(r"（(.+)）", label)
+            for key in re.findall(r"[A-Z]{3}-\d+", label):
+                places += [(key, *place(folder, re.sub(r"^[A-Z]{3}-[^　]*　", "", f)), kept.removeprefix("保留："),
+                            scope.group(1) if scope else "") for f in files]
+    places += [(key, folder, file, "永不删除", note) for key, (folder, file, note) in IN_GIT.items()]
+
+    entities = {e["编号"]: e for e in md_table(sections["R2"])}
+    missing = sorted(set(entities) - {p[0] for p in places} | set(entities) - set(names))
+    if missing:
+        raise ValueError(f"{', '.join(missing)}: in R2 of data_registry.md, but not on {NAMES.name} or {STORAGE.name}")
+    domains = {x["ID"]: x["域"] for x in md_table(sections["R1"])}
+    order = list(domains)
+    rows = []
+    for key, folder, file, kept, note in sorted(places, key=lambda p: (order.index(number(p[0])[0]), number(p[0])[1], p[1])):
+        notes = [note] if note else []
+        if "只在 fed" in note:
+            folder = folder.replace("{provider}", "fed")
+        for token, (value, change) in TODAY.items():
+            if token in folder:
+                folder = folder.replace(token, value)
+                notes.append(change)
+        if PER_DEPLOYMENT.match(key):
+            notes.append("以后新建的 deployment 在 strategy/{策略}/deployments/{id}/records/")
+        if key == "STR-4":
+            notes.append("和 STR-3 在同一个文件里")
+        top, _, rest = folder.partition("/")
+        local = "—" if top == "accounts" else f"{LOCAL.get(top, top)}/{rest}"
+        rows.append(dict(zip(LOCATION_COLUMNS, [
+            domains[number(key)[0]], key, names[key][0], entities[key]["实体"].split("（")[0], names[key][1],
+            "—" if key in IN_GIT else folder, file, local, kept, "；".join(notes)])))
+    return rows
+
+
+# %%
 # Command Line
 
 def main(argv=None):
     """
-    Write the three SVGs.
+    Write the three SVGs and data-location.csv.
 
     Parameters
     ----------
@@ -223,6 +341,12 @@ def main(argv=None):
                        ("R6-traceability", draw_trace(d, args.root, sections))]:
         page.save_svg(args.root / OUT_DIR / f"{name}.svg")
         print(f"wrote {OUT_DIR / name}.svg")
+    # With a byte order mark, so Excel reads the Chinese text
+    with open(args.root / OUT_DIR / "data-location.csv", "w", encoding="utf-8-sig", newline="") as f:
+        table = csv.DictWriter(f, LOCATION_COLUMNS, lineterminator="\n")
+        table.writeheader()
+        table.writerows(location_rows(args.root, sections))
+    print(f"wrote {OUT_DIR}/data-location.csv")
     return 0
 
 

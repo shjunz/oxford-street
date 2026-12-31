@@ -15,11 +15,15 @@ import pandas as pd
 
 from oxs.etl.gold import read_daily_bars
 from oxs.fund import fund_files
-from oxs.fund.accounting import fee_on, fund_ledger, investor_history
+from oxs.fund.accounting import example_costs, fee_on, fund_ledger, investor_history
 from oxs.fund.scorecard import write_scorecard
 from oxs.fund.statement import write_statement
-from oxs.fund.strategy_results import allocation, read_results
+from oxs.fund.strategy_pages import EXAMPLE, StrategyView
+from oxs.fund.strategy_results import allocation, position_changes, read_positions, read_results
+from oxs.live import deployments
 from oxs.runtime import storage
+from oxs.simulation.sample_split import split_segments
+from oxs.strategy_loader import loader
 
 # %%
 # Ledger
@@ -99,7 +103,7 @@ def make_books(fund, asof=None):
     Parameters
     ----------
     fund : str
-        Folder name under fund_record/.
+        Folder name under docs/6_fund_record/fund/.
     asof : date or None
         Last day; the last session with P&L if None. The saved tables are written only then.
 
@@ -116,12 +120,12 @@ def make_books(fund, asof=None):
     settings, investors, flows = (fund_files.load_fund(fund), fund_files.read_investors(fund), fund_files.read_flows(fund))
     unknown = sorted(set(flows["investor"]) - set(investors.index))
     if unknown:
-        raise ValueError(f"fund_record/{fund}: flows of unknown investors {', '.join(unknown)}")
+        raise ValueError(f"docs/6_fund_record/fund/{fund}: flows of unknown investors {', '.join(unknown)}")
     if flows.empty:
-        raise ValueError(f"fund_record/{fund}: no contribution recorded yet")
+        raise ValueError(f"docs/6_fund_record/fund/{fund}: no contribution recorded yet")
     results, notes = read_results(settings, flows["date"].min(), asof or datetime.now(timezone.utc).date())
     if not results:
-        raise ValueError(f"fund_record/{fund}: no {settings.mode} strategy has P&L after {flows['date'].min()}")
+        raise ValueError(f"docs/6_fund_record/fund/{fund}: no {settings.mode} strategy has P&L after {flows['date'].min()}")
 
     pnl = pd.DataFrame({name: t["pnl"] for name, t in results.items()}).sum(axis=1).sort_index()
     known = flows if asof is None else flows[flows["date"] <= asof]
@@ -154,7 +158,7 @@ def make_books(fund, asof=None):
 # Where a report goes, and its kept copy
 def _finish(books, path, issue, report, investor=None):
     body = path.read_bytes()
-    storage.save(path, body, "oxs.fund.workflow_fs")
+    fund_files.save_file(path, body, "oxs.fund.workflow_fs")
     print(f"{books.settings.id}: wrote {path.relative_to(fund_files.FUND_ROOT.parent)}")
     if issue:
         details = {"report": report, "investor": investor, "asof": str(books.daily.index[-1].date()),
@@ -171,7 +175,7 @@ def record_flow(fund, **flow):
     Parameters
     ----------
     fund : str
-        Folder name under fund_record/.
+        Folder name under docs/6_fund_record/fund/.
     **flow
         Arguments of add_flow.
 
@@ -187,12 +191,12 @@ def record_flow(fund, **flow):
 # FS4 Scorecard
 def run_scorecard(fund, asof=None, issue=False):
     """
-    Write fund_record/{fund}/records/{last session}-scorecard.pdf.
+    Write docs/6_fund_record/fund/{fund}/records/{last session}-scorecard.pdf.
 
     Parameters
     ----------
     fund : str
-        Folder name under fund_record/.
+        Folder name under docs/6_fund_record/fund/.
     asof : date or None
         Last day of the report; the last session with P&L if None.
     issue : bool
@@ -207,21 +211,83 @@ def run_scorecard(fund, asof=None, issue=False):
     last = books.daily.index[-1].date()
     path = fund_files.FUND_ROOT / fund / "records" / f"{last}-scorecard.pdf"
     write_scorecard(path, books.settings, fee_on(books.settings.fees, last), books.daily, books.results, books.shares,
-                    books.benchmark, books.notes)
+                    books.benchmark, books.notes, _strategy_views(books),
+                    example_costs(books.daily, books.settings.fees, EXAMPLE))
     _finish(books, path, issue, "scorecard")
 
     return 0
 
 
+# FS4, FS5 Rise per product that a momentum strategy ranked before it chose its positions
+def _momentum(strategy, held):
+    """
+    Rise of every product of the strategy's universe up to the day before its last change of positions.
+
+    Parameters
+    ----------
+    strategy : str
+        Folder name under strategy/; its config has params lookback and skip.
+    held : pd.DataFrame
+        Its entry of read_positions.
+
+    Returns
+    -------
+    signal : pd.Series or None
+        Rise per product symbol, highest first. None if the gold has too few bars.
+    """
+    config, changes = loader.load_strategy(strategy).config, position_changes(held)
+    end = ((changes[0][0] if changes else held.index[0]) - pd.Timedelta(days=1)).date()
+    lookback, skip = config["params"]["lookback"], config["params"]["skip"]
+    bars, _ = read_daily_bars(config["universe"], end - pd.Timedelta(days=2 * lookback), end,
+                              pd.Timestamp(datetime.now(timezone.utc)))
+    if bars.empty:
+        return None
+    closes = bars.assign(day=bars["timestamp"].dt.date).pivot(index="day", columns="instrument_id", values="close").astype(float)
+    if len(closes) <= lookback:
+        return None
+    signal = (closes.shift(skip) / closes.shift(lookback) - 1).iloc[-1].dropna()
+
+    return signal.rename(lambda i: i.split(":")[1]).sort_values(ascending=False)
+
+
+# FS4 Return of a backtest in the period its parameters were chosen in, and after it
+def _segments(strategy, returns):
+    if not (loader.STRATEGY_ROOT / strategy / "config.yaml").exists():
+        return []
+    labels = split_segments(returns.to_frame(), loader.load_strategy(strategy).config.get("split"))
+    return [(s, own.index[0].date(), own.index[-1].date(), float((1 + own).prod() - 1))
+            for s in ("IS", "OOS") if len(own := returns[labels == s])]
+
+
+# FS4, FS5 Strategies the money is in on the last session
+def _strategy_views(books):
+    held, last = read_positions(books.settings, books.results), books.daily.index[-1]
+    owner = {} if books.settings.mode == "backtest" else {d.id: d.strategy for d in deployments.load_registry()}
+    views = []
+    for name, result in books.results.items():
+        share, strategy = float(books.shares[name].iloc[-1]), owner.get(name, name)
+        if not share:
+            continue
+        profile, positions = books.settings.profiles.get(strategy), held.get(name)
+        # Positions of an earlier day would be shown as today's
+        if positions is not None and positions.index[-1] != last:
+            positions = None
+        ranked = positions is not None and profile is not None and profile.get("signal") == "momentum"
+        views.append(StrategyView(name, profile["name"] if profile else name, profile, share, result["return"], positions,
+                                  _momentum(strategy, positions) if ranked else None,
+                                  _segments(strategy, result["return"]) if books.settings.mode == "backtest" else []))
+    return views
+
+
 # FS5 Statement
 def run_statement(fund, investor, asof=None, issue=False):
     """
-    Write fund_record/{fund}/records/{last session}-statement-{investor}.pdf.
+    Write docs/6_fund_record/fund/{fund}/records/{last session}-statement-{investor}.pdf.
 
     Parameters
     ----------
     fund : str
-        Folder name under fund_record/.
+        Folder name under docs/6_fund_record/fund/.
     investor : str
         Investor id.
     asof : date or None
@@ -241,7 +307,7 @@ def run_statement(fund, investor, asof=None, issue=False):
     """
     books = make_books(fund, asof)
     if investor not in books.investors.index:
-        raise ValueError(f"investor {investor} is not in fund_record/{fund}/{fund_files.INVESTORS}")
+        raise ValueError(f"investor {investor} is not in docs/6_fund_record/fund/{fund}/{fund_files.INVESTORS}")
     history = investor_history(books.lots, investor)
     history = history.set_axis(pd.DatetimeIndex(history.index))
     last = books.daily.index[-1]
@@ -262,7 +328,8 @@ def run_statement(fund, investor, asof=None, issue=False):
 
     path = fund_files.FUND_ROOT / fund / "records" / f"{last.date()}-statement-{investor}.pdf"
     write_statement(path, books.settings, fee_on(books.settings.fees, last.date()), books.investors.loc[investor, "name"],
-                    history, own[own["session"] == last.date()], table, books.daily, books.benchmark)
+                    history, own[own["session"] == last.date()], table, books.daily, books.benchmark,
+                    _strategy_views(books) if history["net_value"].iloc[-1] > 0 else [])
     _finish(books, path, issue, "statement", investor)
 
     return 0

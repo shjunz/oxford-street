@@ -32,7 +32,7 @@ FILES = {
     "order-ledger": "strategy/*/records/ibkr-orders.json",
     "economic-hypothesis": "data/research/hypothesis/**/*.json",
     "hypothesis-review": "data/research/hypothesis_review/**/*.json",
-    "issued-report": "fund_record/*/records/issued/*.json",
+    "issued-report": "docs/6_fund_record/fund/*/records/issued/*.json",
 }
 
 # %%

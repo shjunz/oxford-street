@@ -15,17 +15,18 @@
 
 ## 2. 写完代码之后
 
-按 `docs/` 的文件夹编号从 1 到 5 依次检查，前面的是后面的来源，所以先改前面的。每一步都要判断，没有变化就跳过；只改函数内部实现、哪一步都不符合时，不用改文档。
+按 `docs/` 的文件夹编号从 1 到 6 依次检查，前面的是后面的来源，所以先改前面的。每一步都要判断，没有变化就跳过；只改函数内部实现、哪一步都不符合时，不用改文档。
 
 | 顺序 | 文件夹 | 什么时候更新 | 更新什么 | 重新生成 |
 | --- | --- | --- | --- | --- |
 | 1 需求 | `1_Functional_requirements/` | 需求的实现或部署状态、缺口、负责岗位变了；`evidence` 里的代码、测试、文档路径新增、改名或删除 | `requirements.yaml`，按该文件夹 README 第 3 节 | 第 5 步的 `make functional-requirements` |
-| 2 核心登记 | `2_Core_Entity/` | 实体、字段、数据集、步骤、任务、岗位、网络连接的名字或编号变了 | 对应的登记表：`data_registry.md`、`data-dictionary.csv`、`workflow_registry.md`、`roles.csv`、`links.iuml` | `make data-map` |
+| 2 核心登记 | `2_Core_Entity/` | 实体、字段、数据集、步骤、任务、岗位、网络连接的名字或编号变了 | 对应的登记表：`data_registry.md`、`data-dictionary.csv`、`workflow_registry.md`、`roles.csv`、`role-data.csv`（岗位要看的数据）、`links.iuml` | `make data-map`；改了 `role-data.csv` 或它用到的实体、字段时第 5 步的 `make role-diagram` |
 | 3 架构 | `3_architecture/` | 见第 2.1 节的表 | System → Data → Infra → Test | 见第 2.1 节的表 |
-| 4 运行结果 | `4_Deployed_Schedule/` | 定时、运行环节或已部署的策略、agent 变了；回测报告、每日仿真、实盘报告、dashboard 的格式变了 | 该文件夹的 README；`report_example/` 里对应的样例，按它的 README 重新生成（回测、每日仿真、实盘报告的格式或 `strategy_example` 变了都要）；dashboard 变了还要改 `docs/render/dashboard_example/` 的 `build.py`、`reading-guide.md` | 部署后 `make strategy-diagrams`；`make dashboard-examples`（这两个要 AWS 登录）；`make task-report-examples`（本机重放，不用登录） |
+| 4 运行结果 | `4_Deployed_Schedule/` | 定时、运行环节或已部署的策略、agent 变了 | 该文件夹的 README | 部署后 `make strategy-diagrams`（要 AWS 登录） |
 | 5 CI/CD | `5_CICD/` | 待办做完、做了一部分或发现新问题；岗位、验收模块、发布流程或各岗位看的 report 变了 | 对应岗位的 `next_update.md`、`history/`，按该文件夹 README 第 3 节；发布流程和 report 改 `render/ci-cd.py`；人员变了改 `docs/2_Core_Entity/Role_Entity/roles.csv`；批准 PR 的人变了改 `.github/CODEOWNERS` | 第 1–3 步改过来源时 `make functional-requirements`（包含 `make role-diagram`），否则只运行 `make role-diagram` |
+| 6 基金记录 | `6_fund_record/` | 基金的投资人、费率或策略变了；策略新增、上线、下线或理念、品种变了；部署的 stack、定时变了；回测报告、每日仿真、实盘报告、基金报告、dashboard 的格式或 `strategy_example` 变了 | `README.md`、对应基金的概要 `fund/{基金}/README.md` 和里面带编号的策略文件夹（`S01_…`，编号不重复使用）、`infra/` 的 README；样例重新生成；dashboard 变了还要改 `docs/render/dashboard_example/` 的 `build.py`、`reading-guide.md` | `make task-report-examples`、`make fund-scorecard-example`（本机重放，不用登录，按这个顺序）；`make dashboard-examples`（要 AWS 登录） |
 
-- **演示 `6_presentation/`**：默认不更新，来源变了也不更新，不运行 `make presentation`。只有用户明确要求更新演示时才更新：先核对 `docs/render/presentation/` 里手写的文字，再运行 `make presentation`，内容变了的演示的旧版自动移进 `6_presentation/archive/`。`archive/` 里的文件不改、不删。
+- **演示 `7_presentation/`**：默认不更新，来源变了也不更新，不运行 `make presentation`。只有用户明确要求更新演示时才更新：先核对 `docs/render/presentation/` 里手写的文字，再运行 `make presentation`，内容变了的演示的旧版自动移进 `7_presentation/archive/`。`archive/` 里的文件不改、不删。
 - **编码规则变了**：改 `docs/code-style.md`。
 - **生成顺序**：全部来源改完以后再按上表从上到下运行命令，同一个命令只运行一次。
 - **`docs/copy/`**：是 `docs/` 的副本，不手改。
@@ -46,7 +47,7 @@
 | `infra/` 的资源、环境、网络、权限、密钥、存储配置、alarm 或发布流程变了 | `docs/3_architecture/Infra_architecture/README.md` 第 3 节的决策，再改对应 domain 文件夹的 README 和 I 图（运维在 I6_Monitoring，环境与 stack、发布流程在 I2_Compute）；domain 之间的连线变了还要改 I0 总览；新增 AWS 资源类型先在 `render/resources.py` 的 `DOMAINS` 里归到一个 domain；和第 2 节的非功能需求冲突时先停下问用户；新增连接先改 `docs/2_Core_Entity/links.iuml` | `make infra-diagrams`（先运行 `make infra-resources`，从 `cdk synth` 重写各 domain README 的资源表） |
 | 命令、配置项、规则变了 | 所在模块的 `README.md`；策略配置还要改 `strategy_template` | — |
 
-- 不手改生成的文件：所有 `.svg`，`docs/6_presentation/` 里的 PDF，`docs/3_architecture/Test_architecture/` 里的 `.puml`，模块 README 里 `component-owners` 标记之间的表，以及 Infra domain README 里 `resources` 标记之间的资源表。
+- 不手改生成的文件：所有 `.svg`，`docs/7_presentation/` 里的 PDF，`docs/3_architecture/Test_architecture/` 里的 `.puml`，模块 README 里 `component-owners` 标记之间的表，以及 Infra domain README 里 `resources` 标记之间的资源表。
 - 生成命令报错时，修正文档或代码，不绕过检查。缺少画图工具时先运行 `make diagram-tools`；仍然无法生成，就在回复里写明哪些图还没更新。
 
 ## 3. 代码和架构不一致时
@@ -57,7 +58,7 @@
 
 ## 4. 回复里必须告知
 
-只要改了 `src/`、`strategy/`、`infra/`、`tests/` 里的文件，回复结尾就写“文档更新”一段，按第 2 节的 5 步顺序写，内容是以下几项，没有的不写：
+只要改了 `src/`、`strategy/`、`infra/`、`tests/` 里的文件，回复结尾就写“文档更新”一段，按第 2 节的 6 步顺序写，内容是以下几项，没有的不写：
 
 - **已更新**：每个文件夹改了哪些文档、为什么改、重新生成了哪些图。
 - **无需更新**：哪几步没有变化，用一句话写明原因。

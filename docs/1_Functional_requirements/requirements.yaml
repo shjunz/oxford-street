@@ -1,5 +1,5 @@
 # 功能需求登记表：本文件夹的图、docs/5_CICD/ 各岗位文件夹的 owner.svg 和 code.svg、
-# docs/6_presentation/ 的 functional-requirements 和 roadmap 两份演示的唯一来源。
+# docs/7_presentation/ 的 functional-requirements 和 roadmap 两份演示的唯一来源。
 # 改了本文件后运行 make functional-requirements，脚本先校验（编号唯一、每条需求只有一个 A、依赖存在且无环、
 # 证据路径存在、代码路径都属于一个代码模块），再重新生成上面的图；演示只在有人要求时用 make presentation 更新。
 # 每条需求的字段按五类信息排列：需求（id–why）、功能（behaviour）、实现情况（status–acceptance）、
@@ -2497,7 +2497,7 @@ requirements:
     staffing: 0.2 Developer
     expertise: 报告设计
     evidence:
-      docs: [src/oxs/risk/post_trade/README.md, docs/4_Deployed_Schedule/report_example/README.md]
+      docs: [src/oxs/risk/post_trade/README.md, docs/6_fund_record/README.md]
       code: [src/oxs/risk/post_trade/live_report.py, infra/dashboards.py, src/oxs/live/workflow/workflow_pf.py]
       tests: [tests/unit_test/risk/post_trade/test_live_report.py, tests/unit_test/infra/test_dashboard_example.py, tests/unit_test/live/workflow/test_workflow_pf.py]
       c4: C3-risk-post-trade 表现评估报告
@@ -2550,8 +2550,8 @@ requirements:
     behaviour: 系统应按份额记账，汇总各策略盈亏和现金利息，扣管理费，按每笔入金的高水位扣业绩报酬，算出任何一天的基金表现、基准对比和每个投资人的市值，并生成基金 Scorecard 和投资人对账单
     status: partial
     deploy: local
-    limits: 只有示例基金（虚拟客户、回测业绩）；还没有 mode 为 live 的 deployment；现金利息、无风险利率、敞口、保证金、换手率和交易成本明细写"没有数据"；收外部资金前要专业人士确认合规（FCA COBS 4.6 等）
-    gap: Scorecard PR 14（利息、无风险利率、每日定时）、PR 15（运行中改资金）
+    limits: 只有示例基金（虚拟客户、回测业绩）；还没有 mode 为 live 的 deployment；报告不含现金利息、无风险利率、敞口、保证金、换手率和交易成本明细；收外部资金前要专业人士确认合规（FCA COBS 4.6 等）
+    gap: 募资报告加投资目标和敞口、投资人报告加各品种盈亏和每期说明（暂缓，决定募资或有外部投资人时再做，见 5_Ops 的计划）；Scorecard PR 14（利息、无风险利率、每日定时）、PR 15（运行中改资金）
     horizon: Later
     category: complete
     reason: PR 12、13 已写完，两份报告能用；剩下的要等期货 PR 5、6
@@ -2567,8 +2567,8 @@ requirements:
     staffing: 1 Developer + 0.3 Risk
     expertise: 基金会计、业绩展示规范
     evidence:
-      docs: [docs/5_CICD/0_Account_Owner/next_update/next_update.md, docs/4_Deployed_Schedule/report_example/README.md, src/oxs/fund/README.md]
-      code: [src/oxs/fund/workflow_fs.py, src/oxs/fund/accounting.py, src/oxs/fund/figures.py, src/oxs/fund/scorecard.py, src/oxs/fund/statement.py]
+      docs: [docs/5_CICD/0_Account_Owner/next_update/next_update.md, docs/6_fund_record/README.md, src/oxs/fund/README.md]
+      code: [src/oxs/fund/workflow_fs.py, src/oxs/fund/accounting.py, src/oxs/fund/figures.py, src/oxs/fund/scorecard.py, src/oxs/fund/statement.py, src/oxs/fund/strategy_pages.py]
       tests: [tests/unit_test/fund/test_accounting.py, tests/unit_test/fund/test_figures.py, tests/unit_test/fund/test_workflow_fs.py]
       c4: C3-fund
       data: FND-1 到 FND-7
@@ -2933,7 +2933,7 @@ discrepancies:
     fact: config.yaml 是 paper.enabled true，已上线（计划第 3.3 节已记下，等决定）
     fix: 等你决定
   - topic: 实盘报告样例
-    doc: report_example 的实盘报告样例没有第 2 页持仓和成本
+    doc: 实盘报告样例没有第 2 页持仓和成本
     fact: live_report.py 已画第 2 页
     fix: 已改正：2026-12-30 加了重放脚本（make task-report-examples），样例重新生成，现在有 4 页
   - topic: qullamaggie_breakout 的数据

@@ -1,5 +1,5 @@
 """
-build.py - Write docs/6_presentation/oxs-architecture_<date>.pdf, the founders' walk-through of the current OXS architecture.
+build.py - Write docs/7_presentation/oxs-architecture_<date>.pdf, the founders' walk-through of the current OXS architecture.
 
 The deck is generated: change the slides here and rerun, do not edit the PDF. It must follow the code and the architecture
 docs, but is updated only when a person asks for it: check the slides here first; decks.py puts the date of the last change in the file name. Each page is one 16:9 slide drawn
@@ -646,7 +646,7 @@ CONTENT_SLIDES = [slide_one_page, slide_day, slide_research, slide_rebalance, sl
 
 def build(root, preview_dir=None):
     """
-    Write the deck to docs/6_presentation/ under `root`.
+    Write the deck to docs/7_presentation/ under `root`.
 
     Parameters
     ----------

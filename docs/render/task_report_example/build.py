@@ -1,5 +1,5 @@
 """
-build.py - Write the sample task reports in docs/4_Deployed_Schedule/report_example/3_Task_report/: the backtest report,
+build.py - Write the sample task reports in docs/6_fund_record/fund/fund_example/S01_futures_momentum/: the backtest report,
 the daily simulation and the live report of strategy_example.
 
 The samples are a replay: the repository's own backtest, rebalance, daily-sim and performance commands run day by day from
@@ -35,7 +35,7 @@ import yaml
 # Constants
 
 NAME = "strategy_example"
-OUT_DIR = Path("docs/4_Deployed_Schedule/report_example/3_Task_report")
+OUT_DIR = Path("docs/6_fund_record/fund/fund_example/S01_futures_momentum")
 
 # First and last session replayed, the calendar and the time zone of the strategy
 FIRST, LAST = date(2026, 10, 1), date(2026, 12, 11)
@@ -50,9 +50,9 @@ CONFIG_CHANGES = {"data": {"download": False},
 START_EQUITY, COMMISSION, MARGIN = 350_000.0, 0.62, 1500.0
 
 # Folder of OUT_DIR -> files of records/ it holds
-FILES = {"backtest": [f"{LAST}-backtest_*.pdf", "backtest-returns.csv"],
-         "daily_sim": ["sim-pnl.csv", "sim-positions.csv"],
-         "live": [f"{LAST}-live-trading.pdf", "strategy-pnl.csv", "performance-attribution.csv"]}
+FILES = {"backtest_report": [f"{LAST}-backtest_*.pdf", "backtest-returns.csv"],
+         "daily_sim_report": ["sim-pnl.csv", "sim-positions.csv"],
+         "live_report": [f"{LAST}-live-trading.pdf", "strategy-pnl.csv", "performance-attribution.csv", "ibkr-positions.csv"]}
 
 
 # %%

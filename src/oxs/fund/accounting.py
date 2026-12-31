@@ -357,6 +357,47 @@ def fund_ledger(pnl, flows, fees, exempt=()):
             pd.DataFrame(rows, columns=LOT_COLUMNS), pending)
 
 
+def example_costs(daily, fees, amount):
+    """
+    What became of an amount paid in on the first day, always with fees.
+
+    Parameters
+    ----------
+    daily : pd.DataFrame
+        The fund, from fund_ledger. Index = session.
+    fees : list of Fee
+        Fee schedule.
+    amount : float
+        USD paid in.
+
+    Returns
+    -------
+    costs : dict of str to float
+        pnl, management_fee, performance_fee (accrued included), closing; amount + pnl - fees = closing.
+
+    Examples
+    --------
+    >>> days = [date(2025, 12, 30), date(2025, 12, 31), date(2026, 1, 2)]
+    >>> daily = pd.DataFrame({"price": [1.0, 1.2, 1.2], "return": [0.0, 0.2, 0.0]}, index=days)
+    >>> example_costs(daily, [Fee(date(2025, 1, 1), None, 0.0, 0.05)], 1000.0)
+    {'pnl': 200.0, 'management_fee': 0.0, 'performance_fee': 10.0, 'closing': 1190.0}
+    """
+    days = [s.date() if isinstance(s, pd.Timestamp) else s for s in daily.index]
+    prices, returns = daily["price"].tolist(), daily["return"].tolist()
+    lot = Lot("example", "", days[0], prices[0], amount / prices[0], amount)
+    costs = dict.fromkeys(["pnl", "management_fee", "performance_fee"], 0.0)
+    for i in range(1, len(days)):
+        # The same steps as in fund_ledger
+        if days[i].year != days[i - 1].year:
+            lot.charge_performance(prices[i - 1])
+        value, fee = lot.units * prices[i - 1], fee_on(fees, days[i])
+        costs["pnl"] += value * returns[i]
+        costs["management_fee"] += lot.charge_management(value, prices[i], fee.management, (days[i] - days[i - 1]).days)
+        costs["performance_fee"] += lot.accrue(prices[i], fee.performance)
+
+    return {name: round(v, 6) for name, v in {**costs, "closing": lot.net(prices[-1])}.items()}
+
+
 # %%
 # One Investor
 

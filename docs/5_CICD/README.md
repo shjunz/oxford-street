@@ -29,10 +29,11 @@
 
 - **owner.svg**：这个岗位参与哪些需求，每条由谁负责、谁动手做、谁验收。
 - **code.svg**：同一批需求对应哪些代码模块。
+- **data.svg**：这个岗位该看哪些数据：什么时候看、回答什么问题、先看哪几个字段、文件在哪。第一次来先看这张。
 - **next_update/next_update.md**：还没做完的事，只有这一份。
 - **next_update/history/**：做完的事，一个改动一个文件。
 
-`5_Ops` 的两张图各分 3 个 section：Product Manager 的列出全部需求和没做完的需求，Architect 的 `code.svg` 列出改一个模块的接口会影响哪些模块、要告诉哪些岗位。
+`5_Ops` 的三张图各分 3 个 section：Product Manager 的列出全部需求和没做完的需求，Architect 的 `code.svg` 列出改一个模块的接口会影响哪些模块、要告诉哪些岗位。
 
 本文件夹里还有两张跨岗位的图：
 
@@ -151,9 +152,9 @@ PR 编号沿用原来的计划：期货 PR 来自 12-25 的计划，Scorecard PR
 - **图**：发现图本身画错了，在同一个 PR 里改图；C1、C2 只在 Architect 明确同意时才改。不手改生成的文件，生成出错时修文档或代码，不绕过检查。
 - **`docs/` 的更新顺序**：按 `.claude/rules/architecture-docs.md` 第 2 节，从需求、核心登记、架构、运行结果到 CI/CD 依次检查和更新，运行对应的 make 命令。
 - **成本**：改到数据量、模型、调用次数或 AWS 资源时，同步更新 Infra README 第 6 节的费用。
-- **报告样例**：改到回测报告、每日仿真、实盘报告、投资人报告或两个 dashboard 的格式时，用 strategy_example 的数据重新生成 `docs/4_Deployed_Schedule/report_example/` 里对应的样例。
+- **报告样例**：改到回测报告、每日仿真、实盘报告、投资人报告或两个 dashboard 的格式时，用 strategy_example 的数据重新生成 `docs/6_fund_record/` 里对应的样例。
 - **测试**：`uv run pytest` 全部通过；交易相关的验证只在 dev 的 paper 账户做。
-- **演示**：`docs/6_presentation/` 里的演示不随 PR 更新，只在有人明确要求时运行 `make presentation`，旧的一版自动移进 `archive/`；`archive/` 里的不改。
+- **演示**：`docs/7_presentation/` 里的演示不随 PR 更新，只在有人明确要求时运行 `make presentation`，旧的一版自动移进 `archive/`；`archive/` 里的不改。
 - **合并后**：运行 `make gitnexus` 重建索引。
 
 ## 6. CI 自动检查什么
@@ -181,7 +182,8 @@ CI 指 GitHub 在每个 PR 上自动运行的检查，写在 `.github/workflows/
 图都由 `make role-diagram` 生成（`make functional-requirements` 也会运行它），不手改：
 
 - **owner.svg、code.svg**：来源是 [requirements.yaml](../1_Functional_requirements/requirements.yaml)。改负责人时改 `A`、`R`、`acceptor`，改对应代码时改 `evidence` 的 `code`、`tests`。每个代码文件由谁负责、谁验收见各模块 README 的"谁验收哪个 component"表。
-- **ci-cd-overview.svg**：第 3 步的模块从 requirements.yaml 的 `R` 读取，业务岗位和 Developer 合作写的模块只列在业务岗位，Ops 只列没有业务岗位写的模块和 `infra`，第 5 步验收的模块从 workspace.dsl 读取，5_Ops 的三个岗位合成一行 Ops。第 8 步每个岗位看哪份 report 写在 `render/ci-cd.py` 的 `READS` 里，只能用 `docs/4_Deployed_Schedule/report_example/` 里有的，找不到文件就报错。步骤也写在 `render/ci-cd.py` 里，和 [I2 计算](../3_architecture/Infra_architecture/I2_Compute/README.md) 第 4 节的发布流程一起改。
+- **data.svg**：哪个岗位看哪些数据写在 [role-data.csv](../2_Core_Entity/Role_Entity/role-data.csv)，一个问题一行，要加、要改就改这张表。实体名和字段名必须和 [data-dictionary.csv](../2_Core_Entity/Data_Entity/data-dictionary.csv) 一致，写错就报错停下；文件位置从 [data_registry.md](../2_Core_Entity/Data_Entity/data_registry.md) 的 R6 读取。
+- **ci-cd-overview.svg**：第 3 步的模块从 requirements.yaml 的 `R` 读取，业务岗位和 Developer 合作写的模块只列在业务岗位，Ops 只列没有业务岗位写的模块和 `infra`，第 5 步验收的模块从 workspace.dsl 读取，5_Ops 的三个岗位合成一行 Ops。第 8 步每个岗位看哪份 report 写在 `render/ci-cd.py` 的 `READS` 里，只能用 `docs/6_fund_record/` 里有的，找不到文件就报错。步骤也写在 `render/ci-cd.py` 里，和 [I2 计算](../3_architecture/Infra_architecture/I2_Compute/README.md) 第 4 节的发布流程一起改。
 - **contribution-overview.svg**：贡献从各岗位的 `history/` 读取，实现状态从 requirements.yaml 读取。一条需求出现在几个文件里时，取各文件占比的平均。
 
 生成贡献图前会先检查，任何一项不通过就报错停下：

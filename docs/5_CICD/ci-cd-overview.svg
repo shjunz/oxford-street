@@ -27944,7 +27944,7 @@ z
     </g>
    </g>
    <g id="text_195">
-    <!-- 第 3 步的模块取自 requirements.yaml，和 Developer 合作写的只列在业务岗位；第 8 步的 AWS dashboard 在 CloudWatch 上看，样例在 docs/4_Deployed_Schedule/report_example/。由 make role-diagram 生成。 -->
+    <!-- 第 3 步的模块取自 requirements.yaml，和 Developer 合作写的只列在业务岗位；第 8 步的 AWS dashboard 在 CloudWatch 上看，样例在 docs/6_fund_record/。由 make role-diagram 生成。 -->
     <g style="fill: #6b7b8c" transform="translate(36 1379.930547) scale(0.095 -0.095)">
      <defs>
       <path id="HiraginoSansGB-W3-c7c" d="M 2899 4717 
@@ -28329,65 +28329,44 @@ z
      <use xlink:href="#HiraginoSansGB-W3-44" transform="translate(6581.609375 0)"/>
      <use xlink:href="#HiraginoSansGB-W3-54" transform="translate(6639.40625 0)"/>
      <use xlink:href="#HiraginoSansGB-W3-10" transform="translate(6693.109375 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-15" transform="translate(6740.515625 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-40" transform="translate(6806.609375 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-25" transform="translate(6856.703125 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-46" transform="translate(6932.5 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-51" transform="translate(6991.296875 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-4d" transform="translate(7056 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-50" transform="translate(7079.203125 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-5a" transform="translate(7141.703125 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-46" transform="translate(7197.109375 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-45" transform="translate(7255.90625 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-40" transform="translate(7320.5 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-34" transform="translate(7370.59375 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-44" transform="translate(7437.5 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-49" transform="translate(7495.296875 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-46" transform="translate(7557 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-45" transform="translate(7615.796875 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-56" transform="translate(7680.390625 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-4d" transform="translate(7742.1875 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-46" transform="translate(7765.390625 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-10" transform="translate(7824.1875 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-53" transform="translate(7871.59375 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-46" transform="translate(7914.59375 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-51" transform="translate(7973.390625 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-50" transform="translate(8038.09375 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-53" transform="translate(8100.59375 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-55" transform="translate(8143.59375 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-40" transform="translate(8182.796875 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-46" transform="translate(8232.890625 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-59" transform="translate(8291.6875 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-42" transform="translate(8345.28125 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-4e" transform="translate(8402.78125 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-51" transform="translate(8495.875 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-4d" transform="translate(8560.578125 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-46" transform="translate(8583.78125 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-10" transform="translate(8642.578125 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-62" transform="translate(8689.984375 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-10ae" transform="translate(8789.984375 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-1" transform="translate(8889.984375 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-4e" transform="translate(8923.28125 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-42" transform="translate(9016.375 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-4c" transform="translate(9073.875 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-46" transform="translate(9131.375 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-1" transform="translate(9190.171875 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-53" transform="translate(9223.46875 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-50" transform="translate(9266.46875 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-4d" transform="translate(9328.96875 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-46" transform="translate(9352.171875 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-e" transform="translate(9410.96875 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-45" transform="translate(9446.765625 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-4a" transform="translate(9511.359375 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-42" transform="translate(9535.15625 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-48" transform="translate(9592.65625 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-53" transform="translate(9656.75 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-42" transform="translate(9699.75 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-4e" transform="translate(9757.25 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-1" transform="translate(9850.34375 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-d33" transform="translate(9883.640625 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-4ee" transform="translate(9983.640625 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-62" transform="translate(10083.640625 0)"/>
+     <use xlink:href="#HiraginoSansGB-W3-17" transform="translate(6740.515625 0)"/>
+     <use xlink:href="#HiraginoSansGB-W3-40" transform="translate(6806.21875 0)"/>
+     <use xlink:href="#HiraginoSansGB-W3-47" transform="translate(6856.3125 0)"/>
+     <use xlink:href="#HiraginoSansGB-W3-56" transform="translate(6898.015625 0)"/>
+     <use xlink:href="#HiraginoSansGB-W3-4f" transform="translate(6959.8125 0)"/>
+     <use xlink:href="#HiraginoSansGB-W3-45" transform="translate(7021.609375 0)"/>
+     <use xlink:href="#HiraginoSansGB-W3-40" transform="translate(7086.203125 0)"/>
+     <use xlink:href="#HiraginoSansGB-W3-53" transform="translate(7136.296875 0)"/>
+     <use xlink:href="#HiraginoSansGB-W3-46" transform="translate(7179.296875 0)"/>
+     <use xlink:href="#HiraginoSansGB-W3-44" transform="translate(7238.09375 0)"/>
+     <use xlink:href="#HiraginoSansGB-W3-50" transform="translate(7295.890625 0)"/>
+     <use xlink:href="#HiraginoSansGB-W3-53" transform="translate(7358.390625 0)"/>
+     <use xlink:href="#HiraginoSansGB-W3-45" transform="translate(7401.390625 0)"/>
+     <use xlink:href="#HiraginoSansGB-W3-10" transform="translate(7465.984375 0)"/>
+     <use xlink:href="#HiraginoSansGB-W3-62" transform="translate(7513.390625 0)"/>
+     <use xlink:href="#HiraginoSansGB-W3-10ae" transform="translate(7613.390625 0)"/>
+     <use xlink:href="#HiraginoSansGB-W3-1" transform="translate(7713.390625 0)"/>
+     <use xlink:href="#HiraginoSansGB-W3-4e" transform="translate(7746.6875 0)"/>
+     <use xlink:href="#HiraginoSansGB-W3-42" transform="translate(7839.78125 0)"/>
+     <use xlink:href="#HiraginoSansGB-W3-4c" transform="translate(7897.28125 0)"/>
+     <use xlink:href="#HiraginoSansGB-W3-46" transform="translate(7954.78125 0)"/>
+     <use xlink:href="#HiraginoSansGB-W3-1" transform="translate(8013.578125 0)"/>
+     <use xlink:href="#HiraginoSansGB-W3-53" transform="translate(8046.875 0)"/>
+     <use xlink:href="#HiraginoSansGB-W3-50" transform="translate(8089.875 0)"/>
+     <use xlink:href="#HiraginoSansGB-W3-4d" transform="translate(8152.375 0)"/>
+     <use xlink:href="#HiraginoSansGB-W3-46" transform="translate(8175.578125 0)"/>
+     <use xlink:href="#HiraginoSansGB-W3-e" transform="translate(8234.375 0)"/>
+     <use xlink:href="#HiraginoSansGB-W3-45" transform="translate(8270.171875 0)"/>
+     <use xlink:href="#HiraginoSansGB-W3-4a" transform="translate(8334.765625 0)"/>
+     <use xlink:href="#HiraginoSansGB-W3-42" transform="translate(8358.5625 0)"/>
+     <use xlink:href="#HiraginoSansGB-W3-48" transform="translate(8416.0625 0)"/>
+     <use xlink:href="#HiraginoSansGB-W3-53" transform="translate(8480.15625 0)"/>
+     <use xlink:href="#HiraginoSansGB-W3-42" transform="translate(8523.15625 0)"/>
+     <use xlink:href="#HiraginoSansGB-W3-4e" transform="translate(8580.65625 0)"/>
+     <use xlink:href="#HiraginoSansGB-W3-1" transform="translate(8673.75 0)"/>
+     <use xlink:href="#HiraginoSansGB-W3-d33" transform="translate(8707.046875 0)"/>
+     <use xlink:href="#HiraginoSansGB-W3-4ee" transform="translate(8807.046875 0)"/>
+     <use xlink:href="#HiraginoSansGB-W3-62" transform="translate(8907.046875 0)"/>
     </g>
    </g>
   </g>

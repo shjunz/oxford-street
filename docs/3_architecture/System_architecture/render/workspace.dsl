@@ -146,8 +146,8 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
         sharedData -> hypothesis "新闻、以前的假设"
         hypothesis -> sharedData "新闻摘要、经济假设、评审"
         owner -> fund "投资人的入金、赎回"
-        records -> fund "策略的每日盈亏、回测收益"
-        sharedData -> fund "基准价格（gold）"
+        records -> fund "策略的每日盈亏、回测收益、收盘持仓"
+        sharedData -> fund "基准价格、品种涨幅（gold）"
         fund -> fundData "资金进出、净值、份额、报告"
         fundData -> fund "设置、投资人、资金进出"
         fundData -> owner "基金 Scorecard、投资人对账单"
@@ -166,7 +166,8 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
         brokerInterface -> postTradeRisk "订单号规则、交易日历" "Python import" "Definition"
         brokerInterface -> strategyLoader "支持的券商、订单类型" "Python import" "Definition"
         live -> fund "deployment 登记" "Python import" "Definition"
-        strategyLoader -> fund "策略的 paper 资金" "Python import" "Definition"
+        simulation -> fund "回测的 IS、OOS 分段" "Python import" "Definition"
+        strategyLoader -> fund "策略的 paper 资金、参数" "Python import" "Definition"
         postTradeRisk -> fund "日收益的算法" "Python import" "Definition"
         # Planned, no code yet (src/oxs/simulation/README.md 05. Current Status & Roadmap): grey dashed
         simulation -> preTradeRisk "权重调整规则（计划）" "" "Aside,Planned"
@@ -371,15 +372,15 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
             }
             group "输入和保存" {
                 fundFiles = component "fund_files.py" "基金的设置、投资人、资金进出（只追加）；\n保存结果表和发出去的报告" "Python" "LocalOnly,Owner-Developer,Accept-Account"
-                fundResults = component "strategy_results.py" "每个策略的每日盈亏和资金：\nlive、paper 读 strategy-pnl.csv，backtest 读回测收益；\n算资金配比，剩下的是现金" "Python" "LocalOnly,Owner-Developer,Accept-Risk,Collab-PM"
+                fundResults = component "strategy_results.py" "每个策略的每日盈亏和资金：\nlive、paper 读 strategy-pnl.csv，backtest 读回测收益；\n算资金配比，剩下的是现金；读收盘持仓，找出换仓" "Python" "LocalOnly,Owner-Developer,Accept-Risk,Collab-PM"
             }
             group "净值和费用" {
                 fundAccounting = component "accounting.py" "每份价格；每笔入金单独算份额、管理费、\n高水位和业绩报酬；赎回先赎最早的一笔" "Python" "LocalOnly,Owner-Developer,Accept-Risk"
                 fundFigures = component "figures.py" "收益、波动、Sharpe、回撤、VaR、和基准的比较、\n资金加权收益；不满一年不年化" "Python" "LocalOnly,Owner-Developer,Accept-Risk"
             }
             group "报告" {
-                fundScorecard = component "scorecard.py" "基金 Scorecard PDF：表现、风险、组合、\n每个策略一页、说明；不出现投资人" "Python, matplotlib" "LocalOnly,Owner-Developer,Accept-Account,Collab-PM"
-                fundStatement = component "statement.py" "投资人对账单 PDF：市值怎么变的、收益率、\n每笔入金、全部交易" "Python, matplotlib" "LocalOnly,Owner-Developer,Accept-Account"
+                fundScorecard = component "scorecard.py" "基金 Scorecard PDF：基金介绍、钱怎么运作、为什么、\n业绩、风险、费用例子；不出现投资人" "Python, matplotlib" "LocalOnly,Owner-Developer,Accept-Account,Collab-PM"
+                fundStatement = component "statement.py" "投资人对账单 PDF：钱在哪个策略、买了什么、\n为什么；市值怎么变的、收益率、每笔入金" "Python, matplotlib" "LocalOnly,Owner-Developer,Accept-Account"
                 fundPage = component "report_page.py" "两份 PDF 共用的页眉、模拟标记、图和表格" "Python, matplotlib" "LocalOnly,Owner-Developer,Accept-Account"
             }
         }

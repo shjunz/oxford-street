@@ -131,7 +131,7 @@ package "7　基金（不连 IBKR，不下单）" as N $C_PIPE {
   rectangle "<b>FND-1</b>　fund.fund\n<b>FND-3</b>　fund.capital_flow\n<b>EXE-5</b>　run_output.strategy_pnl\n<b>CAT-11</b>　run_output.report（只有回测基金）" as Ni2 <<none>> <<input>>
   rectangle "FS2–FS3　合并各策略盈亏，算净值\n每笔入金单独扣管理费、业绩报酬\n<b>任务</b>　人工（scorecard、statement 命令）" as Ns2 <<step>>
   rectangle "<b>fund.fund_daily</b>\n→ <b>FND-4</b> FundDaily\n<b>fund.investor_lot</b>\n→ <b>FND-5</b> InvestorLot\n<b>fund.allocation</b>\n→ <b>FND-6</b> Allocation" as No2 <<fnd>> <<output>>
-  rectangle "<b>FND-1</b>　fund.fund\n<b>FND-2</b>　fund.investor\n<b>FND-4</b>　fund.fund_daily\n<b>FND-5</b>　fund.investor_lot\n<b>FND-6</b>　fund.allocation\n<b>MKT-1</b>　gold.daily_bar（基准）" as Ni3 <<none>> <<input>>
+  rectangle "<b>FND-1</b>　fund.fund\n<b>FND-2</b>　fund.investor\n<b>FND-4</b>　fund.fund_daily\n<b>FND-5</b>　fund.investor_lot\n<b>FND-6</b>　fund.allocation\n<b>MKT-1</b>　gold.daily_bar（基准、涨幅排名）\n<b>EXE-4</b>　run_output.position_snapshot\n<b>STR-6</b>　run_output.sim_position（只有回测基金）" as Ni3 <<none>> <<input>>
   rectangle "FS4　写基金 Scorecard\nFS5　写投资人对账单\n带 --issue 时另存一份，不再覆盖\n<b>任务</b>　人工（scorecard、statement 命令）" as Ns3 <<step>>
   rectangle "<b>fund.issued_report</b>\n→ <b>FND-7</b> IssuedReport" as No3 <<fnd>> <<output>>
 }

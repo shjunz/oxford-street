@@ -82,14 +82,14 @@ flowchart LR
 
 ## 03. Available Resources
 
-Available Resources 指你能用的文件、报告和工具。报告长什么样见 [报告样例](../docs/4_Deployed_Schedule/report_example/README.md)。
+Available Resources 指你能用的文件、报告和工具。报告长什么样见 [报告样例](../docs/6_fund_record/README.md)。
 
 | 资源 | 内容 | 文件或位置 |
 | --- | --- | --- |
 | 策略卡片 | 研究问题、假设、资产集、信号、调仓、样本划分、已知局限；不写干跑或 paper trading 结果 | `strategy/{策略}/README.md` |
 | 策略配置 | 品种池、调仓时间、参数、风控上限、可选功能；每项的含义见文件内注释 | `strategy/{策略}/config.yaml` |
 | 空白模板 | 新策略从这里复制 | [strategy_template/](strategy_template/) |
-| 填好的示例 | 6-1 期货动量，演示格式，不是研究结论 | [strategy_example/](strategy_example/) |
+| 填好的示例 | 期货动量 `futures_momentum`（代码名 strategy_example），演示格式，不是研究结论 | [strategy_example/](strategy_example/) |
 | 回测报告 | 回测曲线、IS / Embargo / OOS 各段指标 | 见 [仿真交易](../src/oxs/simulation/README.md) |
 | 表现评估报告 | 实盘与回测的差距、滑点、成交率、收益归因 | 见 [Post-trade 风控](../src/oxs/risk/post_trade/README.md) |
 | deployment 登记 | 哪个策略在哪个账户、哪段时间运行 | [deployments.yaml](deployments.yaml) |
@@ -167,7 +167,7 @@ Current Status & Roadmap 指已经有的策略、现在的限制和计划。
 
 - **加载方式**：策略包自己不运行，由 [oxs.live](../src/oxs/live/README.md) 和 [oxs.simulation](../src/oxs/simulation/README.md) 加载。
 - **策略卡片**：每个策略文件夹里有一份 `README.md`，写策略假设、参数含义和已知局限。
-- **运行结果**：回测的 JSON 和 PDF 写在策略文件夹的 `records/`；实盘的写在 deployment 文件夹 `deployments/ID/records/`，这个文件出现之前的 deployment 仍写在策略文件夹的 `records/`。报告长什么样见 [docs/4_Deployed_Schedule/report_example](../docs/4_Deployed_Schedule/report_example/README.md)。
+- **运行结果**：回测的 JSON 和 PDF 写在策略文件夹的 `records/`；实盘的写在 deployment 文件夹 `deployments/ID/records/`，这个文件出现之前的 deployment 仍写在策略文件夹的 `records/`。报告长什么样见 [docs/6_fund_record/README.md](../docs/6_fund_record/README.md)。
 - **deployment 登记**：[deployments.yaml](deployments.yaml) 是哪个策略在哪个账户、哪段时间运行的唯一记录，用 `python -m oxs.live deployment …` 修改，规则见 [deployment：策略在哪个账户上运行](../src/oxs/live/README.md#deployment策略在哪个账户上运行)。
 
 ### 文件

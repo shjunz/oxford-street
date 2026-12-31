@@ -3,7 +3,7 @@
 本文放 Ops 还没做完的事，做完一件就移进 [history/](history/)。格式和规则见 [5_CICD](../../README.md) 第 3 节。
 
 - **负责人**：llx
-- **最后更新**：2026-12-30
+- **最后更新**：2026-12-31
 
 ## 1. 想法
 
@@ -13,11 +13,149 @@
 | --- | --- | --- | --- |
 | 2026-12-30 | PR 自动请负责岗位 review（`role-scope` 现在只拦下，不通知） | llx | FR-INFRA-001 |
 | 2026-12-30 | CD：有人批准后自动部署，只在收盘后或周末 | llx | FR-INFRA-001 |
+| 2026-12-31 | 代码里的 `strategy_example` 也改名 `futures_momentum`。它正在 paper 账户运行，要迁移 S3 记录、重建定时和告警、改 IBKR 配置名，再重新部署 | llx | 无 |
 | 2026-12-30 | I1 的 Ⓔ Ⓣ 线：IGW 到 Internet 的线贴着 ECS cluster 的右边往下走。试过两种排法都更乱，暂时不改（`Infra_architecture/I1-network.puml`） | llx | 无 |
 
 ## 2. 已确认，等着做
 
 已确认指已经决定要做、还没开始的改动；"待决定"里的问题要在开工前定下来。
+
+### 基金报告重新设计：Investor_report 和 raise_report（暂缓）
+
+**暂缓**（llx，2026-12-31）：现在没有外部投资人，不记录新数据。例外：两份报告已按 llx 的要求写明钱怎么运作、为什么这么操作（2026-12-31，还没提交），只用已有的数据。决定募资，或第一个外部投资人入金之前再开始；下面的设计留到那时用。
+
+- **需求编号**：FR-PERF-006、FR-PORT-003、FR-PERF-003
+- **谁做**：Developer 写代码；Portfolio Manager 写交易理念、目标和每期说明；Risk 核对盈亏和费用的算式；Account Owner 验收
+- **为什么改**：现在的两份报告不能交给投资人，也不能用来募资：没写交易哪些标的、为什么这样交易、目标是什么，盈亏和费用只有结果没有计算过程。改完以后，没有金融背景的人看完能说出钱投在哪里、赚了还是亏了、为什么、付了多少费用
+- **范围和接口**：改 `src/oxs/fund`、`fund.yaml` 的格式和 `docs/6_fund_record/`；按品种的盈亏要读 `src/oxs/live`、`src/oxs/simulation` 的记录；在本机运行，不用部署。算净值的公式不变；Scorecard PR 14、15 仍在 Account Owner 的计划里
+- **待决定**：
+  - 投资目标怎么写，Portfolio Manager 定；建议写风险目标（例如年化波动率、最大回撤的上限），不写承诺的收益率
+  - 投资人报告多久发一次，Account Owner 定；建议每月一次，月末后第一个交易日
+  - 报告用中文、英文还是两份，Account Owner 定；建议先做中文
+  - 募资报告能不能放回测业绩、可以发给谁，由合规专业人士确认；确认以前只在内部看
+  - 募资用哪个策略，Portfolio Manager 定；S01 是演示流程的策略，回测扣费后亏 4.1%，不建议用它募资
+- **步骤**：见设计第 5 部分的清单，按顺序合并
+- **验收标准**：
+  - 两份报告里没有代码名、“没有数据”和没解释的术语
+  - 投资人报告上，各品种盈亏加上现金利息，减去费用，等于这一期的市值变化，误差小于 1 美元
+  - 募资报告不出现任何投资人的信息；投资人报告不出现其他投资人的信息
+  - 找一位没参与开发的人看完，能答对 4 个问题：交易什么、为什么能赚钱、什么时候会亏、费用怎么收
+- **大小**：待商定
+
+#### 设计
+
+设计按现在的问题、两份报告的内容、文件夹、要记录的数据、更新清单分为 5 部分。
+
+**1. 现在的问题**
+
+| 报告 | 读者会问 | 现在的报告 |
+| --- | --- | --- |
+| 两份都有 | 你们交易什么 | 没有品种表，只有策略代码名 `strategy_example` |
+| 两份都有 | 盈亏怎么算出来的 | 最后一页有文字说明，没有算式和例子 |
+| 募资报告 | 为什么能赚钱，目标是什么 | 只有一句话的描述 |
+| 募资报告 | 第一眼看到什么 | 业绩数字最显眼，不符合过往业绩的展示要求 |
+| 募资报告 | 数据全不全 | 敞口、保证金、换手率、交易成本写“没有数据” |
+| 投资人报告 | 这个月为什么亏 | 只有金额，没有原因 |
+| 投资人报告 | 我的钱现在投在哪里 | 没有持仓 |
+| 投资人报告 | 亏了为什么还收业绩报酬 | 没有解释：是上一年盈利时结算的 |
+
+**2. 两份报告的内容**
+
+募资报告 `raise_report`，给还没投资的人看：
+
+| 页 | 内容 |
+| --- | --- |
+| 1 基金是什么 | 一句话介绍、投资目标、适合和不适合谁、费率、赎回规则；不放业绩大数字 |
+| 2 交易理念 | 为什么可能赚钱、怎么选品种、一次调仓的完整例子、什么时候会亏 |
+| 3 交易标的 | 每个品种的名称、代码、交易所、类别、一手值多少钱、最近的仓位；按类别的占比图 |
+| 4 怎么控制风险 | 单个品种、保证金、回撤的上限，碰到上限时做什么 |
+| 5 业绩 | 每个完整的 12 个月和成立以来，扣费前、扣费后、基准；回撤图；回测要分开标 IS 和 OOS |
+| 6 盈亏和费用怎么算 | 算式，加一个 100,000 美元的例子 |
+| 7 风险和条款 | 风险提示、数据来源、是不是模拟业绩、怎么入金和赎回、联系人 |
+
+投资人报告 `Investor_report`，每个投资人一份：
+
+| 页 | 内容 |
+| --- | --- |
+| 1 你的钱 | 现在的市值、本期盈亏、入金以来盈亏、一段“本期发生了什么” |
+| 2 为什么赚或亏 | 每个品种这一期赚了多少、亏了多少，和基准比较 |
+| 3 钱投在哪里 | 期末持仓、现金、各策略的占比，和上一期相比的变化 |
+| 4 计算过程 | 用这位投资人自己的数字，一行一行从期初算到期末 |
+| 5 明细 | 每笔入金、赎回、高水位，和名词解释 |
+
+第 4 页以示例基金的客户B 为例，写成这样（美元，2025-07-31 至 2026-12-11）：
+
+| 步骤 | 金额 | 怎么算 |
+| --- | --- | --- |
+| 入金 | 150,000 | 2025-07-31 收盘后生效 |
+| 加：交易盈亏 | -7,971 | 基金每天的盈亏，按这笔钱占基金的比例分 |
+| 减：管理费 | -2,174 | 每天的市值 × 1% × 天数 ÷ 365，逐日相加 |
+| 减：业绩报酬 | -520 | 2025 年底市值超过入金金额，超过的部分收 5%；2026 年亏损，没有再收 |
+| 等于：期末市值 | 139,335 | 现在全部赎回能拿到的钱 |
+
+**3. 文件夹**
+
+2026-12-31 已经改成下面的结构，标“新增”的在清单里做：
+
+```
+docs/6_fund_record/fund/{基金}/
+  README.md                       基金概要
+  fund.yaml                       基金设置；新增：理念、目标、策略登记
+  investors.csv、flows.csv        投资人、入金和赎回
+  S01_{策略}/                     每个策略一个编号，不重复使用
+    README.md
+    aws_dashboard/  backtest_report/  daily_sim_report/  live_report/
+  raise_report/                   {日期}-raise-report.pdf
+  Investor_report/Client_{代号}/  {日期}-investor-report.pdf；每人一个文件夹，防止发错人（样例已改）
+  commentary/{日期}.md            新增：每期说明，两份报告共用
+  records/                        每天的净值、份额、配比；新增：持仓和按品种的盈亏
+```
+
+真实基金用同样的结构，只在本机和 S3 `fund_record/{基金}/`，不进 git。
+
+**4. 要记录的数据**
+
+| 数据 | 用在哪里 | 现在有没有 | 从哪来，存在哪里 |
+| --- | --- | --- | --- |
+| 交易理念、投资目标、适合谁 | 募资报告 1、2 页 | 没有 | 人工写进 `fund.yaml` |
+| 策略登记：编号、名称、代码 id、开始和结束日 | 两份报告 | 编号只在文件夹名里 | 人工写进 `fund.yaml` |
+| 品种名称、类别、一手值多少钱 | 募资报告 3 页 | 部分有：`config.yaml` 有代码，没有中文名和类别 | 品种信息表，每个品种一行 |
+| 每天每个品种的手数、价格、市值 | 两份报告 3 页 | 实盘、仿真有持仓；回测没有 | 汇总到 `records/holdings.csv` |
+| 每天每个品种的盈亏 | 投资人报告 2 页 | 没有（FR-PERF-003） | 持仓、成交和收盘价，存 `records/instrument-pnl.csv` |
+| 总敞口、保证金 | 募资报告 3、4 页 | 只在调仓记录和日志里 | 调仓记录，存 `records/exposure.csv` |
+| 手续费、滑点、换手率 | 募资报告 5、6 页 | 只在策略自己的记录和日志里 | 策略的记录，存 `records/costs.csv` |
+| 风控上限 | 募资报告 4 页 | 有 | 策略的 `config.yaml` |
+| 现金利息、无风险利率 | 两份报告的收益 | 没有 | Scorecard PR 14 |
+| 每期说明 | 投资人报告 1 页 | 没有 | Portfolio Manager 写 `commentary/` |
+| 发给谁、哪天发的 | 核对和合规 | 部分有：只有生成时间 | `records/issued/` 的 `.json` 加发送日期 |
+
+**5. 更新清单**
+
+- [x] **文件夹和编号**（2026-12-31，还没提交）：策略编号 S01、S02；`sample/` 拆成 `raise_report/`、`Investor_report/`；三种任务报告各一个文件夹；`aws_dashboard/` 样例第一页写明 filter 怎么填
+- [x] **预留位置**（2026-12-31，还没提交）：两个报告文件夹写明是预留；D3.1、Data_architecture README 和 data_registry 标出位置
+- [x] **投资人对账单第一步**（2026-12-31，还没提交）：每个客户一个文件夹；写明钱在哪个策略、买了什么、为什么、什么时候会亏；`fund.yaml` 加策略说明 `profiles` 和品种中文名 `products`
+- [x] **募资报告第一步**（2026-12-31，还没提交）：按上面 7 页的顺序重写，加 100,000 美元的费用例子、每个完整的 12 个月、IS 和 OOS 两段；还缺投资目标、交易所和一手值多少钱、敞口和保证金的实际数字、联系人
+- [ ] **Fund Report PR 1 基金资料**：`fund.yaml` 加理念、目标、适合谁、策略登记；加品种信息表；报告用策略名称，不用代码名。依赖：先定投资目标
+- [ ] **Fund Report PR 2 数据**：每天按品种的持仓、盈亏，加敞口、保证金和成本；先登记新实体、字段和 schema。依赖：无；回测要先保存每天的持仓
+- [ ] **Fund Report PR 3 募资报告**：按上面 7 页重写，生成示例基金的样例。依赖：PR 1、2
+- [ ] **Fund Report PR 4 投资人报告**：按上面 5 页重写，加 `commentary/`，生成客户A、客户B 的样例。依赖：PR 1、2
+- [ ] **Fund Report PR 5 存放和发送**：命令直接写进 `raise_report/`、`Investor_report/Client_{代号}/`，发出的留底加发送日期；S3 用同样的结构。依赖：PR 3、4
+- [ ] **试读**：找一位没参与开发的人回答验收的 4 个问题，按反馈改一轮
+- [ ] **合规确认**：Account Owner 在给第一个外部人看募资报告前找专业人士确认。英国限制向普通投资人推广这类基金，不能直接公开发布；过往业绩不满 12 个月不能展示。依据见 Account Owner 计划里基金 Scorecard 的第 7 部分
+
+### OXS-Strategy dashboard 按基金筛选
+
+- **需求编号**：FR-INFRA-004
+- **谁做**：Developer；Portfolio Manager 验收
+- **为什么改**：现在 4 个 filter 里没有基金，要知道 deployment id 才能只看一个策略；01 节的回撤 alarm、累计收益和每日 PnL 图不跟着 filter 变。改完以后选基金和策略编号就能只看这个策略
+- **范围和接口**：`strategy/deployments.yaml` 加基金和策略编号两个字段，`src/oxs/live` 把它们写进日志，`infra/dashboards.py` 加 filter；要部署 `oxs-compute` 和 `oxs-ops`
+- **待决定**：仓库是公开的，真实基金在 `deployments.yaml` 里只能写代号，代号怎么取由 Account Owner 定
+- **步骤**：
+  1. 登记两个字段并写进日志，旧日志没有这两列，按 deployment id 查
+  2. dashboard 加 `Fund` filter；先试两张图能不能跟着 filter 变，不能就在图的标题里写明
+  3. 收盘后部署，更新 `aws_dashboard/` 样例和它的第一页
+- **验收标准**：在 `Fund` 填一个基金的代号，表格里只剩这个基金的 deployment
+- **大小**：待商定
 
 ### 接入 Linear
 
@@ -147,7 +285,7 @@
   - **现在**：`OXS-Infra` 第 04 节 Research 的说明写“Research 的其他步骤在 Quant Researcher、Quant Developer 本机运行，没有 AWS 耗时和成本日志”，来自 `infra/dashboards.py` 第 274 行。`OXS-Strategy` 没有旧岗位名。
   - **要改什么**：把这句的岗位改成 Researcher、Developer；只改显示的文字，不改 metric、日志查询和告警。
   - **部署**：先跑 `tests/unit_test/infra/`，在 `infra/` 下运行 `npx aws-cdk diff oxs-ops -c env=prod --exclusively`，确认只有 dashboard `OXS-Infra` 有变化，再运行 `npx aws-cdk deploy oxs-ops -c env=prod --exclusively`，不动 `oxs-compute`。这处不急，可以和下一次本来就要部署 `oxs-ops` 的改动一起做。
-  - **部署后**：在 CloudWatch 上看第 04 节的文字，再运行 `make dashboard-examples` 更新 `docs/4_Deployed_Schedule/report_example/2_cloudwatch_dashboard/` 里的样例。
+  - **部署后**：在 CloudWatch 上看第 04 节的文字，再运行 `make dashboard-examples` 更新 `docs/6_fund_record/infra/` 里的样例。
 - **注释和 schema 说明**
   - **现在**：`Dockerfile`、`agent_hypothesis` 的 4 个 Python 文件（`__init__.py`、`compare.py`、`review.py`、`engines/graph.py`）、`simulation/workflow/workflow_bt.py`、`test_graph.py`，以及 D3 的 `economic-hypothesis.schema.json`、`hypothesis-review.schema.json` 的说明文字里有旧名字，都不影响运行。
   - **要改什么**：以后改到这些文件时顺手换掉，不单独做。改 `workflow_bt.py` 开头的 docstring 时，`docs/code-style.md` 里引用它的例子一起改；改 schema 前先确认说明文字会不会发给模型。
@@ -311,6 +449,6 @@ START → supervisor ─┬→ hypothesis agent → supervisor
   1. 在 CloudWatch Logs 里看 `/oxs/oxs-data-update-*` 和 `oxs-live` 的日志，搜 `AccessDenied`；有的话把报错的 S3 key 补进前缀清单
   2. 看 [Infra README](../../../3_architecture/Infra_architecture/README.md) 和 7 个 domain 的 README：搬过去的文字放得对不对、资源表的列够不够用；再看 I1-1、I1-2、I1-3、I5、I2 和 I4-1 几张图
   3. 看 C1、C2、`C3-broker-interface`、`C3-live-rebalance`、`C2_Container/` 的任务流程图和 D4 的 3 张图：照着一张图的编号能不能读懂一个场景；C2 有 49 根箭头，偏密，觉得太乱时决定哪些可以合并
-  4. 看 `6_presentation` 里 `oxs-architecture` 第 9 页和 `core-entity`
+  4. 看 `7_presentation` 里 `oxs-architecture` 第 9 页和 `core-entity`
 - **验收标准**：日志里没有 `AccessDenied`；文档和图没有要改的地方，或要改的已记成新的条目
 - **大小**：待商定

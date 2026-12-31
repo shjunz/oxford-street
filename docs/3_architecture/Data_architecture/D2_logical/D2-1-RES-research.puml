@@ -1,0 +1,79 @@
+@startuml D2-1-RES-research
+' D2.1-RES Logical Data Model 逻辑数据模型：研究（crow's foot）
+' RES 域每个实体的主键、外键、字段和基数。字段的完整定义见 data-dictionary.csv；文件和存储见 D3.1；怎么算出来的见 D4.2。
+' 一条关系只画一次：画在有外键的（或由对方算出的）实体所在的图里；另一端在别的域时画成虚线框，只写主键。
+' 关系直接写在连线上，不编号。
+
+!include ../common/style.iuml
+!include ../common/erd.iuml
+
+title
+<size:22><b>D2.1-RES 逻辑数据模型：研究</b></size>
+<size:14><plain>目的：读了哪些新闻，提出了什么经济假设，Researcher 采纳了没有</plain></size>
+end title
+
+entity "Provider 数据供应商\n<size:11>见 D2.2</size>" as Provider $C_CAT ##[dashed]777777 {
+  * provider <<PK>>
+}
+
+package "RES 研究" $C_RES {
+  entity "RES-1 NewsArticle 新闻" as NewsArticle {
+    * provider : string <<PK,FK>>（fed）
+    * news_id : string <<PK>>（RSS 的 guid）
+    --
+    * feed : string（press_all / speeches）
+    * title : string
+    * link : string（原文网页）
+    * category : string
+    * published_at : datetime（事件时间）
+    body : string（正文；15 天后删掉）
+    * body_bytes : int（正文的 UTF-8 字节数）
+    * downloaded_at : datetime
+  }
+  entity "RES-2 NewsSummary 新闻摘要" as NewsSummary {
+    * provider / news_id : string <<PK,FK>>
+    * run_id : string <<PK>>
+    --
+    * relevant : bool（过滤结果）
+    * summary : string（relevant 为 false 时为空）
+    * model / prompt_version : string
+  }
+  entity "RES-3 EconomicHypothesis 经济假设" as EconomicHypothesis {
+    * hypothesis_id : string <<PK>>
+    --
+    * run_id : string
+    * trading_day : date
+    * created_at : datetime
+    * economic_logic / mechanism : string
+    * instruments : string[]
+    * expected_direction : up | down | spread
+    * horizon_days : int
+    * cited_news_ids : string[] <<FK>>
+    * model / prompt_version : string
+    * cost_usd / capped / proposed（那次运行的费用、是否触顶、是否做完提出假设）
+    engine : native | langgraph
+    critique : verdict、reason、revisions（只有 langgraph 写）
+  }
+  entity "RES-4 HypothesisReview 假设评审" as HypothesisReview {
+    * hypothesis_id : string <<PK,FK>>
+    * reviewed_at : datetime <<PK>>
+    --
+    * reviewer : string
+    * status : pending | adopted | rejected
+    reason : string（rejected 时必填）
+  }
+}
+
+NewsArticle ||--o{ NewsSummary : 每次运行一条摘要
+NewsArticle }|--o{ EconomicHypothesis : 一条假设引用 1 篇或多篇新闻
+EconomicHypothesis ||--o{ HypothesisReview : 只追加，最新一条是当前状态
+Provider ||--o{ NewsArticle : 提供新闻
+
+legend top left
+  <b>箭头怎么看</b>　连线没有箭头，表示两个实体的记录怎么对应，不是数据流；两端的符号 = 另一端的 1 条记录对应这一端几条
+!include ../common/erd-legend.iuml
+  <b>虚线框</b>　别的域的实体，只写主键；全部字段看框里写的那张图
+  <b>只追加</b>　经济假设写下后不改；最新一条 HypothesisReview 是当前状态，没有评审记录的假设是待看
+endlegend
+
+@enduml

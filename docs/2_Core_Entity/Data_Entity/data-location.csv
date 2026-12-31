@@ -1,0 +1,56 @@
+﻿域,实体编号,中文名,实体,是什么,S3 文件夹,文件,本机文件夹,保留多久,备注
+参考数据,REF-1,证券,Instrument,一个可交易的合约，ID 不随代码变,gold/instrument/,instrument.parquet,data/gold/instrument/,当前版本永不删除，旧版本 30 天后删除,
+参考数据,REF-2,代码有效期,InstrumentIdentifier,某个代码在某段时间指向哪个证券,gold/instrument_identifier/,instrument_identifier.parquet,data/gold/instrument_identifier/,当前版本永不删除，旧版本 30 天后删除,
+参考数据,REF-3,交易日历,TradingSession,品种每个交易日的交易时段,gold/trading_session/year={YYYY}/,trading_session.parquet,data/gold/trading_session/year={YYYY}/,当前版本永不删除，旧版本 30 天后删除,
+参考数据,REF-4,换月日历,RollSchedule,到期月合约最晚哪天换月、换到哪个合约；本系统算出,gold/roll_schedule/,roll_schedule.parquet,data/gold/roll_schedule/,当前版本永不删除，旧版本 30 天后删除,
+市场数据,MKT-1,日线,DailyBar,证券每个交易日的价格和成交量,gold/daily_bar/year={YYYY}/,daily_bar.parquet,data/gold/daily_bar/year={YYYY}/,当前版本永不删除，旧版本 30 天后删除,
+市场数据,MKT-2,共享特征,FeatureValue,多个策略共用的特征值，由日线算出；本系统算出,feature/{feature_set}/v{n}/year={YYYY}/,feature.parquet,data/feature/{feature_set}/v{n}/year={YYYY}/,当前版本永不删除，旧版本 30 天后删除,
+市场数据,MKT-3,日内 K 线,IntradayBar,连续期货每根日内 K 线的价格和成交量,gold/intraday_bar/date={YYYY-MM-DD}/,intraday_bar.parquet,data/gold/intraday_bar/date={YYYY-MM-DD}/,当前版本永不删除，旧版本 30 天后删除,
+策略与调仓,STR-1,策略,Strategy,参数、调仓频率、品种池；以策略配置为准,strategy/strategy_example/,config.yaml,strategy/strategy_example/,永不删除,别的策略：把 strategy_example 换成策略名
+策略与调仓,STR-2,品种池成员,UniverseMembership,某品种的连续合约在某段时间属于某策略；以策略配置为准,strategy/strategy_example/,config.yaml,strategy/strategy_example/,永不删除,别的策略：把 strategy_example 换成策略名
+策略与调仓,STR-3,调仓运行,Run,策略在一个交易日的一次调仓；本系统产生,strategy/strategy_example/records/,{exec_session}T{HHMM}-rebalance.json,strategy/strategy_example/records/,永不删除，旧版本也保留,别的策略：把 strategy_example 换成策略名；以后新建的 deployment 在 strategy/{策略}/deployments/{id}/records/
+策略与调仓,STR-4,目标权重,TargetWeight,一次调仓里每个证券的权重；本系统产生,strategy/strategy_example/records/,{exec_session}T{HHMM}-rebalance.json,strategy/strategy_example/records/,永不删除，旧版本也保留,别的策略：把 strategy_example 换成策略名；以后新建的 deployment 在 strategy/{策略}/deployments/{id}/records/；和 STR-3 在同一个文件里
+策略与调仓,STR-5,仿真盈亏,SimPnl,当天代码和数据算出的仿真收益；本系统产生，写下后不改,strategy/strategy_example/records/,sim-pnl.csv,strategy/strategy_example/records/,永不删除，旧版本也保留,别的策略：把 strategy_example 换成策略名
+策略与调仓,STR-6,仿真持仓,SimPosition,仿真在收盘时的持仓和价格；本系统产生，写下后不改,strategy/strategy_example/records/,sim-positions.csv,strategy/strategy_example/records/,永不删除，旧版本也保留,别的策略：把 strategy_example 换成策略名
+策略与调仓,STR-7,部署,Deployment,一个策略在一个账户上的一段运行；以 deployment 登记为准,—,deployments.yaml,strategy/,永不删除,只在 git 仓库
+执行与账户,EXE-1,订单,Order,下单意图和去重：以本系统为准；状态：以 IBKR 为准,strategy/strategy_example/records/,ibkr-orders.json,strategy/strategy_example/records/,永不删除，旧版本也保留,别的策略：把 strategy_example 换成策略名；以后新建的 deployment 在 strategy/{策略}/deployments/{id}/records/
+执行与账户,EXE-2,成交,Fill,订单的一笔成交；以 IBKR 为准,strategy/strategy_example/records/,ibkr-fills.json,strategy/strategy_example/records/,永不删除，旧版本也保留,别的策略：把 strategy_example 换成策略名；以后新建的 deployment 在 strategy/{策略}/deployments/{id}/records/
+执行与账户,EXE-3,账户净值,EquitySnapshot,策略每个交易日的净值；以 IBKR 为准,strategy/strategy_example/records/,ibkr-equity.csv,strategy/strategy_example/records/,永不删除，旧版本也保留,别的策略：把 strategy_example 换成策略名；以后新建的 deployment 在 strategy/{策略}/deployments/{id}/records/
+执行与账户,EXE-4,持仓快照,PositionSnapshot,下单前、收盘后的持仓和价格；以 IBKR 为准,strategy/strategy_example/records/,ibkr-positions.csv,strategy/strategy_example/records/,永不删除，旧版本也保留,别的策略：把 strategy_example 换成策略名；以后新建的 deployment 在 strategy/{策略}/deployments/{id}/records/
+执行与账户,EXE-5,策略每日盈亏,StrategyPnl,按持仓和成交算的实盘收益；本系统算出,strategy/strategy_example/records/,strategy-pnl.csv,strategy/strategy_example/records/,永不删除，旧版本也保留,别的策略：把 strategy_example 换成策略名；以后新建的 deployment 在 strategy/{策略}/deployments/{id}/records/
+执行与账户,EXE-6,收益归因,PerformanceAttribution,实盘和仿真差多少、差在哪；本系统算出,strategy/strategy_example/records/,performance-attribution.csv,strategy/strategy_example/records/,永不删除，旧版本也保留,别的策略：把 strategy_example 换成策略名；以后新建的 deployment 在 strategy/{策略}/deployments/{id}/records/
+执行与账户,EXE-7,合约收盘价,ClosePrice,策略交易过的合约每个交易日的收盘价；以 IBKR 为准,strategy/strategy_example/records/,ibkr-closes.csv,strategy/strategy_example/records/,永不删除，旧版本也保留,别的策略：把 strategy_example 换成策略名；以后新建的 deployment 在 strategy/{策略}/deployments/{id}/records/
+执行与账户,EXE-8,IBKR 对账,Reconciliation,OXS 盈亏和 IBKR 净值变化并排，互不覆盖；本系统算出,strategy/strategy_example/records/,ibkr-reconciliation.csv,strategy/strategy_example/records/,永不删除，旧版本也保留,别的策略：把 strategy_example 换成策略名；以后新建的 deployment 在 strategy/{策略}/deployments/{id}/records/
+执行与账户,EXE-9,切换结算,Settlement,平仓、没有挂单、手续费都到了才能关闭；本系统算出,strategy/strategy_example/records/,settlement.json,strategy/strategy_example/records/,永不删除，旧版本也保留,别的策略：把 strategy_example 换成策略名；以后新建的 deployment 在 strategy/{策略}/deployments/{id}/records/
+执行与账户,EXE-10,账户保证金,MarginSnapshot,下单前、收盘后的保证金和流动性；以 IBKR 为准,strategy/strategy_example/records/,ibkr-margin.csv,strategy/strategy_example/records/,永不删除，旧版本也保留,别的策略：把 strategy_example 换成策略名；以后新建的 deployment 在 strategy/{策略}/deployments/{id}/records/
+执行与账户,EXE-11,订单状态变化,OrderEvent,连着 IBKR 时收到的每次状态变化；以 IBKR 为准,strategy/strategy_example/records/,ibkr-order-events.csv,strategy/strategy_example/records/,永不删除，旧版本也保留,别的策略：把 strategy_example 换成策略名；以后新建的 deployment 在 strategy/{策略}/deployments/{id}/records/
+研究,RES-1,新闻,NewsArticle,一篇新闻稿、FOMC 声明或讲话；全文只存 15 天,providers/fed/bronze/news/,{download_date}_feed={feed}.jsonl,data/providers/fed/bronze/news/,15 天后删除,全文，只在 fed
+研究,RES-1,新闻,NewsArticle,一篇新闻稿、FOMC 声明或讲话；全文只存 15 天,research/news/date={YYYY-MM-DD}/,index.jsonl,data/research/news/date={YYYY-MM-DD}/,永不删除，Glacier Instant Retrieval,标题、链接、发布时间
+研究,RES-2,新闻摘要,NewsSummary,一次运行给一篇新闻写的摘要；本系统写出,research/news/date={YYYY-MM-DD}/,summary.jsonl,data/research/news/date={YYYY-MM-DD}/,永不删除，Glacier Instant Retrieval,
+研究,RES-3,经济假设,EconomicHypothesis,经济逻辑、传导机制、涉及品种、预期方向和时间；本系统写出，写下后不改,research/hypothesis/date={YYYY-MM-DD}/,{run_id}.json,data/research/hypothesis/date={YYYY-MM-DD}/,永不删除,
+研究,RES-4,假设评审,HypothesisReview,采纳或否决，和否决原因；以 Researcher 为准，只追加,research/hypothesis_review/{hypothesis_id}/,{reviewed_at}.json,data/research/hypothesis_review/{hypothesis_id}/,永不删除,
+基金,FND-1,基金,Fund,设置：盈亏来源、费率、基准、赎回规则；以 fund.yaml 为准,fund_record/fund_example/,fund.yaml,docs/6_fund_record/fund/fund_example/,永不删除，旧版本也保留,示例基金只在本机，S3 上还没有真实基金
+基金,FND-2,投资人,Investor,用代号，可以是基金管理人自己,fund_record/fund_example/,investors.csv,docs/6_fund_record/fund/fund_example/,永不删除，旧版本也保留,示例基金只在本机，S3 上还没有真实基金
+基金,FND-3,资金进出,CapitalFlow,一笔入金、赎回或更正，只追加,fund_record/fund_example/,flows.csv,docs/6_fund_record/fund/fund_example/,永不删除，旧版本也保留,示例基金只在本机，S3 上还没有真实基金
+基金,FND-4,基金每日表现,FundDaily,盈亏、每份价格、费用、净值；本系统算出,fund_record/fund_example/records/,fund-daily.csv,docs/6_fund_record/fund/fund_example/records/,永不删除，旧版本也保留,示例基金只在本机，S3 上还没有真实基金
+基金,FND-5,每笔入金的份额,InvestorLot,份数、高水位、业绩报酬、市值；本系统算出,fund_record/fund_example/records/,investor-lots.csv,docs/6_fund_record/fund/fund_example/records/,永不删除，旧版本也保留,示例基金只在本机，S3 上还没有真实基金
+基金,FND-6,资金配比,Allocation,每个策略和现金占净值多少；本系统算出,fund_record/fund_example/records/,allocation.csv,docs/6_fund_record/fund/fund_example/records/,永不删除，旧版本也保留,示例基金只在本机，S3 上还没有真实基金
+基金,FND-7,发出的报告,IssuedReport,Scorecard 或对账单，发出后不改,fund_record/fund_example/records/issued/,{最后交易日}-scorecard.pdf、-statement-{投资人}.pdf + 同名 .json,docs/6_fund_record/fund/fund_example/records/issued/,永不删除，旧版本也保留,示例基金只在本机，S3 上还没有真实基金
+数据目录与运行元数据,CAT-1,数据供应商,Provider,数据从哪一家来,providers/ibkr/metadata/,provider.yaml,data/providers/ibkr/metadata/,永不删除,Fed 的数据：把 ibkr 换成 fed
+数据目录与运行元数据,CAT-2,供应商数据表,ProviderDataset,一种 API 请求返回的数据,providers/ibkr/metadata/,datasets.csv,data/providers/ibkr/metadata/,永不删除,Fed 的数据：把 ibkr 换成 fed
+数据目录与运行元数据,CAT-3,字段,ProviderField,供应商表的一个字段和代码表,providers/ibkr/metadata/,fields.csv、codes.csv,data/providers/ibkr/metadata/,永不删除,Fed 的数据：把 ibkr 换成 fed
+数据目录与运行元数据,CAT-4,字段映射,FieldMap,供应商字段 → 标准字段（契约）,providers/ibkr/metadata/,field_map.csv,data/providers/ibkr/metadata/,永不删除,Fed 的数据：把 ibkr 换成 fed
+数据目录与运行元数据,CAT-5,数据文件,DataFile,每个保存下来的数据文件,providers/ibkr/bronze/{dataset}/,{download_date}_{filters}.csv,data/providers/ibkr/bronze/{dataset}/,永不删除,Fed 的数据：把 ibkr 换成 fed
+数据目录与运行元数据,CAT-6,下载记录,DownloadRecord,一个 bronze 文件的下载条件和时间,providers/ibkr/bronze/{dataset}/,{download_date}_{filters}.json,data/providers/ibkr/bronze/{dataset}/,永不删除,Fed 的数据：把 ibkr 换成 fed
+数据目录与运行元数据,CAT-7,清洗记录,CleanRecord,一个 gold 文件的日期范围和来源,gold/,每个 .parquet 旁边的同名 .json,data/gold/,当前版本永不删除，旧版本 30 天后删除,
+数据目录与运行元数据,CAT-8,特征记录,FeatureRecord,一个 feature 文件的特征定义和来源,feature/,每个 .parquet 旁边的同名 .json,data/feature/,当前版本永不删除，旧版本 30 天后删除,
+数据目录与运行元数据,CAT-9,运行审计,AuditLog,一次任务写了哪些文件,providers/ibkr/_meta/audit/,{run_id}.json,data/providers/ibkr/_meta/audit/,永不删除,Fed 的数据：把 ibkr 换成 fed
+数据目录与运行元数据,CAT-9,运行审计,AuditLog,一次任务写了哪些文件,research/_meta/audit/,{run_id}.json,data/research/_meta/audit/,永不删除,
+数据目录与运行元数据,CAT-9,运行审计,AuditLog,一次任务写了哪些文件,strategy/strategy_example/_meta/audit/,{run_id}.json,strategy/strategy_example/_meta/audit/,永不删除,别的策略：把 strategy_example 换成策略名
+数据目录与运行元数据,CAT-10,写入对象,ObjectEntry,一次任务写的一个对象和版本,providers/ibkr/_meta/audit/,{run_id}.json,data/providers/ibkr/_meta/audit/,永不删除,Fed 的数据：把 ibkr 换成 fed
+数据目录与运行元数据,CAT-10,写入对象,ObjectEntry,一次任务写的一个对象和版本,research/_meta/audit/,{run_id}.json,data/research/_meta/audit/,永不删除,
+数据目录与运行元数据,CAT-10,写入对象,ObjectEntry,一次任务写的一个对象和版本,strategy/strategy_example/_meta/audit/,{run_id}.json,strategy/strategy_example/_meta/audit/,永不删除,别的策略：把 strategy_example 换成策略名
+数据目录与运行元数据,CAT-11,报告,Report,回测报告、每日回测收益、表现评估报告,strategy/strategy_example/records/,{last_session}-backtest_IS-{起止}_OOS-{起止}.pdf,strategy/strategy_example/records/,永不删除，旧版本也保留,别的策略：把 strategy_example 换成策略名
+数据目录与运行元数据,CAT-11,报告,Report,回测报告、每日回测收益、表现评估报告,strategy/strategy_example/records/,backtest-returns.csv,strategy/strategy_example/records/,永不删除，旧版本也保留,别的策略：把 strategy_example 换成策略名
+数据目录与运行元数据,CAT-11,报告,Report,回测报告、每日回测收益、表现评估报告,strategy/strategy_example/records/,{last_session}-live-trading.pdf,strategy/strategy_example/records/,永不删除，旧版本也保留,别的策略：把 strategy_example 换成策略名
+数据目录与运行元数据,CAT-12,账户 fence,AccountFence,现在占着账户的 deployment,accounts/{account}/_meta/,deployment.json,—,永不删除，旧版本也保留,

@@ -3,7 +3,7 @@
 本文放 Account Owner 还没做完的事，做完一件就移进 [history/](history/)。格式和规则见 [5_CICD](../../README.md) 第 3 节。
 
 - **负责人**：zsj
-- **最后更新**：2026-12-30
+- **最后更新**：2026-12-31
 
 ## 1. 想法
 
@@ -25,9 +25,9 @@
 - **进度**：PR 12、13 的代码和文档 2026-12-30 写完，等验收，见第 3 节；这里剩下 PR 14、15
 - **范围和接口**：模块 `src/oxs/fund` 已有；PR 14 改 `src/oxs/etl`，PR 15 改 `src/oxs/live` 和下单用的资金
 - **已决定**（12-30）：
-  - 现在只有自己家里的钱，没有外部资金；示例用资金A、资金B 两个虚拟客户
+  - 现在只有自己家里的钱，没有外部资金；示例用客户A、客户B 两个虚拟客户
   - 随时可以赎回，当天收盘后生效
-  - 基金管理人自己的钱收不收费是参数 `manager_pays_fees`，示例里是不收；资金A、资金B 按虚拟费率收
+  - 基金管理人自己的钱收不收费是参数 `manager_pays_fees`，示例里是不收；客户A、客户B 按虚拟费率收
   - PR 12、13 排在期货 PR 5–9 前面
 - **待决定**：
   - paper 账户是否计提利息、一个 Gateway 登录能否读所有 additional account，在 PR 14 里验证
@@ -106,7 +106,7 @@ PR 15 必须做的原因：现在每个 deployment 从头到尾只用一个资�
 
 实体已登记在 [data_registry.md](../../../2_Core_Entity/Data_Entity/data_registry.md) 的 `FND` 域（FND-1 到 FND-7），存放位置见 R6。以下决定继续有效：
 
-- **隐私**：仓库是公开的（AD-42），投资人和真钱金额不进 git。报告和文件名只用代号，真实姓名只在 S3 的 Investor 里；`.gitignore` 只放行 `fund_record/example/`。
+- **隐私**：仓库是公开的（AD-42），投资人和真钱金额不进 git。报告和文件名只用代号，真实姓名只在 S3 的 Investor 里；`.gitignore` 只放行 `docs/6_fund_record/fund/fund_example/`。
 - **权限**：只有 Account Owner 和 Developer 能读 S3 的 `fund_record/`；`oxs-live`、`oxs-research` 不给权限。
 - **重算**：FundDaily、InvestorLot、Allocation 每次都从头重算。和上次保存的不同时打印从哪天起不同，不覆盖已发出的 PDF。
 - **改资金的记录存 S3**（PR 15）：沿用 12-26 的决定，因为真钱的资金数不能写进公开的 `strategy/deployments.yaml`。
@@ -184,7 +184,7 @@ risk_free:                       # 算 Sharpe、Sortino 和超额收益
 - **范围和接口**：模块 `src/oxs/fund`，在本机手动运行，不部署；其他模块的代码没有改
 - **待决定**：无
 - **步骤**：
-  - Account Owner 看 [样例](../../../4_Deployed_Schedule/report_example/1_Fund_scorecard/) 的内容和排版
+  - Account Owner 看样例里的数字：[募资报告](../../../6_fund_record/fund/fund_example/raise_report/)、[投资人报告](../../../6_fund_record/fund/fund_example/Investor_report/)；两份报告都已写明钱怎么运作（12-31），还没做的部分见 [Ops 的计划](../../5_Ops/next_update/next_update.md)的“基金报告重新设计”
   - Risk 用手算核对一笔入金的管理费、业绩报酬和高水位
   - 都通过后合并，移进 `history/` 并写上贡献
 - **验收标准**：见上面"基金 Scorecard"的 3 条，已由 `tests/unit_test/fund/` 检查

@@ -7,7 +7,7 @@
 | 部分 | 内容 | 对应的图 |
 |---|---|---|
 | R1 | 域 | D1 |
-| R2 | 实体 | D1、D2.1、D2.2 |
+| R2 | 实体 | D1、D2.1（每个业务域一张）、D2.2 |
 | R3 | 数据集 | D4.2 |
 | R6 | 追溯矩阵：实体 → 数据集 → 物理对象 → 步骤 | D2、D4.2、D3.1 |
 | R7 | 术语统一 | 全部 |
@@ -110,7 +110,9 @@
 
 **资金进出只追加**：CapitalFlow 写进去以后不改；录错了追加一条更正（`voids` 写要撤掉的编号），再追加一条对的。FundDaily、InvestorLot、Allocation 每次都从第一天重算并覆盖，和上次保存的不同时打印从哪天起不同；已经发出去的报告（IssuedReport）不覆盖。
 
-**基金的真实数据不进 git**：仓库是公开的，`fund_record/` 里只有示例基金 `fund_record/example/` 进 git，它的资金A、资金B 是虚拟客户。
+**基金的真实数据不进 git**：仓库是公开的，本机的基金文件夹是 `docs/6_fund_record/fund/{fund}/`，S3 上是 `fund_record/{fund}/`；只有示例基金 `fund_example` 进 git，它的客户A、客户B 是虚拟客户。
+
+**基金报告只留位置**：募资报告、投资人报告的新内容和它们要用的数据（按品种的持仓和盈亏、敞口、成本、每期说明）现在不记录，也不进 R2；存放位置在 D3.1 上用灰色虚线框标出，开始做时再加实体。
 
 **特征只按最新 gold 算**：gold 修订后重算并覆盖，不像 gold 那样带 known_from，所以不能还原过去某一时刻算出的值。要保留旧结果就写新版本 `v{n}`。
 
@@ -167,7 +169,7 @@
 
 ## R6 追溯矩阵
 
-追溯矩阵指每个实体从 D2 的实体到 D4.2 的数据集、再到 D3.1 存放对象的对应。**存放对象**是 D3.1 的 key（省略桶名）。一个实体只有一个目标存放位置。
+追溯矩阵指每个实体从 D2 的实体到 D4.2 的数据集、再到 D3.1 存放对象的对应。**存放对象**是 D3.1 的 key（省略桶名）。一个实体只有一个目标存放位置。只想查一个实体在哪个文件夹时，看 [data-location.csv](data-location.csv)。
 
 实盘的实体（Run、TargetWeight、Order、OrderEvent、Fill、EquitySnapshot、PositionSnapshot、MarginSnapshot、StrategyPnl、PerformanceAttribution、ClosePrice、Reconciliation、Settlement 和表现评估报告）按 deployment 存放：下表的 `strategy/{name}/records/` 对它们指 deployment 文件夹 `strategy/{name}/deployments/{id}/records/`，运行审计同样在 `deployments/{id}/_meta/audit/`；`strategy/deployments.yaml` 出现之前的 deployment 的 id 就是策略名，文件夹就是策略文件夹，所以原有文件的 key 不变。SimPnl、SimPosition 和回测报告属于策略，仍在策略文件夹。
 
@@ -177,7 +179,7 @@
 | REF-2 InstrumentIdentifier | `gold.instrument_identifier` | `gold/instrument_identifier/instrument_identifier.parquet` | MD4 | MD5、RB4.1、人工下载 |
 | REF-3 TradingSession | `gold.trading_session` | `gold/trading_session/year={YYYY}/trading_session.parquet` | MD4 | MD4（算换月日历）、人工下载 |
 | REF-4 RollSchedule | `gold.roll_schedule` | `gold/roll_schedule/roll_schedule.parquet` | MD4 | 人工下载 |
-| MKT-1 DailyBar | `gold.daily_bar` | `gold/daily_bar/year={YYYY}/daily_bar.parquet` | MD6 | MD7、RB4.2、BT1、DS1、FS2、人工下载 |
+| MKT-1 DailyBar | `gold.daily_bar` | `gold/daily_bar/year={YYYY}/daily_bar.parquet` | MD6 | MD7、RB4.2、BT1、DS1、FS2、FS4、FS5、人工下载 |
 | MKT-3 IntradayBar | `gold.intraday_bar` | `gold/intraday_bar/date={YYYY-MM-DD}/intraday_bar.parquet` | MD6 | — |
 | MKT-2 FeatureValue | `feature.{feature_set}` | `feature/{feature_set}/v{n}/year={YYYY}/feature.parquet` | MD7 | RB4.2、BT1、DS1 |
 | STR-1 Strategy | `src.strategy_config` | `strategy/{name}/config.yaml` | 人工 | RB1、MD7（特征定义） |
@@ -185,11 +187,11 @@
 | STR-3 Run | `run_output.run` | `strategy/{name}/records/{exec_session}T{HHMM}-rebalance.json` | RB15 | PF5 |
 | STR-4 TargetWeight | `run_output.target_weight` | 同 Run（内嵌） | RB15 | — |
 | STR-5 SimPnl | `run_output.sim_pnl` | `strategy/{name}/records/sim-pnl.csv` | DS2 | PF7 |
-| STR-6 SimPosition | `run_output.sim_position` | `strategy/{name}/records/sim-positions.csv` | DS2 | PF7 |
+| STR-6 SimPosition | `run_output.sim_position` | `strategy/{name}/records/sim-positions.csv` | DS2 | PF7、FS4、FS5（只有回测基金） |
 | EXE-1 Order | `run_output.order` | `strategy/{name}/records/ibkr-orders.json` | RB7.3、RB14、PF3 | RB13、PF6、PF8 |
 | EXE-2 Fill | `run_output.fill` | `strategy/{name}/records/ibkr-fills.json` | RB7.3、PF3 | PF6、PF8 |
 | EXE-3 EquitySnapshot | `run_output.equity_snapshot` | `strategy/{name}/records/ibkr-equity.csv` | RB2、PF4 | 人工对账 |
-| EXE-4 PositionSnapshot | `run_output.position_snapshot` | `strategy/{name}/records/ibkr-positions.csv` | RB8、PF4 | PF8 |
+| EXE-4 PositionSnapshot | `run_output.position_snapshot` | `strategy/{name}/records/ibkr-positions.csv` | RB8、PF4 | PF8、FS4、FS5 |
 | EXE-5 StrategyPnl | `run_output.strategy_pnl` | `strategy/{name}/records/strategy-pnl.csv` | PF6 | RB6、PF8、PF9、FS2 |
 | EXE-6 PerformanceAttribution | `run_output.performance_attribution` | `strategy/{name}/records/performance-attribution.csv` | PF8 | PF9 |
 | EXE-7 ClosePrice | `run_output.close_price` | `strategy/{name}/records/ibkr-closes.csv` | PF6 | PF6、PF8、PF9 |
@@ -209,12 +211,12 @@
 | RES-2 NewsSummary | `research.news_summary` | `research/news/date={YYYY-MM-DD}/summary.jsonl`（Glacier Instant Retrieval） | HY3 | HY1（agent 阶段查以前的新闻） |
 | RES-3 EconomicHypothesis | `research.hypothesis` | `research/hypothesis/date={YYYY-MM-DD}/{run_id}.json` | HY3 | HY1、HY4 |
 | RES-4 HypothesisReview | `research.hypothesis_review` | `research/hypothesis_review/{hypothesis_id}/{reviewed_at}.json` | HY5 | HY1、HY4 |
-| FND-1 Fund | `fund.fund` | `fund_record/{fund}/fund.yaml` | 人工 | FS2 |
+| FND-1 Fund | `fund.fund` | `fund_record/{fund}/fund.yaml` | 人工 | FS2、FS4、FS5 |
 | FND-2 Investor | `fund.investor` | `fund_record/{fund}/investors.csv` | 人工 | FS1、FS2 |
 | FND-3 CapitalFlow | `fund.capital_flow` | `fund_record/{fund}/flows.csv` | FS1 | FS2 |
 | FND-4 FundDaily | `fund.fund_daily` | `fund_record/{fund}/records/fund-daily.csv` | FS3 | FS4、FS5 |
 | FND-5 InvestorLot | `fund.investor_lot` | `fund_record/{fund}/records/investor-lots.csv` | FS3 | FS5 |
-| FND-6 Allocation | `fund.allocation` | `fund_record/{fund}/records/allocation.csv` | FS3 | FS4 |
+| FND-6 Allocation | `fund.allocation` | `fund_record/{fund}/records/allocation.csv` | FS3 | FS4、FS5 |
 | FND-7 IssuedReport | `fund.issued_report` | `fund_record/{fund}/records/issued/{最后交易日}-scorecard.pdf`、`{最后交易日}-statement-{投资人}.pdf`，各带一个同名 `.json`；没有发出去的报告在 `records/` 里，随时可以重算，不算实体 | FS4、FS5（`--issue`） | 人工 |
 | CAT-12 AccountFence | — | `accounts/{account}/_meta/deployment.json`；账户锁 `accounts/{account}/_meta/lock` | RB7、PF1–PF4（第一次运行时占用）、PF9（结算后释放） | RB7、RB14、PF1–PF4 |
 
@@ -226,7 +228,7 @@ C4 图上的"调仓请求记录 JSON""IBKR 订单账本""IBKR 成交账本""IBKR
 
 | 规范写法 | 不再使用的写法 |
 |---|---|
-| D2.1 逻辑数据模型：业务实体 | 业务 ERD、domain-erd、D1a |
+| D2.1-REF、D2.1-MKT、D2.1-STR、D2.1-EXE、D2.1-RES、D2.1-FND 逻辑数据模型（每个业务域一张，合称 D2.1） | 逻辑数据模型：业务实体、业务 ERD、domain-erd、D1a |
 | D2.2 逻辑数据模型：数据目录与运行元数据 | 元数据 ERD、metadata-erd、D1b |
 | D4.2 数据集血缘 | 数据血缘图、data-lineage、D0 |
 | D3.1 存储布局 | 目标存储布局、storage-layout、物理设计、D3-physical-design |

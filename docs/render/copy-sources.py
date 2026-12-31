@@ -10,7 +10,7 @@ docs/3_architecture/Test_architecture/ written by test-diagrams.py, the run-time
 it is a report output or presentation (.pdf), a slide deck (.pptx), a Python script (.py: render scripts, provider checks
 and the presentation generator), a README.md other than the one of 2_Core_Entity/, a .csv other than the
 classification tables of 2_Core_Entity/ (KEEP_CSV_NAMES; report examples, provider checks),
-the presentation previews (.preview/) or a cache (__pycache__/, .mplconfig/, .pyc, .DS_Store). Anything else in docs/copy/ is removed.
+the fund folders (PRIVATE_DIRS), the presentation previews (.preview/) or a cache (__pycache__/, .mplconfig/, .pyc, .DS_Store). Anything else in docs/copy/ is removed.
 
 Run once by `make docs-copy`, or keep running by `make docs-copy-watch` (checks every second):
 
@@ -41,7 +41,10 @@ SKIP_SUFFIXES = {".svg", ".pdf", ".py", ".pyc", ".pptx"}
 SKIP_NAMES = {".DS_Store", "run-timeline.json", "README.md"}
 
 # The only .csv files copied: the classification tables of 2_Core_Entity/
-KEEP_CSV_NAMES = {"data-dictionary.csv", "roles.csv"}
+KEEP_CSV_NAMES = {"data-dictionary.csv", "roles.csv", "role-data.csv"}
+
+# Folders, relative to docs/, never copied: the names and money of the investors of a real fund are there
+PRIVATE_DIRS = [Path("6_fund_record/fund")]
 
 # Files, relative to docs/, copied although their name is skipped above
 KEEP_FILES = {Path("2_Core_Entity/README.md")}
@@ -58,7 +61,7 @@ SEPARATOR = "__"
 
 # True if a file under docs/ is written by hand, not generated or cache
 def _is_source(rel):
-    if any(part in SKIP_DIRS for part in rel.parts):
+    if any(part in SKIP_DIRS for part in rel.parts) or any(rel.is_relative_to(d) for d in PRIVATE_DIRS):
         return False
     if rel in KEEP_FILES:
         return True
