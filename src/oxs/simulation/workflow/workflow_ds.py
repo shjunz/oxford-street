@@ -33,8 +33,8 @@ import pandas as pd
 
 from oxs.etl.gold import read_table
 from oxs.runtime import storage
-from oxs.simulation.workflow.workflow_bt import _completed_sessions
 from oxs.simulation.simulation_engine import simulate_detail, simulation_costs
+from oxs.simulation.workflow.workflow_bt import _completed_sessions
 from oxs.strategy_loader.loader import load_strategy
 
 # %%

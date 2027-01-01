@@ -383,6 +383,7 @@ def save_registry(deployments, path=None):
     path = path or registry_path()
     check_registry(deployments)
 
+    # Time as ISO text in seconds, None if not set
     def stamp(moment):
         return moment.isoformat(timespec="seconds") if moment is not None else None
 

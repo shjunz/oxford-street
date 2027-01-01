@@ -52,7 +52,7 @@ flowchart TD
 
 Business Workflow 指盈亏、滑点、收益归因和回撤降仓的计算规则。
 
-**场景和步骤**：本 container 的代码执行 [Workflow_RB](../../../../docs/3_architecture/System_architecture/C2_Container/RB_Rebalance/Workflow_RB.svg) 的 RB6，[Workflow_PF](../../../../docs/3_architecture/System_architecture/C2_Container/PF_Performance/Workflow_PF.svg) 的 PF6、PF8–PF9；编号和每一步的转移数据见 [workflow_registry.md](../../../../docs/2_Core_Entity/Workflow_Entity/workflow_registry.md)。
+**场景和步骤**：本 container 的代码执行 [Workflow_RB](../../../../docs/3_architecture/System_architecture/C2_Container/9_Workflows/3_AWS/RB_Rebalance/Workflow_RB.svg) 的 RB6，[Workflow_PF](../../../../docs/3_architecture/System_architecture/C2_Container/9_Workflows/3_AWS/PF_Performance/Workflow_PF.svg) 的 PF6、PF8–PF9；编号和每一步的转移数据见 [workflow_registry.md](../../../../docs/2_Core_Entity/Workflow_Entity/workflow_registry.md)。
 
 ![C3 Post-trade 风控](../../../../docs/3_architecture/System_architecture/C3_Component/C3-risk-post-trade.svg)
 
@@ -195,4 +195,4 @@ Current Status & Roadmap 指已经能用的功能、现在的限制和计划。
 - **C4 代码图**：![C4 Post-trade 风控](../../../../docs/3_architecture/System_architecture/C4_Code/C4-risk-post-trade.svg)
 - **运行**：共享库，自己不运行。由 [oxs.live](../../live/README.md) 的 `performance` 在收盘后调用；只有 `drawdown.py` 由 `rebalance` 在风控检查之前调用（`risk_live_drawdown`）。
 - **文件**：`fills.py`、`strategy_pnl.py`（PF6）、`attribution.py`（PF8）、`live_report.py`、`performance_metrics.py`、`report_table.py`（PF9）、`drawdown.py`。
-- **相同的文件**：`performance_metrics.py`、`report_table.py` 和 [oxs.simulation](../../simulation/README.md) 里的同名文件内容相同，要一起改，`tests/1_unit_test/test_copies.py` 会检查。
+- **相同的文件**：`performance_metrics.py`、`report_table.py` 和 [oxs.simulation](../../simulation/README.md) 里的同名文件内容相同，要一起改，`tests/3_unit_test/test_copies.py` 会检查。

@@ -32,9 +32,9 @@ from datetime import datetime, timezone
 
 import pandas as pd
 
+from oxs.etl.extraction.market.extract_market import REBALANCE_DATASETS
 from oxs.etl.feature import read_features
 from oxs.etl.gold import read_daily_bars
-from oxs.etl.extraction.market.extract_market import REBALANCE_DATASETS
 from oxs.etl.transform.market.ibkr.instruments import contfut_product
 from oxs.etl.workflow.workflow_md import update
 

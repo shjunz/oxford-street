@@ -35,8 +35,8 @@
 |---|---|---|---|
 | Oxford Street | `SYS` | Oxford Street（Software System） | — |
 | Account Owner | `EXT-AO` | Account Owner（Person） | FS1 入金、赎回；看基金 Scorecard、对账单（C2 的无编号箭头） |
-| Researcher | `EXT-QR` | Researcher（Person） | HY4 看经济假设；HY5 写回假设的状态；取数据到本机（C2 的无编号箭头） |
-| Developer | `EXT-QD` | Developer（Person） | LC7 策略上线 / 下线；取数据到本机（C2 的无编号箭头） |
+| Researcher & PM | `EXT-QR` | Researcher & PM（Person） | HY4 看经济假设；HY5 写回假设的状态；取数据到本机（C2 的无编号箭头） |
+| Ops | `EXT-QD` | Ops（Person） | LC7 策略上线 / 下线；取数据到本机（C2 的无编号箭头） |
 | QuantConnect | `EXT-QC` | QuantConnect（External） | LC5 移植策略，带来策略配置 |
 | Oxford Street Data Provider | `EXT-DP` | 同名（External） | MD2 期货合约信息（含交易时段）、日线、日内 K 线 |
 | IBKR TWS | `EXT-IBKR` | 同名（External） | RB2 RB7 RB8 PF1–PF4 进，RB14 出 |

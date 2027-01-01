@@ -62,6 +62,21 @@ class StrategyView:
 
 # Return of a strategy after a day
 def _since(returns, start):
+    """
+    Return of a strategy after a day.
+
+    Parameters
+    ----------
+    returns : pd.Series
+        Daily return per session.
+    start : pd.Timestamp
+        Day whose own return is left out.
+
+    Returns
+    -------
+    total : float
+        Compounded return, 0.0 without a later session.
+    """
     return float((1 + returns[returns.index > start]).prod() - 1)
 
 

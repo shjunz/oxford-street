@@ -717,6 +717,7 @@ def fetch(files):
     if not missing:
         return
 
+    # Download one object to its local path
     def download(key):
         body, _ = store.get(key)
         if body is None:

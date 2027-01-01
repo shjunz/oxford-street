@@ -254,6 +254,7 @@ def preview(event):
         event shows as (事件里没有).
     """
 
+    # Event field as text, or a note if the event does not have it
     def field(path):
         value = lookup(event, path)
         return "(事件里没有)" if value is None else str(value)

@@ -17,14 +17,14 @@ paths:
 
 - 按要检查的内容选类型，能用单元测试检查的，不写成集成测试或端到端测试。
 
-| 项目 | 单元测试 | 集成测试 | 端到端测试 |
+| 项目 | 端到端测试 | 集成测试 | 单元测试 |
 | --- | --- | --- | --- |
-| 文件夹 | `1_unit_test/` | `2_integration_test/` | `3_end_to_end_test/` |
-| 检查内容 | 一个函数或 class 的规则 | 几个模块接在一起的结果 | 一条命令的完整流程 |
-| 运行入口 | 被测函数 | 任务流程函数 | 命令行 |
-| 假的部分 | 被测函数用到的外部连接 | 券商、行情、S3、时间 | 券商、行情、S3、时间 |
-| 核对内容 | 返回值、报错 | 运行记录、发出的订单 | 退出码、文件、发出的订单 |
-| 数量 | 最多 | 较少 | 最少 |
+| 文件夹 | `1_end_to_end_test/` | `2_integration_test/` | `3_unit_test/` |
+| 检查内容 | 一条命令的完整流程 | 几个模块接在一起的结果 | 一个函数或 class 的规则 |
+| 运行入口 | 命令行 | 任务流程函数 | 被测函数 |
+| 假的部分 | 券商、行情、S3、时间 | 券商、行情、S3、时间 | 被测函数用到的外部连接 |
+| 核对内容 | 退出码、文件、发出的订单 | 运行记录、发出的订单 | 返回值、报错 |
+| 数量 | 最少 | 较少 | 最多 |
 
 ## 2. 共同格式
 
@@ -125,40 +125,40 @@ paths:
 
 - 测试失败时，先判断是代码错了还是规则变了。只有规则变了才改 `assert`。
 
-## 3. 单元测试
+## 3. 端到端测试
 
-- 一个代码文件对应一个测试文件，文件夹结构和 `src/oxs/` 相同，例如 `src/oxs/risk/pre_trade/weight_limits.py` 对应 `tests/1_unit_test/risk/pre_trade/test_weight_limits.py`。`infra/` 的测试放在 `tests/1_unit_test/infra/`。
+- 一个文件对应一条使用者会走的完整流程，例如 `test_trading_round.py`、`test_s3_round.py`。
 
-- 直接调用被测函数，核对返回值或报错。
+- 从命令行进入：调用 `cli.main([...])`，或用 `subprocess` 运行 `python -m ...`，参数和使用者输入的相同。
+
+- 只在最外层替换券商、行情、S3 和时间，不替换 `oxs` 里的计算、风控和读写。
+
+- 先核对退出码，再核对写出的文件和发出的订单。
 
   例如：
 
   ```python
-  def test_net_limit_with_shorts():
+  def test_submitted_round(round_env, nightly):
       """
-      With shorts allowed, a net exposure above max_net still fails.
+      With paper.enabled true, rebalance --submit --force sends every planned
+      order once as a market order and records them.
       """
 
-      limits = {**LIMITS, "max_gross": 2.0, "max_net": 0.5, "max_weight": 1.0, "allow_shorts": True}
-      assert risk_weights(pd.Series({"A": 0.4, "B": 0.4, "C": -0.4}), limits) == []
-      assert risk_weights(pd.Series({"A": -0.4, "B": -0.4}), limits) == ["net -0.800 > max_net 0.5"]
+      round_env["set_config"](paper={"enabled": True})
+      assert cli.main(["rebalance", "strategy_example", "--submit", "--force"]) == 0
+      record = _record(round_env["folder"])
+      assert record["status"] == "submitted" and record["mode"] == "submit"
+      sent = round_env["brokers"][-1].submitted
+      assert sorted(cid for cid, _ in sent) == sorted(o["client_order_id"] for o in record["orders"])
   ```
 
-- 每条规则检查以下 3 种情况，不适用的不写：
-
-  - 正常：常见的输入得到正确结果。
-  - 边界：正好等于上限、空表、`NaN`。
-  - 错误：不合法的输入被拒绝。
-
-- 输入写成能一眼看懂的小数据，只放这条规则需要的行和列。
-
-- 只替换外部连接和时间，不替换被测函数自己的计算。
-
-- 券商适配器的测试用这家券商自己的假连接，模拟它的字段和错误码，例如 `test_ibkr.py` 的 `FakeSocket`。
+- 每条流程检查正常走完的情况，以及出错后果最严重的情况，例如重启后重复下单。其他错误情况放在单元测试或集成测试。
 
 ## 4. 集成测试
 
-- 一个文件对应一个任务或一段数据流程，例如 `test_rebalance.py`、`test_etl_pipeline.py`。
+- 一个文件对应一个 workflow（或它的一段），文件名以 workflow 的缩写开头，缩写和 `9_Workflows/` 相同；检查几个 workflow 共用规则的文件不加缩写。例如 `test_rb_rebalance.py`、`test_md_data_update.py`。有命令的 workflow 都要有集成测试。
+
+- 文件放进和 `9_Workflows/` 同名的文件夹：`1_Manual/`、`2_Local/`、`3_AWS/`；检查几个 workflow 共用规则的文件直接放在 `2_integration_test/` 下。
 
 - 从任务流程函数开始运行，中间的模块都用真的，只替换券商、行情、S3 和时间。
 
@@ -188,31 +188,33 @@ paths:
 
 - 单个函数的边界情况放在单元测试，这里只检查模块之间的连接和流程的分支。
 
-## 5. 端到端测试
+## 5. 单元测试
 
-- 一个文件对应一条使用者会走的完整流程，例如 `test_trading_round.py`、`test_s3_round.py`。
+- 一个代码文件对应一个测试文件，文件夹结构和 `src/oxs/` 相同，例如 `src/oxs/risk/pre_trade/weight_limits.py` 对应 `tests/3_unit_test/risk/pre_trade/test_weight_limits.py`。`infra/` 的测试放在 `tests/3_unit_test/infra/`。
 
-- 从命令行进入：调用 `cli.main([...])`，或用 `subprocess` 运行 `python -m ...`，参数和使用者输入的相同。
-
-- 只在最外层替换券商、行情、S3 和时间，不替换 `oxs` 里的计算、风控和读写。
-
-- 先核对退出码，再核对写出的文件和发出的订单。
+- 直接调用被测函数，核对返回值或报错。
 
   例如：
 
   ```python
-  def test_submitted_round(round_env, nightly):
+  def test_net_limit_with_shorts():
       """
-      With paper.enabled true, rebalance --submit --force sends every planned
-      order once as a market order and records them.
+      With shorts allowed, a net exposure above max_net still fails.
       """
 
-      round_env["set_config"](paper={"enabled": True})
-      assert cli.main(["rebalance", "strategy_example", "--submit", "--force"]) == 0
-      record = _record(round_env["folder"])
-      assert record["status"] == "submitted" and record["mode"] == "submit"
-      sent = round_env["brokers"][-1].submitted
-      assert sorted(cid for cid, _ in sent) == sorted(o["client_order_id"] for o in record["orders"])
+      limits = {**LIMITS, "max_gross": 2.0, "max_net": 0.5, "max_weight": 1.0, "allow_shorts": True}
+      assert risk_weights(pd.Series({"A": 0.4, "B": 0.4, "C": -0.4}), limits) == []
+      assert risk_weights(pd.Series({"A": -0.4, "B": -0.4}), limits) == ["net -0.800 > max_net 0.5"]
   ```
 
-- 每条流程检查正常走完的情况，以及出错后果最严重的情况，例如重启后重复下单。其他错误情况放在单元测试或集成测试。
+- 每条规则检查以下 3 种情况，不适用的不写：
+
+  - 正常：常见的输入得到正确结果。
+  - 边界：正好等于上限、空表、`NaN`。
+  - 错误：不合法的输入被拒绝。
+
+- 输入写成能一眼看懂的小数据，只放这条规则需要的行和列。
+
+- 只替换外部连接和时间，不替换被测函数自己的计算。
+
+- 券商适配器的测试用这家券商自己的假连接，模拟它的字段和错误码，例如 `test_ibkr.py` 的 `FakeSocket`。

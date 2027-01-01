@@ -221,6 +221,7 @@ def money_weighted_return(flows, value, end):
     >>> round(money_weighted_return([(date(2026, 1, 1), 100.0)], 105.0, date(2026, 3, 1)), 4)
     0.05
     """
+    # Final value of the flows at this yearly rate, minus the real value
     def gap(rate):
         return sum(cash * (1 + rate) ** ((end - day).days / YEAR) for day, cash in flows) - value
 

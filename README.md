@@ -42,7 +42,7 @@ flowchart LR
 | 图 | 回答什么 | 在哪 |
 | --- | --- | --- |
 | C1 | OXS 和哪些人、哪些外部系统打交道 | [C1-context.svg](docs/3_architecture/System_architecture/C1-context.svg) |
-| C2 | OXS 分成哪几个模块、模块之间传什么数据 | [C2-containers.svg](docs/3_architecture/System_architecture/C2_Container/C2-containers.svg) |
+| C2 | OXS 分成哪几个模块、模块之间传什么数据 | [C2_Container.svg](docs/3_architecture/System_architecture/C2_Container/C2_Container.svg) |
 | C1–C2 的文字说明 | 每个任务流程图（LC、RB、PF、MD、FN、HY、BT、DS）怎么读、基础设施和测试图在哪 | [C4 系统架构](docs/3_architecture/System_architecture/README.md) |
 | C3 | 一个模块里每一步由哪个文件做、按什么顺序 | 每份模块 README 的第 02 节 |
 | D1–D4 | 有哪些数据、存在哪、怎么流动 | [D4 数据架构](docs/3_architecture/Data_architecture/README.md) |

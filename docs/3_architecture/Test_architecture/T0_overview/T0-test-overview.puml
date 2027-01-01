@@ -1,0 +1,56 @@
+@startuml T0-test-overview
+' T0-test-overview - 由 docs/3_architecture/Test_architecture/render/test-diagrams.py 生成，不要手改。
+!include ../../Data_architecture/common/style.iuml
+hide stereotype
+skinparam defaultTextAlignment left
+
+title
+<size:24><b>T0 测试总览</b></size>
+<size:15><plain>三类测试有什么区别：从哪里进入、哪些是真的、哪些是假的、核对什么。共 1084 个测试</plain></size>
+end title
+
+left to right direction
+skinparam nodesep 26
+skinparam ranksep 46
+skinparam packageStyle rectangle
+
+legend top left
+  <b>怎么看</b>　一行 = tests/ 里的一个文件夹，从左往右是一个测试运行的顺序；从大到小：越往下，一个测试跑到的代码越少，测试个数越多
+  |<#E3F2FD> 蓝 | 真的代码（src/oxs/ 或 infra/） |
+  |<#FFE8D6> 橙 | 假的部分：不连网络、不用真实账户 |
+  |<#E4F4E4> 绿 | 测试核对的结果 |
+  三类共用：conftest.py 把数据路径换到临时文件夹、关掉 S3；fakes.py 是假的 IB Gateway、券商和 Bedrock
+  每次 PR 由 CI 全部运行；src/ 里 docstring 的例子（doctest）另外运行，不算在这里
+  <b>三类都测不到</b>：真实的 IB Gateway 和 IBKR 账户、部署到 AWS 以后的运行
+endlegend
+
+rectangle "<size:20><b>3　单元测试</b></size>\ntests/3_unit_test/\n72 个文件，917 个测试\n\n<b>一个函数或 class 的规则对不对？</b>" as N3 $C_PIPE
+rectangle "<b>从哪里进入</b>\n测试直接调用函数" as E3 #FFFFFF
+rectangle "<b>一个函数或 class</b>\n例如 order_submit.py" as R3 #E3F2FD
+rectangle "<color:#B35C00>假的</color>\n<b>只有它用到的外部连接</b>\n多数测试不需要" as F3 #FFE8D6
+rectangle "核对\n<b>返回值、报错</b>\n例如：同一订单不发两次" as K3 #E4F4E4
+rectangle "<size:20><b>2　集成测试</b></size>\ntests/2_integration_test/\n10 个文件，149 个测试\n\n<b>一个 workflow 里的几个 container 接起来对不对？</b>" as N2 $C_PIPE
+rectangle "<b>从哪里进入</b>\n调用一个任务的流程函数" as E2 #FFFFFF
+rectangle "<b>几个模块连着跑</b>\n例如 取数 → 权重 → 风控 → 下单" as R2 #E3F2FD
+rectangle "<color:#B35C00>假的</color>\n<b>券商、行情、时间</b>\nFakeBroker、FakeIB" as F2 #FFE8D6
+rectangle "核对\n<b>运行记录、gold、发出的订单</b>\n例如：休市时记录是 blocked，没有订单" as K2 #E4F4E4
+rectangle "<size:20><b>1　端到端测试</b></size>\ntests/1_end_to_end_test/\n3 个文件，18 个测试\n\n<b>从命令行开始，几个 workflow 连起来对不对？</b>" as N1 $C_PIPE
+rectangle "<b>从哪里进入</b>\n运行命令行\n例如 oxs.live rebalance … --submit" as E1 #FFFFFF
+rectangle "<b>一条命令的全部代码</b>\n从读配置到写文件" as R1 #E3F2FD
+rectangle "<color:#B35C00>假的</color>\n<b>券商、行情、时间、S3</b>\nFakeBroker、FakeIB、内存里的 S3" as F1 #FFE8D6
+rectangle "核对\n<b>退出码、文件、发出的订单</b>\n例如：重启后不重复下单" as K1 #E4F4E4
+
+N3 -[hidden]-> E3
+E3 --> R3 : 运行
+R3 <--> F3 : 请求和回答
+R3 ---> K3 : 结果
+N2 -[hidden]-> E2
+E2 --> R2 : 运行
+R2 <--> F2 : 请求和回答
+R2 ---> K2 : 结果
+N1 -[hidden]-> E1
+E1 --> R1 : 运行
+R1 <--> F1 : 请求和回答
+R1 ---> K1 : 结果
+
+@enduml

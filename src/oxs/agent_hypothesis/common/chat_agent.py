@@ -237,6 +237,7 @@ def run_agent(llm, name, system, text, specs, final, use, done):
 
     # A tool of desk.py for LangChain: a failed call becomes an error result for the model
     def tool(spec):
+        # Call the tool; an error result is raised so that LangChain handles it
         def run(**given):
             block = use({"name": spec["name"], "input": given}, rounds.rounds)["toolResult"]
             content = block["content"][0]

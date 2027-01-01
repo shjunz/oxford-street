@@ -400,7 +400,7 @@ def scene_views(puml: str, folder: Path) -> dict[str, str]:
                     break
         name = SCENES[scene][0]
         text = re.sub(r"(\\n<size:\d+>)C2 Container｜[^<]*(</size>)",
-                      rf"\1C2 {scene} {name}｜只画 Workflow_{scene} 用到的 container 和箭头；全部 container 见 C2-containers\2",
+                      rf"\1C2 {scene} {name}｜只画 Workflow_{scene} 用到的 container 和箭头；全部 container 见 C2_Container\2",
                       "\n".join(lines), count=1)
         views[scene] = static(text, folder, scene)
     return views

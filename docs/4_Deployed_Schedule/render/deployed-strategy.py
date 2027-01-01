@@ -61,30 +61,31 @@ DATA_UPDATE_MODULES = {
 # Module of the economic hypotheses (oxs-research)
 HYPOTHESIS_MODULE = "oxs.agent_hypothesis"
 
-# Agent schedules drawn: agent -> schedule name -> S3 folder whose _meta/audit/ holds its audit logs
-AGENTS = {"News": {"oxs-data-update-fed": "providers/fed/", "oxs-research": "research/"}}
+# Agent schedules drawn: agent -> schedule name on AWS -> (folder of its charts, named like its workflow in
+# docs/3_architecture/System_architecture/C2_Container/9_Workflows/3_AWS/; S3 folder whose _meta/audit/ holds its audit logs)
+AGENTS = {"News": {"oxs-data-update-fed": ("FN_FedNews", "providers/fed/"), "oxs-research": ("HY_Hypothesis", "research/")}}
 
 # Deployments and their mode, and the folder each mode's charts go to
 DEPLOYMENTS = Path("strategy/deployments.yaml")
 MODE_DIRS = {"paper": "Paper", "live": "Live"}
 
-# Run kinds in the order chart 2 draws them: kind -> title
+# Run kinds in the order chart 2 draws them: kind -> title, starting with the workflow
 KINDS = {
-    "rebalance": "调仓 rebalance",
-    "rebalance_idle": "调仓空跑：不是调仓日，或过了调仓时间窗口，不下单",
-    "performance": "表现评估 performance",
-    "data_update": "数据更新 data_update（所有策略共用）",
-    "news_update": "新闻下载 data_update_fed",
-    "hypothesis": "经济假设 oxs_hypothesis",
+    "rebalance": "RB 调仓",
+    "rebalance_idle": "RB 调仓空跑：不是调仓日，或过了调仓时间窗口，不下单",
+    "performance": "PF 表现评估",
+    "data_update": "MD 行情数据更新（所有策略共用）",
+    "news_update": "FN Fed 新闻下载",
+    "hypothesis": "HY 经济假设",
 }
 
 # Rows of chart 1: kind -> name, what one run does
 DAY_ROWS = {
-    "rebalance": ("调仓 rebalance", "取数、算权重、检查后下单"),
-    "performance": ("表现评估 performance", "核对成交、算当天盈亏、写报告"),
-    "data_update": ("数据更新 data_update", "下载当天行情、算共享特征（所有策略共用）"),
-    "news_update": ("新闻下载 data_update_fed", "下载并保存 Fed 新闻，不调用 LLM"),
-    "hypothesis": ("经济假设 oxs_hypothesis", "LLM 写新闻摘要，再由多个 agent 提出假设"),
+    "rebalance": ("RB 调仓", "取数、算权重、检查后下单"),
+    "performance": ("PF 表现评估", "核对成交、算当天盈亏、写报告"),
+    "data_update": ("MD 行情数据更新", "下载当天行情、算共享特征（所有策略共用）"),
+    "news_update": ("FN Fed 新闻下载", "下载并保存 Fed 新闻，不调用 LLM"),
+    "hypothesis": ("HY 经济假设", "LLM 写新闻摘要，再由多个 agent 提出假设"),
 }
 
 # Chinese names of the time zones of the schedules
@@ -899,16 +900,16 @@ def _subject(summary):
     Returns
     -------
     subject : str
-        "strategy · Paper" or "agent · schedule".
+        "strategy · Paper" or "agent · workflow".
 
     Examples
     --------
-    >>> _subject({"agent": "News", "schedule": "oxs-research"})
-    'News · oxs-research'
+    >>> _subject({"agent": "News", "schedules": [{"kind": "hypothesis"}]})
+    'News · HY 经济假设'
     """
 
     if "agent" in summary:
-        return f"{summary['agent']} · {summary['schedule']}"
+        return f"{summary['agent']} · {DAY_ROWS[summary['schedules'][0]['kind']][0]}"
 
     return f"{summary['strategy']} · {MODE_DIRS[summary['mode']]}"
 
@@ -1260,11 +1261,11 @@ def main(argv=None):
 
     # Agent schedules, each with the audit logs of its own folder
     enabled = {s["name"]: s for s in schedules if s["state"] == "ENABLED"}
-    for agent, prefixes in AGENTS.items():
-        for name, prefix in prefixes.items():
+    for agent, drawn in AGENTS.items():
+        for name, (folder, prefix) in drawn.items():
             if name in enabled:
                 audits = read_audits(bucket, prefix, region, cache, since)
-                summaries[f"Agent/{agent}/{name}"] = agent_summary(agent, enabled[name], args.env, sizes, audits,
+                summaries[f"Agent/{agent}/{folder}"] = agent_summary(agent, enabled[name], args.env, sizes, audits,
                                                                    args.days, read_at)
 
     # One folder each: the data, then the charts drawn from it

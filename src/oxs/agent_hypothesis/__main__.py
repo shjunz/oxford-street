@@ -103,6 +103,7 @@ def main(argv=None):
         compare(args.date)
         return 0
 
+    # Command the task runs
     def run():
         research_hypothesis(args.date)
 

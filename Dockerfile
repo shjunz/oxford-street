@@ -35,7 +35,7 @@ COPY strategy ./strategy
 COPY docs/3_architecture/Data_architecture/D3_physical/schemas ./docs/3_architecture/Data_architecture/D3_physical/schemas
 
 # Non-root user; data/, strategy/ and accounts/ are written during a run and emptied when the task ends
-# (tests/1_unit_test/runtime/test_task.py checks every folder oxs.runtime.task writes is here).
+# (tests/3_unit_test/runtime/test_task.py checks every folder oxs.runtime.task writes is here).
 # COPY keeps the file modes of the build machine, so src/ and docs/ are made readable for every user
 RUN useradd --create-home --uid 1000 oxs && mkdir -p data accounts && chown -R oxs:oxs data strategy accounts \
     && chmod -R a+rX src docs

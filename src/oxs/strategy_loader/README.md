@@ -30,7 +30,7 @@ Business Overview 指这个模块替谁做什么、在整个系统的哪一步�
 
 Business Workflow 指一个策略文件夹被加载时经过的步骤。
 
-**场景和步骤**：本 container 的代码执行 [Workflow_RB](../../../docs/3_architecture/System_architecture/C2_Container/RB_Rebalance/Workflow_RB.svg) 的 RB1；编号和每一步的转移数据见 [workflow_registry.md](../../../docs/2_Core_Entity/Workflow_Entity/workflow_registry.md)。
+**场景和步骤**：本 container 的代码执行 [Workflow_RB](../../../docs/3_architecture/System_architecture/C2_Container/9_Workflows/3_AWS/RB_Rebalance/Workflow_RB.svg) 的 RB1；编号和每一步的转移数据见 [workflow_registry.md](../../../docs/2_Core_Entity/Workflow_Entity/workflow_registry.md)。
 
 ![C3 策略加载](../../../docs/3_architecture/System_architecture/C3_Component/C3-strategy-loader.svg)
 
@@ -52,7 +52,7 @@ Available Resources 指你能查的文件和模板。
 | --- | --- | --- |
 | 策略配置模板 | 每个配置项的含义、取值范围 | [strategy/strategy_template/config.yaml](../../../strategy/strategy_template/config.yaml) |
 | 示例策略 | 已上线 paper 账户的完整配置 | [strategy/strategy_example/](../../../strategy/strategy_example/) |
-| 单元测试 | 每条校验规则的通过和报错例子 | `tests/1_unit_test/strategy_loader/test_loader.py` |
+| 单元测试 | 每条校验规则的通过和报错例子 | `tests/3_unit_test/strategy_loader/test_loader.py` |
 
 ## 04. Daily Operations
 

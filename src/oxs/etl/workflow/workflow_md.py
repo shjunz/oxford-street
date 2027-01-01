@@ -195,6 +195,7 @@ def main(argv=None):
     if args.products:
         products = [tuple(p.split(":", 1)) for p in args.products.split(",")]
 
+    # Command the task runs: a replay of bronze, or an update from IBKR
     def run():
         if args.no_download:
             replay_bronze()

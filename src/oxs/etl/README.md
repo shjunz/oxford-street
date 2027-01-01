@@ -43,7 +43,7 @@ Business Overview 指这个模块替谁做什么、在整个系统的哪一步�
 
 Business Workflow 指数据从供应商到策略经过的几层、每层保存什么、谁什么时候写。
 
-**场景和步骤**：本 container 的代码执行 [Workflow_RB](../../../docs/3_architecture/System_architecture/C2_Container/RB_Rebalance/Workflow_RB.svg) 的 RB3，[Workflow_MD](../../../docs/3_architecture/System_architecture/C2_Container/MD_DataUpdate/Workflow_MD.svg) 的 MD1–MD7，[Workflow_FN](../../../docs/3_architecture/System_architecture/C2_Container/FN_FedNews/Workflow_FN.svg) 的 FN1–FN2；编号和每一步的转移数据见 [workflow_registry.md](../../../docs/2_Core_Entity/Workflow_Entity/workflow_registry.md)。
+**场景和步骤**：本 container 的代码执行 [Workflow_RB](../../../docs/3_architecture/System_architecture/C2_Container/9_Workflows/3_AWS/RB_Rebalance/Workflow_RB.svg) 的 RB3，[Workflow_MD](../../../docs/3_architecture/System_architecture/C2_Container/9_Workflows/3_AWS/MD_DataUpdate/Workflow_MD.svg) 的 MD1–MD7，[Workflow_FN](../../../docs/3_architecture/System_architecture/C2_Container/9_Workflows/3_AWS/FN_FedNews/Workflow_FN.svg) 的 FN1–FN2；编号和每一步的转移数据见 [workflow_registry.md](../../../docs/2_Core_Entity/Workflow_Entity/workflow_registry.md)。
 
 ![C3 数据ETL](../../../docs/3_architecture/System_architecture/C3_Component/C3-etl.svg)
 

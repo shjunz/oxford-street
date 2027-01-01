@@ -51,7 +51,7 @@ flowchart LR
 
 Business Workflow 指每一项检查的规则、判断条件和计算方法。
 
-**场景和步骤**：本 container 的代码执行 [Workflow_RB](../../../../docs/3_architecture/System_architecture/C2_Container/RB_Rebalance/Workflow_RB.svg) 的 RB7.1、RB7.2、RB9、RB11，[Workflow_PF](../../../../docs/3_architecture/System_architecture/C2_Container/PF_Performance/Workflow_PF.svg) 的 PF1–PF2；编号和每一步的转移数据见 [workflow_registry.md](../../../../docs/2_Core_Entity/Workflow_Entity/workflow_registry.md)。
+**场景和步骤**：本 container 的代码执行 [Workflow_RB](../../../../docs/3_architecture/System_architecture/C2_Container/9_Workflows/3_AWS/RB_Rebalance/Workflow_RB.svg) 的 RB7.1、RB7.2、RB9、RB11，[Workflow_PF](../../../../docs/3_architecture/System_architecture/C2_Container/9_Workflows/3_AWS/PF_Performance/Workflow_PF.svg) 的 PF1–PF2；编号和每一步的转移数据见 [workflow_registry.md](../../../../docs/2_Core_Entity/Workflow_Entity/workflow_registry.md)。
 
 ![C3 Pre-trade 风控](../../../../docs/3_architecture/System_architecture/C3_Component/C3-risk-pre-trade.svg)
 
@@ -170,4 +170,4 @@ Current Status & Roadmap 指已经能用的检查、现在的限制和计划。
 - **运行**：共享库，自己不运行。[oxs.live](../../live/README.md) 的 `rebalance` 调用全部检查，`performance` 只调用上一轮订单核对。
 - **失败原因**：每个检查返回失败原因列表，写进运行记录 JSON 的 `failures`。
 - **文件**：`previous_round.py`（RB7）、`data_freshness.py`、`weight_limits.py`、`account_status.py`（RB9）、`order_limits.py`、`margin_limits.py`、`order_approval.py`（RB11）。
-- **测试**：[T2 测试架构](../../../../docs/3_architecture/Test_architecture/README.md)。
+- **测试**：[测试架构](../../../../docs/3_architecture/Test_architecture/README.md)。

@@ -1,0 +1,40 @@
+@startuml T3-strategy-loader
+' T3-strategy-loader - 由 docs/3_architecture/Test_architecture/render/test-diagrams.py 生成，不要手改。
+!include ../../Data_architecture/common/style.iuml
+hide stereotype
+skinparam defaultTextAlignment left
+
+title
+<size:24><b>T3 单元测试：策略加载</b></size>
+<size:15><plain>每个测试文件测哪段代码、检查什么。1 个文件，59 个测试；代码见 C3-strategy-loader</plain></size>
+end title
+
+top to bottom direction
+skinparam nodesep 14
+skinparam ranksep 16
+skinparam packageStyle rectangle
+
+legend top left
+  <b>怎么看</b>　一个方框 = tests/3_unit_test/ 里的一个文件夹，一张卡片 = 一个测试文件；图上没有箭头
+  卡片从上到下：测试文件名和测试个数、被测的代码、检查什么、哪些部分是假的
+  |<#E3F2FD> 蓝 | 只用写在测试里的小数据，没有假的部分 |
+  |<#FFE8D6> 橙 | 有假的部分，写在卡片最后一行 |
+  每张卡片只列主要的检查，不是全部
+endlegend
+
+<style>
+.card, .blank {
+  MinimumWidth 330
+}
+</style>
+skinparam rectangle<<blank>> {
+  BackgroundColor transparent
+  BorderColor transparent
+}
+
+rectangle "<size:17><b>strategy_loader/</b></size>　<size:14>读取策略文件夹</size>" as B0_ $C_PIPE {
+  rectangle "<size:15><b>test_loader.py</b></size>　<color:#555555>59 个</color>\n<color:#555555>测　strategy_loader/loader.py</color>\n• 配置写错或漏写时拒绝加载\n• 没填的可选功能不启用\n• 空模板不能直接运行" as C0_0 <<card>> #E3F2FD
+}
+
+
+@enduml

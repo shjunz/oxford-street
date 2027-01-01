@@ -284,6 +284,7 @@ class OpsStack(cdk.Stack):
         None
         """
 
+        # Notification of a budget to an SNS topic above an amount in USD
         def line(kind, amount, topic):
             return budgets.CfnBudget.NotificationWithSubscribersProperty(
                 notification=budgets.CfnBudget.NotificationProperty(
@@ -291,6 +292,7 @@ class OpsStack(cdk.Stack):
                     threshold_type="ABSOLUTE_VALUE"),
                 subscribers=[budgets.CfnBudget.SubscriberProperty(subscription_type="SNS", address=topic.topic_arn)])
 
+        # Budget filter on one cost dimension
         def dimension(key, values):
             return budgets.CfnBudget.ExpressionProperty(
                 dimensions=budgets.CfnBudget.ExpressionDimensionValuesProperty(key=key, values=values))
@@ -418,6 +420,7 @@ class OpsStack(cdk.Stack):
                     metric_name=name, metric_value="$.value", dimensions={"Deployment": "$.deployment"},
                     filter_pattern=logs.FilterPattern.string_value(f"$.{METRIC_KEY}", "=", name))
 
+        # Daily strategy metric of one deployment
         def metric(name, deployment, statistic="Maximum"):
             return cloudwatch.Metric(namespace=NAMESPACE, metric_name=name, dimensions_map={"Deployment": deployment},
                                      statistic=statistic, period=DAY)

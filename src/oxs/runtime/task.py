@@ -129,10 +129,12 @@ def _stop_signals(seconds):
         yield lambda: None
         return
 
+    # Signal handler that ends the command
     def stop(signum, frame):
         print(f"task stopped by {signal.Signals(signum).name}", file=sys.stderr)
         raise SystemExit(STOPPED_CODE)
 
+    # Ignore further stop signals, so that saving is not interrupted
     def ignore():
         for s in STOP_SIGNALS:
             signal.signal(s, signal.SIG_IGN)
@@ -432,6 +434,7 @@ def print_event(kind, fields):
     if storage.BUCKET is None:
         return
 
+    # NaN and infinity as None, which JSON can hold
     def clean(value):
         if isinstance(value, float) and value != value or value in (float("inf"), float("-inf")):
             return None

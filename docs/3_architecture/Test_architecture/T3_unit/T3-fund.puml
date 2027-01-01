@@ -1,0 +1,43 @@
+@startuml T3-fund
+' T3-fund - 由 docs/3_architecture/Test_architecture/render/test-diagrams.py 生成，不要手改。
+!include ../../Data_architecture/common/style.iuml
+hide stereotype
+skinparam defaultTextAlignment left
+
+title
+<size:24><b>T3 单元测试：基金</b></size>
+<size:15><plain>每个测试文件测哪段代码、检查什么。4 个文件，46 个测试；代码见 C3-fund</plain></size>
+end title
+
+top to bottom direction
+skinparam nodesep 14
+skinparam ranksep 16
+skinparam packageStyle rectangle
+
+legend top left
+  <b>怎么看</b>　一个方框 = tests/3_unit_test/ 里的一个文件夹，一张卡片 = 一个测试文件；图上没有箭头
+  卡片从上到下：测试文件名和测试个数、被测的代码、检查什么、哪些部分是假的
+  |<#E3F2FD> 蓝 | 只用写在测试里的小数据，没有假的部分 |
+  |<#FFE8D6> 橙 | 有假的部分，写在卡片最后一行 |
+  每张卡片只列主要的检查，不是全部
+endlegend
+
+<style>
+.card, .blank {
+  MinimumWidth 330
+}
+</style>
+skinparam rectangle<<blank>> {
+  BackgroundColor transparent
+  BorderColor transparent
+}
+
+rectangle "<size:17><b>fund/</b></size>　<size:14>份额、费用、指标和两份报告</size>" as B0_ $C_PIPE {
+  rectangle "<size:15><b>test_accounting.py</b></size>　<color:#555555>13 个</color>\n<color:#555555>测　fund/accounting.py</color>\n• 入金、赎回不改变收益率\n• 业绩报酬对同一段盈利只收一次\n• 先赎回最早的入金" as C0_0 <<card>> #E3F2FD
+  rectangle "<size:15><b>test_figures.py</b></size>　<color:#555555>7 个</color>\n<color:#555555>测　fund/figures.py</color>\n• 不满一年不年化\n• 最大回撤算得对\n• 资金加权收益看入金时间" as C0_1 <<card>> #E3F2FD
+  rectangle "<size:15><b>test_fund_files.py</b></size>　<color:#555555>19 个</color>\n<color:#555555>测　fund/fund_files.py</color>\n• 资金记录只追加、不修改\n• 发出去的报告不会被覆盖\n• 设置写错时拒绝\n<color:#B35C00>假的：S3</color>" as C0_2 <<card>> #FFE8D6
+  rectangle "<size:15><b>test_strategy_results.py</b></size>　<color:#555555>7 个</color>\n<color:#555555>测　fund/strategy_results.py</color>\n• 真实基金只读真实账户的盈亏\n• 各策略的配比加起来是 1\n<color:#B35C00>假的：deployment 登记、合约信息</color>" as C0_3 <<card>> #FFE8D6
+}
+
+
+@enduml

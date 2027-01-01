@@ -204,7 +204,7 @@ AWS 上的经济假设任务跑了多久、花了多少 LLM 费用。
 
 #### Research：每一步的耗时（秒）
 
-- 每个步骤、每种运行一行，只算 Research component 的步骤（LC、FN、HY）。
+- 每个步骤、每种运行一行，只算 Research component 的步骤（LC、HY）。
   - `oxs_step`：步骤名，前面是步骤编号。
   - `command`：运行的命令。
   - `runs`：这一步跑了几次。
@@ -267,7 +267,7 @@ AWS 上的经济假设任务跑了多久、花了多少 LLM 费用。
 
 #### ETL：每一步的耗时（秒）
 
-- 每个步骤、每种运行一行，只算 ETL component 的步骤（MD 数据更新，RB3 调仓时补下载）。
+- 每个步骤、每种运行一行，只算 ETL component 的步骤（MD 行情数据更新，FN Fed 新闻下载，RB3 调仓时补下载）。
   - `oxs_step`：步骤名，前面是步骤编号。
   - `command`：运行的命令。
   - `runs`：这一步跑了几次。

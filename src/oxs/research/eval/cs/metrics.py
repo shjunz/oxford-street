@@ -9,8 +9,8 @@ metrics.py
 import numpy as np
 import pandas as pd
 import statsmodels.api as sm
-from statsmodels.tsa.stattools import acovf
 from scipy.optimize import curve_fit
+from statsmodels.tsa.stattools import acovf
 
 # %%
 # Rank IC

@@ -1,0 +1,40 @@
+@startuml T3-broker-interface
+' T3-broker-interface - 由 docs/3_architecture/Test_architecture/render/test-diagrams.py 生成，不要手改。
+!include ../../Data_architecture/common/style.iuml
+hide stereotype
+skinparam defaultTextAlignment left
+
+title
+<size:24><b>T3 单元测试：券商接口定义</b></size>
+<size:15><plain>每个测试文件测哪段代码、检查什么。1 个文件，21 个测试；代码见 C3-broker-interface</plain></size>
+end title
+
+top to bottom direction
+skinparam nodesep 14
+skinparam ranksep 16
+skinparam packageStyle rectangle
+
+legend top left
+  <b>怎么看</b>　一个方框 = tests/3_unit_test/ 里的一个文件夹，一张卡片 = 一个测试文件；图上没有箭头
+  卡片从上到下：测试文件名和测试个数、被测的代码、检查什么、哪些部分是假的
+  |<#E3F2FD> 蓝 | 只用写在测试里的小数据，没有假的部分 |
+  |<#FFE8D6> 橙 | 有假的部分，写在卡片最后一行 |
+  每张卡片只列主要的检查，不是全部
+endlegend
+
+<style>
+.card, .blank {
+  MinimumWidth 330
+}
+</style>
+skinparam rectangle<<blank>> {
+  BackgroundColor transparent
+  BorderColor transparent
+}
+
+rectangle "<size:17><b>broker_interface/</b></size>　<size:14>券商接口的共用规则</size>" as B0_ $C_PIPE {
+  rectangle "<size:15><b>test_base.py</b></size>　<color:#555555>21 个</color>\n<color:#555555>测　broker_interface/base.py</color>\n• 由订单号认出策略和轮次\n• CME 休市、周末、节假日判断正确" as C0_0 <<card>> #E3F2FD
+}
+
+
+@enduml

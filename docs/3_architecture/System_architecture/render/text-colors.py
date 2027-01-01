@@ -45,7 +45,7 @@ TERMS = {
     "cmd": [
         "trading_round_{strategy}", "backtest_{strategy}", "daily_sim_{strategy}",
         "daily_sim", "rebalance", "performance", "data_update_{provider}", "data_update_fed", "data_update",
-        "research_hypothesis", "backtest",
+        "research_hypothesis", "backtest", "flow", "scorecard", "statement",
     ],
     "res": [
         "oxs-s3-bucket-1213", "ib-gateway.oxs.local", "oxs.local", "sg-ib-gateway", "sg-oxs-task", "rt-public",

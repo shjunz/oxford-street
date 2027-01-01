@@ -94,6 +94,7 @@ def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
     parser.parse_args(argv)
 
+    # Command the task runs
     def run():
         data_update_fed()
 

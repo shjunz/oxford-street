@@ -12,7 +12,6 @@ with matplotlib; positions are in inches from the top-left corner of the slide. 
 # %%
 # Imports
 import argparse
-import ast
 import csv
 import re
 from pathlib import Path
@@ -34,9 +33,9 @@ from decks import save_deck
 # File name of the deck, without the date
 DECK_NAME = "oxs-architecture"
 
-# Test coverage map and the script that groups the tests, relative to the repository root
-TEST_MAP = Path("docs/3_architecture/Test_architecture/T1_coverage/T1-test-coverage-map.puml")
-TEST_GROUPS = Path("docs/3_architecture/Test_architecture/render/test-diagrams.py")
+# Test overview diagram and the folder of the tests, relative to the repository root
+TEST_MAP = Path("docs/3_architecture/Test_architecture/T0_overview/T0-test-overview.puml")
+TEST_DIR = Path("tests")
 
 # Folder of the classification tables, relative to the repository root, and the files in it
 CORE_DIR = Path("docs/2_Core_Entity")
@@ -278,7 +277,7 @@ def core_counts(root):
 
 def test_counts(root):
     """
-    Number of tests and of test groups in the test architecture.
+    Number of tests and of test files.
 
     Parameters
     ----------
@@ -288,15 +287,13 @@ def test_counts(root):
     Returns
     -------
     tests : int
-        Test functions, from the T1 coverage map.
-    groups : int
-        Entries of GROUPS in test-diagrams.py.
+        Tests, from the T0 overview.
+    files : int
+        test_*.py files under tests/.
     """
-    tests = int(re.search(r"共 (\d+) 个：", (root / TEST_MAP).read_text(encoding="utf-8")).group(1))
-    script = ast.parse((root / TEST_GROUPS).read_text(encoding="utf-8"))
-    groups = next(len(node.value.elts) for node in script.body
-                  if isinstance(node, ast.Assign) and node.targets[0].id == "GROUPS")
-    return tests, groups
+    tests = int(re.search(r"共 (\d+) 个测试", (root / TEST_MAP).read_text(encoding="utf-8")).group(1))
+    files = len(list((root / TEST_DIR).rglob("test_*.py")))
+    return tests, files
 
 
 # %%
@@ -582,9 +579,9 @@ def slide_cost(pdf, n):
 def slide_tests(pdf, n):
     s = Slide(pdf, "测试和文档跟着代码一起变")
     sw = (W - 2 * M - 2 * 0.4) / 3
-    tests, groups = test_counts(Slide.root)
+    tests, files = test_counts(Slide.root)
     s.stat(M, 1.5, sw, str(tests), "个测试：单元、集成、端到端")
-    s.stat(M + sw + 0.4, 1.5, sw, str(groups), "个测试组，对应到每个业务步骤")
+    s.stat(M + sw + 0.4, 1.5, sw, str(files), "个测试文件，按 container、workflow、场景分")
     s.stat(M + 2 * (sw + 0.4), 1.5, sw, "4 组", "架构图：系统、数据、基础设施、测试")
     hw = (W - 2 * M - 0.4) / 2
     s.card(M, 4.0, hw, 1.6, "改代码时的规矩",

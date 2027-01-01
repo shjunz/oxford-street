@@ -1024,6 +1024,7 @@ class IBKRBroker:
 
         # IBKR answers a refused what-if with an error message, not an OrderState
         messages = []
+        # Keep the error messages IBKR sends
         def on_error(req_id, code, text, contract):
             messages.append(f"{code} {text}")
 

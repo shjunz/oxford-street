@@ -59,7 +59,7 @@ CODE_STATUS = {
 DEPLOY_STATUS = {
     "Deployed": "[prod·paper] = 已部署到 AWS prod，用 paper 账户定时运行",
     "NotDeployed": "[未部署] = 代码能手动运行，还没有部署成定时任务",
-    "LocalOnly": "[只在本机] = 只在 Developer、Researcher 的电脑上手动运行，不部署",
+    "LocalOnly": "[只在本机] = 只在 Ops、Researcher & PM 的电脑上手动运行，不部署",
 }
 
 # Arrows with these tags in workspace.dsl are not data flows: tag -> (sign, note, {(start, end): meaning})
@@ -171,11 +171,11 @@ def arrow_guide(view: str, lines: list[str], sequence: bool = False, numbered: b
                 "（Workflow_xx）相同，一根箭头上有几步就写几个；每步做什么见任务流程图的表")
     elif numbered and found and all(n.isdigit() for ns in found.values() for n in ns):
         rule = ("箭头 = 数据流：起点给出数据，终点收到后处理；箭头上只写编号，传的是什么见下面的编号表；"
-                "编号只在本图内有效，和步骤编号无关；先后顺序看各任务流程图（C2_Container/ 的各任务文件夹）")
+                "编号只在本图内有效，和步骤编号无关；先后顺序看各任务流程图（C2_Container/9_Workflows/）")
     elif numbered:
         rule = "箭头 = 数据流：起点给出数据，终点收到后处理；例外写在下表里"
     else:
-        rule = "箭头 = 数据流：起点给出数据，终点收到后处理；箭头上写传的是什么，先后顺序看各任务流程图（C2_Container/ 的各任务文件夹）"
+        rule = "箭头 = 数据流：起点给出数据，终点收到后处理；箭头上写传的是什么，先后顺序看各任务流程图（C2_Container/9_Workflows/）"
     out = [f"**箭头怎么看**　{rule}", "|= 箭头 |= 含义 |" + ("= 本图编号 |" if numbered else "")]
     tables = [(MEANINGS, True, "→", "")] + [(t, k, sign, note) for k, (sign, note, t) in TAGGED.items()]
     for table, kind, sign, note in tables:

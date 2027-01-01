@@ -45,7 +45,7 @@ Business Overview 指这个模块替谁做什么、在整个系统的哪一步�
 
 Business Workflow 指仿真的成交假设、收益计算、样本划分和与实盘的差别。
 
-**场景和步骤**：本 container 的代码执行 [Workflow_LC](../../../docs/3_architecture/System_architecture/C2_Container/LC_Lifecycle/Workflow_LC.svg) 的 LC6，[Workflow_BT](../../../docs/3_architecture/System_architecture/C2_Container/BT_Backtest/Workflow_BT.svg) 的 BT1–BT2，[Workflow_DS](../../../docs/3_architecture/System_architecture/C2_Container/DS_DailySim/Workflow_DS.svg) 的 DS1–DS2；编号和每一步的转移数据见 [workflow_registry.md](../../../docs/2_Core_Entity/Workflow_Entity/workflow_registry.md)。
+**场景和步骤**：本 container 的代码执行 [Workflow_LC](../../../docs/3_architecture/System_architecture/C2_Container/9_Workflows/1_Manual/LC_Lifecycle/Workflow_LC.svg) 的 LC6，[Workflow_BT](../../../docs/3_architecture/System_architecture/C2_Container/9_Workflows/2_Local/BT_Backtest/Workflow_BT.svg) 的 BT1–BT2，[Workflow_DS](../../../docs/3_architecture/System_architecture/C2_Container/9_Workflows/3_AWS/DS_DailySim/Workflow_DS.svg) 的 DS1–DS2；编号和每一步的转移数据见 [workflow_registry.md](../../../docs/2_Core_Entity/Workflow_Entity/workflow_registry.md)。
 
 ![C3 仿真交易](../../../docs/3_architecture/System_architecture/C3_Component/C3-simulation.svg)
 
@@ -170,4 +170,4 @@ Current Status & Roadmap 指已经能用的功能、现在的限制和计划。
 - **每日仿真命令**：`python -m oxs.simulation daily-sim strategy_example`；补跑漏掉的一天加 `--session 2026-12-14`。每次只往 `records/` 的 `sim-pnl.csv`、`sim-positions.csv` 追加一个交易日；还没上线时什么都不写，返回 0；gold 没有这一天时返回 1。
 - **文件**：`__main__.py`（命令行）、`workflow/workflow_bt.py`、`backtest_returns.py`（BT1–BT2）、`workflow/workflow_ds.py`（DS1–DS2）、`simulation_engine.py`（BT1、DS1）、`simulation_report.py`、`sample_split.py`、`performance_metrics.py`、`report_table.py`（BT2）。
 - **策略加载**：读取并校验策略配置用 [oxs.strategy_loader](../strategy_loader/README.md) 的 `loader.py`，和 oxs.live 共用一份。
-- **相同的文件**：`performance_metrics.py`、`report_table.py` 和 [oxs.risk.post_trade](../risk/post_trade/README.md) 里的同名文件内容相同。改一份就要改另一份，`tests/1_unit_test/test_copies.py` 会检查。
+- **相同的文件**：`performance_metrics.py`、`report_table.py` 和 [oxs.risk.post_trade](../risk/post_trade/README.md) 里的同名文件内容相同。改一份就要改另一份，`tests/3_unit_test/test_copies.py` 会检查。

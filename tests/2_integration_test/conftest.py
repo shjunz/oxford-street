@@ -1,10 +1,11 @@
 """
-conftest.py - Offline rebalance runs shared by the integration tests.
+conftest.py - Offline rebalance and performance runs, and strategy_example on a fake gold, shared by the integration tests.
 """
 
 # %%
 # Imports
 import json
+import shutil
 from dataclasses import replace
 from datetime import date, datetime
 from types import SimpleNamespace
@@ -12,11 +13,13 @@ from types import SimpleNamespace
 import exchange_calendars as xcals
 import pandas as pd
 import pytest
+import yaml
 
 from oxs.live import operations, shared
 from oxs.live.workflow import workflow_pf, workflow_rb
+from oxs.strategy_loader import loader
 from oxs.strategy_loader.loader import load_strategy
-from tests.fakes import CT, FakeBroker, deployed
+from tests.fakes import CATALOG, CT, FIRST_BAR, FakeBroker, FakeIB, deployed
 
 # %%
 # Constants
@@ -81,13 +84,14 @@ def make_strategy(tmp_path, weight):
                    weights=SimpleNamespace(compute=compute, limit_prices=limit_prices)), account="DEMO")
 
 # %%
-# Offline Rebalance
+# Offline Rebalance and Performance
 
-# rebalance() on the fake strategy and broker
+# rebalance() and performance() on the fake strategy and broker
 class Runner:
     """
     Callable that runs rebalance() offline on Monday 2026-12-14 (14:50
-    Chicago time by default) and returns the run record it wrote.
+    Chicago time by default) and returns the run record it wrote;
+    performance() evaluates the strategy after the close of a day.
 
     Attributes
     ----------
@@ -103,21 +107,21 @@ class Runner:
         self.tmp_path, self.monkeypatch = tmp_path, monkeypatch
         self.code = self.broker = self.folder = None
 
-    def __call__(self, weight=0.05, previous=(), paper=None, rebalance=None, at=None, broker=None, config=None,
-                 deployment=None, **kwargs):
+    def prepare(self, now, weight=0.05, previous=(), paper=None, rebalance=None, broker=None, config=None,
+                deployment=None, closes=None):
         """
-        Run rebalance("demo", **kwargs).
+        Put the fake strategy and a FakeBroker in place of the real ones.
 
         Parameters
         ----------
+        now : datetime
+            Clock of the run.
         weight : float
             Target weight of each member.
         previous : list of OrderRecord
             Earlier rounds' orders at the broker.
         paper, rebalance : dict or None
             Overrides of config.yaml paper and rebalance (days defaults to D).
-        at : tuple or None
-            (hour, minute) Chicago time of the clock instead of 14:50.
         broker : dict or None
             Extra FakeBroker arguments.
         config : dict or None
@@ -125,11 +129,13 @@ class Runner:
         deployment : dict or None
             Overrides of the deployment (id, account, status, folder); records
             and order ids follow its id and folder.
+        closes : pd.DataFrame or None
+            Daily closes of the broker. Index = session, Columns = conId. None for no closes.
 
         Returns
         -------
-        record : dict or None
-            The newest records/*-rebalance.json of the deployment, None if no record was written.
+        strategy : Strategy
+            The strategy the run loads.
         """
 
         strategy = make_strategy(self.tmp_path, weight)
@@ -139,17 +145,66 @@ class Runner:
                            config={**strategy.config,
                                    "rebalance": {**REBALANCE, "days": "D", **(rebalance or {})},
                                    **(config or {})})
-        hour, minute = at or (14, 50)
-        self.broker = FakeBroker(datetime(2026, 12, 14, hour, minute, tzinfo=CT), previous, **(broker or {}))
+        self.broker = FakeBroker(now, previous, **(broker or {}))
+        if closes is not None:
+            self.broker.daily_closes = lambda ids, start, end: closes.loc[str(start):str(end)]
         self.folder = strategy.folder
         self.monkeypatch.setattr(shared, "load_strategy", lambda name: strategy)
         for module in (workflow_rb, workflow_pf, operations):
             self.monkeypatch.setattr(module, "make_broker", lambda s, command="rebalance": self.broker)
         self.monkeypatch.setattr(shared, "gold_instruments", lambda: (INSTRUMENTS, []))
 
+        return strategy
+
+    def __call__(self, weight=0.05, previous=(), paper=None, rebalance=None, at=None, broker=None, config=None,
+                 deployment=None, day=date(2026, 12, 14), closes=None, **kwargs):
+        """
+        Run rebalance("demo", **kwargs).
+
+        Parameters
+        ----------
+        weight, previous, paper, rebalance, broker, config, deployment, closes
+            As in prepare.
+        at : tuple or None
+            (hour, minute) Chicago time of the clock instead of 14:50.
+        day : date
+            Day of the clock.
+
+        Returns
+        -------
+        record : dict or None
+            The newest records/*-rebalance.json of the deployment, None if no record was written.
+        """
+
+        now = datetime(day.year, day.month, day.day, *(at or (14, 50)), tzinfo=CT)
+        strategy = self.prepare(now, weight, previous, paper, rebalance, broker, config, deployment, closes)
         self.code = workflow_rb.rebalance("demo", **kwargs)
         paths = sorted(strategy.records.glob("*-rebalance.json"))
         return json.loads(paths[-1].read_text()) if paths else None
+
+    def performance(self, day, broker=None, **settings):
+        """
+        Run performance("demo") at 16:15 Chicago time, when its schedule starts it: CME is closed for its daily break.
+
+        Parameters
+        ----------
+        day : date
+            Day of the clock.
+        broker : dict or None
+            Extra FakeBroker arguments.
+        **settings
+            As in prepare.
+
+        Returns
+        -------
+        records : Path
+            records/ folder of the deployment.
+        """
+
+        strategy = self.prepare(datetime(day.year, day.month, day.day, 16, 15, tzinfo=CT),
+                                broker={"is_open": False, **(broker or {})}, **settings)
+        self.code = workflow_pf.performance("demo")
+        return strategy.records
 
 # Offline rebalance runner
 @pytest.fixture
@@ -159,3 +214,45 @@ def run(tmp_path, monkeypatch):
     """
 
     return Runner(tmp_path, monkeypatch)
+
+# %%
+# strategy_example on a Fake Gold
+
+# strategy_example as shipped, on a gold filled by the data update
+@pytest.fixture
+def example(tmp_path, data_dir, download_clock, monkeypatch):
+    """
+    Copy strategy_example to tmp_path/strategy, point the loader at it and run the data update (MD) from FakeIB for
+    every CATALOG product. The copy has no shared features. Connecting to IB Gateway afterwards is an error.
+
+    Returns
+    -------
+    example : SimpleNamespace
+        folder (the strategy folder) and configure(**changes), which replaces top-level blocks of config.yaml.
+    """
+
+    pytest.importorskip("ib_async")
+    from oxs.etl.workflow import workflow_md
+    from oxs.live.brokers import ibkr
+
+    folder = tmp_path / "strategy" / "strategy_example"
+    (folder / "records").mkdir(parents=True)
+    for name in ("config.yaml", "data.py", "weights.py"):
+        shutil.copy(loader.STRATEGY_ROOT / "strategy_example" / name, folder / name)
+
+    # Replace blocks of config.yaml
+    def configure(**changes):
+        content = yaml.safe_load((folder / "config.yaml").read_text())
+        (folder / "config.yaml").write_text(yaml.safe_dump({**content, **changes}))
+
+    # No run after the data update may connect
+    def connect(settings):
+        raise AssertionError("connected to IB Gateway")
+
+    configure(features=None)
+    monkeypatch.setattr(loader, "STRATEGY_ROOT", tmp_path / "strategy")
+    monkeypatch.setattr(ibkr, "connect", connect)
+    download_clock(datetime(2026, 12, 11, 16, 45, tzinfo=CT))
+    workflow_md.update(FakeIB(), list(CATALOG), FIRST_BAR)
+
+    return SimpleNamespace(folder=folder, configure=configure)

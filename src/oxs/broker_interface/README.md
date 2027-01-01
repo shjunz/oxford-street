@@ -49,7 +49,7 @@ Available Resources 指你能查的文件。
 | --- | --- | --- |
 | 接口和数据结构 | `Broker` 的方法，`OrderIntent`、`OrderRecord`、`AccountState` 等的字段 | [base.py](base.py) |
 | IBKR 实现 | 按这个接口连接 IBKR | [oxs.live.brokers](../live/brokers/ibkr.py) |
-| 单元测试 | 订单号解析、调仓轮次排序、交易日历 | `tests/1_unit_test/broker_interface/test_base.py` |
+| 单元测试 | 订单号解析、调仓轮次排序、交易日历 | `tests/3_unit_test/broker_interface/test_base.py` |
 
 ## 04. Daily Operations
 

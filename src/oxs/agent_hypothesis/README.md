@@ -41,7 +41,7 @@ Business Overview 指这个模块替谁做什么、在整个系统的哪一步�
 
 Business Workflow 指一次运行从读新闻到写出假设经过的步骤。
 
-**场景和步骤**：本 container 的代码执行 [Workflow_HY](../../../docs/3_architecture/System_architecture/C2_Container/HY_Hypothesis/Workflow_HY.svg) 的 HY1–HY5；编号和每一步的转移数据见 [workflow_registry.md](../../../docs/2_Core_Entity/Workflow_Entity/workflow_registry.md)。
+**场景和步骤**：本 container 的代码执行 [Workflow_HY](../../../docs/3_architecture/System_architecture/C2_Container/9_Workflows/3_AWS/HY_Hypothesis/Workflow_HY.svg) 的 HY1–HY5；编号和每一步的转移数据见 [workflow_registry.md](../../../docs/2_Core_Entity/Workflow_Entity/workflow_registry.md)。
 
 ![C3 经济假设](../../../docs/3_architecture/System_architecture/C3_Component/C3-agent_hypothesis.svg)
 
@@ -179,4 +179,4 @@ Current Status & Roadmap 指已经能用的功能、现在的限制和计划。
 - **从哪读起**：`workflow_hy.py` → `engines/graph.py` → `agents/` 里的三个文件；`common/` 用到再看。
 - **流程图**：改了 `engines/graph.py` 的节点或连线后运行 `make agent-graph`。
 - **LangSmith**：LangChain 只在设了 `LANGSMITH_TRACING` 时才把 trace 发给外部的 LangSmith；不要设。
-- **测试**：`tests/1_unit_test/agent_hypothesis/`，用 `tests/fakes.py` 的 `FakeBedrock` 代替 Bedrock。
+- **测试**：`tests/3_unit_test/agent_hypothesis/`，用 `tests/fakes.py` 的 `FakeBedrock` 代替 Bedrock。

@@ -157,6 +157,26 @@ def make_books(fund, asof=None):
 
 # Where a report goes, and its kept copy
 def _finish(books, path, issue, report, investor=None):
+    """
+    Save a written report, and keep an issued copy if asked.
+
+    Parameters
+    ----------
+    books : Books
+        The fund's books the report was made from.
+    path : Path
+        PDF just written.
+    issue : bool
+        True to keep a copy that later runs do not change.
+    report : str
+        Kind of report, for the copy's record.
+    investor : str or None
+        Investor id of a statement.
+
+    Returns
+    -------
+    None
+    """
     body = path.read_bytes()
     fund_files.save_file(path, body, "oxs.fund.workflow_fs")
     print(f"{books.settings.id}: wrote {path.relative_to(fund_files.FUND_ROOT.parent)}")
@@ -252,6 +272,21 @@ def _momentum(strategy, held):
 
 # FS4 Return of a backtest in the period its parameters were chosen in, and after it
 def _segments(strategy, returns):
+    """
+    Return of a backtest in the period its parameters were chosen in, and after it.
+
+    Parameters
+    ----------
+    strategy : str
+        Folder name under strategy/.
+    returns : pd.Series
+        Daily return per session.
+
+    Returns
+    -------
+    segments : list of tuple
+        (IS or OOS, first day, last day, return); empty if the strategy has no config.yaml.
+    """
     if not (loader.STRATEGY_ROOT / strategy / "config.yaml").exists():
         return []
     labels = split_segments(returns.to_frame(), loader.load_strategy(strategy).config.get("split"))
@@ -261,6 +296,19 @@ def _segments(strategy, returns):
 
 # FS4, FS5 Strategies the money is in on the last session
 def _strategy_views(books):
+    """
+    Strategies the money is in on the last session.
+
+    Parameters
+    ----------
+    books : Books
+        The fund's books.
+
+    Returns
+    -------
+    views : list of StrategyView
+        One per strategy with a share; positions are None if they are of an earlier day.
+    """
     held, last = read_positions(books.settings, books.results), books.daily.index[-1]
     owner = {} if books.settings.mode == "backtest" else {d.id: d.strategy for d in deployments.load_registry()}
     views = []

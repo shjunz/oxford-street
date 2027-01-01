@@ -1,0 +1,43 @@
+@startuml T3-research
+' T3-research - 由 docs/3_architecture/Test_architecture/render/test-diagrams.py 生成，不要手改。
+!include ../../Data_architecture/common/style.iuml
+hide stereotype
+skinparam defaultTextAlignment left
+
+title
+<size:24><b>T3 单元测试：策略研究</b></size>
+<size:15><plain>每个测试文件测哪段代码、检查什么。4 个文件，42 个测试；代码见 C3-research</plain></size>
+end title
+
+top to bottom direction
+skinparam nodesep 14
+skinparam ranksep 16
+skinparam packageStyle rectangle
+
+legend top left
+  <b>怎么看</b>　一个方框 = tests/3_unit_test/ 里的一个文件夹，一张卡片 = 一个测试文件；图上没有箭头
+  卡片从上到下：测试文件名和测试个数、被测的代码、检查什么、哪些部分是假的
+  |<#E3F2FD> 蓝 | 只用写在测试里的小数据，没有假的部分 |
+  |<#FFE8D6> 橙 | 有假的部分，写在卡片最后一行 |
+  每张卡片只列主要的检查，不是全部
+endlegend
+
+<style>
+.card, .blank {
+  MinimumWidth 330
+}
+</style>
+skinparam rectangle<<blank>> {
+  BackgroundColor transparent
+  BorderColor transparent
+}
+
+rectangle "<size:17><b>research/</b></size>　<size:14>因子计算、合成、样本和评价</size>" as B0_ $C_PIPE {
+  rectangle "<size:15><b>test_operators.py</b></size>　<color:#555555>17 个</color>\n<color:#555555>测　research/factor/operators.py</color>\n• 滚动计算和 pandas 结果相同\n• 超出表格的位置是空值\n• 表格没对齐时报错" as C0_0 <<card>> #E3F2FD
+  rectangle "<size:15><b>test_combine.py</b></size>　<color:#555555>10 个</color>\n<color:#555555>测　research/combination_factor/combine.py</color>\n• 标准化后按权重合成\n• 负权重把因子反过来\n• 不读后面的数据" as C0_1 <<card>> #E3F2FD
+  rectangle "<size:15><b>test_returns.py</b></size>　<color:#555555>3 个</color>\n<color:#555555>测　research/sample/returns.py</color>\n• 算下一根 K 线的收益\n• 按波动率调整收益" as C0_2 <<card>> #E3F2FD
+  rectangle "<size:15><b>test_metrics.py</b></size>　<color:#555555>12 个</color>\n<color:#555555>测　research/eval/cs/metrics.py</color>\n• 已知答案的信号，IC 算得对\n• 分组收益和换手\n• IC 衰减和半衰期" as C0_3 <<card>> #E3F2FD
+}
+
+
+@enduml

@@ -1,0 +1,88 @@
+@startuml Workflow_overview
+' Workflow_overview - 9 个 workflow 各做什么、谁启动、先后顺序。手写，不在 workspace.dsl 里；make diagrams 生成到
+' C2_Container/9_Workflows/。时间和触发方式以 workflow_registry.md R5 和 infra/compute_stack.py 为准，改了那里要同步改这里。
+
+skinparam wrapWidth 0
+skinparam shadowing false
+skinparam defaultFontName sans-serif
+skinparam ArrowColor #444444
+skinparam ArrowFontSize 15
+skinparam legendBackgroundColor #FFFFFF
+skinparam legendBorderColor #999999
+skinparam nodesep 45
+skinparam ranksep 55
+skinparam rectangle {
+  BackgroundColor #EAF3FB
+  BorderColor #444444
+  RoundCorner 6
+}
+skinparam rectangle<<band>> {
+  BackgroundColor #F7F7F7
+  BorderColor #888888
+}
+skinparam rectangle<<hand>> {
+  BackgroundColor #FDF1E6
+}
+skinparam rectangle<<local>> {
+  BackgroundColor #E6F4E6
+}
+skinparam rectangle<<plan>> {
+  BackgroundColor #FFFFFF
+  BorderColor #D08A00
+  BorderStyle dashed
+}
+hide stereotype
+
+title
+<size:22><b>9 个 workflow 做什么、先后顺序</b></size>
+<size:14><plain>时间是芝加哥时间，周一至周五；每个 workflow 里面的步骤见它自己文件夹的 Workflow 图</plain></size>
+end title
+
+rectangle "<b>上线以前</b>　人工，没有固定时间" <<band>> as before {
+  rectangle "<size:16><b>LC 策略生命周期</b></size>\n研究、移植、回测、上线 / 下线\n启动：人工" <<hand>> as LC
+  rectangle "<size:16><b>BT 回测</b></size>\n用全部历史数据跑策略，写回测报告\n启动：Ops 在本机手动，上线前必须做" <<local>> as BT
+}
+
+rectangle "<b>上线以后，每个交易日</b>　从上往下是一天里的先后" <<band>> as daily {
+  rectangle "<size:16><b>RB 调仓</b></size>\n算目标权重，风控检查，下单\n启动：定时，按策略的调仓频率\n示例策略 08:30–15:00 每 30 分钟" as RB
+  rectangle "<size:16><b>PF 表现评估</b></size>\n核对成交，算每日盈亏和收益归因\n启动：定时 16:15" as PF
+  rectangle "<size:16><b>MD 行情数据更新</b></size>\n从 IBKR 下载行情，写进公有 gold\n启动：定时 16:45" as MD
+  rectangle "<size:16><b>DS 每日仿真</b></size>\n用当天的代码算仿真盈亏\n启动：MD 成功以后（还没部署）" <<plan>> as DS
+  rectangle "<size:16><b>FN Fed 新闻下载</b></size>\n下载美联储的新闻和讲话\n启动：定时 16:45" as FN
+  rectangle "<size:16><b>HY 经济假设</b></size>\nLLM 读新闻，提出经济假设；人工评审\n启动：定时 17:15，评审手动" as HY
+}
+
+rectangle "<b>需要时</b>　人工，没有固定时间" <<band>> as need {
+  rectangle "<size:16><b>FS 基金报告</b></size>\n算净值和费用，写 Scorecard 和投资人对账单\n启动：人工在本机运行" <<local>> as FS
+}
+
+LC -right-> BT : <b>1</b>
+LC -[#1F6FB5,thickness=2]down-> RB : <b>2</b>
+RB -down-> PF : <b>3</b>
+PF -down[hidden]-> MD
+MD -[#1F6FB5,thickness=2]down-> DS : <b>4</b>
+PF -down[hidden]-> FN
+FN -down-> HY : <b>5</b>
+PF -down-> FS : <b>6</b>
+
+legend right
+  <b>怎么看</b>　橙底 = 人工流程（1_Manual）；绿底 = 在自己的电脑上输入命令（2_Local）；蓝底 = 在 AWS 上定时运行（3_AWS）
+  橙色虚线框 = 要放在 AWS 上，代码已有，还没部署（3_AWS）
+  蓝色粗箭头 = 前一个做完，后一个才会运行；黑色细箭头 = 后一个用前一个的结果，编号的意思见下表
+  定时的 workflow 各按各的时间启动，前一个失败时后一个照样启动
+  <b>编号表</b>（编号只在本图内有效）
+  |= 编号 |= 从 → 到 |= 传什么 |
+  | <b>1</b> | LC → BT | 要上线的策略；看过回测报告才上线（LC6） |
+  | <b>2</b> | LC → RB | 上线以后才有 RB、PF 的定时（LC7）：先 paper 账户，再真实账户 |
+  | <b>3</b> | RB → PF | 当天的订单 |
+  | <b>4</b> | MD → DS | 当天的行情 |
+  | <b>5</b> | FN → HY | 当天的新闻 |
+  | <b>6</b> | PF → FS | 策略每日盈亏 |
+  <b>留到以后用的结果</b>（图上不画箭头）
+  |= 从 → 到 |= 传什么 |
+  | MD → RB | 公有 gold 的行情；调仓时缺的，RB 自己补下载（RB3） |
+  | PF → RB | 策略每日盈亏，用来算实盘回撤（RB6）；没更新时，要下单的 RB 先运行一次 PF |
+  | DS → PF | 仿真盈亏，下一个交易日用来做收益归因（PF7） |
+  | HY → LC | 人工评审后选中的经济假设，由人决定要不要研究 |
+endlegend
+@enduml

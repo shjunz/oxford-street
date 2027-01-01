@@ -459,6 +459,10 @@ class FakeBedrock:
         self.requests = []
 
     def converse(self, **request):
+        """
+        Keep the request and give the next turn; an exception is raised.
+        """
+
         # A copy, since the caller changes the conversation in later rounds
         self.requests.append(copy.deepcopy(request))
         turn = self.turns[len(self.requests) - 1] if len(self.requests) <= len(self.turns) else []
@@ -483,3 +487,27 @@ class FakeBedrock:
         """
 
         return [r["toolConfig"]["toolChoice"] for r in self.requests]
+
+# %%
+# Fake Fed Website
+
+# RSS document of some items
+def fed_rss(items):
+    """
+    RSS feed of the Federal Reserve Board with these items.
+
+    Parameters
+    ----------
+    items : list of tuple
+        (guid, pubDate) per item.
+
+    Returns
+    -------
+    feed : bytes
+        RSS document.
+    """
+
+    entries = "".join(f"<item><title>T {guid}</title><link>https://fed.test/{guid}.htm</link>"
+                      f"<guid>https://fed.test/{guid}.htm</guid><category>Monetary Policy</category>"
+                      f"<pubDate>{published}</pubDate></item>" for guid, published in items)
+    return f"<rss><channel>{entries}</channel></rss>".encode()

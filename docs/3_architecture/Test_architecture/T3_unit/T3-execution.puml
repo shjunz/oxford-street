@@ -1,0 +1,51 @@
+@startuml T3-execution
+' T3-execution - 由 docs/3_architecture/Test_architecture/render/test-diagrams.py 生成，不要手改。
+!include ../../Data_architecture/common/style.iuml
+hide stereotype
+skinparam defaultTextAlignment left
+
+title
+<size:24><b>T3 单元测试：订单生成与提交</b></size>
+<size:15><plain>每个测试文件测哪段代码、检查什么。7 个文件，91 个测试；代码见 C3-execution</plain></size>
+end title
+
+top to bottom direction
+skinparam nodesep 14
+skinparam ranksep 16
+skinparam packageStyle rectangle
+
+legend top left
+  <b>怎么看</b>　一个方框 = tests/3_unit_test/ 里的一个文件夹，一张卡片 = 一个测试文件；图上没有箭头
+  卡片从上到下：测试文件名和测试个数、被测的代码、检查什么、哪些部分是假的
+  |<#E3F2FD> 蓝 | 只用写在测试里的小数据，没有假的部分 |
+  |<#FFE8D6> 橙 | 有假的部分，写在卡片最后一行 |
+  每张卡片只列主要的检查，不是全部
+endlegend
+
+<style>
+.card, .blank {
+  MinimumWidth 330
+}
+</style>
+skinparam rectangle<<blank>> {
+  BackgroundColor transparent
+  BorderColor transparent
+}
+
+rectangle "<size:17><b>execution/</b></size>　<size:14>把权重变成订单，再发出去</size>" as B0_ $C_PIPE {
+  rectangle "<size:15><b>test_rebalance_sessions.py</b></size>　<color:#555555>6 个</color>\n<color:#555555>测　execution/rebalance_sessions.py</color>\n• 按日、周、月选出调仓日\n• 跨年的那一周也对" as C0_0 <<card>> #E3F2FD
+  rectangle "<size:15><b>test_rebalance_schedule.py</b></size>　<color:#555555>31 个</color>\n<color:#555555>测　execution/rebalance_schedule.py</color>\n• 调仓时间点和时区换算正确\n• 夜盘算进下一个交易日\n• 写成 AWS 的定时表达式" as C0_1 <<card>> #E3F2FD
+  rectangle "<size:15><b>test_tradable_assets.py</b></size>　<color:#555555>4 个</color>\n<color:#555555>测　execution/tradable_assets.py</color>\n• 没有交易权限的品种去掉\n• 不能做空时去掉负权重" as C0_2 <<card>> #E3F2FD
+  rectangle "<size:15><b>test_futures_contracts.py</b></size>　<color:#555555>9 个</color>\n<color:#555555>测　execution/futures_contracts.py</color>\n• 选对要交易的合约月份\n• 到期前按时换月" as C0_3 <<card>> #E3F2FD
+  rectangle "<size:15><b>test_order_plan.py</b></size>　<color:#555555>17 个</color>\n<color:#555555>测　execution/order_plan.py</color>\n• 权重换成整数手\n• 由多转空拆成两笔\n• 限价落在最小价格变动上" as C0_4 <<card>> #E3F2FD
+  rectangle "<size:15><b>test_cost_estimate.py</b></size>　<color:#555555>5 个</color>\n<color:#555555>测　execution/cost_estimate.py</color>\n• 买和卖都算手续费和滑点\n• 缺价格时报错，不估一个数" as C0_5 <<card>> #E3F2FD
+  rectangle "<size:15><b>test_order_submit.py</b></size>　<color:#555555>19 个</color>\n<color:#555555>测　execution/order_submit.py</color>\n• 没通过风控的订单不发\n• 休市或过了截止时间不发\n• 断线重试，同一订单不发两次\n<color:#B35C00>假的：券商</color>" as C0_6 <<card>> #FFE8D6
+  rectangle " " as C0_7 <<blank>>
+}
+
+C0_0 -[hidden]down-> C0_4
+C0_1 -[hidden]down-> C0_5
+C0_2 -[hidden]down-> C0_6
+C0_3 -[hidden]down-> C0_7
+
+@enduml

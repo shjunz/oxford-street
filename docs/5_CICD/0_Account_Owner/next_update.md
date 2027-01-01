@@ -227,7 +227,7 @@ risk_free:                       # 算 Sharpe、Sortino 和超额收益
 - **状态**：做完
 - **范围和接口**：模块 `src/oxs/fund`，在本机手动运行，不部署；其他模块的代码没有改
 - **待决定**：无
-- **验收标准**：见上面"基金 Scorecard"的 3 条，已由 `tests/1_unit_test/fund/` 检查
+- **验收标准**：见上面"基金 Scorecard"的 3 条，已由 `tests/3_unit_test/fund/` 检查
 
 #### 代码
 

@@ -107,6 +107,7 @@ def write_statement(path, settings, fee, investor, history, lots, flows, daily, 
                          fontsize=7.5, color=GRAY)
                 y -= 0.017
 
+            # Row of one amount for every period
             def line(label, key, sign=1):
                 return [label, *(usd(sign * p[key]) for p in periods)]
             y = table(fig, y - 0.035, [

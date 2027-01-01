@@ -324,7 +324,7 @@ def draw_code(d, role, groups, files):
         page.text(text, x + 0.15, 1.86, w - 0.4, size=10)
 
     if mine:
-        draw_section(page, d, 2.55, "1", "你可以直接改", "对应的 tests/1_unit_test/ 也归你。灰色是已经决定、还没写的")
+        draw_section(page, d, 2.55, "1", "你可以直接改", "对应的 tests/3_unit_test/ 也归你。灰色是已经决定、还没写的")
     else:
         draw_section(page, d, 2.55, "1", "改了要找你确认", "这些文件由别的岗位负责，你不用改代码，只看结果对不对")
     x = SIDE + PANEL_W

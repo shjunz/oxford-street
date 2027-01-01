@@ -11141,7 +11141,7 @@ z
     </g>
    </g>
    <g id="text_34">
-    <!-- tests/ 单元测试 -->
+    <!-- tests/ 单元测试、集成测试 -->
     <g style="fill: #1b2430" transform="translate(1717.92 196.704687) scale(0.1 -0.1)">
      <defs>
       <path id="HiraginoSansGB-W3-10ed" d="M 4115 2989 
@@ -11335,6 +11335,95 @@ C 1715 4659 1466 4877 1005 5210
 L 704 4928 
 z
 " transform="scale(0.015625)"/>
+      <path id="HiraginoSansGB-W3-822" d="M 3392 1933 
+L 5152 1933 
+C 5427 1933 5562 1926 5734 1901 
+L 5734 2285 
+C 5562 2259 5434 2253 5146 2253 
+L 3475 2253 
+L 3475 2790 
+L 4838 2790 
+C 5120 2790 5261 2784 5414 2758 
+L 5414 3142 
+C 5222 3110 5101 3104 4838 3104 
+L 3475 3104 
+L 3475 3584 
+L 4838 3584 
+C 5126 3584 5242 3578 5414 3552 
+L 5414 3936 
+C 5229 3904 5094 3898 4838 3898 
+L 3475 3898 
+L 3475 4378 
+L 5158 4378 
+C 5421 4378 5549 4371 5715 4346 
+L 5715 4742 
+C 5542 4717 5408 4710 5126 4710 
+L 3802 4710 
+C 3590 5139 3590 5139 3418 5389 
+L 3098 5229 
+C 3245 5005 3283 4941 3405 4710 
+L 1715 4710 
+C 1837 4864 1837 4864 2138 5325 
+L 1696 5434 
+C 1651 5293 1568 5133 1466 4973 
+C 1133 4454 749 4070 224 3706 
+C 339 3597 403 3526 480 3392 
+C 800 3635 960 3789 1190 4051 
+C 1171 3853 1165 3654 1165 3424 
+L 1165 2349 
+C 1165 2176 1158 2016 1146 1920 
+C 1280 1933 1350 1933 1587 1933 
+L 2995 1933 
+L 2995 1466 
+L 1082 1466 
+C 723 1466 538 1478 378 1504 
+L 378 1082 
+C 595 1107 794 1120 1082 1120 
+L 2662 1120 
+C 2432 902 2182 730 1843 550 
+C 1357 294 922 147 288 32 
+C 403 -96 467 -186 544 -352 
+C 1005 -230 1402 -90 1766 90 
+C 2272 333 2630 589 3014 992 
+C 3008 915 3008 915 3008 806 
+C 3002 787 3002 742 3002 678 
+C 2995 608 2995 550 2995 506 
+L 2995 0 
+C 2995 -224 2989 -333 2957 -474 
+L 3430 -474 
+C 3398 -346 3392 -269 3392 6 
+L 3392 506 
+C 3392 685 3386 781 3373 992 
+C 4013 346 4742 -51 5869 -384 
+C 5939 -224 5997 -134 6112 13 
+C 5523 134 5037 301 4576 544 
+C 4230 723 3917 934 3706 1120 
+L 5318 1120 
+C 5613 1120 5811 1107 6035 1082 
+L 6035 1504 
+C 5869 1472 5683 1466 5318 1466 
+L 3392 1466 
+L 3392 1933 
+z
+M 1555 3898 
+L 1555 4378 
+L 3098 4378 
+L 3098 3898 
+L 1555 3898 
+z
+M 1555 3584 
+L 3098 3584 
+L 3098 3104 
+L 1555 3104 
+L 1555 3584 
+z
+M 1555 2790 
+L 3098 2790 
+L 3098 2253 
+L 1555 2253 
+L 1555 2790 
+z
+" transform="scale(0.015625)"/>
      </defs>
      <use xlink:href="#HiraginoSansGB-W3-55"/>
      <use xlink:href="#HiraginoSansGB-W3-46" transform="translate(39.203125 0)"/>
@@ -11347,6 +11436,11 @@ z
      <use xlink:href="#HiraginoSansGB-W3-10ed" transform="translate(425.3125 0)"/>
      <use xlink:href="#HiraginoSansGB-W3-4a9" transform="translate(525.3125 0)"/>
      <use xlink:href="#HiraginoSansGB-W3-d6b" transform="translate(625.3125 0)"/>
+     <use xlink:href="#HiraginoSansGB-W3-61" transform="translate(725.3125 0)"/>
+     <use xlink:href="#HiraginoSansGB-W3-822" transform="translate(825.3125 0)"/>
+     <use xlink:href="#HiraginoSansGB-W3-4ee" transform="translate(925.3125 0)"/>
+     <use xlink:href="#HiraginoSansGB-W3-4a9" transform="translate(1025.3125 0)"/>
+     <use xlink:href="#HiraginoSansGB-W3-d6b" transform="translate(1125.3125 0)"/>
     </g>
    </g>
    <g id="text_35">
@@ -15293,7 +15387,7 @@ z
     </g>
    </g>
    <g id="text_52">
-    <!-- tests/ 单元测试 -->
+    <!-- tests/ 单元测试、集成测试 -->
     <g style="fill: #1b2430" transform="translate(1717.92 245.844688) scale(0.1 -0.1)">
      <use xlink:href="#HiraginoSansGB-W3-55"/>
      <use xlink:href="#HiraginoSansGB-W3-46" transform="translate(39.203125 0)"/>
@@ -15306,6 +15400,11 @@ z
      <use xlink:href="#HiraginoSansGB-W3-10ed" transform="translate(425.3125 0)"/>
      <use xlink:href="#HiraginoSansGB-W3-4a9" transform="translate(525.3125 0)"/>
      <use xlink:href="#HiraginoSansGB-W3-d6b" transform="translate(625.3125 0)"/>
+     <use xlink:href="#HiraginoSansGB-W3-61" transform="translate(725.3125 0)"/>
+     <use xlink:href="#HiraginoSansGB-W3-822" transform="translate(825.3125 0)"/>
+     <use xlink:href="#HiraginoSansGB-W3-4ee" transform="translate(925.3125 0)"/>
+     <use xlink:href="#HiraginoSansGB-W3-4a9" transform="translate(1025.3125 0)"/>
+     <use xlink:href="#HiraginoSansGB-W3-d6b" transform="translate(1125.3125 0)"/>
     </g>
    </g>
    <g id="text_53">
@@ -20249,7 +20348,7 @@ z
     </g>
    </g>
    <g id="text_83">
-    <!-- tests/ 单元测试 -->
+    <!-- tests/ 单元测试、集成测试 -->
     <g style="fill: #1b2430" transform="translate(1717.92 344.124687) scale(0.1 -0.1)">
      <use xlink:href="#HiraginoSansGB-W3-55"/>
      <use xlink:href="#HiraginoSansGB-W3-46" transform="translate(39.203125 0)"/>
@@ -20262,6 +20361,11 @@ z
      <use xlink:href="#HiraginoSansGB-W3-10ed" transform="translate(425.3125 0)"/>
      <use xlink:href="#HiraginoSansGB-W3-4a9" transform="translate(525.3125 0)"/>
      <use xlink:href="#HiraginoSansGB-W3-d6b" transform="translate(625.3125 0)"/>
+     <use xlink:href="#HiraginoSansGB-W3-61" transform="translate(725.3125 0)"/>
+     <use xlink:href="#HiraginoSansGB-W3-822" transform="translate(825.3125 0)"/>
+     <use xlink:href="#HiraginoSansGB-W3-4ee" transform="translate(925.3125 0)"/>
+     <use xlink:href="#HiraginoSansGB-W3-4a9" transform="translate(1025.3125 0)"/>
+     <use xlink:href="#HiraginoSansGB-W3-d6b" transform="translate(1125.3125 0)"/>
     </g>
    </g>
    <g id="text_84">
@@ -26811,7 +26915,7 @@ z
     </g>
    </g>
    <g id="text_132">
-    <!-- tests/ 单元测试 -->
+    <!-- tests/ 单元测试、集成测试 -->
     <g style="fill: #1b2430" transform="translate(1717.92 503.784688) scale(0.1 -0.1)">
      <use xlink:href="#HiraginoSansGB-W3-55"/>
      <use xlink:href="#HiraginoSansGB-W3-46" transform="translate(39.203125 0)"/>
@@ -26824,6 +26928,11 @@ z
      <use xlink:href="#HiraginoSansGB-W3-10ed" transform="translate(425.3125 0)"/>
      <use xlink:href="#HiraginoSansGB-W3-4a9" transform="translate(525.3125 0)"/>
      <use xlink:href="#HiraginoSansGB-W3-d6b" transform="translate(625.3125 0)"/>
+     <use xlink:href="#HiraginoSansGB-W3-61" transform="translate(725.3125 0)"/>
+     <use xlink:href="#HiraginoSansGB-W3-822" transform="translate(825.3125 0)"/>
+     <use xlink:href="#HiraginoSansGB-W3-4ee" transform="translate(925.3125 0)"/>
+     <use xlink:href="#HiraginoSansGB-W3-4a9" transform="translate(1025.3125 0)"/>
+     <use xlink:href="#HiraginoSansGB-W3-d6b" transform="translate(1125.3125 0)"/>
     </g>
    </g>
   </g>

@@ -78,5 +78,5 @@ paths:
 
 ## 6. Checks
 
-- 每个 stack 有一个测试文件 `tests/1_unit_test/infra/test_<名称>_stack.py`，核对生成的 CloudFormation 模板，不连 AWS。
+- 每个 stack 有一个测试文件 `tests/3_unit_test/infra/test_<名称>_stack.py`，核对生成的 CloudFormation 模板，不连 AWS。
 - 改完先运行测试和 `cdk synth`，再看 `cdk diff`。`cdk diff` 里出现 replace 或 destroy 时，先停下问用户。

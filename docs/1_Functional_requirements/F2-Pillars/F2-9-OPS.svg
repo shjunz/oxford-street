@@ -23427,7 +23427,7 @@ z
     </g>
    </g>
    <g id="text_98">
-    <!-- tests/ 单元测试 -->
+    <!-- tests/ 单元测试、集成测试 -->
     <g style="fill: #1b2430" transform="translate(1717.92 363.564687) scale(0.1 -0.1)">
      <use xlink:href="#HiraginoSansGB-W3-55"/>
      <use xlink:href="#HiraginoSansGB-W3-46" transform="translate(39.203125 0)"/>
@@ -23440,6 +23440,11 @@ z
      <use xlink:href="#HiraginoSansGB-W3-10ed" transform="translate(425.3125 0)"/>
      <use xlink:href="#HiraginoSansGB-W3-4a9" transform="translate(525.3125 0)"/>
      <use xlink:href="#HiraginoSansGB-W3-d6b" transform="translate(625.3125 0)"/>
+     <use xlink:href="#HiraginoSansGB-W3-61" transform="translate(725.3125 0)"/>
+     <use xlink:href="#HiraginoSansGB-W3-822" transform="translate(825.3125 0)"/>
+     <use xlink:href="#HiraginoSansGB-W3-4ee" transform="translate(925.3125 0)"/>
+     <use xlink:href="#HiraginoSansGB-W3-4a9" transform="translate(1025.3125 0)"/>
+     <use xlink:href="#HiraginoSansGB-W3-d6b" transform="translate(1125.3125 0)"/>
     </g>
    </g>
    <g id="text_99">

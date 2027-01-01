@@ -34,9 +34,9 @@ import pandas as pd  # noqa: E402
 from matplotlib.backends.backend_pdf import PdfPages  # noqa: E402
 
 from oxs.risk.post_trade.attribution import PARTS  # noqa: E402
+from oxs.risk.post_trade.fills import risk_fill_summary, risk_fills  # noqa: E402,F401
 from oxs.risk.post_trade.performance_metrics import BARS_PER_YEAR, metrics  # noqa: E402
 from oxs.risk.post_trade.report_table import A4, pdf_table  # noqa: E402
-from oxs.risk.post_trade.fills import risk_fill_summary, risk_fills  # noqa: E402,F401
 
 # %%
 # Constants

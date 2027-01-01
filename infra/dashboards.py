@@ -29,6 +29,21 @@ IPV4_HOURLY = 0.005
 
 # Estimated USD per hour of a running task: vCPU and GB of its size times the prices
 def _hourly(size, rates):
+    """
+    Estimated price of a running task.
+
+    Parameters
+    ----------
+    size : tuple
+        vCPU units (1024 = 1 vCPU) and memory in MiB.
+    rates : tuple
+        USD per vCPU-hour and per GB-hour.
+
+    Returns
+    -------
+    hourly : float
+        USD per hour, the public IPv4 address included.
+    """
     return round(size[0] / 1024 * rates[0] + size[1] / 1024 * rates[1] + IPV4_HOURLY, 6)
 
 LIVE_HOURLY = _hourly(LIVE_SIZE, ARM_RATES)
@@ -71,14 +86,63 @@ ENGINEERING_TEXT = (
 
 # Section title across the whole width
 def _title(text):
+    """
+    Section title across the whole width.
+
+    Parameters
+    ----------
+    text : str
+        Title without the "## ".
+
+    Returns
+    -------
+    widget : cloudwatch.TextWidget
+        One row high.
+    """
     return cloudwatch.TextWidget(markdown=f"## {text}", width=24, height=1)
 
 # Text that says what is not measured, and why
 def _missing(text, width=24, height=2):
+    """
+    Text that says what is not measured, and why.
+
+    Parameters
+    ----------
+    text : str
+        Reason shown after N/A.
+    width, height : int
+        Size on the 24-column grid.
+
+    Returns
+    -------
+    widget : cloudwatch.TextWidget
+        The note.
+    """
     return cloudwatch.TextWidget(markdown=NOT_MEASURED.format(text), width=width, height=height)
 
 # Logs Insights table; the account, strategy and deployment filters (or the task filter) follow the first line
 def _logs(title, groups, lines, width=12, height=6, task=False):
+    """
+    Logs Insights table with the dashboard filters.
+
+    Parameters
+    ----------
+    title : str
+        Widget title.
+    groups : iterable of str
+        Log groups to query.
+    lines : list of str
+        Query lines; the filter goes after the first one.
+    width, height : int
+        Size on the 24-column grid.
+    task : bool
+        True to filter by task instead of account, strategy and deployment.
+
+    Returns
+    -------
+    widget : cloudwatch.LogQueryWidget
+        The table.
+    """
     lines = [lines[0], f"filter {TASK_FILTER if task else FILTER}", *lines[1:]]
     return cloudwatch.LogQueryWidget(title=title, log_group_names=list(groups), query_lines=lines,
                                      width=width, height=height, view=cloudwatch.LogQueryVisualizationType.TABLE)
@@ -86,14 +150,57 @@ def _logs(title, groups, lines, width=12, height=6, task=False):
 # Last lines of a stats query whose @timestamp aggregates are named {name}_ms: Logs Insights gives them as epoch
 # milliseconds, fromMillis turns each into a time named {name}, and display shows only the columns
 def _times(names, columns):
+    """
+    Last lines of a stats query that shows times.
+
+    Parameters
+    ----------
+    names : iterable of str
+        Times to show; the query has each as {name}_ms in epoch milliseconds.
+    columns : iterable of str
+        Columns of the table, in order.
+
+    Returns
+    -------
+    lines : list of str
+        The fields and the display line.
+    """
     return [f"fields {', '.join(f'fromMillis({n}_ms) as {n}' for n in names)}", f"display {', '.join(columns)}"]
 
 # Newest lines of a query, LIMIT of them
 def _newest(fields):
+    """
+    Query lines that show the newest log lines.
+
+    Parameters
+    ----------
+    fields : iterable of str
+        Fields shown after @timestamp.
+
+    Returns
+    -------
+    lines : list of str
+        The fields, sort and limit lines, for at most LIMIT rows.
+    """
     return [f"fields @timestamp, {', '.join(fields)}", "sort @timestamp desc", f"limit {LIMIT}"]
 
 # Duration of the steps of one component, in every task that runs it
 def _steps(component, width=12):
+    """
+    Table of how long each step of one component takes.
+
+    Parameters
+    ----------
+    component : str
+        Component as the step lines name it.
+    width : int
+        Columns of the 24-column grid.
+
+    Returns
+    -------
+    widget : cloudwatch.LogQueryWidget
+        Runs and average, P95 and longest seconds per step and command.
+    """
     return _logs(f"{component}：每一步的耗时（秒）", TASK_LOGS, [
         f'filter ispresent(oxs_step) and component = "{component}"',
         "stats count(*) as runs, avg(seconds) as avg_s, pct(seconds, 95) as p95_s, max(seconds) as max_s"
@@ -103,11 +210,47 @@ def _steps(component, width=12):
 
 # Lines of one oxs_event kind
 def _events(title, kind, fields, width=12):
+    """
+    Table of the newest lines of one event.
+
+    Parameters
+    ----------
+    title : str
+        Widget title.
+    kind : str
+        Value of oxs_event.
+    fields : iterable of str
+        Fields shown after @timestamp.
+    width : int
+        Columns of the 24-column grid.
+
+    Returns
+    -------
+    widget : cloudwatch.LogQueryWidget
+        The table.
+    """
     return _logs(title, [LIVE_LOG], [f'filter oxs_event = "{kind}"', *_newest(fields)], width=width)
 
 # Estimated cost of the runs of one task: run seconds times the price per second of its size, and
 # the run time outside every step
 def _run_cost(group, by, width=12):
+    """
+    Table of the estimated cost of one task's runs.
+
+    Parameters
+    ----------
+    group : str
+        Log group of the task, a key of TASK_LOGS.
+    by : str
+        Fields the runs are grouped by, as in the query.
+    width : int
+        Columns of the 24-column grid.
+
+    Returns
+    -------
+    widget : cloudwatch.LogQueryWidget
+        Runs, seconds, seconds outside every step and estimated USD per group.
+    """
     return _logs(f"{group}：估算成本（USD，运行秒数 × Fargate 单价）", [group], [
         "filter ispresent(oxs_run)",
         f"fields seconds * {TASK_LOGS[group]:.10f} as usd, seconds - steps_seconds as outside_s",
@@ -118,6 +261,21 @@ def _run_cost(group, by, width=12):
 
 # Estimated cost per component: only top-level steps (depth 0) count, so nested steps are never counted twice
 def _component_cost(group, width=12):
+    """
+    Table of the estimated cost of each component.
+
+    Parameters
+    ----------
+    group : str
+        Log group of the task, a key of TASK_LOGS.
+    width : int
+        Columns of the 24-column grid.
+
+    Returns
+    -------
+    widget : cloudwatch.LogQueryWidget
+        Seconds and estimated USD per component and command.
+    """
     return _logs(f"{group}：每个 component 的估算成本（USD，只算最外层的步骤）", [group], [
         "filter ispresent(oxs_step) and depth = 0",
         f"fields seconds * {TASK_LOGS[group]:.10f} as usd",
@@ -179,15 +337,18 @@ def infra_sections(alarms, counts, stop_events, cost_stop_log, stop_query, error
     every_log = [*TASK_LOGS, GATEWAY_LOG, cost_stop_log]
     service = {"ClusterName": CLUSTER, "ServiceName": GATEWAY}
 
+    # ECS metric of the ib-gateway service
     def ecs(name, statistic="Average", period=cdk.Duration.minutes(5)):
         return cloudwatch.Metric(namespace="AWS/ECS", metric_name=name, dimensions_map=service,
                                  statistic=statistic, period=period)
 
+    # Daily S3 metric of one storage class of the bucket
     def s3(name, storage, statistic="Average"):
         return cloudwatch.Metric(namespace="AWS/S3", metric_name=name, statistic=statistic,
                                  dimensions_map={"BucketName": bucket, "StorageType": storage},
                                  period=cdk.Duration.days(1))
 
+    # Every metric of a namespace with this name, whatever its dimensions
     def search(namespace, name, statistic, seconds, region=None):
         return cloudwatch.MathExpression(
             expression=f"SEARCH('{{{namespace}}} MetricName=\"{name}\"', '{statistic}', {seconds})",
@@ -270,7 +431,7 @@ def infra_sections(alarms, counts, stop_events, cost_stop_log, stop_query, error
                                    right=[cloudwatch.Metric(namespace="oxs", metric_name="LlmCapped",
                                                             dimensions_map={"Research": "hypothesis"},
                                                             statistic="Maximum", period=cdk.Duration.days(1))]),
-            _missing("AWS 上只有经济假设：oxs-data-update 的 FN1–FN2（新闻下载）和 oxs-research 的 HY1–HY3（AD-63）；"
+            _missing("AWS 上只有经济假设：oxs-research 的 HY1–HY3（AD-63）；新闻下载 FN1–FN2 算 ETL（06 节）；"
                      "Research 的其他步骤在 Quant Researcher、Quant Developer 本机运行，没有 AWS 耗时和成本日志",
                      width=12, height=6),
         ]),

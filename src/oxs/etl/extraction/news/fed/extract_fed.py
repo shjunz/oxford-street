@@ -94,16 +94,54 @@ class _ArticleText(HTMLParser):
         self.parts = []
 
     def handle_starttag(self, tag, attrs):
+        """
+        Enter the article element, or go one level deeper inside it.
+
+        Parameters
+        ----------
+        tag : str
+            Tag name in lower case.
+        attrs : list of tuple
+            (name, value) of each attribute.
+
+        Returns
+        -------
+        None
+        """
         if self.depth:
             self.depth += tag not in VOID_TAGS
         elif dict(attrs).get("id") == ARTICLE_ID:
             self.depth = 1
 
     def handle_endtag(self, tag):
+        """
+        Go one level up inside the article element.
+
+        Parameters
+        ----------
+        tag : str
+            Tag name in lower case.
+
+        Returns
+        -------
+        None
+        """
         if self.depth and tag not in VOID_TAGS:
             self.depth -= 1
 
     def handle_data(self, data):
+        """
+        Keep the text inside the article element.
+
+        Parameters
+        ----------
+        data : str
+            Text between two tags.
+
+        Returns
+        -------
+        None
+        """
         if self.depth:
             self.parts.append(data)
 

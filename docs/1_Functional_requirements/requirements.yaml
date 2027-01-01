@@ -243,7 +243,7 @@ requirements:
     evidence:
       docs: [src/oxs/etl/README.md, docs/5_CICD/1_Researcher_PM/next_update.md]
       code: [src/oxs/etl/workflow/workflow_md.py, src/oxs/etl/extraction/market/extract_market.py, strategy/strategy_example/data.py]
-      tests: [tests/1_unit_test/etl/workflow/test_workflow_md.py, tests/1_unit_test/etl/extraction/market/test_extract_market.py]
+      tests: [tests/3_unit_test/etl/workflow/test_workflow_md.py, tests/3_unit_test/etl/extraction/market/test_extract_market.py]
       c4: C3-etl 行情下载
       data: MKT-3 IntradayBar
 
@@ -313,7 +313,7 @@ requirements:
     evidence:
       docs: [src/oxs/etl/README.md, docs/2_Core_Entity/Data_Entity/data_registry.md]
       code: [src/oxs/etl/feature.py]
-      tests: [tests/1_unit_test/etl/test_feature.py]
+      tests: [tests/3_unit_test/etl/test_feature.py]
       c4: C3-etl 共享特征
       data: MKT-2 FeatureValue；CAT-8；MD7
 
@@ -348,7 +348,7 @@ requirements:
     evidence:
       docs: [docs/5_CICD/1_Researcher_PM/next_update.md, docs/2_Core_Entity/Data_Entity/data_registry.md]
       code: [src/oxs/etl/transform/market/ibkr/calendars.py, src/oxs/execution/futures_contracts.py]
-      tests: [tests/1_unit_test/etl/transform/market/ibkr/test_calendars.py, tests/2_integration_test/test_etl_pipeline.py]
+      tests: [tests/3_unit_test/etl/transform/market/ibkr/test_calendars.py, tests/2_integration_test/3_AWS/test_md_data_update.py]
       c4: C3-etl transform/market/ibkr/calendars.py
       data: REF-3 TradingSession、REF-4 RollSchedule
 
@@ -383,7 +383,7 @@ requirements:
     evidence:
       docs: [src/oxs/etl/README.md, docs/2_Core_Entity/Data_Entity/data_registry.md]
       code: [src/oxs/etl/gold.py]
-      tests: [tests/1_unit_test/etl/test_gold.py]
+      tests: [tests/3_unit_test/etl/test_gold.py]
       c4: C3-etl 数据清洗
       data: MKT-1 known_from；CAT-7 CleanRecord
 
@@ -418,7 +418,7 @@ requirements:
     evidence:
       docs: [src/oxs/etl/README.md, docs/3_architecture/Data_architecture/README.md]
       code: [src/oxs/etl/extraction/market/ibkr/extract_ibkr.py, src/oxs/etl/extraction/market/extract_market.py, src/oxs/etl/transform/market/transform_market.py, src/oxs/etl/gold.py, src/oxs/etl/workflow/workflow_md.py, src/oxs/etl/transform/market/ibkr/transform_ibkr.py]
-      tests: [tests/1_unit_test/etl/extraction/market/ibkr/test_extract_ibkr.py, tests/2_integration_test/test_etl_pipeline.py, tests/1_unit_test/etl/workflow/test_workflow_md.py, tests/3_end_to_end_test/test_trading_round.py]
+      tests: [tests/3_unit_test/etl/extraction/market/ibkr/test_extract_ibkr.py, tests/2_integration_test/3_AWS/test_md_data_update.py, tests/3_unit_test/etl/workflow/test_workflow_md.py, tests/1_end_to_end_test/test_trading_round.py]
       c4: C3-etl 行情下载、数据清洗
       data: REF-1、MKT-1；Workflow_MD MD1–MD6
 
@@ -453,7 +453,7 @@ requirements:
     evidence:
       docs: [docs/5_CICD/1_Researcher_PM/next_update.md, docs/3_architecture/Data_architecture/README.md]
       code: [src/oxs/etl/workflow/workflow_md.py, src/oxs/etl/copy_local.py, src/oxs/etl/transform/market/transform_market.py]
-      tests: [tests/1_unit_test/etl/workflow/test_workflow_md.py, tests/1_unit_test/etl/test_copy_local.py, tests/2_integration_test/test_etl_pipeline.py]
+      tests: [tests/3_unit_test/etl/workflow/test_workflow_md.py, tests/3_unit_test/etl/test_copy_local.py, tests/2_integration_test/3_AWS/test_md_data_update.py]
       c4: C2 无编号箭头（取到本机）
       data: CAT-6 DownloadRecord、CAT-7 CleanRecord
 
@@ -488,7 +488,7 @@ requirements:
     evidence:
       docs: [src/oxs/etl/README.md, docs/5_CICD/1_Researcher_PM/next_update.md]
       code: [src/oxs/etl/workflow/workflow_fn.py, src/oxs/etl/extraction/news/extract_news.py, src/oxs/etl/extraction/news/fed/extract_fed.py]
-      tests: [tests/1_unit_test/etl/extraction/news/test_extract_news.py, tests/1_unit_test/etl/extraction/news/fed/test_extract_fed.py]
+      tests: [tests/2_integration_test/3_AWS/test_fn_news_download.py, tests/3_unit_test/etl/extraction/news/fed/test_extract_fed.py]
       c4: C3-etl 新闻下载；Workflow_FN
       data: RES-1 NewsArticle；FN1–FN2
 
@@ -628,7 +628,7 @@ requirements:
     evidence:
       docs: [src/oxs/etl/README.md, docs/3_architecture/Infra_architecture/I6_Monitoring/README.md]
       code: [infra/ops_stack.py, infra/dashboards.py]
-      tests: [tests/1_unit_test/infra/test_ops_stack.py]
+      tests: [tests/3_unit_test/infra/test_ops_stack.py]
       c4: C3-etl；I6 监控
       data: CAT-7 CleanRecord
 
@@ -664,7 +664,7 @@ requirements:
     evidence:
       docs: [src/oxs/research/README.md, research_spec.md]
       code: [src/oxs/research/factor/operators.py, src/oxs/research/sample/returns.py]
-      tests: [tests/1_unit_test/research/factor/test_operators.py, tests/1_unit_test/research/sample/test_returns.py]
+      tests: [tests/3_unit_test/research/factor/test_operators.py, tests/3_unit_test/research/sample/test_returns.py]
       c4: C3-research 因子算子、样本收益
       data: MKT-1 DailyBar（只读）
 
@@ -699,7 +699,7 @@ requirements:
     evidence:
       docs: [src/oxs/research/README.md, src/oxs/research/eval/README.md]
       code: [src/oxs/research/eval/cs/metrics.py]
-      tests: [tests/1_unit_test/research/eval/cs/test_metrics.py]
+      tests: [tests/3_unit_test/research/eval/cs/test_metrics.py]
       c4: C3-research 因子评价
       data: 无（研究结果不进 registry）
 
@@ -769,7 +769,7 @@ requirements:
     evidence:
       docs: [src/oxs/research/README.md, research_spec.md]
       code: [src/oxs/research/combination_factor/combine.py]
-      tests: [tests/1_unit_test/research/combination_factor/test_combine.py]
+      tests: [tests/3_unit_test/research/combination_factor/test_combine.py]
       c4: C3-research 因子组合
       data: 无
 
@@ -980,7 +980,7 @@ requirements:
     evidence:
       docs: [src/oxs/agent_hypothesis/README.md]
       code: [src/oxs/agent_hypothesis/workflow_hy.py, src/oxs/agent_hypothesis/common/llm.py]
-      tests: [tests/1_unit_test/agent_hypothesis/test_workflow_hy.py, tests/1_unit_test/agent_hypothesis/common/test_llm.py]
+      tests: [tests/2_integration_test/3_AWS/test_hy_hypothesis.py, tests/3_unit_test/agent_hypothesis/common/test_llm.py]
       c4: C3-agent_hypothesis workflow、Bedrock 调用
       data: RES-2 NewsSummary；HY1–HY3
 
@@ -1050,7 +1050,7 @@ requirements:
     evidence:
       docs: [src/oxs/agent_hypothesis/README.md, docs/5_CICD/3_Ops/next_update.md]
       code: [src/oxs/agent_hypothesis/agents/hypothesis.py, src/oxs/agent_hypothesis/engines/native.py, src/oxs/agent_hypothesis/common/desk.py, src/oxs/agent_hypothesis/engines/graph.py, src/oxs/agent_hypothesis/agents/supervisor.py, src/oxs/agent_hypothesis/agents/critic.py, src/oxs/agent_hypothesis/common/chat_agent.py]
-      tests: [tests/1_unit_test/agent_hypothesis/engines/test_native.py, tests/1_unit_test/agent_hypothesis/engines/test_graph.py]
+      tests: [tests/3_unit_test/agent_hypothesis/engines/test_native.py, tests/3_unit_test/agent_hypothesis/engines/test_graph.py]
       c4: C3-agent_hypothesis 提出假设的 agent
       data: RES-3 EconomicHypothesis；HY2
 
@@ -1085,7 +1085,7 @@ requirements:
     evidence:
       docs: [src/oxs/agent_hypothesis/README.md]
       code: [src/oxs/agent_hypothesis/review.py]
-      tests: [tests/1_unit_test/agent_hypothesis/test_review.py]
+      tests: [tests/3_unit_test/agent_hypothesis/test_review.py]
       c4: C3-agent_hypothesis 评审
       data: RES-4 HypothesisReview；HY4–HY5
 
@@ -1155,7 +1155,7 @@ requirements:
     evidence:
       docs: [src/oxs/agent_hypothesis/README.md, docs/3_architecture/Infra_architecture/README.md]
       code: [src/oxs/agent_hypothesis/common/llm.py, infra/dashboards.py]
-      tests: [tests/1_unit_test/agent_hypothesis/common/test_llm.py, tests/1_unit_test/infra/test_ops_stack.py]
+      tests: [tests/3_unit_test/agent_hypothesis/common/test_llm.py, tests/3_unit_test/infra/test_ops_stack.py]
       c4: C3-agent_hypothesis Bedrock 调用；I6、I7
       data: CAT-9 AuditLog
 
@@ -1190,7 +1190,7 @@ requirements:
     evidence:
       docs: [strategy/README.md, src/oxs/strategy_loader/README.md]
       code: [src/oxs/strategy_loader/loader.py, strategy/strategy_example/weights.py, strategy/strategy_example/config.yaml, strategy/strategy_example/data.py]
-      tests: [tests/1_unit_test/strategy_loader/test_loader.py, tests/2_integration_test/test_strategy_data.py]
+      tests: [tests/3_unit_test/strategy_loader/test_loader.py, tests/2_integration_test/3_AWS/test_rb_strategy_data.py]
       c4: C3-strategy；C3-strategy_loader
       data: STR-1 Strategy；RB1、RB4–RB5
 
@@ -1292,7 +1292,7 @@ requirements:
     evidence:
       docs: [strategy/README.md, src/oxs/live/README.md]
       code: [src/oxs/live/workflow/workflow_rb.py, src/oxs/live/deployments.py, src/oxs/simulation/workflow/workflow_bt.py, src/oxs/simulation/simulation_report.py, strategy/deployments.yaml]
-      tests: [tests/1_unit_test/live/workflow/test_workflow_rb.py, tests/3_end_to_end_test/test_trading_round.py, tests/1_unit_test/live/test_deployments.py, tests/2_integration_test/test_rebalance.py]
+      tests: [tests/3_unit_test/live/workflow/test_workflow_rb.py, tests/1_end_to_end_test/test_trading_round.py, tests/3_unit_test/live/test_deployments.py, tests/2_integration_test/3_AWS/test_rb_rebalance.py]
       c4: C3-live 运行流程；Workflow_LC LC6–LC7
       data: STR-3 Run、STR-7 Deployment
 
@@ -1362,7 +1362,7 @@ requirements:
     evidence:
       docs: [src/oxs/simulation/README.md]
       code: [src/oxs/simulation/workflow/workflow_bt.py, src/oxs/simulation/simulation_engine.py, src/oxs/simulation/sample_split.py, src/oxs/simulation/simulation_report.py, src/oxs/strategy_loader/loader.py, src/oxs/execution/rebalance_sessions.py, strategy/strategy_example/weights.py]
-      tests: [tests/1_unit_test/simulation/workflow/test_workflow_bt.py, tests/1_unit_test/simulation/test_simulation_engine.py, tests/1_unit_test/simulation/test_sample_split.py, tests/1_unit_test/simulation/test_simulation_report.py, tests/3_end_to_end_test/test_trading_round.py]
+      tests: [tests/3_unit_test/simulation/workflow/test_workflow_bt.py, tests/2_integration_test/2_Local/test_bt_backtest.py, tests/3_unit_test/simulation/test_simulation_engine.py, tests/3_unit_test/simulation/test_sample_split.py, tests/3_unit_test/simulation/test_simulation_report.py, tests/1_end_to_end_test/test_trading_round.py]
       c4: C3-simulation Backtest 运行流程
       data: Workflow_BT BT1–BT2
 
@@ -1397,7 +1397,7 @@ requirements:
     evidence:
       docs: [docs/5_CICD/1_Researcher_PM/next_update.md]
       code: [src/oxs/simulation/performance_metrics.py, src/oxs/research/eval/cs/metrics.py]
-      tests: [tests/1_unit_test/simulation/test_performance_metrics.py]
+      tests: [tests/3_unit_test/simulation/test_performance_metrics.py]
       c4: C2「策略研究 → 仿真交易」（计划）
       data: 无
 
@@ -1467,7 +1467,7 @@ requirements:
     evidence:
       docs: [src/oxs/simulation/README.md, docs/3_architecture/Infra_architecture/README.md]
       code: [src/oxs/simulation/workflow/workflow_ds.py, src/oxs/simulation/simulation_engine.py, src/oxs/strategy_loader/loader.py, strategy/strategy_example/weights.py]
-      tests: [tests/1_unit_test/simulation/workflow/test_workflow_ds.py, tests/1_unit_test/simulation/test_simulation_engine.py]
+      tests: [tests/3_unit_test/simulation/workflow/test_workflow_ds.py, tests/2_integration_test/3_AWS/test_ds_daily_sim.py, tests/3_unit_test/simulation/test_simulation_engine.py]
       c4: C3-simulation Daily Sim 运行流程；Workflow_DS
       data: STR-5 SimPnl、STR-6 SimPosition
 
@@ -1502,7 +1502,7 @@ requirements:
     evidence:
       docs: [src/oxs/execution/README.md, research_spec.md]
       code: [src/oxs/execution/cost_estimate.py, src/oxs/simulation/simulation_engine.py]
-      tests: [tests/1_unit_test/execution/test_cost_estimate.py, tests/1_unit_test/simulation/test_simulation_engine.py]
+      tests: [tests/3_unit_test/execution/test_cost_estimate.py, tests/3_unit_test/simulation/test_simulation_engine.py]
       c4: C3-execution 成本估算
       data: STR-5 SimPnl 成本列
 
@@ -1641,7 +1641,7 @@ requirements:
     evidence:
       docs: [src/oxs/risk/pre_trade/README.md]
       code: [src/oxs/risk/pre_trade/weight_limits.py]
-      tests: [tests/1_unit_test/risk/pre_trade/test_weight_limits.py]
+      tests: [tests/3_unit_test/risk/pre_trade/test_weight_limits.py]
       c4: C3-risk-pre-trade 调仓权重检查
       data: STR-4 TargetWeight
 
@@ -1675,7 +1675,7 @@ requirements:
     evidence:
       docs: [docs/5_CICD/0_Account_Owner/next_update.md]
       code: [src/oxs/fund/strategy_results.py, src/oxs/live/deployments.py]
-      tests: [tests/1_unit_test/fund/test_strategy_results.py]
+      tests: [tests/3_unit_test/fund/test_strategy_results.py]
       c4: C3-fund
       data: FND-6 Allocation
 
@@ -1709,7 +1709,7 @@ requirements:
     evidence:
       docs: [docs/2_Core_Entity/Data_Entity/data_registry.md, src/oxs/live/README.md]
       code: [src/oxs/live/deployments.py]
-      tests: [tests/1_unit_test/live/test_deployments.py]
+      tests: [tests/3_unit_test/live/test_deployments.py]
       c4: C3-live deployment 登记
       data: EXE-4 PositionSnapshot
 
@@ -1744,7 +1744,7 @@ requirements:
     evidence:
       docs: [src/oxs/risk/pre_trade/README.md]
       code: [src/oxs/risk/pre_trade/weight_limits.py, src/oxs/risk/pre_trade/order_limits.py, src/oxs/risk/pre_trade/margin_limits.py, src/oxs/risk/pre_trade/order_approval.py, src/oxs/risk/pre_trade/data_freshness.py, src/oxs/risk/pre_trade/account_status.py, src/oxs/risk/pre_trade/previous_round.py, src/oxs/live/workflow/workflow_rb.py]
-      tests: [tests/1_unit_test/risk/pre_trade/test_weight_limits.py, tests/1_unit_test/risk/pre_trade/test_margin_limits.py, tests/1_unit_test/risk/pre_trade/test_order_approval.py, tests/2_integration_test/test_rebalance.py, tests/1_unit_test/risk/pre_trade/test_data_freshness.py, tests/1_unit_test/risk/pre_trade/test_account_status.py, tests/1_unit_test/risk/pre_trade/test_previous_round.py, tests/1_unit_test/risk/pre_trade/test_order_limits.py, tests/3_end_to_end_test/test_trading_round.py]
+      tests: [tests/3_unit_test/risk/pre_trade/test_weight_limits.py, tests/3_unit_test/risk/pre_trade/test_margin_limits.py, tests/3_unit_test/risk/pre_trade/test_order_approval.py, tests/2_integration_test/3_AWS/test_rb_rebalance.py, tests/3_unit_test/risk/pre_trade/test_data_freshness.py, tests/3_unit_test/risk/pre_trade/test_account_status.py, tests/3_unit_test/risk/pre_trade/test_previous_round.py, tests/3_unit_test/risk/pre_trade/test_order_limits.py, tests/1_end_to_end_test/test_trading_round.py]
       c4: C3-risk-pre-trade
       data: STR-3 Run failures；RB7、RB9、RB11
 
@@ -1812,7 +1812,7 @@ requirements:
     evidence:
       docs: [src/oxs/risk/post_trade/README.md, docs/3_architecture/Infra_architecture/I6_Monitoring/README.md]
       code: [src/oxs/risk/post_trade/drawdown.py, src/oxs/live/workflow/workflow_rb.py, infra/ops_stack.py]
-      tests: [tests/1_unit_test/risk/post_trade/test_drawdown.py, tests/1_unit_test/infra/test_ops_stack.py, tests/2_integration_test/test_rebalance.py]
+      tests: [tests/3_unit_test/risk/post_trade/test_drawdown.py, tests/3_unit_test/infra/test_ops_stack.py, tests/2_integration_test/3_AWS/test_rb_rebalance.py]
       c4: C3-risk-post-trade 回撤降仓
       data: EXE-5 StrategyPnl；RB6
 
@@ -1915,7 +1915,7 @@ requirements:
     evidence:
       docs: [src/oxs/execution/README.md]
       code: [src/oxs/execution/rebalance_sessions.py, src/oxs/execution/rebalance_schedule.py, src/oxs/live/workflow/workflow_rb.py, infra/compute_stack.py]
-      tests: [tests/1_unit_test/execution/test_rebalance_sessions.py, tests/1_unit_test/execution/test_rebalance_schedule.py, tests/1_unit_test/infra/test_compute_stack.py, tests/2_integration_test/test_rebalance.py, tests/3_end_to_end_test/test_cli.py]
+      tests: [tests/3_unit_test/execution/test_rebalance_sessions.py, tests/3_unit_test/execution/test_rebalance_schedule.py, tests/3_unit_test/infra/test_compute_stack.py, tests/2_integration_test/3_AWS/test_rb_rebalance.py, tests/1_end_to_end_test/test_cli.py]
       c4: C3-execution 调仓日历
       data: RB2、TK1
 
@@ -1949,7 +1949,7 @@ requirements:
     evidence:
       docs: [src/oxs/execution/README.md]
       code: [src/oxs/execution/order_plan.py, src/oxs/execution/futures_contracts.py, src/oxs/execution/tradable_assets.py]
-      tests: [tests/1_unit_test/execution/test_order_plan.py, tests/1_unit_test/execution/test_futures_contracts.py, tests/1_unit_test/execution/test_tradable_assets.py, tests/2_integration_test/test_rebalance.py]
+      tests: [tests/3_unit_test/execution/test_order_plan.py, tests/3_unit_test/execution/test_futures_contracts.py, tests/3_unit_test/execution/test_tradable_assets.py, tests/2_integration_test/3_AWS/test_rb_rebalance.py]
       c4: C3-execution 订单生成
       data: EXE-1 Order；RB10
 
@@ -2017,7 +2017,7 @@ requirements:
     evidence:
       docs: [src/oxs/execution/README.md, src/oxs/live/README.md]
       code: [src/oxs/execution/order_submit.py, src/oxs/live/brokers/ibkr.py, src/oxs/broker_interface/base.py]
-      tests: [tests/1_unit_test/execution/test_order_submit.py, tests/1_unit_test/live/brokers/test_ibkr.py, tests/1_unit_test/broker_interface/test_base.py, tests/2_integration_test/test_rebalance.py, tests/3_end_to_end_test/test_s3_round.py]
+      tests: [tests/3_unit_test/execution/test_order_submit.py, tests/3_unit_test/live/brokers/test_ibkr.py, tests/3_unit_test/broker_interface/test_base.py, tests/2_integration_test/3_AWS/test_rb_rebalance.py, tests/1_end_to_end_test/test_s3_round.py]
       c4: C3-execution 订单提交
       data: EXE-1 Order；RB12–RB14
 
@@ -2051,7 +2051,7 @@ requirements:
     evidence:
       docs: [docs/5_CICD/2_Risk_Trader/next_update.md, src/oxs/broker_interface/README.md]
       code: [src/oxs/broker_interface/base.py, src/oxs/live/brokers/ibkr.py]
-      tests: [tests/1_unit_test/broker_interface/test_base.py]
+      tests: [tests/3_unit_test/broker_interface/test_base.py]
       c4: C3-live 券商接口：订单类型扩展（计划）
       data: EXE-1 Order
 
@@ -2119,7 +2119,7 @@ requirements:
     evidence:
       docs: [src/oxs/risk/post_trade/README.md]
       code: [src/oxs/risk/post_trade/fills.py, src/oxs/risk/post_trade/live_report.py]
-      tests: [tests/1_unit_test/risk/post_trade/test_fills.py]
+      tests: [tests/3_unit_test/risk/post_trade/test_fills.py]
       c4: C3-risk-post-trade 成交核对
       data: EXE-2 Fill、EXE-4 PositionSnapshot
 
@@ -2154,7 +2154,7 @@ requirements:
     evidence:
       docs: [src/oxs/live/README.md, strategy/deployments.yaml]
       code: [src/oxs/live/deployments.py, strategy/deployments.yaml]
-      tests: [tests/1_unit_test/live/test_deployments.py, tests/2_integration_test/test_rebalance.py]
+      tests: [tests/3_unit_test/live/test_deployments.py, tests/2_integration_test/3_AWS/test_rb_rebalance.py]
       c4: C3-live deployment 登记
       data: STR-7 Deployment、CAT-12 AccountFence
 
@@ -2188,7 +2188,7 @@ requirements:
     evidence:
       docs: [docs/3_architecture/Infra_architecture/README.md, src/oxs/live/README.md]
       code: [src/oxs/live/brokers/ibkr.py, src/oxs/live/deployments.py]
-      tests: [tests/1_unit_test/live/brokers/test_ibkr.py]
+      tests: [tests/3_unit_test/live/brokers/test_ibkr.py]
       c4: C3-live 券商接口
       data: STR-7 Deployment mode
 
@@ -2222,7 +2222,7 @@ requirements:
     evidence:
       docs: [src/oxs/live/README.md]
       code: [src/oxs/live/__main__.py, src/oxs/live/operations.py]
-      tests: [tests/1_unit_test/live/test_main.py, tests/3_end_to_end_test/test_trading_round.py]
+      tests: [tests/3_unit_test/live/test_main.py, tests/1_end_to_end_test/test_trading_round.py]
       c4: C3-live 命令行入口
       data: EXE-1 Order
 
@@ -2290,7 +2290,7 @@ requirements:
     evidence:
       docs: [src/oxs/live/README.md, src/oxs/risk/post_trade/README.md]
       code: [src/oxs/live/brokers/ibkr.py, src/oxs/live/workflow/workflow_pf.py]
-      tests: [tests/1_unit_test/live/brokers/test_ibkr.py, tests/1_unit_test/live/workflow/test_workflow_pf.py]
+      tests: [tests/3_unit_test/live/brokers/test_ibkr.py, tests/3_unit_test/live/workflow/test_workflow_pf.py, tests/2_integration_test/3_AWS/test_pf_performance.py]
       c4: C3-live 券商接口
       data: EXE-1、EXE-2、EXE-3、EXE-4、EXE-8
 
@@ -2394,7 +2394,7 @@ requirements:
     evidence:
       docs: [src/oxs/risk/post_trade/README.md]
       code: [src/oxs/risk/post_trade/strategy_pnl.py, src/oxs/live/workflow/workflow_pf.py]
-      tests: [tests/1_unit_test/risk/post_trade/test_strategy_pnl.py, tests/1_unit_test/live/workflow/test_workflow_pf.py]
+      tests: [tests/3_unit_test/risk/post_trade/test_strategy_pnl.py, tests/3_unit_test/live/workflow/test_workflow_pf.py, tests/2_integration_test/3_AWS/test_pf_performance.py]
       c4: C3-risk-post-trade 成交核对
       data: EXE-5 StrategyPnl；PF6
 
@@ -2429,7 +2429,7 @@ requirements:
     evidence:
       docs: [src/oxs/risk/post_trade/README.md, docs/2_Core_Entity/Data_Entity/data_registry.md]
       code: [src/oxs/risk/post_trade/attribution.py, src/oxs/live/workflow/workflow_pf.py, src/oxs/live/simulation_results.py]
-      tests: [tests/1_unit_test/risk/post_trade/test_attribution.py, tests/1_unit_test/live/workflow/test_workflow_pf.py]
+      tests: [tests/3_unit_test/risk/post_trade/test_attribution.py, tests/3_unit_test/live/workflow/test_workflow_pf.py, tests/2_integration_test/3_AWS/test_pf_performance.py]
       c4: C3-risk-post-trade 收益归因（待确认）
       data: EXE-6 PerformanceAttribution；PF8
 
@@ -2499,7 +2499,7 @@ requirements:
     evidence:
       docs: [src/oxs/risk/post_trade/README.md, docs/6_fund_record/README.md]
       code: [src/oxs/risk/post_trade/live_report.py, infra/dashboards.py, src/oxs/live/workflow/workflow_pf.py]
-      tests: [tests/1_unit_test/risk/post_trade/test_live_report.py, tests/1_unit_test/infra/test_dashboard_example.py, tests/1_unit_test/live/workflow/test_workflow_pf.py]
+      tests: [tests/3_unit_test/risk/post_trade/test_live_report.py, tests/3_unit_test/infra/test_dashboard_example.py, tests/3_unit_test/live/workflow/test_workflow_pf.py, tests/2_integration_test/3_AWS/test_pf_performance.py]
       c4: C3-risk-post-trade 表现评估报告
       data: CAT-11 Report；PF9
 
@@ -2569,7 +2569,7 @@ requirements:
     evidence:
       docs: [docs/5_CICD/0_Account_Owner/next_update.md, docs/6_fund_record/README.md, src/oxs/fund/README.md]
       code: [src/oxs/fund/workflow_fs.py, src/oxs/fund/accounting.py, src/oxs/fund/figures.py, src/oxs/fund/scorecard.py, src/oxs/fund/statement.py, src/oxs/fund/strategy_pages.py]
-      tests: [tests/1_unit_test/fund/test_accounting.py, tests/1_unit_test/fund/test_figures.py, tests/1_unit_test/fund/test_workflow_fs.py]
+      tests: [tests/3_unit_test/fund/test_accounting.py, tests/3_unit_test/fund/test_figures.py, tests/2_integration_test/2_Local/test_fs_fund_report.py]
       c4: C3-fund
       data: FND-1 到 FND-7
 
@@ -2604,7 +2604,7 @@ requirements:
     evidence:
       docs: [docs/3_architecture/Infra_architecture/I2_Compute/README.md, docs/3_architecture/Infra_architecture/README.md]
       code: [infra/app.py, infra/deploy_config.py]
-      tests: [tests/1_unit_test/infra/test_deploy_config.py, tests/1_unit_test/infra/test_role_scope.py]
+      tests: [tests/3_unit_test/infra/test_deploy_config.py, tests/3_unit_test/infra/test_role_scope.py]
       c4: I2 计算（发布流程）
       data: 无
 
@@ -2638,7 +2638,7 @@ requirements:
     evidence:
       docs: [docs/3_architecture/Infra_architecture/I2_Compute/README.md]
       code: [infra/compute_stack.py, src/oxs/runtime/task.py, infra/deploy_config.py]
-      tests: [tests/1_unit_test/infra/test_compute_stack.py, tests/1_unit_test/runtime/test_task.py, tests/1_unit_test/infra/test_deploy_config.py]
+      tests: [tests/3_unit_test/infra/test_compute_stack.py, tests/3_unit_test/runtime/test_task.py, tests/3_unit_test/infra/test_deploy_config.py]
       c4: I2 计算；TK1–TK6
       data: CAT-9 AuditLog
 
@@ -2672,7 +2672,7 @@ requirements:
     evidence:
       docs: [docs/3_architecture/Infra_architecture/I3_Storage/README.md, docs/3_architecture/Infra_architecture/I5_Security/README.md]
       code: [infra/storage_stack.py, infra/identity_stack.py, src/oxs/runtime/storage.py]
-      tests: [tests/1_unit_test/infra/test_storage_stack.py, tests/1_unit_test/infra/test_identity_stack.py, tests/1_unit_test/runtime/test_storage.py, tests/3_end_to_end_test/test_s3_round.py]
+      tests: [tests/3_unit_test/infra/test_storage_stack.py, tests/3_unit_test/infra/test_identity_stack.py, tests/3_unit_test/runtime/test_storage.py, tests/1_end_to_end_test/test_s3_round.py]
       c4: I3 存储、I4 身份、I5 安全
       data: D3.1 存储布局
 
@@ -2706,7 +2706,7 @@ requirements:
     evidence:
       docs: [docs/3_architecture/Infra_architecture/I6_Monitoring/README.md]
       code: [infra/ops_stack.py, infra/alert_messages.py, infra/dashboards.py]
-      tests: [tests/1_unit_test/infra/test_ops_stack.py, tests/1_unit_test/infra/test_alert_messages.py]
+      tests: [tests/3_unit_test/infra/test_ops_stack.py, tests/3_unit_test/infra/test_alert_messages.py]
       c4: I6 监控
       data: CAT-9 AuditLog
 
@@ -2740,7 +2740,7 @@ requirements:
     evidence:
       docs: [docs/3_architecture/Infra_architecture/I7_Cost/README.md, docs/3_architecture/Infra_architecture/README.md]
       code: [infra/cost_stop.py, infra/ops_stack.py]
-      tests: [tests/1_unit_test/infra/test_cost_stop.py]
+      tests: [tests/3_unit_test/infra/test_cost_stop.py]
       c4: I7 费用
       data: 无
 
@@ -2774,7 +2774,7 @@ requirements:
     evidence:
       docs: [docs/3_architecture/Infra_architecture/README.md, docs/3_architecture/Infra_architecture/I3_Storage/README.md]
       code: [infra/storage_stack.py]
-      tests: [tests/1_unit_test/infra/test_storage_stack.py]
+      tests: [tests/3_unit_test/infra/test_storage_stack.py]
       c4: I3 存储、I6 监控
       data: D3.1 存储布局
 

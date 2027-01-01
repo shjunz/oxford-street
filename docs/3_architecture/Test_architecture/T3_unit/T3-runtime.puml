@@ -1,0 +1,42 @@
+@startuml T3-runtime
+' T3-runtime - 由 docs/3_architecture/Test_architecture/render/test-diagrams.py 生成，不要手改。
+!include ../../Data_architecture/common/style.iuml
+hide stereotype
+skinparam defaultTextAlignment left
+
+title
+<size:24><b>T3 单元测试：任务运行与存储</b></size>
+<size:15><plain>每个测试文件测哪段代码、检查什么。3 个文件，55 个测试；代码见 C3-runtime</plain></size>
+end title
+
+top to bottom direction
+skinparam nodesep 14
+skinparam ranksep 16
+skinparam packageStyle rectangle
+
+legend top left
+  <b>怎么看</b>　一个方框 = tests/3_unit_test/ 里的一个文件夹，一张卡片 = 一个测试文件；图上没有箭头
+  卡片从上到下：测试文件名和测试个数、被测的代码、检查什么、哪些部分是假的
+  |<#E3F2FD> 蓝 | 只用写在测试里的小数据，没有假的部分 |
+  |<#FFE8D6> 橙 | 有假的部分，写在卡片最后一行 |
+  每张卡片只列主要的检查，不是全部
+endlegend
+
+<style>
+.card, .blank {
+  MinimumWidth 330
+}
+</style>
+skinparam rectangle<<blank>> {
+  BackgroundColor transparent
+  BorderColor transparent
+}
+
+rectangle "<size:17><b>runtime/</b></size>　<size:14>S3 存取、任务开始和结束、耗时</size>" as B0_ $C_PIPE {
+  rectangle "<size:15><b>test_storage.py</b></size>　<color:#555555>26 个</color>\n<color:#555555>测　runtime/storage.py</color>\n• 旧版本不能覆盖新版本\n• 锁只有一个任务能拿到\n• gold 只写到 S3\n<color:#B35C00>假的：S3</color>" as C0_0 <<card>> #FFE8D6
+  rectangle "<size:15><b>test_task.py</b></size>　<color:#555555>25 个</color>\n<color:#555555>测　runtime/task.py</color>\n• 开始时取回文件，结束时保存\n• 失败、中断也保存记录\n• 第二个任务不会同时运行\n<color:#B35C00>假的：S3</color>" as C0_1 <<card>> #FFE8D6
+  rectangle "<size:15><b>test_timing.py</b></size>　<color:#555555>4 个</color>\n<color:#555555>测　runtime/timing.py</color>\n• 记下每一步的耗时，出错也记\n• 每个步骤编号对应一个 component" as C0_2 <<card>> #E3F2FD
+}
+
+
+@enduml

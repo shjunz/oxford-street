@@ -35,14 +35,14 @@ AD、NFR、PD 编号（决策、非功能需求、待定）和故障模式见上
 
 ## 2. 策略运行时间图
 
-策略运行时间图指 [docs/4_Deployed_Schedule/](../../../4_Deployed_Schedule/README.md) 里每个已部署策略和 News agent 每条定时的两张图：每天几点触发、每次运行每个环节多长时间。那里写给 Researcher，不写 AWS 细节；图怎么生成写在这里。`make strategy-diagrams` 运行 `docs/4_Deployed_Schedule/render/deployed-strategy.py`，先登录 AWS（aws CLI），按 `infra/cdk.json` 里这个环境的 region 和 bucket 读：
+策略运行时间图指 [docs/4_Deployed_Schedule/](../../../4_Deployed_Schedule/README.md) 里每个已部署策略和 News agent 每个 workflow 的两张图：每天几点触发、每次运行每个环节多长时间。那里写给 Researcher，不写 AWS 细节；图怎么生成写在这里。`make strategy-diagrams` 运行 `docs/4_Deployed_Schedule/render/deployed-strategy.py`，先登录 AWS（aws CLI），按 `infra/cdk.json` 里这个环境的 region 和 bucket 读：
 
 - **哪些策略有图**：schedule group `oxs-live-sg` 里，这个策略的 rebalance 或 performance schedule 至少有一条是 ENABLED。
-- **哪些 agent 定时有图**：脚本的 `AGENTS` 里列出的 schedule（`oxs-live-sg` 的 `oxs-data-update-fed`、`oxs-research-sg` 的 `oxs-research`），状态是 ENABLED。新增 agent 定时要在 `AGENTS` 里加一项。
+- **哪些 agent 定时有图**：脚本的 `AGENTS` 里列出的 schedule（`oxs-live-sg` 的 `oxs-data-update-fed`、`oxs-research-sg` 的 `oxs-research`），状态是 ENABLED。新增 agent 定时要在 `AGENTS` 里加一项，写明 schedule 名、图的文件夹和审计的位置。
 - **触发时间**：每条 schedule（`get-schedule`）的 cron 表达式、时区、启动哪个命令和哪个版本的 task definition，以及 ib-gateway 的启停窗口（AD-55）。
 - **task 规格**：ECS task definition 的 CPU、内存和架构（`describe-task-definition`），只记进 `run-timeline.json`，不画进图。
 - **耗时**：S3 上最近 `DAYS` 天（默认 10 天）每次运行写的运行审计 `strategy/{策略名}/_meta/audit/*.json` 、`providers/{供应商}/_meta/audit/*.json` 和 `research/_meta/audit/*.json`。从 schedule 触发到程序开始的时间按审计的 `started_at` 减去触发时间算；每个环节的耗时取审计的 `steps`（`oxs.runtime.timing`），步骤改编号以前的旧环节名按脚本的 `OLD_STEPS` 换成新编号。没有 `steps` 的旧运行只画总时长；不是 schedule 触发的运行（干跑、手动重跑）不计入。
-- **输出**：`docs/4_Deployed_Schedule/Strategy/` 里每个策略一个文件夹，里面按 deployment 的 `mode`（`strategy/deployments.yaml`）分成 `Paper/`、`Live/`；schedule 命令里的 `--deployment` 决定它算哪一个。`docs/4_Deployed_Schedule/Agent/{agent}/` 里每条 schedule 一个文件夹。`run-timeline.json` 不含账户 ID 和 ARN（AD-42），图只按它画；新图在脚本的 `CHARTS` 里加一项。
+- **输出**：`docs/4_Deployed_Schedule/Strategy/` 里每个策略一个文件夹，里面按 deployment 的 `mode`（`strategy/deployments.yaml`）分成 `Paper/`、`Live/`；schedule 命令里的 `--deployment` 决定它算哪一个。`docs/4_Deployed_Schedule/Agent/{agent}/` 里每个 workflow 一个文件夹（`FN_FedNews/`、`HY_Hypothesis/`）。`run-timeline.json` 不含账户 ID 和 ARN（AD-42），图只按它画；新图在脚本的 `CHARTS` 里加一项。
 
 ```bash
 make strategy-diagrams                  # prod，最近 10 天
@@ -82,7 +82,7 @@ Developer 在本机 `infra/` 下运行 `npx aws-cdk deploy <stack> -c env=prod`�
 
 1. **测试**：每个 PR 由 GitHub Actions 跑 `pytest`、`cdk synth` 和岗位职责范围检查（AD-68，规则见 [5_CICD](../../../5_CICD/README.md) 第 4 节），合并和启用之前在本机跑 `uv run pytest`。部署前还要通过哪些检查：未定义（PD-20）。
 2. **构建**：在 Developer 本机构建、准备三个 image（AD-30）。
-   - `oxs`：仓库根目录的 `Dockerfile`，`make image` 构建 linux/arm64（Graviton）；image 里设 `OXS_GIT_SHA` = 当前提交，工作区有没提交的改动时拒绝构建。只装 task 用到的依赖，不加 provenance、SBOM 记录，ECR 只保留最近 3 个（AD-58）。image 里只有 `src/`、`strategy/` 和 `docs/3_architecture/Data_architecture/D3_physical/schemas/`：`oxs.agent_hypothesis` 用这些 D3 schema 校验模型的回答和写出的文件。task 运行时只写 `data/`、`strategy/`、`accounts/`，这三个文件夹归非 root 用户 `oxs`，其他地方不可写；代码新增写本地的文件夹时要同时改 `Dockerfile`，`tests/1_unit_test/runtime/test_task.py` 会检查。
+   - `oxs`：仓库根目录的 `Dockerfile`，`make image` 构建 linux/arm64（Graviton）；image 里设 `OXS_GIT_SHA` = 当前提交，工作区有没提交的改动时拒绝构建。只装 task 用到的依赖，不加 provenance、SBOM 记录，ECR 只保留最近 3 个（AD-58）。image 里只有 `src/`、`strategy/` 和 `docs/3_architecture/Data_architecture/D3_physical/schemas/`：`oxs.agent_hypothesis` 用这些 D3 schema 校验模型的回答和写出的文件。task 运行时只写 `data/`、`strategy/`、`accounts/`，这三个文件夹归非 root 用户 `oxs`，其他地方不可写；代码新增写本地的文件夹时要同时改 `Dockerfile`，`tests/3_unit_test/runtime/test_task.py` 会检查。
    - `oxs-agent`：同一个 `Dockerfile`，`make image` 一起构建，多装 `agent` extra，不装 `live` extra，只给 `oxs-research` 用（AD-67）；ECR 也只保留最近 3 个。
    - `ib-gateway`：linux/amd64（IBKR 只有 x64 安装包）；社区 image `gnzsnz/ib-gateway` 的 stable 系列（AD-44），版本写在 `cdk.json` 的 `ib_gateway_version`，`make ib-gateway-image` 原样复制到我们的 ECR，打印 digest 写进 `ib_gateway_digest`，task definition 按 digest 引用（AD-43）。
    - image tag 用 git sha 或 IB Gateway 版本号，不用 `latest`；ECR 的 tag 不能覆盖（AD-31）。

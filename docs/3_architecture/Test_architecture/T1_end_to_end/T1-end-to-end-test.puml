@@ -1,0 +1,53 @@
+@startuml T1-end-to-end-test
+' T1-end-to-end-test - 由 docs/3_architecture/Test_architecture/render/test-diagrams.py 生成，不要手改。
+!include ../../Data_architecture/common/style.iuml
+hide stereotype
+skinparam defaultTextAlignment left
+
+title
+<size:24><b>T1 端到端测试</b></size>
+<size:15><plain>使用者输入命令，几个 workflow 连起来对不对。3 个文件，18 个测试</plain></size>
+end title
+
+left to right direction
+skinparam nodesep 26
+skinparam ranksep 46
+skinparam packageStyle rectangle
+
+legend top left
+  <b>怎么看</b>　一行 = tests/1_end_to_end_test/ 里的一个测试文件，从左往右是测试运行的顺序
+  |<#E3F2FD> 蓝 | 真的代码 |
+  |<#FFE8D6> 橙 | 假的部分：不连网络、不用真实账户 |
+  |<#E4F4E4> 绿 | 核对的结果，只列主要的 |
+endlegend
+
+rectangle "<size:18><b>不经过 workflow</b></size>\n在新的 Python 进程里输入命令\n\n<color:#555555>test_cli.py</color>\n<color:#555555>6 个测试</color>" as N3 $C_PIPE
+rectangle "<b>从哪里进入</b>\npython -m oxs.live、oxs.simulation、\noxs.etl.workflow.workflow_md" as E3 #FFFFFF
+rectangle "命令的入口和参数" as R3 #E3F2FD
+rectangle "<color:#B35C00>假的</color>\n没有；只测不连券商的命令" as F3 #FFE8D6
+rectangle "核对\n帮助、报错和退出码\n定时表达式\n实盘和仿真互不导入" as K3 #E4F4E4
+rectangle "<size:18><b>MD → RB → RB</b></size>\n文件都在 S3，每个任务从空磁盘开始\n\n<color:#555555>test_s3_round.py</color>\n<color:#555555>2 个测试</color>" as N2 $C_PIPE
+rectangle "<b>从哪里进入</b>\noxs.live rebalance --submit" as E2 #FFFFFF
+rectangle "一条命令的全部代码\n加上 S3 存取" as R2 #E3F2FD
+rectangle "<color:#B35C00>假的</color>\n券商、IB Gateway、时间、S3" as F2 #FFE8D6
+rectangle "核对\n下一个任务能读到上一个写的文件\n重启后不重复下单" as K2 #E4F4E4
+rectangle "<size:18><b>MD → RB、BT</b></size>\n更新数据，再调仓或回测\n\n<color:#555555>test_trading_round.py</color>\n<color:#555555>10 个测试</color>" as N1 $C_PIPE
+rectangle "<b>从哪里进入</b>\noxs.live rebalance、halt、flatten\noxs.simulation backtest" as E1 #FFFFFF
+rectangle "一条命令的全部代码\n策略用 strategy_example" as R1 #E3F2FD
+rectangle "<color:#B35C00>假的</color>\n券商、IB Gateway、时间" as F1 #FFE8D6
+rectangle "核对\n退出码、运行记录、订单\n风控不过时不下单\n回测只读 gold" as K1 #E4F4E4
+
+N3 -[hidden]-> E3
+E3 --> R3 : 运行
+R3 <--> F3 : 请求和回答
+R3 ---> K3 : 结果
+N2 -[hidden]-> E2
+E2 --> R2 : 运行
+R2 <--> F2 : 请求和回答
+R2 ---> K2 : 结果
+N1 -[hidden]-> E1
+E1 --> R1 : 运行
+R1 <--> F1 : 请求和回答
+R1 ---> K1 : 结果
+
+@enduml

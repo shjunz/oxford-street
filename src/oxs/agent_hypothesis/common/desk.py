@@ -14,8 +14,8 @@ desk.py - What every agent works with: today's articles, the read-only tools and
 import json
 from datetime import timedelta
 
-from oxs.etl.paths import news_index_path, news_summary_path
 from oxs.agent_hypothesis.common.llm import load_schema, schema_errors
+from oxs.etl.paths import news_index_path, news_summary_path
 from oxs.runtime import storage
 from oxs.runtime.task import print_event
 
@@ -158,6 +158,7 @@ def hypothesis_tool(config):
     (False, ['MES'])
     """
 
+    # Schema without the keywords of TOOL_SCHEMA_DROPPED, at every level
     def strip(node):
         if isinstance(node, dict):
             return {k: strip(v) for k, v in node.items() if k not in TOOL_SCHEMA_DROPPED}
@@ -188,6 +189,7 @@ def tools(config):
         {"toolSpec": {"name", "description", "inputSchema": {"json": schema}}}.
     """
 
+    # One tool in the format of the Bedrock Converse API
     def spec(name, description, properties, required=()):
         schema = {"type": "object", "properties": properties, "required": list(required)}
         return {"toolSpec": {"name": name, "description": description, "inputSchema": {"json": schema}}}

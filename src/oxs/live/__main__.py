@@ -93,6 +93,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(prog="python -m oxs.live", description="Paper trading runner")
     sub = parser.add_subparsers(dest="command", required=True)
 
+    # Subcommand with the strategy and --deployment arguments
     def command(name, help_text):
         p = sub.add_parser(name, help=help_text)
         p.add_argument("strategy")

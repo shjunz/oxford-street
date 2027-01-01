@@ -21,8 +21,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {name: unit, paths: tests/1_unit_test}
-          - {name: integration, paths: tests/2_integration_test tests/3_end_to_end_test}
+          - {name: unit, paths: tests/3_unit_test}
+          - {name: integration, paths: tests/1_end_to_end_test tests/2_integration_test}
           - {name: doctest, paths: src .github/scripts}
     name: test (${{ matrix.name }})
     steps:

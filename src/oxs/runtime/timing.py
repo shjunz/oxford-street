@@ -23,9 +23,9 @@ from contextlib import contextmanager
 # RB3 and its sub-steps.
 STEP = re.compile(r"(?<![A-Za-z0-9_])(LC|TK|RB|PF|MD|FN|HY|BT|DS)(\d+)")
 COMPONENTS = {
-    "Research": ("LC", "FN", "HY"),
+    "Research": ("LC", "HY"),
     "Live": ("RB1", "RB2"),
-    "ETL": ("RB3", "MD"),
+    "ETL": ("RB3", "MD", "FN"),
     "Strategy": ("RB4", "RB5"),
     "Simulation": ("BT", "DS"),
     "Pre-trade Risk": ("RB7", "RB8", "RB9"),

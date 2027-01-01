@@ -48,7 +48,7 @@ Business Overview 指这个模块替谁做什么、在整个系统的哪一步�
 
 Business Workflow 指 deployment 的生命周期、一次调仓和一次表现评估怎么走。
 
-**场景和步骤**：本 container 的代码执行 [Workflow_LC](../../../docs/3_architecture/System_architecture/C2_Container/LC_Lifecycle/Workflow_LC.svg) 的 LC7，[Workflow_RB](../../../docs/3_architecture/System_architecture/C2_Container/RB_Rebalance/Workflow_RB.svg) 的 RB2、RB7.3、RB8、RB15，[Workflow_PF](../../../docs/3_architecture/System_architecture/C2_Container/PF_Performance/Workflow_PF.svg) 的 PF3–PF5、PF7；编号和每一步的转移数据见 [workflow_registry.md](../../../docs/2_Core_Entity/Workflow_Entity/workflow_registry.md)。
+**场景和步骤**：本 container 的代码执行 [Workflow_LC](../../../docs/3_architecture/System_architecture/C2_Container/9_Workflows/1_Manual/LC_Lifecycle/Workflow_LC.svg) 的 LC7，[Workflow_RB](../../../docs/3_architecture/System_architecture/C2_Container/9_Workflows/3_AWS/RB_Rebalance/Workflow_RB.svg) 的 RB2、RB7.3、RB8、RB15，[Workflow_PF](../../../docs/3_architecture/System_architecture/C2_Container/9_Workflows/3_AWS/PF_Performance/Workflow_PF.svg) 的 PF3–PF5、PF7；编号和每一步的转移数据见 [workflow_registry.md](../../../docs/2_Core_Entity/Workflow_Entity/workflow_registry.md)。
 
 ![C3 实盘交易](../../../docs/3_architecture/System_architecture/C3_Component/C3-live.svg)
 
@@ -76,7 +76,7 @@ stateDiagram-v2
 
 ### rebalance：一次调仓
 
-![一次 rebalance](../../../docs/3_architecture/System_architecture/C2_Container/RB_Rebalance/Workflow_RB.svg)
+![一次 rebalance](../../../docs/3_architecture/System_architecture/C2_Container/9_Workflows/3_AWS/RB_Rebalance/Workflow_RB.svg)
 
 - **执行日和信号日**：执行日是正在交易的交易日，收盘了就是下一个；信号日是执行日的前一个交易日。CME 期货的交易日是前一天 17:00 到当天 16:00（芝加哥时间）。
 - **直接结束**：`--submit` 时没有到期的调仓时间点，或信号日不是调仓日。

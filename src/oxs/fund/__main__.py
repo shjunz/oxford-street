@@ -19,6 +19,21 @@ from oxs.runtime.task import run_read_only
 
 # Records of the strategies the fund reads, from S3 if it is used
 def _with_records(fund, run):
+    """
+    Run a command with the records of the fund's strategies downloaded first.
+
+    Parameters
+    ----------
+    fund : str
+        Folder name under docs/6_fund_record/fund/.
+    run : callable
+        Command to run, without arguments.
+
+    Returns
+    -------
+    result : object
+        What the command returns.
+    """
     settings = load_fund(fund)
     if settings.mode == "backtest":
         names = {s["strategy"]: None for s in settings.strategies}

@@ -23,7 +23,7 @@ LAYOUT := $(if $(DOT),-graphvizdot $(DOT),-Playout=smetana)
 PY    := uv run --no-project python
 # Static views, numbers only on their arrows: C1, the full C2, the C2 of each task workflow and every C3
 # (shell globs: the files exist only once the recipe copied them)
-STATIC_SVGS = $(ARCH)/C1-context.svg $(ARCH)/C2_Container/C2-containers.svg $(ARCH)/C2_Container/*/C2_*.svg \
+STATIC_SVGS = $(ARCH)/C1-context.svg $(ARCH)/C2_Container/C2_Container.svg $(ARCH)/C2_Container/9_Workflows/*/*/C2_*.svg \
 	$(ARCH)/C3_Component/C3-*.svg
 STRUCTURIZR_VERSION := 2025.11.09
 PLANTUML_VERSION    := 1.2025.10
@@ -88,15 +88,18 @@ diagrams:  ## Render docs/3_architecture/System_architecture/render/workspace.ds
 	$(JAVA) -Djava.awt.headless=true -jar $(TOOLS)/plantuml.jar -tsvg -charset UTF-8 $(LAYOUT) \
 		$$(ls $(PUML)/structurizr-*.puml | grep -v -- '-key.puml') $(PUML)/code-*.puml
 	# Each view goes in the folder render/place.py names: C1 in docs/3_architecture/System_architecture/, the full C2 in C2_Container/, each task
-	# workflow with its own C2 in C2_Container/<scene folder>/, the C3s in C3_Component/, the C4s in C4_Code/
+	# workflow with its own C2 in C2_Container/9_Workflows/<group>/<scene folder>/, the C3s in C3_Component/, the C4s in C4_Code/
 	for f in $(PUML)/structurizr-*.svg $(PUML)/code-*.svg; do \
 		n=$$(basename $$f .svg); case $$n in *-key) continue;; esac; \
 		v=$${n#structurizr-}; v=$${v#code-}; \
-		d=$$($(PY) $(ARCH)/render/place.py $$v) || exit 1; \
-		mkdir -p $(ARCH)/$$d; cp $$f $(ARCH)/$$d$$v.svg; \
+		d=$$($(PY) $(ARCH)/render/place.py $$v) || exit 1; d=$(ARCH)/$$d.svg; \
+		mkdir -p $$(dirname $$d); cp $$f $$d; \
 		if grep -q 'layout-elk.puml' $(PUML)/$$n.puml; then \
-			$(PY) $(ARCH)/render/fix-elk-arrowheads.py $(ARCH)/$$d$$v.svg; fi; \
+			$(PY) $(ARCH)/render/fix-elk-arrowheads.py $$d; fi; \
 	done
+	# What each workflow does and in which order they run: hand-written, not a view of workspace.dsl
+	$(JAVA) -Djava.awt.headless=true -jar $(TOOLS)/plantuml.jar -tsvg -charset UTF-8 $(LAYOUT) \
+		-o ../C2_Container/9_Workflows $(ARCH)/render/workflow-overview.puml
 	# Static views: key table to the right (last: the scripts above need the original coordinates)
 	$(PY) $(ARCH)/render/side-by-side.py $(STATIC_SVGS)
 	# Static views: arrow numbers at their natural width, so "13" does not read as "1 3"
@@ -112,10 +115,10 @@ data-diagrams:  ## Render the PlantUML data diagrams in docs/3_architecture/Data
 		$(wildcard $(DATA)/D*/*.puml)
 	$(MAKE) data-map
 
-test-diagrams:  ## Count the tests and render the test diagrams in docs/3_architecture/Test_architecture/T*/ (T1, T2) to SVG
+test-diagrams:  ## Count the tests, render the test diagrams T0-T3 in docs/3_architecture/Test_architecture/T*/ to SVG and write the table of what is not tested
 	uv run --no-sync python $(TEST)/render/test-diagrams.py .
 	$(JAVA) -Djava.awt.headless=true -jar $(TOOLS)/plantuml.jar -tsvg -charset UTF-8 $(LAYOUT) \
-		$(TEST)/T1_coverage/*.puml $(TEST)/T2_traceability/*.puml
+		$(TEST)/T0_overview/*.puml $(TEST)/T1_end_to_end/*.puml $(TEST)/T2_integration/*.puml $(TEST)/T3_unit/*.puml
 
 strategy-diagrams:  ## Draw 1-daily-schedule.svg, 2-run-duration.svg in docs/4_Deployed_Schedule/{Strategy,Agent}/ for every deployed strategy and News schedule from AWS (ENV=prod, DAYS=10; needs an AWS login)
 	$(PY) docs/4_Deployed_Schedule/render/deployed-strategy.py . --env $(or $(ENV),prod) --days $(or $(DAYS),10)

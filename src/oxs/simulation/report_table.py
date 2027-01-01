@@ -3,7 +3,7 @@ report_table.py - Page size and tables of the report PDFs: the
 backtest report and the live report.
 
 The same file is in oxs/simulation and oxs/risk/post_trade, so that
-neither imports the other; change both together (tests/1_unit_test/test_copies.py
+neither imports the other; change both together (tests/3_unit_test/test_copies.py
 checks that they are identical).
 '''
 

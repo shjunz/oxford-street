@@ -1,0 +1,53 @@
+@startuml T3-live
+' T3-live - 由 docs/3_architecture/Test_architecture/render/test-diagrams.py 生成，不要手改。
+!include ../../Data_architecture/common/style.iuml
+hide stereotype
+skinparam defaultTextAlignment left
+
+title
+<size:24><b>T3 单元测试：实盘交易</b></size>
+<size:15><plain>每个测试文件测哪段代码、检查什么。6 个文件，153 个测试；代码见 C3-live</plain></size>
+end title
+
+top to bottom direction
+skinparam nodesep 14
+skinparam ranksep 16
+skinparam packageStyle rectangle
+
+legend top left
+  <b>怎么看</b>　一个方框 = tests/3_unit_test/ 里的一个文件夹，一张卡片 = 一个测试文件；图上没有箭头
+  卡片从上到下：测试文件名和测试个数、被测的代码、检查什么、哪些部分是假的
+  |<#E3F2FD> 蓝 | 只用写在测试里的小数据，没有假的部分 |
+  |<#FFE8D6> 橙 | 有假的部分，写在卡片最后一行 |
+  每张卡片只列主要的检查，不是全部
+endlegend
+
+<style>
+.card, .blank {
+  MinimumWidth 330
+}
+</style>
+skinparam rectangle<<blank>> {
+  BackgroundColor transparent
+  BorderColor transparent
+}
+
+rectangle "<size:17><b>live/</b></size>　<size:14>命令和 deployment</size>" as B0_ $C_PIPE {
+  rectangle "<size:15><b>test_main.py</b></size>　<color:#555555>17 个</color>\n<color:#555555>测　live/~__main~__.py</color>\n• 每个命令调用对应的函数\n• 命令写错时退出，什么都不运行\n• flatten 没写 --yes 不执行\n<color:#B35C00>假的：命令背后的函数</color>" as C0_0 <<card>> #FFE8D6
+  rectangle "<size:15><b>test_deployments.py</b></size>　<color:#555555>17 个</color>\n<color:#555555>测　live/deployments.py</color>\n• 一个账户同时只有一个 deployment\n• 暂停、停止、切换后旧的不能再交易\n• paper 账户不会变成 live" as C0_1 <<card>> #E3F2FD
+}
+rectangle "<size:17><b>live/workflow/</b></size>　<size:14>调仓和收盘后的流程</size>" as B1_ $C_PIPE {
+  rectangle "<size:15><b>test_workflow_rb.py</b></size>　<color:#555555>21 个</color>\n<color:#555555>测　live/workflow/workflow_rb.py</color>\n<color:#555555>　　shared.py、operations.py</color>\n• 选对信号日和执行日\n• 试运行不会覆盖已下单的记录\n• 没有数据就不继续\n<color:#B35C00>假的：券商、策略</color>" as C1_0 <<card>> #FFE8D6
+  rectangle "<size:15><b>test_workflow_pf.py</b></size>　<color:#555555>29 个</color>\n<color:#555555>测　live/workflow/workflow_pf.py</color>\n• 收益由成交和持仓算出\n• 和回测、IBKR 净值对比\n• 没有收盘价时不编造\n• 有持仓的 deployment 不能结算\n<color:#B35C00>假的：券商、行情</color>" as C1_1 <<card>> #FFE8D6
+}
+rectangle "<size:17><b>live/brokers/</b></size>　<size:14>连接 IBKR</size>" as B2_ $C_PIPE {
+  rectangle "<size:15><b>test_ibkr.py</b></size>　<color:#555555>66 个</color>\n<color:#555555>测　live/brokers/ibkr.py</color>\n• 下单前先写账本，再发单\n• 成交和手续费只记一次\n• 只撤本账户的订单\n• 持仓、净值、保证金读对\n<color:#B35C00>假的：IBKR 连接、S3</color>" as C2_0 <<card>> #FFE8D6
+  rectangle "<size:15><b>test_init.py</b></size>　<color:#555555>3 个</color>\n<color:#555555>测　live/brokers/~__init~__.py</color>\n• 按策略配置选券商\n• 不认识的券商报错\n<color:#B35C00>假的：IBKRBroker</color>" as C2_1 <<card>> #FFE8D6
+}
+
+C0_0 -[hidden]down-> C1_0
+C0_1 -[hidden]down-> C1_1
+C1_0 -[hidden]down-> C2_0
+C1_1 -[hidden]down-> C2_1
+
+@enduml

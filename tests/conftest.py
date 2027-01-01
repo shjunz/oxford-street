@@ -7,13 +7,15 @@ conftest.py - Fixtures shared by the unit, integration and end-to-end tests.
 #
 # Run from the repository root (the live extra brings ib_async and matplotlib):
 #     uv run --extra dev --extra live pytest tests/
-#     uv run --extra dev --extra live pytest tests/1_unit_test
+#     uv run --extra dev --extra live pytest tests/3_unit_test
 
 # %%
 # Imports
 from datetime import datetime
 
 import pytest
+
+from tests.example_fund import fund_root  # noqa: F401 (fixture of the unit and integration tests of oxs.fund)
 
 # %%
 # Storage Backend
@@ -132,10 +134,12 @@ def download_clock(monkeypatch):
     class Frozen(datetime):
         moment = None
 
+        # The frozen time
         @classmethod
         def now(cls, tz=None):
             return cls.moment
 
+    # Move the frozen time
     def set_time(moment):
         Frozen.moment = moment
 

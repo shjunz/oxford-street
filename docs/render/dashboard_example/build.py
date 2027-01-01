@@ -12,7 +12,7 @@ values of this file and marked 示例数字 on the page. Per dashboard it writes
 After each section comes a reading page («怎么看») with the text of reading-guide.md next to this file, for each
 dashboard that has a # part there; a section or titled widget that is only in one of the two stops the script.
 A table column or a metric line without an example value, or an example value no widget uses, stops the script:
-add or remove the example here when a dashboard changes (tests/1_unit_test/infra/test_dashboard_example.py checks
+add or remove the example here when a dashboard changes (tests/3_unit_test/infra/test_dashboard_example.py checks
 the same against infra/dashboards.py). Run from the repository root with an AWS login by `make dashboard-examples`,
 or redraw only with `make dashboard-examples FROM_JSON=1`:
 

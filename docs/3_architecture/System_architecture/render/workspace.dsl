@@ -7,10 +7,12 @@
  *
  * Views (file name = view key), placed by render/place.py: C1 in System_architecture/, the full C2 in C2_Container/, each
  * task workflow next to its own C2 (C2_<scene>, cut from the full C2 by render/compact-labels.py) in
- * C2_Container/<scene folder>/, the C3s in C3_Component/, the C4s in C4_Code/. Where each task runs on AWS and how it
+ * C2_Container/9_Workflows/<group>/<scene folder>/, the C3s in C3_Component/, the C4s in C4_Code/. Where each task runs on AWS and how it
  * starts and ends (TK steps) is drawn in Infra_architecture/I2_Compute/I2-compute.puml, not here:
  *   C1-context            people, this system, external systems
- *   C2-containers         runnable parts, shared libraries, data stores
+ *   C2-containers         runnable parts, shared libraries, data stores; saved as C2_Container/C2_Container.svg
+ *   Workflow_overview     not in this workspace: what each workflow does and in which order they run,
+ *                         render/workflow-overview.puml
  *   Workflow_<scene>      one sequence diagram per scene (task workflow): LC, RB, PF, MD, FN, HY, BT, DS, FS (render/steps.py
  *                         SCENES); a step drawn by several arrows is split into sub-steps (LC6.1, LC6.2) in workflow_registry.md
  *   C2_<scene>            not a view here: the full C2 cut down to one workflow by render/compact-labels.py
@@ -46,10 +48,11 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
     model {
 
         # ---------------------------------------------------------------- people
-        qr = person "Researcher" "1：策略研究\n2：策略移植"
-        qd = person "Developer" "1：架构设计\n2：平台部署\n3：平台运维\n4：策略上线 / 下线"
-        owner = person "Account Owner" "资金账户持有人\n1：出入金\n2：管理用户名和权限\n3：记录投资人的入金、赎回\n4：给投资人看基金报告"
-        trader = person "Trader" "交易员\n1：盯盘\n2：手动调仓、撤单"
+        # The four roles of docs/2_Core_Entity/Role_Entity/roles.csv, in its order
+        owner = person "Account Owner" "IBKR 账户持有人\n1：出入金，管理用户名和权限\n2：真实资金的最终决定\n3：记录投资人的入金、赎回\n4：给投资人看基金报告"
+        researcher = person "Researcher & PM" "研究和策略\n1：数据、因子和策略研究\n2：策略移植\n3：策略设定，决定上线和修订\n4：资金配比"
+        trader = person "Risk & Trader" "风控和交易\n1：下单前检查、回撤、对账、收益归因\n2：订单、换月、成交质量\n3：人工干预：手动调仓、撤单"
+        ops = person "Ops" "平台\n1：模块边界和接口\n2：平台代码、CI\n3：部署、监控\n4：上线、回测命令"
 
         # ------------------------------------------------------ external systems
         # QuantConnect: research and backtests of rule / factor strategies; IBKR TWS: trading, and the only data source so far (box dp)
@@ -90,35 +93,35 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
         # ------------------------------------------------- C1 relationships
         # Declared first, so the container and component arrows below add no implied arrow next to them.
         qcDp -> qc "行情与基本面数据"
-        qr -> qc "研究和回测代码"
+        researcher -> qc "研究和回测代码"
         qc -> dp "要购买的数据清单"
         owner -> broker "出入金、用户名和权限"
         trader -> broker "盯盘、手动调仓和撤单"
-        qr -> oxs "移植的函数和策略、假设评审"
-        qd -> oxs "上线 / 下线指令、手动回测"
+        researcher -> oxs "移植的函数和策略、假设评审"
+        ops -> oxs "上线 / 下线指令、手动回测"
         dp -> oxs "期货合约信息和日线" "TWS API socket（ib_async）"
         fed -> oxs "Fed 新闻目录和正文" "HTTPS（RSS、网页）"
         broker -> oxs "时钟、账户、订单状态、净值" "TWS API socket（ib_async）"
         oxs -> broker "订单、撤单请求" "TWS API socket（ib_async）"
         oxs -> bedrock "过滤、写摘要、提假设的请求" "HTTPS（Bedrock Converse API）"
-        oxs -> qr "待看的假设、本机数据副本"
-        oxs -> qd "本机数据副本"
+        oxs -> researcher "待看的假设、本机数据副本"
+        oxs -> ops "本机数据副本"
         owner -> oxs "投资人的入金、赎回"
         oxs -> owner "基金 Scorecard、投资人对账单"
 
         # ------------------------------------------------- C2 relationships
-        qr -> research "策略通用函数"
-        qr -> strategy "表现好的策略"
-        qr -> hypothesis "假设的评审结果"
-        qd -> live "上线 / 下线指令"
-        qd -> simulation "手动运行回测"
+        researcher -> research "策略通用函数"
+        researcher -> strategy "表现好的策略"
+        researcher -> hypothesis "假设的评审结果"
+        ops -> live "上线 / 下线指令"
+        ops -> simulation "手动运行回测"
         dp -> etl "期货合约信息和日线" "TWS API socket（ib_async）"
         fed -> etl "Fed 新闻目录和正文" "HTTPS（RSS、网页）"
         broker -> live "时钟、账户、订单状态、净值" "TWS API socket（ib_async）"
         live -> broker "订单、撤单请求" "TWS API socket（ib_async）"
         hypothesis -> bedrock "过滤、写摘要、提假设的请求" "HTTPS（Bedrock Converse API）"
-        sharedData -> qr "待看的假设、本机数据副本"
-        sharedData -> qd "本机数据副本"
+        sharedData -> researcher "待看的假设、本机数据副本"
+        sharedData -> ops "本机数据副本"
         strategy -> strategyLoader "策略配置、取数和算权重的代码"
         strategyLoader -> live "校验过的策略"
         strategyLoader -> simulation "校验过的策略"
@@ -439,7 +442,7 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
         fnWorkflow -> extractNews "下载日期"
 
         # live
-        qd -> cli "上线 / 下线指令"
+        ops -> cli "上线 / 下线指令"
         cli -> liveRb "命令和参数"
         cli -> livePf "命令和参数"
         cli -> deploymentsPy "deployment 命令"
@@ -464,7 +467,7 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
         simResults -> livePf "仿真盈亏、仿真持仓"
 
         # simulation
-        qd -> simCli "回测命令"
+        ops -> simCli "回测命令"
         simCli -> backtestRun "策略名"
         simCli -> dailySimRun "策略名"
         sharedData -> backtestRun "全部历史价格（gold）"
@@ -525,10 +528,10 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
         liveReport -> records "表现评估报告 PDF"
 
         # research
-        qr -> factorOps "构造因子的算子"
-        qr -> sampleReturns "前向收益"
-        qr -> factorEval "因子评价指标"
-        qr -> factorCombo "多个因子"
+        researcher -> factorOps "构造因子的算子"
+        researcher -> sampleReturns "前向收益"
+        researcher -> factorEval "因子评价指标"
+        researcher -> factorCombo "多个因子"
         factorOps -> factorEval "因子值"
         sampleReturns -> factorEval "前向收益（标签）"
 
@@ -565,7 +568,7 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
         hypLlm -> bedrock "Converse API 请求" "HTTPS（Bedrock Converse API）"
         hypRunner -> sharedData "新闻摘要、经济假设"
         sharedData -> hypMain "最近的假设和状态"
-        qr -> hypMain "review 命令"
+        researcher -> hypMain "review 命令"
         hypMain -> hypReview "评审"
         hypReview -> sharedData "评审记录"
 
@@ -609,9 +612,9 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
 
     views {
 
-        systemContext oxs "C1-context" "C1 System Context｜Oxford Street 和用它的人、外部系统；系统内部见 C2-containers，每个任务的先后顺序见 C2_Container/ 的各任务文件夹" {
+        systemContext oxs "C1-context" "C1 System Context｜Oxford Street 和用它的人、外部系统；系统内部见 C2_Container，每个任务的先后顺序见 C2_Container/9_Workflows/" {
             include *
-            # QuantConnect has no arrow to Oxford Street: the Researcher ports the code by hand
+            # QuantConnect has no arrow to Oxford Street: the Researcher & PM ports the code by hand
             include qc qcDp
             include owner trader
             autoLayout lr
@@ -621,7 +624,7 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
             }
         }
 
-        container oxs "C2-containers" "C2 Container｜箭头起点 = 数据源，终点 = 收到数据的代码或存储；每个 container 的内部见 C3-*，先后顺序见 C2_Container/ 的各任务文件夹 的任务流程图" {
+        container oxs "C2-containers" "C2 Container｜箭头起点 = 数据源，终点 = 收到数据的代码或存储；每个 container 的内部见 C3-*，先后顺序见 C2_Container/9_Workflows/ 的任务流程图" {
             include *
             exclude "relationship.tag==Aside"
             # data.py reads the store through the ETL's gold.py and feature.py; C2 draws the store -> 策略包 arrow
@@ -674,7 +677,7 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
             }
         }
 
-        component simulation "C3-simulation" "C3 Component：仿真交易 /src/oxs/simulation｜backtest 由 Developer 手动运行，不需要账户；Daily Sim 每个交易日自动运行；实盘交易都不调用；输入是策略包算出的原始每日权重，不经过风控和整数手取整" {
+        component simulation "C3-simulation" "C3 Component：仿真交易 /src/oxs/simulation｜backtest 由 Ops 手动运行，不需要账户；Daily Sim 每个交易日自动运行；实盘交易都不调用；输入是策略包算出的原始每日权重，不经过风控和整数手取整" {
             include *
             exclude "relationship.tag==Aside"
             exclude "relationship.tag==Definition"
@@ -759,13 +762,13 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
         # ------------------------------------------------- scenes: one sequence diagram each, messages in step order
         dynamic oxs "Workflow_LC" "Workflow LC 策略生命周期｜{steps}｜人工完成：研究、移植、回测、上线；回测的内部见 Workflow_BT" {
             qcDp -> qc "LC1"
-            qr -> qc "LC2"
-            qr -> research "LC3"
+            researcher -> qc "LC2"
+            researcher -> research "LC3"
             qc -> dp "LC4"
-            qr -> strategy "LC5"
-            qd -> simulation "LC6.1"
+            researcher -> strategy "LC5"
+            ops -> simulation "LC6.1"
             simulation -> records "LC6.2"
-            qd -> live "LC7｜启用 / 停用定时任务；deployment create / activate / pause / resume / stop / close"
+            ops -> live "LC7｜启用 / 停用定时任务；deployment create / activate / pause / resume / stop / close"
             properties {
                 "plantuml.sequenceDiagram" "true"
             }
@@ -861,7 +864,7 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
             }
         }
 
-        dynamic hypothesis "Workflow_HY" "Workflow HY research_hypothesis 经济假设｜{steps}｜每个交易日 17:15（芝加哥时间），在新闻下载之后；review 由 Researcher 手动运行" {
+        dynamic hypothesis "Workflow_HY" "Workflow HY research_hypothesis 经济假设｜{steps}｜每个交易日 17:15（芝加哥时间），在新闻下载之后；review 由 Researcher & PM 手动运行" {
             hypMain -> hypRunner "HY1.1"
             sharedData -> hypRunner "HY1.2"
             sharedData -> hypDesk "HY1.3"
@@ -871,7 +874,7 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
             hypLlm -> bedrock "HY2.4"
             hypRunner -> sharedData "HY3｜写进 research/news/date=…/summary.jsonl、research/hypothesis/date=…/{run_id}.json；运行出错也写出这次的费用"
             sharedData -> hypMain "HY4｜list 命令打印最近的假设和最新状态"
-            qr -> hypMain "HY5.1"
+            researcher -> hypMain "HY5.1"
             hypMain -> hypReview "HY5.2"
             hypReview -> sharedData "HY5.3"
             properties {
@@ -879,8 +882,8 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
             }
         }
 
-        dynamic simulation "Workflow_BT" "Workflow BT backtest 回测｜{steps}｜Developer 在本机手动运行，随时可跑，不需要账户；上线前必须看过回测报告（LC6）" {
-            qd -> simCli "BT1.1"
+        dynamic simulation "Workflow_BT" "Workflow BT backtest 回测｜{steps}｜Ops 在本机手动运行，随时可跑，不需要账户；上线前必须看过回测报告（LC6）" {
+            ops -> simCli "BT1.1"
             simCli -> backtestRun "BT1.2"
             strategyLoad -> backtestRun "BT1.3"
             sharedData -> backtestRun "BT1.4"
@@ -908,7 +911,7 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
             }
         }
 
-        dynamic fund "Workflow_FS" "Workflow FS 基金 Scorecard 和对账单｜{steps}｜人工在本机运行；不连 IBKR，不下单" {
+        dynamic fund "Workflow_FS" "Workflow FS flow / scorecard / statement 基金报告｜{steps}｜人工在本机运行；不连 IBKR，不下单" {
             owner -> fundMain "FS1.1"
             fundMain -> fundFiles "FS1.2"
             fundFiles -> fundData "FS1.3"

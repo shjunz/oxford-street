@@ -15,6 +15,7 @@
 | 2026-12-30 | CD：有人批准后自动部署，只在收盘后或周末 | llx | FR-INFRA-001 |
 | 2026-12-31 | 代码里的 `strategy_example` 也改名 `futures_momentum`。它正在 paper 账户运行，要迁移 S3 记录、重建定时和告警、改 IBKR 配置名，再重新部署 | llx | 无 |
 | 2026-12-30 | I1 的 Ⓔ Ⓣ 线：IGW 到 Internet 的线贴着 ECS cluster 的右边往下走。试过两种排法都更乱，暂时不改（`Infra_architecture/I1-network.puml`） | llx | 无 |
+| 2027-01-01 | 修一个报错信息。`strategy_example` 和 `strategy_template` 的 `data.py`：配置了 `today_bar: false`、又没有 gold 时，报 `KeyError: 'timestamp'`，看不出原因；应该报“public gold has no daily bars…”。两种情况都会停下、不下单，所以不急。改法是先检查 `bars.empty`，再按时间筛选，筛选后再检查一次。这两个文件归 Researcher & PM，动手前由 zsj 核实 | llx | FR-DATA-003 |
 
 ## 2. 已确认，等着做
 
@@ -167,6 +168,191 @@ docs/6_fund_record/fund/{基金}/
 #### 部署
 
 - **状态**：不需要；在本机运行
+
+### Deployed_Schedule 的名字和 workflow 同步
+
+- **需求编号**：无
+
+#### 想法
+
+- **谁做**：llx
+- **状态**：做完
+- **为什么改**：[运行时间图](../../4_Deployed_Schedule/README.md)写"调仓 rebalance""经济假设 oxs_hypothesis"，两个 News 文件夹用 AWS 的 schedule 名，和 [9_Workflows](../../3_architecture/System_architecture/C2_Container/README.md) 的名字对不上。改完以后，从运行时间图能直接找到对应的 workflow 图
+
+#### 草案
+
+- **谁做**：llx
+- **状态**：做完
+- **范围和接口**：只改画图脚本、文档和图。schedule 名、命令、时间、权限、日志和 `src/` 都不改，不用部署。图用已存的 `run-timeline.json` 重画，不用登录 AWS
+
+  | 现在 | 改成 |
+  | --- | --- |
+  | 调仓 rebalance | RB 调仓 |
+  | 表现评估 performance | PF 表现评估 |
+  | 数据更新 data_update | MD 行情数据更新 |
+  | 新闻下载 data_update_fed | FN Fed 新闻下载 |
+  | 经济假设 oxs_hypothesis | HY 经济假设 |
+  | 文件夹 `Agent/News/oxs-data-update-fed/` | `Agent/News/FN_FedNews/` |
+  | 文件夹 `Agent/News/oxs-research/` | `Agent/News/HY_Hypothesis/` |
+
+  `Strategy/strategy_example/Paper/` 不改名：一张图里同时有 RB、PF、MD，仍按策略分
+- **待决定**：无。AWS 上的名字另见下面的“AWS 资源按 workflow 命名”
+- **验收标准**：图和 README 里的名字都以 RB、PF、MD、FN、HY 开头；README 有一张"workflow → AWS schedule 名"的对照表；两张图的时间和耗时和改名前相同
+
+#### 代码
+
+- **谁做**：Ops
+- **状态**：进行中；已写完，6 张图只有名字变了，等 llx 看图后 commit
+- **步骤**：
+  1. [deployed-strategy.py](../../4_Deployed_Schedule/render/deployed-strategy.py)：改 `KINDS`、`DAY_ROWS` 的名字；`AGENTS` 里每条 schedule 加上它的文件夹名，输出改用文件夹名
+  2. 用 `git mv` 改两个 News 文件夹的名字，再用 `--from-json` 重画 6 张图
+  3. 改文档：Deployed_Schedule 的 README（表、图的链接、对照表）、[I2 的 README](../../3_architecture/Infra_architecture/I2_Compute/README.md) 第 2 节、本文件里旧文件夹的路径
+
+#### 部署
+
+- **谁做**：Ops
+- **状态**：不需要；不改 AWS
+
+### AWS 资源按 workflow 命名
+
+- **需求编号**：FR-INFRA-004
+
+#### 想法
+
+- **谁做**：llx
+- **状态**：做完
+- **为什么改**：AWS 上的名字（`oxs-data-update-fed`、`oxs-research`）和 workflow 的名字对不上，要查表才知道哪条是 FN、哪条是 HY。改完以后，在 AWS console 里看名字就知道是哪个 workflow
+
+#### 草案
+
+- **谁做**：llx
+- **状态**：进行中；还有问题待决定
+- **范围和接口**：改名在 AWS 上是建新的、删旧的。业务数据在 S3，路径按策略和供应商分，不含 schedule 和 task 的名字，所以不用迁移、不会丢
+
+  | 资源 | 改名的后果 | 建议 |
+  | --- | --- | --- |
+  | schedule，例如 `oxs-data-update-fed` | 没有历史数据；新旧交替时可能漏跑或重复触发 | 改 |
+  | alarm | 状态和历史从头开始 | 名字里有 workflow 的改 |
+  | task definition、log group，例如 `oxs-live` | 一个 task 跑两个 workflow（RB 和 PF、MD 和 FN），对不上一个名字；旧 log group 现在的设置是跟着删除，30 天日志会丢 | 不改 |
+  | IAM role、budget、SNS topic | 权限和订阅要重建，邮件订阅要重新确认 | 不改 |
+  | S3 bucket、ECR repository | 要搬数据或重新上传 image | 不改 |
+
+  新名字把 workflow 放在最前，保留 deployment 和时间：`oxs-RB-{deployment}-{HHMM}`、`oxs-PF-{deployment}`、`oxs-MD-ibkr`、`oxs-FN-fed`、`oxs-HY`。`ib-gateway` 的启停不属于 workflow，不改
+- **待决定**：只改 schedule 和 alarm，还是也把 task 拆成每个 workflow 一个。建议只改 schedule 和 alarm；按 workflow 看日志用上面 dashboard 的筛选
+- **验收标准**：改名前后每条 schedule 的时间、命令、开关相同；部署后第一个交易日 5 个 workflow 都按时运行，没有漏跑或重复；S3 的文件和日志都还在
+
+#### 代码
+
+- **谁做**：Ops
+- **状态**：没开始
+- **步骤**：
+  1. 改 `infra/compute_stack.py`、`infra/deploy_config.py` 的名字，`src/oxs/live/deployments.py` 里 id 长度的说明，以及测试
+  2. 改 `deployed-strategy.py` 的 `AGENTS`、`infra/alert_messages.py`、Deployed_Schedule 的对照表和 Infra 文档；在 Infra README 加一条决策
+
+#### 部署
+
+- **谁做**：Ops
+- **状态**：没开始；暂时不动 AWS，llx 同意后再做
+- **步骤**：
+  3. 先存下现在全部 schedule 的配置，再用 `cdk diff` 确认只有 schedule 和 alarm 变了、task 和 log group 没变
+  4. 周末部署 `oxs-compute`、`oxs-ops`，再核对没有旧名字的 schedule 留下；出错时部署上一个提交
+
+### 两个 dashboard 按 workflow 和 container 筛选
+
+- **需求编号**：FR-INFRA-004
+
+#### 想法
+
+- **谁做**：llx
+- **状态**：做完
+- **为什么改**：`OXS-Infra`、`OXS-Strategy` 现在只能按 Account、Strategy、Deployment、Task 筛，而且要手写正则表达式。改完以后，从下拉框选一个 workflow 或 container，表格只留它的内容
+
+#### 草案
+
+- **谁做**：llx
+- **状态**：进行中；还有问题待决定
+- **范围和接口**：只改 `infra/dashboards.py` 的查询和 filter，以后只部署 `oxs-ops`。不改 `src/`、不重做 image；日志保留 30 天，已有的日志也能筛
+
+  **Workflow filter**：两个 dashboard 都加，单选下拉框，默认"全部"。日志里没有 workflow 这一列，用已有的列拼成"命令或事件:供应商"来认：
+
+  | 选项 | 认哪些日志 |
+  | --- | --- |
+  | RB 调仓 | 命令 `rebalance`；事件 `rebalance`、`deployment` |
+  | PF 表现评估 | 命令 `performance`；事件 `performance`、`reconciliation`、`settlement` |
+  | MD 行情数据更新 | 命令 `data_update`，供应商 `ibkr` |
+  | FN Fed 新闻下载 | 命令 `data_update`，供应商 `fed`；事件 `news` |
+  | HY 经济假设 | 命令 `research_hypothesis`；事件 `hypothesis`、`llm_call` |
+
+  LC、BT、FS 是人工或在本机运行，DS 还没部署，AWS 上没有它们的日志，所以不放进选项。每一步算在启动它的那次运行里：RB 补下载行情时跑的 MD1–MD3，选 RB 才看得到
+
+  **Container filter**：两个 dashboard 都加，单选下拉框，选项是日志里 `component` 列已有的 9 个：Research、ETL、Strategy、Simulation、Live、Pre-trade Risk、Execution、Post-trade Risk、Runtime
+
+  | 表格 | 怎么筛 |
+  | --- | --- |
+  | 每一步的耗时、每个 component 的成本 | 直接按 `component` 列筛 |
+  | 只讲一个 container 的表，例如"风控实际值和结果" | 在代码里给这张表写明它属于哪个 container |
+  | 一行是一次完整运行的表，例如 task 成功率 | 不跟着筛，标题写"不按 container 筛"：一次运行经过多个 container |
+
+  **筛不了的**：CloudWatch 的图、alarm 和文字不读这些日志，不跟着变，标题里写明。筛掉的表格仍占位置，显示没有数据；CloudWatch 不能按 filter 隐藏表格
+
+  **标题**：只属于一个 workflow 的表格，标题前加缩写，例如"RB 调仓结果和被挡住的原因"。`OXS-Infra` 01 节加一张表，每个 workflow 一行：最近一次运行、退出码、耗时。section 不重排
+  **FN 算 ETL**（llx，2027-01-01）：`src/oxs/runtime/timing.py` 已改。下一次重做 image 并部署以后，新的日志才写 ETL；部署前的日志仍写 Research，30 天后过期，这段时间 Container 选 ETL 时看不到旧的 FN
+- **待决定**：
+  - 是否和"OXS-Strategy dashboard 按基金筛选"一起部署。建议先做这一项，它不用改 `src/`
+- **验收标准**：
+  - 两个 filter 都选"全部"时，每张表的内容和改之前相同
+  - Workflow 选 RB 时，所有能筛的表只剩 RB；选 FN 时看不到 IBKR 的行情更新
+  - Container 选 Execution 时，耗时表只剩 RB10–RB14 和 RB15
+  - 选项里的 container 和 `timing.py` 的 `COMPONENTS` 相同，由测试检查
+
+#### 代码
+
+- **谁做**：Ops；Risk & Trader、Researcher & PM 验收 `OXS-Strategy`
+- **状态**：没开始
+- **步骤**：
+  1. 先在 CloudWatch Logs Insights 里只读地试一次查询：拼出来的列能不能筛，缺 `component` 的行能不能当成固定的 container。不行就改成在日志里加 `workflow` 列，那样要重做 image，而且旧日志筛不了
+  2. `infra/dashboards.py`：`VARIABLES` 加两个下拉框；`_logs`、`_events` 加上 workflow 和 container 的筛选；改标题，加 01 节的表。`_logs` 被 7 个函数直接使用，改完检查每张表的查询
+  3. 测试：`test_ops_stack.py` 检查每张表有没有带上 filter、选项和 `COMPONENTS` 相同；`test_dashboard_example.py` 检查样例
+  4. 文档：`docs/render/dashboard_example/` 的 `build.py` 和 `reading-guide.md`（filter 怎么用、哪些不跟着变），[Infra README](../../3_architecture/Infra_architecture/README.md) 的 AD-60，[I6 的 README](../../3_architecture/Infra_architecture/I6_Monitoring/README.md)
+
+#### 部署
+
+- **谁做**：Ops
+- **状态**：没开始；暂时不动 AWS，llx 同意后再做
+- **步骤**：
+  5. `cdk diff` 确认只有两个 dashboard 有变化，再部署 `oxs-ops`；和"岗位改名的后续"第 1 步一起部署
+  6. 在 CloudWatch 上按验收标准逐项选一遍，再运行 `make dashboard-examples`
+
+### 补 workflow 的集成测试
+
+- **需求编号**：无
+
+#### 想法
+
+- **谁做**：llx
+- **状态**：做完
+- **为什么改**：集成测试按 workflow 分以后，看得出只有 RB、MD 有自己的集成测试，PF、FN、HY、BT、DS、FS 只在单元测试或别的测试里测到。改完以后，每个由命令启动的 workflow 都有一个集成测试，共 8 个；LC 是人工流程，没有自己的命令，不写（[测试架构](../../3_architecture/Test_architecture/README.md)第 5 节）
+
+#### 草案
+
+- **谁做**：Ops
+- **状态**：做完
+- **范围和接口**：只改 `tests/`，不改 `src/`。FN、HY、FS 原来从流程函数开始的测试移到集成测试，PF、BT、DS 新写；PF、BT、DS 的单元测试保留
+- **待决定**：无
+- **验收标准**：8 个 workflow 各有一个集成测试；有一个端到端测试走完"RB 下单 → PF 算盈亏 → 下一次 RB 按回撤缩小仓位"
+
+#### 代码
+
+- **谁做**：Ops
+- **状态**：进行中；集成测试已写完，等 commit；端到端测试没开始
+- **步骤**：
+  1. 已写完：`test_pf_performance.py`、`test_bt_backtest.py`、`test_ds_daily_sim.py`；移过来并改名：`test_fn_news_download.py`、`test_hy_hypothesis.py`、`test_fs_fund_report.py`；再按 workflow 在哪里运行分进 `2_Local/`、`3_AWS/`
+  2. 没开始：写上面的端到端测试。同样的流程已在 `test_pf_performance.py` 里从流程函数测过，还没从命令行测
+
+#### 部署
+
+- **谁做**：Ops
+- **状态**：不需要；只改测试
 
 ### OXS-Strategy dashboard 按基金筛选
 
@@ -356,7 +542,7 @@ docs/6_fund_record/fund/{基金}/
 
 - **谁做**：llx
 - **状态**：做完
-- **为什么改**：图上（C3-simulation、C3-risk-post-trade、C3-live）`performance_metrics.py`、`report_table.py` 在仿真交易和 Post-trade 风控里各有一份；`backtest_returns.py` 在仿真交易里写 `backtest-returns.csv`，在实盘交易里读，文件名常量两边各写一次。各留一份是因为实盘交易和仿真交易互不调用；`tests/1_unit_test/test_copies.py` 检查两份 `performance_metrics.py`、`report_table.py` 逐字相同，并检查实盘读回的正是回测写的 `backtest-returns.csv`，所以两边不会悄悄不一致，代价是每次要手动复制改动。已经定了每日仿真部署后删掉 `live/backtest_returns.py`，也定了回测指标改成调用 `src/oxs/research/eval/`。
+- **为什么改**：图上（C3-simulation、C3-risk-post-trade、C3-live）`performance_metrics.py`、`report_table.py` 在仿真交易和 Post-trade 风控里各有一份；`backtest_returns.py` 在仿真交易里写 `backtest-returns.csv`，在实盘交易里读，文件名常量两边各写一次。各留一份是因为实盘交易和仿真交易互不调用；`tests/3_unit_test/test_copies.py` 检查两份 `performance_metrics.py`、`report_table.py` 逐字相同，并检查实盘读回的正是回测写的 `backtest-returns.csv`，所以两边不会悄悄不一致，代价是每次要手动复制改动。已经定了每日仿真部署后删掉 `live/backtest_returns.py`，也定了回测指标改成调用 `src/oxs/research/eval/`。
 
 #### 草案
 
@@ -441,6 +627,7 @@ docs/6_fund_record/fund/{基金}/
   1. `infra/dashboards.py` 第 274 行的 Quant Researcher、Quant Developer 换成 Researcher & PM、Ops，`cdk diff` 确认只有 dashboard `OXS-Infra` 有变化再部署 `oxs-ops`；部署后运行 `make dashboard-examples`
   2. `strategy/strategy_example/config.yaml` 第 50 行注释里的路径换成 `docs/5_CICD/1_Researcher_PM/next_update.md`。`config_version` 按整个文件计算，改注释也会变，所以等下一次改这个策略的配置时一起改
   3. `Dockerfile`、`agent_hypothesis` 的 4 个 Python 文件、`workflow_bt.py`、`test_graph.py` 和 D3 的 `economic-hypothesis.schema.json`、`hypothesis-review.schema.json` 里的旧名字，以后改到时顺手换。改 `workflow_bt.py` 时 `.claude/rules/code_style/src.md` 里引用它的例子一起改；改 schema 前先确认说明文字会不会发给模型
+  4. `docs/3_architecture/` 的 Infra、Data 两个文件夹和 `docs/2_Core_Entity/links.iuml` 里还有 Developer、Researcher、Trader（包括 [I4-1 IBKR 用户名](../../3_architecture/Infra_architecture/I4_Identity/I4-1-ibkr-usernames.svg)）。System_architecture 的图已在 2027-01-01 换成 4 个岗位，这里按同样的对应改：Developer → Ops，Researcher → Researcher & PM，Trader → Risk & Trader
 
 #### 部署
 
@@ -532,6 +719,42 @@ docs/6_fund_record/fund/{基金}/
 
 - **状态**：不需要
 
+## 3. 进行中
+
+进行中指已经开始写，或已经部署、还在等检查结果的改动。
+
+### 测试架构图按 `tests/` 的文件夹重画
+
+- **需求编号**：无
+
+#### 想法
+
+- **谁做**：llx
+- **状态**：做完
+- **为什么改**：以前的 T1、T2 按 container 和业务步骤排，图上没有测试文件名。改完以后，看图就知道 `tests/` 里每个文件测什么、检查什么
+
+#### 草案
+
+- **谁做**：llx
+- **状态**：做完
+- **范围和接口**：改 `docs/3_architecture/Test_architecture/`、引用它的文档和脚本，以及 3 个集成测试的文件名；不改测试内容
+- **待决定**：无。2027-01-01 llx 定了：编号和 C4 一样从大到小，T1 和 `1_end_to_end_test/` 是端到端测试，T3 和 `3_unit_test/` 是单元测试；单元测试每个 container 一张图，集成测试按 workflow 分，端到端测试按场景分；取消按业务步骤查测试的矩阵，只在 README 留"没有测到什么"的表
+- **验收标准**：`tests/` 的每个测试文件都在图上出现一次；新增文件没写说明时 `make test-diagrams` 报错；仓库里没有指向旧图的链接
+
+#### 代码
+
+- **谁做**：Ops
+- **状态**：进行中；已写完，等 llx 看图后 commit
+- **步骤**：
+  1. T0 总览、T1、T2、T3 共 13 张和"没有测到什么"的表，都由 [test-diagrams.py](../../3_architecture/Test_architecture/render/test-diagrams.py) 生成
+  2. 3 个集成测试改名：`test_md_data_update.py`、`test_rb_rebalance.py`、`test_rb_strategy_data.py`
+  3. 改了引用旧图和旧文件名的文档、规则和脚本，删除了 `T1_coverage/` 和 `T2_traceability/`
+
+#### 部署
+
+- **谁做**：Ops
+- **状态**：不需要；不改运行的代码
+
 ### 按新规则更新文档和代码的格式
 
 - **需求编号**：无
@@ -559,9 +782,9 @@ docs/6_fund_record/fund/{基金}/
 #### 代码
 
 - **谁做**：Ops；第 3 步和 Researcher & PM 一起做
-- **状态**：没开始；规则已写好，还没提交
+- **状态**：进行中；第 1、5、6 步做完，第 2–4 步没开始
 - **步骤**：
-  1. 提交两套规则、测试文件夹改名和 `tests/samples/ibkr/README.md`
+  1. 做完（a347b5d）：提交两套规则、测试文件夹改名和 `tests/samples/ibkr/README.md`
   2. 文档的图：
      - `docs/1_Functional_requirements/README.md` 直接显示 F1，用表列出 11 张 F2 的链接
      - `data_registry.md` 的 R1、R3、R6 节直接显示对应的 R 图
@@ -572,18 +795,14 @@ docs/6_fund_record/fund/{基金}/
      - `strategy/qullamaggie_breakout/README.md` 换成策略卡片，原来的研究过程原样移到同一文件夹的 `research.md`
      - `docs/3_architecture/System_architecture/README.md` 最后加一节"修改和重新生成"
   4. 文档的用词：按 `doc_style` 逐份检查，每个 PR 只改一类文档；2027-01-01 只检查了章节和链接，没有检查用词
-  5. 代码的 docstring：补上 28 个顶层函数，`src/` 18 个（大部分在 `src/oxs/fund/`），`infra/dashboards.py` 10 个
-  6. 测试的写法：给 29 个测试的 `pytest.raises` 补上 `match`；逐个看 43 个带 `for`、`if` 的测试，逐组检查的换成 `parametrize`，用 `if` 决定检查什么的拆开，只准备数据的保留
+  5. 做完（2027-01-01）：代码的说明。28 个顶层函数和 69 个测试用的辅助函数补上 docstring，79 个写在函数里面的小函数上方加一行注释；20 个文件的导入顺序、`Broker` 接口的 docstring 格式一起改好。`src/`、`infra/`、`strategy/` 的语句没有变
+  6. 做完（2027-01-01）：测试的写法。29 处 `pytest.raises` 补上 `match`；逐组检查的 `for` 换成 `parametrize`，或者合成一次比较；用 `if` 决定检查什么的拆开；只准备数据的循环保留
 - **注意**：不改 `strategy/strategy_example/config.yaml`，改注释也会改变 `config_version`
 
 #### 部署
 
 - **谁做**：Ops
 - **状态**：不需要；只改文档、docstring 和测试，运行结果不变，`src/` 的改动跟下一次 image 一起上线
-
-## 3. 进行中
-
-进行中指已经开始写，或已经部署、还在等检查结果的改动。
 
 ### CI：自动测试和岗位职责范围检查
 
@@ -685,7 +904,7 @@ docs/6_fund_record/fund/{基金}/
 - **状态**：进行中；已部署，等检查
 - **步骤**：
   1. 2026-12-30 16:45（芝加哥时间）之后用 `aws logs tail /ecs/oxs-data-update --since 1h --region eu-west-2` 看结果
-  2. 有了 Fed 的运行审计再运行 `make strategy-diagrams`，`docs/4_Deployed_Schedule/Agent/News/oxs-data-update-fed/` 的图 2 才有耗时；同时换掉策略图里旧的步骤名
+  2. 有了 Fed 的运行审计再运行 `make strategy-diagrams`，`docs/4_Deployed_Schedule/Agent/News/FN_FedNews/` 的图 2 才有耗时；同时换掉策略图里旧的步骤名
 
 ### dashboard 的时间列
 

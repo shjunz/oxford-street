@@ -16,7 +16,7 @@
 
 | 文件 | 内容 | 谁读它 |
 |---|---|---|
-| [data_registry.md](Data_Entity/data_registry.md) | R1 域、R2 实体、R3 数据集、R6 追溯矩阵、R7 术语统一、R8 未定义的信息 | D1–D4 图、T 图、`steps.py`、`test-diagrams.py` |
+| [data_registry.md](Data_Entity/data_registry.md) | R1 域、R2 实体、R3 数据集、R6 追溯矩阵、R7 术语统一、R8 未定义的信息 | D1–D4 图、`steps.py` |
 | [workflow_registry.md](Workflow_Entity/workflow_registry.md) | R4 步骤：每个步骤一行，写编号、转移数据、作用、逻辑转换、任务、代码位置、画了它的 C4 图和 D4 图；R5 任务和基础设施 | C2 任务流程图、C4 代码图、D 图、I 图、T 图、`steps.py` |
 | [data-dictionary.csv](Data_Entity/data-dictionary.csv) | 每个实体的每个字段一行：域、实体编号、实体、序号、字段、键、外键指向、类型、必填、说明、示例 | D2 图、代码注释、各模块 README |
 | [data-location.csv](Data_Entity/data-location.csv) | **找数据先看这份**：每个实体在 S3 和本机的哪个文件夹、哪个文件、保留多久；存在几个地方的实体有几行。生成的，不手改 | 所有人，用 Excel 打开 |
@@ -72,4 +72,4 @@ data-location.csv 的用法：
 
 - **步骤编号**：`docs/3_architecture/System_architecture/render/steps.py`（`make diagrams`、`make data-diagrams`、`make infra-diagrams` 都会运行）检查 workflow_registry.md 的编号格式和顺序，检查每个文档、图和代码文件只用 workflow_registry.md 里有的编号，检查每一步都画在某张任务流程图或 I 图的线上。
 - **D4 列**：同一个脚本检查 R4 每一步的「D4」列和实际用到它的 D4 图一致。
-- **测试图**：`make test-diagrams` 从 workflow_registry.md 取步骤名字，从 data_registry.md R6 取每一步读写的实体。
+- **测试图**：`make test-diagrams` 的说明用 workflow_registry.md 的 workflow 缩写，不从登记表读数据。

@@ -1,0 +1,51 @@
+@startuml T3-risk-pre-trade
+' T3-risk-pre-trade - 由 docs/3_architecture/Test_architecture/render/test-diagrams.py 生成，不要手改。
+!include ../../Data_architecture/common/style.iuml
+hide stereotype
+skinparam defaultTextAlignment left
+
+title
+<size:24><b>T3 单元测试：Pre-trade 风控</b></size>
+<size:15><plain>每个测试文件测哪段代码、检查什么。7 个文件，40 个测试；代码见 C3-risk-pre-trade</plain></size>
+end title
+
+top to bottom direction
+skinparam nodesep 14
+skinparam ranksep 16
+skinparam packageStyle rectangle
+
+legend top left
+  <b>怎么看</b>　一个方框 = tests/3_unit_test/ 里的一个文件夹，一张卡片 = 一个测试文件；图上没有箭头
+  卡片从上到下：测试文件名和测试个数、被测的代码、检查什么、哪些部分是假的
+  |<#E3F2FD> 蓝 | 只用写在测试里的小数据，没有假的部分 |
+  |<#FFE8D6> 橙 | 有假的部分，写在卡片最后一行 |
+  每张卡片只列主要的检查，不是全部
+endlegend
+
+<style>
+.card, .blank {
+  MinimumWidth 330
+}
+</style>
+skinparam rectangle<<blank>> {
+  BackgroundColor transparent
+  BorderColor transparent
+}
+
+rectangle "<size:17><b>risk/pre_trade/</b></size>　<size:14>下单前的检查</size>" as B0_ $C_PIPE {
+  rectangle "<size:15><b>test_previous_round.py</b></size>　<color:#555555>9 个</color>\n<color:#555555>测　risk/pre_trade/previous_round.py</color>\n• 上一轮没成交的订单全部撤掉\n• 不碰其他策略的订单\n• 撤不掉就不继续\n<color:#B35C00>假的：券商</color>" as C0_0 <<card>> #FFE8D6
+  rectangle "<size:15><b>test_data_freshness.py</b></size>　<color:#555555>3 个</color>\n<color:#555555>测　risk/pre_trade/data_freshness.py</color>\n• 数据是空的或过期就拦下" as C0_1 <<card>> #E3F2FD
+  rectangle "<size:15><b>test_weight_limits.py</b></size>　<color:#555555>6 个</color>\n<color:#555555>测　risk/pre_trade/weight_limits.py</color>\n• 总敞口、净敞口、单品种不超过上限\n• 不许做空时，负权重被拦下" as C0_2 <<card>> #E3F2FD
+  rectangle "<size:15><b>test_account_status.py</b></size>　<color:#555555>5 个</color>\n<color:#555555>测　risk/pre_trade/account_status.py</color>\n• 账户有问题时，每个问题各报一条" as C0_3 <<card>> #E3F2FD
+  rectangle "<size:15><b>test_order_limits.py</b></size>　<color:#555555>8 个</color>\n<color:#555555>测　risk/pre_trade/order_limits.py</color>\n• 订单数量和换手不超过上限\n• 没有价格的订单被拦下" as C0_4 <<card>> #E3F2FD
+  rectangle "<size:15><b>test_margin_limits.py</b></size>　<color:#555555>4 个</color>\n<color:#555555>测　risk/pre_trade/margin_limits.py</color>\n• 保证金不超过上限\n• 券商拒绝的订单先报出来" as C0_5 <<card>> #E3F2FD
+  rectangle "<size:15><b>test_order_approval.py</b></size>　<color:#555555>5 个</color>\n<color:#555555>测　risk/pre_trade/order_approval.py</color>\n• 有一项检查失败就不批准\n• 只有这里能批准订单" as C0_6 <<card>> #E3F2FD
+  rectangle " " as C0_7 <<blank>>
+}
+
+C0_0 -[hidden]down-> C0_4
+C0_1 -[hidden]down-> C0_5
+C0_2 -[hidden]down-> C0_6
+C0_3 -[hidden]down-> C0_7
+
+@enduml

@@ -95,7 +95,7 @@ paths:
 
 - 能直接运行的包（C3 的 container 标为 Python CLI）还有任务流程文件，有命令行的包再加一个 `__main__.py`：
 
-  - 任务流程文件：一个任务一个文件，命名为 `workflow_<任务缩写>.py`，任务缩写是 `docs/3_architecture/System_architecture/C2_Container/` 里这个任务的 Workflow 图的缩写，小写。文件里每个命令一个公开函数，按 Workflow 图的步骤调用本包的其他文件和 library；模块 docstring 列出每个命令和它的步骤。包里只有一个任务时，文件放在包的根目录；有几个任务时，放进 `workflow/` 文件夹。几个任务共用的函数放在包根目录的单独文件里，不放进任何一个任务流程文件。
+  - 任务流程文件：一个任务一个文件，命名为 `workflow_<任务缩写>.py`，任务缩写是 `docs/3_architecture/System_architecture/C2_Container/9_Workflows/` 里这个任务的 Workflow 图的缩写，小写。文件里每个命令一个公开函数，按 Workflow 图的步骤调用本包的其他文件和 library；模块 docstring 列出每个命令和它的步骤。包里只有一个任务时，文件放在包的根目录；有几个任务时，放进 `workflow/` 文件夹。几个任务共用的函数放在包根目录的单独文件里，不放进任何一个任务流程文件。
 
     各包的任务流程文件如下：
 

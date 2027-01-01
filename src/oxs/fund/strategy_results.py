@@ -68,6 +68,24 @@ def _on_capital(returns, capital):
 
 # Capital a deployment was given
 def _capital(d):
+    """
+    Capital a deployment was given.
+
+    Parameters
+    ----------
+    d : Deployment
+        The deployment.
+
+    Returns
+    -------
+    capital : float
+        USD from deployments.yaml; a paper deployment without one uses paper.capital of config.yaml.
+
+    Raises
+    ------
+    ValueError
+        If a live deployment has no capital.
+    """
     if d.capital:
         return float(d.capital)
     if d.mode == "live":
@@ -161,6 +179,19 @@ def allocation(results, daily):
 
 # Product symbol per instrument id: CONTFUT:MES:CME or an IBKR conId
 def _symbols(ids):
+    """
+    Product symbol of each instrument.
+
+    Parameters
+    ----------
+    ids : iterable of str
+        instrument_id: CONTFUT:MES:CME or an IBKR conId.
+
+    Returns
+    -------
+    symbols : dict of str to str
+        Symbol per instrument_id; an unknown one keeps its id.
+    """
     known = {i: i.split(":")[1] for i in ids if i.startswith("CONTFUT:")}
     if len(known) < len(ids):
         table, _ = read_instruments()

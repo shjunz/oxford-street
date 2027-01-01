@@ -1,9 +1,10 @@
 """
-place.py - Folder of a rendered view, relative to docs/3_architecture/System_architecture/.
+place.py - Path of a rendered view, relative to docs/3_architecture/System_architecture/.
 
 C1 sits in System_architecture/ itself, the full C2 in C2_Container/, each task workflow (Workflow_<scene>) and its
-own C2 (C2_<scene>) together in C2_Container/<scene folder>/ (steps.py SCENE_FOLDERS), every C3 in C3_Component/, every
-C4 in C4_Code/. Run by `make diagrams` for each SVG it copies.
+own C2 (C2_<scene>) together in C2_Container/9_Workflows/<group>/<scene folder>/ (steps.py SCENE_FOLDERS), every C3 in
+C3_Component/, every C4 in C4_Code/. The file name is the view key, except the full C2 (key C2-containers), saved as
+C2_Container.svg. Run by `make diagrams` for each SVG it copies.
 
     uv run --no-project python docs/3_architecture/System_architecture/render/place.py <view>
 """
@@ -17,11 +18,12 @@ from steps import SCENE_FOLDERS
 # %%
 # Folders
 C2_FOLDER = "C2_Container/"
+WORKFLOW_FOLDER = C2_FOLDER + "9_Workflows/"
 
 
-def folder_of(view: str) -> str:
+def path_of(view: str) -> str:
     """
-    Folder of one view, ending in "/" unless it is System_architecture/ itself.
+    Path of one view without its extension.
 
     Parameters
     ----------
@@ -30,8 +32,8 @@ def folder_of(view: str) -> str:
 
     Returns
     -------
-    folder : str
-        Folder relative to docs/3_architecture/System_architecture/; "" for C1.
+    path : str
+        Path relative to docs/3_architecture/System_architecture/, e.g. "C3_Component/C3-etl".
 
     Raises
     ------
@@ -39,18 +41,18 @@ def folder_of(view: str) -> str:
         If the view key has no folder.
     """
     if view.startswith("C1-"):
-        return ""
-    if view.startswith("C2-"):
-        return C2_FOLDER
+        return view
+    if view == "C2-containers":
+        return C2_FOLDER + "C2_Container"
     for prefix in ("C2_", "Workflow_"):
         if view.startswith(prefix) and view[len(prefix):] in SCENE_FOLDERS:
-            return C2_FOLDER + SCENE_FOLDERS[view[len(prefix):]] + "/"
+            return WORKFLOW_FOLDER + SCENE_FOLDERS[view[len(prefix):]] + "/" + view
     if view.startswith("C3-"):
-        return "C3_Component/"
+        return "C3_Component/" + view
     if view.startswith("C4-"):
-        return "C4_Code/"
+        return "C4_Code/" + view
     sys.exit(f"place.py: 不知道 {view} 放在哪个文件夹")
 
 
 if __name__ == "__main__":
-    print(folder_of(sys.argv[1]))
+    print(path_of(sys.argv[1]))

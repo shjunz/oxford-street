@@ -244,7 +244,7 @@ strategy/*/deployments/*/records/*.bak
 # Local copy of the hand-written docs/ files, kept in sync by `make docs-copy` / `make docs-copy-watch`
 /docs/copy/
 
-# Real IBKR files for tests/1_unit_test/etl/transform/market/ibkr/test_transform_ibkr.py: market data stays out of this
+# Real IBKR files for tests/3_unit_test/etl/transform/market/ibkr/test_transform_ibkr.py: market data stays out of this
 # public repository; only the README.md is committed
 /tests/samples/ibkr/*
 !/tests/samples/ibkr/README.md

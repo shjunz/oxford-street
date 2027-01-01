@@ -186,6 +186,7 @@ class ComputeStack(cdk.Stack):
         # Connection settings of the accounts, injected from SSM before the container starts (AD-9)
         params = {}
 
+        # Connection secrets of some accounts; each SSM parameter is looked up once
         def connection(names):
             secrets = {}
             for account in sorted(set(names)):
@@ -310,6 +311,7 @@ class ComputeStack(cdk.Stack):
 
         subnets = [s.subnet_id for s in network.vpc.public_subnets]
 
+        # One EventBridge schedule that starts a task with a command
         def add(name, expression, timezone, task, command, enabled, description, in_group=group,
                 security_group=network.task_sg):
             # RunTask request, with the task definition revision of this deploy (AD-32)

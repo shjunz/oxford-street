@@ -40,7 +40,7 @@
 | 别的岗位的 `next_update.md`、`history/` | 先问那个岗位 |
 | README、其他文档 | 谁都可以改 |
 
-`tests/1_unit_test/` 里的测试和它测的代码归同一个岗位。不管改什么，每个 PR 都由 llx 批准后合并。
+`tests/3_unit_test/` 里的测试和它测的代码归同一个岗位。不管改什么，每个 PR 都由 llx 批准后合并。
 
 谁写了代码不影响归谁负责，只记在 `history/` 的贡献表里。
 

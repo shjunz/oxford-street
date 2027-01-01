@@ -1,0 +1,53 @@
+@startuml T3-agent_hypothesis
+' T3-agent_hypothesis - 由 docs/3_architecture/Test_architecture/render/test-diagrams.py 生成，不要手改。
+!include ../../Data_architecture/common/style.iuml
+hide stereotype
+skinparam defaultTextAlignment left
+
+title
+<size:24><b>T3 单元测试：经济假设</b></size>
+<size:15><plain>每个测试文件测哪段代码、检查什么。5 个文件，43 个测试；代码见 C3-agent_hypothesis</plain></size>
+end title
+
+top to bottom direction
+skinparam nodesep 14
+skinparam ranksep 16
+skinparam packageStyle rectangle
+
+legend top left
+  <b>怎么看</b>　一个方框 = tests/3_unit_test/ 里的一个文件夹，一张卡片 = 一个测试文件；图上没有箭头
+  卡片从上到下：测试文件名和测试个数、被测的代码、检查什么、哪些部分是假的
+  |<#E3F2FD> 蓝 | 只用写在测试里的小数据，没有假的部分 |
+  |<#FFE8D6> 橙 | 有假的部分，写在卡片最后一行 |
+  每张卡片只列主要的检查，不是全部
+endlegend
+
+<style>
+.card, .blank {
+  MinimumWidth 330
+}
+</style>
+skinparam rectangle<<blank>> {
+  BackgroundColor transparent
+  BorderColor transparent
+}
+
+rectangle "<size:17><b>agent_hypothesis/</b></size>　<size:14>每天的流程和人工评审</size>" as B0_ $C_PIPE {
+  rectangle "<size:15><b>test_review.py</b></size>　<color:#555555>4 个</color>\n<color:#555555>测　agent_hypothesis/review.py</color>\n<color:#555555>　　~__main~__.py</color>\n• 评审只追加，以最新一条为准\n• 否决必须写原因\n<color:#B35C00>假的：当前时间</color>" as C0_0 <<card>> #FFE8D6
+  rectangle " " as C0_1 <<blank>>
+}
+rectangle "<size:17><b>agent_hypothesis/common/</b></size>　<size:14>调用 LLM、记录过程</size>" as B1_ $C_PIPE {
+  rectangle "<size:15><b>test_llm.py</b></size>　<color:#555555>9 个</color>\n<color:#555555>测　agent_hypothesis/common/llm.py</color>\n• 到每天的费用上限就停\n• 输入太长时不发送\n• 出错重试后仍失败就报错\n<color:#B35C00>假的：Amazon Bedrock</color>" as C1_0 <<card>> #FFE8D6
+  rectangle "<size:15><b>test_tracing.py</b></size>　<color:#555555>2 个</color>\n<color:#555555>测　agent_hypothesis/common/tracing.py</color>\n• 没装追踪工具也能运行\n• 一次运行一条追踪\n<color:#B35C00>假的：追踪工具</color>" as C1_1 <<card>> #FFE8D6
+}
+rectangle "<size:17><b>agent_hypothesis/engines/</b></size>　<size:14>一个或几个 agent 提出假设</size>" as B2_ $C_PIPE {
+  rectangle "<size:15><b>test_native.py</b></size>　<color:#555555>11 个</color>\n<color:#555555>测　agent_hypothesis/engines/native.py</color>\n<color:#555555>　　desk.py</color>\n• 不合格的假设去掉\n• 最后一轮只能交结果\n• 工具出错时告诉模型\n<color:#B35C00>假的：Amazon Bedrock</color>" as C2_0 <<card>> #FFE8D6
+  rectangle "<size:15><b>test_graph.py</b></size>　<color:#555555>17 个</color>\n<color:#555555>测　agent_hypothesis/engines/graph.py</color>\n<color:#555555>　　supervisor.py、hypothesis.py</color>\n<color:#555555>　　critic.py、chat_agent.py</color>\n<color:#555555>　　compare.py</color>\n• 不能跳过 critic\n• 修改次数有上限\n• 被否决的记下原因\n<color:#B35C00>假的：Amazon Bedrock</color>" as C2_1 <<card>> #FFE8D6
+}
+
+C0_0 -[hidden]down-> C1_0
+C0_1 -[hidden]down-> C1_1
+C1_0 -[hidden]down-> C2_0
+C1_1 -[hidden]down-> C2_1
+
+@enduml

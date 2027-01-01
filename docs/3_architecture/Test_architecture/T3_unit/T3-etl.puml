@@ -1,0 +1,81 @@
+@startuml T3-etl
+' T3-etl - 由 docs/3_architecture/Test_architecture/render/test-diagrams.py 生成，不要手改。
+!include ../../Data_architecture/common/style.iuml
+hide stereotype
+skinparam defaultTextAlignment left
+
+title
+<size:24><b>T3 单元测试：数据ETL</b></size>
+<size:15><plain>每个测试文件测哪段代码、检查什么。12 个文件，147 个测试；代码见 C3-etl</plain></size>
+end title
+
+top to bottom direction
+skinparam nodesep 14
+skinparam ranksep 16
+skinparam packageStyle rectangle
+
+legend top left
+  <b>怎么看</b>　一个方框 = tests/3_unit_test/ 里的一个文件夹，一张卡片 = 一个测试文件；图上没有箭头
+  卡片从上到下：测试文件名和测试个数、被测的代码、检查什么、哪些部分是假的
+  |<#E3F2FD> 蓝 | 只用写在测试里的小数据，没有假的部分 |
+  |<#FFE8D6> 橙 | 有假的部分，写在卡片最后一行 |
+  每张卡片只列主要的检查，不是全部
+endlegend
+
+<style>
+.card, .blank {
+  MinimumWidth 330
+}
+</style>
+skinparam rectangle<<blank>> {
+  BackgroundColor transparent
+  BorderColor transparent
+}
+
+rectangle "<size:17><b>etl/</b></size>　<size:14>文件位置、字段、公有 gold、共享特征</size>" as B0_ $C_PIPE {
+  rectangle "<size:15><b>test_paths.py</b></size>　<color:#555555>14 个</color>\n<color:#555555>测　etl/paths.py</color>\n• 原始数据和 gold 的文件名固定\n• 每个供应商都有设置文件" as C0_0 <<card>> #E3F2FD
+  rectangle "<size:15><b>test_unify.py</b></size>　<color:#555555>9 个</color>\n<color:#555555>测　etl/unify.py</color>\n• 供应商的字段名换成统一的\n• 日期换成交易所的收盘时间\n• 不是交易日就报错" as C0_1 <<card>> #E3F2FD
+  rectangle "<size:15><b>test_gold.py</b></size>　<color:#555555>24 个</color>\n<color:#555555>测　etl/gold.py</color>\n• 同一时间只有一个任务能写\n• 值变了就加新版本，旧版本保留\n• 按时点只读到当时已知的数据" as C0_2 <<card>> #E3F2FD
+  rectangle "<size:15><b>test_feature.py</b></size>　<color:#555555>9 个</color>\n<color:#555555>测　etl/feature.py</color>\n• 只重算 gold 变了的部分\n• 增量结果和全部重算相同\n• 改了定义必须换版本号\n<color:#B35C00>假的：S3</color>" as C0_3 <<card>> #FFE8D6
+  rectangle "<size:15><b>test_copy_local.py</b></size>　<color:#555555>5 个</color>\n<color:#555555>测　etl/copy_local.py</color>\n• 只复制选中的年份和数据表\n• 没有 bucket 时报错\n<color:#B35C00>假的：S3</color>" as C0_4 <<card>> #FFE8D6
+  rectangle " " as C0_5 <<blank>>
+  rectangle " " as C0_6 <<blank>>
+  rectangle " " as C0_7 <<blank>>
+}
+rectangle "<size:17><b>etl/extraction/</b></size>　<size:14>下载行情和新闻</size>" as B1_ $C_PIPE {
+  rectangle "<size:15><b>test_extract_market.py</b></size>　<color:#555555>15 个</color>\n<color:#555555>测　etl/extraction/market/extract_market.py</color>\n• 只下载缺的日期，中间不留空\n• 到期的合约不再下载\n• 调仓时只问连续合约\n<color:#B35C00>假的：IB Gateway</color>" as C1_0 <<card>> #FFE8D6
+  rectangle "<size:15><b>test_extract_ibkr.py</b></size>　<color:#555555>15 个</color>\n<color:#555555>测　etl/extraction/market/ibkr/extract_ibkr.py</color>\n• 原样存下 IBKR 的合约和 K 线\n• 每次下载都留记录\n• 没有数据时不写文件\n<color:#B35C00>假的：IB Gateway</color>" as C1_1 <<card>> #FFE8D6
+  rectangle "<size:15><b>test_extract_fed.py</b></size>　<color:#555555>2 个</color>\n<color:#555555>测　etl/extraction/news/fed/extract_fed.py</color>\n• 读出新闻目录，时间换成 UTC\n• 正文只取文章部分" as C1_2 <<card>> #E3F2FD
+  rectangle " " as C1_3 <<blank>>
+}
+rectangle "<size:17><b>etl/transform/</b></size>　<size:14>把 IBKR 的原始数据变成标准格式</size>" as B2_ $C_PIPE {
+  rectangle "<size:15><b>test_instruments.py</b></size>　<color:#555555>14 个</color>\n<color:#555555>测　etl/transform/market/ibkr/instruments.py</color>\n• 每个品种一个连续合约编号\n• 用最新一次下载的合约信息" as C2_0 <<card>> #E3F2FD
+  rectangle "<size:15><b>test_calendars.py</b></size>　<color:#555555>22 个</color>\n<color:#555555>测　etl/transform/market/ibkr/calendars.py</color>\n• 读懂 IBKR 的交易时段\n• 夜盘算进下一个交易日\n• 换月日和实际交易的合约一致" as C2_1 <<card>> #E3F2FD
+  rectangle "<size:15><b>test_transform_ibkr.py</b></size>　<color:#555555>11 个</color>\n<color:#555555>测　etl/transform/market/ibkr/transform_ibkr.py</color>\n• 成交价和复权价分开\n• 真实 IBKR 样本也能转换\n• 假数据和真实数据的列相同\n<color:#B35C00>假的：IB Gateway</color>" as C2_2 <<card>> #FFE8D6
+  rectangle " " as C2_3 <<blank>>
+}
+rectangle "<size:17><b>etl/workflow/</b></size>　<size:14>行情数据更新的命令</size>" as B3_ $C_PIPE {
+  rectangle "<size:15><b>test_workflow_md.py</b></size>　<color:#555555>7 个</color>\n<color:#555555>测　etl/workflow/workflow_md.py</color>\n• 命令的参数读对\n• 重放时不连 IBKR\n• 参数有冲突时拒绝运行\n<color:#B35C00>假的：下载和重放的函数</color>" as C3_0 <<card>> #FFE8D6
+  rectangle " " as C3_1 <<blank>>
+  rectangle " " as C3_2 <<blank>>
+  rectangle " " as C3_3 <<blank>>
+}
+
+C0_0 -[hidden]down-> C0_4
+C0_1 -[hidden]down-> C0_5
+C0_2 -[hidden]down-> C0_6
+C0_3 -[hidden]down-> C0_7
+C0_4 -[hidden]down-> C1_0
+C0_5 -[hidden]down-> C1_1
+C0_6 -[hidden]down-> C1_2
+C0_7 -[hidden]down-> C1_3
+C1_0 -[hidden]down-> C2_0
+C1_1 -[hidden]down-> C2_1
+C1_2 -[hidden]down-> C2_2
+C1_3 -[hidden]down-> C2_3
+C2_0 -[hidden]down-> C3_0
+C2_1 -[hidden]down-> C3_1
+C2_2 -[hidden]down-> C3_2
+C2_3 -[hidden]down-> C3_3
+
+@enduml

@@ -1,0 +1,51 @@
+@startuml T3-risk-post-trade
+' T3-risk-post-trade - 由 docs/3_architecture/Test_architecture/render/test-diagrams.py 生成，不要手改。
+!include ../../Data_architecture/common/style.iuml
+hide stereotype
+skinparam defaultTextAlignment left
+
+title
+<size:24><b>T3 单元测试：Post-trade 风控</b></size>
+<size:15><plain>每个测试文件测哪段代码、检查什么。5 个文件，51 个测试；代码见 C3-risk-post-trade</plain></size>
+end title
+
+top to bottom direction
+skinparam nodesep 14
+skinparam ranksep 16
+skinparam packageStyle rectangle
+
+legend top left
+  <b>怎么看</b>　一个方框 = tests/3_unit_test/ 里的一个文件夹，一张卡片 = 一个测试文件；图上没有箭头
+  卡片从上到下：测试文件名和测试个数、被测的代码、检查什么、哪些部分是假的
+  |<#E3F2FD> 蓝 | 只用写在测试里的小数据，没有假的部分 |
+  |<#FFE8D6> 橙 | 有假的部分，写在卡片最后一行 |
+  每张卡片只列主要的检查，不是全部
+endlegend
+
+<style>
+.card, .blank {
+  MinimumWidth 330
+}
+</style>
+skinparam rectangle<<blank>> {
+  BackgroundColor transparent
+  BorderColor transparent
+}
+
+rectangle "<size:17><b>risk/post_trade/</b></size>　<size:14>收盘后算盈亏、成交质量和回撤</size>" as B0_ $C_PIPE {
+  rectangle "<size:15><b>test_fills.py</b></size>　<color:#555555>8 个</color>\n<color:#555555>测　risk/post_trade/fills.py</color>\n• 滑点的正负号正确\n• 部分成交不算全部成交" as C0_0 <<card>> #E3F2FD
+  rectangle "<size:15><b>test_strategy_pnl.py</b></size>　<color:#555555>11 个</color>\n<color:#555555>测　risk/post_trade/strategy_pnl.py</color>\n• 盈亏 = 现金变化 + 持仓市值\n• 换月不产生假盈亏\n• 缺收盘价时顺延到下一天" as C0_1 <<card>> #E3F2FD
+  rectangle "<size:15><b>test_attribution.py</b></size>　<color:#555555>12 个</color>\n<color:#555555>测　risk/post_trade/attribution.py</color>\n• 实盘和仿真的差，各部分加起来相等\n• 缺数据时写明，不猜" as C0_2 <<card>> #E3F2FD
+  rectangle "<size:15><b>test_drawdown.py</b></size>　<color:#555555>12 个</color>\n<color:#555555>测　risk/post_trade/drawdown.py</color>\n• 回撤到阈值就降仓\n• 只在调仓日改变仓位" as C0_3 <<card>> #E3F2FD
+  rectangle "<size:15><b>test_live_report.py</b></size>　<color:#555555>8 个</color>\n<color:#555555>测　risk/post_trade/live_report.py</color>\n• 各种情况都能写出 PDF" as C0_4 <<card>> #E3F2FD
+  rectangle " " as C0_5 <<blank>>
+  rectangle " " as C0_6 <<blank>>
+  rectangle " " as C0_7 <<blank>>
+}
+
+C0_0 -[hidden]down-> C0_4
+C0_1 -[hidden]down-> C0_5
+C0_2 -[hidden]down-> C0_6
+C0_3 -[hidden]down-> C0_7
+
+@enduml

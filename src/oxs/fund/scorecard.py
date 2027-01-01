@@ -35,6 +35,19 @@ BANNERS = {"paper": "模拟业绩：来自 IBKR paper 账户，不是真钱", "b
 
 # Year x month table of returns
 def _monthly_rows(index):
+    """
+    Year by month table of returns, newest year first.
+
+    Parameters
+    ----------
+    index : pd.Series
+        Index value per session.
+
+    Returns
+    -------
+    rows : list of list of str
+        Year, the 12 months ("" without a return) and the whole year.
+    """
     monthly = monthly_returns(index)
     rows = []
     for year in sorted({m.year for m in monthly.index}, reverse=True):
@@ -46,6 +59,21 @@ def _monthly_rows(index):
 
 # Return of every complete 12 months, counted back from the last session
 def _year_rows(columns, last):
+    """
+    Return of every complete 12 months, counted back from the last session.
+
+    Parameters
+    ----------
+    columns : list of pd.Series
+        Index value per session of each column; the first decides how far back the rows go.
+    last : pd.Timestamp
+        Last session.
+
+    Returns
+    -------
+    rows : list of list of str
+        Period and the return of each column, at most YEARS rows.
+    """
     rows = []
     for n in range(YEARS):
         start, end = last - pd.DateOffset(years=n + 1), last - pd.DateOffset(years=n)
@@ -58,6 +86,20 @@ def _year_rows(columns, last):
 
 # Growth curves on one chart
 def _growth(ax, curves):
+    """
+    Draw growth curves on one chart.
+
+    Parameters
+    ----------
+    ax : plt.Axes
+        Axes to draw on.
+    curves : list of tuple
+        (label, pd.Series of index values) of each curve, at most 3.
+
+    Returns
+    -------
+    None
+    """
     for (label, index), colour in zip(curves, [TEAL, AMBER, GRAY]):
         ax.plot(index.index, index / index.iloc[0] - 1, color=colour, lw=1.4 if colour == TEAL else 1, label=label)
     ax.legend(fontsize=7.5, frameon=False, loc="upper left")
@@ -65,12 +107,39 @@ def _growth(ax, curves):
 
 # Falls from the peak
 def _falls(ax, index):
+    """
+    Draw the falls from the peak.
+
+    Parameters
+    ----------
+    ax : plt.Axes
+        Axes to draw on.
+    index : pd.Series
+        Index value per session.
+
+    Returns
+    -------
+    None
+    """
     fall = index / index.cummax() - 1
     ax.fill_between(fall.index, fall, 0, color=RED, alpha=0.35, lw=0)
 
 
 # Figures of one column, in the order of the figure tables
 def _return_cells(f):
+    """
+    Returns of one column, in the order of the figure tables.
+
+    Parameters
+    ----------
+    f : dict
+        Figures of the column.
+
+    Returns
+    -------
+    cells : list of str
+        Cumulative, annual, month-to-date, year-to-date and one-year return.
+    """
     return [pct(f[k]) for k in ("cumulative", "annual", "mtd", "ytd", "one_year")]
 
 
@@ -167,6 +236,7 @@ def write_scorecard(path, settings, fee, daily, results, shares, benchmark, note
 
         # Page 2: risk
         with report.page("风险", "没有另外注明时，都按扣费后的收益计算；名词解释见最后一页") as fig:
+            # Row of one figure for every column
             def row(label, key, form=pct):
                 return [label, *(form(f[key]) for _, f in columns)]
             widths = [0.18] + [0.23 / len(columns)] * len(columns)

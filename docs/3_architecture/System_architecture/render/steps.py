@@ -37,21 +37,23 @@ SCENES = {
     "MD": ("data_update 行情数据更新", "每日休市后增量更新，第一次即全量"),
     "FN": ("data_update_fed Fed 新闻下载", "每日休市后"),
     "HY": ("research_hypothesis 经济假设", "每个交易日 17:15（芝加哥时间），在新闻下载之后"),
-    "BT": ("backtest 回测", "Developer 在本机手动运行，不需要账户"),
+    "BT": ("backtest 回测", "Ops 在本机手动运行，不需要账户"),
     "DS": ("daily_sim 每日仿真", "每个交易日，data_update 成功后自动运行"),
-    "FS": ("基金 Scorecard 和对账单", "人工：Account Owner、Developer 在本机运行"),
+    "FS": ("flow / scorecard / statement 基金报告", "人工：Account Owner、Ops 在本机运行"),
 }
-# Folder of each task workflow under C2_Container/: its Workflow_<scene> and C2_<scene> (TK has none)
+# Folder of each task workflow under C2_Container/9_Workflows/: its Workflow_<scene> and C2_<scene> (TK has none).
+# 1_Manual = done by people, 2_Local = a command run on someone's own machine, 3_AWS = runs on AWS on a schedule (DS is
+# designed for it but not deployed yet)
 SCENE_FOLDERS = {
-    "LC": "LC_Lifecycle",
-    "RB": "RB_Rebalance",
-    "PF": "PF_Performance",
-    "MD": "MD_DataUpdate",
-    "FN": "FN_FedNews",
-    "HY": "HY_Hypothesis",
-    "BT": "BT_Backtest",
-    "DS": "DS_DailySim",
-    "FS": "FS_FundReport",
+    "LC": "1_Manual/LC_Lifecycle",
+    "RB": "3_AWS/RB_Rebalance",
+    "PF": "3_AWS/PF_Performance",
+    "MD": "3_AWS/MD_DataUpdate",
+    "FN": "3_AWS/FN_FedNews",
+    "HY": "3_AWS/HY_Hypothesis",
+    "BT": "2_Local/BT_Backtest",
+    "DS": "3_AWS/DS_DailySim",
+    "FS": "2_Local/FS_FundReport",
 }
 # Task each scene runs as; LC and FS are done by hand, TK steps belong to every task ("TK1[rebalance] ..." names one)
 SCENE_TASKS = {
@@ -285,7 +287,7 @@ SCAN = ["docs/2_Core_Entity", "docs/3_architecture", "src", "tests", "strategy",
 SKIP_PARTS = {"__pycache__", "cdk.out", "node_modules", ".venv", "oxs.egg-info"}
 SUFFIXES = {".puml", ".iuml", ".md", ".csv", ".json", ".py", ".dsl", ".yaml", ".yml", ".txt", ""}
 # Generated from test-diagrams.py, which is scanned
-GENERATED = ("docs/3_architecture/Test_architecture/T1_coverage/", "docs/3_architecture/Test_architecture/T2_traceability/")
+GENERATED = tuple(f"docs/3_architecture/Test_architecture/{d}/" for d in ("T0_overview", "T1_end_to_end", "T2_integration", "T3_unit"))
 
 
 def scanned_files(root: Path) -> list[Path]:

@@ -1,0 +1,61 @@
+@startuml T3-simulation
+' T3-simulation - 由 docs/3_architecture/Test_architecture/render/test-diagrams.py 生成，不要手改。
+!include ../../Data_architecture/common/style.iuml
+hide stereotype
+skinparam defaultTextAlignment left
+
+title
+<size:24><b>T3 单元测试：仿真交易</b></size>
+<size:15><plain>每个测试文件测哪段代码、检查什么。7 个文件，50 个测试；代码见 C3-simulation</plain></size>
+end title
+
+top to bottom direction
+skinparam nodesep 14
+skinparam ranksep 16
+skinparam packageStyle rectangle
+
+legend top left
+  <b>怎么看</b>　一个方框 = tests/3_unit_test/ 里的一个文件夹，一张卡片 = 一个测试文件；图上没有箭头
+  卡片从上到下：测试文件名和测试个数、被测的代码、检查什么、哪些部分是假的
+  |<#E3F2FD> 蓝 | 只用写在测试里的小数据，没有假的部分 |
+  |<#FFE8D6> 橙 | 有假的部分，写在卡片最后一行 |
+  每张卡片只列主要的检查，不是全部
+endlegend
+
+<style>
+.card, .blank {
+  MinimumWidth 330
+}
+</style>
+skinparam rectangle<<blank>> {
+  BackgroundColor transparent
+  BorderColor transparent
+}
+
+rectangle "<size:17><b>simulation/</b></size>　<size:14>仿真引擎、样本划分、指标和报告</size>" as B0_ $C_PIPE {
+  rectangle "<size:15><b>test_simulation_engine.py</b></size>　<color:#555555>14 个</color>\n<color:#555555>测　simulation/simulation_engine.py</color>\n• t 日信号，t+1 成交\n• 没有成交价就不交易\n• 每笔交易都扣成本" as C0_0 <<card>> #E3F2FD
+  rectangle "<size:15><b>test_sample_split.py</b></size>　<color:#555555>4 个</color>\n<color:#555555>测　simulation/sample_split.py</color>\n• IS 和 OOS 分界正确\n• 不分时用全部历史" as C0_1 <<card>> #E3F2FD
+  rectangle "<size:15><b>test_performance_metrics.py</b></size>　<color:#555555>4 个</color>\n<color:#555555>测　simulation/performance_metrics.py</color>\n• 已知收益算出的指标正确\n• 没有波动时不给 Sharpe" as C0_2 <<card>> #E3F2FD
+  rectangle "<size:15><b>test_simulation_report.py</b></size>　<color:#555555>8 个</color>\n<color:#555555>测　simulation/simulation_report.py</color>\n• 能写出 PDF\n• 标题写明按什么价格成交" as C0_3 <<card>> #E3F2FD
+  rectangle "<size:15><b>test_copies.py</b></size>　<color:#555555>3 个</color>\n<color:#555555>测　simulation/backtest_returns.py</color>\n<color:#555555>　　live/backtest_returns.py、simulation/report_table.py</color>\n<color:#555555>　　post_trade/report_table.py、performance_metrics.py</color>\n• 两处各留一份的文件内容相同\n• 实盘能读回测写的文件" as C0_4 <<card>> #E3F2FD
+  rectangle " " as C0_5 <<blank>>
+  rectangle " " as C0_6 <<blank>>
+  rectangle " " as C0_7 <<blank>>
+}
+rectangle "<size:17><b>simulation/workflow/</b></size>　<size:14>回测和每日仿真</size>" as B1_ $C_PIPE {
+  rectangle "<size:15><b>test_workflow_bt.py</b></size>　<color:#555555>5 个</color>\n<color:#555555>测　simulation/workflow/workflow_bt.py</color>\n• 不下载数据就写出报告\n• 历史数据太短时提醒\n<color:#B35C00>假的：策略</color>" as C1_0 <<card>> #FFE8D6
+  rectangle "<size:15><b>test_workflow_ds.py</b></size>　<color:#555555>12 个</color>\n<color:#555555>测　simulation/workflow/workflow_ds.py</color>\n<color:#555555>　　simulation_results.py</color>\n• 重跑不改已有的日子\n• 漏掉的日子能补上\n• 实盘能读仿真写的文件\n<color:#B35C00>假的：策略、行情</color>" as C1_1 <<card>> #FFE8D6
+  rectangle " " as C1_2 <<blank>>
+  rectangle " " as C1_3 <<blank>>
+}
+
+C0_0 -[hidden]down-> C0_4
+C0_1 -[hidden]down-> C0_5
+C0_2 -[hidden]down-> C0_6
+C0_3 -[hidden]down-> C0_7
+C0_4 -[hidden]down-> C1_0
+C0_5 -[hidden]down-> C1_1
+C0_6 -[hidden]down-> C1_2
+C0_7 -[hidden]down-> C1_3
+
+@enduml

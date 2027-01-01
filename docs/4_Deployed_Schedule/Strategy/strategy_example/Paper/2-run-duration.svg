@@ -2,7 +2,7 @@
 <rect width="1280" height="1284" fill="#ffffff"/>
 <text x="24.0" y="34.0" font-size="18" fill="#191919" text-anchor="start" font-weight="bold">strategy_example · Paper · 图 2 每次运行的耗时</text>
 <text x="24.0" y="58.0" font-size="12" fill="#666666" text-anchor="start" font-weight="normal">样本：最近 10 天按时间表自动运行的 69 次（2026-12-23 至 2026-12-29），手动运行 6 次不计入 · 横轴从这次运行的计划时间起算</text>
-<text x="24.0" y="112.0" font-size="14" fill="#191919" text-anchor="start" font-weight="bold">调仓 rebalance · 38 次运行，28 次有分步耗时</text>
+<text x="24.0" y="112.0" font-size="14" fill="#191919" text-anchor="start" font-weight="bold">RB 调仓 · 38 次运行，28 次有分步耗时</text>
 <line x1="364.0" y1="136" x2="364.0" y2="470" stroke="#e5e5e5"/>
 <text x="364.0" y="484.0" font-size="11" fill="#666666" text-anchor="middle" font-weight="normal">0</text>
 <line x1="463.3" y1="136" x2="463.3" y2="470" stroke="#e5e5e5"/>
@@ -110,7 +110,7 @@
 <text x="972.0" y="463.0" font-size="12" fill="#191919" text-anchor="start" font-weight="bold">58 s</text>
 <text x="1052.0" y="463.0" font-size="12" fill="#666666" text-anchor="start" font-weight="normal">110 s</text>
 <text x="1132.0" y="463.0" font-size="12" fill="#666666" text-anchor="start" font-weight="normal">38</text>
-<text x="24.0" y="524.0" font-size="14" fill="#191919" text-anchor="start" font-weight="bold">调仓空跑：不是调仓日，或过了调仓时间窗口，不下单 · 21 次运行，19 次有分步耗时</text>
+<text x="24.0" y="524.0" font-size="14" fill="#191919" text-anchor="start" font-weight="bold">RB 调仓空跑：不是调仓日，或过了调仓时间窗口，不下单 · 21 次运行，19 次有分步耗时</text>
 <line x1="364.0" y1="548" x2="364.0" y2="662" stroke="#e5e5e5"/>
 <text x="364.0" y="676.0" font-size="11" fill="#666666" text-anchor="middle" font-weight="normal">0</text>
 <line x1="513.0" y1="548" x2="513.0" y2="662" stroke="#e5e5e5"/>
@@ -154,7 +154,7 @@
 <text x="972.0" y="655.0" font-size="12" fill="#191919" text-anchor="start" font-weight="bold">36 s</text>
 <text x="1052.0" y="655.0" font-size="12" fill="#666666" text-anchor="start" font-weight="normal">71 s</text>
 <text x="1132.0" y="655.0" font-size="12" fill="#666666" text-anchor="start" font-weight="normal">21</text>
-<text x="24.0" y="716.0" font-size="14" fill="#191919" text-anchor="start" font-weight="bold">表现评估 performance · 5 次运行，4 次有分步耗时，2 次异常退出</text>
+<text x="24.0" y="716.0" font-size="14" fill="#191919" text-anchor="start" font-weight="bold">PF 表现评估 · 5 次运行，4 次有分步耗时，2 次异常退出</text>
 <line x1="364.0" y1="740" x2="364.0" y2="964" stroke="#e5e5e5"/>
 <text x="364.0" y="978.0" font-size="11" fill="#666666" text-anchor="middle" font-weight="normal">0</text>
 <line x1="513.0" y1="740" x2="513.0" y2="964" stroke="#e5e5e5"/>
@@ -228,7 +228,7 @@
 <text x="972.0" y="957.0" font-size="12" fill="#191919" text-anchor="start" font-weight="bold">56 s</text>
 <text x="1052.0" y="957.0" font-size="12" fill="#666666" text-anchor="start" font-weight="normal">70 s</text>
 <text x="1132.0" y="957.0" font-size="12" fill="#666666" text-anchor="start" font-weight="normal">5</text>
-<text x="24.0" y="1018.0" font-size="14" fill="#191919" text-anchor="start" font-weight="bold">数据更新 data_update（所有策略共用） · 5 次运行，4 次有分步耗时</text>
+<text x="24.0" y="1018.0" font-size="14" fill="#191919" text-anchor="start" font-weight="bold">MD 行情数据更新（所有策略共用） · 5 次运行，4 次有分步耗时</text>
 <line x1="364.0" y1="1042" x2="364.0" y2="1200" stroke="#e5e5e5"/>
 <text x="364.0" y="1214.0" font-size="11" fill="#666666" text-anchor="middle" font-weight="normal">0</text>
 <line x1="513.0" y1="1042" x2="513.0" y2="1200" stroke="#e5e5e5"/>

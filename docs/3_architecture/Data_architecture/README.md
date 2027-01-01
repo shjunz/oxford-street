@@ -57,11 +57,11 @@ C4 图（`docs/3_architecture/System_architecture/`）讲**程序**怎么分；�
 
 | 数据图 | 复用的 C4 内容 | 怎么复用 |
 |---|---|---|
-| D3.1 目标存储布局 | [C2-containers](../System_architecture/C2_Container/C2-containers.svg) 的 Store "共享数据"；写它的步骤 MD3–MD7、TK6（data_update），读它的步骤 MD1、RB3–RB4、BT1、DS1 和使用者本机 | "共享数据" = D3.1 的 `providers/`、`gold/` 和 `feature/` |
-| D4.1、D4.2 | [Workflow_MD](../System_architecture/C2_Container/MD_DataUpdate/Workflow_MD.svg) 的步骤 MD1–MD7；[C3-etl](../System_architecture/C3_Component/C3-etl.svg) 的四个分组：原始数据下载、数据清洗、共享特征、文件布局（框里是代码文件） | 原始数据下载 = MD1–MD3；数据清洗 = MD4–MD6；共享特征 = MD7；文件布局 = D3.1 的路径规则 |
-| D4.2 | [Workflow_RB](../System_architecture/C2_Container/RB_Rebalance/Workflow_RB.svg) 的 `config.yaml` → `data.py`；步骤 RB4.1 | RB4.1 由策略包的数据获取在 rebalance 里执行 |
-| D4.1、D4.3 | [I2](../Infra_architecture/I2_Compute/I2-compute.svg) 的 EventBridge、ECS Fargate（oxs-live、oxs-data-update）、S3、SSM Parameter Store、IB Gateway；步骤 TK1–TK6 | 部署不另画；D4.1 的 data_update = ECS task oxs-data-update；D4.3 的 TK 编号和 I2 相同，RB、PF 编号和 [Workflow_RB](../System_architecture/C2_Container/RB_Rebalance/Workflow_RB.svg)、[Workflow_PF](../System_architecture/C2_Container/PF_Performance/Workflow_PF.svg) 相同 |
-| 全部 | 步骤编号（[workflow_registry.md](../../2_Core_Entity/Workflow_Entity/workflow_registry.md)） | 同一个编号在 任务流程图（C2_Container/ 的各任务文件夹）、I2 计算与调度图和数据图里是同一步、同一个含义；每一步的转移数据、出现在哪张 C4 图见 workflow_registry.md R4 |
+| D3.1 目标存储布局 | [C2_Container](../System_architecture/C2_Container/C2_Container.svg) 的 Store "共享数据"；写它的步骤 MD3–MD7、TK6（data_update），读它的步骤 MD1、RB3–RB4、BT1、DS1 和使用者本机 | "共享数据" = D3.1 的 `providers/`、`gold/` 和 `feature/` |
+| D4.1、D4.2 | [Workflow_MD](../System_architecture/C2_Container/9_Workflows/3_AWS/MD_DataUpdate/Workflow_MD.svg) 的步骤 MD1–MD7；[C3-etl](../System_architecture/C3_Component/C3-etl.svg) 的四个分组：原始数据下载、数据清洗、共享特征、文件布局（框里是代码文件） | 原始数据下载 = MD1–MD3；数据清洗 = MD4–MD6；共享特征 = MD7；文件布局 = D3.1 的路径规则 |
+| D4.2 | [Workflow_RB](../System_architecture/C2_Container/9_Workflows/3_AWS/RB_Rebalance/Workflow_RB.svg) 的 `config.yaml` → `data.py`；步骤 RB4.1 | RB4.1 由策略包的数据获取在 rebalance 里执行 |
+| D4.1、D4.3 | [I2](../Infra_architecture/I2_Compute/I2-compute.svg) 的 EventBridge、ECS Fargate（oxs-live、oxs-data-update）、S3、SSM Parameter Store、IB Gateway；步骤 TK1–TK6 | 部署不另画；D4.1 的 data_update = ECS task oxs-data-update；D4.3 的 TK 编号和 I2 相同，RB、PF 编号和 [Workflow_RB](../System_architecture/C2_Container/9_Workflows/3_AWS/RB_Rebalance/Workflow_RB.svg)、[Workflow_PF](../System_architecture/C2_Container/9_Workflows/3_AWS/PF_Performance/Workflow_PF.svg) 相同 |
+| 全部 | 步骤编号（[workflow_registry.md](../../2_Core_Entity/Workflow_Entity/workflow_registry.md)） | 同一个编号在 任务流程图（C2_Container/9_Workflows/）、I2 计算与调度图和数据图里是同一步、同一个含义；每一步的转移数据、出现在哪张 C4 图见 workflow_registry.md R4 |
 
 ## 4. 读图约定
 
@@ -73,7 +73,7 @@ C4 图（`docs/3_architecture/System_architecture/`）讲**程序**怎么分；�
 - **文字颜色**：和 C4、I 图用同一套：AWS service（S3、EventBridge）不上色，紫底白字 = AWS 资源类型和概念（ECS task、versioning），深灰底白字 = ECS task、ECS service 的名字（`oxs-live`、`oxs-data-update`），红底白字 = 我们的命令和任务（`rebalance`、`data_update`），绿底白字 = 我们给 AWS 资源起的名字（`oxs-s3-bucket-1213`）。`.puml` 里写成 `$aws("S3")`、`$awst("ECS task")`、`$ecs("oxs-live")`、`$cmd("rebalance")`、`$res("oxs-s3-bucket-1213")`，函数在 C4 的 [render/text-colors.iuml](../System_architecture/render/text-colors.iuml)。
 - **换行**：方框文字不按宽度自动换行（`common/style.iuml` 设了 `wrapWidth 0`，C4 和 I 图也一样），每行在意思完整的地方手动写 `\n`，一行不超过约 28 个汉字。
 - **边框**：实线黑框 = 已经决定的设计；橙色点线框 = 未定义。图上只画已经决定的设计，代码还没做到的地方列在 [docs/5_CICD/](../../5_CICD/README.md) 各岗位的 `next_update.md`。
-- **编号**：步骤编号只有一套，定义在 [workflow_registry.md](../../2_Core_Entity/Workflow_Entity/workflow_registry.md)，任务流程图（C2_Container/ 的各任务文件夹）、I2 计算与调度图和数据图直接用。编号由场景前缀和序号组成：LC 策略生命周期、TK 任务启动和文件存取、RB rebalance、PF performance、MD data_update、FN data_update_fed、HY research_hypothesis、BT backtest、DS daily_sim、FS 基金报告；带小数点的是子步骤，例如 RB7.2 是 RB7 的第 2 步。全表见 workflow_registry.md R4。生成图之前脚本会检查：D 图用了 workflow_registry.md 没有的编号，或 R4 的「D4」列和 D4 图不一致，就报错。
+- **编号**：步骤编号只有一套，定义在 [workflow_registry.md](../../2_Core_Entity/Workflow_Entity/workflow_registry.md)，任务流程图（C2_Container/9_Workflows/）、I2 计算与调度图和数据图直接用。编号由场景前缀和序号组成：LC 策略生命周期、TK 任务启动和文件存取、RB rebalance、PF performance、MD data_update、FN data_update_fed、HY research_hypothesis、BT backtest、DS daily_sim、FS 基金报告；带小数点的是子步骤，例如 RB7.2 是 RB7 的第 2 步。全表见 workflow_registry.md R4。生成图之前脚本会检查：D 图用了 workflow_registry.md 没有的编号，或 R4 的「D4」列和 D4 图不一致，就报错。
 - **一步有多个作用**：按执行顺序写成 (1)、(2)、(3)，每个占一行，不用"｜"连成一句；C4 图里的表格也一样。
 - **箭头**：每张图的图例写明本图每种箭头的含义。各图的箭头意思不同：D1 = 域和域之间的关系，D2 = 记录怎么对应，D3 = 存在哪个文件、按什么规则保留，D4.1 = 先后顺序，D4.2 = 数据流，D4.3 = 向下是先后顺序、向右是这一步读写什么。C1–C3 = 数据流，C4 = 代码依赖。图例缺箭头说明，生成图时会报错。
 - **连线上的字**：D1、D2.1 直接写关系。D2.2 只写 1、2、3…，含义在图顶部的编号表里；编号只在本图内有效，和上面的步骤编号无关，改连线时同步改 `.puml` 里的编号表。

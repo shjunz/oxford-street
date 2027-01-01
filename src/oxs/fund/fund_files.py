@@ -91,11 +91,37 @@ class Fund:
 
 # S3 key of a file under FUND_ROOT
 def _key(path):
+    """
+    S3 key of a file under FUND_ROOT.
+
+    Parameters
+    ----------
+    path : Path
+        Local path under FUND_ROOT.
+
+    Returns
+    -------
+    key : str
+        Key under S3_PREFIX.
+    """
     return f"{S3_PREFIX}/{path.relative_to(FUND_ROOT).as_posix()}"
 
 
 # Content from S3 if it is used, or from the local file, e.g. the example fund, which is only in git
 def _read(path):
+    """
+    Content of a fund file, from S3 first and then from the local disk.
+
+    Parameters
+    ----------
+    path : Path
+        Local path under FUND_ROOT.
+
+    Returns
+    -------
+    body : bytes or None
+        None if the file is in neither place.
+    """
     store = storage.s3_store()
     body = store.get(_key(path))[0] if store is not None else None
     if body is None and path.exists():
@@ -201,6 +227,19 @@ def read_investors(fund):
 
 # Every recorded row, corrections included
 def _flow_rows(fund):
+    """
+    Every recorded row of flows.csv, corrections included.
+
+    Parameters
+    ----------
+    fund : str
+        Folder name under docs/6_fund_record/fund/.
+
+    Returns
+    -------
+    rows : pd.DataFrame
+        Rows as text. Index = row number, Columns = FLOW_COLUMNS.
+    """
     body = _read(FUND_ROOT / fund / FLOWS)
     if body is None:
         return pd.DataFrame(columns=FLOW_COLUMNS)

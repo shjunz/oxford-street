@@ -24,7 +24,7 @@
 ## 2. 运行测试
 
 ```bash
-uv run pytest -rs tests/1_unit_test/etl/transform/market/ibkr/test_transform_ibkr.py
+uv run pytest -rs tests/3_unit_test/etl/transform/market/ibkr/test_transform_ibkr.py
 ```
 
 `-rs` 会列出跳过的测试和原因。结果里没有 skipped，才说明真实数据的测试都跑了。

@@ -89,7 +89,7 @@ class CheckedOrders:
     """
     Planned orders that passed every pre-trade check, the only thing
     oxs.execution sends. Only risk_approve_orders (oxs.risk.pre_trade)
-    creates it; tests/1_unit_test/risk/pre_trade/test_order_approval.py checks
+    creates it; tests/3_unit_test/risk/pre_trade/test_order_approval.py checks
     that no other code does.
 
     Attributes
@@ -419,41 +419,65 @@ class Broker(Protocol):
     """
 
     def clock(self) -> MarketClock:
-        """Market clock now."""
+        """
+        Market clock now.
+        """
 
     def sessions(self, start: date, end: date) -> list[date]:
-        """Trading sessions from start to end, inclusive, ascending."""
+        """
+        Trading sessions from start to end, inclusive, ascending.
+        """
 
     def account(self) -> AccountState:
-        """Current account summary."""
+        """
+        Current account summary.
+        """
 
     def positions(self) -> dict[str, int]:
-        """Contracts held per instrument_id (conId), negative for shorts."""
+        """
+        Contracts held per instrument_id (conId), negative for shorts.
+        """
 
     def assets(self, instrument_ids: list[str]) -> dict[str, AssetInfo]:
-        """Trading permissions of each contract; all False if unknown."""
+        """
+        Trading permissions of each contract; all False if unknown.
+        """
 
     def latest_prices(self, instrument_ids: list[str]) -> dict[str, float]:
-        """Latest price per contract; contracts without a price are left out."""
+        """
+        Latest price per contract; contracts without a price are left out.
+        """
 
     def margin(self, intents: list[OrderIntent], order_type: str) -> MarginImpact:
-        """Initial margin before and after the orders, from what-if orders; nothing is sent."""
+        """
+        Initial margin before and after the orders, from what-if orders; nothing is sent.
+        """
 
     def orders_with_prefix(self, prefix: str, since: datetime) -> list[OrderRecord]:
-        """Orders whose client_order_id starts with prefix, sent after since, oldest first."""
+        """
+        Orders whose client_order_id starts with prefix, sent after since, oldest first.
+        """
 
     def fills_with_prefix(self, prefix: str) -> list[dict]:
-        """Fill ledger rows of the orders whose client_order_id starts with prefix, oldest first."""
+        """
+        Fill ledger rows of the orders whose client_order_id starts with prefix, oldest first.
+        """
 
     def equity_history(self, start: date):
-        """Closing account equity per session since start, as a pd.Series."""
+        """
+        Closing account equity per session since start, as a pd.Series.
+        """
 
     def record_positions(self, taken_at: datetime, session: date, slot: str | None, positions: dict[str, int],
                          multipliers: dict[str, float], prices: dict[str, float]) -> list[str]:
-        """Add one position snapshot to the records; returns the contracts left out for lack of a price."""
+        """
+        Add one position snapshot to the records; returns the contracts left out for lack of a price.
+        """
 
     def daily_closes(self, instrument_ids: list[str], start: date, end: date):
-        """Daily closing price per session and contract, as a pd.DataFrame."""
+        """
+        Daily closing price per session and contract, as a pd.DataFrame.
+        """
 
     def submit(self, intent: OrderIntent, order_type: str) -> str:
         """
@@ -461,16 +485,24 @@ class Broker(Protocol):
         """
 
     def cancel_orders(self, client_order_ids: list[str]) -> list[str]:
-        """Cancel the open orders with these client_order_ids; returns the ones a cancel was sent for."""
+        """
+        Cancel the open orders with these client_order_ids; returns the ones a cancel was sent for.
+        """
 
     def cancel_all(self) -> list[str]:
-        """Cancel every open order in the account."""
+        """
+        Cancel every open order in the account.
+        """
 
     def close_all_positions(self, prefix: str | None = None) -> None:
-        """Cancel open orders and close every position in the account."""
+        """
+        Cancel open orders and close every position in the account.
+        """
 
     def close(self) -> None:
-        """Release the connection, if any."""
+        """
+        Release the connection, if any.
+        """
 
 # %%
 # Calendar Helpers

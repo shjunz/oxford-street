@@ -49,7 +49,7 @@ Business Overview 指这个模块替谁做什么、在整个系统的哪一步�
 
 Business Workflow 指一次报告从资金进出到 PDF 经过的 5 步。
 
-**场景和步骤**：本 container 的代码执行 [Workflow_FS](../../../docs/3_architecture/System_architecture/C2_Container/FS_FundReport/Workflow_FS.svg) 的 FS1–FS5；编号和每一步的转移数据见 [workflow_registry.md](../../../docs/2_Core_Entity/Workflow_Entity/workflow_registry.md)。
+**场景和步骤**：本 container 的代码执行 [Workflow_FS](../../../docs/3_architecture/System_architecture/C2_Container/9_Workflows/2_Local/FS_FundReport/Workflow_FS.svg) 的 FS1–FS5；编号和每一步的转移数据见 [workflow_registry.md](../../../docs/2_Core_Entity/Workflow_Entity/workflow_registry.md)。
 
 ![C3 基金](../../../docs/3_architecture/System_architecture/C3_Component/C3-fund.svg)
 
@@ -148,4 +148,4 @@ Current Status 指现在能用到什么程度。没做完的事在 [Account Owne
 
 ![C4 基金](../../../docs/3_architecture/System_architecture/C4_Code/C4-fund.svg)
 
-测试在 `tests/1_unit_test/fund/`，运行 `uv run pytest tests/1_unit_test/fund`。
+测试在 `tests/3_unit_test/fund/`，运行 `uv run pytest tests/3_unit_test/fund`。
