@@ -46,7 +46,7 @@
 | 3 实现情况 | 时段，`Now`、`Next` 或 `Later` | `horizon` |
 | 3 实现情况 | 工作类别，取 `categories` 的键 | `category` |
 | 3 实现情况 | 排在这个时段的理由 | `reason` |
-| 3 实现情况 | 大小，`S`、`M` 或 `L`，用来算贡献（[5_CICD](../5_CICD/README.md) 第 3.4 节）；三个人还没定时不填 | `size` |
+| 3 实现情况 | 大小，`S`、`M` 或 `L`，用来算贡献（[项目管理](../8_Project_Management/README.md) 第 4 节）；三个人还没定时不填 | `size` |
 | 3 实现情况 | 依赖的需求编号 | `depends` |
 | 3 实现情况 | 下一步、交付物、验收标准 | `actions`、`deliverables`、`acceptance` |
 | 4 谁负责 | 负责结果的岗位，只能有一个 | `A` |

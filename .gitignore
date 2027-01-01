@@ -237,6 +237,7 @@ strategy/*/deployments/*/records/*.bak
 # committed; the others live in S3 and on the machine that writes the reports
 /docs/6_fund_record/fund/*
 !/docs/6_fund_record/fund/fund_example/
+!/docs/6_fund_record/fund/OXS-Strategy-filters.svg
 /docs/6_fund_record/fund/fund_example/records/
 # The folder before 2026-12-31: a copy left on another machine stays out of git too
 /fund_record/

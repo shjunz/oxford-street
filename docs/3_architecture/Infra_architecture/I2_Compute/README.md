@@ -62,9 +62,9 @@ Developer 在本机 `infra/` 下运行 `npx aws-cdk deploy <stack> -c env=prod`�
 |---|---|---|---|
 | `oxs-storage` | 已部署（`infra/storage_stack.py`） | S3 bucket `oxs-s3-bucket-1213`；termination protection 开启，删 stack 时不删 bucket | — |
 | `oxs-network` | 已部署（`infra/network_stack.py`） | VPC、2 个 public subnet、Internet Gateway、S3 gateway endpoint、route table、security group、private DNS namespace `oxs.local` | — |
-| `oxs-identity` | 已部署（`infra/identity_stack.py`） | IAM task execution role、task role（`oxs`、`oxs-data-update`、`oxs-research`、`ib-gateway`）、SSM 连接设置（`ACCOUNT_ID` 和登录参数除外，AD-52） | — |
+| `oxs-identity` | 已部署（`infra/identity_stack.py`、`infra/security.py`） | IAM task execution role、task role（`oxs`、`oxs-data-update`、`oxs-research`、`ib-gateway`）、SSM 连接设置（`ACCOUNT_ID` 和登录参数除外，AD-52） | — |
 | `oxs-compute` | 已部署（`infra/compute_stack.py`） | ECS cluster、task definition `oxs-live`、`oxs-data-update`、`oxs-research`、`ib-gateway`、ECS service `ib-gateway`、ECR repository、log group、schedule group `oxs-live-sg` 和 schedule（从 `strategy/*/config.yaml` 生成）、schedule group `oxs-research-sg` 和 schedule `oxs-research`（AD-63、AD-65）、role `oxs-scheduler` | `oxs-network`、`oxs-identity` |
-| `oxs-ops` | 已部署（`infra/ops_stack.py`） | EventBridge rule、task 停止事件的 log group、alarm 和 metric filter（含每个上线策略的回撤 alarm）、dashboard `OXS-Infra`、`OXS-Strategy`、SNS topic `oxs-alerts`、`oxs-cost-stop`、`oxs-research-stop`，budget `oxs-live-budget`、`oxs-research-budget`，Lambda `oxs-cost-stop`、`oxs-research-stop` 和它们的 role | `oxs-compute`（metric filter 挂在它建的 log group 上）；读 `strategy/deployments.yaml` 和 `strategy/*/config.yaml` |
+| `oxs-ops` | 已部署（`infra/ops_stack.py`、`infra/monitoring.py`、`infra/cost.py`） | EventBridge rule、task 停止事件的 log group、alarm 和 metric filter（含每个上线策略的回撤 alarm）、dashboard `OXS-Infra`、`OXS-Strategy`、SNS topic `oxs-alerts`、`oxs-cost-stop`、`oxs-research-stop`，budget `oxs-live-budget`、`oxs-research-budget`，Lambda `oxs-cost-stop`、`oxs-research-stop` 和它们的 role | `oxs-compute`（metric filter 挂在它建的 log group 上）；读 `strategy/deployments.yaml` 和 `strategy/*/config.yaml` |
 
 第一次部署按下面的顺序做（AD-53）：
 
@@ -80,7 +80,7 @@ Developer 在本机 `infra/` 下运行 `npx aws-cdk deploy <stack> -c env=prod`�
 
 发布流程指代码从 Git 仓库到正在运行的 task 要经过的步骤，以及出错时怎么回滚。
 
-1. **测试**：每个 PR 由 GitHub Actions 跑 `pytest`、`cdk synth` 和岗位职责范围检查（AD-68，规则见 [5_CICD](../../../5_CICD/README.md) 第 4 节），合并和启用之前在本机跑 `uv run pytest`。部署前还要通过哪些检查：未定义（PD-20）。
+1. **测试**：每个 PR 由 GitHub Actions 跑 `pytest`、`cdk synth` 和岗位职责范围检查（AD-68，规则见 [5_CICD](../../../5_CICD/README.md) 第 3 节），合并和启用之前在本机跑 `uv run pytest`。部署前还要通过哪些检查：未定义（PD-20）。
 2. **构建**：在 Developer 本机构建、准备三个 image（AD-30）。
    - `oxs`：仓库根目录的 `Dockerfile`，`make image` 构建 linux/arm64（Graviton）；image 里设 `OXS_GIT_SHA` = 当前提交，工作区有没提交的改动时拒绝构建。只装 task 用到的依赖，不加 provenance、SBOM 记录，ECR 只保留最近 3 个（AD-58）。image 里只有 `src/`、`strategy/` 和 `docs/3_architecture/Data_architecture/D3_physical/schemas/`：`oxs.agent_hypothesis` 用这些 D3 schema 校验模型的回答和写出的文件。task 运行时只写 `data/`、`strategy/`、`accounts/`，这三个文件夹归非 root 用户 `oxs`，其他地方不可写；代码新增写本地的文件夹时要同时改 `Dockerfile`，`tests/3_unit_test/runtime/test_task.py` 会检查。
    - `oxs-agent`：同一个 `Dockerfile`，`make image` 一起构建，多装 `agent` extra，不装 `live` extra，只给 `oxs-research` 用（AD-67）；ECR 也只保留最近 3 个。

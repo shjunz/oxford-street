@@ -1,6 +1,6 @@
 # AWS 资源定义（infra）
 
-AWS 资源用 AWS CDK（Python）定义，分成 5 个 stack，每个 stack 部署成一个 CloudFormation stack。设计见 [I 基础设施架构](../docs/3_architecture/Infra_architecture/README.md)，还没做的事见 [Ops 的 next_update](../docs/5_CICD/3_Ops/next_update.md)。
+AWS 资源用 AWS CDK（Python）定义，分成 5 个 stack，每个 stack 部署成一个 CloudFormation stack。设计见 [I 基础设施架构](../docs/3_architecture/Infra_architecture/README.md)，还没做的事见 [llx 的 next_update](../docs/8_Project_Management/code_next_update/llx/next_update.md)。
 
 本文按从业务到技术的顺序分为 5 部分，技术索引附在文末：01. Business Overview、02. Business Workflow、03. Available Resources、04. Daily Operations、05. Current Status & Roadmap。
 
@@ -103,7 +103,7 @@ Current Status & Roadmap 指已经部署的资源、现在的限制和计划。
 | --- | --- |
 | 已实现 | 5 个 stack 都已部署到 prod；strategy_example 的 rebalance、performance 和 data_update 每个工作日自动运行；两个 dashboard、告警、$10 自动停用 |
 | 现有限制 | 测试阶段的停用线 $10 只比 paper 阶段的月费（约 $9.7）高一点，Gateway 运行得久的月份会被自动停用；没有账号外的备份 |
-| 计划 | 每日仿真的 task definition（registry R8、I 文档 PD-22）；Flex 对账用的新 secret（[Risk & Trader 的 next_update](../docs/5_CICD/2_Risk_Trader/next_update.md) 期货 PR 6，每月约多 $0.40） |
+| 计划 | 每日仿真的 task definition（registry R8、I 文档 PD-22）；Flex 对账用的新 secret（[IBKR Flex 结单对账的草案](../docs/8_Project_Management/Draft/llx/flex_reconciliation.md)，每月约多 $0.40） |
 | 待确认 | 正式上线前的费用线（NFR-14）；事故处理步骤（PD-21） |
 
 提出改进的方法见 [新员工阅读导航](../README.md) 第 4 部分。
@@ -120,8 +120,11 @@ Current Status & Roadmap 指已经部署的资源、现在的限制和计划。
 | `oxs-storage`：S3 bucket | [storage_stack.py](storage_stack.py) | I3 |
 | `oxs-network`：VPC、subnet、security group、`oxs.local` | [network_stack.py](network_stack.py) | I1 |
 | `oxs-identity`：IAM role（含 `oxs-research` 的 S3 和 Bedrock 权限）、SSM 参数 | [identity_stack.py](identity_stack.py) | I4、I5 |
+| `oxs-identity` 里的 SSM 连接设置 | [security.py](security.py) | I5 |
 | `oxs-compute`：ECS cluster、task definition、ib-gateway service、ECR、schedule | [compute_stack.py](compute_stack.py) | I2 |
-| `oxs-ops`：告警、task 停止事件的 log group、dashboard `OXS-Infra`、`OXS-Strategy` 和每个上线 deployment 的回撤 alarm、budget `oxs-live-budget`、`oxs-research-budget`，$10 和 Amazon Bedrock $3 的自动停用 | [ops_stack.py](ops_stack.py) | I6、I7 |
+| `oxs-ops`：把下面的监控和费用装进一个 stack | [ops_stack.py](ops_stack.py) | I6、I7 |
+| 监控：告警、task 停止事件的 log group、dashboard `OXS-Infra`、`OXS-Strategy` 和每个上线 deployment 的回撤 alarm，$10 和 Amazon Bedrock $3 的自动停用 | [monitoring.py](monitoring.py) | I6 |
+| 费用：budget `oxs-live-budget`、`oxs-research-budget` | [cost.py](cost.py) | I7 |
 | 两个 dashboard 的 section 和 widget、估算成本的单价 | [dashboards.py](dashboards.py) | I6 |
 | Lambda `oxs-cost-stop`、`oxs-research-stop` 共用的代码 | [cost_stop.py](cost_stop.py) | I6 |
 | 所有告警邮件的文字（AD-48） | [alert_messages.py](alert_messages.py) | I5 |

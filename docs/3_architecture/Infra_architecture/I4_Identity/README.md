@@ -1,6 +1,6 @@
 # I4 身份
 
-本文件讲身份 domain：task role、task execution role、EventBridge Scheduler 和 Lambda 的 role，人用什么身份进 AWS，谁用哪个 IBKR 用户名。CDK 代码在 `infra/identity_stack.py`；`oxs-scheduler` 在 `infra/compute_stack.py`，Lambda 的 role 在 `infra/ops_stack.py`。
+本文件讲身份 domain：task role、task execution role、EventBridge Scheduler 和 Lambda 的 role，人用什么身份进 AWS，谁用哪个 IBKR 用户名。CDK 代码在 `infra/identity_stack.py`；`oxs-scheduler` 在 `infra/compute_stack.py`，Lambda 的 role 在 `infra/monitoring.py`。
 
 AD、NFR、PD 编号（决策、非功能需求、待定）和故障模式见上一级的 [Infra README](../README.md)；7 个 domain 怎么连在一起见 [I0 AWS 总览](../I0-aws-overview.svg)。
 
@@ -52,19 +52,19 @@ IBKR 用户名在 IBKR 里管理，不是 AWS 身份。prod 是 Account Owner �
 
 | AWS service | 资源类型 | 名字 | 主要设置 | CDK 文件 |
 | --- | --- | --- | --- | --- |
-| IAM | Policy | `CostStopRole/DefaultPolicy/Resource` | 挂在 oxs-cost-stop；ecs:UpdateService、iam:PassRole、scheduler:GetSchedule、scheduler:ListSchedules、scheduler:UpdateSchedule、sns:Publish | `infra/ops_stack.py` |
+| IAM | Policy | `CostStopRole/DefaultPolicy/Resource` | 挂在 oxs-cost-stop；ecs:UpdateService、iam:PassRole、scheduler:GetSchedule、scheduler:ListSchedules、scheduler:UpdateSchedule、sns:Publish | `infra/monitoring.py` |
 | IAM | Policy | `DataRole/DefaultPolicy/Resource` | 挂在 oxs-data-update；s3:Abort*、s3:DeleteObject*、s3:GetBucket*、s3:GetObject*、s3:List*、s3:PutObject、s3:PutObjectLegalHold、s3:PutObjectRetention、s3:PutObjectTagging、s3:PutObjectVersionTagging | `infra/identity_stack.py` |
 | IAM | Policy | `ExecutionRole/DefaultPolicy/Resource` | 挂在 oxs-task-execution；ssm:GetParameters | `infra/identity_stack.py` |
 | IAM | Policy | `ResearchRole/DefaultPolicy/Resource` | 挂在 oxs-research；bedrock:InvokeModel、logs:CreateLogStream、logs:PutLogEvents、s3:Abort*、s3:DeleteObject*、s3:GetBucket*、s3:GetObject*、s3:List*、s3:PutObject、s3:PutObjectLegalHold、s3:PutObjectRetention、s3:PutObjectTagging、s3:PutObjectVersionTagging、xray:PutTraceSegments | `infra/identity_stack.py` |
-| IAM | Policy | `ResearchStopRole/DefaultPolicy/Resource` | 挂在 oxs-research-stop；iam:PassRole、scheduler:GetSchedule、scheduler:ListSchedules、scheduler:UpdateSchedule、sns:Publish | `infra/ops_stack.py` |
+| IAM | Policy | `ResearchStopRole/DefaultPolicy/Resource` | 挂在 oxs-research-stop；iam:PassRole、scheduler:GetSchedule、scheduler:ListSchedules、scheduler:UpdateSchedule、sns:Publish | `infra/monitoring.py` |
 | IAM | Policy | `SchedulerRole/DefaultPolicy/Resource` | 挂在 oxs-scheduler；ecs:RunTask、ecs:UpdateService、iam:PassRole | `infra/compute_stack.py` |
 | IAM | Policy | `TaskRole/DefaultPolicy/Resource` | 挂在 oxs；s3:Abort*、s3:DeleteObject*、s3:GetBucket*、s3:GetObject*、s3:List*、s3:PutObject、s3:PutObjectLegalHold、s3:PutObjectRetention、s3:PutObjectTagging、s3:PutObjectVersionTagging | `infra/identity_stack.py` |
 | IAM | Role | `ib-gateway` | 给 ecs-tasks 用 | `infra/identity_stack.py` |
 | IAM | Role | `oxs` | 给 ecs-tasks 用 | `infra/identity_stack.py` |
-| IAM | Role | `oxs-cost-stop` | 给 lambda 用 | `infra/ops_stack.py` |
+| IAM | Role | `oxs-cost-stop` | 给 lambda 用 | `infra/monitoring.py` |
 | IAM | Role | `oxs-data-update` | 给 ecs-tasks 用 | `infra/identity_stack.py` |
 | IAM | Role | `oxs-research` | 给 ecs-tasks 用 | `infra/identity_stack.py` |
-| IAM | Role | `oxs-research-stop` | 给 lambda 用 | `infra/ops_stack.py` |
+| IAM | Role | `oxs-research-stop` | 给 lambda 用 | `infra/monitoring.py` |
 | IAM | Role | `oxs-scheduler` | 给 scheduler 用 | `infra/compute_stack.py` |
 | IAM | Role | `oxs-task-execution` | 给 ecs-tasks 用 | `infra/identity_stack.py` |
 <!-- resources:end -->

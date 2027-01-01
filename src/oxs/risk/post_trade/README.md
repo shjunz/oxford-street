@@ -185,7 +185,7 @@ Current Status & Roadmap 指已经能用的功能、现在的限制和计划。
 | --- | --- |
 | 已实现 | 策略每日盈亏、成交质量、收益归因（第一版）、回撤降仓、IBKR 对账表、表现评估报告；已部署在 AWS prod，paper 账户 |
 | 现有限制 | 每日仿真还没部署，所以归因只有手动补跑过仿真的日子才有；paper 账户的报告还和回测收益对比，每日仿真部署好以后删掉这项对比；盈亏只按每日收盘价算，不按调仓时间点算 |
-| 计划 | IBKR Flex 结单对账：下载 IBKR 官方结单，和订单账本、成交账本、净值账本逐项核对（[Risk & Trader 的 next_update](../../../../docs/5_CICD/2_Risk_Trader/next_update.md) 期货 PR 6）；表现评估按调仓时间点算收益（[Researcher & PM 的 next_update](../../../../docs/5_CICD/1_Researcher_PM/next_update.md)） |
+| 计划 | IBKR Flex 结单对账：下载 IBKR 官方结单，和订单账本、成交账本、净值账本逐项核对（[草案](../../../../docs/8_Project_Management/Draft/llx/flex_reconciliation.md)）；表现评估按调仓时间点算收益（[草案](../../../../docs/8_Project_Management/Draft/llx/rebalance_time_points.md)） |
 | 待确认 | 收益归因各部分的算式（registry R8）；报告的读者是谁 |
 
 提出改进的方法见 [新员工阅读导航](../../../../README.md) 第 4 部分。

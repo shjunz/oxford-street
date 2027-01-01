@@ -340,7 +340,7 @@ def draw_code(d, role, groups, files):
         page.text(f"其他：{PLATFORM_FILES}", SIDE + 0.25, y, WIDTH - 2 * SIDE - 0.4, 0.5, size=11, bold=True, valign="middle")
         y += 0.65
 
-    draw_section(page, d, y + 0.1, "2", "不归你，要改先找负责人", "README 和 docs/ 谁都可以改；各岗位的 next_update.md 和 history/ 归那个岗位")
+    draw_section(page, d, y + 0.1, "2", "不归你，要改先找负责人", "README 和 docs/ 谁都可以改；docs/8_Project_Management/ 里每个人的文件夹归那个人")
     y += 0.95
     for g, lines, h in others:
         page.box(SIDE, y, WIDTH - 2 * SIDE, h, d.ROW)

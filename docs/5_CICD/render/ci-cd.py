@@ -41,14 +41,14 @@ MODES = {"手动": ("#E0B12E", "#1B2430"), "部分自动": ("#3A6EA5", "#FFFFFF"
 
 # Steps in order: name, how it runs today, today's practice, what would automate it
 STEPS = [
-    ("提需求", "手动", "填 next_update.md 的“想法”；定了要做再写进 requirements.yaml", "不变，由人决定"),
-    ("定范围和接口", "手动", "填“草案”：改哪些模块、接口变不变、验收标准；待决定的都定下来", "不变，由人决定"),
-    ("写代码和测试", "手动", "填“代码”；在功能 branch 上写下面的模块，测试写进 tests/", "不变，由人写"),
+    ("提需求", "手动", "写进自己的 idea.md；定了要做再写进 requirements.yaml", "不变，由人决定"),
+    ("定范围和接口", "手动", "写进 Draft/：改哪些模块、接口变不变、验收标准；待决定的都定下来", "不变，由人决定"),
+    ("写代码和测试", "手动", "草案移进 next_update.md；在功能 branch 上写下面的模块，测试写进 tests/", "不变，由人写"),
     ("自动检查", "还没有", "CI 已写好，还没启用；现在靠本机跑测试", "启用后：每个 PR 自动跑测试；GitHub 用户名齐了，再检查有没有改到别人负责的文件"),
     ("负责人批准", "手动", "改到别人负责的文件，先找负责人批准；PR 不会自动通知他们", "建议：按登记表自动请负责人 review"),
     ("合并和构建", "手动", "合并到 main，在本机构建并推送 image", "建议：合并后自动构建，仍用 git sha 做 tag"),
     ("部署", "手动", "填“部署”；在本机看 cdk diff，收盘后或周末 cdk deploy", "建议：有人批准后自动部署，时间限制不变"),
-    ("上线后确认", "部分自动", "失败发告警邮件；各岗位看下面的 report；通过后写贡献，移进 history/", "不变，业务结果由人确认"),
+    ("上线后确认", "部分自动", "失败发告警邮件；各岗位看下面的 report；通过后写 contribution.md，移进 history/", "不变，业务结果由人确认"),
 ]
 
 # Reports a role can be sent to: name on the chart -> file in REPORT_DIR (* for the dates in its name)

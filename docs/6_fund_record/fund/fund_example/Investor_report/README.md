@@ -22,4 +22,4 @@
 
 - **改策略说明**：第 2、3 页的文字写在 [fund.yaml](../fund.yaml) 的 `profiles`，持仓、排名和金额由程序算。
 - **重新生成**：在仓库根目录运行 `make fund-scorecard-example`，PDF 不要手改。
-- **还没做的**：每个品种赚了多少、每期说明，见 [Ops 的计划](../../../../5_CICD/3_Ops/next_update.md)。
+- **还没做的**：每个品种赚了多少、每期说明，见 [草案](../../../../8_Project_Management/Draft/llx/fund_report_redesign.md)。

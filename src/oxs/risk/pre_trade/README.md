@@ -160,7 +160,7 @@ Current Status & Roadmap 指已经能用的检查、现在的限制和计划。
 | 现有限制 | 只支持 paper 账户；IBKR API 没有账户冻结之类的状态字段，连上 paper 账户即视为正常；取不到最新价时用历史日线的最近收盘价，用真实资金前改成取不到就不下单 |
 | 计划 | 按上限调整权重（`risk_adjust_weights`）：开启后 `max_weight` 超限只裁到上限，`max_gross` 超限按比例缩小，其他上限仍然整次拦下；回测和 Pre-trade 共用同一套权重调整规则 |
 | 待确认 | 一个 IBKR 账户跑多个策略时，账户持仓怎么分到每个策略（registry R8）；IBKR Risk Navigator 怎么用于日常审查 |
-| 新订单类型 | Stop、Bracket 等订单的检查规则（按触发价算金额和保证金）随订单类型扩展一起设计，见 [Risk & Trader 的 next_update](../../../../docs/5_CICD/2_Risk_Trader/next_update.md) 期货 PR 8 |
+| 新订单类型 | Stop、Bracket 等订单的检查规则（按触发价算金额和保证金）随订单类型扩展一起设计，见 [草案](../../../../docs/8_Project_Management/Draft/llx/order_types.md) |
 
 提出改进的方法见 [新员工阅读导航](../../../../README.md) 第 4 部分。
 

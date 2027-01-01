@@ -40,7 +40,7 @@ OXS_IMAGE   := oxs
 AGENT_IMAGE := oxs-agent
 IB_GATEWAY_SOURCE  := ghcr.io/gnzsnz/ib-gateway
 IB_GATEWAY_VERSION ?= $(shell $(PY) -c "import json; print(json.load(open('infra/cdk.json'))['context']['environments']['prod']['ib_gateway_version'])")
-.PHONY: help install lock upgrade env clean clean-bronze diagram-tools diagrams diagrams-preview data-diagrams test-diagrams infra-resources infra-diagrams strategy-diagrams presentation functional-requirements role-diagram data-map dashboard-examples task-report-examples fund-scorecard-example docs-copy docs-copy-watch gitnexus agent-graph alert-preview image push-image ib-gateway-image
+.PHONY: help install lock upgrade env clean clean-bronze diagram-tools diagrams diagrams-preview data-diagrams test-diagrams infra-resources infra-diagrams strategy-diagrams presentation functional-requirements role-diagram data-map dashboard-examples dashboard-filters task-report-examples fund-scorecard-example docs-copy docs-copy-watch gitnexus agent-graph alert-preview image push-image ib-gateway-image
 
 help:  ## List available commands
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-13s %s\n", $$1, $$2}'
@@ -132,11 +132,11 @@ functional-requirements:  ## Validate docs/1_Functional_requirements/requirement
 	MPLCONFIGDIR=$(CURDIR)/docs/1_Functional_requirements/render/.mplconfig $(PY) docs/1_Functional_requirements/render/build.py . $(if $(PREVIEW),--preview docs/1_Functional_requirements/render/.preview)
 	$(MAKE) role-diagram
 
-role-diagram:  ## Write docs/5_CICD/<role>/{code,data}.svg (which code files the role may change and whom to contact, which data it looks at), ci-cd-overview.svg and contribution-overview.svg (who did each stage of each requirement); checks the next_update files
+role-diagram:  ## Write docs/5_CICD/<role>/{code,data}.svg (which code files the role may change and whom to contact, which data it looks at) and ci-cd-overview.svg; check docs/8_Project_Management/, write its to-do tables and contribution-overview.svg (who did each stage of each requirement)
 	MPLCONFIGDIR=$(CURDIR)/docs/1_Functional_requirements/render/.mplconfig $(PY) docs/5_CICD/render/role-map.py .
 	MPLCONFIGDIR=$(CURDIR)/docs/1_Functional_requirements/render/.mplconfig $(PY) docs/5_CICD/render/role-data.py .
 	MPLCONFIGDIR=$(CURDIR)/docs/1_Functional_requirements/render/.mplconfig $(PY) docs/5_CICD/render/ci-cd.py .
-	MPLCONFIGDIR=$(CURDIR)/docs/1_Functional_requirements/render/.mplconfig $(PY) docs/5_CICD/render/contribution.py .
+	MPLCONFIGDIR=$(CURDIR)/docs/1_Functional_requirements/render/.mplconfig $(PY) docs/8_Project_Management/render/contribution.py .
 
 data-map:  ## Write docs/2_Core_Entity/Data_Entity/{R1-R2-domains-entities,R3-datasets,R6-traceability}.svg from data_registry.md and data-location.csv from the D1 and D3.1 diagrams (data-diagrams runs it too)
 	MPLCONFIGDIR=$(CURDIR)/docs/1_Functional_requirements/render/.mplconfig $(PY) docs/2_Core_Entity/Data_Entity/render/data-map.py .
@@ -196,7 +196,10 @@ infra-resources:  ## Run cdk synth and write the resource table of each domain R
 	cd infra && npx aws-cdk synth -c env=prod --quiet > /dev/null
 	$(PY) $(INFRA)/render/resources.py .
 
-infra-diagrams: infra-resources  ## Render the infra diagrams (I0 AWS overview, I1-I7 and their detail diagrams) to SVG, after the resource tables
+dashboard-filters: infra-resources  ## Write docs/6_fund_record/infra/OXS-Infra-filters.svg and fund/OXS-Strategy-filters.svg: what each filter of the two dashboards shows (infra-diagrams runs it too)
+	$(PY) docs/render/dashboard_filters/build.py
+
+infra-diagrams: infra-resources dashboard-filters  ## Render the infra diagrams (I0 AWS overview, I1-I7 and their detail diagrams) to SVG, after the resource tables
 	$(PY) $(ARCH)/render/steps.py .
 	$(JAVA) -Djava.awt.headless=true -jar $(TOOLS)/plantuml.jar -tsvg -charset UTF-8 $(LAYOUT) $(INFRA_PUML)
 	# Key table to the right of the diagram or above it, whichever is closer to a 16:9 page; arrow numbers at their natural width

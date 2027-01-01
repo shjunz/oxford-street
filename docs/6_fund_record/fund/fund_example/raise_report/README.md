@@ -20,4 +20,4 @@
 
 - **改文字**：适合谁和策略说明写在 [fund.yaml](../fund.yaml) 的 `suits`、`unsuitable`、`profiles`；策略说明和对账单共用。
 - **重新生成**：在仓库根目录运行 `make fund-scorecard-example`，PDF 不要手改。
-- **给外部人看之前**：先定投资目标，并找专业人士确认合规，见 [Ops 的计划](../../../../5_CICD/3_Ops/next_update.md)。
+- **给外部人看之前**：先定投资目标，并找专业人士确认合规，见 [草案](../../../../8_Project_Management/Draft/llx/fund_report_redesign.md)。

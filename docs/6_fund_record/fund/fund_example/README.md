@@ -85,6 +85,6 @@
 | [raise_report/](raise_report/) | 募资报告，给还没投资的人看，不出现投资人 |
 | [Investor_report/](Investor_report/) | 投资人报告，给已投资的人看，每人一个文件夹：[Client_A/](Investor_report/Client_A/)、[Client_B/](Investor_report/Client_B/) |
 
-**两种报告都是样例，不能发给投资人**：两份都写明钱怎么运作、为什么这么操作；还没做的部分见 [Ops 的计划](../../../5_CICD/3_Ops/next_update.md)。
+**两种报告都是样例，不能发给投资人**：两份都写明钱怎么运作、为什么这么操作；还没做的部分见 [草案](../../../8_Project_Management/Draft/llx/fund_report_redesign.md)。
 
 第 1、3 节的表和 PDF 由 `make fund-scorecard-example` 一起生成，不要手改。算法见 [oxs.fund](../../../../src/oxs/fund/README.md)。

@@ -15,7 +15,7 @@
 
 ## 2. 写完代码之后
 
-按 `docs/` 的文件夹编号从 1 到 6 依次检查，前面的是后面的来源，所以先改前面的。每一步都要判断，没有变化就跳过；只改函数内部实现、哪一步都不符合时，不用改文档。
+按下表从上到下依次检查，前面的是后面的来源，所以先改前面的。每一步都要判断，没有变化就跳过；只改函数内部实现、哪一步都不符合时，不用改文档。
 
 | 顺序 | 文件夹 | 什么时候更新 | 更新什么 | 重新生成 |
 | --- | --- | --- | --- | --- |
@@ -23,8 +23,9 @@
 | 2 核心登记 | `2_Core_Entity/` | 实体、字段、数据集、步骤、任务、岗位、网络连接的名字或编号变了 | 对应的登记表：`data_registry.md`、`data-dictionary.csv`、`workflow_registry.md`、`roles.csv`、`role-data.csv`（岗位要看的数据）、`links.iuml` | `make data-map`；改了 `role-data.csv` 或它用到的实体、字段时第 5 步的 `make role-diagram` |
 | 3 架构 | `3_architecture/` | 见第 2.1 节的表 | System → Data → Infra → Test | 见第 2.1 节的表 |
 | 4 运行结果 | `4_Deployed_Schedule/` | 定时、运行环节或已部署的策略、agent 变了 | 该文件夹的 README | 部署后 `make strategy-diagrams`（要 AWS 登录） |
-| 5 CI/CD | `5_CICD/` | 待办做完、做了一部分或发现新问题；岗位、负责的文件、发布流程或各岗位看的 report 变了 | 对应岗位的 `next_update.md`、`history/`，按该文件夹 README 第 3 节；发布流程和 report 改 `render/ci-cd.py`；人员变了改 `docs/2_Core_Entity/Role_Entity/roles.csv`；批准 PR 的人变了改 `.github/CODEOWNERS` | 第 1–3 步改过来源时 `make functional-requirements`（包含 `make role-diagram`），否则只运行 `make role-diagram` |
+| 5 CI/CD | `5_CICD/` | 岗位、负责的文件、发布流程或各岗位看的 report 变了 | 该文件夹的 README；发布流程和 report 改 `render/ci-cd.py`；人员变了改 `docs/2_Core_Entity/Role_Entity/roles.csv`；批准 PR 的人变了改 `.github/CODEOWNERS` | 第 1–3 步改过来源时 `make functional-requirements`（包含 `make role-diagram`），否则只运行 `make role-diagram` |
 | 6 基金记录 | `6_fund_record/` | 基金的投资人、费率或策略变了；策略新增、上线、下线或理念、品种变了；部署的 stack、定时变了；回测报告、每日仿真、实盘报告、基金报告、dashboard 的格式或 `strategy_example` 变了 | `README.md`、对应基金的概要 `fund/{基金}/README.md` 和里面带编号的策略文件夹（`S01_…`，编号不重复使用）、`infra/` 的 README；样例重新生成；dashboard 变了还要改 `docs/render/dashboard_example/` 的 `build.py`、`reading-guide.md` | `make task-report-examples`、`make fund-scorecard-example`（本机重放，不用登录，按这个顺序）；`make dashboard-examples`（要 AWS 登录） |
+| 7 项目管理 | `8_Project_Management/` | 有人提出想法；写了或改了草案；开始写代码、做完、部署或发现新问题 | 按 [Project_Management.md](Project_Management.md)：先判断在哪个阶段、归谁，再改那个人的文件 | `make role-diagram`（第 5 步已运行过、之后没再改就不用重复） |
 
 - **演示 `7_presentation/`**：默认不更新，来源变了也不更新，不运行 `make presentation`。只有用户明确要求更新演示时才更新：先核对 `docs/render/presentation/` 里手写的文字，再运行 `make presentation`，内容变了的演示的旧版自动移进 `7_presentation/archive/`。`archive/` 里的文件不改、不删。
 - **编码规则变了**：改 `.claude/rules/code_style/` 里对应的文件：共用的改 `common.md`，只和一个文件夹有关的改 `src.md`、`strategy.md`、`infra.md` 或 `test.md`。
@@ -59,7 +60,7 @@
 
 ## 4. 回复里必须告知
 
-只要改了 `src/`、`strategy/`、`infra/`、`tests/` 里的文件，回复结尾就写“文档更新”一段，按第 2 节的 6 步顺序写，内容是以下几项，没有的不写：
+只要改了 `src/`、`strategy/`、`infra/`、`tests/` 里的文件，回复结尾就写“文档更新”一段，按第 2 节的 7 步顺序写，内容是以下几项，没有的不写：
 
 - **已更新**：每个文件夹改了哪些文档、为什么改、重新生成了哪些图。
 - **无需更新**：哪几步没有变化，用一句话写明原因。

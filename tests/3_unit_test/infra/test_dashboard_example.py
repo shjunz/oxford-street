@@ -189,8 +189,8 @@ def test_saved_samples_have_no_accounts(build):
 
 def test_cover_filters(build):
     """
-    The cover of the strategy sample names every filter of the dashboard, and what it says to type finds exactly the
-    deployment in strategy/deployments.yaml.
+    The cover of the strategy sample names every filter of the dashboard, and what it says to choose is an option of
+    each and finds exactly the deployment in strategy/deployments.yaml.
     """
 
     pytest.importorskip("aws_cdk")
@@ -199,9 +199,10 @@ def test_cover_filters(build):
     registry = yaml.safe_load((ROOT / "strategy/deployments.yaml").read_text())["deployments"]
     subject, = build.SUBJECTS.values()
     assert list(subject["filters"]) == list(dashboards.VARIABLES.values())
+    assert all(subject["filters"][label] in dashboards.CHOICES[key] for key, label in dashboards.VARIABLES.items())
     found = [d["id"] for d in registry if all(
-        re.search(subject["filters"][dashboards.VARIABLES[key]], value)
-        for key, value in [("account", d["account"]), ("strategy", d["strategy"]), ("deployment", d["id"])])]
+        re.search(dashboards.CHOICES[key][subject["filters"][dashboards.VARIABLES[key]]], d["id"])
+        for key in dashboards.OWNER_KEYS)]
     assert found == [subject["deployment"]]
 
 def test_docstring_examples(build):

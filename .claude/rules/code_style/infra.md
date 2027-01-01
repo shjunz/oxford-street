@@ -17,6 +17,7 @@ paths:
 | 创建全部 stack、写明先后顺序 | `app.py` |
 | 共用的名字和环境设置 | `deploy_config.py` |
 | 一个 stack 的资源 | `<名称>_stack.py` |
+| 和别的 domain 共用一个 stack 的资源（I5、I6、I7，AD-69） | `security.py`、`monitoring.py`、`cost.py`，由 `<名称>_stack.py` 调用 `build(self, …)` |
 | 各环境的公开设置 | `cdk.json` |
 
 - 模块 docstring 下面用注释写出对应的 I 图和决策编号（AD-…）。
@@ -50,7 +51,7 @@ paths:
   ```
 
 - AWS 模块导入时改成短名，例如 `from aws_cdk import aws_ec2 as ec2`。
-- 已经部署的资源不改 construct id，例如 `"Vpc"`：改了会删掉旧资源、新建一个。
+- 已经部署的资源不改 construct id，例如 `"Vpc"`：改了会删掉旧资源、新建一个。在 `build` 里直接用传进来的 stack 建资源，不再包一层 `Construct`，包一层也会改掉 id。
 
 ## 3. Names and Settings
 
@@ -78,5 +79,5 @@ paths:
 
 ## 6. Checks
 
-- 每个 stack 有一个测试文件 `tests/3_unit_test/infra/test_<名称>_stack.py`，核对生成的 CloudFormation 模板，不连 AWS。
+- 每个 stack 有一个测试文件 `tests/3_unit_test/infra/test_<名称>_stack.py`，核对生成的 CloudFormation 模板，不连 AWS；`security.py`、`monitoring.py`、`cost.py` 各有一个 `test_<名称>.py`。
 - 改完先运行测试和 `cdk synth`，再看 `cdk diff`。`cdk diff` 里出现 replace 或 destroy 时，先停下问用户。

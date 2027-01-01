@@ -1,6 +1,6 @@
 # I7 费用
 
-本文件讲费用 domain：每月要付的钱按 service 怎么分，费用线在哪里。到线时的通知和自动停用见 [I6 监控](../I6_Monitoring/README.md)。budget 的 CDK 代码在 `infra/ops_stack.py`。
+本文件讲费用 domain：每月要付的钱按 service 怎么分，费用线在哪里。到线时的通知和自动停用见 [I6 监控](../I6_Monitoring/README.md)。budget 的 CDK 代码在 `infra/cost.py`（装进 `oxs-ops` stack）。
 
 AD、NFR、PD 编号（决策、非功能需求、待定）和故障模式见上一级的 [Infra README](../README.md)；7 个 domain 怎么连在一起见 [I0 AWS 总览](../I0-aws-overview.svg)。
 
@@ -44,6 +44,6 @@ schedule 没启用时 Gateway 不运行，每月只有固定月费约 $0.6。启
 
 | AWS service | 资源类型 | 名字 | 主要设置 | CDK 文件 |
 | --- | --- | --- | --- | --- |
-| AWS Budgets | Budget | `oxs-live-budget` | MONTHLY 10 USD，UnblendedCost；3 条通知线 | `infra/ops_stack.py` |
-| AWS Budgets | Budget | `oxs-research-budget` | MONTHLY 3 USD，UnblendedCost；2 条通知线 | `infra/ops_stack.py` |
+| AWS Budgets | Budget | `oxs-live-budget` | MONTHLY 10 USD，UnblendedCost；3 条通知线 | `infra/cost.py` |
+| AWS Budgets | Budget | `oxs-research-budget` | MONTHLY 3 USD，UnblendedCost；2 条通知线 | `infra/cost.py` |
 <!-- resources:end -->

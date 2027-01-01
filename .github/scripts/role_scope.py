@@ -6,7 +6,7 @@ Who holds a role is read from docs/2_Core_Entity/Role_Entity/roles.csv, which ro
 "Owner-<role>" tags of workspace.dsl (owners.py). What has no tag:
 
     tests/3_unit_test/<module>/test_x.py      the role of src/oxs/<module>/x.py
-    docs/5_CICD/<role>/next_update.md       the role of that folder, history/ too
+    docs/8_Project_Management/<stage>/<person>/   the roles of that person
     other tests, other docs, *.md           nobody: anyone may change them, since every change updates them
     everything else                         Ops: infra/, .github/, .claude/, Makefile, files of src/ without a tag
 
@@ -33,7 +33,7 @@ ROOT = Path(__file__).resolve().parents[2]
 ROLES = "docs/2_Core_Entity/Role_Entity/roles.csv"
 WORKSPACE = "docs/3_architecture/System_architecture/render/workspace.dsl"
 OWNERS = "docs/3_architecture/System_architecture/render/owners.py"
-CICD = "docs/5_CICD/"
+PROJECT = "docs/8_Project_Management/"
 
 CONTEXT = "role-scope"
 API = "https://api.github.com"
@@ -115,10 +115,10 @@ def roles_of(path, owners, roles):
     Examples
     --------
     >>> owners = {"src/oxs/risk/pre_trade/order_limits.py": "Risk", "strategy/*/weights.py": "PM", "src/oxs/etl/x.py": "TBD"}
-    >>> roles = {"Risk": {"文件夹": "2_Risk"}, "PM": {"文件夹": "1_PM"}, "Ops": {"文件夹": "3_Ops"}}
+    >>> roles = {"Risk": {"负责人": "gg"}, "PM": {"负责人": "zz"}, "Ops": {"负责人": "ll"}}
     >>> for path in ["src/oxs/risk/pre_trade/order_limits.py", "tests/3_unit_test/risk/pre_trade/test_order_limits.py",
     ...              "strategy/new/weights.py", "src/oxs/etl/x.py", "infra/app.py", ".claude/rules/doc_style/common.md",
-    ...              "docs/5_CICD/2_Risk/next_update.md", "docs/5_CICD/2_Risk/code.svg", "src/oxs/etl/README.md",
+    ...              "docs/8_Project_Management/Draft/gg/x.md", "docs/8_Project_Management/README.md", "src/oxs/etl/README.md",
     ...              "tests/fakes.py", ROLES]:
     ...     print(sorted(roles_of(path, owners, roles)))
     ['Risk']
@@ -137,8 +137,8 @@ def roles_of(path, owners, roles):
     if path.startswith("tests/3_unit_test/"):
         path = "/".join(("src/oxs", *parts[2:-1], parts[-1].removeprefix("test_")))
         return {owners[path]} & set(roles) if path in owners else set()
-    if path.startswith(CICD) and len(parts) > 3 and parts[3] in ("next_update.md", "history"):
-        return {key for key, row in roles.items() if row["文件夹"] == parts[2]}
+    if path.startswith(PROJECT) and len(parts) > 4:
+        return {key for key, row in roles.items() if row["负责人"] == parts[3]}
     if path.startswith("strategy/") and len(parts) == 3:
         path = f"strategy/*/{parts[2]}"
     if path in owners:

@@ -71,7 +71,7 @@ Current Status & Roadmap 指已经能用的功能、现在的限制和计划。
 | --- | --- |
 | 已实现 | 读取并校验策略配置；导入取数和算权重的代码；实盘交易、仿真交易共用一份 |
 | 现有限制 | 校验券商和订单类型时 import 了 `oxs.live.brokers`，所以仿真交易仍间接依赖实盘交易的代码 |
-| 计划 | 券商接口里的领域定义抽到共享包以后，不再 import `oxs.live`（[Ops 的 next_update](../../../docs/5_CICD/3_Ops/next_update.md)） |
+| 计划 | 券商接口里的领域定义抽到共享包以后，不再 import `oxs.live`（[草案](../../../docs/8_Project_Management/Draft/llx/broker_adapter_and_ledger.md)） |
 
 ## 技术索引
 

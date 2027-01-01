@@ -14,7 +14,7 @@ meta:
   assessed_date: 2026-12-29
   tests: 在 a5937a4 本机运行 uv run pytest：1130 个用例通过、20 个跳过（含 src/ 里的 doctest）
   method:
-    - 读了根目录 README、AGENTS.md、CLAUDE.md、.claude/rules/，C4、D4、T2、Infra 架构文档，全部模块 README，research_spec.md，当时 docs/5_next_update/ 的全部计划（现在在 docs/5_CICD/）
+    - 读了根目录 README、AGENTS.md、CLAUDE.md、.claude/rules/，C4、D4、T2、Infra 架构文档，全部模块 README，research_spec.md，当时 docs/5_next_update/ 的全部计划（现在在 docs/8_Project_Management/）
     - 对照了代码、配置（strategy/*/config.yaml、strategy/deployments.yaml、infra/cdk.json）、CDK 代码和测试分组（test-diagrams.py 的 GROUPS）
     - 没有登录 AWS 和 IBKR：部署状态取自 Infra 文档、CDK 代码和计划里的部署记录；计划里列为「部署后要检查」的事标成「已部署·待验证」
 
@@ -241,7 +241,7 @@ requirements:
     staffing: 0.2 Data Engineer（兼）
     expertise: 日内数据、K 线对齐、IBKR 历史数据限速
     evidence:
-      docs: [src/oxs/etl/README.md, docs/5_CICD/1_Researcher_PM/next_update.md]
+      docs: [src/oxs/etl/README.md, docs/8_Project_Management/Draft/llx/rebalance_time_points.md]
       code: [src/oxs/etl/workflow/workflow_md.py, src/oxs/etl/extraction/market/extract_market.py, strategy/strategy_example/data.py]
       tests: [tests/3_unit_test/etl/workflow/test_workflow_md.py, tests/3_unit_test/etl/extraction/market/test_extract_market.py]
       c4: C3-etl 行情下载
@@ -276,7 +276,7 @@ requirements:
     staffing: 0.2 Data Engineer
     expertise: IBKR 数据权限、期货结算
     evidence:
-      docs: [docs/5_CICD/1_Researcher_PM/next_update.md, docs/3_architecture/Data_architecture/provider/IBKR/futures-data-catalog.md]
+      docs: [docs/8_Project_Management/Draft/llx/open_interest_settlement.md, docs/3_architecture/Data_architecture/provider/IBKR/futures-data-catalog.md]
       code: []
       tests: []
       c4: C3-etl 行情下载
@@ -346,7 +346,7 @@ requirements:
     staffing: 1 Developer（或 Data Engineer）+ 0.2 Trader 验收
     expertise: 期货交易时段、第一通知日、换月规则
     evidence:
-      docs: [docs/5_CICD/1_Researcher_PM/next_update.md, docs/2_Core_Entity/Data_Entity/data_registry.md]
+      docs: [docs/8_Project_Management/code_next_update/llx/next_update.md, docs/2_Core_Entity/Data_Entity/data_registry.md]
       code: [src/oxs/etl/transform/market/ibkr/calendars.py, src/oxs/execution/futures_contracts.py]
       tests: [tests/3_unit_test/etl/transform/market/ibkr/test_calendars.py, tests/2_integration_test/3_AWS/test_md_data_update.py]
       c4: C3-etl transform/market/ibkr/calendars.py
@@ -451,7 +451,7 @@ requirements:
     staffing: 0.5 Data Engineer（或 Developer）
     expertise: 数据管线、S3
     evidence:
-      docs: [docs/5_CICD/1_Researcher_PM/next_update.md, docs/3_architecture/Data_architecture/README.md]
+      docs: [docs/8_Project_Management/idea/llx/idea.md, docs/3_architecture/Data_architecture/README.md]
       code: [src/oxs/etl/workflow/workflow_md.py, src/oxs/etl/copy_local.py, src/oxs/etl/transform/market/transform_market.py]
       tests: [tests/3_unit_test/etl/workflow/test_workflow_md.py, tests/3_unit_test/etl/test_copy_local.py, tests/2_integration_test/3_AWS/test_md_data_update.py]
       c4: C2 无编号箭头（取到本机）
@@ -486,7 +486,7 @@ requirements:
     staffing: 0.1 Developer（核对）
     expertise: RSS、网页解析
     evidence:
-      docs: [src/oxs/etl/README.md, docs/5_CICD/1_Researcher_PM/next_update.md]
+      docs: [src/oxs/etl/README.md, docs/8_Project_Management/code_next_update/llx/next_update.md]
       code: [src/oxs/etl/workflow/workflow_fn.py, src/oxs/etl/extraction/news/extract_news.py, src/oxs/etl/extraction/news/fed/extract_fed.py]
       tests: [tests/2_integration_test/3_AWS/test_fn_news_download.py, tests/3_unit_test/etl/extraction/news/fed/test_extract_fed.py]
       c4: C3-etl 新闻下载；Workflow_FN
@@ -627,8 +627,8 @@ requirements:
     expertise: 数据质量规则、CloudWatch metric
     evidence:
       docs: [src/oxs/etl/README.md, docs/3_architecture/Infra_architecture/I6_Monitoring/README.md]
-      code: [infra/ops_stack.py, infra/dashboards.py]
-      tests: [tests/3_unit_test/infra/test_ops_stack.py]
+      code: [infra/monitoring.py, infra/dashboards.py]
+      tests: [tests/3_unit_test/infra/test_monitoring.py, tests/3_unit_test/infra/test_ops_stack.py]
       c4: C3-etl；I6 监控
       data: CAT-7 CleanRecord
 
@@ -978,7 +978,7 @@ requirements:
     staffing: 0.1 Researcher（抽查）
     expertise: LLM 应用、金融新闻
     evidence:
-      docs: [src/oxs/agent_hypothesis/README.md]
+      docs: [src/oxs/agent_hypothesis/README.md, docs/8_Project_Management/Draft/llx/hypotheses_by_strategy.md]
       code: [src/oxs/agent_hypothesis/workflow_hy.py, src/oxs/agent_hypothesis/common/llm.py]
       tests: [tests/2_integration_test/3_AWS/test_hy_hypothesis.py, tests/3_unit_test/agent_hypothesis/common/test_llm.py]
       c4: C3-agent_hypothesis workflow、Bedrock 调用
@@ -1048,7 +1048,7 @@ requirements:
     staffing: 0.1 Developer（核对）
     expertise: agent 设计、经济学
     evidence:
-      docs: [src/oxs/agent_hypothesis/README.md, docs/5_CICD/3_Ops/next_update.md]
+      docs: [src/oxs/agent_hypothesis/README.md, docs/8_Project_Management/code_next_update/llx/next_update.md]
       code: [src/oxs/agent_hypothesis/agents/hypothesis.py, src/oxs/agent_hypothesis/engines/native.py, src/oxs/agent_hypothesis/common/desk.py, src/oxs/agent_hypothesis/engines/graph.py, src/oxs/agent_hypothesis/agents/supervisor.py, src/oxs/agent_hypothesis/agents/critic.py, src/oxs/agent_hypothesis/common/chat_agent.py]
       tests: [tests/3_unit_test/agent_hypothesis/engines/test_native.py, tests/3_unit_test/agent_hypothesis/engines/test_graph.py]
       c4: C3-agent_hypothesis 提出假设的 agent
@@ -1155,7 +1155,7 @@ requirements:
     evidence:
       docs: [src/oxs/agent_hypothesis/README.md, docs/3_architecture/Infra_architecture/README.md]
       code: [src/oxs/agent_hypothesis/common/llm.py, infra/dashboards.py]
-      tests: [tests/3_unit_test/agent_hypothesis/common/test_llm.py, tests/3_unit_test/infra/test_ops_stack.py]
+      tests: [tests/3_unit_test/agent_hypothesis/common/test_llm.py, tests/3_unit_test/infra/test_monitoring.py]
       c4: C3-agent_hypothesis Bedrock 调用；I6、I7
       data: CAT-9 AuditLog
 
@@ -1222,7 +1222,7 @@ requirements:
     staffing: 0.3 Developer
     expertise: 回测偏差
     evidence:
-      docs: [docs/5_CICD/1_Researcher_PM/next_update.md, docs/2_Core_Entity/Data_Entity/data_registry.md]
+      docs: [docs/8_Project_Management/Draft/llx/universe_validity.md, docs/2_Core_Entity/Data_Entity/data_registry.md]
       code: [strategy/strategy_example/data.py]
       tests: []
       c4: C3-strategy 数据获取 RB4.1
@@ -1256,7 +1256,7 @@ requirements:
     staffing: 1 Developer + 0.3 Researcher
     expertise: 日内策略、K 线对齐
     evidence:
-      docs: [docs/5_CICD/1_Researcher_PM/next_update.md, strategy/README.md]
+      docs: [docs/8_Project_Management/Draft/llx/rebalance_time_points.md, strategy/README.md]
       code: [strategy/strategy_example/weights.py, src/oxs/risk/pre_trade/data_freshness.py]
       tests: []
       c4: C3-strategy 权重计算
@@ -1395,7 +1395,7 @@ requirements:
     staffing: 0.3 Developer
     expertise: 指标实现
     evidence:
-      docs: [docs/5_CICD/1_Researcher_PM/next_update.md]
+      docs: [docs/8_Project_Management/Draft/llx/backtest_reuse_metrics.md]
       code: [src/oxs/simulation/performance_metrics.py, src/oxs/research/eval/cs/metrics.py]
       tests: [tests/3_unit_test/simulation/test_performance_metrics.py]
       c4: C2「策略研究 → 仿真交易」（计划）
@@ -1535,7 +1535,7 @@ requirements:
     staffing: 0.5 Developer
     expertise: 风控规则、仿真
     evidence:
-      docs: [docs/5_CICD/1_Researcher_PM/next_update.md, src/oxs/simulation/README.md]
+      docs: [docs/8_Project_Management/Draft/llx/shared_weight_rules.md, src/oxs/simulation/README.md]
       code: [src/oxs/risk/post_trade/drawdown.py, src/oxs/risk/pre_trade/weight_limits.py]
       tests: []
       c4: C2「仿真交易 → Pre-trade 风控」（计划）
@@ -1570,7 +1570,7 @@ requirements:
     staffing: 1 Developer + 0.2 Researcher
     expertise: 日内仿真
     evidence:
-      docs: [docs/5_CICD/1_Researcher_PM/next_update.md]
+      docs: [docs/8_Project_Management/Draft/llx/rebalance_time_points.md]
       code: [src/oxs/simulation/simulation_engine.py]
       tests: []
       c4: C3-simulation 仿真引擎
@@ -1673,7 +1673,7 @@ requirements:
     staffing: 0.5 Developer
     expertise: 基金会计
     evidence:
-      docs: [docs/5_CICD/0_Account_Owner/next_update.md]
+      docs: [docs/8_Project_Management/code_next_update/llx/next_update.md]
       code: [src/oxs/fund/strategy_results.py, src/oxs/live/deployments.py]
       tests: [tests/3_unit_test/fund/test_strategy_results.py]
       c4: C3-fund
@@ -1776,7 +1776,7 @@ requirements:
     staffing: 0.2 Risk + 0.3 Developer
     expertise: 订单类型、保证金
     evidence:
-      docs: [src/oxs/risk/pre_trade/README.md, docs/5_CICD/2_Risk_Trader/next_update.md]
+      docs: [src/oxs/risk/pre_trade/README.md, docs/8_Project_Management/Draft/llx/order_types.md]
       code: [src/oxs/risk/pre_trade/order_limits.py]
       tests: []
       c4: C3-risk-pre-trade 整数手订单检查
@@ -1811,8 +1811,8 @@ requirements:
     expertise: 回撤控制
     evidence:
       docs: [src/oxs/risk/post_trade/README.md, docs/3_architecture/Infra_architecture/I6_Monitoring/README.md]
-      code: [src/oxs/risk/post_trade/drawdown.py, src/oxs/live/workflow/workflow_rb.py, infra/ops_stack.py]
-      tests: [tests/3_unit_test/risk/post_trade/test_drawdown.py, tests/3_unit_test/infra/test_ops_stack.py, tests/2_integration_test/3_AWS/test_rb_rebalance.py]
+      code: [src/oxs/risk/post_trade/drawdown.py, src/oxs/live/workflow/workflow_rb.py, infra/monitoring.py]
+      tests: [tests/3_unit_test/risk/post_trade/test_drawdown.py, tests/3_unit_test/infra/test_monitoring.py, tests/2_integration_test/3_AWS/test_rb_rebalance.py]
       c4: C3-risk-post-trade 回撤降仓
       data: EXE-5 StrategyPnl；RB6
 
@@ -2049,7 +2049,7 @@ requirements:
     staffing: 1 Developer + 0.2 Trader
     expertise: IBKR 订单 API
     evidence:
-      docs: [docs/5_CICD/2_Risk_Trader/next_update.md, src/oxs/broker_interface/README.md]
+      docs: [docs/8_Project_Management/Draft/llx/order_types.md, src/oxs/broker_interface/README.md]
       code: [src/oxs/broker_interface/base.py, src/oxs/live/brokers/ibkr.py]
       tests: [tests/3_unit_test/broker_interface/test_base.py]
       c4: C3-live 券商接口：订单类型扩展（计划）
@@ -2083,7 +2083,7 @@ requirements:
     staffing: 0.3 Developer + 0.2 Trader
     expertise: 订单生命周期、日历价差
     evidence:
-      docs: [src/oxs/execution/README.md, docs/5_CICD/2_Risk_Trader/next_update.md]
+      docs: [src/oxs/execution/README.md, docs/8_Project_Management/Draft/llx/protective_orders_combo_roll.md]
       code: []
       tests: []
       c4: C3-execution 跨轮保护性订单管理、Combo 换月（待确认）
@@ -2322,7 +2322,7 @@ requirements:
     staffing: 1 Developer
     expertise: IBKR 账户数据
     evidence:
-      docs: [docs/5_CICD/2_Risk_Trader/next_update.md, docs/2_Core_Entity/Data_Entity/data_registry.md]
+      docs: [docs/8_Project_Management/Draft/llx/account_fields_order_events.md, docs/2_Core_Entity/Data_Entity/data_registry.md]
       code: [src/oxs/live/brokers/ibkr.py]
       tests: []
       c4: C3-live 券商接口
@@ -2356,7 +2356,7 @@ requirements:
     staffing: 1 Developer + 0.2 Risk
     expertise: IBKR Flex、对账
     evidence:
-      docs: [docs/5_CICD/2_Risk_Trader/next_update.md, src/oxs/risk/post_trade/README.md]
+      docs: [docs/8_Project_Management/Draft/llx/flex_reconciliation.md, src/oxs/risk/post_trade/README.md]
       code: []
       tests: []
       c4: C3-risk-post-trade IBKR Flex 结单对账（计划）
@@ -2532,7 +2532,7 @@ requirements:
     staffing: 1 Developer
     expertise: 盈亏核算、日内数据
     evidence:
-      docs: [docs/5_CICD/1_Researcher_PM/next_update.md]
+      docs: [docs/8_Project_Management/Draft/llx/rebalance_time_points.md]
       code: [src/oxs/live/workflow/workflow_pf.py, src/oxs/risk/post_trade/strategy_pnl.py]
       tests: []
       c4: C3-risk-post-trade
@@ -2567,7 +2567,7 @@ requirements:
     staffing: 1 Developer + 0.3 Risk
     expertise: 基金会计、业绩展示规范
     evidence:
-      docs: [docs/5_CICD/0_Account_Owner/next_update.md, docs/6_fund_record/README.md, src/oxs/fund/README.md]
+      docs: [docs/8_Project_Management/code_next_update/llx/next_update.md, docs/8_Project_Management/Draft/llx/fund_scorecard_real_data.md, docs/6_fund_record/README.md, src/oxs/fund/README.md]
       code: [src/oxs/fund/workflow_fs.py, src/oxs/fund/accounting.py, src/oxs/fund/figures.py, src/oxs/fund/scorecard.py, src/oxs/fund/statement.py, src/oxs/fund/strategy_pages.py]
       tests: [tests/3_unit_test/fund/test_accounting.py, tests/3_unit_test/fund/test_figures.py, tests/2_integration_test/2_Local/test_fs_fund_report.py]
       c4: C3-fund
@@ -2671,8 +2671,8 @@ requirements:
     expertise: S3、IAM、SSM
     evidence:
       docs: [docs/3_architecture/Infra_architecture/I3_Storage/README.md, docs/3_architecture/Infra_architecture/I5_Security/README.md]
-      code: [infra/storage_stack.py, infra/identity_stack.py, src/oxs/runtime/storage.py]
-      tests: [tests/3_unit_test/infra/test_storage_stack.py, tests/3_unit_test/infra/test_identity_stack.py, tests/3_unit_test/runtime/test_storage.py, tests/1_end_to_end_test/test_s3_round.py]
+      code: [infra/storage_stack.py, infra/identity_stack.py, infra/security.py, src/oxs/runtime/storage.py]
+      tests: [tests/3_unit_test/infra/test_storage_stack.py, tests/3_unit_test/infra/test_identity_stack.py, tests/3_unit_test/infra/test_security.py, tests/3_unit_test/runtime/test_storage.py, tests/1_end_to_end_test/test_s3_round.py]
       c4: I3 存储、I4 身份、I5 安全
       data: D3.1 存储布局
 
@@ -2705,8 +2705,8 @@ requirements:
     expertise: CloudWatch、SNS
     evidence:
       docs: [docs/3_architecture/Infra_architecture/I6_Monitoring/README.md]
-      code: [infra/ops_stack.py, infra/alert_messages.py, infra/dashboards.py]
-      tests: [tests/3_unit_test/infra/test_ops_stack.py, tests/3_unit_test/infra/test_alert_messages.py]
+      code: [infra/ops_stack.py, infra/monitoring.py, infra/alert_messages.py, infra/dashboards.py]
+      tests: [tests/3_unit_test/infra/test_monitoring.py, tests/3_unit_test/infra/test_ops_stack.py, tests/3_unit_test/infra/test_alert_messages.py]
       c4: I6 监控
       data: CAT-9 AuditLog
 
@@ -2739,8 +2739,8 @@ requirements:
     expertise: AWS Budgets
     evidence:
       docs: [docs/3_architecture/Infra_architecture/I7_Cost/README.md, docs/3_architecture/Infra_architecture/README.md]
-      code: [infra/cost_stop.py, infra/ops_stack.py]
-      tests: [tests/3_unit_test/infra/test_cost_stop.py]
+      code: [infra/cost_stop.py, infra/cost.py, infra/monitoring.py]
+      tests: [tests/3_unit_test/infra/test_cost.py, tests/3_unit_test/infra/test_cost_stop.py, tests/3_unit_test/infra/test_monitoring.py]
       c4: I7 费用
       data: 无
 
@@ -2896,7 +2896,7 @@ examples:
       - 矩阵覆盖上面全部候选，以及 Researcher 新增的候选
       - 每一行的 point-in-time、幸存者偏差、授权都填为「是 / 否 / 待确认」，不留空
       - 采购建议写明每个数据集支持哪条研究假设或哪个策略
-      - 管理层根据建议做出采购决定，决定写进 Researcher 的 next_update
+      - 管理层根据建议做出采购决定，决定写进 docs/8_Project_Management/
       - 第一个采购的数据集按接入新数据供应商的步骤登记进 registry
 
 # ---------------------------------------------------------------- roadmap

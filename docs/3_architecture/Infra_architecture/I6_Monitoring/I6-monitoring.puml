@@ -63,7 +63,7 @@ rectangle "AWS（一个 prod 账号）" as AWS <<aws>> {
     rectangle "<b>记录停止</b>\n$res("oxs-task-stopped")\ncluster 里每个 task 停止，不发邮件" as R3 <<aws>>
   }
   rectangle "<$CloudWatchLogs{scale=0.4,color=#E7157B}>\n$aws("CloudWatch Logs") $awst("log group")\n$res("/aws/events/oxs-task-stopped")\ncluster 里每个 task 的整条停止事件\n保留 30 天" as STOPLOG <<aws>>
-  rectangle "<$CloudWatch{scale=0.4,color=#E7157B}>\n<b>$aws("CloudWatch") $awst("dashboard") $res("OXS-Infra")</b>\n13 个 section：按 C4 component 看\n运行、启动等待、耗时、成本、异常\n\n<b>$awst("dashboard") $res("OXS-Strategy")</b>\n11 个 section：每个 deployment 的\n收益、风控、执行、IBKR 对账、切换\n\n按账户、策略、deployment、task 筛选\n没有测量的写 N/A\nDeveloper 在 console 里看\n只用来看，通知不依赖它" as DASH <<aws>>
+  rectangle "<$CloudWatch{scale=0.4,color=#E7157B}>\n<b>$aws("CloudWatch") $awst("dashboard") $res("OXS-Infra")</b>\n13 个 section：按 C4 component 看\n运行、启动等待、耗时、成本、异常\n\n<b>$awst("dashboard") $res("OXS-Strategy")</b>\n11 个 section：每个 deployment 的\n收益、风控、执行、IBKR 对账、切换\n\n按账户、策略、deployment、task、\nworkflow、container、岗位筛选\n没有测量的写 N/A\nDeveloper 在 console 里看\n只用来看，通知不依赖它" as DASH <<aws>>
   rectangle "<$SimpleNotificationService{scale=0.4,color=#E7157B}>\n<b>$aws("SNS") $awst("topic") $res("oxs-cost-stop")</b>\n只有 $10 这一档发到这里\n订阅：$aws("Lambda") $res("oxs-cost-stop")" as STOPT <<aws>>
   rectangle "<$SimpleNotificationService{scale=0.4,color=#E7157B}>\n<b>$aws("SNS") $awst("topic") $res("oxs-research-stop")</b>\n只有 Bedrock 的 $3 这一档发到这里\n订阅：$aws("Lambda") $res("oxs-research-stop")" as STOPR <<aws>>
   rectangle "<$SimpleNotificationService{scale=0.4,color=#E7157B}>\n<b>$aws("SNS") $awst("topic") $res("oxs-alerts")</b>\n所有通知都发到这里\n订阅：Developer 的邮箱" as ALERTS <<aws>>

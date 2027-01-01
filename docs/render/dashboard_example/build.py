@@ -42,7 +42,7 @@ from matplotlib.patches import FancyBboxPatch
 # %%
 # Constants
 
-# Dashboards and the Region they are in (infra/ops_stack.py DASHBOARD, STRATEGY_DASHBOARD; AD-41)
+# Dashboards and the Region they are in (infra/alert_messages.py DASHBOARD, STRATEGY_DASHBOARD; AD-41)
 DASHBOARDS = ["OXS-Infra", "OXS-Strategy"]
 REGION = "eu-west-2"
 
@@ -54,11 +54,12 @@ REPLAY_PNL = Path("docs/6_fund_record/fund/fund_example/S01_futures_momentum/liv
 GUIDE = Path("docs/render/dashboard_example/reading-guide.md")
 
 # What the sample of a strategy dashboard is about, first thing on its cover: the fund, the strategy, the id of its
-# deployment in strategy/deployments.yaml, and the text to type in each filter (infra/dashboards.py VARIABLES)
+# deployment in strategy/deployments.yaml, and the option to choose in each filter (infra/dashboards.py CHOICES)
 SUBJECTS = {"OXS-Strategy": {
     "fund": "Oxford Street 示例基金（fund_example）", "strategy": "S01 期货动量（futures_momentum）",
     "deployment": "strategy_example",
-    "filters": {"Account": ".*", "Strategy": ".*", "Deployment": "^strategy_example$", "Task": ".*"}}}
+    "filters": {"Fund": "Oxford Street 示例基金", "Strategy": "S01 期货动量", "Workflow": "全部",
+                "Container": "全部", "Role": "全部"}}}
 
 # The ### headings of every section of the reading guide, in order, and the key of a dashboard's cover text
 GUIDE_HEADINGS = ["这一节回答什么问题", "每个 widget 怎么看", "异常时做什么"]
@@ -125,9 +126,11 @@ COLUMN_EXAMPLES = {
     "last_account": "STRATEGY_EXAMPLE",
     "last_cumulative_return": 0.0035,
     "last_drawdown": 0.012,
+    "last_exit_code": 0,
     "last_nav": 351234.5,
     "last_pnl": 1855.0,
     "last_success": "2026-12-24 22:48:18.018",
+    "last_seconds": 41.2,
     "last_sharpe": 1.12,
     "last_status": "active",
     "last_strategy": "strategy_example",
@@ -1085,18 +1088,17 @@ def _draw_guide(pdf, doc, section, blocks, preview):
 def _subject_blocks(name, subject):
     return ([("h3", f"在 AWS CloudWatch 上只看这个策略：{subject['fund']} · {subject['strategy']}"),
              ("bullet", f"第 1 步：登录 AWS，Region 选 {REGION}（London），打开 CloudWatch → Dashboards → {name}。"),
-             ("bullet", "第 2 步：在页面顶部的 4 个输入框里照下面填，每填一个按一次回车：")],
+             ("bullet", "第 2 步：在页面顶部的 5 个下拉框里，照下面选基金和策略，其他保持「全部」：")],
             [("bullet", "第 3 步：右上角选时间范围，默认是最近 90 天。"),
-             ("bullet", "第 4 步：看业绩。01 节表格「每个 deployment 最近一次 performance」，有净值、盈亏、累计收益、Sharpe 和回撤；"
+             ("bullet", "第 4 步：看业绩。01 节表格「PF 每个 deployment 最近一次 performance」，有净值、盈亏、累计收益、Sharpe 和回撤；"
                         "09 节表格有每个交易日的盈亏和回撤。"),
              ("bullet", f"01 节的回撤 alarm 和两张图不跟着 filter 变，总是显示全部 deployment；在图例里找 "
                         f"{subject['deployment']} 这条线。"),
-             ("bullet", "dashboard 上没有 Fund 这个 filter。一个 deployment 只属于一个基金，所以填 deployment id 就是只看"
-                        "这个基金里的这个策略。"),
+             ("bullet", "每个策略在自己的 IBKR additional account 上运行，所以选了策略就是只看这个账户。"),
              ("bullet", "dashboard 显示的是策略在 IBKR paper 账户（模拟账户）上的运行结果；示例基金报告里的收益来自回测，两边的数字不会相同。")])
 
-# First page: for a strategy dashboard first what to type in the filters; then what the sample is, where its numbers come from, whether reading pages follow the sections, and
-# the cover text of the reading guide (e.g. what to type in the filters)
+# First page: for a strategy dashboard first what to choose in the filters; then what the sample is, where its numbers come from, whether reading pages follow the sections, and
+# the cover text of the reading guide (e.g. what to choose in the filters)
 def _draw_cover(pdf, doc, preview, guided, cover):
     data = [w for s in doc["sections"] for w in s["widgets"] if w["type"] in ("log", "metric")]
     examples = sum(1 for w in data if w["example"])
@@ -1138,14 +1140,15 @@ def _draw_cover(pdf, doc, preview, guided, cover):
         y += 0.84 if i == 0 else 0.42
         if i == 0 and subject:
             y = write(before, y - 0.3)
+            step = (page_w - 2 * MARGIN - 0.3) / len(subject["filters"])
             for j, (label, value) in enumerate(subject["filters"].items()):
-                left, typed = MARGIN + 0.3 + j * 3.7, value != ".*"
-                fig.add_artist(FancyBboxPatch((left / page_w, 1 - (y + 0.85) / page_h), 3.4 / page_w, 0.7 / page_h,
-                                              boxstyle="square,pad=0", facecolor=PANEL, linewidth=2.0 if typed else 0.8,
-                                              edgecolor=EXAMPLE if typed else MUTED, transform=fig.transFigure))
+                left, chosen = MARGIN + 0.3 + j * step, value != "全部"
+                fig.add_artist(FancyBboxPatch((left / page_w, 1 - (y + 0.85) / page_h), (step - 0.2) / page_w, 0.7 / page_h,
+                                              boxstyle="square,pad=0", facecolor=PANEL, linewidth=2.0 if chosen else 0.8,
+                                              edgecolor=EXAMPLE if chosen else MUTED, transform=fig.transFigure))
                 fig.text((left + 0.12) / page_w, 1 - (y + 0.23) / page_h, label, fontsize=8, color=MUTED, va="top")
-                fig.text((left + 0.12) / page_w, 1 - (y + 0.48) / page_h, value, fontsize=13, color=TEXT, va="top",
-                         fontweight="bold" if typed else "normal")
+                fig.text((left + 0.12) / page_w, 1 - (y + 0.48) / page_h, value, fontsize=10, color=TEXT, va="top",
+                         fontweight="bold" if chosen else "normal")
             y = write(after, y + FILTER_BOX) + 0.7
     write(extra, y)
     _save(pdf, fig, preview, "00")

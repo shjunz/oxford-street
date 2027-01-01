@@ -9,9 +9,10 @@
 
 项目规则指 `.claude/rules/` 里的规则，每次会话自动加载，和下面 GitNexus 的要求同时适用：
 
-- **文档同步**（`architecture-docs.md`）：改 `src/`、`strategy/`、`infra/`、`tests/` 前先读对应的文档，改完按 `docs/` 的文件夹顺序（需求 → 核心登记 → 架构 → 运行结果 → CI/CD → 基金记录）逐个检查和更新，重新生成图；`docs/7_presentation/` 只在用户明确要求时更新。
+- **文档同步**（`architecture-docs.md`）：改 `src/`、`strategy/`、`infra/`、`tests/` 前先读对应的文档，改完按 `docs/` 的文件夹顺序（需求 → 核心登记 → 架构 → 运行结果 → CI/CD → 基金记录 → 项目管理）逐个检查和更新，重新生成图；`docs/7_presentation/` 只在用户明确要求时更新。
+- **项目管理**（`Project_Management.md`）：想法、草案、待办和贡献放在 `docs/8_Project_Management/` 的哪里、归谁、什么格式；归谁按 git 历史或正在对话的人，不按岗位。
 - **代码风格**（`code_style/`）：`common.md` 是全部 Python 代码共用的命名、导入、docstring、注释和 `# %%` 单元；`src.md`、`strategy.md`、`infra.md`、`test.md` 是对应文件夹特有的规定，处理那个文件夹的文件时才加载。
-- **文档风格**（`doc_style/`）：`common.md` 是全部中文文档共用的结构、用词和表格；`module.md`（模块 README）、`strategy_card.md`（策略卡片）、`registry.md`（需求和登记表）、`architecture.md`（架构）、`work_record.md`（待办和完成记录）、`fund_report.md`（基金）是各类文档的固定格式，处理那类文档时才加载。
+- **文档风格**（`doc_style/`）：`common.md` 是全部中文文档共用的结构、用词和表格；`module.md`（模块 README）、`strategy_card.md`（策略卡片）、`registry.md`（需求和登记表）、`architecture.md`（架构）、`work_record.md`（CI/CD 和项目管理）、`fund_report.md`（基金）是各类文档的固定格式，处理那类文档时才加载。
 
 ## 2. GitNexus 代码图谱
 

@@ -11,9 +11,13 @@
 
 系统仪表盘指 CloudWatch 上的 `OXS-Infra`，显示任务结果、费用、告警和错误，默认看最近 7 天。样例是 [OXS-Infra.pdf](OXS-Infra.pdf)，每一节后面有一页"怎么看"，写这一节回答什么问题、异常时做什么。
 
+下图说明它看什么，以及顶部 5 个下拉框各自包含哪些表：想知道一个选项包含什么，就从它那一列往下看。
+
+![OXS-Infra 的 filter](OXS-Infra-filters.svg)
+
 - **先看哪里**：第 01 节任务结果、第 02 节费用、第 13 节告警和错误。
 - **样例的数字**：2026-12-30 从 prod 读取，存在 [OXS-Infra.json](OXS-Infra.json)，去掉了账号和邮箱；标"示例数字"的部分当时还没有数据。
-- **怎么更新**：登录 AWS 后运行 `make dashboard-examples`。
+- **怎么更新**：样例在登录 AWS 后运行 `make dashboard-examples`；上面的图运行 `make dashboard-filters`，不用登录。
 
 看策略表现的 dashboard `OXS-Strategy` 在各策略的文件夹里，例如 [S01 期货动量](../fund/fund_example/S01_futures_momentum/README.md)。
 

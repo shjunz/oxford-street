@@ -182,7 +182,7 @@ Current Status & Roadmap 指已经能用的功能、现在的限制和计划。
 | --- | --- |
 | 已实现 | deployment 生命周期、rebalance、performance、IBKR 账本、对账、紧急命令；2026-12-23 起 strategy_example 在 AWS prod 用 paper 账户定时运行 |
 | 现有限制 | 只支持 IBKR paper 账户；没有报价的合约用历史日线的最近收盘价，用真实资金前改成取不到就不下单；performance 还和回测收益对比；每月费用超过 $3 的停用线时，schedule 会被自动停用（[Infra README](../../../docs/3_architecture/Infra_architecture/README.md) AD-47） |
-| 计划 | 每个调仓时间点也跑一次表现评估（[Researcher & PM 的 next_update](../../../docs/5_CICD/1_Researcher_PM/next_update.md)）；账户保证金和流动性字段、IBKR realizedPNL、订单状态变化事件、Flex 结单对账、订单类型扩展（[Risk & Trader](../../../docs/5_CICD/2_Risk_Trader/next_update.md)、[Trader](../../../docs/5_CICD/2_Risk_Trader/next_update.md) 的 next_update） |
+| 计划 | 每个调仓时间点也跑一次表现评估（[草案](../../../docs/8_Project_Management/Draft/llx/rebalance_time_points.md)）；账户保证金和流动性字段、IBKR realizedPNL、订单状态变化事件、Flex 结单对账、订单类型扩展（草案：[账户字段](../../../docs/8_Project_Management/Draft/llx/account_fields_order_events.md)、[Flex](../../../docs/8_Project_Management/Draft/llx/flex_reconciliation.md)、[订单类型](../../../docs/8_Project_Management/Draft/llx/order_types.md)） |
 | 待确认 | 一个 IBKR 账户跑多个策略时持仓怎么分（registry R8）；$3 停用线是否提高 |
 
 提出改进的方法见 [新员工阅读导航](../../../README.md) 第 4 部分。

@@ -72,7 +72,7 @@ C4 图（`docs/3_architecture/System_architecture/`）讲**程序**怎么分；�
 - **底色只表示域**：绿 = REF，蓝 = MKT，橙 = STR，粉 = EXE，米黄 = RES，青 = FND，紫 = CAT，黄 = 系统外部，灰 = 数据层或基础设施。D1、D2.1、D2.2、D3.1、D4.2 用同一套颜色，所以同一个实体在各级图上颜色相同。例外是 D4.1：深蓝卡片 = 任务名，黄色卡片 = 触发频率。
 - **文字颜色**：和 C4、I 图用同一套：AWS service（S3、EventBridge）不上色，紫底白字 = AWS 资源类型和概念（ECS task、versioning），深灰底白字 = ECS task、ECS service 的名字（`oxs-live`、`oxs-data-update`），红底白字 = 我们的命令和任务（`rebalance`、`data_update`），绿底白字 = 我们给 AWS 资源起的名字（`oxs-s3-bucket-1213`）。`.puml` 里写成 `$aws("S3")`、`$awst("ECS task")`、`$ecs("oxs-live")`、`$cmd("rebalance")`、`$res("oxs-s3-bucket-1213")`，函数在 C4 的 [render/text-colors.iuml](../System_architecture/render/text-colors.iuml)。
 - **换行**：方框文字不按宽度自动换行（`common/style.iuml` 设了 `wrapWidth 0`，C4 和 I 图也一样），每行在意思完整的地方手动写 `\n`，一行不超过约 28 个汉字。
-- **边框**：实线黑框 = 已经决定的设计；橙色点线框 = 未定义。图上只画已经决定的设计，代码还没做到的地方列在 [docs/5_CICD/](../../5_CICD/README.md) 各岗位的 `next_update.md`。
+- **边框**：实线黑框 = 已经决定的设计；橙色点线框 = 未定义。图上只画已经决定的设计，代码还没做到的地方列在 [docs/8_Project_Management/](../../8_Project_Management/README.md) 的草案和 `next_update.md`。
 - **编号**：步骤编号只有一套，定义在 [workflow_registry.md](../../2_Core_Entity/Workflow_Entity/workflow_registry.md)，任务流程图（C2_Container/9_Workflows/）、I2 计算与调度图和数据图直接用。编号由场景前缀和序号组成：LC 策略生命周期、TK 任务启动和文件存取、RB rebalance、PF performance、MD data_update、FN data_update_fed、HY research_hypothesis、BT backtest、DS daily_sim、FS 基金报告；带小数点的是子步骤，例如 RB7.2 是 RB7 的第 2 步。全表见 workflow_registry.md R4。生成图之前脚本会检查：D 图用了 workflow_registry.md 没有的编号，或 R4 的「D4」列和 D4 图不一致，就报错。
 - **一步有多个作用**：按执行顺序写成 (1)、(2)、(3)，每个占一行，不用"｜"连成一句；C4 图里的表格也一样。
 - **箭头**：每张图的图例写明本图每种箭头的含义。各图的箭头意思不同：D1 = 域和域之间的关系，D2 = 记录怎么对应，D3 = 存在哪个文件、按什么规则保留，D4.1 = 先后顺序，D4.2 = 数据流，D4.3 = 向下是先后顺序、向右是这一步读写什么。C1–C3 = 数据流，C4 = 代码依赖。图例缺箭头说明，生成图时会报错。

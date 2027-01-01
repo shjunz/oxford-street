@@ -6,7 +6,7 @@ alert_messages.py - The text of every alert e-mail, and a preview of it with a s
 #     make alert-preview                       # the e-mails with the sample event below
 #     make alert-preview EVENT=event.json      # the e-mails with a saved ECS event
 #     npx aws-cdk deploy oxs-ops -c env=prod   # put the changed texts live (from infra/)
-# ops_stack.py makes one EventBridge rule per task in TASKS, whose SNS target gets
+# monitoring.py makes one EventBridge rule per task in TASKS, whose SNS target gets
 # events.RuleTargetInput.from_multiline_text(task_stopped(task, events.EventField.from_path)),
 # gives each CloudWatch alarm its text from ALARM_DESCRIPTIONS, and hands COST_STOPPED to the
 # Lambda oxs-cost-stop and RESEARCH_STOPPED to the Lambda oxs-research-stop.
@@ -24,7 +24,7 @@ from pathlib import Path
 # Region of every resource (AD-41)
 REGION = "eu-west-2"
 
-# The two CloudWatch dashboards made by ops_stack.py (AD-60, infra/dashboards.py), and their console pages
+# The two CloudWatch dashboards made by monitoring.py (AD-60, infra/dashboards.py), and their console pages
 DASHBOARD = "OXS-Infra"
 STRATEGY_DASHBOARD = "OXS-Strategy"
 DASHBOARD_URL = f"https://{REGION}.console.aws.amazon.com/cloudwatch/home?region={REGION}#dashboards/dashboard/{DASHBOARD}"

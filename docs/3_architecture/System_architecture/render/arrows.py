@@ -52,7 +52,7 @@ MEANINGS = {
 # order shown in the legend; a view lists only the ones it draws
 CODE_STATUS = {
     "Component": "蓝底 = 已实现：代码已经写好，按图上的设计运行",
-    "Partial": "黄底 = 部分实现：代码在用，但图上的设计还有一部分没做到，缺什么见 docs/5_CICD/ 各岗位的 next_update.md",
+    "Partial": "黄底 = 部分实现：代码在用，但图上的设计还有一部分没做到，缺什么见 docs/8_Project_Management/",
     "Planned": "灰色虚线框 = 计划：已经决定、还没写的代码，箭头含义和代码文件相同",
     "TBD": "橙色点线框 = 待确认：做法还没有最终确认；没有代码的确认后才写，已有代码的是第一版，确认后可能要改",
 }

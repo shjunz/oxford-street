@@ -158,7 +158,7 @@ Current Status & Roadmap 指已经能用的功能、现在的限制和计划。
 | --- | --- |
 | 已实现 | 回测和回测报告、每日仿真、成本假设、IS / Embargo / OOS；回测只在本机运行 |
 | 现有限制 | 每日仿真没有部署，只能手动运行；只用日线，不模拟日内调仓时间点；IBKR 连续合约的日线历史很短（strategy_example 的品种从 2022-12 到 2023-12 不等），只适合演示，不能用于真实研究；回测结果不在 S3，paper 账户的报告要对比时手动上传 `backtest-returns.csv` |
-| 计划 | 每日仿真在 data_update 成功后自动运行；回测和 Pre-trade 共用同一套权重调整规则（按上限调整、回撤降仓）；回测报告改用 [策略研究](../research/README.md) 的评价指标；回测和每日仿真按调仓时间点运行（[Researcher & PM 的 next_update](../../../docs/5_CICD/1_Researcher_PM/next_update.md)） |
+| 计划 | 每日仿真在 data_update 成功后自动运行；回测和 Pre-trade 共用同一套权重调整规则（按上限调整、回撤降仓）；回测报告改用 [策略研究](../research/README.md) 的评价指标；回测和每日仿真按调仓时间点运行（[草案](../../../docs/8_Project_Management/Draft/llx/rebalance_time_points.md)） |
 | 待确认 | 每日仿真的触发方式和 ECS task definition（registry R8）；日内回测能用多长的 IBKR 日内历史 |
 
 提出改进的方法见 [新员工阅读导航](../../../README.md) 第 4 部分。

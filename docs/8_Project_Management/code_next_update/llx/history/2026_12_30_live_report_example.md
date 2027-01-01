@@ -15,6 +15,4 @@
 
 ## 2. 贡献
 
-| 需求编号 | 阶段 | 谁 | 占比 | 做了什么 | 证据 |
-| --- | --- | --- | --- | --- | --- |
-| FR-PERF-004 | 代码 | llx | 100% | 重放脚本和新的报告样例 | `docs/render/task_report_example/build.py` |
+贡献表 2027-01-01 起按人分开，在 `idea/`、`Draft/`、`code_next_update/` 里各人的 `contribution.md`，“改动”一列写“重新生成实盘报告样例（PF9）”。

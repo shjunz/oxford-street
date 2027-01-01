@@ -88,7 +88,7 @@ aws s3 cp $B . --region eu-west-2 --recursive --exclude "*" --include "*-live-tr
 
 ## 4. AWS dashboard
 
-AWS dashboard 指 CloudWatch 上的 `OXS-Strategy`，一页看完权重、订单、盈亏、风控和对账。样例是 [OXS-Strategy.pdf](aws_dashboard/OXS-Strategy.pdf)，第一页写明 4 个 filter 怎么填：`Deployment` 填 `^strategy_example$`，其他三个保持 `.*`。每一节后面有一页"怎么看"；生成它的数字在 [OXS-Strategy.json](aws_dashboard/OXS-Strategy.json)。标了"示例数字"的部分，prod 上当时还没有数据。
+AWS dashboard 指 CloudWatch 上的 `OXS-Strategy`，一页看完权重、订单、盈亏、风控和对账。每个下拉框包含哪些表，见 [OXS-Strategy 的 filter 图](../../OXS-Strategy-filters.svg)。样例是 [OXS-Strategy.pdf](aws_dashboard/OXS-Strategy.pdf)，第一页写明 filter 怎么选：`Fund` 选 `Oxford Street 示例基金`，`Strategy` 选 `S01 期货动量`，其他的保持默认（全部）。每一节后面有一页"怎么看"；生成它的数字在 [OXS-Strategy.json](aws_dashboard/OXS-Strategy.json)。标了"示例数字"的部分，prod 上当时还没有数据。
 
 ## 5. 样例怎么来的
 

@@ -1,6 +1,6 @@
 # I6 监控
 
-本文件讲监控 domain：日志、metric、dashboard、alarm、通知邮件和费用到线时的自动停用，以及人平时要做的操作。CDK 代码在 `infra/ops_stack.py`、`infra/dashboards.py`、`infra/alert_messages.py`、`infra/cost_stop.py`；费用线本身见 [I7 费用](../I7_Cost/README.md)。
+本文件讲监控 domain：日志、metric、dashboard、alarm、通知邮件和费用到线时的自动停用，以及人平时要做的操作。CDK 代码在 `infra/monitoring.py`、`infra/dashboards.py`、`infra/alert_messages.py`、`infra/cost_stop.py`；费用线本身见 [I7 费用](../I7_Cost/README.md)。
 
 AD、NFR、PD 编号（决策、非功能需求、待定）和故障模式见上一级的 [Infra README](../README.md)；7 个 domain 怎么连在一起见 [I0 AWS 总览](../I0-aws-overview.svg)。
 
@@ -12,7 +12,7 @@ AD、NFR、PD 编号（决策、非功能需求、待定）和故障模式见上
 
 ## 1. 告警与自动停用
 
-告警与自动停用指哪些情况会通知 Developer、费用到哪条线时自动停用，以及收到通知后人怎么处理。这部分在 `oxs-ops` stack（`infra/ops_stack.py`）。所有通知都发到 SNS topic `oxs-alerts`，再发邮件给 Developer，手机推送用邮件 App 的通知（AD-21、AD-37）；现在的状态和最近的历史看 dashboard `OXS-Infra`、`OXS-Strategy`（AD-60），见下面的「dashboard」。邮件写成几行能直接看懂的文字（AD-48），见下面的「通知邮件」。出错时系统怎么做见 [Infra README](../README.md) 第 4 节。
+告警与自动停用指哪些情况会通知 Developer、费用到哪条线时自动停用，以及收到通知后人怎么处理。这部分在 `oxs-ops` stack（`infra/monitoring.py`）。所有通知都发到 SNS topic `oxs-alerts`，再发邮件给 Developer，手机推送用邮件 App 的通知（AD-21、AD-37）；现在的状态和最近的历史看 dashboard `OXS-Infra`、`OXS-Strategy`（AD-60），见下面的「dashboard」。邮件写成几行能直接看懂的文字（AD-48），见下面的「通知邮件」。出错时系统怎么做见 [Infra README](../README.md) 第 4 节。
 
 | 告警 | 状态 | 怎么判断 | 什么时候通知 |
 |---|---|---|---|
@@ -50,13 +50,20 @@ SNS 邮件的标题固定是 "AWS Notification Message"，所以第一行写摘�
 
 dashboard（AD-60）：
 
-两个 dashboard 在 console 的 CloudWatch → Dashboards 里，每个 section 是一行标题加它的 widget。最上面的四个输入框是账户、策略、deployment、task 的筛选，填正则表达式，默认 `.*` 是全部；它们替换 Logs Insights 查询里的 `__oxs_account__` 这类占位符，metric 图不受影响（筛选在 console 里的效果部署后要确认）。日志里没有的值显示为空，表格的列名或 N/A 文字说明原因，不当成 0。每一步的耗时表都有平均、P95（`pct(seconds, 95)`）和最长秒数。
+两个 dashboard 在 console 的 CloudWatch → Dashboards 里，每个 section 是一行标题加它的 widget。最上面有 5 个下拉框，默认都是全部；它们替换 Logs Insights 查询里的 `__oxs_fund__` 这类占位符，metric 图和 alarm 不受影响，标题里写明（下拉框在 console 里的效果部署后要确认）：
+
+- **Fund、Strategy 下拉框**：选项是基金名和策略编号，来自 `docs/6_fund_record/fund/{基金}/fund.yaml` 的 `profiles`；查询里换成 `strategy/deployments.yaml` 里对应的 deployment id，所以日志不用加列。行情更新、新闻下载和经济假设的日志没有 deployment，由全部策略共用，选哪个都显示。账户不单独筛：每个策略一个 additional account。没有写进任何基金的策略归"没有登记基金"。新增基金或 deployment 后要部署 `oxs-ops`，选项才会更新。
+- **Workflow 下拉框**：RB、PF、MD、FN、HY。日志里没有 workflow 这一列，查询把命令或事件和数据供应商拼起来认。普通文字的日志和 ECS 停止事件只认得出 task，就显示这个 workflow 用到的 task（RB、PF：`oxs-live`、`ib-gateway`；MD：`oxs-data-update`、`ib-gateway`；FN：`oxs-data-update`；HY：`oxs-research`），所以没有单独的 Task 下拉框。
+- **Container 下拉框**：`oxs.runtime.timing.COMPONENTS` 的 9 个。每一步的耗时按日志的 `component` 列筛；只讲一个 container 的表在 `infra/dashboards.py` 里写明它属于哪个；一行是一次完整运行的表标题写"不按 container 筛"。
+- **Role 下拉框**：[roles.csv](../../../2_Core_Entity/Role_Entity/roles.csv) 的 4 个岗位。每张表在 `infra/dashboards.py` 里写明给哪些岗位看。
+
+标题前的 RB、PF、HY 表示这张表只属于这个 workflow。日志里没有的值显示为空，表格的列名或 N/A 文字说明原因，不当成 0。每一步的耗时表都有平均、P95（`pct(seconds, 95)`）和最长秒数。
 
 `OXS-Infra` 默认显示最近 7 天：
 
 | section | 内容 | 数据 |
 |---|---|---|
-| 01. Overview | alarm 状态、在运行的 deployment、每种 task 的运行结果 | alarm；`oxs_event`、`oxs_run` |
+| 01. Overview | alarm 状态、在运行的 deployment、每种 task 的运行结果、每个 workflow 最近一次运行 | alarm；`oxs_event`、`oxs_run` |
 | 02. Cost Control | Actual、Estimated、Allocated、Shared 四种成本：每个 AWS service 的账单、每个 task 和 deployment 的估算、每个 component 的估算、ib-gateway 运行分钟数的估算 | AWS/Billing；`oxs_run`、`oxs_step`；ECS service metric |
 | 03. Runtime & Scheduling | 基础设施等待（拉 image、注入密钥）和 task 运行时间、程序耗时、锁被占用的次数、EventBridge Scheduler 的调用和出错 | ECS 停止事件；`oxs_run`；AWS/Scheduler |
 | 04. Research | `oxs-research` 每一步的耗时、每次运行、当天的 LLM 费用和是否到上限；本机的研究是 N/A | `/ecs/oxs-research`；metric `LlmCost`、`LlmCapped` |
@@ -88,6 +95,8 @@ dashboard（AD-60）：
 | 11. Rebalance & Deployment History | 调仓历史、切换结算、每个 deployment 的运行结果 | `oxs_event`、`oxs_run` |
 
 上线前、实盘不足 1 个交易日时策略 metric 没有点。deployment 上线、切换后要 deploy `oxs-ops`，回撤 alarm 和 `OXS-Strategy` 的图才会加上或去掉。dashboard 只用来看；alarm、通知都不依赖它。
+
+每个下拉框包含哪些表，见 [OXS-Infra](../../../6_fund_record/infra/OXS-Infra-filters.svg) 和 [OXS-Strategy](../../../6_fund_record/fund/OXS-Strategy-filters.svg) 两张图，由 `make dashboard-filters` 从 `infra/dashboards.py` 生成。
 
 两个 dashboard 的样例 PDF 在 `docs/6_fund_record/infra/`（OXS-Infra）和 `docs/6_fund_record/fund/fund_example/S01_futures_momentum/aws_dashboard/`（OXS-Strategy）：`make dashboard-examples` 读 prod 上部署的 dashboard，逐个运行 widget 的查询、读 metric，没有数据的 widget 用示例数字并在页面上标出。`infra/dashboards.py` 加减表格的列或 metric 时，要同时改 `docs/render/dashboard_example/build.py` 的示例值，改 widget 标题或加减 section 时要同时改 `docs/render/dashboard_example/reading-guide.md`（样例 PDF 每节后面的「怎么看」）；`tests/3_unit_test/infra/test_dashboard_example.py` 会报出缺的或多的；deploy `oxs-ops` 后重新生成样例。`stats` 的别名不能和查询读的字段同名（例如 `latest(status) as status`），否则 Logs Insights 拒绝这条查询，或者丢掉用到这个字段的列。`@timestamp` 的聚合（`latest`、`min`、`max`）Logs Insights 给的是 epoch 毫秒数，查询里先命名成 `*_ms`，再用 `fromMillis` 转成时间、`display` 只显示要的列（`infra/dashboards.py` 的 `_times`）。
 
@@ -148,46 +157,46 @@ dashboard（AD-60）：
 
 | AWS service | 资源类型 | 名字 | 主要设置 | CDK 文件 |
 | --- | --- | --- | --- | --- |
-| CloudWatch | Alarm | `oxs-data-update-missing` | metric math LessThanThreshold 1，24 个周期 | `infra/ops_stack.py` |
-| CloudWatch | Alarm | `oxs-drawdown-strategy_example` | Drawdown GreaterThanOrEqualToThreshold 0.1，1 个周期 | `infra/ops_stack.py` |
-| CloudWatch | Alarm | `oxs-rebalance-audit-missing` | metric math LessThanThreshold 1，24 个周期 | `infra/ops_stack.py` |
+| CloudWatch | Alarm | `oxs-data-update-missing` | metric math LessThanThreshold 1，24 个周期 | `infra/monitoring.py` |
+| CloudWatch | Alarm | `oxs-drawdown-strategy_example` | Drawdown GreaterThanOrEqualToThreshold 0.1，1 个周期 | `infra/monitoring.py` |
+| CloudWatch | Alarm | `oxs-rebalance-audit-missing` | metric math LessThanThreshold 1，24 个周期 | `infra/monitoring.py` |
 | CloudWatch | Dashboard | `OXS-Infra` | — | `infra/dashboards.py` |
 | CloudWatch | Dashboard | `OXS-Strategy` | — | `infra/dashboards.py` |
 | CloudWatch Logs | LogGroup | `/aws/bedrock-agentcore/runtimes/oxs-research` | 保留 30 天 | `infra/compute_stack.py` |
-| CloudWatch Logs | LogGroup | `/aws/events/oxs-task-stopped` | 保留 30 天 | `infra/ops_stack.py` |
-| CloudWatch Logs | LogGroup | `/aws/lambda/oxs-cost-stop` | 保留 30 天 | `infra/ops_stack.py` |
-| CloudWatch Logs | LogGroup | `/aws/lambda/oxs-research-stop` | 保留 30 天 | `infra/ops_stack.py` |
+| CloudWatch Logs | LogGroup | `/aws/events/oxs-task-stopped` | 保留 30 天 | `infra/monitoring.py` |
+| CloudWatch Logs | LogGroup | `/aws/lambda/oxs-cost-stop` | 保留 30 天 | `infra/monitoring.py` |
+| CloudWatch Logs | LogGroup | `/aws/lambda/oxs-research-stop` | 保留 30 天 | `infra/monitoring.py` |
 | CloudWatch Logs | LogGroup | `/ecs/ib-gateway` | 保留 30 天 | `infra/compute_stack.py` |
 | CloudWatch Logs | LogGroup | `/ecs/oxs-data-update` | 保留 30 天 | `infra/compute_stack.py` |
 | CloudWatch Logs | LogGroup | `/ecs/oxs-live` | 保留 30 天 | `infra/compute_stack.py` |
 | CloudWatch Logs | LogGroup | `/ecs/oxs-research` | 保留 30 天 | `infra/compute_stack.py` |
-| CloudWatch Logs | MetricFilter | `/ecs/oxs-data-update` | /ecs/oxs-data-update → metric oxs/DataUpdateSucceeded | `infra/ops_stack.py` |
-| CloudWatch Logs | MetricFilter | `/ecs/oxs-data-update` | /ecs/oxs-data-update → metric oxs/NewsBytes | `infra/ops_stack.py` |
-| CloudWatch Logs | MetricFilter | `/ecs/oxs-data-update` | /ecs/oxs-data-update → metric oxs/NewsCapped | `infra/ops_stack.py` |
-| CloudWatch Logs | MetricFilter | `/ecs/oxs-live` | /ecs/oxs-live → metric oxs/CumulativeReturn | `infra/ops_stack.py` |
-| CloudWatch Logs | MetricFilter | `/ecs/oxs-live` | /ecs/oxs-live → metric oxs/DailyPnl | `infra/ops_stack.py` |
-| CloudWatch Logs | MetricFilter | `/ecs/oxs-live` | /ecs/oxs-live → metric oxs/Drawdown | `infra/ops_stack.py` |
-| CloudWatch Logs | MetricFilter | `/ecs/oxs-live` | /ecs/oxs-live → metric oxs/RebalanceFailed | `infra/ops_stack.py` |
-| CloudWatch Logs | MetricFilter | `/ecs/oxs-live` | /ecs/oxs-live → metric oxs/RebalanceSucceeded | `infra/ops_stack.py` |
-| CloudWatch Logs | MetricFilter | `/ecs/oxs-research` | /ecs/oxs-research → metric oxs/LlmCapped | `infra/ops_stack.py` |
-| CloudWatch Logs | MetricFilter | `/ecs/oxs-research` | /ecs/oxs-research → metric oxs/LlmCost | `infra/ops_stack.py` |
-| CloudWatch Logs | ResourcePolicy | `StopEvents/Policy/ResourcePolicy` | 允许 EventBridge 写 log group | `infra/ops_stack.py` |
-| EventBridge | Rule | `oxs-ib-gateway-stopped` | ib-gateway stopped，ENABLED | `infra/ops_stack.py` |
-| EventBridge | Rule | `oxs-oxs-data-update-stopped` | oxs-data-update stopped with an exit code other than 0，ENABLED | `infra/ops_stack.py` |
-| EventBridge | Rule | `oxs-oxs-live-stopped` | oxs-live stopped with an exit code other than 0，ENABLED | `infra/ops_stack.py` |
-| EventBridge | Rule | `oxs-oxs-research-stopped` | oxs-research stopped with an exit code other than 0，ENABLED | `infra/ops_stack.py` |
-| EventBridge | Rule | `oxs-task-stopped` | every task stop of the cluster，ENABLED | `infra/ops_stack.py` |
-| Lambda | Function | `oxs-cost-stop` | python3.12，超时 60 秒；环境变量 ALERT_TOPIC_ARN、CLUSTER、MESSAGE、SCHEDULE_GROUPS、SERVICE、STOP_GATEWAY | `infra/ops_stack.py`、`infra/cost_stop.py` |
-| Lambda | Function | `oxs-research-stop` | python3.12，超时 60 秒；环境变量 ALERT_TOPIC_ARN、CLUSTER、MESSAGE、SCHEDULE_GROUPS、SERVICE、STOP_GATEWAY | `infra/ops_stack.py`、`infra/cost_stop.py` |
-| Lambda | Permission | `CostStop/AllowInvoke:oxsopsCostStopTopicBE904DCE` | 允许 sns 调用 oxs-cost-stop | `infra/ops_stack.py` |
-| Lambda | Permission | `ResearchStop/AllowInvoke:oxsopsResearchStopTopicE667990F` | 允许 sns 调用 oxs-research-stop | `infra/ops_stack.py` |
-| SNS | Subscription | `Alerts/<e-mail>/Resource` | email 订阅 oxs-alerts | `infra/ops_stack.py` |
-| SNS | Subscription | `CostStop/CostStopTopic/Resource` | lambda 订阅 oxs-cost-stop | `infra/ops_stack.py` |
-| SNS | Subscription | `ResearchStop/ResearchStopTopic/Resource` | lambda 订阅 oxs-research-stop | `infra/ops_stack.py` |
-| SNS | Topic | `oxs-alerts` | — | `infra/ops_stack.py` |
-| SNS | Topic | `oxs-cost-stop` | — | `infra/ops_stack.py` |
-| SNS | Topic | `oxs-research-stop` | — | `infra/ops_stack.py` |
-| SNS | TopicPolicy | `Alerts/Policy/Resource` | 允许 budgets、events 发消息 | `infra/ops_stack.py` |
-| SNS | TopicPolicy | `CostStopTopic/Policy/Resource` | 允许 budgets 发消息 | `infra/ops_stack.py` |
-| SNS | TopicPolicy | `ResearchStopTopic/Policy/Resource` | 允许 budgets 发消息 | `infra/ops_stack.py` |
+| CloudWatch Logs | MetricFilter | `/ecs/oxs-data-update` | /ecs/oxs-data-update → metric oxs/DataUpdateSucceeded | `infra/monitoring.py` |
+| CloudWatch Logs | MetricFilter | `/ecs/oxs-data-update` | /ecs/oxs-data-update → metric oxs/NewsBytes | `infra/monitoring.py` |
+| CloudWatch Logs | MetricFilter | `/ecs/oxs-data-update` | /ecs/oxs-data-update → metric oxs/NewsCapped | `infra/monitoring.py` |
+| CloudWatch Logs | MetricFilter | `/ecs/oxs-live` | /ecs/oxs-live → metric oxs/CumulativeReturn | `infra/monitoring.py` |
+| CloudWatch Logs | MetricFilter | `/ecs/oxs-live` | /ecs/oxs-live → metric oxs/DailyPnl | `infra/monitoring.py` |
+| CloudWatch Logs | MetricFilter | `/ecs/oxs-live` | /ecs/oxs-live → metric oxs/Drawdown | `infra/monitoring.py` |
+| CloudWatch Logs | MetricFilter | `/ecs/oxs-live` | /ecs/oxs-live → metric oxs/RebalanceFailed | `infra/monitoring.py` |
+| CloudWatch Logs | MetricFilter | `/ecs/oxs-live` | /ecs/oxs-live → metric oxs/RebalanceSucceeded | `infra/monitoring.py` |
+| CloudWatch Logs | MetricFilter | `/ecs/oxs-research` | /ecs/oxs-research → metric oxs/LlmCapped | `infra/monitoring.py` |
+| CloudWatch Logs | MetricFilter | `/ecs/oxs-research` | /ecs/oxs-research → metric oxs/LlmCost | `infra/monitoring.py` |
+| CloudWatch Logs | ResourcePolicy | `StopEvents/Policy/ResourcePolicy` | 允许 EventBridge 写 log group | `infra/monitoring.py` |
+| EventBridge | Rule | `oxs-ib-gateway-stopped` | ib-gateway stopped，ENABLED | `infra/monitoring.py` |
+| EventBridge | Rule | `oxs-oxs-data-update-stopped` | oxs-data-update stopped with an exit code other than 0，ENABLED | `infra/monitoring.py` |
+| EventBridge | Rule | `oxs-oxs-live-stopped` | oxs-live stopped with an exit code other than 0，ENABLED | `infra/monitoring.py` |
+| EventBridge | Rule | `oxs-oxs-research-stopped` | oxs-research stopped with an exit code other than 0，ENABLED | `infra/monitoring.py` |
+| EventBridge | Rule | `oxs-task-stopped` | every task stop of the cluster，ENABLED | `infra/monitoring.py` |
+| Lambda | Function | `oxs-cost-stop` | python3.12，超时 60 秒；环境变量 ALERT_TOPIC_ARN、CLUSTER、MESSAGE、SCHEDULE_GROUPS、SERVICE、STOP_GATEWAY | `infra/monitoring.py`、`infra/cost_stop.py` |
+| Lambda | Function | `oxs-research-stop` | python3.12，超时 60 秒；环境变量 ALERT_TOPIC_ARN、CLUSTER、MESSAGE、SCHEDULE_GROUPS、SERVICE、STOP_GATEWAY | `infra/monitoring.py`、`infra/cost_stop.py` |
+| Lambda | Permission | `CostStop/AllowInvoke:oxsopsCostStopTopicBE904DCE` | 允许 sns 调用 oxs-cost-stop | `infra/monitoring.py` |
+| Lambda | Permission | `ResearchStop/AllowInvoke:oxsopsResearchStopTopicE667990F` | 允许 sns 调用 oxs-research-stop | `infra/monitoring.py` |
+| SNS | Subscription | `Alerts/<e-mail>/Resource` | email 订阅 oxs-alerts | `infra/monitoring.py` |
+| SNS | Subscription | `CostStop/CostStopTopic/Resource` | lambda 订阅 oxs-cost-stop | `infra/monitoring.py` |
+| SNS | Subscription | `ResearchStop/ResearchStopTopic/Resource` | lambda 订阅 oxs-research-stop | `infra/monitoring.py` |
+| SNS | Topic | `oxs-alerts` | — | `infra/monitoring.py` |
+| SNS | Topic | `oxs-cost-stop` | — | `infra/monitoring.py` |
+| SNS | Topic | `oxs-research-stop` | — | `infra/monitoring.py` |
+| SNS | TopicPolicy | `Alerts/Policy/Resource` | 允许 budgets、events 发消息 | `infra/monitoring.py` |
+| SNS | TopicPolicy | `CostStopTopic/Policy/Resource` | 允许 budgets 发消息 | `infra/monitoring.py` |
+| SNS | TopicPolicy | `ResearchStopTopic/Policy/Resource` | 允许 budgets 发消息 | `infra/monitoring.py` |
 <!-- resources:end -->

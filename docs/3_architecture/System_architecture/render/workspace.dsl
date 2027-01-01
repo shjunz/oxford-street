@@ -34,7 +34,7 @@
  *   container's folder; function names are in C4 only.
  *   Tag "Library" = shared code, never run on its own (dashed border).
  *   Tag "Aside" = a link left out of C2 and the busier C3 views.
- *   Every box and arrow is the decided design; what the code does not do yet is listed in docs/5_CICD/<role>/next_update.md.
+ *   Every box and arrow is the decided design; what the code does not do yet is listed in docs/8_Project_Management/.
  *   Only C3 marks the code status: no tag = implemented, "Partial" = in use, part of the design not done yet (yellow),
  *   "Planned" = decided, no code file yet (grey dashed), "TBD" = how to do it is not confirmed (orange dotted); and the
  *   deployment status: "Deployed" [prod·paper], "NotDeployed" [未部署], "LocalOnly" [只在本机]; and the business

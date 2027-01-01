@@ -18,6 +18,7 @@
 | [fund/fund_example/](fund/fund_example/README.md) | 示例基金的概要：谁出资、投资理念、回报、用过的策略 | 虚构，用来看格式；还没有真实基金 |
 | [fund/fund_example/S01_futures_momentum/](fund/fund_example/S01_futures_momentum/README.md) | S01 期货动量：理念、持仓明细、回测、每日仿真、实盘三种报告、AWS dashboard | 已上线 paper 账户 |
 | [fund/fund_example/S02_qullamaggie_breakout/](fund/fund_example/S02_qullamaggie_breakout/README.md) | S02 突破进场：理念和研究进度 | 研究中，还不能运行 |
+| [fund/OXS-Strategy-filters.svg](fund/OXS-Strategy-filters.svg) | 看策略的 dashboard `OXS-Strategy`：看什么，每个下拉框包含哪些表 | 全部基金共用 |
 | [infra/](infra/README.md) | 系统仪表盘和部署：现在部署了什么、每天几点运行、去哪里看状态 | 已部署 |
 
 - **策略编号**：每个策略一个编号 `S01`、`S02`……，写在文件夹名最前面；按建立的先后往下排，下线后也不给别的策略用，下一个是 `S03`。
@@ -39,7 +40,7 @@
 
 ## 3. 基金报告
 
-基金报告分两种，各一个文件夹：[raise_report/](fund/fund_example/raise_report/) 用来募资，[Investor_report/](fund/fund_example/Investor_report/) 给已投资的人。两个文件夹现在只放样例，不能发给投资人；还没做的部分见 [Ops 的计划](../5_CICD/3_Ops/next_update.md)。客户A、客户B 是虚拟客户，金额和费率都是虚构的，业绩来自期货动量的回测，每页都标"模拟业绩"。
+基金报告分两种，各一个文件夹：[raise_report/](fund/fund_example/raise_report/) 用来募资，[Investor_report/](fund/fund_example/Investor_report/) 给已投资的人。两个文件夹现在只放样例，不能发给投资人；还没做的部分见 [草案](../8_Project_Management/Draft/llx/fund_report_redesign.md)。客户A、客户B 是虚拟客户，金额和费率都是虚构的，业绩来自期货动量的回测，每页都标"模拟业绩"。
 
 | 文件 | 给谁看 | 内容 |
 | --- | --- | --- |
@@ -52,10 +53,11 @@
 
 ## 4. 样例怎么生成
 
-样例由下面三个命令生成，在仓库根目录运行。报告或 dashboard 的格式改了，同一个 PR 里重新生成对应的样例。
+样例和说明图由下面四个命令生成，在仓库根目录运行。报告或 dashboard 的格式改了，同一个 PR 里重新生成对应的样例。
 
 | 命令 | 生成什么 | 需要什么 |
 | --- | --- | --- |
 | `make task-report-examples` | `fund/fund_example/S01_futures_momentum/` 的 `backtest_report/`、`daily_sim_report/`、`live_report/` | 本机 gold，约 30 秒 |
 | `make fund-scorecard-example` | `fund/fund_example/` 的 `raise_report/`、`Investor_report/`，以及基金概要里的投资人表和回报表 | 本机 gold 里 6 个品种的日线；在上一个命令之后运行 |
 | `make dashboard-examples` | `infra/`、`fund/fund_example/S01_futures_momentum/aws_dashboard/` | 登录 AWS；加 `FROM_JSON=1` 只重画 PDF，不用登录 |
+| `make dashboard-filters` | `infra/OXS-Infra-filters.svg`、`fund/OXS-Strategy-filters.svg` | 本机的 `cdk synth`，不用登录；`make infra-diagrams` 也会运行它 |

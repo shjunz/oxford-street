@@ -1,26 +1,20 @@
 """
-identity_stack.py - The task roles and the SSM connection settings.
+identity_stack.py - Stack oxs-identity: the task roles, and the SSM connection settings (security.py).
 """
 
 # The design is I4 and I5 (docs/3_architecture/Infra_architecture/I4_Identity/, I5_Security/). Fargate reads every
 # login and connection setting with the task execution role before the container starts
 # (AD-9); the code itself can only reach the bucket (AD-10).
-#
-# Two kinds of values are put in by hand once, so they are never in git:
-#     /oxs/ibkr/{MODE}_TWS_USERID, _TWS_PASSWORD   SecureString, the IBKR login per trading mode
-#                                                   (AD-56: ib-gateway reads the pair of trading_mode)
-#     /oxs/ibkr/IBKR_{ACCOUNT}_ACCOUNT_ID           the paper account id DU..., one per account
-# CloudFormation cannot create SecureString parameters, and the ACCOUNT_ID parameters are not
-# in the template either, so a deploy never overwrites them.
+# The settings themselves, and which ones are put in by hand, are in security.py.
 
 # %%
 # Imports
 import aws_cdk as cdk
 from aws_cdk import aws_iam as iam
 from aws_cdk import aws_s3 as s3
-from aws_cdk import aws_ssm as ssm
 
-from deploy_config import DATA_TASK, GATEWAY, GATEWAY_HOST, RESEARCH_TASK, SSM_PREFIX, TRACE_LOG_GROUP, ssm_name
+import security
+from deploy_config import DATA_TASK, GATEWAY, RESEARCH_TASK, SSM_PREFIX, TRACE_LOG_GROUP
 
 # %%
 # Constants
@@ -74,12 +68,8 @@ class IdentityStack(cdk.Stack):
     def __init__(self, scope, construct_id, env_config, **kwargs):
         super().__init__(scope, construct_id, **kwargs)
 
-        # Connection settings that are not secret, one set per account (AD-9); ACCOUNT_ID is by hand
-        for account, base in sorted(env_config.client_id_base.items()):
-            values = {"HOST": GATEWAY_HOST, "PORT": str(env_config.gateway_port), "CLIENT_ID": str(base)}
-            for key, value in values.items():
-                ssm.StringParameter(self, f"{account}{key}", parameter_name=ssm_name(account, key),
-                                    string_value=value, tier=ssm.ParameterTier.STANDARD)
+        # Connection settings Fargate injects into the containers (I5)
+        security.build(self, env_config)
 
         # Task execution role: only used to start the containers
         self.execution_role = iam.Role(

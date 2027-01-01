@@ -6,7 +6,7 @@ skinparam defaultTextAlignment left
 
 title
 <size:24><b>T3 单元测试：基础设施</b></size>
-<size:15><plain>每个测试文件测哪段代码、检查什么。10 个文件，119 个测试；代码在 infra/</plain></size>
+<size:15><plain>每个测试文件测哪段代码、检查什么。14 个文件，170 个测试；代码在 infra/</plain></size>
 end title
 
 top to bottom direction
@@ -35,16 +35,20 @@ skinparam rectangle<<blank>> {
 rectangle "<size:17><b>infra/</b></size>　<size:14>AWS 资源、告警、dashboard 和 CI 检查</size>" as B0_ $C_PIPE {
   rectangle "<size:15><b>test_network_stack.py</b></size>　<color:#555555>4 个</color>\n<color:#555555>测　infra/network_stack.py</color>\n• 只有 IB Gateway 的 task 能连它\n• S3 走内部通道" as C0_0 <<card>> #E3F2FD
   rectangle "<size:15><b>test_storage_stack.py</b></size>　<color:#555555>2 个</color>\n<color:#555555>测　infra/storage_stack.py</color>\n• bucket 私有、保留旧版本\n• 保留期限正确" as C0_1 <<card>> #E3F2FD
-  rectangle "<size:15><b>test_identity_stack.py</b></size>　<color:#555555>9 个</color>\n<color:#555555>测　infra/identity_stack.py</color>\n• 每个 task 只能写自己的文件夹\n• 登录信息不出现在模板里" as C0_2 <<card>> #E3F2FD
-  rectangle "<size:15><b>test_compute_stack.py</b></size>　<color:#555555>27 个</color>\n<color:#555555>测　infra/compute_stack.py</color>\n• schedule 的时间和命令正确\n• 只运行启用的策略\n• 同时只有一个 IB Gateway" as C0_3 <<card>> #E3F2FD
-  rectangle "<size:15><b>test_ops_stack.py</b></size>　<color:#555555>29 个</color>\n<color:#555555>测　infra/ops_stack.py</color>\n<color:#555555>　　dashboards.py</color>\n• 每个 task 都有告警\n• 只有两个 dashboard\n• 费用上限的设置正确" as C0_4 <<card>> #E3F2FD
-  rectangle "<size:15><b>test_alert_messages.py</b></size>　<color:#555555>11 个</color>\n<color:#555555>测　infra/alert_messages.py</color>\n• 告警邮件写明 task、退出码和日志\n• 文字不超过 CloudWatch 的长度" as C0_5 <<card>> #E3F2FD
-  rectangle "<size:15><b>test_cost_stop.py</b></size>　<color:#555555>3 个</color>\n<color:#555555>测　infra/cost_stop.py</color>\n• 超过上限就停用 schedule\n• 停研究时不影响交易\n<color:#B35C00>假的：AWS</color>" as C0_6 <<card>> #FFE8D6
-  rectangle "<size:15><b>test_deploy_config.py</b></size>　<color:#555555>16 个</color>\n<color:#555555>测　infra/deploy_config.py</color>\n• 缺设置时不能部署\n• 一个账户只部署一个策略\n• 模板策略从不部署\n<color:#B35C00>假的：本机设置</color>" as C0_7 <<card>> #FFE8D6
-  rectangle "<size:15><b>test_dashboard_example.py</b></size>　<color:#555555>12 个</color>\n<color:#555555>测　docs/render/dashboard_example/build.py</color>\n• 每一列都有示例值\n• 样例里没有账户号" as C0_8 <<card>> #E3F2FD
-  rectangle "<size:15><b>test_role_scope.py</b></size>　<color:#555555>6 个</color>\n<color:#555555>测　.github/scripts/role_scope.py</color>\n• 改别的岗位的文件会被拦下\n• 负责人批准后才通过\n<color:#B35C00>假的：GitHub</color>" as C0_9 <<card>> #FFE8D6
-  rectangle " " as C0_10 <<blank>>
-  rectangle " " as C0_11 <<blank>>
+  rectangle "<size:15><b>test_identity_stack.py</b></size>　<color:#555555>7 个</color>\n<color:#555555>测　infra/identity_stack.py</color>\n• 每个 task 只能写自己的文件夹\n• IB Gateway 的 role 没有权限" as C0_2 <<card>> #E3F2FD
+  rectangle "<size:15><b>test_security.py</b></size>　<color:#555555>2 个</color>\n<color:#555555>测　infra/security.py</color>\n• 登录信息不出现在模板里\n• 账户号不出现在模板里" as C0_3 <<card>> #E3F2FD
+  rectangle "<size:15><b>test_compute_stack.py</b></size>　<color:#555555>27 个</color>\n<color:#555555>测　infra/compute_stack.py</color>\n• schedule 的时间和命令正确\n• 只运行启用的策略\n• 同时只有一个 IB Gateway" as C0_4 <<card>> #E3F2FD
+  rectangle "<size:15><b>test_ops_stack.py</b></size>　<color:#555555>58 个</color>\n<color:#555555>测　infra/ops_stack.py</color>\n<color:#555555>　　dashboards.py</color>\n• 只有两个 dashboard\n• 每张表跟着下拉框筛，或标题写明不筛" as C0_5 <<card>> #E3F2FD
+  rectangle "<size:15><b>test_monitoring.py</b></size>　<color:#555555>14 个</color>\n<color:#555555>测　infra/monitoring.py</color>\n• 每个 task 都有告警\n• 周末不误报\n• 停研究时不影响交易的 schedule" as C0_6 <<card>> #E3F2FD
+  rectangle "<size:15><b>test_cost.py</b></size>　<color:#555555>1 个</color>\n<color:#555555>测　infra/cost.py</color>\n• 费用上限的设置正确\n• Bedrock 单独算" as C0_7 <<card>> #E3F2FD
+  rectangle "<size:15><b>test_alert_messages.py</b></size>　<color:#555555>11 个</color>\n<color:#555555>测　infra/alert_messages.py</color>\n• 告警邮件写明 task、退出码和日志\n• 文字不超过 CloudWatch 的长度" as C0_8 <<card>> #E3F2FD
+  rectangle "<size:15><b>test_cost_stop.py</b></size>　<color:#555555>3 个</color>\n<color:#555555>测　infra/cost_stop.py</color>\n• 超过上限就停用 schedule\n• 停研究时不影响交易\n<color:#B35C00>假的：AWS</color>" as C0_9 <<card>> #FFE8D6
+  rectangle "<size:15><b>test_deploy_config.py</b></size>　<color:#555555>16 个</color>\n<color:#555555>测　infra/deploy_config.py</color>\n• 缺设置时不能部署\n• 一个账户只部署一个策略\n• 模板策略从不部署\n<color:#B35C00>假的：本机设置</color>" as C0_10 <<card>> #FFE8D6
+  rectangle "<size:15><b>test_dashboard_example.py</b></size>　<color:#555555>12 个</color>\n<color:#555555>测　docs/render/dashboard_example/build.py</color>\n• 每一列都有示例值\n• 样例里没有账户号" as C0_11 <<card>> #E3F2FD
+  rectangle "<size:15><b>test_dashboard_filters.py</b></size>　<color:#555555>7 个</color>\n<color:#555555>测　docs/render/dashboard_filters/build.py</color>\n• filter 说明图和现在的 dashboard 一致" as C0_12 <<card>> #E3F2FD
+  rectangle "<size:15><b>test_role_scope.py</b></size>　<color:#555555>6 个</color>\n<color:#555555>测　.github/scripts/role_scope.py</color>\n• 改别的岗位的文件会被拦下\n• 负责人批准后才通过\n<color:#B35C00>假的：GitHub</color>" as C0_13 <<card>> #FFE8D6
+  rectangle " " as C0_14 <<blank>>
+  rectangle " " as C0_15 <<blank>>
 }
 
 C0_0 -[hidden]down-> C0_4
@@ -55,5 +59,9 @@ C0_4 -[hidden]down-> C0_8
 C0_5 -[hidden]down-> C0_9
 C0_6 -[hidden]down-> C0_10
 C0_7 -[hidden]down-> C0_11
+C0_8 -[hidden]down-> C0_12
+C0_9 -[hidden]down-> C0_13
+C0_10 -[hidden]down-> C0_14
+C0_11 -[hidden]down-> C0_15
 
 @enduml

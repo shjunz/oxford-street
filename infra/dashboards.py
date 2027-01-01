@@ -13,10 +13,13 @@ dashboards.py - Sections and widgets of the two CloudWatch dashboards OXS-Infra 
 # %%
 # Imports
 import aws_cdk as cdk
+import yaml
 from aws_cdk import aws_cloudwatch as cloudwatch
 
 from compute_stack import DATA_SIZE, GATEWAY_SIZE, LIVE_SIZE, RESEARCH_SIZE
-from deploy_config import CLUSTER, DATA_TASK, GATEWAY, LIVE_TASK, RESEARCH_TASK, log_group
+from deploy_config import CLUSTER, DATA_TASK, GATEWAY, LIVE_TASK, REPO_ROOT, RESEARCH_TASK, STRATEGY_ROOT, log_group
+from oxs.live.deployments import REGISTRY, load_registry
+from oxs.runtime.timing import COMPONENTS
 
 # %%
 # Constants
@@ -58,12 +61,96 @@ RESEARCH_LOG = log_group(RESEARCH_TASK)
 GATEWAY_LOG = log_group(GATEWAY)
 TASK_LOGS = {LIVE_LOG: LIVE_HOURLY / 3600, DATA_LOG: DATA_HOURLY / 3600, RESEARCH_LOG: RESEARCH_HOURLY / 3600}
 
-# Filters (dashboard pattern variables): the dashboard replaces each token by the text typed in, .* by default
-VARIABLES = {"account": "Account", "strategy": "Strategy", "deployment": "Deployment", "task": "Task"}
+# Funds: fund.yaml per folder, and the label of the strategies no fund.yaml names
+FUND_ROOT = REPO_ROOT / "docs" / "6_fund_record" / "fund"
+NO_FUND = "没有登记基金"
+
+# Filters (dashboard pattern variables), each a dropdown: the dashboard replaces its token by the value of the option
+# chosen, .* (everything) by default
+VARIABLES = {"fund": "Fund", "strategy": "Strategy", "workflow": "Workflow", "container": "Container", "role": "Role"}
 TOKEN = "__oxs_{}__"
-FILTER = " and ".join(f'coalesce({field}, "-") like /{TOKEN.format(field)}/'
-                      for field in ("account", "strategy", "deployment"))
-TASK_FILTER = f"@log like /{TOKEN.format('task')}/"
+
+# Filters on whose lines they are: both options stand for deployment ids, the only one of the two the lines name. A line
+# without a deployment (market data, news, hypotheses) is shared by every strategy and compared as "-"
+OWNER_KEYS = ("fund", "strategy")
+OWNER_FILTER = " and ".join(f'coalesce(deployment, "-") like /{TOKEN.format(key)}/' for key in OWNER_KEYS)
+
+# Workflows that run on AWS: the option shown, the regular expression of their lines, and the tasks they use. A line
+# has no workflow column, so WORKFLOW_KEY joins what it has into "command:provider" (step and run lines) or
+# "event:provider" (events); plain text and stop events only name the task, so they show for every workflow that uses it
+WORKFLOW_KEY = 'concat(coalesce(command, oxs_event, "-"), ":", coalesce(provider, "-"))'
+WORKFLOWS = {
+    "RB": ("RB 调仓", "^(rebalance|deployment):", (LIVE_TASK, GATEWAY)),
+    "PF": ("PF 表现评估", "^(performance|reconciliation|settlement):", (LIVE_TASK, GATEWAY)),
+    "MD": ("MD 行情数据更新", "^data_update:ibkr$", (DATA_TASK, GATEWAY)),
+    "FN": ("FN Fed 新闻下载", "^(data_update:fed$|news:)", (DATA_TASK,)),
+    "HY": ("HY 经济假设", "^(research_hypothesis|hypothesis|llm_call):", (RESEARCH_TASK,)),
+}
+
+# Roles that read the tables: tag and name of docs/2_Core_Entity/Role_Entity/roles.csv; who reads what follows
+# role-data.csv next to it
+ROLES = {"Account": "Account Owner", "ResearcherPM": "Researcher & PM", "RiskTrader": "Risk & Trader", "Ops": "Ops"}
+
+# Fund and strategy of every deployment, the closed ones too: their logs are kept after they end
+def fund_options(deployments, root=FUND_ROOT):
+    """
+    Options of the Fund and Strategy filters: the profiles of each fund.yaml say which strategies the fund
+    runs, deployments.yaml says under which ids.
+
+    Parameters
+    ----------
+    deployments : list of Deployment
+        Every deployment (oxs.live.deployments.load_registry).
+    root : Path
+        Folder of the fund folders; only the example fund is in git.
+
+    Returns
+    -------
+    funds, strategies : dict of str to str
+        Label -> regular expression of its deployment ids, and of the "-" of the lines every strategy
+        shares. A strategy without a fund is under NO_FUND and has
+        its folder name as label, so no deployment is left out.
+
+    Raises
+    ------
+    ValueError
+        If two funds run the same deployed strategy: the deployments then cannot be told apart.
+    """
+
+    owners = {}
+    for path in sorted(root.glob("*/fund.yaml")):
+        fund = yaml.safe_load(path.read_text(encoding="utf-8"))
+        for strategy, profile in (fund.get("profiles") or {}).items():
+            owners.setdefault(strategy, []).append((fund["name"], f"{profile['id']} {profile['name']}"))
+
+    funds, strategies = {}, {}
+    for d in sorted(deployments, key=lambda d: d.id):
+        owner = owners.get(d.strategy, [(NO_FUND, d.strategy)])
+        if len(owner) > 1:
+            raise ValueError(f"{d.strategy} is in more than one fund: {', '.join(name for name, _ in owner)}")
+        funds.setdefault(owner[0][0], []).append(d.id)
+        strategies.setdefault(owner[0][1], []).append(d.id)
+
+    return tuple({label: f"^({'|'.join(ids)}|-)$" for label, ids in sorted(x.items())} for x in (funds, strategies))
+
+FUNDS, STRATEGIES = fund_options(load_registry(STRATEGY_ROOT / REGISTRY))
+
+# Options of each filter, as label: value, a regular expression; no container or role is a part of another one. A new
+# deployment or fund needs a deploy of oxs-ops
+ALL = "全部"
+CHOICES = {
+    "fund": {ALL: ".*", **FUNDS},
+    "strategy": {ALL: ".*", **STRATEGIES},
+    "workflow": {ALL: ".*", **{label: f"{lines}|({'|'.join(tasks)})$" for label, lines, tasks in WORKFLOWS.values()}},
+    "container": {ALL: ".*", **{name: name for name in COMPONENTS}},
+    "role": {ALL: ".*", **{name: tag for tag, name in ROLES.items()}},
+}
+
+# Container of a table whose lines name their own in the column component
+BY_LINE = "component"
+
+# End of the title of a graph, alarm or table that no filter changes
+UNFILTERED = "（不跟着 filter 变）"
 
 # Time ranges the dashboards open with
 INFRA_RANGE = "-P7D"
@@ -120,8 +207,28 @@ def _missing(text, width=24, height=2):
     """
     return cloudwatch.TextWidget(markdown=NOT_MEASURED.format(text), width=width, height=height)
 
-# Logs Insights table; the account, strategy and deployment filters (or the task filter) follow the first line
-def _logs(title, groups, lines, width=12, height=6, task=False):
+# Filter on a fixed text of the table: no line has the field oxs_table, so coalesce always gives the text
+def _fixed(key, text):
+    """
+    Condition that keeps every line of a table, or none, by what the table is about.
+
+    Parameters
+    ----------
+    key : str
+        Filter, a key of VARIABLES.
+    text : str
+        What the filter is compared with, e.g. the container of the table.
+
+    Returns
+    -------
+    condition : str
+        Logs Insights condition.
+    """
+    return f'coalesce(oxs_table, "{text}") like /{TOKEN.format(key)}/'
+
+# Logs Insights table; the filters follow the first line, and the title says which dropdowns do not change it
+def _logs(title, groups, lines, container, roles, width=12, height=6, owner=True,
+          workflow=WORKFLOW_KEY):
     """
     Logs Insights table with the dashboard filters.
 
@@ -132,18 +239,39 @@ def _logs(title, groups, lines, width=12, height=6, task=False):
     groups : iterable of str
         Log groups to query.
     lines : list of str
-        Query lines; the filter goes after the first one.
+        Query lines; the filters go after the first one.
+    container : str or None
+        Container the table is about (several joined by a comma), BY_LINE to compare the column component of
+        each line, None for a table whose rows are whole runs or cover every container.
+    roles : tuple of str
+        Who reads the table, keys of ROLES.
     width, height : int
         Size on the 24-column grid.
-    task : bool
-        True to filter by task instead of account, strategy and deployment.
+    owner : bool
+        True to filter by fund and strategy; False for lines that never name a deployment.
+    workflow : str
+        What the Workflow filter is compared with: WORKFLOW_KEY, or the field that ends with the task name for
+        lines without a command or event (@log, the log group; detail.group of a stop event).
 
     Returns
     -------
     widget : cloudwatch.LogQueryWidget
         The table.
     """
-    lines = [lines[0], f"filter {TASK_FILTER if task else FILTER}", *lines[1:]]
+
+    conditions = [OWNER_FILTER] if owner else []
+    conditions.append(f"{workflow} like /{TOKEN.format('workflow')}/")
+    if container == BY_LINE:
+        conditions.append(f'coalesce({BY_LINE}, "-") like /{TOKEN.format("container")}/')
+    elif container is not None:
+        conditions.append(_fixed("container", container))
+    conditions.append(_fixed("role", ", ".join(roles)))
+
+    missing = [*(() if owner else OWNER_KEYS), *(() if container is not None else ("container",))]
+    if missing:
+        title += f"（不按 {'、'.join(missing)} 筛）"
+    lines = [lines[0], *(f"filter {c}" for c in conditions), *lines[1:]]
+
     return cloudwatch.LogQueryWidget(title=title, log_group_names=list(groups), query_lines=lines,
                                      width=width, height=height, view=cloudwatch.LogQueryVisualizationType.TABLE)
 
@@ -206,10 +334,10 @@ def _steps(component, width=12):
         "stats count(*) as runs, avg(seconds) as avg_s, pct(seconds, 95) as p95_s, max(seconds) as max_s"
         " by oxs_step, command",
         "sort max_s desc",
-    ], width=width)
+    ], BY_LINE, ("Ops",), width=width)
 
 # Lines of one oxs_event kind
-def _events(title, kind, fields, width=12):
+def _events(title, kind, fields, container, roles, width=12):
     """
     Table of the newest lines of one event.
 
@@ -221,6 +349,10 @@ def _events(title, kind, fields, width=12):
         Value of oxs_event.
     fields : iterable of str
         Fields shown after @timestamp.
+    container : str
+        Container the table is about, as _logs takes it.
+    roles : tuple of str
+        Who reads the table, keys of ROLES.
     width : int
         Columns of the 24-column grid.
 
@@ -229,7 +361,8 @@ def _events(title, kind, fields, width=12):
     widget : cloudwatch.LogQueryWidget
         The table.
     """
-    return _logs(title, [LIVE_LOG], [f'filter oxs_event = "{kind}"', *_newest(fields)], width=width)
+    return _logs(title, [LIVE_LOG], [f'filter oxs_event = "{kind}"', *_newest(fields)], container, roles,
+                 width=width)
 
 # Estimated cost of the runs of one task: run seconds times the price per second of its size, and
 # the run time outside every step
@@ -257,7 +390,7 @@ def _run_cost(group, by, width=12):
         "stats count(*) as runs, sum(seconds) as total_s, sum(outside_s) as outside_steps_s,"
         f" sum(usd) as estimated_usd by {by}",
         "sort estimated_usd desc",
-    ], width=width)
+    ], "ETL" if group == DATA_LOG else None, ("Ops",), width=width)
 
 # Estimated cost per component: only top-level steps (depth 0) count, so nested steps are never counted twice
 def _component_cost(group, width=12):
@@ -281,16 +414,17 @@ def _component_cost(group, width=12):
         f"fields seconds * {TASK_LOGS[group]:.10f} as usd",
         "stats sum(seconds) as total_s, sum(usd) as estimated_usd by component, command",
         "sort estimated_usd desc",
-    ], width=width)
+    ], BY_LINE, ("Ops",), width=width)
 
 # %%
 # Variables
 
-# Account, strategy, deployment and task filters of a dashboard
+# Filters of a dashboard: one dropdown each
 def variables():
     """
     Pattern variables of the filters: each replaces its token in every query
-    of the dashboard by the text typed in; .* (everything) by default.
+    of the dashboard by the value of the option chosen; .* (everything) by
+    default.
 
     Returns
     -------
@@ -298,9 +432,15 @@ def variables():
         One per VARIABLES entry.
     """
 
+    # Options of one filter
+    def options(key):
+        return cloudwatch.Values.from_values(
+            *(cloudwatch.VariableValue(label=label, value=value) for label, value in CHOICES[key].items()))
+
     return [cloudwatch.DashboardVariable(
-        id=key, type=cloudwatch.VariableType.PATTERN, input_type=cloudwatch.VariableInputType.INPUT,
-        value=TOKEN.format(key), label=label, default_value=cloudwatch.DefaultValue.value(".*"), visible=True)
+        id=key, type=cloudwatch.VariableType.PATTERN, value=TOKEN.format(key), label=label,
+        default_value=cloudwatch.DefaultValue.value(".*"), visible=True,
+        input_type=cloudwatch.VariableInputType.SELECT, values=options(key))
         for key, label in VARIABLES.items()]
 
 # %%
@@ -354,8 +494,8 @@ def infra_sections(alarms, counts, stop_events, cost_stop_log, stop_query, error
             expression=f"SEARCH('{{{namespace}}} MetricName=\"{name}\"', '{statistic}', {seconds})",
             label="", period=cdk.Duration.seconds(seconds), search_region=region)
 
-    alarm_widget = (cloudwatch.AlarmStatusWidget(title="alarm 状态", alarms=alarms, width=8, height=6) if alarms
-                    else _missing("没有 alarm：schedules_enabled 是 false 或没有上线的 deployment", width=8, height=6))
+    alarm_widget = (cloudwatch.AlarmStatusWidget(title=f"alarm 状态{UNFILTERED}", alarms=alarms, width=8, height=6)
+                    if alarms else _missing("没有 alarm：schedules_enabled 是 false 或没有上线的 deployment", width=8, height=6))
     # ECS sends the service metrics once a minute while ib-gateway runs: minutes running × the hourly price
     gateway_cost = cloudwatch.MathExpression(
         expression=f"SUM(m) / 60 * {GATEWAY_HOURLY}", label=f"{GATEWAY}（USD）",
@@ -365,17 +505,23 @@ def infra_sections(alarms, counts, stop_events, cost_stop_log, stop_query, error
     return [
         ("01. Overview", [
             alarm_widget,
-            _logs("在运行的 deployment（最近一次运行时的状态）", [LIVE_LOG], [
+            _logs("RB 在运行的 deployment（最近一次运行时的状态）", [LIVE_LOG], [
                 'filter oxs_event = "deployment"',
                 "stats latest(status) as last_status, latest(account) as last_account, latest(strategy) as last_strategy,"
                 " latest(@timestamp) as last_run_ms by deployment",
                 *_times(["last_run"], ["deployment", "last_status", "last_account", "last_strategy", "last_run"]),
-            ], width=8),
+            ], "Live", ("Ops", "ResearcherPM"), width=8),
             _logs("task 运行结果（次数）", TASK_LOGS, [
                 "filter ispresent(oxs_run)",
                 "stats count(*) as runs by oxs_run, exit_code, coalesce(deployment, provider) as owner",
                 "sort runs desc",
-            ], width=8),
+            ], None, ("Ops",), width=8),
+            _logs("每个 workflow 最近一次运行（退出码、秒）", TASK_LOGS, [
+                "filter ispresent(oxs_run)",
+                "stats latest(exit_code) as last_exit_code, latest(seconds) as last_seconds,"
+                " latest(@timestamp) as last_run_ms by command, provider",
+                *_times(["last_run"], ["command", "provider", "last_run", "last_exit_code", "last_seconds"]),
+            ], None, ("Ops",), width=24),
         ]),
         ("02. Cost Control", [
             cloudwatch.TextWidget(width=24, height=3, markdown=(
@@ -386,10 +532,10 @@ def infra_sections(alarms, counts, stop_events, cost_stop_log, stop_query, error
                 "含 public IPv4）。**Allocated**：oxs-live 的估算成本按发起运行的 deployment、account 和 component "
                 "归属，component 只算最外层步骤，嵌套步骤不重复计算。**Shared**：ib-gateway、oxs-data-update、oxs-research、S3、"
                 "CloudWatch 由所有 deployment 共用，不分摊，单独显示。")),
-            cloudwatch.GraphWidget(title="Actual：每个 AWS service 本月累计（USD）", width=12, height=6,
+            cloudwatch.GraphWidget(title=f"Actual：每个 AWS service 本月累计（USD）{UNFILTERED}", width=12, height=6,
                                    left=[search("AWS/Billing,Currency,ServiceName", "EstimatedCharges", "Maximum",
                                                 21600, "us-east-1")]),
-            cloudwatch.SingleValueWidget(title=f"Shared：{GATEWAY} 运行分钟数的估算成本（所选时间范围）",
+            cloudwatch.SingleValueWidget(title=f"Shared：{GATEWAY} 运行分钟数的估算成本（所选时间范围）{UNFILTERED}",
                                          metrics=[gateway_cost], set_period_to_time_range=True, width=12, height=6),
             _run_cost(LIVE_LOG, "deployment, account, strategy, oxs_run"),
             _run_cost(DATA_LOG, "provider, oxs_run"),
@@ -405,26 +551,28 @@ def infra_sections(alarms, counts, stop_events, cost_stop_log, stop_query, error
                       " (toMillis(detail.stoppedAt) - toMillis(detail.startedAt)) / 1000 as run_s",
                       "stats count(*) as tasks, avg(wait_s) as avg_wait_s, max(wait_s) as max_wait_s,"
                       " avg(run_s) as avg_run_s by task",
-                  ], task=True),
+                  ], None, ("Ops",), owner=False, workflow="detail.group"),
             _logs("程序耗时（秒，oxs_run；steps_s 是最外层步骤之和）", TASK_LOGS, [
                 "filter ispresent(oxs_run)",
                 "stats count(*) as runs, avg(seconds) as avg_s, pct(seconds, 95) as p95_s, max(seconds) as max_s,"
                 " avg(steps_seconds) as steps_s by oxs_run",
-            ]),
+            ], None, ("Ops",)),
             _logs("锁：被另一个 task 占着（次数）", TASK_LOGS, [
                 "filter @message like /another task is running, lock|lock was taken over|lock not removed/",
                 "stats count(*) as times by bin(1d)",
-            ], width=8, task=True),
-            cloudwatch.GraphWidget(title="EventBridge Scheduler：调用、目标出错（次）", width=8, height=6, left=[
+            ], "Runtime", ("Ops",), width=8, owner=False, workflow="@log"),
+            cloudwatch.GraphWidget(title=f"EventBridge Scheduler：调用、目标出错（次）{UNFILTERED}", width=8, height=6, left=[
                 search("AWS/Scheduler", name, "Sum", 3600) for name in ("InvocationAttemptCount", "TargetErrorCount")]),
             _missing("oxs-live、oxs-data-update、oxs-research 的 CPU、内存：没有 Container Insights（AD-40），"
                      f"只有 {GATEWAY} service 的（08 节）", width=8, height=6),
         ]),
         ("04. Research", [
             _steps("Research"),
-            _logs("oxs-research 每次运行（秒、退出码）", [RESEARCH_LOG], [
-                "filter ispresent(oxs_run)", *_newest(["exit_code", "seconds", "steps_seconds"])]),
-            cloudwatch.GraphWidget(title="Amazon Bedrock：当天的 LLM 费用（USD）、是否到每天的上限", width=12, height=6,
+            _logs("HY oxs-research 每次运行（秒、退出码）", [RESEARCH_LOG], [
+                "filter ispresent(oxs_run)", *_newest(["exit_code", "seconds", "steps_seconds"])],
+                  "Research", ("Ops",)),
+            cloudwatch.GraphWidget(title=f"Amazon Bedrock：当天的 LLM 费用（USD）、是否到每天的上限{UNFILTERED}",
+                                   width=12, height=6,
                                    left=[cloudwatch.Metric(namespace="oxs", metric_name="LlmCost",
                                                            dimensions_map={"Research": "hypothesis"},
                                                            statistic="Maximum", period=cdk.Duration.days(1))],
@@ -432,17 +580,18 @@ def infra_sections(alarms, counts, stop_events, cost_stop_log, stop_query, error
                                                             dimensions_map={"Research": "hypothesis"},
                                                             statistic="Maximum", period=cdk.Duration.days(1))]),
             _missing("AWS 上只有经济假设：oxs-research 的 HY1–HY3（AD-63）；新闻下载 FN1–FN2 算 ETL（06 节）；"
-                     "Research 的其他步骤在 Quant Researcher、Quant Developer 本机运行，没有 AWS 耗时和成本日志",
+                     "Research 的其他步骤在 Researcher & PM、Ops 的本机运行，没有 AWS 耗时和成本日志",
                      width=12, height=6),
         ]),
         ("05. Strategy", [_steps("Strategy", width=24)]),
         ("06. ETL", [
             _steps("ETL"),
             _logs("oxs-data-update 每次运行（秒、退出码）", [DATA_LOG], [
-                "filter ispresent(oxs_run)", *_newest(["provider", "exit_code", "seconds", "steps_seconds"])]),
+                "filter ispresent(oxs_run)", *_newest(["provider", "exit_code", "seconds", "steps_seconds"])],
+                  "ETL", ("Ops",)),
             _logs("ETL 错误日志", [DATA_LOG], [
                 "filter @message like /(?i)(error|exception|traceback)/", *_newest(["@message"])],
-                  width=24, task=True),
+                  "ETL", ("Ops",), width=24, owner=False, workflow="@log"),
         ]),
         ("07. Simulation", [
             _steps("Simulation"),
@@ -450,46 +599,50 @@ def infra_sections(alarms, counts, stop_events, cost_stop_log, stop_query, error
                      width=12, height=6),
         ]),
         ("08. Live & IBKR Gateway", [
-            cloudwatch.GraphWidget(title=f"{GATEWAY} CPU、内存（%，没有数据 = 没在运行；paper 阶段只在时间窗口内运行）",
+            cloudwatch.GraphWidget(title=f"{GATEWAY} CPU、内存（%，没有数据 = 没在运行；paper 阶段只在时间窗口内运行）{UNFILTERED}",
                                    width=12, height=6, left=[ecs("CPUUtilization"), ecs("MemoryUtilization")]),
             _steps("Live"),
-            _logs("账户路由：每个 deployment 用的账户", [LIVE_LOG], [
+            _logs("RB 账户路由：每个 deployment 用的账户", [LIVE_LOG], [
                 'filter oxs_event = "deployment"',
                 "stats count(*) as runs, latest(@timestamp) as last_run_ms by account, deployment, strategy",
                 *_times(["last_run"], ["account", "deployment", "strategy", "runs", "last_run"]),
-            ]),
+            ], "Live", ("Ops",)),
             _logs(f"{GATEWAY} 登录、断线", [GATEWAY_LOG], [
                 "filter @message like /(?i)(login|2fa|disconnect|connection lost|restart)/", *_newest(["@message"])],
-                  task=True),
+                  "Live", ("Ops",), owner=False, workflow="@log"),
             _missing("IBKR API 延迟：没有记录每个请求的耗时，只有 RB1–RB2 连接步骤的耗时（上面）"),
         ]),
         ("09. Pre-trade Risk", [
             _steps("Pre-trade Risk"),
-            _events("调仓结果和被挡住的原因", "rebalance", ["deployment", "status", "failures.0", "failures.1"]),
+            _events("RB 调仓结果和被挡住的原因", "rebalance", ["deployment", "status", "failures.0", "failures.1"],
+                    "Pre-trade Risk", ("RiskTrader", "ResearcherPM", "Ops")),
         ]),
         ("10. Execution", [
             _steps("Execution"),
-            _events("发出、被拒的订单（笔）", "rebalance", ["deployment", "mode", "orders", "submitted", "rejected"]),
+            _events("RB 发出、被拒的订单（笔）", "rebalance", ["deployment", "mode", "orders", "submitted", "rejected"],
+                    "Execution", ("RiskTrader",)),
             _missing("下单重试次数：execution 不重试单笔订单，没成交的在下一轮重新计算（AD-24）"),
         ]),
         ("11. Post-trade Risk", [
             _steps("Post-trade Risk"),
-            _events("切换结算", "settlement", ["deployment", "account", "ok", "failures.0"]),
+            _events("PF 切换结算", "settlement", ["deployment", "account", "ok", "failures.0"],
+                    "Post-trade Risk", ("RiskTrader", "Ops")),
         ]),
         ("12. Storage, Network & Security", [
-            cloudwatch.GraphWidget(title="S3：数据量（bytes）、文件数（每天）", width=12, height=6,
+            cloudwatch.GraphWidget(title=f"S3：数据量（bytes）、文件数（每天）{UNFILTERED}", width=12, height=6,
                                    left=[s3("BucketSizeBytes", "StandardStorage")],
                                    right=[s3("NumberOfObjects", "AllStorageTypes")]),
             _logs("权限、认证、文件没保存", every_log, [
                 "filter @message like /(?i)(accessdenied|unauthorized|expiredtoken|forbidden|not saved)/",
-                *_newest(["@log", "@message"])], task=True),
+                *_newest(["@log", "@message"])], None, ("Ops",), owner=False, workflow="@log"),
             _missing("网络流量：没有 VPC flow logs，也没有 NAT（AD-8），task 只走 S3 gateway endpoint 和 public IP"),
         ]),
         ("13. Alerts & Incidents", [
-            *([cloudwatch.GraphWidget(title="每小时的成功次数", left=counts, width=24, height=6)] if counts else []),
-            cloudwatch.LogQueryWidget(title="task 停止事件（task 失败、Gateway 掉线）", log_group_names=[stop_events],
-                                      query_lines=stop_query, width=24, height=6),
-            cloudwatch.LogQueryWidget(title="最近的错误日志", log_group_names=every_log,
+            *([cloudwatch.GraphWidget(title=f"每小时的成功次数{UNFILTERED}", left=counts, width=24,
+                                     height=6)] if counts else []),
+            cloudwatch.LogQueryWidget(title=f"task 停止事件（task 失败、Gateway 掉线）{UNFILTERED}",
+                                      log_group_names=[stop_events], query_lines=stop_query, width=24, height=6),
+            cloudwatch.LogQueryWidget(title=f"最近的错误日志{UNFILTERED}", log_group_names=every_log,
                                       query_lines=errors_query, width=24, height=8),
         ]),
         ("14. Engineering Metrics", engineering_widgets()),
@@ -519,7 +672,7 @@ def engineering_widgets():
             "filter ispresent(oxs_run)",
             "stats count(*) as runs, avg(seconds) as avg_s, pct(seconds, 95) as p95_s, max(seconds) as max_s by oxs_run",
             "sort p95_s desc",
-        ]),
+        ], None, ("Ops",)),
         _logs("Reliability：task 成功率（%，退出码 0 的次数 ÷ 运行次数）", TASK_LOGS, [
             "filter ispresent(oxs_run)",
             "fields 1 - least(abs(exit_code), 1) as succeeded_run",
@@ -527,8 +680,8 @@ def engineering_widgets():
             "fields succeeded / runs * 100 as success_pct",
             "sort success_pct asc",
             "display oxs_run, runs, succeeded, success_pct",
-        ]),
-        _logs("AI Evaluation：LLM 回答的校验失败率、假设采纳率（%）", [RESEARCH_LOG], [
+        ], None, ("Ops",)),
+        _logs("HY AI Evaluation：LLM 回答的校验失败率、假设采纳率（%）", [RESEARCH_LOG], [
             'filter oxs_event = "hypothesis"',
             "stats count(*) as runs, sum(summaries_checked) as summary_checks, sum(summaries_invalid) as summary_drops,"
             " sum(hypotheses_checked) as hypothesis_checks, sum(hypotheses_invalid) as hypothesis_drops,"
@@ -538,8 +691,8 @@ def engineering_widgets():
             " adopted_now / (adopted_now + rejected_now) * 100 as adoption_pct",
             "display runs, summary_checks, summary_invalid_pct, hypothesis_checks, hypothesis_invalid_pct,"
             " adopted_now, rejected_now, pending_now, adoption_pct",
-        ], width=24),
-        _logs("AI Evaluation：多 agent（修改、supervisor 被纠正的次数，critic 的结论、和评审的一致率 %，没有摘要的新闻）",
+        ], "Research", ("Ops", "ResearcherPM"), width=24),
+        _logs("HY AI Evaluation：多 agent（修改、supervisor 被纠正的次数，critic 的结论、和评审的一致率 %，没有摘要的新闻）",
               [RESEARCH_LOG], [
             'filter oxs_event = "hypothesis"',
             "stats count(*) as runs, sum(revisions) as revised, sum(overruled) as corrected,"
@@ -548,13 +701,14 @@ def engineering_widgets():
             " sum(summaries_missing) as missing by engine",
             "fields agreed_now / reviewed_now * 100 as agreement_pct",
             "display engine, runs, revised, corrected, accepts, revises, rejects, reviewed_now, agreement_pct, missing",
-        ], width=24),
-        _logs("Cost：每个 agent 的 LLM 调用（次数、耗时秒、token、USD）", [RESEARCH_LOG], [
+        ], "Research", ("Ops", "ResearcherPM"), width=24),
+        _logs("HY Cost：每个 agent 的 LLM 调用（次数、耗时秒、token、USD）", [RESEARCH_LOG], [
             'filter oxs_event = "llm_call"',
             "stats count(*) as calls, pct(seconds, 95) as p95_s, sum(input_tokens) as input_total,"
             " sum(output_tokens) as output_total, sum(cost_usd) as usd by agent, model",
-        ]),
-        cloudwatch.GraphWidget(title="Throughput：每天下载的新闻（bytes，每个数据源）", width=12, height=6, left=[news]),
+        ], "Research", ("Ops",)),
+        cloudwatch.GraphWidget(title=f"Throughput：每天下载的新闻（bytes，每个数据源）{UNFILTERED}", width=12, height=6,
+                               left=[news]),
         _missing("Scalability：没有压测，只有设计上限（NFR-18 最多 5 个策略、NFR-19 最多 3 个数据供应商）；"
                  "Productivity：没有记录人工处理的时间，省下的时间没法算"),
     ]
@@ -586,85 +740,98 @@ def strategy_sections(drawdowns, metric):
                              "或 strategy/deployments.yaml 里没有 active、paused、stopped 的 deployment")]
     else:
         overview = [
-            cloudwatch.AlarmStatusWidget(title="回撤 alarm", alarms=[a for a, _, _ in drawdowns], width=24, height=3),
-            cloudwatch.GraphWidget(title="累计收益、回撤（占 capital）", width=12, height=6,
+            cloudwatch.AlarmStatusWidget(title=f"回撤 alarm{UNFILTERED}", alarms=[a for a, _, _ in drawdowns],
+                                         width=24, height=3),
+            cloudwatch.GraphWidget(title=f"累计收益、回撤（占 capital）{UNFILTERED}", width=12, height=6,
                                    left=[metric(n, d) for d in deployments for n in ("CumulativeReturn", "Drawdown")],
                                    left_annotations=[cloudwatch.HorizontalAnnotation(
                                        value=t, label=f"{d} 回撤 alarm", color=cloudwatch.Color.RED)
                                        for _, d, t in drawdowns]),
-            cloudwatch.GraphWidget(title="每日 PnL（USD）", width=12, height=6,
+            cloudwatch.GraphWidget(title=f"每日 PnL（USD）{UNFILTERED}", width=12, height=6,
                                    left=[metric("DailyPnl", d) for d in deployments]),
         ]
 
     return [
         ("01. Overview", [
             *overview,
-            _logs("每个 deployment 最近一次 performance（空 = N/A）", [LIVE_LOG], [
+            _logs("PF 每个 deployment 最近一次 performance（空 = N/A）", [LIVE_LOG], [
                 'filter oxs_event = "performance"',
                 "stats latest(nav) as last_nav, latest(pnl) as last_pnl, latest(cumulative_return) as last_cumulative_return,"
                 " latest(sharpe) as last_sharpe, latest(drawdown) as last_drawdown, latest(last) as last_session"
                 " by deployment, account, strategy",
-            ]),
-            _logs("deployment 时间线（第一次、最后一次运行）", [LIVE_LOG], [
+            ], "Post-trade Risk", ("Account", "ResearcherPM", "RiskTrader")),
+            _logs("RB deployment 时间线（第一次、最后一次运行）", [LIVE_LOG], [
                 'filter oxs_event = "deployment"',
                 "stats min(@timestamp) as first_run_ms, max(@timestamp) as last_run_ms, latest(status) as last_status,"
                 " latest(`start`) as start_at, latest(`end`) as end_at by deployment, account, strategy",
                 "sort first_run_ms asc",
                 *_times(["first_run", "last_run"], ["deployment", "account", "strategy", "first_run", "last_run",
                                                     "last_status", "start_at", "end_at"]),
-            ]),
+            ], "Live", ("ResearcherPM", "Ops")),
         ]),
         ("02. Research", [
             _missing("IC、IC Decay、因子表现、IS/OOS：Research 在本机运行，结果在策略的研究报告里，不进 CloudWatch"),
         ]),
         ("03. Strategy", [
-            _events("目标权重个数、总敞口和配置版本", "rebalance",
-                    ["deployment", "exec_session", "slot", "targets", "gross", "config_version"], width=24),
+            _events("RB 目标权重个数、总敞口和配置版本", "rebalance",
+                    ["deployment", "exec_session", "slot", "targets", "gross", "config_version"],
+                    "Strategy", ("ResearcherPM",), width=24),
         ]),
         ("04. ETL & Data Quality", [
             _logs("数据新鲜度：最近一次成功的 data update", [DATA_LOG], [
                 "filter ispresent(oxs_run) and exit_code = 0",
                 "stats latest(@timestamp) as last_success_ms, count(*) as runs by provider",
                 *_times(["last_success"], ["provider", "last_success", "runs"]),
-            ], task=True),
+            ], "ETL", ("Ops", "ResearcherPM"), owner=False),
             _missing("数据完整性、覆盖率：ETL 出错就停下（退出码 2），没有逐项的质量指标", width=12, height=6),
         ]),
         ("05. Simulation", [
-            _events("Live vs Simulation（tracking error、归因差异）", "performance",
-                    ["deployment", "last", "tracking_error", "attribution_diff", "attribution_residual"], width=24),
+            _events("PF Live vs Simulation（tracking error、归因差异）", "performance",
+                    ["deployment", "last", "tracking_error", "attribution_diff", "attribution_residual"],
+                    "Simulation, Post-trade Risk", ("RiskTrader", "ResearcherPM"), width=24),
             _missing("Backtest 的结果在本机的回测报告里，不进 CloudWatch"),
         ]),
         ("06. Live Portfolio", [
-            _events("总敞口、保证金变化", "rebalance", ["deployment", "exec_session", "gross", "margin_change"]),
-            _events("净值（USD）", "performance", ["deployment", "last", "nav", "capital"]),
+            _events("RB 总敞口、保证金变化", "rebalance", ["deployment", "exec_session", "gross", "margin_change"],
+                    "Pre-trade Risk", ("RiskTrader", "ResearcherPM")),
+            _events("PF 净值（USD）", "performance", ["deployment", "last", "nav", "capital"],
+                    "Post-trade Risk", ("Account", "ResearcherPM")),
             _missing("持仓明细和现金：在 deployment 的 records/ 里（positions、strategy-pnl），不进 CloudWatch"),
         ]),
         ("07. Pre-trade Risk", [
-            _events("风控实际值和结果", "rebalance", ["deployment", "status", "drawdown", "drawdown_scale",
-                                                   "margin_change", "previous_unfilled", "failures.0"], width=24),
+            _events("RB 风控实际值和结果", "rebalance",
+                    ["deployment", "status", "drawdown", "drawdown_scale", "margin_change", "previous_unfilled",
+                     "failures.0"], "Pre-trade Risk", ("RiskTrader",), width=24),
             _missing("风控阈值在 config.yaml（drawdown、margin）；回撤阈值画在 01 节的图上"),
         ]),
         ("08. Execution", [
-            _events("订单、换手率、估算交易成本", "rebalance",
-                    ["deployment", "exec_session", "orders", "submitted", "rejected", "turnover", "cost_estimate"]),
-            _events("滑点、没成交", "performance", ["deployment", "last", "orders", "not_filled", "slippage_bps"]),
+            _events("RB 订单、换手率、估算交易成本", "rebalance",
+                    ["deployment", "exec_session", "orders", "submitted", "rejected", "turnover", "cost_estimate"],
+                    "Execution", ("RiskTrader",)),
+            _events("PF 滑点、没成交", "performance", ["deployment", "last", "orders", "not_filled", "slippage_bps"],
+                    "Execution", ("RiskTrader",)),
         ]),
         ("09. Post-trade Risk & Attribution", [
-            _events("收益、回撤、波动", "performance", ["deployment", "last", "pnl", "drawdown", "volatility", "sharpe"]),
-            _events("归因", "performance", ["deployment", "last", "attribution_diff", "attribution_residual"]),
+            _events("PF 收益、回撤、波动", "performance",
+                    ["deployment", "last", "pnl", "drawdown", "volatility", "sharpe"],
+                    "Post-trade Risk", ("Account", "ResearcherPM", "RiskTrader")),
+            _events("PF 归因", "performance", ["deployment", "last", "attribution_diff", "attribution_residual"],
+                    "Post-trade Risk", ("RiskTrader", "ResearcherPM")),
         ]),
         ("10. IBKR Reconciliation", [
-            _events("OXS vs IBKR（空 = 没有 IBKR 数据）", "reconciliation",
+            _events("PF OXS vs IBKR（空 = 没有 IBKR 数据）", "reconciliation",
                     ["deployment", "account", "session", "oxs_pnl", "ibkr_change", "difference",
-                     "sessions_without_equity"], width=24),
+                     "sessions_without_equity"], "Post-trade Risk", ("RiskTrader",), width=24),
         ]),
         ("11. Rebalance & Deployment History", [
-            _events("调仓历史", "rebalance", ["deployment", "exec_session", "slot", "mode", "status"]),
-            _events("deployment 切换结算", "settlement", ["deployment", "account", "ok", "failures.0"]),
+            _events("RB 调仓历史", "rebalance", ["deployment", "exec_session", "slot", "mode", "status"],
+                    "Live", ("ResearcherPM", "RiskTrader", "Ops")),
+            _events("PF deployment 切换结算", "settlement", ["deployment", "account", "ok", "failures.0"],
+                    "Post-trade Risk", ("RiskTrader", "Ops")),
             _logs("每个 deployment 的运行结果（次数）", [LIVE_LOG], [
                 "filter ispresent(oxs_run)",
                 "stats count(*) as runs by deployment, oxs_run, exit_code",
-            ], width=24),
+            ], None, ("Ops",), width=24),
         ]),
     ]
 

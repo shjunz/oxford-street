@@ -42,17 +42,19 @@ DOMAINS = {
     "AWS::Budgets::": ("I7_Cost", "AWS Budgets"),
 }
 SKIPPED = {"AWS::CDK::Metadata"}
-# Stack -> CDK file; a few resource types come from a second file
+# Stack -> CDK file; some resource types are in another file than the rest of their stack (AD-69)
 STACK_FILES = {
     "oxs-storage": "storage_stack.py",
     "oxs-network": "network_stack.py",
     "oxs-identity": "identity_stack.py",
     "oxs-compute": "compute_stack.py",
-    "oxs-ops": "ops_stack.py",
+    "oxs-ops": "monitoring.py",
 }
 TYPE_FILES = {
     "AWS::CloudWatch::Dashboard": ["dashboards.py"],
-    "AWS::Lambda::Function": ["ops_stack.py", "cost_stop.py"],
+    "AWS::Lambda::Function": ["monitoring.py", "cost_stop.py"],
+    "AWS::SSM::Parameter": ["security.py"],
+    "AWS::Budgets::Budget": ["cost.py"],
 }
 # Property that holds the physical name, per resource type
 NAME_KEYS = ["ClusterName", "RepositoryName", "Family", "ServiceName", "LogGroupName", "RoleName", "Name",

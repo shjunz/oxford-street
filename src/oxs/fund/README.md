@@ -136,7 +136,7 @@ python -m oxs.fund flow my_fund --void F0002               # 录错了：撤掉 
 
 ## 05. Current Status & Roadmap
 
-Current Status 指现在能用到什么程度。没做完的事在 [Account Owner 的 next_update](../../../docs/5_CICD/0_Account_Owner/next_update.md)。
+Current Status 指现在能用到什么程度。没做完的事在 [真实数据的草案](../../../docs/8_Project_Management/Draft/llx/fund_scorecard_real_data.md)和 [llx 的 next_update](../../../docs/8_Project_Management/code_next_update/llx/next_update.md)。
 
 - **已完成**：三个命令、两份报告、示例基金和样例。
 - **还没有的数据**：现金利息、无风险利率（Sharpe 按 0 算）、总敞口、保证金、换手率、交易成本明细。

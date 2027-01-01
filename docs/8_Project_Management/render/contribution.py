@@ -1,17 +1,20 @@
 """
-contribution.py - Check the next_update files in docs/5_CICD/ and write contribution-overview.svg: the four stages of every
-requirement, who did each one and the points that gives.
+contribution.py - Check the ideas, drafts and plans in docs/8_Project_Management/, write the table of what each person has
+to do and contribution-overview.svg: the four stages of every requirement, who did each one and the points that gives.
 
-Nothing is decided here except the weights (STAGES), everything is read, so change the sources and rerun:
+Nothing is decided here except the weights (STAGES), everything is read, so change the sources and rerun. The formats are
+those of .claude/rules/Project_Management.md:
 
-    <role>/history/*.md         contribution table (TABLE_HEAD) of a finished change
-    <role>/next_update.md       the same table under a change that is not finished yet
-    roles.csv                   the people
-    requirements.yaml           pillars, requirements, their status, deployment and size
+    idea/<person>/idea.md                       ideas of a person
+    Draft/<person>/*.md                         one change each, no code yet
+    code_next_update/<person>/next_update.md    changes this person writes; the table of section 1 is written here
+    <any of the three>/<person>/contribution.md finished stages of that person
+    roles.csv                                   the people
+    requirements.yaml                           pillars, requirements, their status, deployment and size
 
 Points of a person = size of the requirement x weight of the stage x share in the stage. Run by `make role-diagram`:
 
-    uv run --no-project python docs/5_CICD/render/contribution.py <repo root> [--preview <folder>]
+    uv run --no-project python docs/8_Project_Management/render/contribution.py <repo root> [--preview <folder>]
 """
 
 # %%
@@ -19,6 +22,7 @@ Points of a person = size of the requirement x weight of the stage x share in th
 import argparse
 import csv
 import importlib.util
+import os
 import re
 import sys
 from collections import defaultdict
@@ -29,17 +33,20 @@ from pathlib import Path
 
 # Inputs and output, relative to the repository root
 DRAWING = Path("docs/1_Functional_requirements/render/build.py")
-CICD = Path("docs/5_CICD")
+PROJECT = Path("docs/8_Project_Management")
 ROLES = Path("docs/2_Core_Entity/Role_Entity/roles.csv")
-OUT = CICD / "contribution-overview.svg"
+OUT = PROJECT / "contribution-overview.svg"
 
-# Every next_update.md has these sections, and every change in the last two these parts with these fields
-SECTIONS = ["## 1. 想法", "## 2. 已确认，等着做", "## 3. 进行中"]
+# Sections of the files, and the parts of every change with their fields
+IDEA_SECTIONS, PLAN_SECTIONS = ["## 1. 还没写草案", "## 2. 已经往下走"], ["## 1. 轮到你做的", "## 2. 进行中"]
 PARTS = {"想法": ["谁做", "状态", "为什么改"], "草案": ["谁做", "状态", "范围和接口", "待决定", "验收标准"],
          "代码": ["谁做", "状态"], "部署": ["谁做", "状态"]}
 
+# Roles are not people: 谁做 names a person
+ROLE_NAMES = ("Account Owner", "Researcher", "Trader", "Risk", "Ops")
+
 # How far a part is; a part that is not needed only says so
-STATUS, NOT_NEEDED = ("没开始", "进行中", "做完", "不需要"), "不需要"
+STATUS, NOT_NEEDED, OPEN = ("没开始", "进行中", "做完", "不需要"), "不需要", "没开始"
 
 # Stages of a requirement and their weights, a proposal until the three people agree (AGREED); a stage that a requirement
 # does not have gives its weight to the others in proportion
@@ -50,8 +57,15 @@ IDEA, CODE, DEPLOY = "想法", "代码", "部署"
 # Points of a requirement by its size, and of one whose size is not decided yet
 SIZES, NO_SIZE = {"S": 1, "M": 3, "L": 8}, 1
 
-# Heading of the contribution table
-TABLE_HEAD = ["需求编号", "阶段", "谁", "占比", "做了什么", "证据"]
+# Stages that the contribution.md of each folder may name
+FOLDERS = {"idea": ("想法",), "Draft": ("草案",), "code_next_update": ("代码", "部署")}
+
+# Headings of the contribution table and of the ideas table
+TABLE_HEAD = ["改动", "需求编号", "阶段", "占比", "做了什么", "证据"]
+IDEA_HEAD = ["日期", "想法", "需求编号", "证据", "去向"]
+
+# Lines around the table of section 1 of a next_update.md
+TODO_START, TODO_END = "<!-- todo:start -->", "<!-- todo:end -->"
 
 # States of requirements.yaml: built, not decided yet; deployed and checked, never deployed
 DONE, UNDECIDED = "implemented", ("proposed", "confirm")
@@ -123,45 +137,73 @@ def read_table(text, head):
 # %%
 # Checks
 
-def check_plan(text):
+def parse_change(block, level):
     """
-    Problems in a next_update.md: missing sections, and changes with missing parts, fields or states.
+    Title, requirement and the four parts of a change.
 
     Parameters
     ----------
-    text : str
-        Markdown of the file.
+    block : str
+        Markdown of one change, from its heading on.
+    level : int
+        Level of the headings of its parts: 2 in a draft, 4 in a next_update.md.
+
+    Returns
+    -------
+    change : dict
+        title, requirement (None if it is missing), names (of the parts, in order) and parts (name -> field -> text, with
+        the first word of 状态 under "state").
+
+    Examples
+    --------
+    >>> change = parse_change("# a\\n\\n- **需求编号**：无\\n\\n## 代码\\n\\n- **谁做**：b\\n- **状态**：没开始；等 c\\n", 2)
+    >>> change["title"], change["requirement"], change["parts"]["代码"]["state"]
+    ('a', '无', '没开始')
+    """
+    head, *parts = re.split(rf"^{'#' * level} ", block, flags=re.M)
+    found = re.search(r"^- \*\*需求编号\*\*：(.+)", head, flags=re.M)
+    change = {"title": head.splitlines()[0].lstrip("# "), "requirement": found[1] if found else None, "names": [], "parts": {}}
+    for part in parts:
+        fields = dict(re.findall(r"^- \*\*(.+?)\*\*：(.*)", part, flags=re.M))
+        fields["state"] = re.split("[；（]", fields.get("状态", ""))[0]
+        name = part.splitlines()[0]
+        change["names"].append(name)
+        change["parts"][name] = fields
+    return change
+
+
+def check_change(change, people):
+    """
+    Problems of a change: missing parts, fields, states or people.
+
+    Parameters
+    ----------
+    change : dict
+        Output of parse_change.
+    people : list of str
+        Short names of roles.csv.
 
     Returns
     -------
     problems : list of str
-        Empty if the file follows the template.
+        Empty if the change follows the template.
     """
-    if [line for line in text.splitlines() if line.startswith("## ")] != SECTIONS:
-        return [f"二级标题要正好是 {'、'.join(SECTIONS)}"]
-    problems = []
-    for block in changes(text):
-        title, (head, *parts) = block.splitlines()[0], re.split(r"^#### ", block, flags=re.M)
-        if "- **需求编号**：" not in head:
-            problems.append(f"“{title}”缺少 需求编号")
-        names = [part.splitlines()[0] for part in parts]
-        if names[:len(PARTS)] != list(PARTS):
-            problems.append(f"“{title}”要依次有 {'、'.join(PARTS)} 四段")
-            continue
-        for name, part in zip(PARTS, parts, strict=False):
-            found = dict(re.findall(r"^- \*\*(.+?)\*\*：(.*)", part, flags=re.M))
-            state = re.split("[；（]", found.get("状态", ""))[0]
-            missing = [field for field in PARTS[name] if field not in found and state != NOT_NEEDED]
-            if missing:
-                problems.append(f"“{title}”的{name}缺少 {'、'.join(missing)}")
-            elif state not in STATUS:
-                problems.append(f"“{title}”的{name}：状态要以 {'、'.join(STATUS)} 开头")
+    title, problems = change["title"], []
+    if not change["requirement"]:
+        problems.append(f"“{title}”缺少 需求编号")
+    if change["names"] != list(PARTS):
+        return [*problems, f"“{title}”要依次有 {'、'.join(PARTS)} 四段"]
+    for name, fields in change["parts"].items():
+        state = fields["state"]
+        missing = [field for field in PARTS[name] if field not in fields and state != NOT_NEEDED]
+        if missing:
+            problems.append(f"“{title}”的{name}缺少 {'、'.join(missing)}")
+        elif state not in STATUS:
+            problems.append(f"“{title}”的{name}：状态要以 {'、'.join(STATUS)} 开头")
+        who_does = fields.get("谁做", people[0])
+        if not any(who in who_does for who in people) or any(role in who_does for role in ROLE_NAMES):
+            problems.append(f"“{title}”的{name}：谁做要写 {'、'.join(people)}，不写岗位名")
     return problems
-
-
-# The changes of a next_update.md, each from its heading to the next one
-def changes(text):
-    return re.split(r"^### ", text[text.index(SECTIONS[1]):], flags=re.M)[1:]
 
 
 def check_shares(rows, keys, people):
@@ -486,24 +528,147 @@ def draw(d, data, people, shares):
                 draw_cell(page, d, cx + 0.1 + n * cell, cy + 0.33, cell - 0.05, 0.25, stage, state_of(r, stage, shares),
                           shares.get((r["id"], stage), {}), colour)
         y += h + 0.12
-    page.text("由 make role-diagram 从 history/、next_update.md 的贡献表生成；状态、部署和大小取自 requirements.yaml。怎么记、怎么算见 README 第 3.4 节。",
+    page.text("由 make role-diagram 从各人的 contribution.md 生成；状态、部署和大小取自 requirements.yaml。怎么算见 README 第 4 节。",
               SIDE, y + 0.05, width, size=9.5, color=d.GRAY)
     return page
 
 
 # %%
-# Command Line
+# Files
 
-def read_files(root, folders, by_id, people):
+def read_changes(root, people):
     """
-    Read and check every next_update.md and record.
+    Read and check every draft and every change of the next_update.md files.
 
     Parameters
     ----------
     root : Path
         Repository root.
-    folders : list of str
-        Role folders.
+    people : list of str
+        Short names of roles.csv.
+
+    Returns
+    -------
+    found : list of tuple
+        (file relative to PROJECT, person of the folder, output of parse_change).
+    problems : list of str
+        Empty if every file follows the template.
+    """
+    found, problems = [], []
+    for who in people:
+        for file in sorted((root / PROJECT / "Draft" / who).glob("*.md")):
+            if file.name == "contribution.md":
+                continue
+            where, change = file.relative_to(root / PROJECT), parse_change(file.read_text(encoding="utf-8"), 2)
+            wrong = check_change(change, people)
+            if not wrong and change["parts"]["代码"]["state"] not in (OPEN, NOT_NEEDED):
+                wrong.append("已经开始写代码，要移进写代码的人的 next_update.md")
+            if not wrong and who not in change["parts"]["草案"]["谁做"]:
+                wrong.append(f"草案不是 {who} 写的，要放在写的人的文件夹")
+            problems += [f"{where}: {p}" for p in wrong]
+            found.append((where, who, change))
+
+        where = Path("code_next_update") / who / "next_update.md"
+        text = (root / PROJECT / where).read_text(encoding="utf-8")
+        if [line for line in text.splitlines() if line.startswith("## ")] != PLAN_SECTIONS:
+            problems.append(f"{where}: 二级标题要正好是 {'、'.join(PLAN_SECTIONS)}")
+            continue
+        for block in re.split(r"^(?=### )", text[text.index(PLAN_SECTIONS[1]):], flags=re.M)[1:]:
+            change = parse_change(block, 4)
+            wrong = check_change(change, people)
+            if not wrong and change["parts"]["代码"]["state"] not in ("进行中", "做完"):
+                wrong.append(f"“{change['title']}”还没开始写代码，要放在 Draft/")
+            if not wrong and who not in change["parts"]["代码"]["谁做"]:
+                wrong.append(f"“{change['title']}”的代码不是 {who} 写的，要放在写代码的人的文件夹")
+            problems += [f"{where}: {p}" for p in wrong]
+            found.append((where, who, change))
+    return found, problems
+
+
+def check_ideas(root, people, found):
+    """
+    Problems of the idea.md files: sections, empty cells, links to nowhere, and changes without an idea.
+
+    Parameters
+    ----------
+    root : Path
+        Repository root.
+    people : list of str
+        Short names of roles.csv.
+    found : list of tuple
+        Output of read_changes.
+
+    Returns
+    -------
+    problems : list of str
+        Empty if every idea is complete.
+    """
+    problems, owners = [], defaultdict(list)
+    for who in people:
+        file = root / PROJECT / "idea" / who / "idea.md"
+        where, text = file.relative_to(root), file.read_text(encoding="utf-8")
+        if [line for line in text.splitlines() if line.startswith("## ")] != IDEA_SECTIONS:
+            problems.append(f"{where}: 二级标题要正好是 {'、'.join(IDEA_SECTIONS)}")
+            continue
+        for section in re.split(r"^## ", text, flags=re.M)[1:]:
+            for row in read_table(section, IDEA_HEAD):
+                owners[row["想法"]].append(who)
+                if not all(row[key] for key in IDEA_HEAD):
+                    problems.append(f"{where}: “{row['想法'][:30]}”有空的格子")
+                problems += [f"{where}: “{row['想法'][:30]}”的链接 {link} 不存在"
+                             for link in re.findall(r"\]\(([^)#]+)", row["去向"]) if not (file.parent / link).exists()]
+    for where, _, change in found:
+        proposers = owners.get(change["title"], [])
+        if len(proposers) != 1:
+            problems.append(f"{where}: “{change['title']}”要在一个人的 idea.md 里正好有一行，现在有 {len(proposers)} 行")
+        elif proposers[0] not in change["parts"].get("想法", {}).get("谁做", ""):
+            problems.append(f"{where}: “{change['title']}”的想法写的不是 {proposers[0]}，和 idea.md 不一致")
+    return problems
+
+
+def todo_table(who, found):
+    """
+    Table of what a person has to do in a draft, or in a change somebody else writes.
+
+    Parameters
+    ----------
+    who : str
+        Short name.
+    found : list of tuple
+        Output of read_changes.
+
+    Returns
+    -------
+    table : str
+        Markdown.
+
+    Examples
+    --------
+    >>> parts = {"代码": {"谁做": "a 写代码；b 验收", "state": "没开始"}, "部署": {"谁做": "a", "state": "没开始"}}
+    >>> change = {"title": "x", "requirement": "无", "parts": parts}
+    >>> print(todo_table("b", [(Path("Draft/a/x.md"), "a", change)]).splitlines()[-1])
+    | [x](../../Draft/a/x.md) | 无 | 代码：a 写代码；b 验收（没开始） |
+    """
+    rows = []
+    for where, owner, change in found:
+        if where.parts[0] == "code_next_update" and owner == who:
+            continue
+        tasks = [f"{name}：{fields['谁做']}（{fields['state']}）" for name, fields in change["parts"].items()
+                 if who in fields.get("谁做", "") and fields["state"] in STATUS[:2]]
+        if tasks:
+            link = os.path.relpath(where, Path("code_next_update") / who)
+            rows.append(f"| [{change['title']}]({link}) | {change['requirement']} | {'<br>'.join(tasks)} |")
+    return "\n".join(["| 改动 | 需求编号 | 做什么 |", "| --- | --- | --- |", *rows]) if rows else "现在没有。"
+
+
+def read_files(root, by_id, people):
+    """
+    Read and check the contribution.md files.
+
+    Parameters
+    ----------
+    root : Path
+        Repository root.
     by_id : dict
         Requirement id -> requirement.
     people : list of str
@@ -512,36 +677,32 @@ def read_files(root, folders, by_id, people):
     Returns
     -------
     records : list of list of dict
-        Contribution rows, one list per record or unfinished change that has them.
+        Contribution rows with their person under 谁, one list per change.
     problems : list of str
-        Empty if every file follows the template.
+        Empty if the rows can be counted.
     """
-    records, problems = [], []
-
-    def add(text, where):
-        rows = read_table(text, TABLE_HEAD)
-        problems.extend(f"{where}: {p}" for p in check_rows(rows, by_id, people))
-        if rows:
-            records.append(rows)
-        return rows
-
-    for folder in folders:
-        plan = CICD / folder / "next_update.md"
-        text = (root / plan).read_text(encoding="utf-8") if (root / plan).exists() else ""
-        found = check_plan(text) if text else ["文件不存在"]
-        problems += [f"{plan}: {p}" for p in found]
-        for block in changes(text) if not found else []:
-            add(block, f"{plan} “{block.splitlines()[0]}”")
-        for file in sorted((root / CICD / folder / "history").glob("*.md")):
-            text, where = file.read_text(encoding="utf-8"), file.relative_to(root)
-            if not add(text, where) and not ("## 贡献" in text and "2026_12_30_baseline.md" in text):
+    records, problems = defaultdict(list), []
+    for folder, stages in FOLDERS.items():
+        for who in people:
+            where = PROJECT / folder / who / "contribution.md"
+            text = (root / where).read_text(encoding="utf-8")
+            if "| " + " | ".join(TABLE_HEAD) + " |" not in text:
                 problems.append(f"{where}: 没有贡献表")
-    return records, problems
+            for row in read_table(text, TABLE_HEAD):
+                if row["阶段"] not in stages:
+                    problems.append(f"{where}: {row['需求编号']} 的阶段 {row['阶段']} 不能写在 {folder}/")
+                records[row["改动"]].append({**row, "谁": who})
+    for name, rows in records.items():
+        problems += [f"“{name}”: {p}" for p in check_rows(rows, by_id, people)]
+    return list(records.values()), problems
 
+
+# %%
+# Command Line
 
 def main(argv=None):
     """
-    Check the files and write the SVG.
+    Check the files, write the tables of section 1 and the SVG.
 
     Parameters
     ----------
@@ -560,16 +721,23 @@ def main(argv=None):
     d = load_module(args.root / DRAWING)
     data = d.load(args.root)
     with open(args.root / ROLES, encoding="utf-8") as f:
-        roles = [row for row in csv.DictReader(f) if row["文件夹"]]
-    people, folders = (list(dict.fromkeys(row[key] for row in roles)) for key in ("负责人", "文件夹"))
+        people = list(dict.fromkeys(row["负责人"] for row in csv.DictReader(f) if row["文件夹"]))
 
-    records, problems = read_files(args.root, folders, data["by_id"], people)
+    records, problems = read_files(args.root, data["by_id"], people)
+    found, wrong = read_changes(args.root, people)
+    problems += wrong + check_ideas(args.root, people, found)
     written = {(row["需求编号"], row["阶段"]) for rows in records for row in rows}
     problems += [f"{r['id']} 已实现，但没有{stage}阶段的贡献记录" for r in data["requirements"] if r["status"] == DONE
                  for stage in weights_of(r) if (r["id"], stage) not in written and not (stage == DEPLOY and r["deploy"] not in DEPLOYED)]
     if problems:
         print("\n".join(problems), file=sys.stderr)
         return 1
+
+    # Section 1 of every next_update.md
+    for who in people:
+        file = args.root / PROJECT / "code_next_update" / who / "next_update.md"
+        before, rest = file.read_text(encoding="utf-8").split(TODO_START)
+        file.write_text(f"{before}{TODO_START}\n{todo_table(who, found)}\n{TODO_END}{rest.split(TODO_END)[1]}", encoding="utf-8")
 
     if args.preview:
         args.preview.mkdir(parents=True, exist_ok=True)

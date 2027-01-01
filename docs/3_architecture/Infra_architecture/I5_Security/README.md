@@ -1,6 +1,6 @@
 # I5 安全
 
-本文件讲安全 domain：密钥和连接设置存在哪里、怎么交给 container，存下来的数据怎么加密。连接的加密（encryption in transit）见 [I1 网络](../I1_Network/README.md)，谁能读这些参数见 [I4 身份](../I4_Identity/README.md)。CDK 代码在 `infra/identity_stack.py`。
+本文件讲安全 domain：密钥和连接设置存在哪里、怎么交给 container，存下来的数据怎么加密。连接的加密（encryption in transit）见 [I1 网络](../I1_Network/README.md)，谁能读这些参数见 [I4 身份](../I4_Identity/README.md)。CDK 代码在 `infra/security.py`（装进 `oxs-identity` stack）。
 
 AD、NFR、PD 编号（决策、非功能需求、待定）和故障模式见上一级的 [Infra README](../README.md)；7 个 domain 怎么连在一起见 [I0 AWS 总览](../I0-aws-overview.svg)。
 
@@ -41,7 +41,7 @@ AD、NFR、PD 编号（决策、非功能需求、待定）和故障模式见上
 
 | AWS service | 资源类型 | 名字 | 主要设置 | CDK 文件 |
 | --- | --- | --- | --- | --- |
-| SSM Parameter Store | Parameter | `/oxs/ibkr/IBKR_STRATEGY_EXAMPLE_CLIENT_ID` | String，Standard；值 10 | `infra/identity_stack.py` |
-| SSM Parameter Store | Parameter | `/oxs/ibkr/IBKR_STRATEGY_EXAMPLE_HOST` | String，Standard；值 ib-gateway.oxs.local | `infra/identity_stack.py` |
-| SSM Parameter Store | Parameter | `/oxs/ibkr/IBKR_STRATEGY_EXAMPLE_PORT` | String，Standard；值 4004 | `infra/identity_stack.py` |
+| SSM Parameter Store | Parameter | `/oxs/ibkr/IBKR_STRATEGY_EXAMPLE_CLIENT_ID` | String，Standard；值 10 | `infra/security.py` |
+| SSM Parameter Store | Parameter | `/oxs/ibkr/IBKR_STRATEGY_EXAMPLE_HOST` | String，Standard；值 ib-gateway.oxs.local | `infra/security.py` |
+| SSM Parameter Store | Parameter | `/oxs/ibkr/IBKR_STRATEGY_EXAMPLE_PORT` | String，Standard；值 4004 | `infra/security.py` |
 <!-- resources:end -->

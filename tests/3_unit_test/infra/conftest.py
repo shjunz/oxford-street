@@ -83,6 +83,24 @@ def synth(strategies):
 
     return run
 
+# Template of the identity stack
+@pytest.fixture
+def identity(synth, make_env):
+    """
+    The synthesized oxs-identity template.
+    """
+
+    return synth(make_env())["identity"]
+
+# Template of the ops stack
+@pytest.fixture
+def ops(synth, make_env):
+    """
+    The synthesized oxs-ops template.
+    """
+
+    return synth(make_env())["ops"]
+
 # Resources of one type in a template
 @pytest.fixture
 def resources():

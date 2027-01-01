@@ -30,7 +30,7 @@ paths:
 - **01. Business Overview**：用"项目、内容"两列的表，依次写业务目标、适用岗位、职责、不做的事、什么时候运行。
 - **02. Business Workflow**：步骤写登记表里的编号，例如 RB9；计算规则写公式，复杂的加一个数值示例，并注明是示例数字。
 - **图**：02 节直接显示本模块的 C3 图，技术索引直接显示 C4 图；相关的 Workflow 图放链接。`infra/README.md` 没有 C3、C4 图，02 节显示 I0 总览图。
-- **05. Current Status & Roadmap**：只写概况，具体待办写在对应岗位的 `next_update.md`，这里放链接。
+- **05. Current Status & Roadmap**：只写概况，具体待办写在 `docs/8_Project_Management/`，这里放链接。
 
 ## 3. 写法
 
