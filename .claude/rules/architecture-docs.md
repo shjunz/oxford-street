@@ -27,7 +27,7 @@
 | 6 基金记录 | `6_fund_record/` | 基金的投资人、费率或策略变了；策略新增、上线、下线或理念、品种变了；部署的 stack、定时变了；回测报告、每日仿真、实盘报告、基金报告、dashboard 的格式或 `strategy_example` 变了 | `README.md`、对应基金的概要 `fund/{基金}/README.md` 和里面带编号的策略文件夹（`S01_…`，编号不重复使用）、`infra/` 的 README；样例重新生成；dashboard 变了还要改 `docs/render/dashboard_example/` 的 `build.py`、`reading-guide.md` | `make task-report-examples`、`make fund-scorecard-example`（本机重放，不用登录，按这个顺序）；`make dashboard-examples`（要 AWS 登录） |
 | 7 项目管理 | `8_Project_Management/` | 有人提出想法；写了或改了草案；开始写代码、做完、部署或发现新问题 | 按 [Project_Management.md](Project_Management.md)：先判断在哪个阶段、归谁，再改那个人的文件 | `make role-diagram`（第 5 步已运行过、之后没再改就不用重复） |
 
-- **演示 `7_presentation/`**：默认不更新，来源变了也不更新，不运行 `make presentation`。只有用户明确要求更新演示时才更新：先核对 `docs/render/presentation/` 里手写的文字，再运行 `make presentation`，内容变了的演示的旧版自动移进 `7_presentation/archive/`。`archive/` 里的文件不改、不删。
+- **演示 `7_presentation/`**：默认不更新，来源变了也不更新，不运行 `make presentation`。只有用户明确要求更新演示时才更新：先核对 `docs/render/presentation/` 里手写的文字，再运行 `make presentation`（四份按主题的）或 `make audience-decks`（按听众的：`getting-started`，和不进 git 的 `founder-decisions`），内容变了的演示的旧版自动移进 `7_presentation/archive/`。`archive/` 里的文件不改、不删。
 - **编码规则变了**：改 `.claude/rules/code_style/` 里对应的文件：共用的改 `common.md`，只和一个文件夹有关的改 `src.md`、`strategy.md`、`infra.md` 或 `test.md`。
 - **文档格式变了**：改 `.claude/rules/doc_style/` 里对应的文件。
 - **生成顺序**：全部来源改完以后再按上表从上到下运行命令，同一个命令只运行一次。

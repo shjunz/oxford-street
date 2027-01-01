@@ -261,5 +261,10 @@ strategy/*/deployments/*/records/*.bak
 /docs/1_Functional_requirements/render/.mplconfig/
 /docs/1_Functional_requirements/render/.preview/
 
+# Deck for the Account Owner: how the three founders share decisions and money stays out of this public repository,
+# both the PDF (the archive included) and the script that holds its text
+/docs/7_presentation/**/founder-decisions_*.pdf
+/docs/render/presentation/founder_decisions.py
+
 # macOS Finder metadata, anywhere in the repo
 .DS_Store

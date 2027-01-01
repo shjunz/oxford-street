@@ -1,6 +1,6 @@
 @startuml I4-identity
 ' I4 Identity - 谁用哪个 IAM role，每个 role 能访问哪些资源；人用什么身份进 AWS。
-' 密钥和连接设置存在哪里、怎么注入、静态数据怎么加密见 I5 安全；谁用哪个 IBKR 用户名见 I4-1。
+' 密钥和连接设置存在哪里、怎么注入、静态数据怎么加密见 I5 安全；谁用哪个 IBKR 用户名见 I4-1；三个人的 IAM 用户和权限见 I4-2。
 ' 布局：从左往右 = 谁（container、AWS service、人）→ 它用的 IAM role 或 IAM 用户 → role 能访问的资源；权限明细在本文件夹的 README。
 
 !include ../common/style.iuml
@@ -23,7 +23,7 @@ legend top left
   <b>箭头怎么看</b>　灰色点线 = 这个 container、service 或人用这个 role；实线箭头 = role 有权限访问这个资源（箭头指向资源），起点的圈字母是连线标号；没有标号的实线箭头 = AWS API 调用，不经 $aws("VPC")
   $COLOR_KEY
   <b>待决事项</b>（见主 README 第 3.2 节）
-  PD-4：Developer 的 $aws("IAM") 用户的权限范围
+  PD-4：$res("oxs-deployer") 的权限要不要收窄
   <b>连线标号</b>（Infra_architecture 的图共用）
   $LINK_HEAD
   $LINK_C
@@ -48,7 +48,7 @@ rectangle "谁用 role" as WHO <<grp>> {
 
 ' ---- IAM role 和 IAM 用户 ----
 rectangle "$aws("IAM")：每个 role 只能访问列出的资源" as IAM <<grp>> {
-  rectangle "<$IdentityandAccessManagement{scale=0.4,color=#DD344C}>\n<b>$aws("IAM") 用户</b>（必须开 MFA）\n权限范围未定义（PD-4）" as USER <<unknown>>
+  rectangle "<$IdentityandAccessManagement{scale=0.4,color=#DD344C}>\n<b>$aws("IAM") 用户 $res("oxs-deployer")</b>\n$awst("AdministratorAccess")，要不要收窄待定（PD-4）\nzsj、gsh 的用户见 I4-2" as USER <<aws>>
   rectangle "<$IdentityandAccessManagement{scale=0.4,color=#DD344C}>\n<b>$res("oxs-cost-stop")、$res("oxs-research-stop")</b>\n只能停用自己的 $awst("schedule group")\n$res("oxs-cost-stop") 还能把 $ecs("ib-gateway") 的 $awst("desired count") 改成 0" as ROLEL <<aws>>
   rectangle "<$IdentityandAccessManagement{scale=0.4,color=#DD344C}>\n<b>$res("oxs-scheduler")</b>\n只有 $awst("ecs:RunTask")、$awst("iam:PassRole")" as ROLES <<aws>>
   rectangle "<$IdentityandAccessManagement{scale=0.4,color=#DD344C}>\n<b>$awst("task execution role") $res("oxs-task-execution")</b>\n拉 image、读连接设置和密钥、写日志" as ROLEX <<aws>>

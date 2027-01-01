@@ -119,7 +119,7 @@ Current Status & Roadmap 指已经部署的资源、现在的限制和计划。
 | 共用的名字（cluster、端口、SSM 路径），读 `cdk.json` 和 `.env` | [deploy_config.py](deploy_config.py) | — |
 | `oxs-storage`：S3 bucket | [storage_stack.py](storage_stack.py) | I3 |
 | `oxs-network`：VPC、subnet、security group、`oxs.local` | [network_stack.py](network_stack.py) | I1 |
-| `oxs-identity`：IAM role（含 `oxs-research` 的 S3 和 Bedrock 权限）、SSM 参数 | [identity_stack.py](identity_stack.py) | I4、I5 |
+| `oxs-identity`：IAM role（含 `oxs-research` 的 S3 和 Bedrock 权限）、zsj 和 gsh 用的两个 IAM group、SSM 参数 | [identity_stack.py](identity_stack.py) | I4、I5 |
 | `oxs-identity` 里的 SSM 连接设置 | [security.py](security.py) | I5 |
 | `oxs-compute`：ECS cluster、task definition、ib-gateway service、ECR、schedule | [compute_stack.py](compute_stack.py) | I2 |
 | `oxs-ops`：把下面的监控和费用装进一个 stack | [ops_stack.py](ops_stack.py) | I6、I7 |

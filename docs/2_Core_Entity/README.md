@@ -39,7 +39,7 @@ data-location.csv 的用法：
 
 每个岗位管什么、负责哪些需求和代码、谁担任，见 [5_CICD](../5_CICD/README.md)；它的文件夹按 roles.csv 的“文件夹”一列建立。
 
-除 role-data.csv 以外的 5 个归类表的内容整理成了一份 10 页的说明 `core-entity`（在 [7_presentation](../7_presentation/) 里），由 `make presentation` 从这些文件生成。
+除 role-data.csv 以外的 5 个归类表的内容整理成了一份 10 页的说明 `core-entity`（2026-12-30 的版本在 [7_presentation/archive](../7_presentation/archive/) 里），由 `make presentation` 从这些文件生成。
 
 ## 2. 层级
 

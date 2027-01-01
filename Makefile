@@ -40,7 +40,7 @@ OXS_IMAGE   := oxs
 AGENT_IMAGE := oxs-agent
 IB_GATEWAY_SOURCE  := ghcr.io/gnzsnz/ib-gateway
 IB_GATEWAY_VERSION ?= $(shell $(PY) -c "import json; print(json.load(open('infra/cdk.json'))['context']['environments']['prod']['ib_gateway_version'])")
-.PHONY: help install lock upgrade env clean clean-bronze diagram-tools diagrams diagrams-preview data-diagrams test-diagrams infra-resources infra-diagrams strategy-diagrams presentation functional-requirements role-diagram data-map dashboard-examples dashboard-filters task-report-examples fund-scorecard-example docs-copy docs-copy-watch gitnexus agent-graph alert-preview image push-image ib-gateway-image
+.PHONY: help install lock upgrade env clean clean-bronze diagram-tools diagrams diagrams-preview data-diagrams test-diagrams infra-resources infra-diagrams strategy-diagrams presentation audience-decks functional-requirements role-diagram data-map dashboard-examples dashboard-filters task-report-examples fund-scorecard-example docs-copy docs-copy-watch gitnexus agent-graph alert-preview image push-image ib-gateway-image
 
 help:  ## List available commands
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-13s %s\n", $$1, $$2}'
@@ -127,6 +127,13 @@ presentation:  ## Only when asked for: write the four decks docs/7_presentation/
 	MPLCONFIGDIR=$(CURDIR)/docs/render/presentation/.mplconfig $(PY) docs/render/presentation/build.py . $(if $(PREVIEW),--preview docs/render/presentation/.preview)
 	MPLCONFIGDIR=$(CURDIR)/docs/render/presentation/.mplconfig $(PY) docs/render/presentation/core_entity.py . $(if $(PREVIEW),--preview docs/render/presentation/.preview/core-entity)
 	MPLCONFIGDIR=$(CURDIR)/docs/1_Functional_requirements/render/.mplconfig $(PY) docs/1_Functional_requirements/render/build.py . --decks $(if $(PREVIEW),--preview docs/1_Functional_requirements/render/.preview)
+
+audience-decks:  ## Only when asked for: write docs/7_presentation/getting-started_<date>.pdf (how zsj and gsh use the repository) and, on the machine that has its script, the git-ignored founder-decisions_<date>.pdf; a changed deck moves its old version to archive/ (PREVIEW=1 also writes PNGs)
+	for deck in getting_started founder_decisions; do \
+		if [ -f docs/render/presentation/$$deck.py ]; then \
+			MPLCONFIGDIR=$(CURDIR)/docs/render/presentation/.mplconfig $(PY) docs/render/presentation/$$deck.py . $(if $(PREVIEW),--preview docs/render/presentation/.preview) || exit 1; \
+		fi; \
+	done
 
 functional-requirements:  ## Validate docs/1_Functional_requirements/requirements.yaml, then write its F1 and F2 SVGs and the role diagrams, not the decks (PREVIEW=1 also writes PNGs to its render/.preview/)
 	MPLCONFIGDIR=$(CURDIR)/docs/1_Functional_requirements/render/.mplconfig $(PY) docs/1_Functional_requirements/render/build.py . $(if $(PREVIEW),--preview docs/1_Functional_requirements/render/.preview)

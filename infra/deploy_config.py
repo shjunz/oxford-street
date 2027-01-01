@@ -37,6 +37,10 @@ DATA_TASK = "oxs-data-update"
 RESEARCH_TASK = "oxs-research"
 GATEWAY = "ib-gateway"
 
+# IAM groups of the people who sign in to AWS (AD-70); their users are created by hand in the console
+FOUNDER_GROUP = "oxs-founder"
+REVIEWER_GROUP = "oxs-hypothesis-reviewer"
+
 # Spans of oxs-research, under the prefix the CloudWatch page for agents reads (AD-67); one log stream
 TRACE_LOG_GROUP = f"/aws/bedrock-agentcore/runtimes/{RESEARCH_TASK}"
 TRACE_LOG_STREAM = "spans"

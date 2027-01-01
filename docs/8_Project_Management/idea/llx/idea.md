@@ -19,6 +19,8 @@
 
 | 日期 | 想法 | 需求编号 | 证据 | 去向 |
 | --- | --- | --- | --- | --- |
+| 2027-01-01 | 给 zsj 和 gsh 各开一个 AWS 账号 | FR-INFRA-003 | llx 和 Claude 的讨论，还没 commit | [进行中](../../code_next_update/llx/next_update.md) |
+| 2027-01-01 | 仓库与协作管理计入贡献 | FR-INFRA-008 | llx 和 Claude 的讨论，还没 commit | [已加进需求和贡献表](../../README.md) |
 | 2027-01-01 | `infra/` 的代码按 I1–I7 分文件 | 无 | llx 和 Claude 的讨论，还没 commit | [进行中](../../code_next_update/llx/next_update.md) |
 | 2027-01-01 | 新闻和经济假设按策略分 | FR-AI-001、FR-AI-003 | llx 和 Claude 的讨论，还没 commit | [草案](../../Draft/llx/hypotheses_by_strategy.md) |
 | 2027-01-01 | Deployed_Schedule 的名字和 workflow 同步 | 无 | commit e5185f7 | [进行中](../../code_next_update/llx/next_update.md) |

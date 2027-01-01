@@ -6,7 +6,7 @@ skinparam defaultTextAlignment left
 
 title
 <size:24><b>T3 单元测试：基础设施</b></size>
-<size:15><plain>每个测试文件测哪段代码、检查什么。14 个文件，170 个测试；代码在 infra/</plain></size>
+<size:15><plain>每个测试文件测哪段代码、检查什么。14 个文件，174 个测试；代码在 infra/</plain></size>
 end title
 
 top to bottom direction
@@ -35,7 +35,7 @@ skinparam rectangle<<blank>> {
 rectangle "<size:17><b>infra/</b></size>　<size:14>AWS 资源、告警、dashboard 和 CI 检查</size>" as B0_ $C_PIPE {
   rectangle "<size:15><b>test_network_stack.py</b></size>　<color:#555555>4 个</color>\n<color:#555555>测　infra/network_stack.py</color>\n• 只有 IB Gateway 的 task 能连它\n• S3 走内部通道" as C0_0 <<card>> #E3F2FD
   rectangle "<size:15><b>test_storage_stack.py</b></size>　<color:#555555>2 个</color>\n<color:#555555>测　infra/storage_stack.py</color>\n• bucket 私有、保留旧版本\n• 保留期限正确" as C0_1 <<card>> #E3F2FD
-  rectangle "<size:15><b>test_identity_stack.py</b></size>　<color:#555555>7 个</color>\n<color:#555555>测　infra/identity_stack.py</color>\n• 每个 task 只能写自己的文件夹\n• IB Gateway 的 role 没有权限" as C0_2 <<card>> #E3F2FD
+  rectangle "<size:15><b>test_identity_stack.py</b></size>　<color:#555555>11 个</color>\n<color:#555555>测　infra/identity_stack.py</color>\n• 每个 task 只能写自己的文件夹\n• IB Gateway 的 role 没有权限\n• zsj、gsh 只能看，读不到 IBKR 密码" as C0_2 <<card>> #E3F2FD
   rectangle "<size:15><b>test_security.py</b></size>　<color:#555555>2 个</color>\n<color:#555555>测　infra/security.py</color>\n• 登录信息不出现在模板里\n• 账户号不出现在模板里" as C0_3 <<card>> #E3F2FD
   rectangle "<size:15><b>test_compute_stack.py</b></size>　<color:#555555>27 个</color>\n<color:#555555>测　infra/compute_stack.py</color>\n• schedule 的时间和命令正确\n• 只运行启用的策略\n• 同时只有一个 IB Gateway" as C0_4 <<card>> #E3F2FD
   rectangle "<size:15><b>test_ops_stack.py</b></size>　<color:#555555>58 个</color>\n<color:#555555>测　infra/ops_stack.py</color>\n<color:#555555>　　dashboards.py</color>\n• 只有两个 dashboard\n• 每张表跟着下拉框筛，或标题写明不筛" as C0_5 <<card>> #E3F2FD

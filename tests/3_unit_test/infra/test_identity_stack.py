@@ -1,5 +1,5 @@
 """
-test_identity_stack.py - Unit tests of infra/identity_stack.py: the roles of I4.
+test_identity_stack.py - Unit tests of infra/identity_stack.py: the roles and the groups of people of I4.
 """
 
 # %%
@@ -18,7 +18,16 @@ def _role_policies(identity, resources):
 
     names = {k: r["Properties"]["RoleName"] for k, r in resources(identity, "AWS::IAM::Role").items()}
     return {names[p["Properties"]["Roles"][0]["Ref"]]: p["Properties"]["PolicyDocument"]["Statement"]
-            for p in resources(identity, "AWS::IAM::Policy").values()}
+            for p in resources(identity, "AWS::IAM::Policy").values() if "Roles" in p["Properties"]}
+
+def _group_policies(identity, resources):
+    """
+    Policy statements per IAM group name.
+    """
+
+    names = {k: g["Properties"]["GroupName"] for k, g in resources(identity, "AWS::IAM::Group").items()}
+    return {names[p["Properties"]["Groups"][0]["Ref"]]: p["Properties"]["PolicyDocument"]["Statement"]
+            for p in resources(identity, "AWS::IAM::Policy").values() if "Groups" in p["Properties"]}
 
 def test_gateway_role_has_no_policy(identity, resources):
     """
@@ -45,10 +54,7 @@ def _writes(identity, resources, name):
     S3 object prefixes the role may write.
     """
 
-    roles = {r["Properties"]["RoleName"]: k for k, r in resources(identity, "AWS::IAM::Role").items()}
-    statements = [s for p in resources(identity, "AWS::IAM::Policy").values()
-                  if p["Properties"]["Roles"][0]["Ref"] == roles[name]
-                  for s in p["Properties"]["PolicyDocument"]["Statement"] if "s3:PutObject" in s["Action"]]
+    statements = [s for s in _role_policies(identity, resources)[name] if "s3:PutObject" in s["Action"]]
     return json.dumps(statements)
 
 def test_live_role_writes_its_prefixes_only(identity, resources):
@@ -75,10 +81,7 @@ def test_research_role_reaches_three_prefixes_and_one_model(identity, resources)
     the hypothesis config; no strategy/, accounts/ or SSM (AD-61, AD-63).
     """
 
-    roles = {r["Properties"]["RoleName"]: k for k, r in resources(identity, "AWS::IAM::Role").items()}
-    statements = [s for p in resources(identity, "AWS::IAM::Policy").values()
-                  if p["Properties"]["Roles"][0]["Ref"] == roles["oxs-research"]
-                  for s in p["Properties"]["PolicyDocument"]["Statement"]]
+    statements = _role_policies(identity, resources)["oxs-research"]
     text = json.dumps(statements)
     assert "/providers/fed/*" in text and "/gold/*" in text and "/research/*" in text
     assert "strategy/" not in text and "accounts/" not in text and "ssm:" not in text
@@ -100,5 +103,44 @@ def test_execution_role_reads_the_settings(identity, resources):
     The execution role reads /oxs/ibkr/*, logins included, to inject them (AD-9).
     """
 
-    text = json.dumps(list(resources(identity, "AWS::IAM::Policy").values()))
+    text = json.dumps(_role_policies(identity, resources)["oxs-task-execution"])
     assert "ssm:GetParameters" in text and "parameter/oxs/ibkr/*" in text and "secretsmanager" not in text
+
+# %%
+# People
+
+def test_founders_have_only_read_policies(identity, resources):
+    """
+    oxs-founder gets the AWS read-only policy, `aws login` and its own password, and no other managed policy (AD-70).
+    """
+
+    groups = {g["Properties"]["GroupName"]: g["Properties"] for g in resources(identity, "AWS::IAM::Group").values()}
+    assert set(groups) == {"oxs-founder", "oxs-hypothesis-reviewer"}
+    text = [json.dumps(arn) for arn in groups["oxs-founder"]["ManagedPolicyArns"]]
+    names = {"ReadOnlyAccess", "SignInLocalDevelopmentAccess", "IAMUserChangePassword"}
+    assert len(text) == len(names) and all(any(f":iam::aws:policy/{n}" in t for t in text) for n in names)
+    assert "ManagedPolicyArns" not in groups["oxs-hypothesis-reviewer"]
+
+def test_founders_cannot_read_parameter_values(identity, resources):
+    """
+    The only statement of oxs-founder denies every read of a parameter value, IBKR logins included (AD-70).
+    """
+
+    assert _group_policies(identity, resources)["oxs-founder"] == [
+        {"Effect": "Deny", "Action": "ssm:GetParameter*", "Resource": "*"}]
+
+def test_reviewer_only_adds_hypothesis_decisions(identity, resources):
+    """
+    oxs-hypothesis-reviewer may put objects under research/hypothesis_review/ and nothing else, so no delete (AD-70).
+    """
+
+    statement, = _group_policies(identity, resources)["oxs-hypothesis-reviewer"]
+    assert statement["Effect"] == "Allow" and statement["Action"] == "s3:PutObject"
+    assert json.dumps(statement["Resource"]).endswith('oxs-test-bucket/research/hypothesis_review/*"]]}')
+
+def test_users_are_not_created_by_cdk(identity, resources):
+    """
+    No IAM user, password or access key is in the template; they are made by hand in the console (AD-70).
+    """
+
+    assert not resources(identity, "AWS::IAM::User") and not resources(identity, "AWS::IAM::AccessKey")

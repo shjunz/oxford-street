@@ -1,10 +1,13 @@
 """
-identity_stack.py - Stack oxs-identity: the task roles, and the SSM connection settings (security.py).
+identity_stack.py - Stack oxs-identity: the task roles, the groups of the people who sign in, and the SSM
+connection settings (security.py).
 """
 
 # The design is I4 and I5 (docs/3_architecture/Infra_architecture/I4_Identity/, I5_Security/). Fargate reads every
 # login and connection setting with the task execution role before the container starts
 # (AD-9); the code itself can only reach the bucket (AD-10).
+# People get their permissions from two groups (AD-70); their users and passwords are created by hand in the
+# console, never here.
 # The settings themselves, and which ones are put in by hand, are in security.py.
 
 # %%
@@ -14,7 +17,8 @@ from aws_cdk import aws_iam as iam
 from aws_cdk import aws_s3 as s3
 
 import security
-from deploy_config import DATA_TASK, GATEWAY, RESEARCH_TASK, SSM_PREFIX, TRACE_LOG_GROUP
+from deploy_config import (DATA_TASK, FOUNDER_GROUP, GATEWAY, RESEARCH_TASK, REVIEWER_GROUP, SSM_PREFIX,
+                           TRACE_LOG_GROUP)
 
 # %%
 # Constants
@@ -32,6 +36,12 @@ LIVE_WRITES = ["providers/*", "gold/*", "strategy/*", "accounts/*"]
 # S3 prefixes of oxs-data-update (AD-10): data_update writes bronze, gold and the shared features,
 # data_update_fed writes the Fed news and its index; it never touches strategy/ or accounts/
 DATA_WRITES = ["providers/*", "gold/*", "feature/*", "research/news/*"]
+
+# AWS managed policies of oxs-founder (AD-70): see everything, run `aws login`, change their own password
+FOUNDER_POLICIES = ["ReadOnlyAccess", "SignInLocalDevelopmentAccess", "IAMUserChangePassword"]
+
+# S3 prefix oxs-hypothesis-reviewer writes (AD-70): the decisions of `oxs.agent_hypothesis review`
+REVIEW_WRITES = "research/hypothesis_review/*"
 
 # %%
 # Stack
@@ -63,6 +73,10 @@ class IdentityStack(cdk.Stack):
         Bedrock model of the hypothesis config (AD-61, AD-63), writes its spans (AD-67).
     gateway_role : iam.Role
         ib-gateway: no permissions.
+    founder_group : iam.Group
+        oxs-founder: reads everything except the values of the SSM parameters (AD-70).
+    reviewer_group : iam.Group
+        oxs-hypothesis-reviewer: writes research/hypothesis_review/ (AD-70).
     """
 
     def __init__(self, scope, construct_id, env_config, **kwargs):
@@ -116,6 +130,19 @@ class IdentityStack(cdk.Stack):
         # Task role of the gateway: no permissions
         self.gateway_role = iam.Role(self, "GatewayRole", role_name=GATEWAY,
                                      assumed_by=iam.ServicePrincipal("ecs-tasks.amazonaws.com"))
+
+        # Founders see everything and change nothing (AD-70). ReadOnlyAccess would also read the IBKR logins,
+        # so every parameter is denied: a read by path is checked against the path, not the parameter names
+        self.founder_group = iam.Group(
+            self, "FounderGroup", group_name=FOUNDER_GROUP,
+            managed_policies=[iam.ManagedPolicy.from_aws_managed_policy_name(name) for name in FOUNDER_POLICIES])
+        self.founder_group.add_to_policy(iam.PolicyStatement(
+            effect=iam.Effect.DENY, actions=["ssm:GetParameter*"], resources=["*"]))
+
+        # The reviewer of the hypotheses also adds decisions, and cannot delete them (AD-70)
+        self.reviewer_group = iam.Group(self, "ReviewerGroup", group_name=REVIEWER_GROUP)
+        self.reviewer_group.add_to_policy(iam.PolicyStatement(
+            actions=["s3:PutObject"], resources=[bucket.arn_for_objects(REVIEW_WRITES)]))
 
 # %%
 # Bedrock model of oxs-research

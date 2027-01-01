@@ -91,6 +91,8 @@ def physical_name(resource, logical_id):
         Name of the resource.
     """
     props = resource.get("Properties", {})
+    if resource["Type"] == "AWS::IAM::Group":
+        return props["GroupName"]
     if resource["Type"] == "AWS::Budgets::Budget":
         return props["Budget"].get("BudgetName", logical_id)
     for key in NAME_KEYS:
@@ -234,8 +236,13 @@ def access_settings(kind, get, names):
         return f"给 {services(get('AssumeRolePolicyDocument') or {})} 用"
     if kind == "AWS::IAM::Policy":
         statements = (get("PolicyDocument") or {}).get("Statement", [])
-        actions = sorted({a for s in statements for a in as_list(s.get("Action"))})
-        return f"挂在 {show(get('Roles'), names)}；{'、'.join(actions)}"
+        allowed, denied = (sorted({a for s in statements if s.get("Effect") == effect for a in as_list(s.get("Action"))})
+                           for effect in ("Allow", "Deny"))
+        rules = "；".join(filter(None, ["、".join(allowed), "拒绝 " + "、".join(denied) if denied else ""]))
+        return f"挂在 {show(get('Roles') or get('Groups'), names)}；{rules}"
+    if kind == "AWS::IAM::Group":
+        managed = [show(arn, names).rsplit("/", 1)[-1] for arn in as_list(get("ManagedPolicyArns"))]
+        return f"AWS 自带的 policy：{'、'.join(managed) or '无'}"
     if kind == "AWS::SSM::Parameter":
         return f"{get('Type')}，{get('Tier')}；值 {get('Value')}"
     return None

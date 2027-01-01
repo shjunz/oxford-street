@@ -7,7 +7,7 @@ AD、NFR、PD 编号（决策、非功能需求、待定）和故障模式见上
 本文件分为 4 节：
 
 1. IAM role：每个 role 给谁用、能做什么、不能做什么
-2. 人的身份：谁进 AWS、用什么身份
+2. AWS 账号与权限：三个人各用哪个 IAM 用户、能做什么
 3. IBKR 用户名：谁用哪个 IBKR 用户名
 4. 资源：从 cdk synth 生成的资源表
 
@@ -28,14 +28,38 @@ IAM role 指 AWS 里给 container、AWS service 用的身份，每个 role 只�
 
 ![I4 身份](I4-identity.svg)
 
-## 2. 人的身份
+## 2. AWS 账号与权限
 
-人的身份指 Developer 和 root 账号怎么进 AWS。现在不用 AWS Organizations，IAM Identity Center 在开 dev 账号时再用（AD-42）。
+AWS 账号与权限指每个人用哪个 IAM 用户登录 AWS、能看和能改什么。三个人登录的是同一个 AWS 账号，每人一个 IAM 用户，不共用（AD-29）。现在不用 AWS Organizations，IAM Identity Center 在开 dev 账号时再用（AD-42）。谁用哪个用户名、能访问什么见下图 I4-2。
 
-| 谁进 AWS | 用来做什么 | 要求 |
-|---|---|---|
-| Developer | `cdk deploy`、本机回测读 S3 | 用 IAM 用户，必须开 MFA（AD-19、AD-29）；权限范围：未定义（PD-4） |
-| root 账号 | 不用于日常操作 | 开 MFA（AD-19） |
+![I4-2 AWS 账号与权限](I4-2-aws-users.svg)
+
+| 谁 | username | IAM group | 用来做什么 | 状态 |
+|---|---|---|---|---|
+| llx（Ops） | `oxs-deployer` | 无 | `cdk deploy`、启停任务、本机回测读 S3 | 在用 |
+| zsj（Account Owner、Researcher & PM） | `oxs-zsj` | `oxs-founder`、`oxs-hypothesis-reviewer` | 看全部内容，写回对假设的决定 | 计划，还没创建 |
+| gsh（Risk & Trader） | `oxs-gsh` | `oxs-founder` | 看全部内容 | 计划，还没创建 |
+| llx | root 账号 | — | 不用于日常操作（AD-19） | 在用 |
+
+三个人都是 founder，都能看全部内容，只有 `oxs-deployer` 能修改。zsj 和 gsh 的权限已经写在 `infra/identity_stack.py`，还没部署（AD-70），两个人只差一项：对假设的决定只有 zsj 能写。
+
+| 能访问什么 | `oxs-deployer` | `oxs-zsj` | `oxs-gsh` |
+|---|---|---|---|
+| CloudWatch 的 dashboard、metric、alarm 和日志 | 读写 | 只读 | 只读 |
+| S3 的全部文件，包括 `fund_record/` 里的真实基金和投资人 | 读写 | 只读 | 只读 |
+| S3 `research/hypothesis_review/`：对假设的决定 | 读写 | 读写，不能删除 | 只读 |
+| ECS、EventBridge Scheduler、IAM 等其他资源的设置 | 读写 | 只读 | 只读 |
+| 账单和费用 | 读写 | 只读 | 只读 |
+| SSM 参数的值：IBKR 用户名、密码和连接设置 | 读写 | 无 | 无 |
+| 部署、启停任务、改 IAM | 读写 | 无 | 无 |
+| 自己的密码 | 读写 | 读写 | 读写 |
+
+图和表里看不出的规则如下：
+
+- **MFA**：root 账号必须开 MFA（AD-19）；IAM 用户的登录要求以后再定（PD-4）。
+- **IBKR 密码不能看**：这是"什么都能看"的唯一例外。读到密码就能登录 IBKR 下单，等于能修改。AWS 自带的 `ReadOnlyAccess` 能读 SSM 参数的值，所以另加一条禁止（AD-70）；参数的名字仍能看到。
+- **不发 access key**：在本机运行命令时用 `aws login` 登录，不创建长期的 access key。
+- **`oxs-deployer` 的权限**：现在挂的是 `AdministratorAccess`，要不要收窄还没定（PD-4）。
 
 ## 3. IBKR 用户名
 
@@ -48,15 +72,19 @@ IBKR 用户名在 IBKR 里管理，不是 AWS 身份。prod 是 Account Owner �
 资源指本 domain 在 AWS 里实际建出的每个资源，包括每个 role 和挂在它上面的 policy。表由 `make infra-resources` 先运行 `cdk synth`，再用 [render/resources.py](../render/resources.py) 读 `infra/cdk.out` 的 CloudFormation template 生成，和部署的资源一致；名字以这张表为准。
 
 <!-- resources:start -->
-本表由 `make infra-resources` 从 `cdk synth` 的 CloudFormation template 生成，共 15 个资源，不要手改。
+本表由 `make infra-resources` 从 `cdk synth` 的 CloudFormation template 生成，共 19 个资源，不要手改。
 
 | AWS service | 资源类型 | 名字 | 主要设置 | CDK 文件 |
 | --- | --- | --- | --- | --- |
+| IAM | Group | `oxs-founder` | AWS 自带的 policy：ReadOnlyAccess、SignInLocalDevelopmentAccess、IAMUserChangePassword | `infra/identity_stack.py` |
+| IAM | Group | `oxs-hypothesis-reviewer` | AWS 自带的 policy：无 | `infra/identity_stack.py` |
 | IAM | Policy | `CostStopRole/DefaultPolicy/Resource` | 挂在 oxs-cost-stop；ecs:UpdateService、iam:PassRole、scheduler:GetSchedule、scheduler:ListSchedules、scheduler:UpdateSchedule、sns:Publish | `infra/monitoring.py` |
 | IAM | Policy | `DataRole/DefaultPolicy/Resource` | 挂在 oxs-data-update；s3:Abort*、s3:DeleteObject*、s3:GetBucket*、s3:GetObject*、s3:List*、s3:PutObject、s3:PutObjectLegalHold、s3:PutObjectRetention、s3:PutObjectTagging、s3:PutObjectVersionTagging | `infra/identity_stack.py` |
 | IAM | Policy | `ExecutionRole/DefaultPolicy/Resource` | 挂在 oxs-task-execution；ssm:GetParameters | `infra/identity_stack.py` |
+| IAM | Policy | `FounderGroup/DefaultPolicy/Resource` | 挂在 oxs-founder；拒绝 ssm:GetParameter* | `infra/identity_stack.py` |
 | IAM | Policy | `ResearchRole/DefaultPolicy/Resource` | 挂在 oxs-research；bedrock:InvokeModel、logs:CreateLogStream、logs:PutLogEvents、s3:Abort*、s3:DeleteObject*、s3:GetBucket*、s3:GetObject*、s3:List*、s3:PutObject、s3:PutObjectLegalHold、s3:PutObjectRetention、s3:PutObjectTagging、s3:PutObjectVersionTagging、xray:PutTraceSegments | `infra/identity_stack.py` |
 | IAM | Policy | `ResearchStopRole/DefaultPolicy/Resource` | 挂在 oxs-research-stop；iam:PassRole、scheduler:GetSchedule、scheduler:ListSchedules、scheduler:UpdateSchedule、sns:Publish | `infra/monitoring.py` |
+| IAM | Policy | `ReviewerGroup/DefaultPolicy/Resource` | 挂在 oxs-hypothesis-reviewer；s3:PutObject | `infra/identity_stack.py` |
 | IAM | Policy | `SchedulerRole/DefaultPolicy/Resource` | 挂在 oxs-scheduler；ecs:RunTask、ecs:UpdateService、iam:PassRole | `infra/compute_stack.py` |
 | IAM | Policy | `TaskRole/DefaultPolicy/Resource` | 挂在 oxs；s3:Abort*、s3:DeleteObject*、s3:GetBucket*、s3:GetObject*、s3:List*、s3:PutObject、s3:PutObjectLegalHold、s3:PutObjectRetention、s3:PutObjectTagging、s3:PutObjectVersionTagging | `infra/identity_stack.py` |
 | IAM | Role | `ib-gateway` | 给 ecs-tasks 用 | `infra/identity_stack.py` |

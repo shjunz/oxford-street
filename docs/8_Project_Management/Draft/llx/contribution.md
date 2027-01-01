@@ -47,3 +47,5 @@
 | 2026-12-30 起点 | FR-INFRA-007 | 草案 | 100% | 日常运行维护 | llx 2026-12-31 说明 |
 | 基金 Scorecard PR 12、13 | FR-PERF-006 | 草案 | 100% | 同代码 | commit e6755b4 |
 | 基金 Scorecard PR 12、13 | FR-PORT-003 | 草案 | 100% | 同代码 | commit e6755b4 |
+| 仓库与协作管理 | FR-INFRA-008 | 草案 | 100% | 规则和流程的设计 | commit 677f234：`.claude/rules/Project_Management.md` |
+| 给 zsj 和 gsh 各开一个 AWS 账号 | FR-INFRA-003 | 草案 | 100% | 两个用户的权限范围和开通步骤 | `docs/8_Project_Management/code_next_update/llx/next_update.md`，还没 commit |

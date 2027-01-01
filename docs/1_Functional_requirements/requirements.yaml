@@ -207,7 +207,7 @@ capabilities:
      stages: [Compute 计算盈亏, Attribute 归因, Report 报告]}
   - {id: INFRA, name: 基础设施与运维, en: Infrastructure & Operations, group: 评估与平台, summary: AWS 上的定时运行、存储、监控、费用和发布,
      stage_name: 运维环节,
-     stages: [Release 发布, Run 定时运行, Store 存储和权限, Monitor 监控和费用, Recover 恢复]}
+     stages: [Release 发布, Run 定时运行, Store 存储和权限, Monitor 监控和费用, Recover 恢复, Collaborate 仓库和协作]}
 
 requirements:
 
@@ -2812,6 +2812,40 @@ requirements:
       c4: I6 监控
       data: CAT-9 AuditLog
 
+  - id: FR-INFRA-008
+    cap: INFRA
+    stage: Collaborate 仓库和协作
+    name: 仓库与协作管理
+    en: Repository and collaboration management
+    user: QD
+    objective: 三个人在同一个仓库里分工，知道东西在哪、能改什么、谁做了什么
+    why: 整理文件夹、规则、文档和分工花了很多时间，但不属于任何一个业务功能，原来不计入贡献
+    behaviour: 系统应让三个人按同一套规则提想法、写草案、改代码和记贡献，让文档和图从同一份来源生成，让每个改动都能查到是谁做的
+    status: implemented
+    deploy: manual
+    limits: 规则和文件夹在 OXQ-67 分支上，还没有合并到 main；zsj、gsh 还没有开始按这套流程用
+    gap: 合并到 main；三个人都按这套流程做完一个改动
+    horizon: Now
+    category: improve
+    reason: 每天都在做，没有终点
+    depends: []
+    actions: [把 OXQ-67 合并到 main, 给 zsj 和 gsh 讲一遍怎么用]
+    deliverables: [文件夹和规则, 分工图, 贡献表]
+    acceptance: [make role-diagram 通过格式检查, zsj 和 gsh 各自按流程提出过一个想法]
+    A: QD
+    R: [QD]
+    acceptor: ARC
+    C: [QR, TR]
+    I: [AO]
+    staffing: 0.1 Developer
+    expertise: Git、文档、项目管理
+    evidence:
+      docs: [docs/8_Project_Management/README.md, docs/5_CICD/README.md, .claude/rules/Project_Management.md, .claude/rules/architecture-docs.md]
+      code: []
+      tests: []
+      c4: 无
+      data: 无
+
 # ---------------------------------------------------------------- case studies
 examples:
   A:
@@ -2921,7 +2955,7 @@ work_packages:
   - {id: WP-18, horizon: Later, name: 真实资金准备包, frs: [FR-OPS-002, FR-EXEC-003, FR-RISK-005, FR-INFRA-006, FR-INFRA-005], owner: AO, staff: 0.5 Developer + 0.5 Risk + 0.3 DevOps, deliver: 上线条件清单、压力测试、事故手册、行情订阅决定}
   - {id: WP-19, horizon: Later, name: 基金 Scorecard, frs: [FR-PORT-003, FR-PERF-006], owner: AO, staff: 1 Developer + 0.3 Risk, deliver: Scorecard PR 14、15（PR 12、13 已写完）}
   - {id: WP-20, horizon: Later, name: 多策略组合层和研究扩展, frs: [FR-PORT-001, FR-PORT-004, FR-PERF-003, FR-RES-005, FR-DATA-010, FR-DATA-003, FR-STR-002], owner: PM, staff: 0.5 Researcher + 0.3 Developer, deliver: 有第二个研究级策略后再启动}
-  - {id: WP-21, horizon: Later, name: 维护项（随相关工作一起做）, frs: [FR-INFRA-007, FR-DATA-005, FR-RES-001, FR-RES-002, FR-RES-004, FR-STR-004, FR-SIM-002, FR-EXEC-004, FR-OPS-001, FR-PERF-001, FR-INFRA-002], owner: QD, staff: 不单独排人, deliver: 各条需求表里的小改进}
+  - {id: WP-21, horizon: Later, name: 维护项（随相关工作一起做）, frs: [FR-INFRA-007, FR-INFRA-008, FR-DATA-005, FR-RES-001, FR-RES-002, FR-RES-004, FR-STR-004, FR-SIM-002, FR-EXEC-004, FR-OPS-001, FR-PERF-001, FR-INFRA-002], owner: QD, staff: 不单独排人, deliver: 各条需求表里的小改进}
 
 # Each view is drawn as one left-to-right dependency diagram; edges come from depends
 dependency_views:

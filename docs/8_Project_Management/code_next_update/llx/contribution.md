@@ -71,3 +71,4 @@
 | 2026-12-30 起点 | FR-INFRA-007 | 部署 | 100% | 日常运行维护 | llx 2026-12-31 说明 |
 | 基金 Scorecard PR 12、13 | FR-PERF-006 | 代码 | 100% | `oxs.fund`：份额、费用、基金 Scorecard 和投资人对账单（PR 12、13，已做完的部分） | commit e6755b4 |
 | 基金 Scorecard PR 12、13 | FR-PORT-003 | 代码 | 100% | 每个策略的资金配比（PR 13，已做完的部分） | commit e6755b4 |
+| 仓库与协作管理 | FR-INFRA-008 | 代码 | 99% | 文件夹、规则、分工图和贡献图 | git blame：`.claude/rules/`、`.github/`、`CLAUDE.md`、`README.md`、`Makefile`、`docs/5_CICD/`、`docs/8_Project_Management/`（llx 6,522 行，zsj 37 行） |

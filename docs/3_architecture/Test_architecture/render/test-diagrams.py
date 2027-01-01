@@ -140,7 +140,7 @@ FILES = {
     "runtime/test_timing.py": ("runtime/timing.py", ["记下每一步的耗时，出错也记", "每个步骤编号对应一个 component"], ""),
     "infra/test_network_stack.py": ("infra/network_stack.py", ["只有 IB Gateway 的 task 能连它", "S3 走内部通道"], ""),
     "infra/test_storage_stack.py": ("infra/storage_stack.py", ["bucket 私有、保留旧版本", "保留期限正确"], ""),
-    "infra/test_identity_stack.py": ("infra/identity_stack.py", ["每个 task 只能写自己的文件夹", "IB Gateway 的 role 没有权限"], ""),
+    "infra/test_identity_stack.py": ("infra/identity_stack.py", ["每个 task 只能写自己的文件夹", "IB Gateway 的 role 没有权限", "zsj、gsh 只能看，读不到 IBKR 密码"], ""),
     "infra/test_security.py": ("infra/security.py", ["登录信息不出现在模板里", "账户号不出现在模板里"], ""),
     "infra/test_compute_stack.py": ("infra/compute_stack.py", ["schedule 的时间和命令正确", "只运行启用的策略", "同时只有一个 IB Gateway"], ""),
     "infra/test_ops_stack.py": ("infra/ops_stack.py infra/dashboards.py", ["只有两个 dashboard", "每张表跟着下拉框筛，或标题写明不筛"], ""),

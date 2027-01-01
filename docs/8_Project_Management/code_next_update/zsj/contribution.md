@@ -8,3 +8,4 @@
 | 2026-12-30 起点 | FR-RES-001 | 代码 | 65% | 因子构造与前向收益 | git blame：`src/oxs/research/factor/operators.py` |
 | 2026-12-30 起点 | FR-RES-002 | 代码 | 75% | 横截面因子评价 | git blame：`src/oxs/research/eval/cs/metrics.py` |
 | 2026-12-30 起点 | FR-RES-006 | 代码 | 100% | 因子库与因子卡片（已做完的部分） | git blame：`src/oxs/factor/factor_library.md` |
+| 仓库与协作管理 | FR-INFRA-008 | 代码 | 1% | 最早的仓库和说明 | git blame：`.claude/rules/`、`.github/`、`CLAUDE.md`、`README.md`、`Makefile`、`docs/5_CICD/`、`docs/8_Project_Management/`（llx 6,522 行，zsj 37 行） |

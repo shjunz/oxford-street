@@ -23,6 +23,7 @@
 | [按新规则更新文档和代码的格式](../llx/next_update.md) | 无 | 代码：llx；第 3 步和 zsj 一起做（进行中） |
 | [CI：自动测试和岗位职责范围检查](../llx/next_update.md) | FR-INFRA-001 | 部署：llx；zsj 改 GitHub 设置（进行中） |
 | [多 agent 经济假设（Agent PR 1、2）](../llx/next_update.md) | FR-AI-003 | 代码：llx；zsj 做盲评（进行中） |
+| [给 zsj 和 gsh 各开一个 AWS 账号](../llx/next_update.md) | FR-INFRA-003 | 部署：llx；zsj、gsh 各自登录、改密码（没开始） |
 <!-- todo:end -->
 
 ## 2. 进行中
@@ -50,8 +51,8 @@
 - **谁做**：zsj
 - **状态**：进行中；不改代码，做评审和盲评
 - **步骤**：
-  1. 评审 2026-12-28 的 3 条假设：设好 `OXS_S3_BUCKET` 后运行 `python -m oxs.agent_hypothesis list --status pending` 查看，用 `review` 命令逐条采纳或否决
-  2. 盲评 `build/agent_compare/2026-12-27/blind.md` 里的假设，逐条写采纳或否决，评完再打开 `key.json`
+  1. 评审 4 条待决定的假设（2026-12-28 三条、2026-12-30 一条）：`oxs-zsj` 开好以前，llx 运行 `python -m oxs.agent_hypothesis list --status pending`，把结果私下发给 zsj；zsj 回编号、用不用和原因；llx 用 `review … --reviewer zsj` 写回。开好以后 zsj 自己运行这两个命令，步骤见 [getting-started](../../../7_presentation/getting-started_2027-01-01.pdf) 第 10 页
+  2. 盲评 `build/agent_compare/2026-12-27/blind.md` 里的假设（文件只在 llx 的电脑上，由 llx 私下发给 zsj，先不发 `key.json`），逐条写采纳或否决，评完再打开 `key.json`
   3. 算出两个引擎的采纳率，写进 `src/oxs/agent_hypothesis/README.md` 的对比表；以后有新的新闻日时再跑几次 `compare`
 
 #### 部署

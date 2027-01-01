@@ -1,0 +1,56 @@
+@startuml I4-2-aws-users
+' I4-2 AWS 账号与权限 - 三个人各用哪个 IAM 用户登录 AWS，能看和能改什么。
+' container、AWS service 用的 IAM role 见 I4；IBKR 用户名见 I4-1；逐项的权限表在本文件夹的 README。
+' 布局：从左往右 = 人 → IAM 用户 → 能访问的资源；橙色点线框 = 计划，还没创建（AD-70）。
+
+!include ../common/style.iuml
+left to right direction
+skinparam nodesep 35
+skinparam ranksep 130
+skinparam rectangle<<grp>> {
+  BackgroundColor #FFFFFF
+  BorderColor #888888
+}
+
+title
+<size:22><b>I4-2 AWS 账号与权限</b></size>
+<size:14><plain>目的：三个人各用哪个 $aws("IAM") 用户登录同一个 AWS 账号，能看和能改什么</plain></size>
+end title
+
+legend top left
+  <b>怎么看</b>　从左往右：人 → 登录用的 username → 能访问的资源
+  <b>箭头怎么看</b>　灰色点线 = 这个人用这个用户；灰色实线 = 只读；<color:#A23B3B>红色实线</color> = 能写；没有线 = 不能访问；$res("oxs-deployer") 能改全部，只画另外两人不能访问的
+  <b>橙色点线框</b>　计划，还没创建（AD-70）
+  $COLOR_KEY
+endlegend
+
+rectangle "人" as WHO <<grp>> {
+  rectangle "<b>gsh</b>\nRisk & Trader" as GSH <<net>>
+  rectangle "<b>zsj</b>\nAccount Owner、Researcher & PM" as ZSJ <<net>>
+  rectangle "<b>llx</b>\nOps" as LLX <<net>>
+}
+
+rectangle "$aws("IAM") 用户：每人一个" as IAM <<grp>> {
+  rectangle "<$IdentityandAccessManagement{scale=0.4,color=#DD344C}>\n<b>$res("oxs-gsh")</b>\n$awst("IAM group") $res("oxs-founder")\n能看全部，不能改" as UG <<unknown>>
+  rectangle "<$IdentityandAccessManagement{scale=0.4,color=#DD344C}>\n<b>$res("oxs-zsj")</b>\n$awst("IAM group") $res("oxs-founder")、$res("oxs-hypothesis-reviewer")\n能看全部，另能写对假设的决定" as UZ <<unknown>>
+  rectangle "<$IdentityandAccessManagement{scale=0.4,color=#DD344C}>\n<b>$res("oxs-deployer")</b>\n$awst("AdministratorAccess")：能看和修改全部" as UD <<aws>>
+}
+
+rectangle "能访问的资源" as RES <<grp>> {
+  rectangle "<$CloudWatchLogs{scale=0.4,color=#E7157B}>\n<b>全部内容</b>\n$aws("CloudWatch") 的 dashboard 和日志、$aws("S3") 的全部文件（含 fund_record/）\n定时任务、资源的设置、账单" as ALL <<aws>>
+  rectangle "<$SimpleStorageService{scale=0.4,color=#7AA116}>\n$aws("S3") research/hypothesis_review/\n对假设的决定" as REV <<aws>>
+  rectangle "<$SystemsManagerParameterStore{scale=0.4,color=#E7157B}>\n$aws("SSM Parameter Store") 参数的值\nIBKR 用户名和密码：读到就能下单" as SSM <<aws>>
+  rectangle "部署、启停任务、改 $aws("IAM")" as OPS <<aws>>
+}
+
+GSH .[#999999]. UG
+ZSJ .[#999999]. UZ
+LLX .[#999999]. UD
+
+UG -[#666666]-> ALL
+UZ -[#666666]-> ALL
+UZ -[#A23B3B,thickness=2]-> REV
+UD -[#A23B3B,thickness=2]-> SSM
+UD -[#A23B3B,thickness=2]-> OPS
+
+@enduml

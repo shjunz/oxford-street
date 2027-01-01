@@ -64,9 +64,9 @@
 | NFR-8 | 数据 | MVP 不做账号外的备份，用真实资金前再定 |
 | NFR-9 | 数据 | 日志保留 30 天；S3 上的运行记录永久保留，不加对象锁 |
 | NFR-10 | 安全 | 个人或家庭账户，没有合规要求 |
-| NFR-11 | 安全 | 只有 Developer 进 AWS |
+| NFR-11 | 安全 | 只有三个 founder 进 AWS：都能看全部内容，只有 Developer（llx）能修改；例外是 zsj 能写回对假设的决定（llx，2027-01-01 改；原来只有 Developer 进 AWS） |
 | NFR-12 | 安全 | 接受 public subnet 加 public IP、只靠 security group 挡 inbound |
-| NFR-13 | 安全 | 所有进 AWS 的人（含 root）都必须开 MFA |
+| NFR-13 | 安全 | root 账号必须开 MFA；IAM 用户的登录要求以后再定（PD-4） |
 | NFR-14 | 成本 | 测试阶段：AWS 当月用量（不算 Amazon Bedrock，Bedrock 见 NFR-21；不扣 credit）预测超过 $10 提前通知，实际超过 $7 通知，实际到 $10 自动停用；正式上线前重新定 |
 | NFR-15 | 运维 | 只有 Developer 处理问题；交易时段 30 分钟内看 alarm |
 | NFR-16 | 运维 | alarm 发邮件加手机推送，不打电话 |
@@ -106,7 +106,7 @@
 | AD-16 | AWS 资源用 AWS CDK（Python）定义，代码在 `infra/` | 和项目同一种语言 | Terraform、手动建 | PR 计划 | I2 |
 | AD-17 | 现在只部署 prod；dev 在本机，以后部署到 AWS 时另开账号。不设 UAT；两个环境用同一个 repo、同一份代码，不建长期的环境 branch：功能 branch 在 dev 测试，合并到 `main` 并打 tag 后部署 prod，出问题就重新部署上一个 tag | 先跑通 prod；分账号让 dev 碰不到 prod 的数据 | 同一账号分环境 | NFR-20 | I2 |
 | AD-18 | 只在周末或收盘后发布；例外：只改 oxs-live 的紧急修复可以在交易时段发布 | 发布时 Gateway 可能断开；只改 oxs-live 不碰 Gateway，也不打断正在跑的 task，下一次定时触发才用新版本 | 随时发布 | NFR-17 | I2 |
-| AD-19 | 所有人（含 root）开 MFA；root 不用于日常操作 | — | — | NFR-13 | I4 |
+| AD-19 | root 开 MFA，不用于日常操作 | — | — | NFR-13 | I4 |
 | AD-20 | MVP 不做跨账号、跨 Region 备份 | versioning 已能防误删；账号级事故的风险暂时接受 | S3 复制到另一个账号、AWS Backup | NFR-8 | I3 |
 | AD-21 | alarm 发邮件加手机推送，只发给 Developer | 只有一个人处理 | 打电话 | NFR-15、NFR-16 | I6 |
 | AD-22 | 测试阶段的费用线：budget `oxs-live-budget` 算 Amazon Bedrock 以外的用量（不扣 credit，AD-66），预测当月超过 $10 通知，实际超过 $7 通知，实际到 $10 通知并自动停用（AD-47）；2026-12-27 从 $1 / $2 / $3 提高，paper 阶段每月约 $9.8（I7 费用）；Amazon Bedrock 的费用线见 AD-65；正式上线前重新定 | 现在是测试阶段 | 上限 $50，超过 $30 alarm | NFR-14 | I6、I7 |
@@ -116,7 +116,7 @@
 | AD-26 | EventBridge Scheduler 的 IAM role `oxs-scheduler` 只给 `ecs:RunTask` 和 `iam:PassRole`，限定在 `oxs-live`、`oxs-data-update` 的 task definition | 最小权限：只能启动这两个 task | 用 AWS 自动生成的 role | — | I4 |
 | AD-27 | 命名规则：网络资源用类型前缀（`subnet-`、`igw-`、`vpce-`、`rt-`、`sg-`），名字写在 `Name` tag 里，security group 的 GroupName 不设（EC2 不允许以 `sg-` 开头，2026-12-23 部署时发现）；其他资源用 `oxs` 或 `oxs-` 前缀；log group 用 `/ecs/<task 名>`；SSM 参数用 `/oxs/<来源>/<环境变量名>`：IBKR 连接设置 `/oxs/ibkr/IBKR_*`，IBKR 登录 `/oxs/ibkr/{PAPER,LIVE}_TWS_*`（注入时去掉 `PAPER_`、`LIVE_`） | 在 console 里一眼认出是谁的什么资源；SSM 路径和代码里的环境变量名一一对应 | 不起名，只用 AWS 生成的 ID | — | 各 domain 的资源表 |
 | AD-28 | EventBridge Scheduler 只在启动 task 失败（RunTask 调用失败）时重试，事件最多保留 10 分钟；task 启动以后失败不自动重试 | 和 AD-24 的 10 分钟窗口一致，过了窗口再启动也会跳过这一轮 | EventBridge Scheduler 默认的重试（最多 24 小时） | NFR-1、AD-24；原 PD-1 | I2 |
-| AD-29 | Developer 用 IAM 用户进 AWS，必须开 MFA | 只有一个账号、一个人进 AWS；不用 AWS Organizations 时，IAM Identity Center 不能用来登录 AWS 账号 | IAM Identity Center（要先有 AWS Organizations，见 AD-42） | NFR-11、NFR-13、AD-42；原 PD-4 | I4 |
+| AD-29 | 每个人用自己的 IAM 用户进 AWS：`oxs-deployer`、`oxs-zsj`、`oxs-gsh`（后两个是计划，还没创建），权限见 AD-70 | 只有一个账号、三个人进 AWS；不用 AWS Organizations 时，IAM Identity Center 不能用来登录 AWS 账号 | IAM Identity Center（要先有 AWS Organizations，见 AD-42）；三个人共用一个用户（分不清是谁做的） | NFR-11、NFR-13、AD-42；原 PD-4 | I4 |
 | AD-30 | image 先在本机构建；ib-gateway 的 amd64 image 用 buildx 模拟构建 | 只有 Developer 一个人发布，先不在 CI 里构建；CI 只做检查（AD-68） | CI 构建 | NFR-11；原 PD-6 | I2 |
 | AD-31 | image tag 用 git sha，不用 latest；和 `OXS_GIT_SHA` 一致 | 每个运行中的 task 都能对上一个提交；回滚时有确定的版本可以指回去 | latest | 原 PD-7 | I2 |
 | AD-32 | EventBridge schedule 写死 task definition 的版本号 | 新版本只在发布时生效，回滚时把版本号改回去 | 指向最新版本 | 原 PD-8 | I2 |
@@ -157,6 +157,7 @@
 | AD-67 | `oxs-research` 改用单独的 image `oxs-agent`（同一个 `Dockerfile`，只有依赖不同：`aws`、`agent` 两个 extra），ECR repository `oxs-agent` 也只保留 3 个带 tag 的 image，tag 和 `oxs` 一样是 git sha；`oxs-live`、`oxs-data-update` 仍用 `oxs`。每次运行的 trace 用 AgentCore Observability 看：启动命令前加 `opentelemetry-instrument`，AWS 的 OpenTelemetry distro 把 span 发到 X-Ray 的 OTLP endpoint，写进我们自己的 log group `/aws/bedrock-agentcore/runtimes/oxs-research`（保留 30 天），`session.id` = `run_id`；不打开 Transaction Search，不发 OpenTelemetry 的 log 和 metric；task role 只加 `xray:PutTraceSegments` 和写这一个 log group 的权限。trace 在后台发送，发不出去只写日志，运行不失败 | LangChain、LangGraph、OpenTelemetry 不进交易用的 image，它们出问题碰不到下单；Transaction Search 是整个账户的设置，会改变以后所有 trace 的存法和收费，写进自己的 log group 不用打开它，保留期和权限也能单独定；日志行已经在 `/ecs/oxs-research`，metric 每个每月 $0.30 | 把 `agent` extra 装进 `oxs`；打开 Transaction Search；第三方的 LangChain instrumentation（AWS distro 已经自带）；LangSmith（数据发到 AWS 以外） | NFR-12、NFR-14、AD-31、AD-58、AD-63 | I1、I2、I4、I6、I7 |
 | AD-68 | CI 用 GitHub Actions，只做检查：`pytest`、`cdk synth`、岗位职责范围；不登录 AWS，不放密钥，`cdk synth` 用假的账号；image 仍按 AD-30 在本机构建。每个 PR 另要 llx 批准（CODEOWNERS），llx 自己的 PR 由仓库所有者用 bypass 合并 | 有 3 个人改代码，要拦下没通过测试的改动和改到别人负责的文件的改动；仓库公开，CI 里不放任何 AWS 权限 | 用 CODEOWNERS 按岗位批准（作者是唯一负责人时，GitHub 不让作者批准自己的 PR，合并不了） | AD-30、AD-42 | I2 |
 | AD-69 | `infra/` 的代码按 domain 分文件，stack 不跟着拆：`oxs-ops` 由 `monitoring.py`（I6）和 `cost.py`（I7）组成，`oxs-identity` 的 SSM 连接设置在 `security.py`（I5）；`ops_stack.py`、`identity_stack.py` 把它们装进 stack | 看文件名就知道对应哪个 domain；资源有固定的名字，搬到另一个 stack 要删掉重建：邮件订阅要重新确认，停止事件的日志会丢，中间没有告警和自动停用 | stack 也按 domain 拆开或改名（2027-01-01 决定暂时不做） | AD-25、AD-27 | I5、I6、I7 |
+| AD-70 | 代码写完，还没部署：zsj、gsh 权限相同，都在 IAM group `oxs-founder` 里：AWS 自带的 `ReadOnlyAccess`，再禁止读 SSM 参数的值；zsj 另在 `oxs-hypothesis-reviewer` 里，能写 `research/hypothesis_review/`。两个 group 写在 `oxs-identity`；IAM 用户和密码由 Developer 在 console 里建 | 三个人都是 founder，什么都能看，只有 Developer 能改；IBKR 密码存在 SSM 里，读到就能登录 IBKR 下单，等于能修改，所以单独禁止；评审要写回 S3，只读不够；密码不进 CDK | 只用 `ReadOnlyAccess`（能读出 IBKR 密码）；按岗位给不同的 S3 prefix（同是 founder，没必要分） | NFR-11、AD-10、AD-29 | I4 |
 
 ### 3.2 建议和待定
 
@@ -164,7 +165,7 @@
 
 | ID | 待定的事 | 状态 | 建议 | 什么时候必须定 | 图 |
 |---|---|---|---|---|---|
-| PD-4 | Developer 的 IAM 用户的权限范围 | 待定 | — | 部署 S3 bucket 之前 | I4 |
+| PD-4 | `oxs-deployer` 的权限要不要收窄：现在是 `AdministratorAccess`；三个 IAM 用户的登录要不要加 MFA | 待定 | — | 正式上线（用真实资金）之前 | I4 |
 | PD-20 | 发布前要通过哪些检查 | 待定 | — | 用真实资金之前 | I2 |
 | PD-21 | 事故处理步骤：账本按版本恢复、Gateway 长时间连不上 | 待定 | — | 用真实资金之前（NFR-7） | I3、I6 |
 | PD-22 | daily_sim 的触发方式和 task definition | 待定 | — | 和其他事无关，随时 | I2、I3 |
@@ -187,7 +188,7 @@
 | 账本误删或损坏 | 可能重复下单，或缺记录 | — | 人工发现 | 先停用这个策略的 schedule，再按 S3 的旧版本恢复（步骤见 PD-21） | NFR-6、NFR-7、AD-12 |
 | 部署出错 | 新 task 启动失败或行为不对 | — | 退出码 alarm | 回滚（AD-39） | AD-18 |
 | 每月费用超出 | `oxs-live-budget` 到 $10 后两个 schedule group 停用、Gateway 停止，策略不再调仓；`oxs-research-budget`（Amazon Bedrock）到 $3 后只有经济假设当月停止 | Lambda `oxs-cost-stop`、`oxs-research-stop` 自动停用（AD-47、AD-65） | 预测超过 $10、实际超过 $7 的 budget 通知；Bedrock 实际超过 $2 的通知 | 查出花钱的 service，处理后手动恢复 schedule 和 Gateway | NFR-14、AD-22 |
-| AWS 账号被盗或被封 | bucket 和数据可能一起没有 | MFA 降低被盗的概率 | — | MVP 没有账号外的备份，风险暂时接受 | NFR-8、AD-20 |
+| AWS 账号被盗或被封 | bucket 和数据可能一起没有 | root 的 MFA 降低被盗的概率 | — | MVP 没有账号外的备份，风险暂时接受 | NFR-8、AD-20 |
 
 ## 5. 写法约定
 

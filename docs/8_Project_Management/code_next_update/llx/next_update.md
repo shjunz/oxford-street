@@ -260,7 +260,7 @@
 #### 代码
 
 - **谁做**：llx；gsh、zsj 验收 `OXS-Strategy`
-- **状态**：进行中；第 1 步已通过，第 2–4 步已写完，等 commit
+- **状态**：进行中；第 1–4 步已写完并提交（677f234），等验收
 - **步骤**：
   1. 已通过（2027-01-01，查最近 7 天的日志）：两个 dashboard 的 50 张表，三个下拉框的每个选项都只读地试了一遍，没有报错。选“全部”时 50 张表都和没加这三个 filter 时相同；每行日志只属于一个 workflow；写在查询里的 container 和岗位都筛得对。5 张表这 7 天没有数据，只确认了查询能运行。不用在日志里加列，不用重做 image
   2. 已写完：`infra/dashboards.py` 的 `VARIABLES`、`CHOICES` 加三个下拉框；每张表写明 container 和岗位；改标题，加 01 节的表
@@ -270,11 +270,11 @@
 #### 部署
 
 - **谁做**：llx
-- **状态**：进行中；2027-01-01 已部署 Workflow、Container、Role 三个下拉框；剩第 6、7 步
+- **状态**：进行中；2027-01-01 已部署 5 个下拉框；剩第 7 步里 llx 的检查
 - **步骤**：
   5. 做完（2027-01-01）：`cdk diff oxs-ops` 只有两个 dashboard 有变化，`oxs-compute` 没动。部署用 `npx aws-cdk deploy oxs-ops --exclusively -c env=prod`；"岗位改名的后续"第 1 步一起部署了。不加 `--exclusively` 会把 `oxs-compute` 一起部署，它的 3 个 task definition 会指向当前 commit 的 image，而 ECR 里没有这个 image
-  6. 已写完，等 llx 同意后部署：filter 改成 5 个下拉框 Fund、Strategy、Workflow、Container、Role（llx，2027-01-01）。每个策略一个 additional account，所以去掉 Account、Deployment；基金和策略从 `fund.yaml` 和 `deployments.yaml` 换成 deployment id 来筛，不改 `src/`、不重做 image。去掉 Task：普通文字的日志按 workflow 用到的 task 显示。选了基金或策略后，全部策略共用的行情、新闻和经济假设仍显示。两张说明图 `OXS-Infra-filters.svg`、`OXS-Strategy-filters.svg` 由 `make dashboard-filters` 生成。部署命令和第 5 步相同
-  7. 没开始：部署后再运行 `make dashboard-examples`；llx 登录 CloudWatch 控制台，按验收标准把 5 个下拉框逐项选一遍
+  6. 做完（2027-01-01，677f234）：`cdk diff` 只有两个 dashboard 有变化，部署后 50 张表的查询用“全部”和 RB 各跑一遍，没有报错。filter 改成 5 个下拉框 Fund、Strategy、Workflow、Container、Role（llx，2027-01-01）。每个策略一个 additional account，所以去掉 Account、Deployment；基金和策略从 `fund.yaml` 和 `deployments.yaml` 换成 deployment id 来筛，不改 `src/`、不重做 image。去掉 Task：普通文字的日志按 workflow 用到的 task 显示。选了基金或策略后，全部策略共用的行情、新闻和经济假设仍显示。两张说明图 `OXS-Infra-filters.svg`、`OXS-Strategy-filters.svg` 由 `make dashboard-filters` 生成。部署命令和第 5 步相同
+  7. 进行中：`make dashboard-examples` 已运行（2027-01-01）；llx 登录 CloudWatch 控制台，按验收标准把 5 个下拉框逐项选一遍
 
 ### 补 workflow 的集成测试
 
@@ -623,7 +623,7 @@ START → supervisor ─┬→ hypothesis agent → supervisor
   1. 在 CloudWatch Logs 里看 `/oxs/oxs-data-update-*` 和 `oxs-live` 的日志，搜 `AccessDenied`；有的话把报错的 S3 key 补进前缀清单
   2. 看 [Infra README](../../../3_architecture/Infra_architecture/README.md) 和 7 个 domain 的 README：搬过去的文字放得对不对、资源表的列够不够用；再看 I1-1、I1-2、I1-3、I5、I2 和 I4-1 几张图
   3. 看 C1、C2、`C3-broker-interface`、`C3-live-rebalance`、`C2_Container/` 的任务流程图和 D4 的 3 张图：照着一张图的编号能不能读懂一个场景；C2 有 49 根箭头，偏密，觉得太乱时决定哪些可以合并
-  4. 看 `7_presentation` 里 `oxs-architecture` 第 9 页和 `core-entity`
+  4. 看 `7_presentation/archive` 里 `oxs-architecture` 第 9 页和 `core-entity`
 
 ### `infra/` 的代码按 I1–I7 分文件
 
@@ -654,3 +654,77 @@ START → supervisor ─┬→ hypothesis agent → supervisor
 #### 部署
 
 - **状态**：不需要；AWS 上的资源没有变化
+
+### 给 zsj 和 gsh 各开一个 AWS 账号
+
+- **需求编号**：FR-INFRA-003
+
+#### 想法
+
+- **谁做**：llx
+- **状态**：做完
+- **为什么改**：现在只有 llx 能登录 AWS，zsj 看不到 AI 提出的经济假设，gsh 看不到 dashboard，都要等 llx 转发。改完以后，两个人自己登录就能看，zsj 还能自己写回对假设的决定
+
+#### 草案
+
+- **谁做**：llx
+- **状态**：做完（llx，2027-01-01 同意权限范围）
+- **范围和接口**：
+  - 在现有的 AWS 账号里加两个 IAM 用户 `oxs-zsj`、`oxs-gsh`，不另外注册 AWS 账号
+  - 三个人都是 founder：zsj 和 gsh 都能看全部内容，不能改；只有 `oxs-deployer` 能改。例外是 zsj 能写回对假设的决定，gsh 不能
+  - 唯一看不到的是 IBKR 的登录信息，因为拿到密码就能下单
+  - `infra/identity_stack.py` 加两个 IAM group 和它们的 policy；不改现有的 role、S3 路径和定时任务
+  - 逐项的权限见 [I4 身份](../../../3_architecture/Infra_architecture/I4_Identity/README.md) 第 2 节，决策是 AD-70
+- **待决定**：无
+- **验收标准**：
+  - 两个用户都能打开 `OXS-Infra`、`OXS-Strategy`，每张表都有数据；都能下载 S3 里的报告，包括 `fund_record/`；都能看到账单
+  - 两个用户都能运行 `oxs.agent_hypothesis` 的 `list`；`review` 只有 `oxs-zsj` 能成功，`oxs-gsh` 报没有权限
+  - `oxs-zsj` 不能删除评审，也不能写 S3 的其他位置
+  - 两个用户都能改自己的密码，都读不到 SSM 参数的值，不能部署、启动或停止任务
+
+##### 设计
+
+设计按权限写在哪里、policy 怎么组成、怎么登录分为 3 部分。
+
+**1. 权限写在哪里**
+
+| 内容 | 谁建 | 原因 |
+| --- | --- | --- |
+| IAM group 和 policy | CDK，`oxs-identity` stack | 改动要经过评审，能写测试 |
+| IAM 用户、初始密码 | llx 在 AWS console 里建，再加进 group | 密码不能进 CDK 和仓库 |
+
+**2. policy 怎么组成**
+
+| IAM group | 谁在里面 | policy |
+| --- | --- | --- |
+| `oxs-founder` | zsj、gsh | 自带的 `ReadOnlyAccess`、`SignInLocalDevelopmentAccess`、`IAMUserChangePassword`；拒绝 `ssm:GetParameter*` |
+| `oxs-hypothesis-reviewer` | zsj | 只允许写 `research/hypothesis_review/`，不含删除 |
+
+`ReadOnlyAccess` 已经包括 dashboard、日志查询、S3 的全部文件和费用，不用再按 prefix 写。拒绝 `ssm:GetParameter*` 时对全部参数生效，不只写密码的名字：按路径一次读多个参数的命令检查的是路径，只写名字可能挡不住。
+
+账单还要多一步：AWS 默认不让 IAM 用户看账单，要用 root 账号在 Account 页面打开 IAM 用户看账单的开关。
+
+**3. 怎么登录**
+
+- 看 dashboard：浏览器登录 AWS console。
+- 运行命令：`aws login --region eu-west-2`，需要自带的 policy `SignInLocalDevelopmentAccess`。不创建 access key。
+- MFA：这次的 policy 不写和 MFA 有关的规则，登录要求以后由 llx 定（llx，2027-01-01 决定；PD-4）。
+
+#### 代码
+
+- **谁做**：llx
+- **状态**：进行中；写完，等合并
+- **步骤**：
+  1. 已写完：`infra/identity_stack.py` 加两个 group 和 policy；4 个测试检查两个 group 只有这些 policy、读不到 SSM 参数的值、评审只能写不能删、CDK 不建用户
+  2. llx 看过 `cdk diff` 以后合并
+
+#### 部署
+
+- **谁做**：llx；zsj、gsh 各自登录、改密码
+- **状态**：没开始
+- **步骤**：
+  1. llx 检查 root 账号开了 MFA（NFR-13）
+  2. llx 运行 `cdk diff`，确认只多了两个 group 和 policy，再部署 `oxs-identity`；用 root 账号打开 IAM 用户看账单的开关
+  3. llx 在 console 里建 `oxs-zsj`、`oxs-gsh`，加进 group，把初始密码私下发给本人
+  4. zsj、gsh 第一次登录并改密码
+  5. 三个人按验收标准逐条检查；通过后 I4 的"计划"改成"在用"，更新 `getting-started`
