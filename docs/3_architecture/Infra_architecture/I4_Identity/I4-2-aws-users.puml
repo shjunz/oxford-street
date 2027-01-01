@@ -1,7 +1,7 @@
 @startuml I4-2-aws-users
 ' I4-2 AWS 账号与权限 - 三个人各用哪个 IAM 用户登录 AWS，能看和能改什么。
 ' container、AWS service 用的 IAM role 见 I4；IBKR 用户名见 I4-1；逐项的权限表在本文件夹的 README。
-' 布局：从左往右 = 人 → IAM 用户 → 能访问的资源；橙色点线框 = 计划，还没创建（AD-70）。
+' 布局：从左往右 = 人 → IAM 用户 → 能访问的资源；橙色点线框 = 已创建，等验收（AD-70）。
 
 !include ../common/style.iuml
 left to right direction
@@ -20,7 +20,7 @@ end title
 legend top left
   <b>怎么看</b>　从左往右：人 → 登录用的 username → 能访问的资源
   <b>箭头怎么看</b>　灰色点线 = 这个人用这个用户；灰色实线 = 只读；<color:#A23B3B>红色实线</color> = 能写；没有线 = 不能访问；$res("oxs-deployer") 能改全部，只画另外两人不能访问的
-  <b>橙色点线框</b>　计划，还没创建（AD-70）
+  <b>橙色点线框</b>　已创建，等验收（AD-70）
   $COLOR_KEY
 endlegend
 

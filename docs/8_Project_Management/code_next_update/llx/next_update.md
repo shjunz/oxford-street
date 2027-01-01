@@ -713,18 +713,19 @@ START → supervisor ─┬→ hypothesis agent → supervisor
 #### 代码
 
 - **谁做**：llx
-- **状态**：进行中；写完，等合并
+- **状态**：做完；c60cc86
 - **步骤**：
   1. 已写完：`infra/identity_stack.py` 加两个 group 和 policy；4 个测试检查两个 group 只有这些 policy、读不到 SSM 参数的值、评审只能写不能删、CDK 不建用户
-  2. llx 看过 `cdk diff` 以后合并
+  2. 已做完：llx 看过 `cdk diff`，commit 并 push 到 OXQ-67
 
 #### 部署
 
 - **谁做**：llx；zsj、gsh 各自登录、改密码
-- **状态**：没开始
+- **状态**：进行中；group 和用户都建好了，等 zsj、gsh 登录和验收
 - **步骤**：
   1. llx 检查 root 账号开了 MFA（NFR-13）
-  2. llx 运行 `cdk diff`，确认只多了两个 group 和 policy，再部署 `oxs-identity`；用 root 账号打开 IAM 用户看账单的开关
-  3. llx 在 console 里建 `oxs-zsj`、`oxs-gsh`，加进 group，把初始密码私下发给本人
-  4. zsj、gsh 第一次登录并改密码
-  5. 三个人按验收标准逐条检查；通过后 I4 的"计划"改成"在用"，更新 `getting-started`
+  2. 已做完：2027-01-01 部署 `oxs-identity`，只新增两个 group 和 policy
+  3. llx 用 root 账号打开 IAM 用户看账单的开关
+  4. 已做完：2027-01-01 llx 在 console 里建 `oxs-zsj`、`oxs-gsh`，核对过 group 正确、没有 access key；llx 把初始密码私下发给本人
+  5. zsj、gsh 第一次登录并改密码
+  6. 三个人按验收标准逐条检查；通过后 I4 的"等验收"改成"在用"，更新 `getting-started`

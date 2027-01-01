@@ -22,7 +22,7 @@
 | [基金 Scorecard PR 12、13：验收](../llx/next_update.md) | FR-PERF-006、FR-PORT-003 | 代码：llx 写代码（已写完）；gsh 核对净值和费用的算式（`accounting.py`、`figures.py`、`strategy_results.py`）；zsj 验收两份报告（进行中） |
 | [交易日历和换月日历的核对（期货 PR 4）](../llx/next_update.md) | FR-DATA-004 | 部署：llx 查日志；gsh 和 TWS 核对（进行中） |
 | [两个 dashboard 按 workflow、container 和岗位筛选](../llx/next_update.md) | FR-INFRA-004 | 代码：llx；gsh、zsj 验收 `OXS-Strategy`（进行中） |
-| [给 zsj 和 gsh 各开一个 AWS 账号](../llx/next_update.md) | FR-INFRA-003 | 部署：llx；zsj、gsh 各自登录、改密码（没开始） |
+| [给 zsj 和 gsh 各开一个 AWS 账号](../llx/next_update.md) | FR-INFRA-003 | 部署：llx；zsj、gsh 各自登录、改密码（进行中） |
 <!-- todo:end -->
 
 ## 2. 进行中

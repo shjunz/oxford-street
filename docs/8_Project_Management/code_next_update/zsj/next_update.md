@@ -23,7 +23,7 @@
 | [按新规则更新文档和代码的格式](../llx/next_update.md) | 无 | 代码：llx；第 3 步和 zsj 一起做（进行中） |
 | [CI：自动测试和岗位职责范围检查](../llx/next_update.md) | FR-INFRA-001 | 部署：llx；zsj 改 GitHub 设置（进行中） |
 | [多 agent 经济假设（Agent PR 1、2）](../llx/next_update.md) | FR-AI-003 | 代码：llx；zsj 做盲评（进行中） |
-| [给 zsj 和 gsh 各开一个 AWS 账号](../llx/next_update.md) | FR-INFRA-003 | 部署：llx；zsj、gsh 各自登录、改密码（没开始） |
+| [给 zsj 和 gsh 各开一个 AWS 账号](../llx/next_update.md) | FR-INFRA-003 | 部署：llx；zsj、gsh 各自登录、改密码（进行中） |
 <!-- todo:end -->
 
 ## 2. 进行中
