@@ -3,7 +3,7 @@
 本文放 Ops 还没做完的事，做完一件就移进 [history/](history/)。格式和规则见 [5_CICD](../README.md) 第 3 节。
 
 - **负责人**：llx
-- **最后更新**：2026-12-31
+- **最后更新**：2027-01-01
 
 ## 1. 想法
 
@@ -356,7 +356,7 @@ docs/6_fund_record/fund/{基金}/
 
 - **谁做**：llx
 - **状态**：做完
-- **为什么改**：图上（C3-simulation、C3-risk-post-trade、C3-live）`performance_metrics.py`、`report_table.py` 在仿真交易和 Post-trade 风控里各有一份；`backtest_returns.py` 在仿真交易里写 `backtest-returns.csv`，在实盘交易里读，文件名常量两边各写一次。各留一份是因为实盘交易和仿真交易互不调用；`tests/unit_test/test_copies.py` 检查两份 `performance_metrics.py`、`report_table.py` 逐字相同，并检查实盘读回的正是回测写的 `backtest-returns.csv`，所以两边不会悄悄不一致，代价是每次要手动复制改动。已经定了每日仿真部署后删掉 `live/backtest_returns.py`，也定了回测指标改成调用 `src/oxs/research/eval/`。
+- **为什么改**：图上（C3-simulation、C3-risk-post-trade、C3-live）`performance_metrics.py`、`report_table.py` 在仿真交易和 Post-trade 风控里各有一份；`backtest_returns.py` 在仿真交易里写 `backtest-returns.csv`，在实盘交易里读，文件名常量两边各写一次。各留一份是因为实盘交易和仿真交易互不调用；`tests/1_unit_test/test_copies.py` 检查两份 `performance_metrics.py`、`report_table.py` 逐字相同，并检查实盘读回的正是回测写的 `backtest-returns.csv`，所以两边不会悄悄不一致，代价是每次要手动复制改动。已经定了每日仿真部署后删掉 `live/backtest_returns.py`，也定了回测指标改成调用 `src/oxs/research/eval/`。
 
 #### 草案
 
@@ -440,7 +440,7 @@ docs/6_fund_record/fund/{基金}/
 - **步骤**：
   1. `infra/dashboards.py` 第 274 行的 Quant Researcher、Quant Developer 换成 Researcher & PM、Ops，`cdk diff` 确认只有 dashboard `OXS-Infra` 有变化再部署 `oxs-ops`；部署后运行 `make dashboard-examples`
   2. `strategy/strategy_example/config.yaml` 第 50 行注释里的路径换成 `docs/5_CICD/1_Researcher_PM/next_update.md`。`config_version` 按整个文件计算，改注释也会变，所以等下一次改这个策略的配置时一起改
-  3. `Dockerfile`、`agent_hypothesis` 的 4 个 Python 文件、`workflow_bt.py`、`test_graph.py` 和 D3 的 `economic-hypothesis.schema.json`、`hypothesis-review.schema.json` 里的旧名字，以后改到时顺手换。改 `workflow_bt.py` 时 `docs/code-style.md` 里引用它的例子一起改；改 schema 前先确认说明文字会不会发给模型
+  3. `Dockerfile`、`agent_hypothesis` 的 4 个 Python 文件、`workflow_bt.py`、`test_graph.py` 和 D3 的 `economic-hypothesis.schema.json`、`hypothesis-review.schema.json` 里的旧名字，以后改到时顺手换。改 `workflow_bt.py` 时 `.claude/rules/code_style/src.md` 里引用它的例子一起改；改 schema 前先确认说明文字会不会发给模型
 
 #### 部署
 
@@ -531,6 +531,55 @@ docs/6_fund_record/fund/{基金}/
 #### 部署
 
 - **状态**：不需要
+
+### 按新规则更新文档和代码的格式
+
+- **需求编号**：无
+
+#### 想法
+
+- **谁做**：llx
+- **状态**：做完
+- **为什么改**：2027-01-01 写好了两套规则，[code_style](../../../.claude/rules/code_style/) 管代码，[doc_style](../../../.claude/rules/doc_style/) 管文档，但以前写的文件还没按它们检查和修改。改完以后，同一类文件的写法相同，生成的图在 README 里能直接看到，新同事照着任何一份都能写对
+
+#### 草案
+
+- **谁做**：llx
+- **状态**：做完
+- **范围和接口**：只改文档、docstring 和测试的写法，不改函数的参数、返回值和计算结果。策略文件夹的 README 由 Researcher & PM 确认内容；其他岗位负责的代码文件，改之前告诉对应岗位
+- **待决定**：无。2027-01-01 llx 定了两条，已写进 `code_style`：
+  - 写在函数里面的小函数不要求写 docstring，上方写一行注释
+  - 测试里逐组检查的 `for` 换成 `parametrize`，决定检查什么的 `if` 拆成几个测试，只准备数据的循环保留
+- **验收标准**：
+  - 下面列出的 README 都按 `doc_style` 显示图，仓库里没有断开的链接
+  - `src/`、`infra/`、`strategy/` 的顶层函数都有 docstring
+  - 用 `pytest.raises` 的测试都写了 `match`；没有逐组检查的 `for`，也没有决定检查什么的 `if`
+  - `uv run pytest` 全部通过，测试的数量没有减少；`cdk diff` 没有变化
+
+#### 代码
+
+- **谁做**：Ops；第 3 步和 Researcher & PM 一起做
+- **状态**：没开始；规则已写好，还没提交
+- **步骤**：
+  1. 提交两套规则、测试文件夹改名和 `tests/samples/ibkr/README.md`
+  2. 文档的图：
+     - `docs/1_Functional_requirements/README.md` 直接显示 F1，用表列出 11 张 F2 的链接
+     - `data_registry.md` 的 R1、R3、R6 节直接显示对应的 R 图
+     - `docs/3_architecture/Data_architecture/README.md` 直接显示 D1
+     - `docs/5_CICD/README.md` 直接显示发布流程图，用表列出 4 个岗位的 `code.svg`、`data.svg`
+     - `infra/README.md` 的 02 节直接显示 I0 总览图
+  3. 文档的结构：
+     - `strategy/qullamaggie_breakout/README.md` 换成策略卡片，原来的研究过程原样移到同一文件夹的 `research.md`
+     - `docs/3_architecture/System_architecture/README.md` 最后加一节"修改和重新生成"
+  4. 文档的用词：按 `doc_style` 逐份检查，每个 PR 只改一类文档；2027-01-01 只检查了章节和链接，没有检查用词
+  5. 代码的 docstring：补上 28 个顶层函数，`src/` 18 个（大部分在 `src/oxs/fund/`），`infra/dashboards.py` 10 个
+  6. 测试的写法：给 29 个测试的 `pytest.raises` 补上 `match`；逐个看 43 个带 `for`、`if` 的测试，逐组检查的换成 `parametrize`，用 `if` 决定检查什么的拆开，只准备数据的保留
+- **注意**：不改 `strategy/strategy_example/config.yaml`，改注释也会改变 `config_version`
+
+#### 部署
+
+- **谁做**：Ops
+- **状态**：不需要；只改文档、docstring 和测试，运行结果不变，`src/` 的改动跟下一次 image 一起上线
 
 ## 3. 进行中
 

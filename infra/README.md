@@ -126,7 +126,7 @@ Current Status & Roadmap 指已经部署的资源、现在的限制和计划。
 | Lambda `oxs-cost-stop`、`oxs-research-stop` 共用的代码 | [cost_stop.py](cost_stop.py) | I6 |
 | 所有告警邮件的文字（AD-48） | [alert_messages.py](alert_messages.py) | I5 |
 
-按表格从上到下读；每个 stack 的测试在 [tests/unit_test/infra/](../tests/unit_test/infra/)，测试的 docstring 写了这个 stack 必须保证什么。
+按表格从上到下读；每个 stack 的测试在 [tests/1_unit_test/infra/](../tests/1_unit_test/infra/)，测试的 docstring 写了这个 stack 必须保证什么。
 
 ### 命令
 

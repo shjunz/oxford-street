@@ -59,8 +59,8 @@ MODULES = [("src/oxs/etl", "etl", "src"), ("src/oxs/research", "research", "src"
            ("src/oxs/risk/pre_trade", "risk/pre_trade", "src"), ("src/oxs/risk/post_trade", "risk/post_trade", "src"),
            ("src/oxs/live", "live", "src"), ("src/oxs/broker_interface", "broker_interface", "src"),
            ("src/oxs/runtime", "runtime", "src"), ("strategy", "strategy", "strategy"), ("infra", "infra", "infra"),
-           ("tests/unit_test", "单元测试", "tests"), ("tests/integration_test", "集成测试", "tests"),
-           ("tests/functional_test", "端到端测试", "tests")]
+           ("tests/1_unit_test", "单元测试", "tests"), ("tests/2_integration_test", "集成测试", "tests"),
+           ("tests/3_end_to_end_test", "端到端测试", "tests")]
 
 # Slide size in inches (16:9) and the side margin
 W, H, M = 13.333, 7.5, 0.6
@@ -500,8 +500,8 @@ def module_of(path):
 
     Examples
     --------
-    >>> module_of("src/oxs/risk/pre_trade/margin_limits.py"), module_of("tests/unit_test/etl/test_gold.py")
-    ('src/oxs/risk/pre_trade', 'tests/unit_test')
+    >>> module_of("src/oxs/risk/pre_trade/margin_limits.py"), module_of("tests/1_unit_test/etl/test_gold.py")
+    ('src/oxs/risk/pre_trade', 'tests/1_unit_test')
     >>> module_of("Makefile") is None
     True
     """

@@ -179,4 +179,4 @@ Current Status & Roadmap 指已经能用的功能、现在的限制和计划。
 - **从哪读起**：`workflow_hy.py` → `engines/graph.py` → `agents/` 里的三个文件；`common/` 用到再看。
 - **流程图**：改了 `engines/graph.py` 的节点或连线后运行 `make agent-graph`。
 - **LangSmith**：LangChain 只在设了 `LANGSMITH_TRACING` 时才把 trace 发给外部的 LangSmith；不要设。
-- **测试**：`tests/unit_test/agent_hypothesis/`，用 `tests/fakes.py` 的 `FakeBedrock` 代替 Bedrock。
+- **测试**：`tests/1_unit_test/agent_hypothesis/`，用 `tests/fakes.py` 的 `FakeBedrock` 代替 Bedrock。

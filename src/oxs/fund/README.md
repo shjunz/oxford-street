@@ -148,4 +148,4 @@ Current Status 指现在能用到什么程度。没做完的事在 [Account Owne
 
 ![C4 基金](../../../docs/3_architecture/System_architecture/C4_Code/C4-fund.svg)
 
-测试在 `tests/unit_test/fund/`，运行 `uv run pytest tests/unit_test/fund`。
+测试在 `tests/1_unit_test/fund/`，运行 `uv run pytest tests/1_unit_test/fund`。

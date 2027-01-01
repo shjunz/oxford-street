@@ -195,4 +195,4 @@ Current Status & Roadmap 指已经能用的功能、现在的限制和计划。
 - **C4 代码图**：![C4 Post-trade 风控](../../../../docs/3_architecture/System_architecture/C4_Code/C4-risk-post-trade.svg)
 - **运行**：共享库，自己不运行。由 [oxs.live](../../live/README.md) 的 `performance` 在收盘后调用；只有 `drawdown.py` 由 `rebalance` 在风控检查之前调用（`risk_live_drawdown`）。
 - **文件**：`fills.py`、`strategy_pnl.py`（PF6）、`attribution.py`（PF8）、`live_report.py`、`performance_metrics.py`、`report_table.py`（PF9）、`drawdown.py`。
-- **相同的文件**：`performance_metrics.py`、`report_table.py` 和 [oxs.simulation](../../simulation/README.md) 里的同名文件内容相同，要一起改，`tests/unit_test/test_copies.py` 会检查。
+- **相同的文件**：`performance_metrics.py`、`report_table.py` 和 [oxs.simulation](../../simulation/README.md) 里的同名文件内容相同，要一起改，`tests/1_unit_test/test_copies.py` 会检查。

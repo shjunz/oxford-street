@@ -1,6 +1,6 @@
 """
 fakes.py - Offline stand-ins for IB Gateway, the broker and Amazon Bedrock,
-shared by the unit, integration and functional tests.
+shared by the unit, integration and end-to-end tests.
 """
 
 # Nothing here talks to the network: FakeIB answers the ib_async calls that

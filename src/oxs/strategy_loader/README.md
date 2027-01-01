@@ -52,7 +52,7 @@ Available Resources 指你能查的文件和模板。
 | --- | --- | --- |
 | 策略配置模板 | 每个配置项的含义、取值范围 | [strategy/strategy_template/config.yaml](../../../strategy/strategy_template/config.yaml) |
 | 示例策略 | 已上线 paper 账户的完整配置 | [strategy/strategy_example/](../../../strategy/strategy_example/) |
-| 单元测试 | 每条校验规则的通过和报错例子 | `tests/unit_test/strategy_loader/test_loader.py` |
+| 单元测试 | 每条校验规则的通过和报错例子 | `tests/1_unit_test/strategy_loader/test_loader.py` |
 
 ## 04. Daily Operations
 

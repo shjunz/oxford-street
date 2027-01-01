@@ -40,7 +40,7 @@
 | 别的岗位的 `next_update.md`、`history/` | 先问那个岗位 |
 | README、其他文档 | 谁都可以改 |
 
-`tests/unit_test/` 里的测试和它测的代码归同一个岗位。不管改什么，每个 PR 都由 llx 批准后合并。
+`tests/1_unit_test/` 里的测试和它测的代码归同一个岗位。不管改什么，每个 PR 都由 llx 批准后合并。
 
 谁写了代码不影响归谁负责，只记在 `history/` 的贡献表里。
 
@@ -172,7 +172,7 @@
 - **提交前**：`uv run pytest` 全部通过；用 GitNexus `detect_changes`（scope all）核对改到的符号和流程，结果带 `partial` 或 `truncated` 时重跑。交易相关的验证只在 dev 的 paper 账户做。
 - **待办**：做完的移进 `history/` 并写上贡献，只做了一部分的改成还剩什么，新问题加进对应岗位。
 - **文档和图**：按 [architecture-docs.md](../../.claude/rules/architecture-docs.md) 第 2 节依次更新，不手改生成的文件。C1、C2 只在 llx 明确同意时才改。
-- **Schema**：运行记录的格式变了，就同步改 `docs/3_architecture/Data_architecture/D3_physical/schemas/`，并让 `tests/integration_test/test_record_schemas.py` 通过。
+- **Schema**：运行记录的格式变了，就同步改 `docs/3_architecture/Data_architecture/D3_physical/schemas/`，并让 `tests/2_integration_test/test_record_schemas.py` 通过。
 - **成本**：改到数据量、模型、调用次数或 AWS 资源时，同步更新 Infra README 第 6 节的费用。
 - **合并后**：运行 `make gitnexus` 重建索引。
 

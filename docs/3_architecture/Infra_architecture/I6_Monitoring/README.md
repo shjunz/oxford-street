@@ -89,7 +89,7 @@ dashboard（AD-60）：
 
 上线前、实盘不足 1 个交易日时策略 metric 没有点。deployment 上线、切换后要 deploy `oxs-ops`，回撤 alarm 和 `OXS-Strategy` 的图才会加上或去掉。dashboard 只用来看；alarm、通知都不依赖它。
 
-两个 dashboard 的样例 PDF 在 `docs/6_fund_record/infra/`（OXS-Infra）和 `docs/6_fund_record/fund/fund_example/S01_futures_momentum/aws_dashboard/`（OXS-Strategy）：`make dashboard-examples` 读 prod 上部署的 dashboard，逐个运行 widget 的查询、读 metric，没有数据的 widget 用示例数字并在页面上标出。`infra/dashboards.py` 加减表格的列或 metric 时，要同时改 `docs/render/dashboard_example/build.py` 的示例值，改 widget 标题或加减 section 时要同时改 `docs/render/dashboard_example/reading-guide.md`（样例 PDF 每节后面的「怎么看」）；`tests/unit_test/infra/test_dashboard_example.py` 会报出缺的或多的；deploy `oxs-ops` 后重新生成样例。`stats` 的别名不能和查询读的字段同名（例如 `latest(status) as status`），否则 Logs Insights 拒绝这条查询，或者丢掉用到这个字段的列。`@timestamp` 的聚合（`latest`、`min`、`max`）Logs Insights 给的是 epoch 毫秒数，查询里先命名成 `*_ms`，再用 `fromMillis` 转成时间、`display` 只显示要的列（`infra/dashboards.py` 的 `_times`）。
+两个 dashboard 的样例 PDF 在 `docs/6_fund_record/infra/`（OXS-Infra）和 `docs/6_fund_record/fund/fund_example/S01_futures_momentum/aws_dashboard/`（OXS-Strategy）：`make dashboard-examples` 读 prod 上部署的 dashboard，逐个运行 widget 的查询、读 metric，没有数据的 widget 用示例数字并在页面上标出。`infra/dashboards.py` 加减表格的列或 metric 时，要同时改 `docs/render/dashboard_example/build.py` 的示例值，改 widget 标题或加减 section 时要同时改 `docs/render/dashboard_example/reading-guide.md`（样例 PDF 每节后面的「怎么看」）；`tests/1_unit_test/infra/test_dashboard_example.py` 会报出缺的或多的；deploy `oxs-ops` 后重新生成样例。`stats` 的别名不能和查询读的字段同名（例如 `latest(status) as status`），否则 Logs Insights 拒绝这条查询，或者丢掉用到这个字段的列。`@timestamp` 的聚合（`latest`、`min`、`max`）Logs Insights 给的是 epoch 毫秒数，查询里先命名成 `*_ms`，再用 `fromMillis` 转成时间、`display` 只显示要的列（`infra/dashboards.py` 的 `_times`）。
 
 收到通知后，Developer 按下面的步骤处理：
 

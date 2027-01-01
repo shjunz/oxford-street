@@ -5,7 +5,7 @@ the person who holds the role it belongs to has approved the pull request.
 Who holds a role is read from docs/2_Core_Entity/Role_Entity/roles.csv, which role a code file belongs to from the
 "Owner-<role>" tags of workspace.dsl (owners.py). What has no tag:
 
-    tests/unit_test/<module>/test_x.py      the role of src/oxs/<module>/x.py
+    tests/1_unit_test/<module>/test_x.py      the role of src/oxs/<module>/x.py
     docs/5_CICD/<role>/next_update.md       the role of that folder, history/ too
     other tests, other docs, *.md           nobody: anyone may change them, since every change updates them
     everything else                         Ops: infra/, .github/, .claude/, Makefile, files of src/ without a tag
@@ -116,8 +116,8 @@ def roles_of(path, owners, roles):
     --------
     >>> owners = {"src/oxs/risk/pre_trade/order_limits.py": "Risk", "strategy/*/weights.py": "PM", "src/oxs/etl/x.py": "TBD"}
     >>> roles = {"Risk": {"文件夹": "2_Risk"}, "PM": {"文件夹": "1_PM"}, "Ops": {"文件夹": "3_Ops"}}
-    >>> for path in ["src/oxs/risk/pre_trade/order_limits.py", "tests/unit_test/risk/pre_trade/test_order_limits.py",
-    ...              "strategy/new/weights.py", "src/oxs/etl/x.py", "infra/app.py", ".claude/rules/doc-style.md",
+    >>> for path in ["src/oxs/risk/pre_trade/order_limits.py", "tests/1_unit_test/risk/pre_trade/test_order_limits.py",
+    ...              "strategy/new/weights.py", "src/oxs/etl/x.py", "infra/app.py", ".claude/rules/doc_style/common.md",
     ...              "docs/5_CICD/2_Risk/next_update.md", "docs/5_CICD/2_Risk/code.svg", "src/oxs/etl/README.md",
     ...              "tests/fakes.py", ROLES]:
     ...     print(sorted(roles_of(path, owners, roles)))
@@ -134,7 +134,7 @@ def roles_of(path, owners, roles):
     ['Ops']
     """
     parts = PurePosixPath(path).parts
-    if path.startswith("tests/unit_test/"):
+    if path.startswith("tests/1_unit_test/"):
         path = "/".join(("src/oxs", *parts[2:-1], parts[-1].removeprefix("test_")))
         return {owners[path]} & set(roles) if path in owners else set()
     if path.startswith(CICD) and len(parts) > 3 and parts[3] in ("next_update.md", "history"):

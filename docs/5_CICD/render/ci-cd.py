@@ -258,7 +258,7 @@ def draw(d, groups, actions, modules):
         cx = x + 0.15
         for key, count in roles.most_common():
             cx += page.tag(cx, cy + 0.32, f"{of_role[key]['name']} {count}", of_role[key]["colour"], size=9, h=0.23) + 0.08
-    notes = ["infra/ 归 Ops；tests/unit_test/ 和它测的代码归同一个岗位。",
+    notes = ["infra/ 归 Ops；tests/1_unit_test/ 和它测的代码归同一个岗位。",
              "第 3 步的模块是有文件归这个岗位的，取自 workspace.dsl；第 8 步的 AWS dashboard 在 CloudWatch 上看，"
              "样例在 docs/6_fund_record/。由 make role-diagram 生成。"]
     for i, note in enumerate(notes):

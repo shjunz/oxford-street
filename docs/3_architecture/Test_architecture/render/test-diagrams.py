@@ -41,9 +41,12 @@ CONTAINERS = {
     "brokerif": ("券商接口定义", "src/oxs/broker_interface"),
     "common": ("公共代码和部署", "src/oxs、infra"),
 }
-LEVELS = {"unit": "单元", "integration": "集成", "functional": "端到端"}
+LEVELS = {"unit": "单元", "integration": "集成", "end_to_end": "端到端"}
 
-# (level, name, containers, test files, code files, steps). Test files are relative to tests/{level}_test/, code
+# Folder of each level; the numbers put them in order, so tests import each other relatively (a module name cannot start with a digit)
+FOLDERS = {"unit": "tests/1_unit_test", "integration": "tests/2_integration_test", "end_to_end": "tests/3_end_to_end_test"}
+
+# (level, name, containers, test files, code files, steps). Test files are relative to the folder of their level (FOLDERS), code
 # files to the first container's folder, or to the repository root if they start with src/ or infra/.
 GROUPS = [
     ("unit", "原始数据下载", ["etl"], ["etl/extraction/market/ibkr/test_extract_ibkr.py", "etl/test_paths.py"],
@@ -150,12 +153,12 @@ GROUPS = [
      "RB2 RB5 RB7.1 RB7.2 RB8 RB9 RB10 RB11 RB12 RB14 RB15"),
     ("integration", "记录符合 JSON Schema", ["live", "pre", "execution"], ["test_record_schemas.py"], [],
      "RB7.1 RB7.2 RB11 RB14 RB15"),
-    ("functional", "命令行", ["live", "simulation", "etl"], ["test_cli.py"],
+    ("end_to_end", "命令行", ["live", "simulation", "etl"], ["test_cli.py"],
      ["src/oxs/simulation/__main__.py"], "TK1"),
-    ("functional", "一整轮：数据、调仓、回测", ["etl", "strategy", "simulation", "live", "pre", "execution"],
+    ("end_to_end", "一整轮：数据、调仓、回测", ["etl", "strategy", "simulation", "live", "pre", "execution"],
      ["test_trading_round.py"], [],
      "RB1 MD1 MD2 MD3 MD4 MD5 MD6 RB4.2 RB5 BT1 BT2 RB8 RB9 RB10 RB11 RB12 RB14 RB15"),
-    ("functional", "S3 上的一整轮", ["etl", "strategy", "live", "pre", "execution", "runtime"], ["test_s3_round.py"], [],
+    ("end_to_end", "S3 上的一整轮", ["etl", "strategy", "live", "pre", "execution", "runtime"], ["test_s3_round.py"], [],
      "MD2 MD3 MD4 MD6 RB4.2 RB5 RB13 RB14 RB15 TK5 TK6"),
 ]
 
@@ -203,7 +206,7 @@ def numbered_groups(counts):
 
     groups, at = [], 0
     for n, (level, name, containers, files, code, steps) in enumerate(GROUPS, 1):
-        paths = [f"tests/{level}_test/{f}" for f in files]
+        paths = [f"{FOLDERS[level]}/{f}" for f in files]
         size = sum(counts[p] for p in paths)
         groups.append({"id": f"T-{n:02d}", "level": level, "name": name, "containers": containers, "files": paths,
                        "code": code, "steps": steps.split(), "first": at + 1, "last": at + size})
@@ -252,7 +255,7 @@ def problems(groups, counts, rows):
 # T1 coverage map
 
 # Colour per test level; the D colours mean data domains, so these are others
-COLORS = {"unit": "#E3F2FD", "integration": "#FFF3D6", "functional": "#E4F4E4"}
+COLORS = {"unit": "#E3F2FD", "integration": "#FFF3D6", "end_to_end": "#E4F4E4"}
 
 # Test numbers of a group
 def span(group):
@@ -352,7 +355,7 @@ def coverage_map(groups):
             "  <b>怎么看</b>　一行 = 一个 C4 container，一张卡片 = 一组测试；图上没有箭头", "  |= 颜色 |= 含义 |",
             f"  |<{COLORS['unit']}> 蓝 | 单元测试：只测一个功能的代码 |",
             f"  |<{COLORS['integration']}> 黄 | 集成测试：几个模块一起跑，券商和行情是假的 |",
-            f"  |<{COLORS['functional']}> 绿 | 端到端测试：从命令行跑完整流程 |",
+            f"  |<{COLORS['end_to_end']}> 绿 | 端到端测试：从命令行跑完整流程 |",
             "  卡片从上到下：测试组、测试编号、检查的步骤、被测的代码文件",
             "  同一组测到几个 container，就在几行里各出现一次，个数不重复计"]
     # Every step number written on a card, with its name from workflow_registry.md

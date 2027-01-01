@@ -89,7 +89,7 @@ class CheckedOrders:
     """
     Planned orders that passed every pre-trade check, the only thing
     oxs.execution sends. Only risk_approve_orders (oxs.risk.pre_trade)
-    creates it; tests/unit_test/risk/pre_trade/test_order_approval.py checks
+    creates it; tests/1_unit_test/risk/pre_trade/test_order_approval.py checks
     that no other code does.
 
     Attributes

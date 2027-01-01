@@ -170,4 +170,4 @@ Current Status & Roadmap 指已经能用的功能、现在的限制和计划。
 - **每日仿真命令**：`python -m oxs.simulation daily-sim strategy_example`；补跑漏掉的一天加 `--session 2026-12-14`。每次只往 `records/` 的 `sim-pnl.csv`、`sim-positions.csv` 追加一个交易日；还没上线时什么都不写，返回 0；gold 没有这一天时返回 1。
 - **文件**：`__main__.py`（命令行）、`workflow/workflow_bt.py`、`backtest_returns.py`（BT1–BT2）、`workflow/workflow_ds.py`（DS1–DS2）、`simulation_engine.py`（BT1、DS1）、`simulation_report.py`、`sample_split.py`、`performance_metrics.py`、`report_table.py`（BT2）。
 - **策略加载**：读取并校验策略配置用 [oxs.strategy_loader](../strategy_loader/README.md) 的 `loader.py`，和 oxs.live 共用一份。
-- **相同的文件**：`performance_metrics.py`、`report_table.py` 和 [oxs.risk.post_trade](../risk/post_trade/README.md) 里的同名文件内容相同。改一份就要改另一份，`tests/unit_test/test_copies.py` 会检查。
+- **相同的文件**：`performance_metrics.py`、`report_table.py` 和 [oxs.risk.post_trade](../risk/post_trade/README.md) 里的同名文件内容相同。改一份就要改另一份，`tests/1_unit_test/test_copies.py` 会检查。
