@@ -48,7 +48,7 @@ STEPS = [
     ("负责人批准", "手动", "改到别人负责的文件，先找负责人批准；PR 不会自动通知他们", "建议：按登记表自动请负责人 review"),
     ("合并和构建", "手动", "合并到 main，在本机构建并推送 image", "建议：合并后自动构建，仍用 git sha 做 tag"),
     ("部署", "手动", "填“部署”；在本机看 cdk diff，收盘后或周末 cdk deploy", "建议：有人批准后自动部署，时间限制不变"),
-    ("上线后确认", "部分自动", "失败发告警邮件；各岗位看下面的 report；通过后写 contribution.md，移进 history/", "不变，业务结果由人确认"),
+    ("上线后确认", "部分自动", "失败发告警邮件；各岗位看下面的 report；通过后写 contribution.md，移进 archive/", "不变，业务结果由人确认"),
 ]
 
 # Reports a role can be sent to: name on the chart -> file in REPORT_DIR (* for the dates in its name)

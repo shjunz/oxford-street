@@ -16,20 +16,21 @@
 
 # OXS-Infra
 
-### 页面顶部的 5 个 filter
+### 页面顶部的 6 个 filter
 
-- 在 CloudWatch 上打开 dashboard，页面顶部有 5 个下拉框，默认都是“全部”。平时不用动；想缩小范围时选一项，表格自动重新查询。选了几个时，表格只留同时符合的行。
+- 在 CloudWatch 上打开 dashboard，页面顶部有 6 个下拉框，默认都是“全部”。平时不用动；想缩小范围时选一项，表格自动重新查询。选了几个时，表格只留同时符合的行。
   - `Fund`：看哪个基金。选项是 `fund.yaml` 里的基金名；没有写进任何基金的策略在“没有登记基金”里。
   - `Strategy`：看哪个策略，选项是策略编号和名字。每个策略在自己的 IBKR additional account 上运行，所以选策略就是选账户。
-  - `Workflow`：RB 调仓、PF 表现评估、MD 行情数据更新、FN Fed 新闻下载、HY 经济假设。每一步算在启动它的那次运行里：RB 补下载行情时跑的 MD 步骤，选 RB 才看得到。
+  - `Mode`：看 paper 账户还是 live 账户。选项是“Paper 和每日仿真”“Live 和每日仿真”：每日仿真按 deployment 运行，跟着它对比的那个账户一起显示，paper 和 live 不会混在一起。
+  - `Workflow`：RB 调仓、PF 表现评估、MD 行情数据更新、FN Fed 新闻下载、HY 经济假设、DS 每日仿真。每一步算在启动它的那次运行里：RB 补下载行情时跑的 MD 步骤，选 RB 才看得到。
   - `Container`：步骤属于哪个 container。耗时表和 component 成本表按每行的 `component` 筛；其他表整张属于一个 container，选别的 container 时整张表没有数据。
   - `Role`：哪个岗位要看这张表。选一个岗位后，不归它看的表没有数据。
 - 看一个基金里的一个策略：选 `Fund` 和 `Strategy`，其他保持“全部”。两个下拉框不会互相缩小选项，选了别的基金的策略时表格是空的。同一个策略上线过几次时，几段运行都在，表格里按 deployment 分开。
 - 新增基金或 deployment 后，要部署 `oxs-ops`，选项才会更新。
 - 被筛掉的表仍占位置，显示没有数据，不是出错；看异常前先把下拉框选回“全部”。标题写着“不按 … 筛”的表不跟着写出的下拉框变：一行是一次完整的运行，经过多个 container；或者日志里没有基金和策略。
-- 一个环境只交易一种账户（paper 或 live，`infra/cdk.json` 的 `trading_mode`），所以没有 paper、live 的 filter；prod 现在是 paper。
-- 选了 `Fund` 或 `Strategy` 后，别的策略的行不显示；行情更新、新闻下载和经济假设的行一直显示，因为它们由全部策略共用。只想看策略自己的行，`Workflow` 再选 RB 或 PF。
-- 03 节的等待时间和锁、06 节的 ETL 错误日志、08 节的 Gateway 登录日志、12 节的权限日志，只认得出是哪个 task 写的。选一个 workflow 时显示它用到的 task：RB、PF 是 `oxs-live` 和 `ib-gateway`，MD 是 `oxs-data-update` 和 `ib-gateway`，FN 是 `oxs-data-update`，HY 是 `oxs-research`。所以这几张表里，RB 和 PF 的内容相同。
+- 一个环境只交易一种账户（paper 或 live，`infra/cdk.json` 的 `trading_mode`），prod 现在是 paper，所以 `Mode` 选 Live 时只剩全部策略共用的行。加上 `Mode` 以前写的调仓、表现评估日志没有记账户种类，选哪一项都会显示，30 天后过期。
+- 选了 `Fund` 或 `Strategy` 后，别的策略的行不显示；行情更新、新闻下载和经济假设的行一直显示，因为它们由全部策略共用。只想看策略自己的行，`Workflow` 再选 RB、PF 或 DS。
+- 03 节的等待时间和锁、06 节的 ETL 错误日志、08 节的 Gateway 登录日志、12 节的权限日志，只认得出是哪个 task 写的。选一个 workflow 时显示它用到的 task：RB、PF 是 `oxs-live` 和 `ib-gateway`，DS 是 `oxs-live`，MD 是 `oxs-data-update` 和 `ib-gateway`，FN 是 `oxs-data-update`，HY 是 `oxs-research`。所以这几张表里，RB 和 PF 的内容相同。
 - FN 步骤改算 ETL 以后还没重做 image：重做并部署之前写的日志仍记成 Research，看这些 FN 步骤时 Container 选 Research。
 - 图、alarm 和 13 节的两张表不跟着任何 filter 变，标题里写明；13 节不筛，是为了不漏看错误。
 
@@ -165,7 +166,7 @@
 
 ### 每个 widget 怎么看
 
-#### 基础设施等待和 task 运行时间（秒，ECS 停止事件；created→started 是拉 image、注入密钥）（不按 fund、strategy、container 筛）
+#### 基础设施等待和 task 运行时间（秒，ECS 停止事件；created→started 是拉 image、注入密钥）（不按 fund、strategy、mode、container 筛）
 
 - 每种 task 一行，按 ECS 的停止事件算。
   - `task`：task 的种类（`family:oxs-live`、`family:oxs-data-update`、`service:ib-gateway` 等）。
@@ -185,7 +186,7 @@
 - 正常：rebalance 约 1–2 秒，performance 几秒，data_update 约 3 分钟。
 - 异常：`max_s` 比 `avg_s` 大很多；rebalance 接近 10 分钟的调仓窗口。
 
-#### 锁：被另一个 task 占着（次数）（不按 fund、strategy 筛）
+#### 锁：被另一个 task 占着（次数）（不按 fund、strategy、mode 筛）
 
 - 每天一行，数同一个策略的锁被占着的日志。
   - `bin(1d)`：哪一天。
@@ -299,7 +300,7 @@ AWS 上的经济假设任务跑了多久、花了多少 LLM 费用。
 - 正常：每个工作日一行 ibkr，`exit_code` 是 0。
 - 异常：`exit_code` 是 2；工作日缺行。
 
-#### ETL 错误日志（不按 fund、strategy 筛）
+#### ETL 错误日志（不按 fund、strategy、mode 筛）
 
 - 每条含 error、exception、traceback 的日志一行，最新的在上面。
   - `@timestamp`：日志的时间。
@@ -316,7 +317,7 @@ AWS 上的经济假设任务跑了多久、花了多少 LLM 费用。
 
 ### 这一节回答什么问题
 
-AWS 上的每日仿真跑了多久。
+每日仿真跑得正常吗，和 paper 或 live 的运行比，时间花在哪里。
 
 ### 每个 widget 怎么看
 
@@ -327,12 +328,44 @@ AWS 上的每日仿真跑了多久。
   - `command`：运行的命令。
   - `runs`：这一步跑了几次。
   - `avg_s`、`p95_s`、`max_s`：这一步的平均、95% 分位（95% 的运行不超过它）、最长秒数。
-- 正常：每日仿真部署之前表是空的。
-- 异常：部署之后某一步的 `max_s` 突然变大。
+- 正常：每个交易日一次，DS1.3 取数最长。
+- 异常：某一步的 `max_s` 突然变大。
+
+#### RB、PF 和 DS：耗时（秒）、峰值内存（MiB）、成功率（%）、估算成本（USD）
+
+- 每种运行、每种账户一行。
+  - `command`：rebalance 调仓、performance 表现评估、daily-sim 每日仿真。
+  - `trading_mode`：paper 或 live；每日仿真写的是它对比的账户。
+  - `runs`：运行次数。
+  - `avg_s`、`p95_s`：从程序开始到结束的平均、95% 分位秒数，不含等 task 启动的时间。
+  - `peak_mb`：用过的最大内存；task 的上限是 2048 MiB。加上这一列以前的日志是空的。
+  - `success_pct`：退出码 0 的比例。
+  - `estimated_usd`：运行秒数乘 Fargate 单价。
+- 正常：rebalance 和 performance 比每日仿真慢，因为要等 IBKR；所以只并排看，不比谁更快。
+- 异常：`success_pct` 低于 100；`peak_mb` 接近 2048。
+
+#### RB 和 DS 都有的步骤：取数、算权重的耗时（秒）
+
+- 每个步骤、每种账户一行，只有调仓和每日仿真都做的两件事：取数（RB3–RB4、DS1.3）和算权重（RB5、DS1.4）。
+  - `oxs_step`：步骤名，前面是步骤编号。
+  - `trading_mode`：paper 或 live。
+  - `runs`：这一步跑了几次。
+  - `avg_s`、`p95_s`、`max_s`：这一步的平均、95% 分位、最长秒数。
+- 正常：取数时 RB 较慢，因为它先从 IBKR 补下载当天行情，每日仿真只读 gold；算权重两边差不多。
+- 异常：算权重的时间两边差很多。
+
+#### RB、PF 和 DS：每天的平均耗时（秒）
+
+- 三条线，一种运行一条，每天一个点。
+  - `bin(1d)`：日期（UTC）。
+  - `rebalance_s`、`performance_s`、`daily_sim_s`：当天调仓、表现评估、每日仿真的平均秒数。
+- 正常：三条线都平稳；没有运行的日子没有点。
+- 异常：某一条线连续几天往上走。
 
 ### 异常时做什么
 
-Backtest 在本机运行，结果看本机的回测报告。
+- 每日仿真失败（退出码 1）：多半是 gold 还没有当天的行情，先看 06 节的行情更新；更新以后按 `src/oxs/simulation/README.md` 的命令用 `--session` 补跑。
+- Backtest 在本机运行，结果看本机的回测报告。
 
 ## 08. Live & IBKR Gateway
 
@@ -371,7 +404,7 @@ IB Gateway 有没有在该运行的时候运行、连 IBKR 用了多久、每个
 - 正常：一个账户只对应一个在交易的 deployment。
 - 异常：同一个账户出现两个都在运行的 deployment；账户和 `deployments.yaml` 登记的不一样。
 
-#### ib-gateway 登录、断线（不按 fund、strategy 筛）
+#### ib-gateway 登录、断线（不按 fund、strategy、mode 筛）
 
 - 每条含 login、2fa、disconnect、connection lost、restart 的 Gateway 日志一行，最新的在上面。
   - `@timestamp`：日志的时间。
@@ -500,7 +533,7 @@ S3 里的数据有多少、有没有权限或保存出错。
 - 正常：两条线每天小幅上升（每晚 data_update 写新数据、每次调仓写记录）。
 - 异常：突然大涨，说明有任务重复写；突然下降，说明有文件被删。
 
-#### 权限、认证、文件没保存（不按 fund、strategy、container 筛）
+#### 权限、认证、文件没保存（不按 fund、strategy、mode、container 筛）
 
 - 每条含 accessdenied、unauthorized、expiredtoken、forbidden、not saved 的日志一行，最新的在上面。
   - `@timestamp`：日志的时间。
@@ -636,18 +669,19 @@ S3 里的数据有多少、有没有权限或保存出错。
 
 # OXS-Strategy
 
-### 页面顶部的 5 个 filter
+### 页面顶部的 6 个 filter
 
-- 在 CloudWatch 上打开 dashboard，页面顶部有 5 个下拉框，默认都是“全部”。平时不用动；想缩小范围时选一项，表格自动重新查询。选了几个时，表格只留同时符合的行。
+- 在 CloudWatch 上打开 dashboard，页面顶部有 6 个下拉框，默认都是“全部”。平时不用动；想缩小范围时选一项，表格自动重新查询。选了几个时，表格只留同时符合的行。
   - `Fund`：看哪个基金。选项是 `fund.yaml` 里的基金名；没有写进任何基金的策略在“没有登记基金”里。
   - `Strategy`：看哪个策略，选项是策略编号和名字。每个策略在自己的 IBKR additional account 上运行，所以选策略就是选账户。
-  - `Workflow`：RB 调仓、PF 表现评估、MD 行情数据更新、FN Fed 新闻下载、HY 经济假设。每一步算在启动它的那次运行里：RB 补下载行情时跑的 MD 步骤，选 RB 才看得到。
+  - `Mode`：看 paper 账户还是 live 账户。选项是“Paper 和每日仿真”“Live 和每日仿真”：每日仿真按 deployment 运行，跟着它对比的那个账户一起显示，paper 和 live 不会混在一起。
+  - `Workflow`：RB 调仓、PF 表现评估、MD 行情数据更新、FN Fed 新闻下载、HY 经济假设、DS 每日仿真。每一步算在启动它的那次运行里：RB 补下载行情时跑的 MD 步骤，选 RB 才看得到。
   - `Container`：步骤属于哪个 container。耗时表和 component 成本表按每行的 `component` 筛；其他表整张属于一个 container，选别的 container 时整张表没有数据。
   - `Role`：哪个岗位要看这张表。选一个岗位后，不归它看的表没有数据。
 - 看一个基金里的一个策略：选 `Fund` 和 `Strategy`，其他保持“全部”。两个下拉框不会互相缩小选项，选了别的基金的策略时表格是空的。同一个策略上线过几次时，几段运行都在，表格里按 deployment 分开。
 - 新增基金或 deployment 后，要部署 `oxs-ops`，选项才会更新。
 - 被筛掉的表仍占位置，显示没有数据，不是出错；看异常前先把下拉框选回“全部”。标题写着“不按 … 筛”的表不跟着写出的下拉框变：一行是一次完整的运行，经过多个 container；或者日志里没有基金和策略。
-- 一个环境只交易一种账户（paper 或 live，`infra/cdk.json` 的 `trading_mode`），所以没有 paper、live 的 filter；prod 现在是 paper。
+- 一个环境只交易一种账户（paper 或 live，`infra/cdk.json` 的 `trading_mode`），prod 现在是 paper，所以 `Mode` 选 Live 时只剩全部策略共用的行。加上 `Mode` 以前写的调仓、表现评估日志没有记账户种类，选哪一项都会显示，30 天后过期。
 - 04 节的数据新鲜度不按基金和策略筛：行情和新闻由全部基金共用。
 - 01 节的回撤 alarm 和两张图读的是 metric，不跟着 filter 变，标题里写明，总是显示全部 deployment。
 
@@ -760,7 +794,7 @@ Research 在本机运行，结果不进 CloudWatch，这一节只有一行 N/A�
 
 ### 每个 widget 怎么看
 
-#### 数据新鲜度：最近一次成功的 data update（不按 fund、strategy 筛）
+#### 数据新鲜度：最近一次成功的 data update（不按 fund、strategy、mode 筛）
 
 - 每个数据源一行。
   - `provider`：数据源（ibkr 行情、fed 新闻）。
@@ -778,25 +812,84 @@ Research 在本机运行，结果不进 CloudWatch，这一节只有一行 N/A�
 
 ### 这一节回答什么问题
 
-实盘跟回测、跟每日仿真差多少。
+paper 或 live 账户跟每日仿真差多少，差在哪里。每日仿真用同一份策略代码和当天的行情，假设订单都按规则成交，所以差额就是实际交易造成的。performance 在 16:15 运行，早于行情更新和每日仿真，所以这里最新的一天是上一个交易日。
 
 ### 每个 widget 怎么看
 
-#### PF Live vs Simulation（tracking error、归因差异）
+#### PF 累计收益：live_line 是账户，sim_line 是每日仿真（先选一个 Strategy）
 
-- 每次 performance 一行，最新的在上面。
+- 两条线，每天一个点，从两边都有结果的第一天起复利累计。
+  - `bin(1d)`：这次 performance 运行的日期（UTC），算的是上一个交易日。
+  - `live_line`、`sim_line`：账户、每日仿真的累计收益率。
+- 正常：两条线靠得很近。有几个 deployment 时先用 `Strategy` 和 `Mode` 选一个，否则线上是当天最后写的那一个。
+- 异常：两条线越走越开。
+
+#### PF 每日收益：live_line 是账户，sim_line 是每日仿真（先选一个 Strategy）
+
+- 两条线，每天一个点。
+  - `bin(1d)`：这次 performance 运行的日期（UTC）。
+  - `live_line`、`sim_line`：账户、每日仿真当天的收益率。
+- 正常：方向相同，大小接近。
+- 异常：某一天方向相反，看下面归因表的同一天。
+
+#### PF 回撤：live_line 是账户，sim_line 是每日仿真（先选一个 Strategy）
+
+- 两条线，每天一个点，数值是从最高点跌了多少，正数。
+  - `bin(1d)`：这次 performance 运行的日期（UTC）。
+  - `live_line`、`sim_line`：账户、每日仿真的回撤。
+- 正常：差不多高。账户触发回撤降仓后会不一样，每日仿真不跟着降仓。
+- 异常：账户的回撤明显更深，但没有触发过降仓。
+
+#### PF 账户减每日仿真的收益差、原因和 tracking error
+
+- 每次 performance 一行，最新的在上面。收益和原因都占账户当天权益的比例，正数表示让账户更好。
   - `@timestamp`：这次 performance 的时间。
   - `deployment`：deployment id。
-  - `last`：算到的交易日。
-  - `tracking_error`：实盘减回测的每日收益差的年化标准差。
-  - `attribution_diff`：从第一天起实盘减每日仿真的收益差之和，占权益的比例。
-  - `attribution_residual`：其中归因拆不出来的部分。
-- 正常：每个交易日一行；`attribution_residual` 比 `attribution_diff` 小得多，说明差额基本都能解释。
-- 异常：`tracking_error` 空，说明回测没有覆盖这些交易日；`attribution_diff` 持续朝一个方向变大；`attribution_residual` 和 `attribution_diff` 差不多大，说明差额解释不了。
+  - `trading_mode`：paper 或 live。
+  - `session`：算的是哪个交易日。
+  - `live_return`、`sim_return`：账户、每日仿真当天的收益率。
+  - `diff`：两者的差。
+  - `fill_price`：成交价和下单前价格不同。
+  - `commission`：手续费和假设不同。
+  - `unfilled`：有订单没成交。
+  - `rounding`：真实账户只能买整数手。
+  - `roll_basis`：真实合约和连续合约的涨跌不同。
+  - `residual`：以上都解释不了的部分。
+  - `tracking_error`：从第一天起每日收益差的年化标准差；不到 2 天是空的。
+- 正常：`residual` 比 `diff` 小得多。
+- 异常：`residual` 和 `diff` 差不多大。
+
+#### PF 账户和每日仿真的收盘持仓（手）
+
+- 每个品种一行，最新的在上面，只列有一边持有的品种。
+  - `@timestamp`：这次 performance 的时间。
+  - `deployment`：deployment id。
+  - `trading_mode`：paper 或 live。
+  - `session`：哪个交易日的收盘。
+  - `product`：品种。
+  - `live_qty`：账户持有的手数，各到期月合计。
+  - `sim_qty`：每日仿真的手数，不取整。
+  - `qty_gap`：账户减每日仿真。
+- 正常：`qty_gap` 在 1 手以内，是取整造成的。
+- 异常：超过 1 手，或者只有一边持有：看 08 节有没有没成交或被拒的订单。
+
+#### DS 每日仿真的结果（USD）
+
+- 每个交易日一行，当天休市后就有，不用等下一次 performance。
+  - `@timestamp`：这次仿真的时间。
+  - `deployment`：对比的 deployment id。
+  - `trading_mode`：paper 或 live。
+  - `session`：仿真的交易日。
+  - `capital`：按多少资金算手数。
+  - `pnl`：仿真的当天盈亏，已扣成本。
+  - `commission`、`slippage`：假设的手续费、滑点。
+  - `sim_return`：仿真的当天收益率。
+- 正常：每个交易日一行。
+- 异常：缺一天：看 OXS-Infra 07 节每日仿真有没有失败。
 
 ### 异常时做什么
 
-- `tracking_error` 空：运行 `python -m oxs.simulation backtest {策略}` 延长回测。
+- 图和归因表是空的：每日仿真还没有结果，或者只有一天；先看 DS 那张表。
 - 归因差额大：打开最新的 `records/*-live-trading.pdf` 第 4 页和 `performance-attribution.csv`，看哪一项贡献最大；各项的含义见 `src/oxs/risk/post_trade/README.md`「收益归因」。
 
 ## 06. Live Portfolio

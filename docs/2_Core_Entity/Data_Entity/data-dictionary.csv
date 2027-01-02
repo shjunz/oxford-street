@@ -132,7 +132,7 @@ STR,STR-5,SimPnl,3,position_pnl,,,number,是,隔夜仿真持仓的盈亏，USD,3
 STR,STR-5,SimPnl,4,trade_pnl,,,number,是,当天仿真成交的盈亏 = 成交手数 ×（收盘价 − 仿真成交价）× 合约乘数，已含假设的滑点，USD,-12.0
 STR,STR-5,SimPnl,5,commission,,,number,是,假设的手续费，USD，正数 = 付出,0
 STR,STR-5,SimPnl,6,pnl,,,number,是,position_pnl + trade_pnl − commission，USD,349.0
-STR,STR-5,SimPnl,7,return,,,float,是,时间加权日收益：pnl /（paper.capital + 之前各交易日的 pnl 之和）,0.0035
+STR,STR-5,SimPnl,7,return,,,float,是,时间加权日收益：pnl /（deployment 的 capital + 之前各交易日的 pnl 之和），deployment 没填 capital 时用 paper.capital,0.0035
 STR,STR-5,SimPnl,8,commission_per_contract,,,number ≥ 0,是,假设的每手手续费，USD；来自 config.yaml costs，没填为 0,0
 STR,STR-5,SimPnl,9,slippage_ticks,,,number ≥ 0,是,假设的滑点，几个最小价格变动；来自 config.yaml costs，没填或限价单为 0,0
 STR,STR-5,SimPnl,10,slippage,,,number,是,假设的滑点，USD，正数 = 付出；已含在 trade_pnl 里，收益归因的 fill_price 用它,0
@@ -144,7 +144,7 @@ STR,STR-6,SimPosition,2,taken_at,PK,,datetime,是,这个交易日的收盘时刻
 STR,STR-6,SimPosition,3,instrument_id,"PK,FK",Instrument,string,是,连续合约（实盘是到期月合约），因为回测用连续合约,CONTFUT:ES:CME
 STR,STR-6,SimPosition,4,session,,,date,是,和 PositionSnapshot 相同,2026-12-14
 STR,STR-6,SimPosition,5,slot,,,string,否,总是空（只记收盘后）,
-STR,STR-6,SimPosition,6,qty,,,number,是,不取整，可以是小数 = 权重 × paper.capital /（price × multiplier）,1.83
+STR,STR-6,SimPosition,6,qty,,,number,是,不取整，可以是小数 = 权重 × capital（同 SimPnl 的 return）/（price × multiplier）,1.83
 STR,STR-6,SimPosition,7,price,,,number > 0,是,连续合约的收盘价,6012.25
 STR,STR-6,SimPosition,8,multiplier,,,number > 0,是,和 PositionSnapshot 相同,50
 STR,STR-6,SimPosition,9,market_value,,,number,是,和 PositionSnapshot 相同：qty × price × multiplier，USD,550120.9

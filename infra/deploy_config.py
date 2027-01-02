@@ -128,6 +128,30 @@ def gateway_windows(starts):
 
     return [(start.time(), stop.time()) for start, stop in joined]
 
+# Command of a deployment's daily simulation
+def daily_sim_command(strategy):
+    """
+    Command that simulates the last completed session of one deployment. It
+    carries what oxs.simulation needs of the registry, which it does not read.
+
+    Parameters
+    ----------
+    strategy : Strategy
+        Strategy bound to its deployment (deployed_strategies).
+
+    Returns
+    -------
+    command : list of str
+        python -m oxs.simulation daily-sim ...; --capital only if the deployment has its own.
+    """
+
+    d = strategy.deployment
+    folder = Path(d.folder).relative_to((STRATEGY_ROOT / strategy.name).resolve()).as_posix()
+    capital = ["--capital", str(d.capital)] if d.capital else []
+
+    return ["python", "-m", "oxs.simulation", "daily-sim", strategy.name, "--deployment", d.id,
+            "--account", strategy.paper["account"], "--mode", d.mode, "--folder", folder, *capital]
+
 # Log group of one task
 def log_group(task):
     """

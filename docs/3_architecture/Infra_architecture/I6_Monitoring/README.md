@@ -16,7 +16,7 @@ AD、NFR、PD 编号（决策、非功能需求、待定）和故障模式见上
 
 | 告警 | 状态 | 怎么判断 | 什么时候通知 |
 |---|---|---|---|
-| task 失败 | 已决定（AD-36） | EventBridge rule 收到 ECS task 停止事件：`oxs-live`、`oxs-data-update` 退出码不是 0，或 task 没启动起来 | 马上 |
+| task 失败 | 已决定（AD-36） | EventBridge rule 收到 ECS task 停止事件：`oxs-live`、`oxs-data-update`、`oxs-research` 退出码不是 0，或 task 没启动起来 | 马上 |
 | Gateway 掉线 | 已决定（AD-46、AD-55） | EventBridge rule 收到 `ib-gateway` task 停止的 ECS 事件，按计划的停止（stop code `ServiceSchedulerInitiated`）除外 | 马上 |
 | data_update 没跑完 | 已决定（AD-46） | CloudWatch alarm `oxs-data-update-missing`：`data_update_ibkr` 的成功日志经 metric filter 每小时计数，周六、周日（UTC）不算 | 连续 24 小时没有成功日志时 |
 | 调仓没有运行审计 | 已决定（AD-46） | CloudWatch alarm `oxs-rebalance-audit-missing`：rebalance 的成功日志，算法同上 | 连续 24 小时没有成功日志时 |
@@ -50,10 +50,11 @@ SNS 邮件的标题固定是 "AWS Notification Message"，所以第一行写摘�
 
 dashboard（AD-60）：
 
-两个 dashboard 在 console 的 CloudWatch → Dashboards 里，每个 section 是一行标题加它的 widget。最上面有 5 个下拉框，默认都是全部；它们替换 Logs Insights 查询里的 `__oxs_fund__` 这类占位符，metric 图和 alarm 不受影响，标题里写明（下拉框在 console 里的效果部署后要确认）：
+两个 dashboard 在 console 的 CloudWatch → Dashboards 里，每个 section 是一行标题加它的 widget。最上面有 6 个下拉框，默认都是全部；它们替换 Logs Insights 查询里的 `__oxs_fund__` 这类占位符，metric 图和 alarm 不受影响，标题里写明（前 5 个 2027-01-01 已部署，Mode 2027-01-02 写完、还没部署）：
 
 - **Fund、Strategy 下拉框**：选项是基金名和策略编号，来自 `docs/6_fund_record/fund/{基金}/fund.yaml` 的 `profiles`；查询里换成 `strategy/deployments.yaml` 里对应的 deployment id，所以日志不用加列。行情更新、新闻下载和经济假设的日志没有 deployment，由全部策略共用，选哪个都显示。账户不单独筛：每个策略一个 additional account。没有写进任何基金的策略归"没有登记基金"。新增基金或 deployment 后要部署 `oxs-ops`，选项才会更新。
-- **Workflow 下拉框**：RB、PF、MD、FN、HY。日志里没有 workflow 这一列，查询把命令或事件和数据供应商拼起来认。普通文字的日志和 ECS 停止事件只认得出 task，就显示这个 workflow 用到的 task（RB、PF：`oxs-live`、`ib-gateway`；MD：`oxs-data-update`、`ib-gateway`；FN：`oxs-data-update`；HY：`oxs-research`），所以没有单独的 Task 下拉框。
+- **Mode 下拉框**：`Paper 和每日仿真`、`Live 和每日仿真`，按日志的 `trading_mode` 列筛。每日仿真的日志带着它对照的那个 deployment 的 mode，所以选 Paper 时只看到 paper 账户和它自己的仿真。不分 mode 的日志（行情更新、新闻、经济假设，和这个改动上线以前的日志）选哪个都显示。
+- **Workflow 下拉框**：RB、PF、DS、MD、FN、HY。日志里没有 workflow 这一列，查询把命令或事件和数据供应商拼起来认。普通文字的日志和 ECS 停止事件只认得出 task，就显示这个 workflow 用到的 task（RB、PF：`oxs-live`、`ib-gateway`；DS：`oxs-live`；MD：`oxs-data-update`、`ib-gateway`；FN：`oxs-data-update`；HY：`oxs-research`），所以没有单独的 Task 下拉框。
 - **Container 下拉框**：`oxs.runtime.timing.COMPONENTS` 的 9 个。每一步的耗时按日志的 `component` 列筛；只讲一个 container 的表在 `infra/dashboards.py` 里写明它属于哪个；一行是一次完整运行的表标题写"不按 container 筛"。
 - **Role 下拉框**：[roles.csv](../../../2_Core_Entity/Role_Entity/roles.csv) 的 4 个岗位。每张表在 `infra/dashboards.py` 里写明给哪些岗位看。
 
@@ -69,7 +70,7 @@ dashboard（AD-60）：
 | 04. Research | `oxs-research` 每一步的耗时、每次运行、当天的 LLM 费用和是否到上限；本机的研究是 N/A | `/ecs/oxs-research`；metric `LlmCost`、`LlmCapped` |
 | 05. Strategy | RB4、RB5 每一步的耗时 | `oxs_step` |
 | 06. ETL | RB3、MD1–MD7、FN1–FN2 每一步的耗时、每次 data update 的结果、ETL 错误日志 | `oxs_step`、`oxs_run` |
-| 07. Simulation | BT1–BT2、DS1–DS2 每一步的耗时 | `oxs_step` |
+| 07. Simulation | DS1–DS2 每一步的耗时；RB、PF 和每日仿真并排：耗时、P95、峰值内存、成功率、估算成本，两边都有的步骤，每天的平均耗时 | `oxs_step`、`oxs_run` |
 | 08. Live & IBKR Gateway | ib-gateway CPU、内存，RB1、RB2 的耗时，每个 deployment 用的账户，Gateway 登录、断线日志；API 延迟 N/A | ECS service metric；`oxs_step`、`oxs_event` |
 | 09. Pre-trade Risk | RB7–RB9 的耗时、被挡住的调仓和原因 | `oxs_step`、`oxs_event` |
 | 10. Execution | RB10–RB15 的耗时、发出和被拒的订单 | `oxs_step`、`oxs_event` |
@@ -86,7 +87,7 @@ dashboard（AD-60）：
 | 02. Research | N/A：IC、因子表现在本机的研究报告里 | — |
 | 03. Strategy | 每轮的目标权重个数、总敞口、配置版本 | `oxs_event`（rebalance） |
 | 04. ETL & Data Quality | 最近一次成功的 data update；完整性、覆盖率 N/A | `oxs_run` |
-| 05. Simulation | tracking error、实盘减仿真的差额和剩余项；回测 N/A | `oxs_event`（performance） |
+| 05. Simulation | 账户和每日仿真并排：累计收益、每日收益、回撤的线图，收益差、原因和 tracking error，收盘持仓差，每日仿真的结果 | `oxs_event`（comparison、position_gap、daily_sim） |
 | 06. Live Portfolio | 总敞口、保证金变化、净值；持仓明细 N/A（在 records/） | `oxs_event` |
 | 07. Pre-trade Risk | 回撤、降仓比例、保证金、上一轮未成交比例、被挡住的原因 | `oxs_event`（rebalance） |
 | 08. Execution | 订单数、发出、被拒、换手率、估算成本、滑点、没成交 | `oxs_event` |

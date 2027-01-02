@@ -157,7 +157,7 @@ C4 图（`docs/3_architecture/System_architecture/`）讲**程序**怎么分；�
 
 这些规则是 D4.1 的任务怎么衔接、失败和重跑，图上不展开。
 
-**任务之间怎么衔接**：只有 daily_sim 要等 data_update 成功才跑。其他任务都读上游最近一次成功的结果，不等。trading_round 和 data_update 连 IBKR，daily_sim 和 backtest 不连。
+**任务之间怎么衔接**：任务之间都不等，各读上游最近一次成功的结果。daily_sim 靠时间排在 data_update 之后（17:15 和 16:45）；gold 还没有当天的数据时它返回 1，不写结果，要补跑。trading_round 和 data_update 连 IBKR，daily_sim 和 backtest 不连。
 
 **代码和失败的影响**：
 

@@ -39,6 +39,11 @@ from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+try:
+    import resource
+except ImportError:      # Windows
+    resource = None
+
 from oxs.runtime import storage
 from oxs.runtime.timing import start_timing, step_component, timed, timing_steps
 
@@ -477,6 +482,29 @@ def _command_kind(command):
 
     return "data_update" if len(words) > 2 and words[2].startswith("oxs.etl") else command
 
+# Most memory this process has used
+def _peak_memory_mb():
+    """
+    Peak resident memory of the process so far.
+
+    Returns
+    -------
+    peak : float or None
+        MiB; None on Windows, which does not report it.
+
+    Examples
+    --------
+    >>> _peak_memory_mb() is None or _peak_memory_mb() > 1
+    True
+    """
+
+    if resource is None:
+        return None
+    peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+
+    # Bytes on macOS, KiB on Linux
+    return round(peak / (1024 ** 2 if sys.platform == "darwin" else 1024), 1)
+
 # Step and run log lines
 def _print_steps(store, code, command, owner):
     """
@@ -507,6 +535,7 @@ def _print_steps(store, code, command, owner):
     seconds = (datetime.now(timezone.utc) - store.started_at).total_seconds()
     print(json.dumps({RUN_KEY: kind, "exit_code": code, "seconds": round(seconds, 3),
                       "steps_seconds": round(sum(s["seconds"] for s in steps if s["depth"] == 0), 3),
+                      "peak_memory_mb": _peak_memory_mb(),
                       "started_at": store.started_at.isoformat(timespec="seconds"), **context}))
 
 # TK6 Saved files and audit log
@@ -606,13 +635,14 @@ def run_task(run, command, strategy=None, provider=None, deployment=None, resear
     command : str
         Command line, for the audit log.
     strategy : str or None
-        Strategy whose folder the command writes (backtest, daily simulation);
-        its lock is held while it runs.
+        Strategy whose folder the command writes (a daily simulation without a
+        deployment); its lock is held while it runs.
     provider : str or None
         Data provider the command updates.
     deployment : Deployment or None
-        Deployment a live command runs for (oxs.live.deployments): its
-        account's lock is held, only its folder is downloaded and saved.
+        Deployment a live command (oxs.live.deployments) or a daily simulation
+        (oxs.simulation SimDeployment) runs for: its account's lock is held,
+        only its folder is downloaded and saved.
     research : str or None
         Research task the command runs, e.g. hypothesis: no lock, nothing
         saved at TK6 but the audit log, which lists the LLM calls.

@@ -1,102 +1,117 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1480" height="2466" viewBox="0 0 1480 2466" font-family="'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans CJK SC',sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" width="1480" height="2556" viewBox="0 0 1480 2556" font-family="'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans CJK SC',sans-serif">
 <title>OXS-Infra 的 filter</title>
-<rect x="0" y="0" width="1480" height="2466" rx="0" fill="#ffffff" stroke="none"/>
+<rect x="0" y="0" width="1480" height="2556" rx="0" fill="#ffffff" stroke="none"/>
 <text x="40" y="58" font-size="28" fill="#1f2933" text-anchor="start" font-weight="600">OXS-Infra：系统运行得正常吗？</text>
 <text x="40" y="88" font-size="15" fill="#66727f" text-anchor="start">看 AWS 上的任务有没有跑成功、跑了多久、花了多少钱、哪里出错。默认显示最近 7 天。</text>
-<text x="40" y="128" font-size="18" fill="#1f2933" text-anchor="start" font-weight="600">1. 顶部 5 个下拉框分别是什么</text>
+<text x="40" y="128" font-size="18" fill="#1f2933" text-anchor="start" font-weight="600">1. 顶部 6 个下拉框分别是什么</text>
 <text x="330" y="128" font-size="13" fill="#66727f" text-anchor="start">平时都保持“全部”；选了几个时，只留同时符合的行。“N 张表”= 选它以后还可能有内容的表</text>
-<rect x="40.0" y="146" width="268.8" height="262" rx="6" fill="#f5f7f9" stroke="#d5dbe1"/>
-<rect x="40.0" y="146" width="268.8" height="4" rx="2" fill="#8a5a00" stroke="none"/>
+<rect x="40.0" y="146" width="221.66666666666666" height="262" rx="6" fill="#f5f7f9" stroke="#d5dbe1"/>
+<rect x="40.0" y="146" width="221.66666666666666" height="4" rx="2" fill="#8a5a00" stroke="none"/>
 <text x="54.0" y="176" font-size="16" fill="#8a5a00" text-anchor="start" font-weight="600">Fund</text>
-<text x="294.8" y="176" font-size="13" fill="#66727f" text-anchor="end">看哪个基金</text>
-<text x="54.0" y="202" font-size="13" fill="#1f2933" text-anchor="start">例如 Oxford Street 示例基金</text>
-<text x="294.8" y="202" font-size="12" fill="#66727f" text-anchor="end"></text>
+<text x="247.66666666666663" y="176" font-size="13" fill="#66727f" text-anchor="end">看哪个基金</text>
+<text x="54.0" y="202" font-size="13" fill="#1f2933" text-anchor="start">例如 示例基金</text>
+<text x="247.66666666666663" y="202" font-size="12" fill="#66727f" text-anchor="end"></text>
 <text x="54.0" y="232" font-size="13" fill="#66727f" text-anchor="start">留下这个基金的策略的行。</text>
-<text x="54.0" y="252" font-size="13" fill="#66727f" text-anchor="start">行情、新闻、经济假设由全部</text>
-<text x="54.0" y="272" font-size="13" fill="#66727f" text-anchor="start">策略共用，一直显示。</text>
-<rect x="322.8" y="146" width="268.8" height="262" rx="6" fill="#f5f7f9" stroke="#d5dbe1"/>
-<rect x="322.8" y="146" width="268.8" height="4" rx="2" fill="#8a5a00" stroke="none"/>
-<text x="336.8" y="176" font-size="16" fill="#8a5a00" text-anchor="start" font-weight="600">Strategy</text>
-<text x="577.6" y="176" font-size="13" fill="#66727f" text-anchor="end">看基金里的哪个策略</text>
-<text x="336.8" y="202" font-size="13" fill="#1f2933" text-anchor="start">例如 S01 期货动量</text>
-<text x="577.6" y="202" font-size="12" fill="#66727f" text-anchor="end"></text>
-<text x="336.8" y="232" font-size="13" fill="#66727f" text-anchor="start">每个策略一个 IBKR additional</text>
-<text x="336.8" y="252" font-size="13" fill="#66727f" text-anchor="start">account，选策略就是选账户。</text>
-<text x="336.8" y="272" font-size="13" fill="#66727f" text-anchor="start">共用的行一直显示。</text>
-<rect x="605.6" y="146" width="268.8" height="262" rx="6" fill="#f5f7f9" stroke="#d5dbe1"/>
-<rect x="605.6" y="146" width="268.8" height="4" rx="2" fill="#1d5fa8" stroke="none"/>
-<text x="619.6" y="176" font-size="16" fill="#1d5fa8" text-anchor="start" font-weight="600">Workflow</text>
-<text x="860.4000000000001" y="176" font-size="13" fill="#66727f" text-anchor="end">看哪个流程</text>
-<text x="619.6" y="202" font-size="13" fill="#1f2933" text-anchor="start">RB 调仓</text>
-<text x="860.4000000000001" y="202" font-size="12" fill="#66727f" text-anchor="end">21 张表</text>
-<text x="619.6" y="224" font-size="13" fill="#1f2933" text-anchor="start">PF 表现评估</text>
-<text x="860.4000000000001" y="224" font-size="12" fill="#66727f" text-anchor="end">13 张表</text>
-<text x="619.6" y="246" font-size="13" fill="#1f2933" text-anchor="start">MD 行情数据更新</text>
-<text x="860.4000000000001" y="246" font-size="12" fill="#66727f" text-anchor="end">14 张表</text>
-<text x="619.6" y="268" font-size="13" fill="#1f2933" text-anchor="start">FN Fed 新闻下载</text>
-<text x="860.4000000000001" y="268" font-size="12" fill="#66727f" text-anchor="end">13 张表</text>
-<text x="619.6" y="290" font-size="13" fill="#1f2933" text-anchor="start">HY 经济假设</text>
-<text x="860.4000000000001" y="290" font-size="12" fill="#66727f" text-anchor="end">13 张表</text>
-<text x="619.6" y="320" font-size="13" fill="#66727f" text-anchor="start">RB、PF 每个策略各跑各的；</text>
-<text x="619.6" y="340" font-size="13" fill="#66727f" text-anchor="start">MD、FN、HY 全部策略共用一次</text>
-<rect x="888.4000000000001" y="146" width="268.8" height="262" rx="6" fill="#f5f7f9" stroke="#d5dbe1"/>
-<rect x="888.4000000000001" y="146" width="268.8" height="4" rx="2" fill="#4b5563" stroke="none"/>
-<text x="902.4000000000001" y="176" font-size="16" fill="#4b5563" text-anchor="start" font-weight="600">Container</text>
-<text x="1143.2" y="176" font-size="13" fill="#66727f" text-anchor="end">看系统的哪个模块</text>
-<text x="902.4000000000001" y="202" font-size="13" fill="#1f2933" text-anchor="start">Research</text>
-<text x="1143.2" y="202" font-size="12" fill="#66727f" text-anchor="end">5 张表</text>
-<text x="902.4000000000001" y="224" font-size="13" fill="#1f2933" text-anchor="start">Live</text>
-<text x="1143.2" y="224" font-size="12" fill="#66727f" text-anchor="end">5 张表</text>
-<text x="902.4000000000001" y="246" font-size="13" fill="#1f2933" text-anchor="start">ETL</text>
-<text x="1143.2" y="246" font-size="12" fill="#66727f" text-anchor="end">6 张表</text>
-<text x="902.4000000000001" y="268" font-size="13" fill="#1f2933" text-anchor="start">Strategy</text>
-<text x="1143.2" y="268" font-size="12" fill="#66727f" text-anchor="end">2 张表</text>
-<text x="902.4000000000001" y="290" font-size="13" fill="#66727f" text-anchor="start">Simulation</text>
-<text x="1143.2" y="290" font-size="12" fill="#66727f" text-anchor="end">0 张表</text>
-<text x="902.4000000000001" y="312" font-size="13" fill="#1f2933" text-anchor="start">Pre-trade Risk</text>
-<text x="1143.2" y="312" font-size="12" fill="#66727f" text-anchor="end">3 张表</text>
-<text x="902.4000000000001" y="334" font-size="13" fill="#1f2933" text-anchor="start">Execution</text>
-<text x="1143.2" y="334" font-size="12" fill="#66727f" text-anchor="end">3 张表</text>
-<text x="902.4000000000001" y="356" font-size="13" fill="#1f2933" text-anchor="start">Post-trade Risk</text>
-<text x="1143.2" y="356" font-size="12" fill="#66727f" text-anchor="end">3 张表</text>
-<text x="902.4000000000001" y="378" font-size="13" fill="#1f2933" text-anchor="start">Runtime</text>
-<text x="1143.2" y="378" font-size="12" fill="#66727f" text-anchor="end">3 张表</text>
-<rect x="1171.2" y="146" width="268.8" height="262" rx="6" fill="#f5f7f9" stroke="#d5dbe1"/>
-<rect x="1171.2" y="146" width="268.8" height="4" rx="2" fill="#1b7f5c" stroke="none"/>
-<text x="1185.2" y="176" font-size="16" fill="#1b7f5c" text-anchor="start" font-weight="600">Role</text>
+<text x="54.0" y="252" font-size="13" fill="#66727f" text-anchor="start">行情、新闻、经济假设</text>
+<text x="54.0" y="272" font-size="13" fill="#66727f" text-anchor="start">由全部策略共用，</text>
+<text x="54.0" y="292" font-size="13" fill="#66727f" text-anchor="start">一直显示。</text>
+<rect x="275.66666666666663" y="146" width="221.66666666666666" height="262" rx="6" fill="#f5f7f9" stroke="#d5dbe1"/>
+<rect x="275.66666666666663" y="146" width="221.66666666666666" height="4" rx="2" fill="#8a5a00" stroke="none"/>
+<text x="289.66666666666663" y="176" font-size="16" fill="#8a5a00" text-anchor="start" font-weight="600">Strategy</text>
+<text x="483.33333333333326" y="176" font-size="13" fill="#66727f" text-anchor="end">看哪个策略</text>
+<text x="289.66666666666663" y="202" font-size="13" fill="#1f2933" text-anchor="start">例如 S01 期货动量</text>
+<text x="483.33333333333326" y="202" font-size="12" fill="#66727f" text-anchor="end"></text>
+<text x="289.66666666666663" y="232" font-size="13" fill="#66727f" text-anchor="start">每个策略一个账户，</text>
+<text x="289.66666666666663" y="252" font-size="13" fill="#66727f" text-anchor="start">选策略就是选账户。</text>
+<text x="289.66666666666663" y="272" font-size="13" fill="#66727f" text-anchor="start">共用的行一直显示。</text>
+<rect x="511.3333333333333" y="146" width="221.66666666666666" height="262" rx="6" fill="#f5f7f9" stroke="#d5dbe1"/>
+<rect x="511.3333333333333" y="146" width="221.66666666666666" height="4" rx="2" fill="#8a5a00" stroke="none"/>
+<text x="525.3333333333333" y="176" font-size="16" fill="#8a5a00" text-anchor="start" font-weight="600">Mode</text>
+<text x="719.0" y="176" font-size="13" fill="#66727f" text-anchor="end">看哪种账户</text>
+<text x="525.3333333333333" y="202" font-size="13" fill="#1f2933" text-anchor="start">Paper 和每日仿真</text>
+<text x="719.0" y="202" font-size="12" fill="#66727f" text-anchor="end"></text>
+<text x="525.3333333333333" y="224" font-size="13" fill="#1f2933" text-anchor="start">Live 和每日仿真</text>
+<text x="719.0" y="224" font-size="12" fill="#66727f" text-anchor="end"></text>
+<text x="525.3333333333333" y="254" font-size="13" fill="#66727f" text-anchor="start">每日仿真跟着它对比的</text>
+<text x="525.3333333333333" y="274" font-size="13" fill="#66727f" text-anchor="start">账户一起显示。</text>
+<text x="525.3333333333333" y="294" font-size="13" fill="#66727f" text-anchor="start">共用的行一直显示。</text>
+<rect x="747.0" y="146" width="221.66666666666666" height="262" rx="6" fill="#f5f7f9" stroke="#d5dbe1"/>
+<rect x="747.0" y="146" width="221.66666666666666" height="4" rx="2" fill="#1d5fa8" stroke="none"/>
+<text x="761.0" y="176" font-size="16" fill="#1d5fa8" text-anchor="start" font-weight="600">Workflow</text>
+<text x="954.6666666666666" y="176" font-size="13" fill="#66727f" text-anchor="end">看哪个流程</text>
+<text x="761.0" y="202" font-size="13" fill="#1f2933" text-anchor="start">RB 调仓</text>
+<text x="954.6666666666666" y="202" font-size="12" fill="#66727f" text-anchor="end">24 张表</text>
+<text x="761.0" y="224" font-size="13" fill="#1f2933" text-anchor="start">PF 表现评估</text>
+<text x="954.6666666666666" y="224" font-size="12" fill="#66727f" text-anchor="end">16 张表</text>
+<text x="761.0" y="246" font-size="13" fill="#1f2933" text-anchor="start">DS 每日仿真</text>
+<text x="954.6666666666666" y="246" font-size="12" fill="#66727f" text-anchor="end">14 张表</text>
+<text x="761.0" y="268" font-size="13" fill="#1f2933" text-anchor="start">MD 行情数据更新</text>
+<text x="954.6666666666666" y="268" font-size="12" fill="#66727f" text-anchor="end">14 张表</text>
+<text x="761.0" y="290" font-size="13" fill="#1f2933" text-anchor="start">FN Fed 新闻下载</text>
+<text x="954.6666666666666" y="290" font-size="12" fill="#66727f" text-anchor="end">13 张表</text>
+<text x="761.0" y="312" font-size="13" fill="#1f2933" text-anchor="start">HY 经济假设</text>
+<text x="954.6666666666666" y="312" font-size="12" fill="#66727f" text-anchor="end">13 张表</text>
+<text x="761.0" y="342" font-size="13" fill="#66727f" text-anchor="start">RB、PF、DS 每个策略各跑各的；</text>
+<text x="761.0" y="362" font-size="13" fill="#66727f" text-anchor="start">MD、FN、HY 全部策略共用</text>
+<rect x="982.6666666666666" y="146" width="221.66666666666666" height="262" rx="6" fill="#f5f7f9" stroke="#d5dbe1"/>
+<rect x="982.6666666666666" y="146" width="221.66666666666666" height="4" rx="2" fill="#4b5563" stroke="none"/>
+<text x="996.6666666666666" y="176" font-size="16" fill="#4b5563" text-anchor="start" font-weight="600">Container</text>
+<text x="1190.3333333333333" y="176" font-size="13" fill="#66727f" text-anchor="end">看系统的哪个模块</text>
+<text x="996.6666666666666" y="202" font-size="13" fill="#1f2933" text-anchor="start">Research</text>
+<text x="1190.3333333333333" y="202" font-size="12" fill="#66727f" text-anchor="end">5 张表</text>
+<text x="996.6666666666666" y="224" font-size="13" fill="#1f2933" text-anchor="start">Live</text>
+<text x="1190.3333333333333" y="224" font-size="12" fill="#66727f" text-anchor="end">7 张表</text>
+<text x="996.6666666666666" y="246" font-size="13" fill="#1f2933" text-anchor="start">ETL</text>
+<text x="1190.3333333333333" y="246" font-size="12" fill="#66727f" text-anchor="end">7 张表</text>
+<text x="996.6666666666666" y="268" font-size="13" fill="#1f2933" text-anchor="start">Strategy</text>
+<text x="1190.3333333333333" y="268" font-size="12" fill="#66727f" text-anchor="end">3 张表</text>
+<text x="996.6666666666666" y="290" font-size="13" fill="#1f2933" text-anchor="start">Simulation</text>
+<text x="1190.3333333333333" y="290" font-size="12" fill="#66727f" text-anchor="end">5 张表</text>
+<text x="996.6666666666666" y="312" font-size="13" fill="#1f2933" text-anchor="start">Pre-trade Risk</text>
+<text x="1190.3333333333333" y="312" font-size="12" fill="#66727f" text-anchor="end">3 张表</text>
+<text x="996.6666666666666" y="334" font-size="13" fill="#1f2933" text-anchor="start">Execution</text>
+<text x="1190.3333333333333" y="334" font-size="12" fill="#66727f" text-anchor="end">3 张表</text>
+<text x="996.6666666666666" y="356" font-size="13" fill="#1f2933" text-anchor="start">Post-trade Risk</text>
+<text x="1190.3333333333333" y="356" font-size="12" fill="#66727f" text-anchor="end">5 张表</text>
+<text x="996.6666666666666" y="378" font-size="13" fill="#1f2933" text-anchor="start">Runtime</text>
+<text x="1190.3333333333333" y="378" font-size="12" fill="#66727f" text-anchor="end">3 张表</text>
+<rect x="1218.3333333333333" y="146" width="221.66666666666666" height="262" rx="6" fill="#f5f7f9" stroke="#d5dbe1"/>
+<rect x="1218.3333333333333" y="146" width="221.66666666666666" height="4" rx="2" fill="#1b7f5c" stroke="none"/>
+<text x="1232.3333333333333" y="176" font-size="16" fill="#1b7f5c" text-anchor="start" font-weight="600">Role</text>
 <text x="1426.0" y="176" font-size="13" fill="#66727f" text-anchor="end">这张表给谁看</text>
-<text x="1185.2" y="202" font-size="13" fill="#66727f" text-anchor="start">Account Owner</text>
+<text x="1232.3333333333333" y="202" font-size="13" fill="#66727f" text-anchor="start">Account Owner</text>
 <text x="1426.0" y="202" font-size="12" fill="#66727f" text-anchor="end">0 张表</text>
-<text x="1185.2" y="224" font-size="13" fill="#1f2933" text-anchor="start">Researcher &amp; PM</text>
+<text x="1232.3333333333333" y="224" font-size="13" fill="#1f2933" text-anchor="start">Researcher &amp; PM</text>
 <text x="1426.0" y="224" font-size="12" fill="#66727f" text-anchor="end">4 张表</text>
-<text x="1185.2" y="246" font-size="13" fill="#1f2933" text-anchor="start">Risk &amp; Trader</text>
+<text x="1232.3333333333333" y="246" font-size="13" fill="#1f2933" text-anchor="start">Risk &amp; Trader</text>
 <text x="1426.0" y="246" font-size="12" fill="#66727f" text-anchor="end">3 张表</text>
-<text x="1185.2" y="268" font-size="13" fill="#1f2933" text-anchor="start">Ops</text>
-<text x="1426.0" y="268" font-size="12" fill="#66727f" text-anchor="end">31 张表</text>
+<text x="1232.3333333333333" y="268" font-size="13" fill="#1f2933" text-anchor="start">Ops</text>
+<text x="1426.0" y="268" font-size="12" fill="#66727f" text-anchor="end">34 张表</text>
 <text x="40" y="450" font-size="18" fill="#1f2933" text-anchor="start" font-weight="600">2. 每张表、每张图跟着哪个下拉框变</text>
-<text x="370" y="450" font-size="13" fill="#66727f" text-anchor="start">43 个里有 32 个会变。想知道一个选项包含什么，就从它那一列往下看</text>
-<text x="40" y="474" font-size="13" fill="#1f2933" text-anchor="start" font-weight="600">Fund、Strategy 一列的圆圈：换一个策略，这张表变不变</text>
+<text x="370" y="450" font-size="13" fill="#66727f" text-anchor="start">46 个里有 35 个会变。想知道一个选项包含什么，就从它那一列往下看</text>
+<text x="40" y="474" font-size="13" fill="#1f2933" text-anchor="start" font-weight="600">Fund、Strategy、Mode 一列的圆圈：换一个策略或账户种类，这张表变不变</text>
 <circle cx="47" cy="492" r="6" fill="#8a5a00" stroke="#8a5a00" stroke-width="1.6"/>
 <text x="61" y="496" font-size="13" fill="#66727f" text-anchor="start">整张表跟着换：每一行都属于某个策略。例如“RB 发出、被拒的订单”，选 S01 后只看到 S01 的订单</text>
 <circle cx="47" cy="514" r="6" fill="#fff" stroke="#8a5a00" stroke-width="1.6"/><path d="M47 508a6 6 0 0 0 0 12z" fill="#8a5a00"/>
-<text x="61" y="518" font-size="13" fill="#66727f" text-anchor="start">只有一部分行跟着换：表里既有某个策略自己的行，也有全部策略共用的行。例如“task 运行结果”，选 S01 后去掉别的策略的 RB、PF，留下 S01 的 RB、PF 和共用的 MD、FN、HY</text>
+<text x="61" y="518" font-size="13" fill="#66727f" text-anchor="start">只有一部分行跟着换：表里既有某个策略自己的行，也有全部策略共用的行。例如“task 运行结果”，选 S01 后去掉别的策略的 RB、PF、DS，留下 S01 的和共用的 MD、FN、HY</text>
 <circle cx="47" cy="536" r="6" fill="#fff" stroke="#8a5a00" stroke-width="1.6"/>
 <text x="61" y="540" font-size="13" fill="#66727f" text-anchor="start">完全不跟着换：选哪个策略，内容都一样。例如“HY oxs-research 每次运行”，经济假设全部策略共用一份</text>
 <text x="40" y="568" font-size="13" fill="#1f2933" text-anchor="start" font-weight="600">Workflow、Role 两列的圆圈：</text>
 <text x="220" y="568" font-size="13" fill="#66727f" text-anchor="start">有圆圈 = 选它以后这张表可能有内容；没有圆圈 = 选它以后这张表是空的</text>
-<rect x="667" y="586" width="96" height="22" rx="4" fill="#8a5a00" stroke="none"/>
-<text x="715.0" y="601" font-size="12" fill="#fff" text-anchor="middle" font-weight="600">Fund、Strategy</text>
+<rect x="620" y="586" width="148" height="22" rx="4" fill="#8a5a00" stroke="none"/>
+<text x="694.0" y="601" font-size="12" fill="#fff" text-anchor="middle" font-weight="600">Fund、Strategy、Mode</text>
 <rect x="776" y="586" width="290" height="22" rx="4" fill="#1d5fa8" stroke="none"/>
 <text x="921.0" y="601" font-size="12" fill="#fff" text-anchor="middle" font-weight="600">Workflow</text>
 <rect x="1079" y="586" width="132" height="22" rx="4" fill="#4b5563" stroke="none"/>
 <text x="1145.0" y="601" font-size="12" fill="#fff" text-anchor="middle" font-weight="600">Container</text>
 <rect x="1218" y="586" width="222" height="22" rx="4" fill="#1b7f5c" stroke="none"/>
 <text x="1329.0" y="601" font-size="12" fill="#fff" text-anchor="middle" font-weight="600">Role</text>
-<text x="805" y="632" font-size="13" fill="#1d5fa8" text-anchor="middle" font-weight="600">RB</text>
-<text x="863" y="632" font-size="13" fill="#1d5fa8" text-anchor="middle" font-weight="600">PF</text>
-<text x="921" y="632" font-size="13" fill="#1d5fa8" text-anchor="middle" font-weight="600">MD</text>
-<text x="979" y="632" font-size="13" fill="#1d5fa8" text-anchor="middle" font-weight="600">FN</text>
-<text x="1037" y="632" font-size="13" fill="#1d5fa8" text-anchor="middle" font-weight="600">HY</text>
+<text x="801" y="632" font-size="13" fill="#1d5fa8" text-anchor="middle" font-weight="600">RB</text>
+<text x="849" y="632" font-size="13" fill="#1d5fa8" text-anchor="middle" font-weight="600">PF</text>
+<text x="897" y="632" font-size="13" fill="#1d5fa8" text-anchor="middle" font-weight="600">DS</text>
+<text x="945" y="632" font-size="13" fill="#1d5fa8" text-anchor="middle" font-weight="600">MD</text>
+<text x="993" y="632" font-size="13" fill="#1d5fa8" text-anchor="middle" font-weight="600">FN</text>
+<text x="1041" y="632" font-size="13" fill="#1d5fa8" text-anchor="middle" font-weight="600">HY</text>
 <text x="1235" y="624" font-size="11" fill="#1b7f5c" text-anchor="middle" font-weight="600">Account</text>
 <text x="1235" y="637" font-size="11" fill="#1b7f5c" text-anchor="middle" font-weight="600">Owner</text>
 <text x="1297" y="624" font-size="11" fill="#1b7f5c" text-anchor="middle" font-weight="600">Researcher</text>
@@ -108,32 +123,34 @@
 <text x="52" y="667" font-size="14" fill="#1f2933" text-anchor="start" font-weight="600">01. Overview</text>
 <text x="370" y="667" font-size="13" fill="#66727f" text-anchor="start">现在一切正常吗</text>
 <text x="56" y="696.0" font-size="13" fill="#66727f" text-anchor="start">alarm 状态</text>
-<text x="667" y="696.0" font-size="13" fill="#66727f" text-anchor="start">不跟着任何下拉框变，一直显示全部</text>
+<text x="646" y="696.0" font-size="13" fill="#66727f" text-anchor="start">不跟着任何下拉框变，一直显示全部</text>
 <line x1="40" y1="706" x2="1440" y2="706" stroke="#d5dbe1" stroke-width="0.7"/>
 <text x="56" y="726.0" font-size="13" fill="#1f2933" text-anchor="start">RB 在运行的 deployment（最近一次运行时的状态）</text>
-<circle cx="715" cy="721.0" r="6" fill="#8a5a00" stroke="#8a5a00" stroke-width="1.6"/>
-<circle cx="805" cy="721.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<circle cx="694" cy="721.0" r="6" fill="#8a5a00" stroke="#8a5a00" stroke-width="1.6"/>
+<circle cx="801" cy="721.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
 <text x="1145" y="725.0" font-size="12" fill="#4b5563" text-anchor="middle">Live</text>
 <circle cx="1421" cy="721.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
 <circle cx="1297" cy="721.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
 <line x1="40" y1="736" x2="1440" y2="736" stroke="#d5dbe1" stroke-width="0.7"/>
 <text x="56" y="756.0" font-size="13" fill="#1f2933" text-anchor="start">task 运行结果（次数）</text>
-<circle cx="715" cy="751.0" r="6" fill="#fff" stroke="#8a5a00" stroke-width="1.6"/><path d="M715 745.0a6 6 0 0 0 0 12z" fill="#8a5a00"/>
-<circle cx="805" cy="751.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
-<circle cx="863" cy="751.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
-<circle cx="921" cy="751.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
-<circle cx="979" cy="751.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
-<circle cx="1037" cy="751.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<circle cx="694" cy="751.0" r="6" fill="#fff" stroke="#8a5a00" stroke-width="1.6"/><path d="M694 745.0a6 6 0 0 0 0 12z" fill="#8a5a00"/>
+<circle cx="801" cy="751.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<circle cx="849" cy="751.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<circle cx="897" cy="751.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<circle cx="945" cy="751.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<circle cx="993" cy="751.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<circle cx="1041" cy="751.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
 <text x="1145" y="755.0" font-size="12" fill="#66727f" text-anchor="middle">不筛</text>
 <circle cx="1421" cy="751.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
 <line x1="40" y1="766" x2="1440" y2="766" stroke="#d5dbe1" stroke-width="0.7"/>
 <text x="56" y="786.0" font-size="13" fill="#1f2933" text-anchor="start">每个 workflow 最近一次运行（退出码、秒）</text>
-<circle cx="715" cy="781.0" r="6" fill="#fff" stroke="#8a5a00" stroke-width="1.6"/><path d="M715 775.0a6 6 0 0 0 0 12z" fill="#8a5a00"/>
-<circle cx="805" cy="781.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
-<circle cx="863" cy="781.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
-<circle cx="921" cy="781.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
-<circle cx="979" cy="781.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
-<circle cx="1037" cy="781.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<circle cx="694" cy="781.0" r="6" fill="#fff" stroke="#8a5a00" stroke-width="1.6"/><path d="M694 775.0a6 6 0 0 0 0 12z" fill="#8a5a00"/>
+<circle cx="801" cy="781.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<circle cx="849" cy="781.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<circle cx="897" cy="781.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<circle cx="945" cy="781.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<circle cx="993" cy="781.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<circle cx="1041" cy="781.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
 <text x="1145" y="785.0" font-size="12" fill="#66727f" text-anchor="middle">不筛</text>
 <circle cx="1421" cy="781.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
 <line x1="40" y1="796" x2="1440" y2="796" stroke="#d5dbe1" stroke-width="0.7"/>
@@ -141,36 +158,38 @@
 <text x="52" y="821" font-size="14" fill="#1f2933" text-anchor="start" font-weight="600">02. Cost Control</text>
 <text x="370" y="821" font-size="13" fill="#66727f" text-anchor="start">这个月花了多少钱</text>
 <text x="56" y="850.0" font-size="13" fill="#66727f" text-anchor="start">Actual：每个 AWS service 本月累计（USD）</text>
-<text x="667" y="850.0" font-size="13" fill="#66727f" text-anchor="start">不跟着任何下拉框变，一直显示全部</text>
+<text x="646" y="850.0" font-size="13" fill="#66727f" text-anchor="start">不跟着任何下拉框变，一直显示全部</text>
 <line x1="40" y1="860" x2="1440" y2="860" stroke="#d5dbe1" stroke-width="0.7"/>
 <text x="56" y="880.0" font-size="13" fill="#66727f" text-anchor="start">Shared：ib-gateway 运行分钟数的估算成本（所选时间范围）</text>
-<text x="667" y="880.0" font-size="13" fill="#66727f" text-anchor="start">不跟着任何下拉框变，一直显示全部</text>
+<text x="646" y="880.0" font-size="13" fill="#66727f" text-anchor="start">不跟着任何下拉框变，一直显示全部</text>
 <line x1="40" y1="890" x2="1440" y2="890" stroke="#d5dbe1" stroke-width="0.7"/>
 <text x="56" y="910.0" font-size="13" fill="#1f2933" text-anchor="start">/ecs/oxs-live：估算成本（USD，运行秒数 × Fargate 单价）</text>
-<circle cx="715" cy="905.0" r="6" fill="#8a5a00" stroke="#8a5a00" stroke-width="1.6"/>
-<circle cx="805" cy="905.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
-<circle cx="863" cy="905.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<circle cx="694" cy="905.0" r="6" fill="#8a5a00" stroke="#8a5a00" stroke-width="1.6"/>
+<circle cx="801" cy="905.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<circle cx="849" cy="905.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<circle cx="897" cy="905.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
 <text x="1145" y="909.0" font-size="12" fill="#66727f" text-anchor="middle">不筛</text>
 <circle cx="1421" cy="905.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
 <line x1="40" y1="920" x2="1440" y2="920" stroke="#d5dbe1" stroke-width="0.7"/>
 <text x="56" y="940.0" font-size="13" fill="#1f2933" text-anchor="start">/ecs/oxs-data-update：估算成本（USD，运行秒数 × Fargate 单价）</text>
-<circle cx="715" cy="935.0" r="6" fill="#fff" stroke="#8a5a00" stroke-width="1.6"/>
-<circle cx="921" cy="935.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
-<circle cx="979" cy="935.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<circle cx="694" cy="935.0" r="6" fill="#fff" stroke="#8a5a00" stroke-width="1.6"/>
+<circle cx="945" cy="935.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<circle cx="993" cy="935.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
 <text x="1145" y="939.0" font-size="12" fill="#4b5563" text-anchor="middle">ETL</text>
 <circle cx="1421" cy="935.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
 <line x1="40" y1="950" x2="1440" y2="950" stroke="#d5dbe1" stroke-width="0.7"/>
 <text x="56" y="970.0" font-size="13" fill="#1f2933" text-anchor="start">/ecs/oxs-live：每个 component 的估算成本（USD，只算最外层的步骤）</text>
-<circle cx="715" cy="965.0" r="6" fill="#8a5a00" stroke="#8a5a00" stroke-width="1.6"/>
-<circle cx="805" cy="965.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
-<circle cx="863" cy="965.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<circle cx="694" cy="965.0" r="6" fill="#8a5a00" stroke="#8a5a00" stroke-width="1.6"/>
+<circle cx="801" cy="965.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<circle cx="849" cy="965.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<circle cx="897" cy="965.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
 <text x="1145" y="969.0" font-size="12" fill="#4b5563" text-anchor="middle">每行各自的</text>
 <circle cx="1421" cy="965.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
 <line x1="40" y1="980" x2="1440" y2="980" stroke="#d5dbe1" stroke-width="0.7"/>
 <text x="56" y="1000.0" font-size="13" fill="#1f2933" text-anchor="start">/ecs/oxs-data-update：每个 component 的估算成本（USD，只算最外层的步骤）</text>
-<circle cx="715" cy="995.0" r="6" fill="#fff" stroke="#8a5a00" stroke-width="1.6"/>
-<circle cx="921" cy="995.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
-<circle cx="979" cy="995.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<circle cx="694" cy="995.0" r="6" fill="#fff" stroke="#8a5a00" stroke-width="1.6"/>
+<circle cx="945" cy="995.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<circle cx="993" cy="995.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
 <text x="1145" y="999.0" font-size="12" fill="#4b5563" text-anchor="middle">每行各自的</text>
 <circle cx="1421" cy="995.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
 <line x1="40" y1="1010" x2="1440" y2="1010" stroke="#d5dbe1" stroke-width="0.7"/>
@@ -178,62 +197,65 @@
 <text x="52" y="1035" font-size="14" fill="#1f2933" text-anchor="start" font-weight="600">03. Runtime &amp; Scheduling</text>
 <text x="370" y="1035" font-size="13" fill="#66727f" text-anchor="start">任务准时启动了吗，跑了多久</text>
 <text x="56" y="1064.0" font-size="13" fill="#1f2933" text-anchor="start">基础设施等待和 task 运行时间（秒，ECS 停止事件；created→started 是拉 image、注入密…</text>
-<circle cx="715" cy="1059.0" r="6" fill="#fff" stroke="#8a5a00" stroke-width="1.6"/>
-<circle cx="805" cy="1059.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
-<circle cx="863" cy="1059.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
-<circle cx="921" cy="1059.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
-<circle cx="979" cy="1059.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
-<circle cx="1037" cy="1059.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<circle cx="694" cy="1059.0" r="6" fill="#fff" stroke="#8a5a00" stroke-width="1.6"/>
+<circle cx="801" cy="1059.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<circle cx="849" cy="1059.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<circle cx="897" cy="1059.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<circle cx="945" cy="1059.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<circle cx="993" cy="1059.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<circle cx="1041" cy="1059.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
 <text x="1145" y="1063.0" font-size="12" fill="#66727f" text-anchor="middle">不筛</text>
 <circle cx="1421" cy="1059.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
 <line x1="40" y1="1074" x2="1440" y2="1074" stroke="#d5dbe1" stroke-width="0.7"/>
 <text x="56" y="1094.0" font-size="13" fill="#1f2933" text-anchor="start">程序耗时（秒，oxs_run；steps_s 是最外层步骤之和）</text>
-<circle cx="715" cy="1089.0" r="6" fill="#fff" stroke="#8a5a00" stroke-width="1.6"/><path d="M715 1083.0a6 6 0 0 0 0 12z" fill="#8a5a00"/>
-<circle cx="805" cy="1089.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
-<circle cx="863" cy="1089.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
-<circle cx="921" cy="1089.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
-<circle cx="979" cy="1089.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
-<circle cx="1037" cy="1089.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<circle cx="694" cy="1089.0" r="6" fill="#fff" stroke="#8a5a00" stroke-width="1.6"/><path d="M694 1083.0a6 6 0 0 0 0 12z" fill="#8a5a00"/>
+<circle cx="801" cy="1089.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<circle cx="849" cy="1089.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<circle cx="897" cy="1089.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<circle cx="945" cy="1089.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<circle cx="993" cy="1089.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<circle cx="1041" cy="1089.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
 <text x="1145" y="1093.0" font-size="12" fill="#66727f" text-anchor="middle">不筛</text>
 <circle cx="1421" cy="1089.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
 <line x1="40" y1="1104" x2="1440" y2="1104" stroke="#d5dbe1" stroke-width="0.7"/>
 <text x="56" y="1124.0" font-size="13" fill="#1f2933" text-anchor="start">锁：被另一个 task 占着（次数）</text>
-<circle cx="715" cy="1119.0" r="6" fill="#fff" stroke="#8a5a00" stroke-width="1.6"/>
-<circle cx="805" cy="1119.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
-<circle cx="863" cy="1119.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
-<circle cx="921" cy="1119.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
-<circle cx="979" cy="1119.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
-<circle cx="1037" cy="1119.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<circle cx="694" cy="1119.0" r="6" fill="#fff" stroke="#8a5a00" stroke-width="1.6"/>
+<circle cx="801" cy="1119.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<circle cx="849" cy="1119.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<circle cx="897" cy="1119.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<circle cx="945" cy="1119.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<circle cx="993" cy="1119.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<circle cx="1041" cy="1119.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
 <text x="1145" y="1123.0" font-size="12" fill="#4b5563" text-anchor="middle">Runtime</text>
 <circle cx="1421" cy="1119.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
 <line x1="40" y1="1134" x2="1440" y2="1134" stroke="#d5dbe1" stroke-width="0.7"/>
 <text x="56" y="1154.0" font-size="13" fill="#66727f" text-anchor="start">EventBridge Scheduler：调用、目标出错（次）</text>
-<text x="667" y="1154.0" font-size="13" fill="#66727f" text-anchor="start">不跟着任何下拉框变，一直显示全部</text>
+<text x="646" y="1154.0" font-size="13" fill="#66727f" text-anchor="start">不跟着任何下拉框变，一直显示全部</text>
 <line x1="40" y1="1164" x2="1440" y2="1164" stroke="#d5dbe1" stroke-width="0.7"/>
 <rect x="40" y="1170" width="1400" height="28" rx="4" fill="#e6ebf0" stroke="none"/>
 <text x="52" y="1189" font-size="14" fill="#1f2933" text-anchor="start" font-weight="600">04. Research</text>
 <text x="370" y="1189" font-size="13" fill="#66727f" text-anchor="start">经济假设这一步跑了多久</text>
 <text x="56" y="1218.0" font-size="13" fill="#1f2933" text-anchor="start">Research：每一步的耗时（秒）</text>
-<circle cx="715" cy="1213.0" r="6" fill="#fff" stroke="#8a5a00" stroke-width="1.6"/>
-<circle cx="1037" cy="1213.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<circle cx="694" cy="1213.0" r="6" fill="#fff" stroke="#8a5a00" stroke-width="1.6"/>
+<circle cx="1041" cy="1213.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
 <text x="1145" y="1217.0" font-size="12" fill="#4b5563" text-anchor="middle">Research</text>
 <circle cx="1421" cy="1213.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
 <line x1="40" y1="1228" x2="1440" y2="1228" stroke="#d5dbe1" stroke-width="0.7"/>
 <text x="56" y="1248.0" font-size="13" fill="#1f2933" text-anchor="start">HY oxs-research 每次运行（秒、退出码）</text>
-<circle cx="715" cy="1243.0" r="6" fill="#fff" stroke="#8a5a00" stroke-width="1.6"/>
-<circle cx="1037" cy="1243.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<circle cx="694" cy="1243.0" r="6" fill="#fff" stroke="#8a5a00" stroke-width="1.6"/>
+<circle cx="1041" cy="1243.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
 <text x="1145" y="1247.0" font-size="12" fill="#4b5563" text-anchor="middle">Research</text>
 <circle cx="1421" cy="1243.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
 <line x1="40" y1="1258" x2="1440" y2="1258" stroke="#d5dbe1" stroke-width="0.7"/>
 <text x="56" y="1278.0" font-size="13" fill="#66727f" text-anchor="start">Amazon Bedrock：当天的 LLM 费用（USD）、是否到每天的上限</text>
-<text x="667" y="1278.0" font-size="13" fill="#66727f" text-anchor="start">不跟着任何下拉框变，一直显示全部</text>
+<text x="646" y="1278.0" font-size="13" fill="#66727f" text-anchor="start">不跟着任何下拉框变，一直显示全部</text>
 <line x1="40" y1="1288" x2="1440" y2="1288" stroke="#d5dbe1" stroke-width="0.7"/>
 <rect x="40" y="1294" width="1400" height="28" rx="4" fill="#e6ebf0" stroke="none"/>
 <text x="52" y="1313" font-size="14" fill="#1f2933" text-anchor="start" font-weight="600">05. Strategy</text>
 <text x="370" y="1313" font-size="13" fill="#66727f" text-anchor="start">算目标权重跑了多久</text>
 <text x="56" y="1342.0" font-size="13" fill="#1f2933" text-anchor="start">Strategy：每一步的耗时（秒）</text>
-<circle cx="715" cy="1337.0" r="6" fill="#8a5a00" stroke="#8a5a00" stroke-width="1.6"/>
-<circle cx="805" cy="1337.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<circle cx="694" cy="1337.0" r="6" fill="#8a5a00" stroke="#8a5a00" stroke-width="1.6"/>
+<circle cx="801" cy="1337.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
 <text x="1145" y="1341.0" font-size="12" fill="#4b5563" text-anchor="middle">Strategy</text>
 <circle cx="1421" cy="1337.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
 <line x1="40" y1="1352" x2="1440" y2="1352" stroke="#d5dbe1" stroke-width="0.7"/>
@@ -241,24 +263,24 @@
 <text x="52" y="1377" font-size="14" fill="#1f2933" text-anchor="start" font-weight="600">06. ETL</text>
 <text x="370" y="1377" font-size="13" fill="#66727f" text-anchor="start">行情和新闻下载成功了吗</text>
 <text x="56" y="1406.0" font-size="13" fill="#1f2933" text-anchor="start">ETL：每一步的耗时（秒）</text>
-<circle cx="715" cy="1401.0" r="6" fill="#fff" stroke="#8a5a00" stroke-width="1.6"/><path d="M715 1395.0a6 6 0 0 0 0 12z" fill="#8a5a00"/>
-<circle cx="805" cy="1401.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
-<circle cx="921" cy="1401.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
-<circle cx="979" cy="1401.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<circle cx="694" cy="1401.0" r="6" fill="#fff" stroke="#8a5a00" stroke-width="1.6"/><path d="M694 1395.0a6 6 0 0 0 0 12z" fill="#8a5a00"/>
+<circle cx="801" cy="1401.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<circle cx="945" cy="1401.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<circle cx="993" cy="1401.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
 <text x="1145" y="1405.0" font-size="12" fill="#4b5563" text-anchor="middle">ETL</text>
 <circle cx="1421" cy="1401.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
 <line x1="40" y1="1416" x2="1440" y2="1416" stroke="#d5dbe1" stroke-width="0.7"/>
 <text x="56" y="1436.0" font-size="13" fill="#1f2933" text-anchor="start">oxs-data-update 每次运行（秒、退出码）</text>
-<circle cx="715" cy="1431.0" r="6" fill="#fff" stroke="#8a5a00" stroke-width="1.6"/>
-<circle cx="921" cy="1431.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
-<circle cx="979" cy="1431.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<circle cx="694" cy="1431.0" r="6" fill="#fff" stroke="#8a5a00" stroke-width="1.6"/>
+<circle cx="945" cy="1431.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<circle cx="993" cy="1431.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
 <text x="1145" y="1435.0" font-size="12" fill="#4b5563" text-anchor="middle">ETL</text>
 <circle cx="1421" cy="1431.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
 <line x1="40" y1="1446" x2="1440" y2="1446" stroke="#d5dbe1" stroke-width="0.7"/>
 <text x="56" y="1466.0" font-size="13" fill="#1f2933" text-anchor="start">ETL 错误日志</text>
-<circle cx="715" cy="1461.0" r="6" fill="#fff" stroke="#8a5a00" stroke-width="1.6"/>
-<circle cx="921" cy="1461.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
-<circle cx="979" cy="1461.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<circle cx="694" cy="1461.0" r="6" fill="#fff" stroke="#8a5a00" stroke-width="1.6"/>
+<circle cx="945" cy="1461.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<circle cx="993" cy="1461.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
 <text x="1145" y="1465.0" font-size="12" fill="#4b5563" text-anchor="middle">ETL</text>
 <circle cx="1421" cy="1461.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
 <line x1="40" y1="1476" x2="1440" y2="1476" stroke="#d5dbe1" stroke-width="0.7"/>
@@ -266,159 +288,192 @@
 <text x="52" y="1501" font-size="14" fill="#1f2933" text-anchor="start" font-weight="600">07. Simulation</text>
 <text x="370" y="1501" font-size="13" fill="#66727f" text-anchor="start">回测和每日仿真跑了多久</text>
 <text x="56" y="1530.0" font-size="13" fill="#1f2933" text-anchor="start">Simulation：每一步的耗时（秒）</text>
-<circle cx="715" cy="1525.0" r="6" fill="#fff" stroke="#8a5a00" stroke-width="1.6"/>
-<text x="921" y="1530.0" font-size="12" fill="#66727f" text-anchor="middle">在本机运行，AWS 上没有数据</text>
+<circle cx="694" cy="1525.0" r="6" fill="#8a5a00" stroke="#8a5a00" stroke-width="1.6"/>
+<circle cx="897" cy="1525.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
 <text x="1145" y="1529.0" font-size="12" fill="#4b5563" text-anchor="middle">Simulation</text>
 <circle cx="1421" cy="1525.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
 <line x1="40" y1="1540" x2="1440" y2="1540" stroke="#d5dbe1" stroke-width="0.7"/>
-<rect x="40" y="1546" width="1400" height="28" rx="4" fill="#e6ebf0" stroke="none"/>
-<text x="52" y="1565" font-size="14" fill="#1f2933" text-anchor="start" font-weight="600">08. Live &amp; IBKR Gateway</text>
-<text x="370" y="1565" font-size="13" fill="#66727f" text-anchor="start">IBKR 连得上吗</text>
-<text x="56" y="1594.0" font-size="13" fill="#66727f" text-anchor="start">ib-gateway CPU、内存（%，没有数据 = 没在运行；paper 阶段只在时间窗口内运行）</text>
-<text x="667" y="1594.0" font-size="13" fill="#66727f" text-anchor="start">不跟着任何下拉框变，一直显示全部</text>
-<line x1="40" y1="1604" x2="1440" y2="1604" stroke="#d5dbe1" stroke-width="0.7"/>
-<text x="56" y="1624.0" font-size="13" fill="#1f2933" text-anchor="start">Live：每一步的耗时（秒）</text>
-<circle cx="715" cy="1619.0" r="6" fill="#8a5a00" stroke="#8a5a00" stroke-width="1.6"/>
-<circle cx="805" cy="1619.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
-<text x="1145" y="1623.0" font-size="12" fill="#4b5563" text-anchor="middle">Live</text>
-<circle cx="1421" cy="1619.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
-<line x1="40" y1="1634" x2="1440" y2="1634" stroke="#d5dbe1" stroke-width="0.7"/>
-<text x="56" y="1654.0" font-size="13" fill="#1f2933" text-anchor="start">RB 账户路由：每个 deployment 用的账户</text>
-<circle cx="715" cy="1649.0" r="6" fill="#8a5a00" stroke="#8a5a00" stroke-width="1.6"/>
-<circle cx="805" cy="1649.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
-<text x="1145" y="1653.0" font-size="12" fill="#4b5563" text-anchor="middle">Live</text>
-<circle cx="1421" cy="1649.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
-<line x1="40" y1="1664" x2="1440" y2="1664" stroke="#d5dbe1" stroke-width="0.7"/>
-<text x="56" y="1684.0" font-size="13" fill="#1f2933" text-anchor="start">ib-gateway 登录、断线</text>
-<circle cx="715" cy="1679.0" r="6" fill="#fff" stroke="#8a5a00" stroke-width="1.6"/>
-<circle cx="805" cy="1679.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
-<circle cx="863" cy="1679.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
-<circle cx="921" cy="1679.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
-<text x="1145" y="1683.0" font-size="12" fill="#4b5563" text-anchor="middle">Live</text>
-<circle cx="1421" cy="1679.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
+<text x="56" y="1560.0" font-size="13" fill="#1f2933" text-anchor="start">RB、PF 和 DS：耗时（秒）、峰值内存（MiB）、成功率（%）、估算成本（USD）</text>
+<circle cx="694" cy="1555.0" r="6" fill="#8a5a00" stroke="#8a5a00" stroke-width="1.6"/>
+<circle cx="801" cy="1555.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<circle cx="849" cy="1555.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<circle cx="897" cy="1555.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<text x="1145" y="1546.0" font-size="11" fill="#4b5563" text-anchor="middle">Simulation</text>
+<text x="1145" y="1559.0" font-size="11" fill="#4b5563" text-anchor="middle">Live</text>
+<text x="1145" y="1572.0" font-size="11" fill="#4b5563" text-anchor="middle">Post-trade Risk</text>
+<circle cx="1421" cy="1555.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
+<line x1="40" y1="1570" x2="1440" y2="1570" stroke="#d5dbe1" stroke-width="0.7"/>
+<text x="56" y="1590.0" font-size="13" fill="#1f2933" text-anchor="start">RB 和 DS 都有的步骤：取数、算权重的耗时（秒）</text>
+<circle cx="694" cy="1585.0" r="6" fill="#8a5a00" stroke="#8a5a00" stroke-width="1.6"/>
+<circle cx="801" cy="1585.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<circle cx="849" cy="1585.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<circle cx="897" cy="1585.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<text x="1145" y="1576.0" font-size="11" fill="#4b5563" text-anchor="middle">ETL</text>
+<text x="1145" y="1589.0" font-size="11" fill="#4b5563" text-anchor="middle">Strategy</text>
+<text x="1145" y="1602.0" font-size="11" fill="#4b5563" text-anchor="middle">Simulation</text>
+<circle cx="1421" cy="1585.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
+<line x1="40" y1="1600" x2="1440" y2="1600" stroke="#d5dbe1" stroke-width="0.7"/>
+<text x="56" y="1620.0" font-size="13" fill="#1f2933" text-anchor="start">RB、PF 和 DS：每天的平均耗时（秒）</text>
+<circle cx="694" cy="1615.0" r="6" fill="#8a5a00" stroke="#8a5a00" stroke-width="1.6"/>
+<circle cx="801" cy="1615.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<circle cx="849" cy="1615.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<circle cx="897" cy="1615.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<text x="1145" y="1606.0" font-size="11" fill="#4b5563" text-anchor="middle">Simulation</text>
+<text x="1145" y="1619.0" font-size="11" fill="#4b5563" text-anchor="middle">Live</text>
+<text x="1145" y="1632.0" font-size="11" fill="#4b5563" text-anchor="middle">Post-trade Risk</text>
+<circle cx="1421" cy="1615.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
+<line x1="40" y1="1630" x2="1440" y2="1630" stroke="#d5dbe1" stroke-width="0.7"/>
+<rect x="40" y="1636" width="1400" height="28" rx="4" fill="#e6ebf0" stroke="none"/>
+<text x="52" y="1655" font-size="14" fill="#1f2933" text-anchor="start" font-weight="600">08. Live &amp; IBKR Gateway</text>
+<text x="370" y="1655" font-size="13" fill="#66727f" text-anchor="start">IBKR 连得上吗</text>
+<text x="56" y="1684.0" font-size="13" fill="#66727f" text-anchor="start">ib-gateway CPU、内存（%，没有数据 = 没在运行；paper 阶段只在时间窗口内运行）</text>
+<text x="646" y="1684.0" font-size="13" fill="#66727f" text-anchor="start">不跟着任何下拉框变，一直显示全部</text>
 <line x1="40" y1="1694" x2="1440" y2="1694" stroke="#d5dbe1" stroke-width="0.7"/>
-<rect x="40" y="1700" width="1400" height="28" rx="4" fill="#e6ebf0" stroke="none"/>
-<text x="52" y="1719" font-size="14" fill="#1f2933" text-anchor="start" font-weight="600">09. Pre-trade Risk</text>
-<text x="370" y="1719" font-size="13" fill="#66727f" text-anchor="start">下单前有没有被风控挡住</text>
-<text x="56" y="1748.0" font-size="13" fill="#1f2933" text-anchor="start">Pre-trade Risk：每一步的耗时（秒）</text>
-<circle cx="715" cy="1743.0" r="6" fill="#8a5a00" stroke="#8a5a00" stroke-width="1.6"/>
-<circle cx="805" cy="1743.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
-<text x="1145" y="1747.0" font-size="12" fill="#4b5563" text-anchor="middle">Pre-trade Risk</text>
-<circle cx="1421" cy="1743.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
-<line x1="40" y1="1758" x2="1440" y2="1758" stroke="#d5dbe1" stroke-width="0.7"/>
-<text x="56" y="1778.0" font-size="13" fill="#1f2933" text-anchor="start">RB 调仓结果和被挡住的原因</text>
-<circle cx="715" cy="1773.0" r="6" fill="#8a5a00" stroke="#8a5a00" stroke-width="1.6"/>
-<circle cx="805" cy="1773.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
-<text x="1145" y="1777.0" font-size="12" fill="#4b5563" text-anchor="middle">Pre-trade Risk</text>
-<circle cx="1359" cy="1773.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
-<circle cx="1297" cy="1773.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
-<circle cx="1421" cy="1773.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
-<line x1="40" y1="1788" x2="1440" y2="1788" stroke="#d5dbe1" stroke-width="0.7"/>
-<rect x="40" y="1794" width="1400" height="28" rx="4" fill="#e6ebf0" stroke="none"/>
-<text x="52" y="1813" font-size="14" fill="#1f2933" text-anchor="start" font-weight="600">10. Execution</text>
-<text x="370" y="1813" font-size="13" fill="#66727f" text-anchor="start">订单发出去了吗</text>
-<text x="56" y="1842.0" font-size="13" fill="#1f2933" text-anchor="start">Execution：每一步的耗时（秒）</text>
-<circle cx="715" cy="1837.0" r="6" fill="#8a5a00" stroke="#8a5a00" stroke-width="1.6"/>
-<circle cx="805" cy="1837.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
-<text x="1145" y="1841.0" font-size="12" fill="#4b5563" text-anchor="middle">Execution</text>
-<circle cx="1421" cy="1837.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
-<line x1="40" y1="1852" x2="1440" y2="1852" stroke="#d5dbe1" stroke-width="0.7"/>
-<text x="56" y="1872.0" font-size="13" fill="#1f2933" text-anchor="start">RB 发出、被拒的订单（笔）</text>
-<circle cx="715" cy="1867.0" r="6" fill="#8a5a00" stroke="#8a5a00" stroke-width="1.6"/>
-<circle cx="805" cy="1867.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
-<text x="1145" y="1871.0" font-size="12" fill="#4b5563" text-anchor="middle">Execution</text>
-<circle cx="1359" cy="1867.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
-<line x1="40" y1="1882" x2="1440" y2="1882" stroke="#d5dbe1" stroke-width="0.7"/>
-<rect x="40" y="1888" width="1400" height="28" rx="4" fill="#e6ebf0" stroke="none"/>
-<text x="52" y="1907" font-size="14" fill="#1f2933" text-anchor="start" font-weight="600">11. Post-trade Risk</text>
-<text x="370" y="1907" font-size="13" fill="#66727f" text-anchor="start">收盘后的评估和结算跑了多久</text>
-<text x="56" y="1936.0" font-size="13" fill="#1f2933" text-anchor="start">Post-trade Risk：每一步的耗时（秒）</text>
-<circle cx="715" cy="1931.0" r="6" fill="#8a5a00" stroke="#8a5a00" stroke-width="1.6"/>
-<circle cx="805" cy="1931.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
-<circle cx="863" cy="1931.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
-<text x="1145" y="1935.0" font-size="12" fill="#4b5563" text-anchor="middle">Post-trade Risk</text>
-<circle cx="1421" cy="1931.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
-<line x1="40" y1="1946" x2="1440" y2="1946" stroke="#d5dbe1" stroke-width="0.7"/>
-<text x="56" y="1966.0" font-size="13" fill="#1f2933" text-anchor="start">PF 切换结算</text>
-<circle cx="715" cy="1961.0" r="6" fill="#8a5a00" stroke="#8a5a00" stroke-width="1.6"/>
-<circle cx="863" cy="1961.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
-<text x="1145" y="1965.0" font-size="12" fill="#4b5563" text-anchor="middle">Post-trade Risk</text>
-<circle cx="1359" cy="1961.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
-<circle cx="1421" cy="1961.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
-<line x1="40" y1="1976" x2="1440" y2="1976" stroke="#d5dbe1" stroke-width="0.7"/>
-<rect x="40" y="1982" width="1400" height="28" rx="4" fill="#e6ebf0" stroke="none"/>
-<text x="52" y="2001" font-size="14" fill="#1f2933" text-anchor="start" font-weight="600">12. Storage, Network &amp; Security</text>
-<text x="370" y="2001" font-size="13" fill="#66727f" text-anchor="start">存了多少数据，有没有权限错误</text>
-<text x="56" y="2030.0" font-size="13" fill="#66727f" text-anchor="start">S3：数据量（bytes）、文件数（每天）</text>
-<text x="667" y="2030.0" font-size="13" fill="#66727f" text-anchor="start">不跟着任何下拉框变，一直显示全部</text>
-<line x1="40" y1="2040" x2="1440" y2="2040" stroke="#d5dbe1" stroke-width="0.7"/>
-<text x="56" y="2060.0" font-size="13" fill="#1f2933" text-anchor="start">权限、认证、文件没保存</text>
-<circle cx="715" cy="2055.0" r="6" fill="#fff" stroke="#8a5a00" stroke-width="1.6"/>
-<circle cx="805" cy="2055.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
-<circle cx="863" cy="2055.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
-<circle cx="921" cy="2055.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
-<circle cx="979" cy="2055.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
-<circle cx="1037" cy="2055.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
-<text x="1145" y="2059.0" font-size="12" fill="#66727f" text-anchor="middle">不筛</text>
-<circle cx="1421" cy="2055.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
-<line x1="40" y1="2070" x2="1440" y2="2070" stroke="#d5dbe1" stroke-width="0.7"/>
-<rect x="40" y="2076" width="1400" height="28" rx="4" fill="#e6ebf0" stroke="none"/>
-<text x="52" y="2095" font-size="14" fill="#1f2933" text-anchor="start" font-weight="600">13. Alerts &amp; Incidents</text>
-<text x="370" y="2095" font-size="13" fill="#66727f" text-anchor="start">最近出过什么错</text>
-<text x="56" y="2124.0" font-size="13" fill="#66727f" text-anchor="start">每小时的成功次数</text>
-<text x="667" y="2124.0" font-size="13" fill="#66727f" text-anchor="start">不跟着任何下拉框变，一直显示全部</text>
-<line x1="40" y1="2134" x2="1440" y2="2134" stroke="#d5dbe1" stroke-width="0.7"/>
-<text x="56" y="2154.0" font-size="13" fill="#66727f" text-anchor="start">task 停止事件（task 失败、Gateway 掉线）</text>
-<text x="667" y="2154.0" font-size="13" fill="#66727f" text-anchor="start">不跟着任何下拉框变，一直显示全部</text>
-<line x1="40" y1="2164" x2="1440" y2="2164" stroke="#d5dbe1" stroke-width="0.7"/>
-<text x="56" y="2184.0" font-size="13" fill="#66727f" text-anchor="start">最近的错误日志</text>
-<text x="667" y="2184.0" font-size="13" fill="#66727f" text-anchor="start">不跟着任何下拉框变，一直显示全部</text>
-<line x1="40" y1="2194" x2="1440" y2="2194" stroke="#d5dbe1" stroke-width="0.7"/>
-<rect x="40" y="2200" width="1400" height="28" rx="4" fill="#e6ebf0" stroke="none"/>
-<text x="52" y="2219" font-size="14" fill="#1f2933" text-anchor="start" font-weight="600">14. Engineering Metrics</text>
-<text x="370" y="2219" font-size="13" fill="#66727f" text-anchor="start">速度、成功率、AI 回答的质量怎么样</text>
-<text x="56" y="2248.0" font-size="13" fill="#1f2933" text-anchor="start">Latency：每种运行的耗时（秒，P95）</text>
-<circle cx="715" cy="2243.0" r="6" fill="#fff" stroke="#8a5a00" stroke-width="1.6"/><path d="M715 2237.0a6 6 0 0 0 0 12z" fill="#8a5a00"/>
-<circle cx="805" cy="2243.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
-<circle cx="863" cy="2243.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
-<circle cx="921" cy="2243.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
-<circle cx="979" cy="2243.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
-<circle cx="1037" cy="2243.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
-<text x="1145" y="2247.0" font-size="12" fill="#66727f" text-anchor="middle">不筛</text>
-<circle cx="1421" cy="2243.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
-<line x1="40" y1="2258" x2="1440" y2="2258" stroke="#d5dbe1" stroke-width="0.7"/>
-<text x="56" y="2278.0" font-size="13" fill="#1f2933" text-anchor="start">Reliability：task 成功率（%，退出码 0 的次数 ÷ 运行次数）</text>
-<circle cx="715" cy="2273.0" r="6" fill="#fff" stroke="#8a5a00" stroke-width="1.6"/><path d="M715 2267.0a6 6 0 0 0 0 12z" fill="#8a5a00"/>
-<circle cx="805" cy="2273.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
-<circle cx="863" cy="2273.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
-<circle cx="921" cy="2273.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
-<circle cx="979" cy="2273.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
-<circle cx="1037" cy="2273.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
-<text x="1145" y="2277.0" font-size="12" fill="#66727f" text-anchor="middle">不筛</text>
-<circle cx="1421" cy="2273.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
-<line x1="40" y1="2288" x2="1440" y2="2288" stroke="#d5dbe1" stroke-width="0.7"/>
-<text x="56" y="2308.0" font-size="13" fill="#1f2933" text-anchor="start">HY AI Evaluation：LLM 回答的校验失败率、假设采纳率（%）</text>
-<circle cx="715" cy="2303.0" r="6" fill="#fff" stroke="#8a5a00" stroke-width="1.6"/>
-<circle cx="1037" cy="2303.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
-<text x="1145" y="2307.0" font-size="12" fill="#4b5563" text-anchor="middle">Research</text>
-<circle cx="1421" cy="2303.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
-<circle cx="1297" cy="2303.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
-<line x1="40" y1="2318" x2="1440" y2="2318" stroke="#d5dbe1" stroke-width="0.7"/>
-<text x="56" y="2338.0" font-size="13" fill="#1f2933" text-anchor="start">HY AI Evaluation：多 agent（修改、supervisor 被纠正的次数，critic 的结论、和评审的…</text>
-<circle cx="715" cy="2333.0" r="6" fill="#fff" stroke="#8a5a00" stroke-width="1.6"/>
-<circle cx="1037" cy="2333.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
-<text x="1145" y="2337.0" font-size="12" fill="#4b5563" text-anchor="middle">Research</text>
+<text x="56" y="1714.0" font-size="13" fill="#1f2933" text-anchor="start">Live：每一步的耗时（秒）</text>
+<circle cx="694" cy="1709.0" r="6" fill="#8a5a00" stroke="#8a5a00" stroke-width="1.6"/>
+<circle cx="801" cy="1709.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<text x="1145" y="1713.0" font-size="12" fill="#4b5563" text-anchor="middle">Live</text>
+<circle cx="1421" cy="1709.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
+<line x1="40" y1="1724" x2="1440" y2="1724" stroke="#d5dbe1" stroke-width="0.7"/>
+<text x="56" y="1744.0" font-size="13" fill="#1f2933" text-anchor="start">RB 账户路由：每个 deployment 用的账户</text>
+<circle cx="694" cy="1739.0" r="6" fill="#8a5a00" stroke="#8a5a00" stroke-width="1.6"/>
+<circle cx="801" cy="1739.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<text x="1145" y="1743.0" font-size="12" fill="#4b5563" text-anchor="middle">Live</text>
+<circle cx="1421" cy="1739.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
+<line x1="40" y1="1754" x2="1440" y2="1754" stroke="#d5dbe1" stroke-width="0.7"/>
+<text x="56" y="1774.0" font-size="13" fill="#1f2933" text-anchor="start">ib-gateway 登录、断线</text>
+<circle cx="694" cy="1769.0" r="6" fill="#fff" stroke="#8a5a00" stroke-width="1.6"/>
+<circle cx="801" cy="1769.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<circle cx="849" cy="1769.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<circle cx="945" cy="1769.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<text x="1145" y="1773.0" font-size="12" fill="#4b5563" text-anchor="middle">Live</text>
+<circle cx="1421" cy="1769.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
+<line x1="40" y1="1784" x2="1440" y2="1784" stroke="#d5dbe1" stroke-width="0.7"/>
+<rect x="40" y="1790" width="1400" height="28" rx="4" fill="#e6ebf0" stroke="none"/>
+<text x="52" y="1809" font-size="14" fill="#1f2933" text-anchor="start" font-weight="600">09. Pre-trade Risk</text>
+<text x="370" y="1809" font-size="13" fill="#66727f" text-anchor="start">下单前有没有被风控挡住</text>
+<text x="56" y="1838.0" font-size="13" fill="#1f2933" text-anchor="start">Pre-trade Risk：每一步的耗时（秒）</text>
+<circle cx="694" cy="1833.0" r="6" fill="#8a5a00" stroke="#8a5a00" stroke-width="1.6"/>
+<circle cx="801" cy="1833.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<text x="1145" y="1837.0" font-size="12" fill="#4b5563" text-anchor="middle">Pre-trade Risk</text>
+<circle cx="1421" cy="1833.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
+<line x1="40" y1="1848" x2="1440" y2="1848" stroke="#d5dbe1" stroke-width="0.7"/>
+<text x="56" y="1868.0" font-size="13" fill="#1f2933" text-anchor="start">RB 调仓结果和被挡住的原因</text>
+<circle cx="694" cy="1863.0" r="6" fill="#8a5a00" stroke="#8a5a00" stroke-width="1.6"/>
+<circle cx="801" cy="1863.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<text x="1145" y="1867.0" font-size="12" fill="#4b5563" text-anchor="middle">Pre-trade Risk</text>
+<circle cx="1359" cy="1863.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
+<circle cx="1297" cy="1863.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
+<circle cx="1421" cy="1863.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
+<line x1="40" y1="1878" x2="1440" y2="1878" stroke="#d5dbe1" stroke-width="0.7"/>
+<rect x="40" y="1884" width="1400" height="28" rx="4" fill="#e6ebf0" stroke="none"/>
+<text x="52" y="1903" font-size="14" fill="#1f2933" text-anchor="start" font-weight="600">10. Execution</text>
+<text x="370" y="1903" font-size="13" fill="#66727f" text-anchor="start">订单发出去了吗</text>
+<text x="56" y="1932.0" font-size="13" fill="#1f2933" text-anchor="start">Execution：每一步的耗时（秒）</text>
+<circle cx="694" cy="1927.0" r="6" fill="#8a5a00" stroke="#8a5a00" stroke-width="1.6"/>
+<circle cx="801" cy="1927.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<text x="1145" y="1931.0" font-size="12" fill="#4b5563" text-anchor="middle">Execution</text>
+<circle cx="1421" cy="1927.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
+<line x1="40" y1="1942" x2="1440" y2="1942" stroke="#d5dbe1" stroke-width="0.7"/>
+<text x="56" y="1962.0" font-size="13" fill="#1f2933" text-anchor="start">RB 发出、被拒的订单（笔）</text>
+<circle cx="694" cy="1957.0" r="6" fill="#8a5a00" stroke="#8a5a00" stroke-width="1.6"/>
+<circle cx="801" cy="1957.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<text x="1145" y="1961.0" font-size="12" fill="#4b5563" text-anchor="middle">Execution</text>
+<circle cx="1359" cy="1957.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
+<line x1="40" y1="1972" x2="1440" y2="1972" stroke="#d5dbe1" stroke-width="0.7"/>
+<rect x="40" y="1978" width="1400" height="28" rx="4" fill="#e6ebf0" stroke="none"/>
+<text x="52" y="1997" font-size="14" fill="#1f2933" text-anchor="start" font-weight="600">11. Post-trade Risk</text>
+<text x="370" y="1997" font-size="13" fill="#66727f" text-anchor="start">收盘后的评估和结算跑了多久</text>
+<text x="56" y="2026.0" font-size="13" fill="#1f2933" text-anchor="start">Post-trade Risk：每一步的耗时（秒）</text>
+<circle cx="694" cy="2021.0" r="6" fill="#8a5a00" stroke="#8a5a00" stroke-width="1.6"/>
+<circle cx="801" cy="2021.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<circle cx="849" cy="2021.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<text x="1145" y="2025.0" font-size="12" fill="#4b5563" text-anchor="middle">Post-trade Risk</text>
+<circle cx="1421" cy="2021.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
+<line x1="40" y1="2036" x2="1440" y2="2036" stroke="#d5dbe1" stroke-width="0.7"/>
+<text x="56" y="2056.0" font-size="13" fill="#1f2933" text-anchor="start">PF 切换结算</text>
+<circle cx="694" cy="2051.0" r="6" fill="#8a5a00" stroke="#8a5a00" stroke-width="1.6"/>
+<circle cx="849" cy="2051.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<text x="1145" y="2055.0" font-size="12" fill="#4b5563" text-anchor="middle">Post-trade Risk</text>
+<circle cx="1359" cy="2051.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
+<circle cx="1421" cy="2051.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
+<line x1="40" y1="2066" x2="1440" y2="2066" stroke="#d5dbe1" stroke-width="0.7"/>
+<rect x="40" y="2072" width="1400" height="28" rx="4" fill="#e6ebf0" stroke="none"/>
+<text x="52" y="2091" font-size="14" fill="#1f2933" text-anchor="start" font-weight="600">12. Storage, Network &amp; Security</text>
+<text x="370" y="2091" font-size="13" fill="#66727f" text-anchor="start">存了多少数据，有没有权限错误</text>
+<text x="56" y="2120.0" font-size="13" fill="#66727f" text-anchor="start">S3：数据量（bytes）、文件数（每天）</text>
+<text x="646" y="2120.0" font-size="13" fill="#66727f" text-anchor="start">不跟着任何下拉框变，一直显示全部</text>
+<line x1="40" y1="2130" x2="1440" y2="2130" stroke="#d5dbe1" stroke-width="0.7"/>
+<text x="56" y="2150.0" font-size="13" fill="#1f2933" text-anchor="start">权限、认证、文件没保存</text>
+<circle cx="694" cy="2145.0" r="6" fill="#fff" stroke="#8a5a00" stroke-width="1.6"/>
+<circle cx="801" cy="2145.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<circle cx="849" cy="2145.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<circle cx="897" cy="2145.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<circle cx="945" cy="2145.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<circle cx="993" cy="2145.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<circle cx="1041" cy="2145.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<text x="1145" y="2149.0" font-size="12" fill="#66727f" text-anchor="middle">不筛</text>
+<circle cx="1421" cy="2145.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
+<line x1="40" y1="2160" x2="1440" y2="2160" stroke="#d5dbe1" stroke-width="0.7"/>
+<rect x="40" y="2166" width="1400" height="28" rx="4" fill="#e6ebf0" stroke="none"/>
+<text x="52" y="2185" font-size="14" fill="#1f2933" text-anchor="start" font-weight="600">13. Alerts &amp; Incidents</text>
+<text x="370" y="2185" font-size="13" fill="#66727f" text-anchor="start">最近出过什么错</text>
+<text x="56" y="2214.0" font-size="13" fill="#66727f" text-anchor="start">每小时的成功次数</text>
+<text x="646" y="2214.0" font-size="13" fill="#66727f" text-anchor="start">不跟着任何下拉框变，一直显示全部</text>
+<line x1="40" y1="2224" x2="1440" y2="2224" stroke="#d5dbe1" stroke-width="0.7"/>
+<text x="56" y="2244.0" font-size="13" fill="#66727f" text-anchor="start">task 停止事件（task 失败、Gateway 掉线）</text>
+<text x="646" y="2244.0" font-size="13" fill="#66727f" text-anchor="start">不跟着任何下拉框变，一直显示全部</text>
+<line x1="40" y1="2254" x2="1440" y2="2254" stroke="#d5dbe1" stroke-width="0.7"/>
+<text x="56" y="2274.0" font-size="13" fill="#66727f" text-anchor="start">最近的错误日志</text>
+<text x="646" y="2274.0" font-size="13" fill="#66727f" text-anchor="start">不跟着任何下拉框变，一直显示全部</text>
+<line x1="40" y1="2284" x2="1440" y2="2284" stroke="#d5dbe1" stroke-width="0.7"/>
+<rect x="40" y="2290" width="1400" height="28" rx="4" fill="#e6ebf0" stroke="none"/>
+<text x="52" y="2309" font-size="14" fill="#1f2933" text-anchor="start" font-weight="600">14. Engineering Metrics</text>
+<text x="370" y="2309" font-size="13" fill="#66727f" text-anchor="start">速度、成功率、AI 回答的质量怎么样</text>
+<text x="56" y="2338.0" font-size="13" fill="#1f2933" text-anchor="start">Latency：每种运行的耗时（秒，P95）</text>
+<circle cx="694" cy="2333.0" r="6" fill="#fff" stroke="#8a5a00" stroke-width="1.6"/><path d="M694 2327.0a6 6 0 0 0 0 12z" fill="#8a5a00"/>
+<circle cx="801" cy="2333.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<circle cx="849" cy="2333.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<circle cx="897" cy="2333.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<circle cx="945" cy="2333.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<circle cx="993" cy="2333.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<circle cx="1041" cy="2333.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<text x="1145" y="2337.0" font-size="12" fill="#66727f" text-anchor="middle">不筛</text>
 <circle cx="1421" cy="2333.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
-<circle cx="1297" cy="2333.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
 <line x1="40" y1="2348" x2="1440" y2="2348" stroke="#d5dbe1" stroke-width="0.7"/>
-<text x="56" y="2368.0" font-size="13" fill="#1f2933" text-anchor="start">HY Cost：每个 agent 的 LLM 调用（次数、耗时秒、token、USD）</text>
-<circle cx="715" cy="2363.0" r="6" fill="#fff" stroke="#8a5a00" stroke-width="1.6"/>
-<circle cx="1037" cy="2363.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
-<text x="1145" y="2367.0" font-size="12" fill="#4b5563" text-anchor="middle">Research</text>
+<text x="56" y="2368.0" font-size="13" fill="#1f2933" text-anchor="start">Reliability：task 成功率（%，退出码 0 的次数 ÷ 运行次数）</text>
+<circle cx="694" cy="2363.0" r="6" fill="#fff" stroke="#8a5a00" stroke-width="1.6"/><path d="M694 2357.0a6 6 0 0 0 0 12z" fill="#8a5a00"/>
+<circle cx="801" cy="2363.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<circle cx="849" cy="2363.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<circle cx="897" cy="2363.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<circle cx="945" cy="2363.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<circle cx="993" cy="2363.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<circle cx="1041" cy="2363.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<text x="1145" y="2367.0" font-size="12" fill="#66727f" text-anchor="middle">不筛</text>
 <circle cx="1421" cy="2363.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
 <line x1="40" y1="2378" x2="1440" y2="2378" stroke="#d5dbe1" stroke-width="0.7"/>
-<text x="56" y="2398.0" font-size="13" fill="#66727f" text-anchor="start">Throughput：每天下载的新闻（bytes，每个数据源）</text>
-<text x="667" y="2398.0" font-size="13" fill="#66727f" text-anchor="start">不跟着任何下拉框变，一直显示全部</text>
+<text x="56" y="2398.0" font-size="13" fill="#1f2933" text-anchor="start">HY AI Evaluation：LLM 回答的校验失败率、假设采纳率（%）</text>
+<circle cx="694" cy="2393.0" r="6" fill="#fff" stroke="#8a5a00" stroke-width="1.6"/>
+<circle cx="1041" cy="2393.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<text x="1145" y="2397.0" font-size="12" fill="#4b5563" text-anchor="middle">Research</text>
+<circle cx="1421" cy="2393.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
+<circle cx="1297" cy="2393.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
 <line x1="40" y1="2408" x2="1440" y2="2408" stroke="#d5dbe1" stroke-width="0.7"/>
-<text x="40" y="2440" font-size="12" fill="#66727f" text-anchor="start">RB 调仓 · PF 表现评估 · MD 行情数据更新 · FN Fed 新闻下载 · HY 经济假设。由 docs/render/dashboard_filters/build.py 从 infra/dashboards.py 生成，不手改。</text>
+<text x="56" y="2428.0" font-size="13" fill="#1f2933" text-anchor="start">HY AI Evaluation：多 agent（修改、supervisor 被纠正的次数，critic 的结论、和评审的…</text>
+<circle cx="694" cy="2423.0" r="6" fill="#fff" stroke="#8a5a00" stroke-width="1.6"/>
+<circle cx="1041" cy="2423.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<text x="1145" y="2427.0" font-size="12" fill="#4b5563" text-anchor="middle">Research</text>
+<circle cx="1421" cy="2423.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
+<circle cx="1297" cy="2423.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
+<line x1="40" y1="2438" x2="1440" y2="2438" stroke="#d5dbe1" stroke-width="0.7"/>
+<text x="56" y="2458.0" font-size="13" fill="#1f2933" text-anchor="start">HY Cost：每个 agent 的 LLM 调用（次数、耗时秒、token、USD）</text>
+<circle cx="694" cy="2453.0" r="6" fill="#fff" stroke="#8a5a00" stroke-width="1.6"/>
+<circle cx="1041" cy="2453.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<text x="1145" y="2457.0" font-size="12" fill="#4b5563" text-anchor="middle">Research</text>
+<circle cx="1421" cy="2453.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
+<line x1="40" y1="2468" x2="1440" y2="2468" stroke="#d5dbe1" stroke-width="0.7"/>
+<text x="56" y="2488.0" font-size="13" fill="#66727f" text-anchor="start">Throughput：每天下载的新闻（bytes，每个数据源）</text>
+<text x="646" y="2488.0" font-size="13" fill="#66727f" text-anchor="start">不跟着任何下拉框变，一直显示全部</text>
+<line x1="40" y1="2498" x2="1440" y2="2498" stroke="#d5dbe1" stroke-width="0.7"/>
+<text x="40" y="2530" font-size="12" fill="#66727f" text-anchor="start">RB 调仓 · PF 表现评估 · MD 行情数据更新 · FN Fed 新闻下载 · HY 经济假设 · DS 每日仿真。由 docs/render/dashboard_filters/build.py 从 infra/dashboards.py 生成，不手改。</text>
 </svg>

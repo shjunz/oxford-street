@@ -200,8 +200,9 @@ def test_cover_filters(build):
     subject, = build.SUBJECTS.values()
     assert list(subject["filters"]) == list(dashboards.VARIABLES.values())
     assert all(subject["filters"][label] in dashboards.CHOICES[key] for key, label in dashboards.VARIABLES.items())
+    field = {"fund": "id", "strategy": "id", "mode": "mode"}
     found = [d["id"] for d in registry if all(
-        re.search(dashboards.CHOICES[key][subject["filters"][dashboards.VARIABLES[key]]], d["id"])
+        re.search(dashboards.CHOICES[key][subject["filters"][dashboards.VARIABLES[key]]], d[field[key]])
         for key in dashboards.OWNER_KEYS)]
     assert found == [subject["deployment"]]
 

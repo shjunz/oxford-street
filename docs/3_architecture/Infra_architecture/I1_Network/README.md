@@ -40,18 +40,18 @@ DNS 查询（Ⓕ Ⓙ）发给 VPC DNS，不经 route table，security group 也�
 | Ⓗ task → S3 | HTTPS | bucket 只接受 HTTPS |
 | 到其他 AWS service | TLS | — |
 
-一次 rebalance 运行按下表的顺序发请求，也就是一次临时 task 从开始到结束的过程。performance、data_update 的路径相同（oxs-research 计划相同，AD-63），只是 TWS API 上的请求和 S3 上读写的文件不同；data_update 不拿策略的 task lock，公有 gold 有自己的写锁。
+一次 rebalance 运行按下表的顺序发请求，也就是一次临时 task 从开始到结束的过程。performance、data_update 的路径相同（oxs-research 也相同，但不连 ib-gateway，AD-63），只是 TWS API 上的请求和 S3 上读写的文件不同；data_update 不拿策略的 task lock，公有 gold 有自己的写锁。
 
 | 顺序 | 标号 | 步骤 | 从 → 到 | 做什么 |
 |---|---|---|---|---|
 | 1 | Ⓐ | TK1 | EventBridge Scheduler → ECS control plane → task | 启动 task，分配 public IP + private IP |
 | 2 | Ⓑ | — | task → ECR | 拉 image `oxs`（linux/arm64） |
 | 3 | Ⓒ | TK2 | task → SSM Parameter Store | 读连接设置 `IBKR_*_ACCOUNT_ID` / `_HOST` / `_PORT` / `_CLIENT_ID` |
-| 4 | Ⓗ | TK5 | task → S3 | 建 `_meta/lock`（被占用就退出，返回 1），取回 `strategy/{name}/records/`；config 用 image 里的 |
+| 4 | Ⓗ | TK5 | task → S3 | 建账户锁 `accounts/{账户}/_meta/lock`（AD-59；被占用就退出，返回 1），取回 `strategy/{name}/records/`；config 用 image 里的 |
 | 5 | Ⓕ | — | task → VPC DNS | 解析 `ib-gateway.oxs.local` |
 | 6 | Ⓖ Ⓔ | RB2 RB3 RB7 RB8 RB14 | task → ib-gateway → IBKR | TWS API 请求和订单，Gateway 转发给 IBKR |
 | 7 | Ⓗ | RB3 RB4 | task → S3 | 读写共享数据（bronze、公有 gold） |
-| 8 | Ⓗ | TK6 | task → S3 | 成功、失败都保存 `strategy/{name}/`、写运行审计、删 `_meta/lock`；出错返回 2 |
+| 8 | Ⓗ | TK6 | task → S3 | 成功、失败都保存 `strategy/{name}/`、写运行审计、删账户锁；出错返回 2 |
 | 9 | — | — | task | task 退出，Fargate 清空磁盘 |
 | 整个运行期间 | Ⓘ | — | task → CloudWatch Logs | 标准输出、错误输出 |
 

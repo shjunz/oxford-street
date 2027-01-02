@@ -75,6 +75,7 @@ KINDS = {
     "rebalance_idle": "RB 调仓空跑：不是调仓日，或过了调仓时间窗口，不下单",
     "performance": "PF 表现评估",
     "data_update": "MD 行情数据更新（所有策略共用）",
+    "daily_sim": "DS 每日仿真",
     "news_update": "FN Fed 新闻下载",
     "hypothesis": "HY 经济假设",
 }
@@ -84,6 +85,7 @@ DAY_ROWS = {
     "rebalance": ("RB 调仓", "取数、算权重、检查后下单"),
     "performance": ("PF 表现评估", "核对成交、算当天盈亏、写报告"),
     "data_update": ("MD 行情数据更新", "下载当天行情、算共享特征（所有策略共用）"),
+    "daily_sim": ("DS 每日仿真", "用当天行情算策略的理论表现，不连 IBKR"),
     "news_update": ("FN Fed 新闻下载", "下载并保存 Fed 新闻，不调用 LLM"),
     "hypothesis": ("HY 经济假设", "LLM 写新闻摘要，再由多个 agent 提出假设"),
 }
@@ -116,6 +118,10 @@ STEP_NAMES = {
     "PF5–PF8 strategy P&L and attribution": "PF5–PF8 策略盈亏和收益归因",
     "PF8 reconciliation": "PF8 和 IBKR 净值对账",
     "PF9 report": "PF9 表现评估报告",
+    "DS1.3 gold": "DS1.3 读公有 gold",
+    "DS1.4 weights": "DS1.4 算权重",
+    "DS1.5 simulation": "DS1.5 仿真",
+    "DS2 save": "DS2 保存当天的结果",
     "FN1 download": "FN1 下载新闻",
     "FN2 save": "FN2 保存新闻和目录",
     "HY1 read news and hypotheses": "HY1 读新闻和以前的假设",
@@ -289,8 +295,9 @@ def read_schedules(region):
             # Without a wrapper such as opentelemetry-instrument
             command = command[command.index("python"):]
             item["task"] = target["TaskDefinition"].rsplit("/", 1)[-1]
-            if command[2:3] == ["oxs.live"] and command[3] in ("rebalance", "performance"):
-                item.update(kind=command[3], strategy=command[4])
+            if command[2:3] == ["oxs.live"] and command[3] in ("rebalance", "performance") or (
+                    command[2:4] == ["oxs.simulation", "daily-sim"]):
+                item.update(kind=command[3].replace("-", "_"), strategy=command[4])
                 if "--deployment" in command:
                     item["deployment"] = command[command.index("--deployment") + 1]
             elif command[2] in DATA_UPDATE_MODULES:
@@ -413,8 +420,8 @@ def read_modes(path):
 def _run_kind(audit):
     """
     The kind of a run from its command: rebalance --submit (rebalance, or rebalance_idle when it wrote no run
-    record), performance, data_update, news_update or hypothesis; None for a manual command (dry run, status,
-    backtest).
+    record), performance, data_update, daily_sim, news_update or hypothesis; None for a manual command (dry run,
+    status, backtest, a missed daily simulation caught up with --session).
 
     Parameters
     ----------
@@ -432,6 +439,8 @@ def _run_kind(audit):
     'rebalance_idle'
     >>> _run_kind({"command": "python -m oxs.live rebalance s", "run_record": "x"}) is None
     True
+    >>> _run_kind({"command": "python -m oxs.simulation daily-sim s --deployment d --account A --mode paper"})
+    'daily_sim'
     >>> _run_kind({"command": "python -m oxs.agent_hypothesis run"})
     'hypothesis'
     """
@@ -441,6 +450,8 @@ def _run_kind(audit):
         return "rebalance" if audit.get("run_record") else "rebalance_idle"
     if words[2:4] == ["oxs.live", "performance"]:
         return "performance"
+    if words[2:4] == ["oxs.simulation", "daily-sim"] and "--session" not in words:
+        return "daily_sim"
     if words[2:4] == [HYPOTHESIS_MODULE, "run"]:
         return "hypothesis"
     if words[2:3] and words[2] in DATA_UPDATE_MODULES:

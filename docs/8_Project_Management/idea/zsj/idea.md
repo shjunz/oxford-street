@@ -16,8 +16,5 @@
 | 日期 | 想法 | 需求编号 | 证据 | 去向 |
 | --- | --- | --- | --- | --- |
 | 2026-10-20 | 因子选择与信号合成模型 | FR-RES-005 | commit cc57b0a | [草案](../../Draft/zsj/factor_selection_signal_model.md) |
-| 2026-10-25 | 因子构造与前向收益 | FR-RES-001 | commit 2a582f1 | 已实现 |
-| 2026-10-20 | 横截面因子评价 | FR-RES-002 | commit cc57b0a | 已实现 |
-| 2026-10-20 | 因子组合 | FR-RES-004 | commit cc57b0a | 已实现，代码是 llx 写的 |
 | 2026-10-20 | 交易成本模型 | FR-SIM-005 | commit cc57b0a，research_spec 的“交易成本”，现在是 M6.2 | 部分实现，代码是 llx 写的 |
 | 2026-10-31 | 因子库与因子卡片 | FR-RES-006 | commit ead5251 | 部分实现 |

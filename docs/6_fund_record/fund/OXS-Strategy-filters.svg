@@ -1,100 +1,115 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1480" height="1652" viewBox="0 0 1480 1652" font-family="'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans CJK SC',sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" width="1480" height="1802" viewBox="0 0 1480 1802" font-family="'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans CJK SC',sans-serif">
 <title>OXS-Strategy 的 filter</title>
-<rect x="0" y="0" width="1480" height="1652" rx="0" fill="#ffffff" stroke="none"/>
+<rect x="0" y="0" width="1480" height="1802" rx="0" fill="#ffffff" stroke="none"/>
 <text x="40" y="58" font-size="28" fill="#1f2933" text-anchor="start" font-weight="600">OXS-Strategy：策略赚了还是亏了，为什么？</text>
 <text x="40" y="88" font-size="15" fill="#66727f" text-anchor="start">看每个策略的盈亏、持仓、风控、订单，以及和 IBKR 对账。默认显示最近 90 天。</text>
-<text x="40" y="128" font-size="18" fill="#1f2933" text-anchor="start" font-weight="600">1. 顶部 5 个下拉框分别是什么</text>
+<text x="40" y="128" font-size="18" fill="#1f2933" text-anchor="start" font-weight="600">1. 顶部 6 个下拉框分别是什么</text>
 <text x="330" y="128" font-size="13" fill="#66727f" text-anchor="start">平时都保持“全部”；选了几个时，只留同时符合的行。“N 张表”= 选它以后还可能有内容的表</text>
-<rect x="40.0" y="146" width="268.8" height="262" rx="6" fill="#f5f7f9" stroke="#d5dbe1"/>
-<rect x="40.0" y="146" width="268.8" height="4" rx="2" fill="#8a5a00" stroke="none"/>
+<rect x="40.0" y="146" width="221.66666666666666" height="262" rx="6" fill="#f5f7f9" stroke="#d5dbe1"/>
+<rect x="40.0" y="146" width="221.66666666666666" height="4" rx="2" fill="#8a5a00" stroke="none"/>
 <text x="54.0" y="176" font-size="16" fill="#8a5a00" text-anchor="start" font-weight="600">Fund</text>
-<text x="294.8" y="176" font-size="13" fill="#66727f" text-anchor="end">看哪个基金</text>
-<text x="54.0" y="202" font-size="13" fill="#1f2933" text-anchor="start">例如 Oxford Street 示例基金</text>
-<text x="294.8" y="202" font-size="12" fill="#66727f" text-anchor="end"></text>
+<text x="247.66666666666663" y="176" font-size="13" fill="#66727f" text-anchor="end">看哪个基金</text>
+<text x="54.0" y="202" font-size="13" fill="#1f2933" text-anchor="start">例如 示例基金</text>
+<text x="247.66666666666663" y="202" font-size="12" fill="#66727f" text-anchor="end"></text>
 <text x="54.0" y="232" font-size="13" fill="#66727f" text-anchor="start">留下这个基金的策略的行。</text>
-<text x="54.0" y="252" font-size="13" fill="#66727f" text-anchor="start">行情、新闻、经济假设由全部</text>
-<text x="54.0" y="272" font-size="13" fill="#66727f" text-anchor="start">策略共用，一直显示。</text>
-<rect x="322.8" y="146" width="268.8" height="262" rx="6" fill="#f5f7f9" stroke="#d5dbe1"/>
-<rect x="322.8" y="146" width="268.8" height="4" rx="2" fill="#8a5a00" stroke="none"/>
-<text x="336.8" y="176" font-size="16" fill="#8a5a00" text-anchor="start" font-weight="600">Strategy</text>
-<text x="577.6" y="176" font-size="13" fill="#66727f" text-anchor="end">看基金里的哪个策略</text>
-<text x="336.8" y="202" font-size="13" fill="#1f2933" text-anchor="start">例如 S01 期货动量</text>
-<text x="577.6" y="202" font-size="12" fill="#66727f" text-anchor="end"></text>
-<text x="336.8" y="232" font-size="13" fill="#66727f" text-anchor="start">每个策略一个 IBKR additional</text>
-<text x="336.8" y="252" font-size="13" fill="#66727f" text-anchor="start">account，选策略就是选账户。</text>
-<text x="336.8" y="272" font-size="13" fill="#66727f" text-anchor="start">共用的行一直显示。</text>
-<rect x="605.6" y="146" width="268.8" height="262" rx="6" fill="#f5f7f9" stroke="#d5dbe1"/>
-<rect x="605.6" y="146" width="268.8" height="4" rx="2" fill="#1d5fa8" stroke="none"/>
-<text x="619.6" y="176" font-size="16" fill="#1d5fa8" text-anchor="start" font-weight="600">Workflow</text>
-<text x="860.4000000000001" y="176" font-size="13" fill="#66727f" text-anchor="end">看哪个流程</text>
-<text x="619.6" y="202" font-size="13" fill="#1f2933" text-anchor="start">RB 调仓</text>
-<text x="860.4000000000001" y="202" font-size="12" fill="#66727f" text-anchor="end">7 张表</text>
-<text x="619.6" y="224" font-size="13" fill="#1f2933" text-anchor="start">PF 表现评估</text>
-<text x="860.4000000000001" y="224" font-size="12" fill="#66727f" text-anchor="end">9 张表</text>
-<text x="619.6" y="246" font-size="13" fill="#1f2933" text-anchor="start">MD 行情数据更新</text>
-<text x="860.4000000000001" y="246" font-size="12" fill="#66727f" text-anchor="end">1 张表</text>
-<text x="619.6" y="268" font-size="13" fill="#1f2933" text-anchor="start">FN Fed 新闻下载</text>
-<text x="860.4000000000001" y="268" font-size="12" fill="#66727f" text-anchor="end">1 张表</text>
-<text x="619.6" y="290" font-size="13" fill="#66727f" text-anchor="start">HY 经济假设</text>
-<text x="860.4000000000001" y="290" font-size="12" fill="#66727f" text-anchor="end">0 张表</text>
-<text x="619.6" y="320" font-size="13" fill="#66727f" text-anchor="start">RB、PF 每个策略各跑各的；</text>
-<text x="619.6" y="340" font-size="13" fill="#66727f" text-anchor="start">MD、FN、HY 全部策略共用一次</text>
-<rect x="888.4000000000001" y="146" width="268.8" height="262" rx="6" fill="#f5f7f9" stroke="#d5dbe1"/>
-<rect x="888.4000000000001" y="146" width="268.8" height="4" rx="2" fill="#4b5563" stroke="none"/>
-<text x="902.4000000000001" y="176" font-size="16" fill="#4b5563" text-anchor="start" font-weight="600">Container</text>
-<text x="1143.2" y="176" font-size="13" fill="#66727f" text-anchor="end">看系统的哪个模块</text>
-<text x="902.4000000000001" y="202" font-size="13" fill="#66727f" text-anchor="start">Research</text>
-<text x="1143.2" y="202" font-size="12" fill="#66727f" text-anchor="end">0 张表</text>
-<text x="902.4000000000001" y="224" font-size="13" fill="#1f2933" text-anchor="start">Live</text>
-<text x="1143.2" y="224" font-size="12" fill="#66727f" text-anchor="end">2 张表</text>
-<text x="902.4000000000001" y="246" font-size="13" fill="#1f2933" text-anchor="start">ETL</text>
-<text x="1143.2" y="246" font-size="12" fill="#66727f" text-anchor="end">1 张表</text>
-<text x="902.4000000000001" y="268" font-size="13" fill="#1f2933" text-anchor="start">Strategy</text>
-<text x="1143.2" y="268" font-size="12" fill="#66727f" text-anchor="end">1 张表</text>
-<text x="902.4000000000001" y="290" font-size="13" fill="#1f2933" text-anchor="start">Simulation</text>
-<text x="1143.2" y="290" font-size="12" fill="#66727f" text-anchor="end">1 张表</text>
-<text x="902.4000000000001" y="312" font-size="13" fill="#1f2933" text-anchor="start">Pre-trade Risk</text>
-<text x="1143.2" y="312" font-size="12" fill="#66727f" text-anchor="end">2 张表</text>
-<text x="902.4000000000001" y="334" font-size="13" fill="#1f2933" text-anchor="start">Execution</text>
-<text x="1143.2" y="334" font-size="12" fill="#66727f" text-anchor="end">2 张表</text>
-<text x="902.4000000000001" y="356" font-size="13" fill="#1f2933" text-anchor="start">Post-trade Risk</text>
-<text x="1143.2" y="356" font-size="12" fill="#66727f" text-anchor="end">7 张表</text>
-<text x="902.4000000000001" y="378" font-size="13" fill="#66727f" text-anchor="start">Runtime</text>
-<text x="1143.2" y="378" font-size="12" fill="#66727f" text-anchor="end">0 张表</text>
-<rect x="1171.2" y="146" width="268.8" height="262" rx="6" fill="#f5f7f9" stroke="#d5dbe1"/>
-<rect x="1171.2" y="146" width="268.8" height="4" rx="2" fill="#1b7f5c" stroke="none"/>
-<text x="1185.2" y="176" font-size="16" fill="#1b7f5c" text-anchor="start" font-weight="600">Role</text>
+<text x="54.0" y="252" font-size="13" fill="#66727f" text-anchor="start">行情、新闻、经济假设</text>
+<text x="54.0" y="272" font-size="13" fill="#66727f" text-anchor="start">由全部策略共用，</text>
+<text x="54.0" y="292" font-size="13" fill="#66727f" text-anchor="start">一直显示。</text>
+<rect x="275.66666666666663" y="146" width="221.66666666666666" height="262" rx="6" fill="#f5f7f9" stroke="#d5dbe1"/>
+<rect x="275.66666666666663" y="146" width="221.66666666666666" height="4" rx="2" fill="#8a5a00" stroke="none"/>
+<text x="289.66666666666663" y="176" font-size="16" fill="#8a5a00" text-anchor="start" font-weight="600">Strategy</text>
+<text x="483.33333333333326" y="176" font-size="13" fill="#66727f" text-anchor="end">看哪个策略</text>
+<text x="289.66666666666663" y="202" font-size="13" fill="#1f2933" text-anchor="start">例如 S01 期货动量</text>
+<text x="483.33333333333326" y="202" font-size="12" fill="#66727f" text-anchor="end"></text>
+<text x="289.66666666666663" y="232" font-size="13" fill="#66727f" text-anchor="start">每个策略一个账户，</text>
+<text x="289.66666666666663" y="252" font-size="13" fill="#66727f" text-anchor="start">选策略就是选账户。</text>
+<text x="289.66666666666663" y="272" font-size="13" fill="#66727f" text-anchor="start">共用的行一直显示。</text>
+<rect x="511.3333333333333" y="146" width="221.66666666666666" height="262" rx="6" fill="#f5f7f9" stroke="#d5dbe1"/>
+<rect x="511.3333333333333" y="146" width="221.66666666666666" height="4" rx="2" fill="#8a5a00" stroke="none"/>
+<text x="525.3333333333333" y="176" font-size="16" fill="#8a5a00" text-anchor="start" font-weight="600">Mode</text>
+<text x="719.0" y="176" font-size="13" fill="#66727f" text-anchor="end">看哪种账户</text>
+<text x="525.3333333333333" y="202" font-size="13" fill="#1f2933" text-anchor="start">Paper 和每日仿真</text>
+<text x="719.0" y="202" font-size="12" fill="#66727f" text-anchor="end"></text>
+<text x="525.3333333333333" y="224" font-size="13" fill="#1f2933" text-anchor="start">Live 和每日仿真</text>
+<text x="719.0" y="224" font-size="12" fill="#66727f" text-anchor="end"></text>
+<text x="525.3333333333333" y="254" font-size="13" fill="#66727f" text-anchor="start">每日仿真跟着它对比的</text>
+<text x="525.3333333333333" y="274" font-size="13" fill="#66727f" text-anchor="start">账户一起显示。</text>
+<text x="525.3333333333333" y="294" font-size="13" fill="#66727f" text-anchor="start">共用的行一直显示。</text>
+<rect x="747.0" y="146" width="221.66666666666666" height="262" rx="6" fill="#f5f7f9" stroke="#d5dbe1"/>
+<rect x="747.0" y="146" width="221.66666666666666" height="4" rx="2" fill="#1d5fa8" stroke="none"/>
+<text x="761.0" y="176" font-size="16" fill="#1d5fa8" text-anchor="start" font-weight="600">Workflow</text>
+<text x="954.6666666666666" y="176" font-size="13" fill="#66727f" text-anchor="end">看哪个流程</text>
+<text x="761.0" y="202" font-size="13" fill="#1f2933" text-anchor="start">RB 调仓</text>
+<text x="954.6666666666666" y="202" font-size="12" fill="#66727f" text-anchor="end">7 张表</text>
+<text x="761.0" y="224" font-size="13" fill="#1f2933" text-anchor="start">PF 表现评估</text>
+<text x="954.6666666666666" y="224" font-size="12" fill="#66727f" text-anchor="end">13 张表</text>
+<text x="761.0" y="246" font-size="13" fill="#1f2933" text-anchor="start">DS 每日仿真</text>
+<text x="954.6666666666666" y="246" font-size="12" fill="#66727f" text-anchor="end">2 张表</text>
+<text x="761.0" y="268" font-size="13" fill="#1f2933" text-anchor="start">MD 行情数据更新</text>
+<text x="954.6666666666666" y="268" font-size="12" fill="#66727f" text-anchor="end">1 张表</text>
+<text x="761.0" y="290" font-size="13" fill="#1f2933" text-anchor="start">FN Fed 新闻下载</text>
+<text x="954.6666666666666" y="290" font-size="12" fill="#66727f" text-anchor="end">1 张表</text>
+<text x="761.0" y="312" font-size="13" fill="#66727f" text-anchor="start">HY 经济假设</text>
+<text x="954.6666666666666" y="312" font-size="12" fill="#66727f" text-anchor="end">0 张表</text>
+<text x="761.0" y="342" font-size="13" fill="#66727f" text-anchor="start">RB、PF、DS 每个策略各跑各的；</text>
+<text x="761.0" y="362" font-size="13" fill="#66727f" text-anchor="start">MD、FN、HY 全部策略共用</text>
+<rect x="982.6666666666666" y="146" width="221.66666666666666" height="262" rx="6" fill="#f5f7f9" stroke="#d5dbe1"/>
+<rect x="982.6666666666666" y="146" width="221.66666666666666" height="4" rx="2" fill="#4b5563" stroke="none"/>
+<text x="996.6666666666666" y="176" font-size="16" fill="#4b5563" text-anchor="start" font-weight="600">Container</text>
+<text x="1190.3333333333333" y="176" font-size="13" fill="#66727f" text-anchor="end">看系统的哪个模块</text>
+<text x="996.6666666666666" y="202" font-size="13" fill="#66727f" text-anchor="start">Research</text>
+<text x="1190.3333333333333" y="202" font-size="12" fill="#66727f" text-anchor="end">0 张表</text>
+<text x="996.6666666666666" y="224" font-size="13" fill="#1f2933" text-anchor="start">Live</text>
+<text x="1190.3333333333333" y="224" font-size="12" fill="#66727f" text-anchor="end">2 张表</text>
+<text x="996.6666666666666" y="246" font-size="13" fill="#1f2933" text-anchor="start">ETL</text>
+<text x="1190.3333333333333" y="246" font-size="12" fill="#66727f" text-anchor="end">1 张表</text>
+<text x="996.6666666666666" y="268" font-size="13" fill="#1f2933" text-anchor="start">Strategy</text>
+<text x="1190.3333333333333" y="268" font-size="12" fill="#66727f" text-anchor="end">1 张表</text>
+<text x="996.6666666666666" y="290" font-size="13" fill="#1f2933" text-anchor="start">Simulation</text>
+<text x="1190.3333333333333" y="290" font-size="12" fill="#66727f" text-anchor="end">6 张表</text>
+<text x="996.6666666666666" y="312" font-size="13" fill="#1f2933" text-anchor="start">Pre-trade Risk</text>
+<text x="1190.3333333333333" y="312" font-size="12" fill="#66727f" text-anchor="end">2 张表</text>
+<text x="996.6666666666666" y="334" font-size="13" fill="#1f2933" text-anchor="start">Execution</text>
+<text x="1190.3333333333333" y="334" font-size="12" fill="#66727f" text-anchor="end">2 张表</text>
+<text x="996.6666666666666" y="356" font-size="13" fill="#1f2933" text-anchor="start">Post-trade Risk</text>
+<text x="1190.3333333333333" y="356" font-size="12" fill="#66727f" text-anchor="end">11 张表</text>
+<text x="996.6666666666666" y="378" font-size="13" fill="#66727f" text-anchor="start">Runtime</text>
+<text x="1190.3333333333333" y="378" font-size="12" fill="#66727f" text-anchor="end">0 张表</text>
+<rect x="1218.3333333333333" y="146" width="221.66666666666666" height="262" rx="6" fill="#f5f7f9" stroke="#d5dbe1"/>
+<rect x="1218.3333333333333" y="146" width="221.66666666666666" height="4" rx="2" fill="#1b7f5c" stroke="none"/>
+<text x="1232.3333333333333" y="176" font-size="16" fill="#1b7f5c" text-anchor="start" font-weight="600">Role</text>
 <text x="1426.0" y="176" font-size="13" fill="#66727f" text-anchor="end">这张表给谁看</text>
-<text x="1185.2" y="202" font-size="13" fill="#1f2933" text-anchor="start">Account Owner</text>
+<text x="1232.3333333333333" y="202" font-size="13" fill="#1f2933" text-anchor="start">Account Owner</text>
 <text x="1426.0" y="202" font-size="12" fill="#66727f" text-anchor="end">3 张表</text>
-<text x="1185.2" y="224" font-size="13" fill="#1f2933" text-anchor="start">Researcher &amp; PM</text>
-<text x="1426.0" y="224" font-size="12" fill="#66727f" text-anchor="end">10 张表</text>
-<text x="1185.2" y="246" font-size="13" fill="#1f2933" text-anchor="start">Risk &amp; Trader</text>
-<text x="1426.0" y="246" font-size="12" fill="#66727f" text-anchor="end">11 张表</text>
-<text x="1185.2" y="268" font-size="13" fill="#1f2933" text-anchor="start">Ops</text>
+<text x="1232.3333333333333" y="224" font-size="13" fill="#1f2933" text-anchor="start">Researcher &amp; PM</text>
+<text x="1426.0" y="224" font-size="12" fill="#66727f" text-anchor="end">15 张表</text>
+<text x="1232.3333333333333" y="246" font-size="13" fill="#1f2933" text-anchor="start">Risk &amp; Trader</text>
+<text x="1426.0" y="246" font-size="12" fill="#66727f" text-anchor="end">16 张表</text>
+<text x="1232.3333333333333" y="268" font-size="13" fill="#1f2933" text-anchor="start">Ops</text>
 <text x="1426.0" y="268" font-size="12" fill="#66727f" text-anchor="end">5 张表</text>
 <text x="40" y="450" font-size="18" fill="#1f2933" text-anchor="start" font-weight="600">2. 每张表、每张图跟着哪个下拉框变</text>
-<text x="370" y="450" font-size="13" fill="#66727f" text-anchor="start">19 个里有 16 个会变。想知道一个选项包含什么，就从它那一列往下看</text>
-<text x="40" y="474" font-size="13" fill="#1f2933" text-anchor="start" font-weight="600">Fund、Strategy 一列的圆圈：换一个策略，这张表变不变</text>
+<text x="370" y="450" font-size="13" fill="#66727f" text-anchor="start">24 个里有 21 个会变。想知道一个选项包含什么，就从它那一列往下看</text>
+<text x="40" y="474" font-size="13" fill="#1f2933" text-anchor="start" font-weight="600">Fund、Strategy、Mode 一列的圆圈：换一个策略或账户种类，这张表变不变</text>
 <circle cx="47" cy="492" r="6" fill="#8a5a00" stroke="#8a5a00" stroke-width="1.6"/>
 <text x="61" y="496" font-size="13" fill="#66727f" text-anchor="start">整张表跟着换：每一行都属于某个策略。例如“PF 净值”，选 S01 后只看到 S01 的净值</text>
 <circle cx="47" cy="514" r="6" fill="#fff" stroke="#8a5a00" stroke-width="1.6"/>
 <text x="61" y="518" font-size="13" fill="#66727f" text-anchor="start">完全不跟着换：选哪个策略，内容都一样。例如“数据新鲜度”，行情全部策略共用一份</text>
 <text x="40" y="546" font-size="13" fill="#1f2933" text-anchor="start" font-weight="600">Workflow、Role 两列的圆圈：</text>
 <text x="220" y="546" font-size="13" fill="#66727f" text-anchor="start">有圆圈 = 选它以后这张表可能有内容；没有圆圈 = 选它以后这张表是空的</text>
-<rect x="667" y="564" width="96" height="22" rx="4" fill="#8a5a00" stroke="none"/>
-<text x="715.0" y="579" font-size="12" fill="#fff" text-anchor="middle" font-weight="600">Fund、Strategy</text>
+<rect x="620" y="564" width="148" height="22" rx="4" fill="#8a5a00" stroke="none"/>
+<text x="694.0" y="579" font-size="12" fill="#fff" text-anchor="middle" font-weight="600">Fund、Strategy、Mode</text>
 <rect x="776" y="564" width="290" height="22" rx="4" fill="#1d5fa8" stroke="none"/>
 <text x="921.0" y="579" font-size="12" fill="#fff" text-anchor="middle" font-weight="600">Workflow</text>
 <rect x="1079" y="564" width="132" height="22" rx="4" fill="#4b5563" stroke="none"/>
 <text x="1145.0" y="579" font-size="12" fill="#fff" text-anchor="middle" font-weight="600">Container</text>
 <rect x="1218" y="564" width="222" height="22" rx="4" fill="#1b7f5c" stroke="none"/>
 <text x="1329.0" y="579" font-size="12" fill="#fff" text-anchor="middle" font-weight="600">Role</text>
-<text x="805" y="610" font-size="13" fill="#1d5fa8" text-anchor="middle" font-weight="600">RB</text>
-<text x="863" y="610" font-size="13" fill="#1d5fa8" text-anchor="middle" font-weight="600">PF</text>
-<text x="921" y="610" font-size="13" fill="#1d5fa8" text-anchor="middle" font-weight="600">MD</text>
-<text x="979" y="610" font-size="13" fill="#1d5fa8" text-anchor="middle" font-weight="600">FN</text>
-<text x="1037" y="610" font-size="13" fill="#1d5fa8" text-anchor="middle" font-weight="600">HY</text>
+<text x="801" y="610" font-size="13" fill="#1d5fa8" text-anchor="middle" font-weight="600">RB</text>
+<text x="849" y="610" font-size="13" fill="#1d5fa8" text-anchor="middle" font-weight="600">PF</text>
+<text x="897" y="610" font-size="13" fill="#1d5fa8" text-anchor="middle" font-weight="600">DS</text>
+<text x="945" y="610" font-size="13" fill="#1d5fa8" text-anchor="middle" font-weight="600">MD</text>
+<text x="993" y="610" font-size="13" fill="#1d5fa8" text-anchor="middle" font-weight="600">FN</text>
+<text x="1041" y="610" font-size="13" fill="#1d5fa8" text-anchor="middle" font-weight="600">HY</text>
 <text x="1235" y="602" font-size="11" fill="#1b7f5c" text-anchor="middle" font-weight="600">Account</text>
 <text x="1235" y="615" font-size="11" fill="#1b7f5c" text-anchor="middle" font-weight="600">Owner</text>
 <text x="1297" y="602" font-size="11" fill="#1b7f5c" text-anchor="middle" font-weight="600">Researcher</text>
@@ -106,25 +121,25 @@
 <text x="52" y="645" font-size="14" fill="#1f2933" text-anchor="start" font-weight="600">01. Overview</text>
 <text x="370" y="645" font-size="13" fill="#66727f" text-anchor="start">现在赚了还是亏了</text>
 <text x="56" y="674.0" font-size="13" fill="#66727f" text-anchor="start">回撤 alarm</text>
-<text x="667" y="674.0" font-size="13" fill="#66727f" text-anchor="start">不跟着任何下拉框变，一直显示全部</text>
+<text x="646" y="674.0" font-size="13" fill="#66727f" text-anchor="start">不跟着任何下拉框变，一直显示全部</text>
 <line x1="40" y1="684" x2="1440" y2="684" stroke="#d5dbe1" stroke-width="0.7"/>
 <text x="56" y="704.0" font-size="13" fill="#66727f" text-anchor="start">累计收益、回撤（占 capital）</text>
-<text x="667" y="704.0" font-size="13" fill="#66727f" text-anchor="start">不跟着任何下拉框变，一直显示全部</text>
+<text x="646" y="704.0" font-size="13" fill="#66727f" text-anchor="start">不跟着任何下拉框变，一直显示全部</text>
 <line x1="40" y1="714" x2="1440" y2="714" stroke="#d5dbe1" stroke-width="0.7"/>
 <text x="56" y="734.0" font-size="13" fill="#66727f" text-anchor="start">每日 PnL（USD）</text>
-<text x="667" y="734.0" font-size="13" fill="#66727f" text-anchor="start">不跟着任何下拉框变，一直显示全部</text>
+<text x="646" y="734.0" font-size="13" fill="#66727f" text-anchor="start">不跟着任何下拉框变，一直显示全部</text>
 <line x1="40" y1="744" x2="1440" y2="744" stroke="#d5dbe1" stroke-width="0.7"/>
 <text x="56" y="764.0" font-size="13" fill="#1f2933" text-anchor="start">PF 每个 deployment 最近一次 performance（空 = N/A）</text>
-<circle cx="715" cy="759.0" r="6" fill="#8a5a00" stroke="#8a5a00" stroke-width="1.6"/>
-<circle cx="863" cy="759.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<circle cx="694" cy="759.0" r="6" fill="#8a5a00" stroke="#8a5a00" stroke-width="1.6"/>
+<circle cx="849" cy="759.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
 <text x="1145" y="763.0" font-size="12" fill="#4b5563" text-anchor="middle">Post-trade Risk</text>
 <circle cx="1235" cy="759.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
 <circle cx="1297" cy="759.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
 <circle cx="1359" cy="759.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
 <line x1="40" y1="774" x2="1440" y2="774" stroke="#d5dbe1" stroke-width="0.7"/>
 <text x="56" y="794.0" font-size="13" fill="#1f2933" text-anchor="start">RB deployment 时间线（第一次、最后一次运行）</text>
-<circle cx="715" cy="789.0" r="6" fill="#8a5a00" stroke="#8a5a00" stroke-width="1.6"/>
-<circle cx="805" cy="789.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<circle cx="694" cy="789.0" r="6" fill="#8a5a00" stroke="#8a5a00" stroke-width="1.6"/>
+<circle cx="801" cy="789.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
 <text x="1145" y="793.0" font-size="12" fill="#4b5563" text-anchor="middle">Live</text>
 <circle cx="1297" cy="789.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
 <circle cx="1421" cy="789.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
@@ -137,8 +152,8 @@
 <text x="52" y="893" font-size="14" fill="#1f2933" text-anchor="start" font-weight="600">03. Strategy</text>
 <text x="370" y="893" font-size="13" fill="#66727f" text-anchor="start">策略想持有什么</text>
 <text x="56" y="922.0" font-size="13" fill="#1f2933" text-anchor="start">RB 目标权重个数、总敞口和配置版本</text>
-<circle cx="715" cy="917.0" r="6" fill="#8a5a00" stroke="#8a5a00" stroke-width="1.6"/>
-<circle cx="805" cy="917.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<circle cx="694" cy="917.0" r="6" fill="#8a5a00" stroke="#8a5a00" stroke-width="1.6"/>
+<circle cx="801" cy="917.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
 <text x="1145" y="921.0" font-size="12" fill="#4b5563" text-anchor="middle">Strategy</text>
 <circle cx="1297" cy="917.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
 <line x1="40" y1="932" x2="1440" y2="932" stroke="#d5dbe1" stroke-width="0.7"/>
@@ -146,9 +161,9 @@
 <text x="52" y="957" font-size="14" fill="#1f2933" text-anchor="start" font-weight="600">04. ETL &amp; Data Quality</text>
 <text x="370" y="957" font-size="13" fill="#66727f" text-anchor="start">用的数据是不是最新的</text>
 <text x="56" y="986.0" font-size="13" fill="#1f2933" text-anchor="start">数据新鲜度：最近一次成功的 data update</text>
-<circle cx="715" cy="981.0" r="6" fill="#fff" stroke="#8a5a00" stroke-width="1.6"/>
-<circle cx="921" cy="981.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
-<circle cx="979" cy="981.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<circle cx="694" cy="981.0" r="6" fill="#fff" stroke="#8a5a00" stroke-width="1.6"/>
+<circle cx="945" cy="981.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<circle cx="993" cy="981.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
 <text x="1145" y="985.0" font-size="12" fill="#4b5563" text-anchor="middle">ETL</text>
 <circle cx="1421" cy="981.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
 <circle cx="1297" cy="981.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
@@ -156,106 +171,146 @@
 <rect x="40" y="1002" width="1400" height="28" rx="4" fill="#e6ebf0" stroke="none"/>
 <text x="52" y="1021" font-size="14" fill="#1f2933" text-anchor="start" font-weight="600">05. Simulation</text>
 <text x="370" y="1021" font-size="13" fill="#66727f" text-anchor="start">实盘和仿真差多少</text>
-<text x="56" y="1050.0" font-size="13" fill="#1f2933" text-anchor="start">PF Live vs Simulation（tracking error、归因差异）</text>
-<circle cx="715" cy="1045.0" r="6" fill="#8a5a00" stroke="#8a5a00" stroke-width="1.6"/>
-<circle cx="863" cy="1045.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<text x="56" y="1050.0" font-size="13" fill="#1f2933" text-anchor="start">PF 累计收益：live_line 是账户，sim_line 是每日仿真（先选一个 Strategy）</text>
+<circle cx="694" cy="1045.0" r="6" fill="#8a5a00" stroke="#8a5a00" stroke-width="1.6"/>
+<circle cx="849" cy="1045.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
 <text x="1145" y="1042.5" font-size="11" fill="#4b5563" text-anchor="middle">Simulation</text>
 <text x="1145" y="1055.5" font-size="11" fill="#4b5563" text-anchor="middle">Post-trade Risk</text>
 <circle cx="1359" cy="1045.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
 <circle cx="1297" cy="1045.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
 <line x1="40" y1="1060" x2="1440" y2="1060" stroke="#d5dbe1" stroke-width="0.7"/>
-<rect x="40" y="1066" width="1400" height="28" rx="4" fill="#e6ebf0" stroke="none"/>
-<text x="52" y="1085" font-size="14" fill="#1f2933" text-anchor="start" font-weight="600">06. Live Portfolio</text>
-<text x="370" y="1085" font-size="13" fill="#66727f" text-anchor="start">现在的净值和敞口是多少</text>
-<text x="56" y="1114.0" font-size="13" fill="#1f2933" text-anchor="start">RB 总敞口、保证金变化</text>
-<circle cx="715" cy="1109.0" r="6" fill="#8a5a00" stroke="#8a5a00" stroke-width="1.6"/>
-<circle cx="805" cy="1109.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
-<text x="1145" y="1113.0" font-size="12" fill="#4b5563" text-anchor="middle">Pre-trade Risk</text>
-<circle cx="1359" cy="1109.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
-<circle cx="1297" cy="1109.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
-<line x1="40" y1="1124" x2="1440" y2="1124" stroke="#d5dbe1" stroke-width="0.7"/>
-<text x="56" y="1144.0" font-size="13" fill="#1f2933" text-anchor="start">PF 净值（USD）</text>
-<circle cx="715" cy="1139.0" r="6" fill="#8a5a00" stroke="#8a5a00" stroke-width="1.6"/>
-<circle cx="863" cy="1139.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
-<text x="1145" y="1143.0" font-size="12" fill="#4b5563" text-anchor="middle">Post-trade Risk</text>
-<circle cx="1235" cy="1139.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
-<circle cx="1297" cy="1139.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
-<line x1="40" y1="1154" x2="1440" y2="1154" stroke="#d5dbe1" stroke-width="0.7"/>
-<rect x="40" y="1160" width="1400" height="28" rx="4" fill="#e6ebf0" stroke="none"/>
-<text x="52" y="1179" font-size="14" fill="#1f2933" text-anchor="start" font-weight="600">07. Pre-trade Risk</text>
-<text x="370" y="1179" font-size="13" fill="#66727f" text-anchor="start">离风控上限还有多远</text>
-<text x="56" y="1208.0" font-size="13" fill="#1f2933" text-anchor="start">RB 风控实际值和结果</text>
-<circle cx="715" cy="1203.0" r="6" fill="#8a5a00" stroke="#8a5a00" stroke-width="1.6"/>
-<circle cx="805" cy="1203.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
-<text x="1145" y="1207.0" font-size="12" fill="#4b5563" text-anchor="middle">Pre-trade Risk</text>
-<circle cx="1359" cy="1203.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
-<line x1="40" y1="1218" x2="1440" y2="1218" stroke="#d5dbe1" stroke-width="0.7"/>
-<rect x="40" y="1224" width="1400" height="28" rx="4" fill="#e6ebf0" stroke="none"/>
-<text x="52" y="1243" font-size="14" fill="#1f2933" text-anchor="start" font-weight="600">08. Execution</text>
-<text x="370" y="1243" font-size="13" fill="#66727f" text-anchor="start">成交得好不好，成本多少</text>
-<text x="56" y="1272.0" font-size="13" fill="#1f2933" text-anchor="start">RB 订单、换手率、估算交易成本</text>
-<circle cx="715" cy="1267.0" r="6" fill="#8a5a00" stroke="#8a5a00" stroke-width="1.6"/>
-<circle cx="805" cy="1267.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
-<text x="1145" y="1271.0" font-size="12" fill="#4b5563" text-anchor="middle">Execution</text>
-<circle cx="1359" cy="1267.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
-<line x1="40" y1="1282" x2="1440" y2="1282" stroke="#d5dbe1" stroke-width="0.7"/>
-<text x="56" y="1302.0" font-size="13" fill="#1f2933" text-anchor="start">PF 滑点、没成交</text>
-<circle cx="715" cy="1297.0" r="6" fill="#8a5a00" stroke="#8a5a00" stroke-width="1.6"/>
-<circle cx="863" cy="1297.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
-<text x="1145" y="1301.0" font-size="12" fill="#4b5563" text-anchor="middle">Execution</text>
-<circle cx="1359" cy="1297.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
-<line x1="40" y1="1312" x2="1440" y2="1312" stroke="#d5dbe1" stroke-width="0.7"/>
-<rect x="40" y="1318" width="1400" height="28" rx="4" fill="#e6ebf0" stroke="none"/>
-<text x="52" y="1337" font-size="14" fill="#1f2933" text-anchor="start" font-weight="600">09. Post-trade Risk &amp; Attribution</text>
-<text x="370" y="1337" font-size="13" fill="#66727f" text-anchor="start">赚的钱从哪里来</text>
-<text x="56" y="1366.0" font-size="13" fill="#1f2933" text-anchor="start">PF 收益、回撤、波动</text>
-<circle cx="715" cy="1361.0" r="6" fill="#8a5a00" stroke="#8a5a00" stroke-width="1.6"/>
-<circle cx="863" cy="1361.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
-<text x="1145" y="1365.0" font-size="12" fill="#4b5563" text-anchor="middle">Post-trade Risk</text>
-<circle cx="1235" cy="1361.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
-<circle cx="1297" cy="1361.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
-<circle cx="1359" cy="1361.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
-<line x1="40" y1="1376" x2="1440" y2="1376" stroke="#d5dbe1" stroke-width="0.7"/>
-<text x="56" y="1396.0" font-size="13" fill="#1f2933" text-anchor="start">PF 归因</text>
-<circle cx="715" cy="1391.0" r="6" fill="#8a5a00" stroke="#8a5a00" stroke-width="1.6"/>
-<circle cx="863" cy="1391.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
-<text x="1145" y="1395.0" font-size="12" fill="#4b5563" text-anchor="middle">Post-trade Risk</text>
-<circle cx="1359" cy="1391.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
-<circle cx="1297" cy="1391.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
-<line x1="40" y1="1406" x2="1440" y2="1406" stroke="#d5dbe1" stroke-width="0.7"/>
-<rect x="40" y="1412" width="1400" height="28" rx="4" fill="#e6ebf0" stroke="none"/>
-<text x="52" y="1431" font-size="14" fill="#1f2933" text-anchor="start" font-weight="600">10. IBKR Reconciliation</text>
-<text x="370" y="1431" font-size="13" fill="#66727f" text-anchor="start">我们算的和 IBKR 一样吗</text>
-<text x="56" y="1460.0" font-size="13" fill="#1f2933" text-anchor="start">PF OXS vs IBKR（空 = 没有 IBKR 数据）</text>
-<circle cx="715" cy="1455.0" r="6" fill="#8a5a00" stroke="#8a5a00" stroke-width="1.6"/>
-<circle cx="863" cy="1455.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
-<text x="1145" y="1459.0" font-size="12" fill="#4b5563" text-anchor="middle">Post-trade Risk</text>
-<circle cx="1359" cy="1455.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
-<line x1="40" y1="1470" x2="1440" y2="1470" stroke="#d5dbe1" stroke-width="0.7"/>
-<rect x="40" y="1476" width="1400" height="28" rx="4" fill="#e6ebf0" stroke="none"/>
-<text x="52" y="1495" font-size="14" fill="#1f2933" text-anchor="start" font-weight="600">11. Rebalance &amp; Deployment History</text>
-<text x="370" y="1495" font-size="13" fill="#66727f" text-anchor="start">过去每次调仓发生了什么</text>
-<text x="56" y="1524.0" font-size="13" fill="#1f2933" text-anchor="start">RB 调仓历史</text>
-<circle cx="715" cy="1519.0" r="6" fill="#8a5a00" stroke="#8a5a00" stroke-width="1.6"/>
-<circle cx="805" cy="1519.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
-<text x="1145" y="1523.0" font-size="12" fill="#4b5563" text-anchor="middle">Live</text>
-<circle cx="1297" cy="1519.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
-<circle cx="1359" cy="1519.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
-<circle cx="1421" cy="1519.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
-<line x1="40" y1="1534" x2="1440" y2="1534" stroke="#d5dbe1" stroke-width="0.7"/>
-<text x="56" y="1554.0" font-size="13" fill="#1f2933" text-anchor="start">PF deployment 切换结算</text>
-<circle cx="715" cy="1549.0" r="6" fill="#8a5a00" stroke="#8a5a00" stroke-width="1.6"/>
-<circle cx="863" cy="1549.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
-<text x="1145" y="1553.0" font-size="12" fill="#4b5563" text-anchor="middle">Post-trade Risk</text>
-<circle cx="1359" cy="1549.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
-<circle cx="1421" cy="1549.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
-<line x1="40" y1="1564" x2="1440" y2="1564" stroke="#d5dbe1" stroke-width="0.7"/>
-<text x="56" y="1584.0" font-size="13" fill="#1f2933" text-anchor="start">每个 deployment 的运行结果（次数）</text>
-<circle cx="715" cy="1579.0" r="6" fill="#8a5a00" stroke="#8a5a00" stroke-width="1.6"/>
-<circle cx="805" cy="1579.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
-<circle cx="863" cy="1579.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
-<text x="1145" y="1583.0" font-size="12" fill="#66727f" text-anchor="middle">不筛</text>
-<circle cx="1421" cy="1579.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
-<line x1="40" y1="1594" x2="1440" y2="1594" stroke="#d5dbe1" stroke-width="0.7"/>
-<text x="40" y="1626" font-size="12" fill="#66727f" text-anchor="start">RB 调仓 · PF 表现评估 · MD 行情数据更新 · FN Fed 新闻下载 · HY 经济假设。由 docs/render/dashboard_filters/build.py 从 infra/dashboards.py 生成，不手改。</text>
+<text x="56" y="1080.0" font-size="13" fill="#1f2933" text-anchor="start">PF 每日收益：live_line 是账户，sim_line 是每日仿真（先选一个 Strategy）</text>
+<circle cx="694" cy="1075.0" r="6" fill="#8a5a00" stroke="#8a5a00" stroke-width="1.6"/>
+<circle cx="849" cy="1075.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<text x="1145" y="1072.5" font-size="11" fill="#4b5563" text-anchor="middle">Simulation</text>
+<text x="1145" y="1085.5" font-size="11" fill="#4b5563" text-anchor="middle">Post-trade Risk</text>
+<circle cx="1359" cy="1075.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
+<circle cx="1297" cy="1075.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
+<line x1="40" y1="1090" x2="1440" y2="1090" stroke="#d5dbe1" stroke-width="0.7"/>
+<text x="56" y="1110.0" font-size="13" fill="#1f2933" text-anchor="start">PF 回撤：live_line 是账户，sim_line 是每日仿真（先选一个 Strategy）</text>
+<circle cx="694" cy="1105.0" r="6" fill="#8a5a00" stroke="#8a5a00" stroke-width="1.6"/>
+<circle cx="849" cy="1105.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<text x="1145" y="1102.5" font-size="11" fill="#4b5563" text-anchor="middle">Simulation</text>
+<text x="1145" y="1115.5" font-size="11" fill="#4b5563" text-anchor="middle">Post-trade Risk</text>
+<circle cx="1359" cy="1105.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
+<circle cx="1297" cy="1105.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
+<line x1="40" y1="1120" x2="1440" y2="1120" stroke="#d5dbe1" stroke-width="0.7"/>
+<text x="56" y="1140.0" font-size="13" fill="#1f2933" text-anchor="start">PF 账户减每日仿真的收益差、原因和 tracking error</text>
+<circle cx="694" cy="1135.0" r="6" fill="#8a5a00" stroke="#8a5a00" stroke-width="1.6"/>
+<circle cx="849" cy="1135.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<text x="1145" y="1132.5" font-size="11" fill="#4b5563" text-anchor="middle">Simulation</text>
+<text x="1145" y="1145.5" font-size="11" fill="#4b5563" text-anchor="middle">Post-trade Risk</text>
+<circle cx="1359" cy="1135.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
+<circle cx="1297" cy="1135.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
+<line x1="40" y1="1150" x2="1440" y2="1150" stroke="#d5dbe1" stroke-width="0.7"/>
+<text x="56" y="1170.0" font-size="13" fill="#1f2933" text-anchor="start">PF 账户和每日仿真的收盘持仓（手）</text>
+<circle cx="694" cy="1165.0" r="6" fill="#8a5a00" stroke="#8a5a00" stroke-width="1.6"/>
+<circle cx="849" cy="1165.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<text x="1145" y="1162.5" font-size="11" fill="#4b5563" text-anchor="middle">Simulation</text>
+<text x="1145" y="1175.5" font-size="11" fill="#4b5563" text-anchor="middle">Post-trade Risk</text>
+<circle cx="1359" cy="1165.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
+<circle cx="1297" cy="1165.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
+<line x1="40" y1="1180" x2="1440" y2="1180" stroke="#d5dbe1" stroke-width="0.7"/>
+<text x="56" y="1200.0" font-size="13" fill="#1f2933" text-anchor="start">DS 每日仿真的结果（USD）</text>
+<circle cx="694" cy="1195.0" r="6" fill="#8a5a00" stroke="#8a5a00" stroke-width="1.6"/>
+<circle cx="897" cy="1195.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<text x="1145" y="1199.0" font-size="12" fill="#4b5563" text-anchor="middle">Simulation</text>
+<circle cx="1359" cy="1195.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
+<circle cx="1297" cy="1195.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
+<line x1="40" y1="1210" x2="1440" y2="1210" stroke="#d5dbe1" stroke-width="0.7"/>
+<rect x="40" y="1216" width="1400" height="28" rx="4" fill="#e6ebf0" stroke="none"/>
+<text x="52" y="1235" font-size="14" fill="#1f2933" text-anchor="start" font-weight="600">06. Live Portfolio</text>
+<text x="370" y="1235" font-size="13" fill="#66727f" text-anchor="start">现在的净值和敞口是多少</text>
+<text x="56" y="1264.0" font-size="13" fill="#1f2933" text-anchor="start">RB 总敞口、保证金变化</text>
+<circle cx="694" cy="1259.0" r="6" fill="#8a5a00" stroke="#8a5a00" stroke-width="1.6"/>
+<circle cx="801" cy="1259.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<text x="1145" y="1263.0" font-size="12" fill="#4b5563" text-anchor="middle">Pre-trade Risk</text>
+<circle cx="1359" cy="1259.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
+<circle cx="1297" cy="1259.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
+<line x1="40" y1="1274" x2="1440" y2="1274" stroke="#d5dbe1" stroke-width="0.7"/>
+<text x="56" y="1294.0" font-size="13" fill="#1f2933" text-anchor="start">PF 净值（USD）</text>
+<circle cx="694" cy="1289.0" r="6" fill="#8a5a00" stroke="#8a5a00" stroke-width="1.6"/>
+<circle cx="849" cy="1289.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<text x="1145" y="1293.0" font-size="12" fill="#4b5563" text-anchor="middle">Post-trade Risk</text>
+<circle cx="1235" cy="1289.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
+<circle cx="1297" cy="1289.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
+<line x1="40" y1="1304" x2="1440" y2="1304" stroke="#d5dbe1" stroke-width="0.7"/>
+<rect x="40" y="1310" width="1400" height="28" rx="4" fill="#e6ebf0" stroke="none"/>
+<text x="52" y="1329" font-size="14" fill="#1f2933" text-anchor="start" font-weight="600">07. Pre-trade Risk</text>
+<text x="370" y="1329" font-size="13" fill="#66727f" text-anchor="start">离风控上限还有多远</text>
+<text x="56" y="1358.0" font-size="13" fill="#1f2933" text-anchor="start">RB 风控实际值和结果</text>
+<circle cx="694" cy="1353.0" r="6" fill="#8a5a00" stroke="#8a5a00" stroke-width="1.6"/>
+<circle cx="801" cy="1353.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<text x="1145" y="1357.0" font-size="12" fill="#4b5563" text-anchor="middle">Pre-trade Risk</text>
+<circle cx="1359" cy="1353.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
+<line x1="40" y1="1368" x2="1440" y2="1368" stroke="#d5dbe1" stroke-width="0.7"/>
+<rect x="40" y="1374" width="1400" height="28" rx="4" fill="#e6ebf0" stroke="none"/>
+<text x="52" y="1393" font-size="14" fill="#1f2933" text-anchor="start" font-weight="600">08. Execution</text>
+<text x="370" y="1393" font-size="13" fill="#66727f" text-anchor="start">成交得好不好，成本多少</text>
+<text x="56" y="1422.0" font-size="13" fill="#1f2933" text-anchor="start">RB 订单、换手率、估算交易成本</text>
+<circle cx="694" cy="1417.0" r="6" fill="#8a5a00" stroke="#8a5a00" stroke-width="1.6"/>
+<circle cx="801" cy="1417.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<text x="1145" y="1421.0" font-size="12" fill="#4b5563" text-anchor="middle">Execution</text>
+<circle cx="1359" cy="1417.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
+<line x1="40" y1="1432" x2="1440" y2="1432" stroke="#d5dbe1" stroke-width="0.7"/>
+<text x="56" y="1452.0" font-size="13" fill="#1f2933" text-anchor="start">PF 滑点、没成交</text>
+<circle cx="694" cy="1447.0" r="6" fill="#8a5a00" stroke="#8a5a00" stroke-width="1.6"/>
+<circle cx="849" cy="1447.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<text x="1145" y="1451.0" font-size="12" fill="#4b5563" text-anchor="middle">Execution</text>
+<circle cx="1359" cy="1447.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
+<line x1="40" y1="1462" x2="1440" y2="1462" stroke="#d5dbe1" stroke-width="0.7"/>
+<rect x="40" y="1468" width="1400" height="28" rx="4" fill="#e6ebf0" stroke="none"/>
+<text x="52" y="1487" font-size="14" fill="#1f2933" text-anchor="start" font-weight="600">09. Post-trade Risk &amp; Attribution</text>
+<text x="370" y="1487" font-size="13" fill="#66727f" text-anchor="start">赚的钱从哪里来</text>
+<text x="56" y="1516.0" font-size="13" fill="#1f2933" text-anchor="start">PF 收益、回撤、波动</text>
+<circle cx="694" cy="1511.0" r="6" fill="#8a5a00" stroke="#8a5a00" stroke-width="1.6"/>
+<circle cx="849" cy="1511.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<text x="1145" y="1515.0" font-size="12" fill="#4b5563" text-anchor="middle">Post-trade Risk</text>
+<circle cx="1235" cy="1511.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
+<circle cx="1297" cy="1511.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
+<circle cx="1359" cy="1511.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
+<line x1="40" y1="1526" x2="1440" y2="1526" stroke="#d5dbe1" stroke-width="0.7"/>
+<text x="56" y="1546.0" font-size="13" fill="#1f2933" text-anchor="start">PF 归因</text>
+<circle cx="694" cy="1541.0" r="6" fill="#8a5a00" stroke="#8a5a00" stroke-width="1.6"/>
+<circle cx="849" cy="1541.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<text x="1145" y="1545.0" font-size="12" fill="#4b5563" text-anchor="middle">Post-trade Risk</text>
+<circle cx="1359" cy="1541.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
+<circle cx="1297" cy="1541.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
+<line x1="40" y1="1556" x2="1440" y2="1556" stroke="#d5dbe1" stroke-width="0.7"/>
+<rect x="40" y="1562" width="1400" height="28" rx="4" fill="#e6ebf0" stroke="none"/>
+<text x="52" y="1581" font-size="14" fill="#1f2933" text-anchor="start" font-weight="600">10. IBKR Reconciliation</text>
+<text x="370" y="1581" font-size="13" fill="#66727f" text-anchor="start">我们算的和 IBKR 一样吗</text>
+<text x="56" y="1610.0" font-size="13" fill="#1f2933" text-anchor="start">PF OXS vs IBKR（空 = 没有 IBKR 数据）</text>
+<circle cx="694" cy="1605.0" r="6" fill="#8a5a00" stroke="#8a5a00" stroke-width="1.6"/>
+<circle cx="849" cy="1605.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<text x="1145" y="1609.0" font-size="12" fill="#4b5563" text-anchor="middle">Post-trade Risk</text>
+<circle cx="1359" cy="1605.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
+<line x1="40" y1="1620" x2="1440" y2="1620" stroke="#d5dbe1" stroke-width="0.7"/>
+<rect x="40" y="1626" width="1400" height="28" rx="4" fill="#e6ebf0" stroke="none"/>
+<text x="52" y="1645" font-size="14" fill="#1f2933" text-anchor="start" font-weight="600">11. Rebalance &amp; Deployment History</text>
+<text x="370" y="1645" font-size="13" fill="#66727f" text-anchor="start">过去每次调仓发生了什么</text>
+<text x="56" y="1674.0" font-size="13" fill="#1f2933" text-anchor="start">RB 调仓历史</text>
+<circle cx="694" cy="1669.0" r="6" fill="#8a5a00" stroke="#8a5a00" stroke-width="1.6"/>
+<circle cx="801" cy="1669.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<text x="1145" y="1673.0" font-size="12" fill="#4b5563" text-anchor="middle">Live</text>
+<circle cx="1297" cy="1669.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
+<circle cx="1359" cy="1669.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
+<circle cx="1421" cy="1669.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
+<line x1="40" y1="1684" x2="1440" y2="1684" stroke="#d5dbe1" stroke-width="0.7"/>
+<text x="56" y="1704.0" font-size="13" fill="#1f2933" text-anchor="start">PF deployment 切换结算</text>
+<circle cx="694" cy="1699.0" r="6" fill="#8a5a00" stroke="#8a5a00" stroke-width="1.6"/>
+<circle cx="849" cy="1699.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<text x="1145" y="1703.0" font-size="12" fill="#4b5563" text-anchor="middle">Post-trade Risk</text>
+<circle cx="1359" cy="1699.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
+<circle cx="1421" cy="1699.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
+<line x1="40" y1="1714" x2="1440" y2="1714" stroke="#d5dbe1" stroke-width="0.7"/>
+<text x="56" y="1734.0" font-size="13" fill="#1f2933" text-anchor="start">每个 deployment 的运行结果（次数）</text>
+<circle cx="694" cy="1729.0" r="6" fill="#8a5a00" stroke="#8a5a00" stroke-width="1.6"/>
+<circle cx="801" cy="1729.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<circle cx="849" cy="1729.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<circle cx="897" cy="1729.0" r="6" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="1.6"/>
+<text x="1145" y="1733.0" font-size="12" fill="#66727f" text-anchor="middle">不筛</text>
+<circle cx="1421" cy="1729.0" r="6" fill="#1b7f5c" stroke="#1b7f5c" stroke-width="1.6"/>
+<line x1="40" y1="1744" x2="1440" y2="1744" stroke="#d5dbe1" stroke-width="0.7"/>
+<text x="40" y="1776" font-size="12" fill="#66727f" text-anchor="start">RB 调仓 · PF 表现评估 · MD 行情数据更新 · FN Fed 新闻下载 · HY 经济假设 · DS 每日仿真。由 docs/render/dashboard_filters/build.py 从 infra/dashboards.py 生成，不手改。</text>
 </svg>

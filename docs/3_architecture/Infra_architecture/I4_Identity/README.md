@@ -22,7 +22,7 @@ IAM role 指 AWS 里给 container、AWS service 用的身份，每个 role 只�
 | task role `oxs-data-update` | oxs-data-update 的代码运行时用 | 读写 S3 的 `providers/`、`gold/`、`feature/`、`research/news/`；能列出桶里的文件名（Ⓗ，AD-10） | 不能读写 `strategy/`、`accounts/`；不能读 SSM |
 | task role `oxs-research` | oxs-research 的代码运行时用 | (1) 读写 S3 的 `research/`，读 `providers/fed/` 和 `gold/`（只读，PR 11）；能列出桶里的文件名，这样没有的文件读成没有，不是没权限（Ⓗ，AD-63）<br>(2) 调用 Bedrock 的 Amazon Nova Micro（`bedrock:InvokeModel`，只限 `amazon.nova-micro-v1:0` 的 foundation model ARN，Ⓢ，AD-61）<br>(3) 发送 trace：`xray:PutTraceSegments`，和只限 log group `/aws/bedrock-agentcore/runtimes/oxs-research` 的 `logs:CreateLogStream`、`logs:PutLogEvents`（Ⓤ，AD-67） | 不能读写 `strategy/`、`accounts/`；不能读 SSM |
 | task role `ib-gateway` | ib-gateway | 无（不访问任何 AWS 资源） | — |
-| EventBridge Scheduler 的 IAM role `oxs-scheduler` | EventBridge Scheduler | 只有 `ecs:RunTask`、`iam:PassRole`，限定在 oxs-live、oxs-data-update、oxs-research 和它们的 role（AD-26） | — |
+| EventBridge Scheduler 的 IAM role `oxs-scheduler` | EventBridge Scheduler | (1) 启动 oxs-live、oxs-data-update、oxs-research 的 task（`ecs:RunTask`，和限定在它们的 role 的 `iam:PassRole`，AD-26）<br>(2) 改 ib-gateway 的 desired count（`ecs:UpdateService`），按窗口启停 Gateway（AD-55） | — |
 | Lambda 的 IAM role `oxs-cost-stop` | Lambda `oxs-cost-stop`（AD-47） | (1) 列出、停用 schedule group `oxs-live-sg`、`oxs-research-sg` 里的 schedule；停用时要把 `oxs-scheduler` 交回给 schedule（`iam:PassRole`）<br>(2) 把 ib-gateway 的 desired count 改成 0（`ecs:UpdateService`）<br>(3) 往 CloudWatch Logs 写自己的日志 | 不能删除任何资源 |
 | Lambda 的 IAM role `oxs-research-stop` | Lambda `oxs-research-stop`（AD-65） | (1) 列出、停用 schedule group `oxs-research-sg` 里的 schedule；停用时要把 `oxs-scheduler` 交回给 schedule（`iam:PassRole`）<br>(2) 往 CloudWatch Logs 写自己的日志 | 不能删除任何资源；不能改 `oxs-live-sg` 和 ib-gateway |
 

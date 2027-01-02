@@ -21,10 +21,9 @@ AD、NFR、PD 编号（决策、非功能需求、待定）和故障模式见上
 | 运行单元 | 启动方式 | 架构 | image（ECR repository） | 命令 | 环境变量 | 规格（vCPU / 内存） | 运行时长、超时 | 失败后 | log group |
 |---|---|---|---|---|---|---|---|---|---|
 | ECS service `ib-gateway` | live 全天 desired count = 1；paper 阶段 schedule 4 在窗口内改成 1、窗口外 0（同一 IBKR 用户名同时只能有一个会话）；service discovery `ib-gateway.oxs.local` | x86_64（IBKR 只有 x64 安装包） | `ib-gateway`（linux/amd64）：社区 image gnzsnz/ib-gateway（IB Gateway + IBC + Xvfb，AD-44） | image 自带 | IBKR 用户名、密码（I5 安全） | 0.5 vCPU / 2 GB（AD-33） | live 一直运行，paper 阶段只在窗口内；每天 16:05（芝加哥时间，CME 每日休市内）由 IBC 在 container 里重启，不停 task（AD-45） | ECS service 保持 desired count 个在运行 | `/ecs/ib-gateway` |
-| ECS task `oxs-live` | schedule 1、2；每个请求启动一次，每次独立运行、互不重叠 | ARM64（Graviton） | `oxs`（linux/arm64）；1 个 container、无 sidecar | `rebalance {name} --submit`、`performance {name}` | `OXS_S3_BUCKET`、`IBKR_*` | 0.5 vCPU / 2 GB（AD-49） | 50 分钟后自己停止；task lock 60 分钟后过期，task 被强制停止时这个策略最多 60 分钟不能调仓，做日内调仓前要缩短 | 启动失败由 EventBridge 重试，最多 10 分钟（AD-28）；`rebalance --submit` 只在调仓时间点后 10 分钟内运行（AD-24） | `/ecs/oxs-live` |
-| ECS task `oxs-data-update` | schedule 3；每个交易日休市后一次 | ARM64（Graviton） | `oxs`（和 oxs-live 同一个） | `data_update_{provider}` | `IBKR_*`（I5 安全）；`data_update_fed` 不用 | 先用 1 vCPU / 4 GB，部署后按用量调整 | 没有时间限制；增量更新 | 整体重跑（每一步幂等）；启动失败由 EventBridge 重试，最多 10 分钟（AD-28） | `/ecs/oxs-data-update` |
+| ECS task `oxs-live` | schedule 1、2、6；每个请求启动一次，每次独立运行、互不重叠 | ARM64（Graviton） | `oxs`（linux/arm64）；1 个 container、无 sidecar | `rebalance {name} --submit`、`performance {name}`、`daily-sim {name}`（AD-71，不连 IBKR） | `OXS_S3_BUCKET`、`IBKR_*` | 0.5 vCPU / 2 GB（AD-49） | 50 分钟后自己停止；task lock 60 分钟后过期，task 被强制停止时这个策略最多 60 分钟不能调仓，做日内调仓前要缩短 | 启动失败由 EventBridge 重试，最多 10 分钟（AD-28）；`rebalance --submit` 只在调仓时间点后 10 分钟内运行（AD-24） | `/ecs/oxs-live` |
+| ECS task `oxs-data-update` | schedule 3；每个交易日休市后一次 | ARM64（Graviton） | `oxs`（和 oxs-live 同一个） | `data_update_{provider}` | `OXS_S3_BUCKET`、`IBKR_*`（I5 安全）；`data_update_fed` 不用 `IBKR_*` | 先用 1 vCPU / 4 GB，部署后按用量调整 | 没有时间限制；增量更新 | 整体重跑（每一步幂等）；启动失败由 EventBridge 重试，最多 10 分钟（AD-28） | `/ecs/oxs-data-update` |
 | ECS task `oxs-research` | schedule 5；每个交易日一次 | ARM64（Graviton） | `oxs-agent`（AD-67） | `research_hypothesis` | `OXS_S3_BUCKET`、发送 trace 的 `OTEL_*` 等（AD-67） | 0.5 vCPU / 2 GB（AD-63） | 每次约 5 分钟 | 不重试；当天的 token 到上限时标出触顶、正常结束（AD-61） | `/ecs/oxs-research` |
-| ECS task `daily_sim` | 未定义（PD-22） | 未定义 | 未定义 | 未定义 | 未定义 | 未定义 | 未定义 | 未定义 | 未定义 |
 
 - **重试和 client ID**：task 启动以后失败不自动重试（AD-28）；同时运行的程序每个策略、每种命令各一个固定的 client ID（AD-34）。
 - **rebalance 的时间点**：来自 `config.yaml` 的 `rebalance.times`；每个工作日都触发，不是调仓日就直接结束。
@@ -71,7 +70,7 @@ Developer 在本机 `infra/` 下运行 `npx aws-cdk deploy <stack> -c env=prod`�
 1. 按 `.env.example` 在 `.env` 填 `OXS_PROD_AWS_ACCOUNT`，`OXS_PROD_ALERT_EMAIL` 先留空（AD-42）；再运行 `npx aws-cdk deploy oxs-network oxs-identity -c env=prod`。
 2. 手动放入 IBKR 的用户名、密码和每个账户的账户号（AD-52）：`aws ssm put-parameter --name /oxs/ibkr/PAPER_TWS_USERID --type SecureString --value …`，`PAPER_TWS_PASSWORD` 同样（有 live 账户时再放 `LIVE_TWS_USERID`、`LIVE_TWS_PASSWORD`，AD-56）；`aws ssm put-parameter --name /oxs/ibkr/IBKR_STRATEGY_EXAMPLE_ACCOUNT_ID --type String --value DU…`。
 3. `npx aws-cdk deploy oxs-compute -c env=prod -c ib_gateway_count=0`：建出 ECR repository 和 log group，Gateway 先不启动。
-4. 在 `.env` 填 `OXS_PROD_ALERT_EMAIL`，`npx aws-cdk deploy oxs-ops -c env=prod`，在邮件里确认 SNS 订阅：Gateway 启动前先有告警和 $3 的自动停用；`oxs-ops` 的 metric filter 挂在第 3 步建出的 log group 上，所以排在第 3 步之后。
+4. 在 `.env` 填 `OXS_PROD_ALERT_EMAIL`，`npx aws-cdk deploy oxs-ops -c env=prod`，在邮件里确认 SNS 订阅：Gateway 启动前先有告警和 $10 的自动停用；`oxs-ops` 的 metric filter 挂在第 3 步建出的 log group 上，所以排在第 3 步之后。
 5. 在仓库根目录运行 `make ib-gateway-image`，把输出的 digest 写进 `cdk.json` 的 `ib_gateway_digest` 并提交，再运行 `make push-image`：oxs image 的 tag 是当前提交（AD-31），提交在推送之后会找不到 image。
 6. `npx aws-cdk deploy oxs-compute -c env=prod -c ib_gateway_count=1`：Gateway 启动并登录；查 `/ecs/ib-gateway` 的日志确认登录成功。paper 阶段 `cdk.json` 的 `ib_gateway_count` 是 0，`-c ib_gateway_count=1` 只为这次测试启动 Gateway，下一个窗口结束时会停（AD-55）；测完可以 `aws ecs update-service --cluster oxs --service ib-gateway --desired-count 0` 手动停。
 7. 用 `aws ecs run-task` 手动跑一次 `oxs-live` 的 dry run，确认能连上 Gateway、能读写 S3；再把 `schedules_enabled` 改成 true 并 deploy `oxs-compute`。
@@ -104,7 +103,7 @@ Developer 在本机 `infra/` 下运行 `npx aws-cdk deploy <stack> -c env=prod`�
 资源指本 domain 在 AWS 里实际建出的每个资源，包括 ECS cluster、task definition、service、ECR repository 和每条 schedule。表由 `make infra-resources` 先运行 `cdk synth`，再用 [render/resources.py](../render/resources.py) 读 `infra/cdk.out` 的 CloudFormation template 生成，和部署的资源一致；名字以这张表为准。
 
 <!-- resources:start -->
-本表由 `make infra-resources` 从 `cdk synth` 的 CloudFormation template 生成，共 31 个资源，不要手改。
+本表由 `make infra-resources` 从 `cdk synth` 的 CloudFormation template 生成，共 32 个资源，不要手改。
 
 | AWS service | 资源类型 | 名字 | 主要设置 | CDK 文件 |
 | --- | --- | --- | --- | --- |
@@ -117,6 +116,7 @@ Developer 在本机 `infra/` 下运行 `npx aws-cdk deploy <stack> -c env=prod`�
 | ECS | TaskDefinition | `oxs-data-update` | 1 vCPU / 4 GB，ARM64；1 个 container | `infra/compute_stack.py` |
 | ECS | TaskDefinition | `oxs-live` | 0.5 vCPU / 2 GB，ARM64；1 个 container | `infra/compute_stack.py` |
 | ECS | TaskDefinition | `oxs-research` | 0.5 vCPU / 2 GB，ARM64；1 个 container | `infra/compute_stack.py` |
+| EventBridge Scheduler | Schedule | `oxs-daily-sim-strategy_example` | cron(15 17 ? * MON-FRI *)（America/Chicago），ENABLED；strategy_example strategy_example daily simulation (paper) | `infra/compute_stack.py` |
 | EventBridge Scheduler | Schedule | `oxs-data-update-fed` | cron(45 16 ? * MON-FRI *)（America/Chicago），ENABLED；fed news data update | `infra/compute_stack.py` |
 | EventBridge Scheduler | Schedule | `oxs-data-update-ibkr` | cron(45 16 ? * MON-FRI *)（America/Chicago），ENABLED；ibkr data update | `infra/compute_stack.py` |
 | EventBridge Scheduler | Schedule | `oxs-gateway-start-0815` | cron(15 8 ? * MON-FRI *)（America/Chicago），ENABLED；ib-gateway desired count 1 | `infra/compute_stack.py` |

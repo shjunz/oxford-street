@@ -43,7 +43,7 @@ OXS_EXIT_CODES = "退出码：0 = 成功，1 = 没完成或被挡住（例如另
 
 # Tasks with an alert when they stop: task name -> (what it runs, lines on what to check first)
 TASKS = {
-    "oxs-live": ("实盘交易（rebalance、performance）", [
+    "oxs-live": ("实盘交易和每日仿真（rebalance、performance、daily-sim）", [
         OXS_EXIT_CODES,
         "调仓时间点后 10 分钟内可以手动重跑，过了就跳过这一轮（AD-24）",
     ]),

@@ -31,7 +31,7 @@ from aws_cdk import aws_ssm as ssm
 
 from deploy_config import (AGENT_REPOSITORY, CLUSTER, CONNECTION_KEYS, DATA_TASK, GATEWAY, GATEWAY_PORTS, GATEWAY_REPOSITORY,
                            LIVE_TASK, LOGIN_KEYS, OXS_REPOSITORY, RESEARCH_SCHEDULE_GROUP, RESEARCH_TASK, SCHEDULE_GROUP,
-                           TRACE_LOG_GROUP, TRACE_LOG_STREAM, env_name, gateway_windows, log_group, login_name, rebalance_schedules, ssm_name, trades)
+                           TRACE_LOG_GROUP, TRACE_LOG_STREAM, daily_sim_command, env_name, gateway_windows, log_group, login_name, rebalance_schedules, ssm_name, trades)
 from oxs.execution.rebalance_schedule import execution_rebalance_times
 
 # %%
@@ -71,6 +71,9 @@ DATA_UPDATE_CRON = "cron(45 16 ? * MON-FRI *)"
 PERFORMANCE_TIME = time(16, 15)
 DATA_UPDATE_TIME = time(16, 45)
 CLOSE_TIMEZONE = "America/Chicago"
+
+# daily-sim: half an hour after the data update starts, which takes about 3 minutes (AD-71)
+DAILY_SIM_CRON = "cron(15 17 ? * MON-FRI *)"
 
 # Data update command per provider; the news providers need no account and no gateway (AD-62)
 DATA_UPDATE_MODULES = {"ibkr": "oxs.etl.workflow.workflow_md"}
@@ -268,8 +271,8 @@ class ComputeStack(cdk.Stack):
     def _schedules(self, env_config, network, identity, strategies, data_accounts):
         """
         The schedule groups oxs-live-sg and oxs-research-sg, their role, one
-        schedule per rebalance time, per deployment's performance and per
-        provider's data update, and the oxs-research schedule.
+        schedule per rebalance time, per deployment's performance and daily
+        simulation and per provider's data update, and the oxs-research schedule.
 
         Parameters
         ----------
@@ -338,7 +341,9 @@ class ComputeStack(cdk.Stack):
                         maximum_event_age_in_seconds=RETRY_MAX_AGE, maximum_retry_attempts=RETRY_ATTEMPTS)))
 
         # Per deployment: one rebalance per time (AD-24 skips late ones) while it is active, one
-        # performance while it holds the account (AD-59); every command names the deployment
+        # performance and one daily simulation while it holds the account (AD-59, AD-71); every command
+        # names the deployment. oxs.simulation does not read the registry, so its command carries the
+        # deployment's account, mode, folder and capital
         live = ["python", "-m", "oxs.live"]
         for s in strategies:
             enabled = env_config.schedules_enabled and bool(s.paper["enabled"])
@@ -349,6 +354,8 @@ class ComputeStack(cdk.Stack):
                     f"{s.name} {s.owner} rebalance --submit")
             add(f"oxs-performance-{s.owner}", PERFORMANCE_CRON, CLOSE_TIMEZONE, self.live_task,
                 [*live, "performance", s.name, *deployment], enabled, f"{s.name} {s.owner} performance")
+            add(f"oxs-daily-sim-{s.owner}", DAILY_SIM_CRON, CLOSE_TIMEZONE, self.live_task,
+                daily_sim_command(s), enabled, f"{s.name} {s.owner} daily simulation ({s.deployment.mode})")
 
         # Per provider: the nightly data update
         for provider, account in sorted(data_accounts.items()):

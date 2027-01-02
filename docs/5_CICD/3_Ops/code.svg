@@ -496,6 +496,19 @@ z
 " clip-path="url(#pcb7eb56b0f)" style="fill: #0f766e"/>
    </g>
    <g id="patch_36">
+    <path d="M 1025.82 513.72 
+L 1137.456563 513.72 
+Q 1141.056562 513.72 1141.056562 517.32 
+L 1141.056562 526.68 
+Q 1141.056562 530.28 1137.456563 530.28 
+L 1025.82 530.28 
+Q 1022.22 530.28 1022.22 526.68 
+L 1022.22 517.32 
+Q 1022.22 513.72 1025.82 513.72 
+z
+" clip-path="url(#pcb7eb56b0f)" style="fill: #b4483c"/>
+   </g>
+   <g id="patch_37">
     <path d="M 889.2 535.32 
 L 1013.58 535.32 
 Q 1017.18 535.32 1017.18 538.92 
@@ -508,7 +521,7 @@ Q 885.6 535.32 889.2 535.32
 z
 " clip-path="url(#pcb7eb56b0f)" style="fill: #0f766e"/>
    </g>
-   <g id="patch_37">
+   <g id="patch_38">
     <path d="M 1025.82 535.32 
 L 1137.456563 535.32 
 Q 1141.056562 535.32 1141.056562 538.92 
@@ -521,7 +534,7 @@ Q 1022.22 535.32 1025.82 535.32
 z
 " clip-path="url(#pcb7eb56b0f)" style="fill: #b4483c"/>
    </g>
-   <g id="patch_38">
+   <g id="patch_39">
     <path d="M 889.2 578.52 
 L 1013.58 578.52 
 Q 1017.18 578.52 1017.18 582.12 
@@ -534,7 +547,7 @@ Q 885.6 578.52 889.2 578.52
 z
 " clip-path="url(#pcb7eb56b0f)" style="fill: #0f766e"/>
    </g>
-   <g id="patch_39">
+   <g id="patch_40">
     <path d="M 889.2 600.12 
 L 1013.58 600.12 
 Q 1017.18 600.12 1017.18 603.72 
@@ -547,7 +560,7 @@ Q 885.6 600.12 889.2 600.12
 z
 " clip-path="url(#pcb7eb56b0f)" style="fill: #0f766e"/>
    </g>
-   <g id="patch_40">
+   <g id="patch_41">
     <path d="M 889.2 621.72 
 L 1013.58 621.72 
 Q 1017.18 621.72 1017.18 625.32 
@@ -560,7 +573,7 @@ Q 885.6 621.72 889.2 621.72
 z
 " clip-path="url(#pcb7eb56b0f)" style="fill: #0f766e"/>
    </g>
-   <g id="patch_41">
+   <g id="patch_42">
     <path d="M 889.2 664.92 
 L 1003.805156 664.92 
 Q 1007.405156 664.92 1007.405156 668.52 
@@ -573,7 +586,7 @@ Q 885.6 664.92 889.2 664.92
 z
 " clip-path="url(#pcb7eb56b0f)" style="fill: #6b7b8c"/>
    </g>
-   <g id="patch_42">
+   <g id="patch_43">
     <path d="M 889.2 686.52 
 L 1003.805156 686.52 
 Q 1007.405156 686.52 1007.405156 690.12 
@@ -586,7 +599,7 @@ Q 885.6 686.52 889.2 686.52
 z
 " clip-path="url(#pcb7eb56b0f)" style="fill: #6b7b8c"/>
    </g>
-   <g id="patch_43">
+   <g id="patch_44">
     <path d="M 889.2 708.12 
 L 1003.805156 708.12 
 Q 1007.405156 708.12 1007.405156 711.72 
@@ -599,7 +612,7 @@ Q 885.6 708.12 889.2 708.12
 z
 " clip-path="url(#pcb7eb56b0f)" style="fill: #6b7b8c"/>
    </g>
-   <g id="patch_44">
+   <g id="patch_45">
     <path d="M 889.2 729.72 
 L 1013.58 729.72 
 Q 1017.18 729.72 1017.18 733.32 
@@ -612,7 +625,7 @@ Q 885.6 729.72 889.2 729.72
 z
 " clip-path="url(#pcb7eb56b0f)" style="fill: #0f766e"/>
    </g>
-   <g id="patch_45">
+   <g id="patch_46">
     <path d="M 1025.82 729.72 
 L 1137.456563 729.72 
 Q 1141.056562 729.72 1141.056562 733.32 
@@ -625,7 +638,7 @@ Q 1022.22 729.72 1025.82 729.72
 z
 " clip-path="url(#pcb7eb56b0f)" style="fill: #b4483c"/>
    </g>
-   <g id="patch_46">
+   <g id="patch_47">
     <path d="M 889.2 751.32 
 L 1000.836562 751.32 
 Q 1004.436563 751.32 1004.436563 754.92 
@@ -638,7 +651,7 @@ Q 885.6 751.32 889.2 751.32
 z
 " clip-path="url(#pcb7eb56b0f)" style="fill: #b4483c"/>
    </g>
-   <g id="patch_47">
+   <g id="patch_48">
     <path d="M 889.2 772.92 
 L 1000.836562 772.92 
 Q 1004.436563 772.92 1004.436563 776.52 
@@ -651,7 +664,7 @@ Q 885.6 772.92 889.2 772.92
 z
 " clip-path="url(#pcb7eb56b0f)" style="fill: #b4483c"/>
    </g>
-   <g id="patch_48">
+   <g id="patch_49">
     <path d="M 889.2 794.52 
 L 1003.805156 794.52 
 Q 1007.405156 794.52 1007.405156 798.12 
@@ -664,7 +677,7 @@ Q 885.6 794.52 889.2 794.52
 z
 " clip-path="url(#pcb7eb56b0f)" style="fill: #6b7b8c"/>
    </g>
-   <g id="patch_49">
+   <g id="patch_50">
     <path d="M 1016.045156 794.52 
 L 1140.425156 794.52 
 Q 1144.025156 794.52 1144.025156 798.12 
@@ -677,7 +690,7 @@ Q 1012.445156 794.52 1016.045156 794.52
 z
 " clip-path="url(#pcb7eb56b0f)" style="fill: #0f766e"/>
    </g>
-   <g id="patch_50">
+   <g id="patch_51">
     <path d="M 889.2 816.12 
 L 1003.805156 816.12 
 Q 1007.405156 816.12 1007.405156 819.72 
@@ -690,7 +703,7 @@ Q 885.6 816.12 889.2 816.12
 z
 " clip-path="url(#pcb7eb56b0f)" style="fill: #6b7b8c"/>
    </g>
-   <g id="patch_51">
+   <g id="patch_52">
     <path d="M 889.2 837.72 
 L 1003.805156 837.72 
 Q 1007.405156 837.72 1007.405156 841.32 
@@ -703,7 +716,7 @@ Q 885.6 837.72 889.2 837.72
 z
 " clip-path="url(#pcb7eb56b0f)" style="fill: #6b7b8c"/>
    </g>
-   <g id="patch_52">
+   <g id="patch_53">
     <path d="M 57.6 995.76 
 L 207.7 995.76 
 Q 211.3 995.76 211.3 999.36 
@@ -716,7 +729,7 @@ Q 54 995.76 57.6 995.76
 z
 " clip-path="url(#pcb7eb56b0f)" style="fill: #0f766e"/>
    </g>
-   <g id="patch_53">
+   <g id="patch_54">
     <path d="M 57.6 1155.24 
 L 192.124688 1155.24 
 Q 195.724688 1155.24 195.724688 1158.84 
@@ -16852,6 +16865,29 @@ z
     </g>
    </g>
    <g id="text_51">
+    <!-- Risk &amp; Trader（gsh） -->
+    <g style="fill: #ffffff" transform="translate(1030.14 525.024141) scale(0.09 -0.09)">
+     <use xlink:href="#HiraginoSansGB-W6-33"/>
+     <use xlink:href="#HiraginoSansGB-W6-4a" transform="translate(77.296875 0)"/>
+     <use xlink:href="#HiraginoSansGB-W6-54" transform="translate(104.390625 0)"/>
+     <use xlink:href="#HiraginoSansGB-W6-4c" transform="translate(163.6875 0)"/>
+     <use xlink:href="#HiraginoSansGB-W6-1" transform="translate(228.890625 0)"/>
+     <use xlink:href="#HiraginoSansGB-W6-7" transform="translate(262.1875 0)"/>
+     <use xlink:href="#HiraginoSansGB-W6-1" transform="translate(348.1875 0)"/>
+     <use xlink:href="#HiraginoSansGB-W6-35" transform="translate(381.484375 0)"/>
+     <use xlink:href="#HiraginoSansGB-W6-53" transform="translate(452.390625 0)"/>
+     <use xlink:href="#HiraginoSansGB-W6-42" transform="translate(501.59375 0)"/>
+     <use xlink:href="#HiraginoSansGB-W6-45" transform="translate(565 0)"/>
+     <use xlink:href="#HiraginoSansGB-W6-46" transform="translate(635.703125 0)"/>
+     <use xlink:href="#HiraginoSansGB-W6-53" transform="translate(699.40625 0)"/>
+     <use xlink:href="#HiraginoSansGB-W6-10d" transform="translate(748.609375 0)"/>
+     <use xlink:href="#HiraginoSansGB-W6-48" transform="translate(848.609375 0)"/>
+     <use xlink:href="#HiraginoSansGB-W6-54" transform="translate(917.8125 0)"/>
+     <use xlink:href="#HiraginoSansGB-W6-49" transform="translate(977.109375 0)"/>
+     <use xlink:href="#HiraginoSansGB-W6-10e" transform="translate(1044.40625 0)"/>
+    </g>
+   </g>
+   <g id="text_52">
     <!-- storage.py -->
     <g style="fill: #1b2430" transform="translate(230.4 546.960156) scale(0.1 -0.1)">
      <use xlink:href="#HiraginoSansGB-W6-54"/>
@@ -16866,7 +16902,7 @@ z
      <use xlink:href="#HiraginoSansGB-W6-5a" transform="translate(513.015625 0)"/>
     </g>
    </g>
-   <g id="text_52">
+   <g id="text_53">
     <!-- 所有文件读写的入口：有 OXS_S3_BUCKET 就用 S3，没有就用本机；只… -->
     <g style="fill: #1b2430" transform="translate(511.2 547.339844) scale(0.1 -0.1)">
      <defs>
@@ -17347,7 +17383,7 @@ z
      <use xlink:href="#HiraginoSansGB-W3-6c" transform="translate(3307.90625 0)"/>
     </g>
    </g>
-   <g id="text_53">
+   <g id="text_54">
     <!-- Researcher &amp; PM（zsj） -->
     <g style="fill: #ffffff" transform="translate(893.52 546.624141) scale(0.09 -0.09)">
      <use xlink:href="#HiraginoSansGB-W6-33"/>
@@ -17372,7 +17408,7 @@ z
      <use xlink:href="#HiraginoSansGB-W6-10e" transform="translate(1186 0)"/>
     </g>
    </g>
-   <g id="text_54">
+   <g id="text_55">
     <!-- Risk &amp; Trader（gsh） -->
     <g style="fill: #ffffff" transform="translate(1030.14 546.624141) scale(0.09 -0.09)">
      <use xlink:href="#HiraginoSansGB-W6-33"/>
@@ -17395,7 +17431,7 @@ z
      <use xlink:href="#HiraginoSansGB-W6-10e" transform="translate(1044.40625 0)"/>
     </g>
    </g>
-   <g id="text_55">
+   <g id="text_56">
     <!-- agent_hypothesis -->
     <g style="fill: #44566c" transform="translate(54 590.583203) scale(0.13 -0.13)">
      <use xlink:href="#HiraginoSansGB-W6-42"/>
@@ -17416,7 +17452,7 @@ z
      <use xlink:href="#HiraginoSansGB-W6-54" transform="translate(886.109375 0)"/>
     </g>
    </g>
-   <g id="text_56">
+   <g id="text_57">
     <!-- 3 个文件 -->
     <g style="fill: #6b7b8c" transform="translate(54 606.1825) scale(0.095 -0.095)">
      <use xlink:href="#HiraginoSansGB-W3-14"/>
@@ -17426,7 +17462,7 @@ z
      <use xlink:href="#HiraginoSansGB-W3-871" transform="translate(299 0)"/>
     </g>
    </g>
-   <g id="text_57">
+   <g id="text_58">
     <!-- __main__.py -->
     <g style="fill: #1b2430" transform="translate(230.4 590.160156) scale(0.1 -0.1)">
      <use xlink:href="#HiraginoSansGB-W6-40"/>
@@ -17442,7 +17478,7 @@ z
      <use xlink:href="#HiraginoSansGB-W6-5a" transform="translate(558.21875 0)"/>
     </g>
    </g>
-   <g id="text_58">
+   <g id="text_59">
     <!-- 命令行：run（经 run_task 运行）、list、review；oxs-research 的入口 -->
     <g style="fill: #1b2430" transform="translate(511.2 590.539844) scale(0.1 -0.1)">
      <defs>
@@ -17524,7 +17560,7 @@ z
      <use xlink:href="#HiraginoSansGB-W3-967" transform="translate(3186.671875 0)"/>
     </g>
    </g>
-   <g id="text_59">
+   <g id="text_60">
     <!-- Researcher &amp; PM（zsj） -->
     <g style="fill: #ffffff" transform="translate(893.52 589.824141) scale(0.09 -0.09)">
      <use xlink:href="#HiraginoSansGB-W6-33"/>
@@ -17549,7 +17585,7 @@ z
      <use xlink:href="#HiraginoSansGB-W6-10e" transform="translate(1186 0)"/>
     </g>
    </g>
-   <g id="text_60">
+   <g id="text_61">
     <!-- common/chat_agent.py -->
     <g style="fill: #1b2430" transform="translate(230.4 611.760156) scale(0.1 -0.1)">
      <use xlink:href="#HiraginoSansGB-W6-44"/>
@@ -17574,7 +17610,7 @@ z
      <use xlink:href="#HiraginoSansGB-W6-5a" transform="translate(1209.625 0)"/>
     </g>
    </g>
-   <g id="text_61">
+   <g id="text_62">
     <!-- 用 LangChain 跑一个 agent；每次调用前查费用上限，调用后把费用和内… -->
     <g style="fill: #1b2430" transform="translate(511.2 611.754688) scale(0.1 -0.1)">
      <defs>
@@ -18193,7 +18229,7 @@ z
      <use xlink:href="#HiraginoSansGB-W3-6c" transform="translate(3305.265625 0)"/>
     </g>
    </g>
-   <g id="text_62">
+   <g id="text_63">
     <!-- Researcher &amp; PM（zsj） -->
     <g style="fill: #ffffff" transform="translate(893.52 611.424141) scale(0.09 -0.09)">
      <use xlink:href="#HiraginoSansGB-W6-33"/>
@@ -18218,7 +18254,7 @@ z
      <use xlink:href="#HiraginoSansGB-W6-10e" transform="translate(1186 0)"/>
     </g>
    </g>
-   <g id="text_63">
+   <g id="text_64">
     <!-- common/llm.py -->
     <g style="fill: #1b2430" transform="translate(230.4 633.360156) scale(0.1 -0.1)">
      <use xlink:href="#HiraginoSansGB-W6-44"/>
@@ -18236,7 +18272,7 @@ z
      <use xlink:href="#HiraginoSansGB-W6-5a" transform="translate(770.78125 0)"/>
     </g>
    </g>
-   <g id="text_64">
+   <g id="text_65">
     <!-- Converse API，每次发一段对话和几个工具，toolChoice 让模型只用工具… -->
     <g style="fill: #1b2430" transform="translate(511.2 633.8) scale(0.1 -0.1)">
      <defs>
@@ -18658,7 +18694,7 @@ z
      <use xlink:href="#HiraginoSansGB-W3-6c" transform="translate(3328.890625 0)"/>
     </g>
    </g>
-   <g id="text_65">
+   <g id="text_66">
     <!-- Researcher &amp; PM（zsj） -->
     <g style="fill: #ffffff" transform="translate(893.52 633.024141) scale(0.09 -0.09)">
      <use xlink:href="#HiraginoSansGB-W6-33"/>
@@ -18683,7 +18719,7 @@ z
      <use xlink:href="#HiraginoSansGB-W6-10e" transform="translate(1186 0)"/>
     </g>
    </g>
-   <g id="text_66">
+   <g id="text_67">
     <!-- fund -->
     <g style="fill: #44566c" transform="translate(54 677.555) scale(0.13 -0.13)">
      <use xlink:href="#HiraginoSansGB-W6-47"/>
@@ -18692,7 +18728,7 @@ z
      <use xlink:href="#HiraginoSansGB-W6-45" transform="translate(182.296875 0)"/>
     </g>
    </g>
-   <g id="text_67">
+   <g id="text_68">
     <!-- 9 个文件 -->
     <g style="fill: #6b7b8c" transform="translate(54 692.5825) scale(0.095 -0.095)">
      <defs>
@@ -18731,7 +18767,7 @@ z
      <use xlink:href="#HiraginoSansGB-W3-871" transform="translate(299 0)"/>
     </g>
    </g>
-   <g id="text_68">
+   <g id="text_69">
     <!-- __main__.py -->
     <g style="fill: #1b2430" transform="translate(230.4 676.560156) scale(0.1 -0.1)">
      <use xlink:href="#HiraginoSansGB-W6-40"/>
@@ -18747,7 +18783,7 @@ z
      <use xlink:href="#HiraginoSansGB-W6-5a" transform="translate(558.21875 0)"/>
     </g>
    </g>
-   <g id="text_69">
+   <g id="text_70">
     <!-- 命令行：flow 录入入金、赎回、更正，scorecard、statement 生成报告 -->
     <g style="fill: #1b2430" transform="translate(511.2 677) scale(0.1 -0.1)">
      <defs>
@@ -19212,7 +19248,7 @@ z
      <use xlink:href="#HiraginoSansGB-W3-6e1" transform="translate(3170.984375 0)"/>
     </g>
    </g>
-   <g id="text_70">
+   <g id="text_71">
     <!-- Account Owner（zsj） -->
     <g style="fill: #ffffff" transform="translate(893.52 676.224141) scale(0.09 -0.09)">
      <defs>
@@ -19261,7 +19297,7 @@ z
      <use xlink:href="#HiraginoSansGB-W6-10e" transform="translate(1077.390625 0)"/>
     </g>
    </g>
-   <g id="text_71">
+   <g id="text_72">
     <!-- workflow_fs.py -->
     <g style="fill: #1b2430" transform="translate(230.4 698.160156) scale(0.1 -0.1)">
      <use xlink:href="#HiraginoSansGB-W6-58"/>
@@ -19280,7 +19316,7 @@ z
      <use xlink:href="#HiraginoSansGB-W6-5a" transform="translate(748.40625 0)"/>
     </g>
    </g>
-   <g id="text_72">
+   <g id="text_73">
     <!-- Workflow_FS：读输入、算净值和份额、写报告；每次从第一天重算，- -aso… -->
     <g style="fill: #1b2430" transform="translate(511.2 698.539844) scale(0.1 -0.1)">
      <defs>
@@ -19910,7 +19946,7 @@ z
      <use xlink:href="#HiraginoSansGB-W3-6c" transform="translate(3390.5 0)"/>
     </g>
    </g>
-   <g id="text_73">
+   <g id="text_74">
     <!-- Account Owner（zsj） -->
     <g style="fill: #ffffff" transform="translate(893.52 697.824141) scale(0.09 -0.09)">
      <use xlink:href="#HiraginoSansGB-W6-22"/>
@@ -19933,7 +19969,7 @@ z
      <use xlink:href="#HiraginoSansGB-W6-10e" transform="translate(1077.390625 0)"/>
     </g>
    </g>
-   <g id="text_74">
+   <g id="text_75">
     <!-- fund_files.py -->
     <g style="fill: #1b2430" transform="translate(230.4 719.760156) scale(0.1 -0.1)">
      <use xlink:href="#HiraginoSansGB-W6-47"/>
@@ -19951,7 +19987,7 @@ z
      <use xlink:href="#HiraginoSansGB-W6-5a" transform="translate(626.09375 0)"/>
     </g>
    </g>
-   <g id="text_75">
+   <g id="text_76">
     <!-- 基金的设置、投资人、资金进出（只追加）；保存结果表和发出去的报告 -->
     <g style="fill: #1b2430" transform="translate(511.2 720.189844) scale(0.1 -0.1)">
      <defs>
@@ -20799,7 +20835,7 @@ z
      <use xlink:href="#HiraginoSansGB-W3-6e1" transform="translate(3100 0)"/>
     </g>
    </g>
-   <g id="text_76">
+   <g id="text_77">
     <!-- Account Owner（zsj） -->
     <g style="fill: #ffffff" transform="translate(893.52 719.424141) scale(0.09 -0.09)">
      <use xlink:href="#HiraginoSansGB-W6-22"/>
@@ -20822,7 +20858,7 @@ z
      <use xlink:href="#HiraginoSansGB-W6-10e" transform="translate(1077.390625 0)"/>
     </g>
    </g>
-   <g id="text_77">
+   <g id="text_78">
     <!-- strategy_results.py -->
     <g style="fill: #1b2430" transform="translate(230.4 741.360156) scale(0.1 -0.1)">
      <use xlink:href="#HiraginoSansGB-W6-54"/>
@@ -20846,7 +20882,7 @@ z
      <use xlink:href="#HiraginoSansGB-W6-5a" transform="translate(971.921875 0)"/>
     </g>
    </g>
-   <g id="text_78">
+   <g id="text_79">
     <!-- 每个策略的每日盈亏和资金：live、paper 读 strategy-pnl.csv，backtes… -->
     <g style="fill: #1b2430" transform="translate(511.2 741.345313) scale(0.1 -0.1)">
      <defs>
@@ -21054,7 +21090,7 @@ z
      <use xlink:href="#HiraginoSansGB-W3-6c" transform="translate(3290.90625 0)"/>
     </g>
    </g>
-   <g id="text_79">
+   <g id="text_80">
     <!-- Researcher &amp; PM（zsj） -->
     <g style="fill: #ffffff" transform="translate(893.52 741.024141) scale(0.09 -0.09)">
      <use xlink:href="#HiraginoSansGB-W6-33"/>
@@ -21079,7 +21115,7 @@ z
      <use xlink:href="#HiraginoSansGB-W6-10e" transform="translate(1186 0)"/>
     </g>
    </g>
-   <g id="text_80">
+   <g id="text_81">
     <!-- Risk &amp; Trader（gsh） -->
     <g style="fill: #ffffff" transform="translate(1030.14 741.024141) scale(0.09 -0.09)">
      <use xlink:href="#HiraginoSansGB-W6-33"/>
@@ -21102,7 +21138,7 @@ z
      <use xlink:href="#HiraginoSansGB-W6-10e" transform="translate(1044.40625 0)"/>
     </g>
    </g>
-   <g id="text_81">
+   <g id="text_82">
     <!-- accounting.py -->
     <g style="fill: #1b2430" transform="translate(230.4 762.960156) scale(0.1 -0.1)">
      <use xlink:href="#HiraginoSansGB-W6-42"/>
@@ -21120,7 +21156,7 @@ z
      <use xlink:href="#HiraginoSansGB-W6-5a" transform="translate(694.796875 0)"/>
     </g>
    </g>
-   <g id="text_82">
+   <g id="text_83">
     <!-- 每份价格；每笔入金单独算份额、管理费、高水位和业绩报酬；赎回先赎最… -->
     <g style="fill: #1b2430" transform="translate(511.2 763.389844) scale(0.1 -0.1)">
      <defs>
@@ -22102,7 +22138,7 @@ z
      <use xlink:href="#HiraginoSansGB-W3-6c" transform="translate(3300 0)"/>
     </g>
    </g>
-   <g id="text_83">
+   <g id="text_84">
     <!-- Risk &amp; Trader（gsh） -->
     <g style="fill: #ffffff" transform="translate(893.52 762.624141) scale(0.09 -0.09)">
      <use xlink:href="#HiraginoSansGB-W6-33"/>
@@ -22125,7 +22161,7 @@ z
      <use xlink:href="#HiraginoSansGB-W6-10e" transform="translate(1044.40625 0)"/>
     </g>
    </g>
-   <g id="text_84">
+   <g id="text_85">
     <!-- figures.py -->
     <g style="fill: #1b2430" transform="translate(230.4 784.560156) scale(0.1 -0.1)">
      <use xlink:href="#HiraginoSansGB-W6-47"/>
@@ -22140,7 +22176,7 @@ z
      <use xlink:href="#HiraginoSansGB-W6-5a" transform="translate(481.296875 0)"/>
     </g>
    </g>
-   <g id="text_85">
+   <g id="text_86">
     <!-- 收益、波动、Sharpe、回撤、VaR、和基准的比较、资金加权收益；不满一… -->
     <g style="fill: #1b2430" transform="translate(511.2 784.579688) scale(0.1 -0.1)">
      <defs>
@@ -22851,7 +22887,7 @@ z
      <use xlink:href="#HiraginoSansGB-W3-6c" transform="translate(3354.40625 0)"/>
     </g>
    </g>
-   <g id="text_86">
+   <g id="text_87">
     <!-- Risk &amp; Trader（gsh） -->
     <g style="fill: #ffffff" transform="translate(893.52 784.224141) scale(0.09 -0.09)">
      <use xlink:href="#HiraginoSansGB-W6-33"/>
@@ -22874,7 +22910,7 @@ z
      <use xlink:href="#HiraginoSansGB-W6-10e" transform="translate(1044.40625 0)"/>
     </g>
    </g>
-   <g id="text_87">
+   <g id="text_88">
     <!-- scorecard.py -->
     <g style="fill: #1b2430" transform="translate(230.4 806.160156) scale(0.1 -0.1)">
      <use xlink:href="#HiraginoSansGB-W6-54"/>
@@ -22891,7 +22927,7 @@ z
      <use xlink:href="#HiraginoSansGB-W6-5a" transform="translate(645.3125 0)"/>
     </g>
    </g>
-   <g id="text_88">
+   <g id="text_89">
     <!-- 基金 Scorecard PDF：基金介绍、钱怎么运作、为什么、业绩、风险、费… -->
     <g style="fill: #1b2430" transform="translate(511.2 806.6) scale(0.1 -0.1)">
      <defs>
@@ -23475,7 +23511,7 @@ z
      <use xlink:href="#HiraginoSansGB-W3-6c" transform="translate(3280.6875 0)"/>
     </g>
    </g>
-   <g id="text_89">
+   <g id="text_90">
     <!-- Account Owner（zsj） -->
     <g style="fill: #ffffff" transform="translate(893.52 805.824141) scale(0.09 -0.09)">
      <use xlink:href="#HiraginoSansGB-W6-22"/>
@@ -23498,7 +23534,7 @@ z
      <use xlink:href="#HiraginoSansGB-W6-10e" transform="translate(1077.390625 0)"/>
     </g>
    </g>
-   <g id="text_90">
+   <g id="text_91">
     <!-- Researcher &amp; PM（zsj） -->
     <g style="fill: #ffffff" transform="translate(1020.365156 805.824141) scale(0.09 -0.09)">
      <use xlink:href="#HiraginoSansGB-W6-33"/>
@@ -23523,7 +23559,7 @@ z
      <use xlink:href="#HiraginoSansGB-W6-10e" transform="translate(1186 0)"/>
     </g>
    </g>
-   <g id="text_91">
+   <g id="text_92">
     <!-- statement.py -->
     <g style="fill: #1b2430" transform="translate(230.4 827.760156) scale(0.1 -0.1)">
      <use xlink:href="#HiraginoSansGB-W6-54"/>
@@ -23540,7 +23576,7 @@ z
      <use xlink:href="#HiraginoSansGB-W6-5a" transform="translate(646.421875 0)"/>
     </g>
    </g>
-   <g id="text_92">
+   <g id="text_93">
     <!-- 投资人对账单 PDF：钱在哪个策略、买了什么、为什么；市值怎么变的、收… -->
     <g style="fill: #1b2430" transform="translate(511.2 828.189844) scale(0.1 -0.1)">
      <defs>
@@ -23768,7 +23804,7 @@ z
      <use xlink:href="#HiraginoSansGB-W3-6c" transform="translate(3335.5 0)"/>
     </g>
    </g>
-   <g id="text_93">
+   <g id="text_94">
     <!-- Account Owner（zsj） -->
     <g style="fill: #ffffff" transform="translate(893.52 827.424141) scale(0.09 -0.09)">
      <use xlink:href="#HiraginoSansGB-W6-22"/>
@@ -23791,7 +23827,7 @@ z
      <use xlink:href="#HiraginoSansGB-W6-10e" transform="translate(1077.390625 0)"/>
     </g>
    </g>
-   <g id="text_94">
+   <g id="text_95">
     <!-- report_page.py -->
     <g style="fill: #1b2430" transform="translate(230.4 849.360156) scale(0.1 -0.1)">
      <use xlink:href="#HiraginoSansGB-W6-53"/>
@@ -23810,7 +23846,7 @@ z
      <use xlink:href="#HiraginoSansGB-W6-5a" transform="translate(758.625 0)"/>
     </g>
    </g>
-   <g id="text_95">
+   <g id="text_96">
     <!-- 两份 PDF 共用的页眉、模拟标记、图和表格 -->
     <g style="fill: #1b2430" transform="translate(511.2 849.8) scale(0.1 -0.1)">
      <defs>
@@ -24272,7 +24308,7 @@ z
      <use xlink:href="#HiraginoSansGB-W3-6ec" transform="translate(1868.796875 0)"/>
     </g>
    </g>
-   <g id="text_96">
+   <g id="text_97">
     <!-- Account Owner（zsj） -->
     <g style="fill: #ffffff" transform="translate(893.52 849.024141) scale(0.09 -0.09)">
      <use xlink:href="#HiraginoSansGB-W6-22"/>
@@ -24295,7 +24331,7 @@ z
      <use xlink:href="#HiraginoSansGB-W6-10e" transform="translate(1077.390625 0)"/>
     </g>
    </g>
-   <g id="text_97">
+   <g id="text_98">
     <!-- 其他：infra/、.github/、.claude/、Makefile，以及没有登记负责岗位的代码 -->
     <g style="fill: #1b2430" transform="translate(54 892.896172) scale(0.11 -0.11)">
      <defs>
@@ -24879,7 +24915,7 @@ z
      <use xlink:href="#HiraginoSansGB-W6-a92" transform="translate(3520.90625 0)"/>
     </g>
    </g>
-   <g id="text_98">
+   <g id="text_99">
     <!-- 2 -->
     <g style="fill: #ffffff" transform="translate(44.331797 943.1) scale(0.13 -0.13)">
      <defs>
@@ -24911,7 +24947,7 @@ z
      <use xlink:href="#HiraginoSansGB-W6-13"/>
     </g>
    </g>
-   <g id="text_99">
+   <g id="text_100">
     <!-- 不归你，要改先找负责人 -->
     <g style="fill: #0b3c49" transform="translate(72 943.86) scale(0.15 -0.15)">
      <defs>
@@ -25055,7 +25091,7 @@ z
      <use xlink:href="#HiraginoSansGB-W6-ca6" transform="translate(1000 0)"/>
     </g>
    </g>
-   <g id="text_100">
+   <g id="text_101">
     <!-- README 和 docs/ 谁都可以改；docs/8_Project_Management/ 里每个人的文件夹归那个人 -->
     <g style="fill: #6b7b8c" transform="translate(72 963.160078) scale(0.105 -0.105)">
      <defs>
@@ -25480,7 +25516,7 @@ z
      <use xlink:href="#HiraginoSansGB-W3-ca6" transform="translate(4166.046875 0)"/>
     </g>
    </g>
-   <g id="text_101">
+   <g id="text_102">
     <!-- Researcher &amp; PM（zsj） -->
     <g style="fill: #ffffff" transform="translate(61.92 1010.256172) scale(0.11 -0.11)">
      <use xlink:href="#HiraginoSansGB-W6-33"/>
@@ -25505,7 +25541,7 @@ z
      <use xlink:href="#HiraginoSansGB-W6-10e" transform="translate(1186 0)"/>
     </g>
    </g>
-   <g id="text_102">
+   <g id="text_103">
     <!-- 整个模块：strategy、etl、research -->
     <g style="fill: #1b2430" transform="translate(266.4 1005.640078) scale(0.105 -0.105)">
      <defs>
@@ -25656,7 +25692,7 @@ z
      <use xlink:href="#HiraginoSansGB-W3-49" transform="translate(1604.703125 0)"/>
     </g>
    </g>
-   <g id="text_103">
+   <g id="text_104">
     <!-- simulation 里的：__main__.py、workflow/workflow_bt.py、backtest_returns.py、simulation_engine.py、simulation_report.py、sample_split.py、performance_metrics.py、 -->
     <g style="fill: #1b2430" transform="translate(266.4 1023.415078) scale(0.105 -0.105)">
      <use xlink:href="#HiraginoSansGB-W3-54"/>
@@ -25812,7 +25848,7 @@ z
      <use xlink:href="#HiraginoSansGB-W3-61" transform="translate(8217.9375 0)"/>
     </g>
    </g>
-   <g id="text_104">
+   <g id="text_105">
     <!-- report_table.py -->
     <g style="fill: #1b2430" transform="translate(266.4 1037.590078) scale(0.105 -0.105)">
      <use xlink:href="#HiraginoSansGB-W3-53"/>
@@ -25832,7 +25868,7 @@ z
      <use xlink:href="#HiraginoSansGB-W3-5a" transform="translate(693.296875 0)"/>
     </g>
    </g>
-   <g id="text_105">
+   <g id="text_106">
     <!-- live 里的：backtest_returns.py -->
     <g style="fill: #1b2430" transform="translate(266.4 1055.365078) scale(0.105 -0.105)">
      <use xlink:href="#HiraginoSansGB-W3-4d"/>
@@ -25864,7 +25900,7 @@ z
      <use xlink:href="#HiraginoSansGB-W3-5a" transform="translate(1421.890625 0)"/>
     </g>
    </g>
-   <g id="text_106">
+   <g id="text_107">
     <!-- execution 里的：rebalance_sessions.py -->
     <g style="fill: #1b2430" transform="translate(266.4 1073.140078) scale(0.105 -0.105)">
      <use xlink:href="#HiraginoSansGB-W3-46"/>
@@ -25903,7 +25939,7 @@ z
      <use xlink:href="#HiraginoSansGB-W3-5a" transform="translate(1854.859375 0)"/>
     </g>
    </g>
-   <g id="text_107">
+   <g id="text_108">
     <!-- risk/post_trade 里的：live_report.py -->
     <g style="fill: #1b2430" transform="translate(266.4 1090.915078) scale(0.105 -0.105)">
      <use xlink:href="#HiraginoSansGB-W3-53"/>
@@ -25941,7 +25977,7 @@ z
      <use xlink:href="#HiraginoSansGB-W3-5a" transform="translate(1702.203125 0)"/>
     </g>
    </g>
-   <g id="text_108">
+   <g id="text_109">
     <!-- agent_hypothesis 里的：config.yaml、workflow_hy.py、agents/supervisor.py、agents/hypothesis.py、agents/critic.py、engines/native.py、engines/graph.py、common/desk.py、 -->
     <g style="fill: #1b2430" transform="translate(266.4 1108.690078) scale(0.105 -0.105)">
      <use xlink:href="#HiraginoSansGB-W3-42"/>
@@ -26102,7 +26138,7 @@ z
      <use xlink:href="#HiraginoSansGB-W3-61" transform="translate(8692.4375 0)"/>
     </g>
    </g>
-   <g id="text_109">
+   <g id="text_110">
     <!-- review.py -->
     <g style="fill: #1b2430" transform="translate(266.4 1122.865078) scale(0.105 -0.105)">
      <use xlink:href="#HiraginoSansGB-W3-53"/>
@@ -26116,7 +26152,7 @@ z
      <use xlink:href="#HiraginoSansGB-W3-5a" transform="translate(404.5 0)"/>
     </g>
    </g>
-   <g id="text_110">
+   <g id="text_111">
     <!-- Risk &amp; Trader（gsh） -->
     <g style="fill: #ffffff" transform="translate(61.92 1169.736172) scale(0.11 -0.11)">
      <use xlink:href="#HiraginoSansGB-W6-33"/>
@@ -26139,7 +26175,7 @@ z
      <use xlink:href="#HiraginoSansGB-W6-10e" transform="translate(1044.40625 0)"/>
     </g>
    </g>
-   <g id="text_111">
+   <g id="text_112">
     <!-- 整个模块：risk/pre_trade、broker_interface -->
     <g style="fill: #1b2430" transform="translate(266.4 1165.156172) scale(0.105 -0.105)">
      <use xlink:href="#HiraginoSansGB-W3-119c"/>
@@ -26180,7 +26216,7 @@ z
      <use xlink:href="#HiraginoSansGB-W3-46" transform="translate(2068.171875 0)"/>
     </g>
    </g>
-   <g id="text_112">
+   <g id="text_113">
     <!-- simulation 里的：workflow/workflow_ds.py -->
     <g style="fill: #1b2430" transform="translate(266.4 1182.895078) scale(0.105 -0.105)">
      <use xlink:href="#HiraginoSansGB-W3-54"/>
@@ -26222,7 +26258,7 @@ z
      <use xlink:href="#HiraginoSansGB-W3-5a" transform="translate(2027 0)"/>
     </g>
    </g>
-   <g id="text_113">
+   <g id="text_114">
     <!-- live 里的：simulation_results.py、brokers/ibkr.py、订单类型扩展 -->
     <g style="fill: #1b2430" transform="translate(266.4 1200.670078) scale(0.105 -0.105)">
      <defs>
@@ -26412,7 +26448,7 @@ z
      <use xlink:href="#HiraginoSansGB-W3-115a" transform="translate(2985 0)"/>
     </g>
    </g>
-   <g id="text_114">
+   <g id="text_115">
     <!-- execution 里的：futures_contracts.py、tradable_assets.py、order_plan.py、跨轮保护性订单管理、Combo 换月、cost_estimate.py、order_submit.py -->
     <g style="fill: #1b2430" transform="translate(266.4 1218.445078) scale(0.105 -0.105)">
      <defs>
@@ -26900,7 +26936,7 @@ z
      <use xlink:href="#HiraginoSansGB-W3-5a" transform="translate(7100.53125 0)"/>
     </g>
    </g>
-   <g id="text_115">
+   <g id="text_116">
     <!-- risk/post_trade 里的：fills.py、strategy_pnl.py、IBKR Flex 结单对账、attribution.py、performance_metrics.py、report_table.py、drawdown.py -->
     <g style="fill: #1b2430" transform="translate(266.4 1236.220078) scale(0.105 -0.105)">
      <use xlink:href="#HiraginoSansGB-W3-53"/>
@@ -27029,7 +27065,7 @@ z
      <use xlink:href="#HiraginoSansGB-W3-5a" transform="translate(6870.5 0)"/>
     </g>
    </g>
-   <g id="text_116">
+   <g id="text_117">
     <!-- 由 make role-diagram 生成。负责人和用到结果的岗位改 workspace.dsl 的 Owner-、Collab- tag；import 这个文件的岗位自动算出，只有 Ops 例外：它批准每个 PR，不单独列出。 -->
     <g style="fill: #6b7b8c" transform="translate(36 1272.434453) scale(0.095 -0.095)">
      <defs>

@@ -176,15 +176,17 @@ def schedules(compute, resources):
 
 def test_one_schedule_per_time_strategy_and_provider(schedules):
     """
-    A rebalance per time, a performance per strategy, a data update per provider.
+    A rebalance per time, a performance and a daily simulation per strategy, a data update per provider.
     """
 
     assert {n: s["ScheduleExpression"] for n, s in schedules.items() if not n.startswith("oxs-gateway-")} == {
         "oxs-rebalance-demo-0900": "cron(0 9 ? * MON-FRI *)",
         "oxs-rebalance-demo-1445": "cron(45 14 ? * MON-FRI *)",
         "oxs-performance-demo": "cron(15 16 ? * MON-FRI *)",
+        "oxs-daily-sim-demo": "cron(15 17 ? * MON-FRI *)",
         "oxs-rebalance-other-1445": "cron(45 14 ? * MON-FRI *)",
         "oxs-performance-other": "cron(15 16 ? * MON-FRI *)",
+        "oxs-daily-sim-other": "cron(15 17 ? * MON-FRI *)",
         "oxs-data-update-ibkr": "cron(45 16 ? * MON-FRI *)",
         "oxs-data-update-fed": "cron(45 16 ? * MON-FRI *)",
         "oxs-research": "cron(15 17 ? * MON-FRI *)",
@@ -209,7 +211,8 @@ def test_only_enabled_strategies_run(schedules, synth, make_env, resources):
     """
 
     assert {n: s["State"] for n, s in schedules.items() if "other" in n} == {
-        "oxs-rebalance-other-1445": "DISABLED", "oxs-performance-other": "DISABLED"}
+        "oxs-rebalance-other-1445": "DISABLED", "oxs-performance-other": "DISABLED",
+        "oxs-daily-sim-other": "DISABLED"}
     assert schedules["oxs-rebalance-demo-0900"]["State"] == "ENABLED"
     off = synth(make_env(schedules_enabled=False))["compute"]
     assert {s["Properties"]["State"] for s in resources(off, "AWS::Scheduler::Schedule").values()} == {"DISABLED"}
@@ -261,6 +264,24 @@ def test_run_task_pins_the_revision_and_command(schedules):
     research = json.dumps(schedules["oxs-research"]["Target"]["Input"])
     assert '\\"Command\\":[\\"opentelemetry-instrument\\",\\"python\\",\\"-m\\",\\"oxs.agent_hypothesis\\",\\"run\\"]' in research
     assert '{"Ref": "oxsresearchTask' in research and "ResearchSg" in research and "TaskSg" not in research
+
+@pytest.mark.parametrize("mode", ["paper", "live"])
+def test_daily_sim_names_its_deployment_and_mode(synth, make_env, strategies, resources, mode):
+    """
+    The daily simulation runs as oxs-live with the account, mode, folder and capital of its deployment, so the
+    lines of a paper and a live account stay apart (AD-71).
+    """
+
+    for s in strategies:
+        s.deployment.mode = mode
+    strategies[0].deployment.capital = 250000.0
+    compute = synth(make_env(trading_mode=mode), strategies=strategies)["compute"]
+    text, = [json.dumps(s["Properties"]["Target"]["Input"]) for s in resources(compute, "AWS::Scheduler::Schedule").values()
+             if s["Properties"]["Name"] == "oxs-daily-sim-demo"]
+    command = ["python", "-m", "oxs.simulation", "daily-sim", "demo", "--deployment", "demo", "--account", "DEMO",
+               "--mode", mode, "--folder", "deployments/demo", "--capital", "250000.0"]
+    assert '\\"Command\\":[' + ",".join(f'\\"{x}\\"' for x in command) + "]" in text
+    assert '{"Ref": "oxsliveTask' in text
 
 def test_scheduler_role_starts_only_the_three_tasks(compute, resources):
     """

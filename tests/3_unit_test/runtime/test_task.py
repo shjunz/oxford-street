@@ -419,6 +419,7 @@ def test_step_and_run_lines(s3, d1, capsys):
     top = sum(x["seconds"] for x in steps.values() if x["depth"] == 0)
     assert run_line["steps_seconds"] == pytest.approx(top, abs=0.002) and run_line["exit_code"] == 0
     assert run_line["seconds"] >= run_line["steps_seconds"] and run_line["account"] == "DEMO"
+    assert run_line["peak_memory_mb"] is None or run_line["peak_memory_mb"] > 1
 
 def test_event_lines_keep_missing_values_as_null(monkeypatch, capsys):
     """

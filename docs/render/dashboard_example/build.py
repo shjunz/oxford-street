@@ -58,8 +58,8 @@ GUIDE = Path("docs/render/dashboard_example/reading-guide.md")
 SUBJECTS = {"OXS-Strategy": {
     "fund": "Oxford Street 示例基金（fund_example）", "strategy": "S01 期货动量（futures_momentum）",
     "deployment": "strategy_example",
-    "filters": {"Fund": "Oxford Street 示例基金", "Strategy": "S01 期货动量", "Workflow": "全部",
-                "Container": "全部", "Role": "全部"}}}
+    "filters": {"Fund": "Oxford Street 示例基金", "Strategy": "S01 期货动量", "Mode": "Paper 和每日仿真",
+                "Workflow": "全部", "Container": "全部", "Role": "全部"}}}
 
 # The ### headings of every section of the reading guide, in order, and the key of a dashboard's cover text
 GUIDE_HEADINGS = ["这一节回答什么问题", "每个 widget 怎么看", "异常时做什么"]
@@ -187,6 +187,27 @@ COLUMN_EXAMPLES = {
     "turnover": 0.12,
     "usd": 0.0068,
     "volatility": 0.093,
+    "commission": -0.00001,
+    "daily_sim_s": 9.4,
+    "diff": -0.0004,
+    "fill_price": -0.0002,
+    "live_line": 0.0121,
+    "live_qty": 2.0,
+    "live_return": 0.0053,
+    "peak_mb": 412.5,
+    "performance_s": 17.9,
+    "product": "CONTFUT:MES:CME",
+    "qty_gap": 0.31,
+    "rebalance_s": 13.2,
+    "residual": -0.00004,
+    "roll_basis": 0.00001,
+    "rounding": -0.00015,
+    "sim_line": 0.0129,
+    "sim_qty": 1.69,
+    "sim_return": 0.0057,
+    "slippage": 12.5,
+    "trading_mode": "paper",
+    "unfilled": 0.0,
 }
 
 # Example values per metric line, one per trading day of the range and repeated; a SEARCH line has one list per

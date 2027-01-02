@@ -18,7 +18,7 @@ AD、NFR、PD 编号（决策、非功能需求、待定）和故障模式见上
 |---|---|---|---|---|
 | IBKR 用户名、密码（IBKR 没有 API key）：paper、live 各一套，`/oxs/ibkr/{PAPER,LIVE}_TWS_USERID`、`_TWS_PASSWORD`（AD-56） | SSM Parameter Store SecureString（手动放入，AD-52） | 是 | ib-gateway，只拿 `trading_mode` 那一套 | 手动：IBKR 改密码后 `put-parameter --overwrite`（AD-35） |
 | `IBKR_*_ACCOUNT_ID` / `_HOST` / `_PORT` / `_CLIENT_ID`：每个账户一套，paper（DU 开头）、live 账户都在这里；账户是 paper 还是 live 写在 deployment 的 mode（AD-59） | SSM Parameter Store String | 否 | oxs-live、oxs-data-update | — |
-| `OXS_S3_BUCKET` | task definition 的环境变量 | 否 | oxs-live、oxs-data-update | — |
+| `OXS_S3_BUCKET` | task definition 的环境变量 | 否 | oxs-live、oxs-data-update、oxs-research | — |
 
 ![I5 安全](I5-security.svg)
 

@@ -1,7 +1,10 @@
 '''
 workflow_ds.py - Daily simulation (Daily Sim) of a live strategy:
-python -m oxs.simulation daily-sim STRATEGY, once every session after the
-data update.
+python -m oxs.simulation daily-sim STRATEGY --deployment ID --account ACCOUNT
+--mode {paper,live}, once every session after the data update. One run per
+deployment: the go-live session, the capital and the records/ are the
+deployment's, so a paper and a live deployment of one strategy never share a
+simulation. Without --deployment the strategy folder is used.
 
 The run
     1. finds the go-live session: the first submitted rebalance in records/
@@ -25,7 +28,9 @@ it never runs the simulation.
 # Imports
 
 import json
+from dataclasses import dataclass
 from datetime import date, datetime, timezone
+from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import exchange_calendars as xcals
@@ -33,6 +38,8 @@ import pandas as pd
 
 from oxs.etl.gold import read_table
 from oxs.runtime import storage
+from oxs.runtime.task import print_event
+from oxs.runtime.timing import timed
 from oxs.simulation.simulation_engine import simulate_detail, simulation_costs
 from oxs.simulation.workflow.workflow_bt import _completed_sessions
 from oxs.strategy_loader.loader import load_strategy
@@ -51,6 +58,36 @@ SIM_POSITION_COLUMNS = ["taken_at", "instrument_id", "session", "slot", "qty", "
 
 # Time zone of run_at
 NY = ZoneInfo("America/New_York")
+
+# %%
+# Deployment
+
+# The deployment a simulation is compared with
+@dataclass(frozen=True)
+class SimDeployment:
+    """
+    What a daily simulation needs of a deployment. It comes from the command
+    line, which infra/compute_stack.py writes from strategy/deployments.yaml:
+    this package does not import oxs.live.
+
+    Attributes
+    ----------
+    id, strategy, account : str
+        Deployment id, strategy folder name and account name.
+    mode : {"paper", "live"}
+        Kind of account.
+    folder : Path
+        Folder of its records/ and _meta/.
+    capital : float or None
+        Capital in USD; None for config.yaml paper.capital.
+    """
+
+    id: str
+    strategy: str
+    account: str
+    mode: str
+    folder: Path
+    capital: float | None = None
 
 # %%
 # Records
@@ -280,7 +317,7 @@ def _position_rows(weights, closes, multipliers, session, capital, taken_at):
 # Run
 
 # Simulate one session of one strategy
-def run_daily_sim(name, session=None, now=None):
+def run_daily_sim(name, session=None, now=None, deployment=None):
     """
     Simulate a live strategy and append one session to sim-pnl.csv and
     sim-positions.csv.
@@ -294,6 +331,9 @@ def run_daily_sim(name, session=None, now=None):
         code and gold. None for the last completed session.
     now : datetime or None
         Time zone aware time of the run. None for the current time.
+    deployment : SimDeployment or None
+        Deployment whose records/ and capital are used. None for the strategy
+        folder and config.yaml paper.capital.
 
     Returns
     -------
@@ -312,7 +352,7 @@ def run_daily_sim(name, session=None, now=None):
 
     s = load_strategy(name)
     now = now or datetime.now(timezone.utc)
-    folder = s.folder / "records"
+    folder = Path(deployment.folder if deployment is not None else s.folder) / "records"
     live_since = _go_live(folder)
     if live_since is None:
         print(f"{name}: not live yet (no submitted rebalance in records/); nothing to simulate")
@@ -332,27 +372,31 @@ def run_daily_sim(name, session=None, now=None):
 
     # Gold up to the session, weights and simulation, as in the backtest
     config = {**s.config, "data": {**(s.config.get("data") or {}), "download": False}}
-    data = s.data.fetch(config, before[-lookback:][0], session)
+    with timed("DS1.3 gold"):
+        data = s.data.fetch(config, before[-lookback:][0], session)
     day = pd.Timestamp(session)
     if data is None or data.empty or day not in data.index:
         print(f"{name}: no gold for {session}; run the data update first")
         return 1
     params = s.config["params"]
-    weights = s.weights.compute(data, params)
     order_type = s.paper.get("order_type") or "market"
-    limits = s.weights.limit_prices(data, params) if order_type == "limit" else None
+    with timed("DS1.4 weights"):
+        weights = s.weights.compute(data, params)
+        limits = s.weights.limit_prices(data, params) if order_type == "limit" else None
     for note in data.attrs.get("notes", []):
         print(f"{name}: WARNING {note}")
-    instruments, _ = read_table("instrument")
-    costs = simulation_costs(s.config, order_type, instruments)
-    _, split, held = simulate_detail(data, weights, s.config["rebalance"]["days"], order_type, limits, live_since, costs)
+    with timed("DS1.5 simulation"):
+        instruments, _ = read_table("instrument")
+        costs = simulation_costs(s.config, order_type, instruments)
+        _, split, held = simulate_detail(data, weights, s.config["rebalance"]["days"], order_type, limits, live_since,
+                                         costs)
 
     # Nothing filled yet: a P&L of 0 and no positions
     split = split.loc[day] if day in split.index else pd.Series(0.0, index=split.columns)
     held = held.loc[day] if day in held.index else pd.Series(0.0, index=data["close"].columns)
 
     # Equity before the session: capital plus the earlier simulated P&L; sized on it when reinvesting
-    capital = float(s.paper["capital"])
+    capital = float((deployment.capital if deployment is not None else None) or s.paper["capital"])
     equity = capital + _earlier_pnl(folder / SIM_PNL, session)
     if not equity > 0:
         print(f"{name}: simulated equity before {session} is not positive; nothing to simulate")
@@ -366,11 +410,18 @@ def run_daily_sim(name, session=None, now=None):
     positions = _position_rows(held, data["close"].loc[day], multipliers, session, capital, close)
     data_as_of = data.attrs.get("data_as_of") or now.astimezone(timezone.utc).isoformat(timespec="seconds")
     pnl = _pnl_row(split, session, capital, data_as_of, storage.code_version(), now.astimezone(NY), costs, equity)
-    written = [_append_session(folder / SIM_POSITIONS, positions, session),
-               _append_session(folder / SIM_PNL, pnl, session)]
+    with timed("DS2 save"):
+        written = [_append_session(folder / SIM_POSITIONS, positions, session),
+                   _append_session(folder / SIM_PNL, pnl, session)]
     if not any(written):
         print(f"{name}: {session} already simulated, left unchanged")
         return 0
+    ids = ({"deployment": deployment.id, "account": deployment.account, "trading_mode": deployment.mode}
+           if deployment is not None else {})
+    row = pnl.iloc[0]
+    print_event("daily_sim", {"strategy": name, **ids, "session": session, "capital": capital,
+                              **{k: float(row[k]) for k in ("pnl", "commission", "slippage")},
+                              "sim_return": float(row["return"])})
     print(f"{name}: daily sim {session}, P&L {pnl['pnl'].iloc[0]:,.0f} USD ({pnl['return'].iloc[0]:.2%})")
 
     return 0

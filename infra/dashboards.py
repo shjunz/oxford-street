@@ -67,13 +67,15 @@ NO_FUND = "没有登记基金"
 
 # Filters (dashboard pattern variables), each a dropdown: the dashboard replaces its token by the value of the option
 # chosen, .* (everything) by default
-VARIABLES = {"fund": "Fund", "strategy": "Strategy", "workflow": "Workflow", "container": "Container", "role": "Role"}
+VARIABLES = {"fund": "Fund", "strategy": "Strategy", "mode": "Mode", "workflow": "Workflow", "container": "Container", "role": "Role"}
 TOKEN = "__oxs_{}__"
 
 # Filters on whose lines they are: both options stand for deployment ids, the only one of the two the lines name. A line
-# without a deployment (market data, news, hypotheses) is shared by every strategy and compared as "-"
-OWNER_KEYS = ("fund", "strategy")
-OWNER_FILTER = " and ".join(f'coalesce(deployment, "-") like /{TOKEN.format(key)}/' for key in OWNER_KEYS)
+# without a deployment (market data, news, hypotheses) is shared by every strategy and compared as "-". Mode is the kind
+# of account (paper or live) of the deployment; the daily simulation has the mode of the deployment it is compared with
+OWNER_FIELDS = {"fund": "deployment", "strategy": "deployment", "mode": "trading_mode"}
+OWNER_KEYS = tuple(OWNER_FIELDS)
+OWNER_FILTER = " and ".join(f'coalesce({field}, "-") like /{TOKEN.format(key)}/' for key, field in OWNER_FIELDS.items())
 
 # Workflows that run on AWS: the option shown, the regular expression of their lines, and the tasks they use. A line
 # has no workflow column, so WORKFLOW_KEY joins what it has into "command:provider" (step and run lines) or
@@ -81,7 +83,8 @@ OWNER_FILTER = " and ".join(f'coalesce(deployment, "-") like /{TOKEN.format(key)
 WORKFLOW_KEY = 'concat(coalesce(command, oxs_event, "-"), ":", coalesce(provider, "-"))'
 WORKFLOWS = {
     "RB": ("RB 调仓", "^(rebalance|deployment):", (LIVE_TASK, GATEWAY)),
-    "PF": ("PF 表现评估", "^(performance|reconciliation|settlement):", (LIVE_TASK, GATEWAY)),
+    "PF": ("PF 表现评估", "^(performance|reconciliation|settlement|comparison|position_gap):", (LIVE_TASK, GATEWAY)),
+    "DS": ("DS 每日仿真", "^(daily-sim|daily_sim):", (LIVE_TASK,)),
     "MD": ("MD 行情数据更新", "^data_update:ibkr$", (DATA_TASK, GATEWAY)),
     "FN": ("FN Fed 新闻下载", "^(data_update:fed$|news:)", (DATA_TASK,)),
     "HY": ("HY 经济假设", "^(research_hypothesis|hypothesis|llm_call):", (RESEARCH_TASK,)),
@@ -135,12 +138,17 @@ def fund_options(deployments, root=FUND_ROOT):
 
 FUNDS, STRATEGIES = fund_options(load_registry(STRATEGY_ROOT / REGISTRY))
 
+# Options of Mode: a deployment trades a paper or a live account, and each is shown beside its own daily simulation.
+# Lines without a mode are kept: those every strategy shares, and events written before the events had one
+MODES = {"Paper 和每日仿真": "^(paper|-)$", "Live 和每日仿真": "^(live|-)$"}
+
 # Options of each filter, as label: value, a regular expression; no container or role is a part of another one. A new
 # deployment or fund needs a deploy of oxs-ops
 ALL = "全部"
 CHOICES = {
     "fund": {ALL: ".*", **FUNDS},
     "strategy": {ALL: ".*", **STRATEGIES},
+    "mode": {ALL: ".*", **MODES},
     "workflow": {ALL: ".*", **{label: f"{lines}|({'|'.join(tasks)})$" for label, lines, tasks in WORKFLOWS.values()}},
     "container": {ALL: ".*", **{name: name for name in COMPONENTS}},
     "role": {ALL: ".*", **{name: tag for tag, name in ROLES.items()}},
@@ -228,7 +236,7 @@ def _fixed(key, text):
 
 # Logs Insights table; the filters follow the first line, and the title says which dropdowns do not change it
 def _logs(title, groups, lines, container, roles, width=12, height=6, owner=True,
-          workflow=WORKFLOW_KEY):
+          workflow=WORKFLOW_KEY, view=cloudwatch.LogQueryVisualizationType.TABLE):
     """
     Logs Insights table with the dashboard filters.
 
@@ -248,10 +256,12 @@ def _logs(title, groups, lines, container, roles, width=12, height=6, owner=True
     width, height : int
         Size on the 24-column grid.
     owner : bool
-        True to filter by fund and strategy; False for lines that never name a deployment.
+        True to filter by fund, strategy and mode; False for lines that never name a deployment.
     workflow : str
         What the Workflow filter is compared with: WORKFLOW_KEY, or the field that ends with the task name for
         lines without a command or event (@log, the log group; detail.group of a stop event).
+    view : cloudwatch.LogQueryVisualizationType
+        TABLE, or LINE for a query whose last stats is by bin(...).
 
     Returns
     -------
@@ -273,7 +283,7 @@ def _logs(title, groups, lines, container, roles, width=12, height=6, owner=True
     lines = [lines[0], *(f"filter {c}" for c in conditions), *lines[1:]]
 
     return cloudwatch.LogQueryWidget(title=title, log_group_names=list(groups), query_lines=lines,
-                                     width=width, height=height, view=cloudwatch.LogQueryVisualizationType.TABLE)
+                                     width=width, height=height, view=view)
 
 # Last lines of a stats query whose @timestamp aggregates are named {name}_ms: Logs Insights gives them as epoch
 # milliseconds, fromMillis turns each into a time named {name}, and display shows only the columns
@@ -595,8 +605,8 @@ def infra_sections(alarms, counts, stop_events, cost_stop_log, stop_query, error
         ]),
         ("07. Simulation", [
             _steps("Simulation"),
-            _missing("Backtest 在本机运行，没有 AWS 耗时；Daily Sim 的成本含在 oxs-live 的 Allocated 里（02 节）",
-                     width=12, height=6),
+            *simulation_runs(),
+            _missing("Backtest 在本机运行，没有 AWS 耗时，不和 paper、live 对比", width=24),
         ]),
         ("08. Live & IBKR Gateway", [
             cloudwatch.GraphWidget(title=f"{GATEWAY} CPU、内存（%，没有数据 = 没在运行；paper 阶段只在时间窗口内运行）{UNFILTERED}",
@@ -714,6 +724,85 @@ def engineering_widgets():
     ]
 
 # %%
+# Paper or Live beside the Daily Simulation
+
+# How the runs compare, for section 07 of OXS-Infra
+def simulation_runs():
+    """
+    Widgets that set the runs of the paper or live deployment beside its daily simulation.
+
+    Returns
+    -------
+    widgets : list of cloudwatch.IWidget
+        Runs per command, the steps both sides have, and the daily run time.
+    """
+
+    # Seconds of one command on a day: strcontains is 1 on its lines and 0 on the others
+    def daily(command, name):
+        match = f'strcontains(command, "{command}")'
+        return f"sum(seconds * {match}) / sum({match}) as {name}"
+
+    pair = 'filter ispresent(oxs_run) and command in ["rebalance", "performance", "daily-sim"]'
+    return [
+        _logs("RB、PF 和 DS：耗时（秒）、峰值内存（MiB）、成功率（%）、估算成本（USD）", [LIVE_LOG], [
+            pair,
+            "fields 1 - least(abs(exit_code), 1) as succeeded_run",
+            "stats count(*) as runs, avg(seconds) as avg_s, pct(seconds, 95) as p95_s, max(peak_memory_mb) as peak_mb,"
+            f" sum(succeeded_run) as succeeded, sum(seconds) * {TASK_LOGS[LIVE_LOG]:.10f} as estimated_usd"
+            " by command, trading_mode",
+            "fields succeeded / runs * 100 as success_pct",
+            "display command, trading_mode, runs, avg_s, p95_s, peak_mb, success_pct, estimated_usd",
+        ], "Simulation, Live, Post-trade Risk", ("Ops",)),
+        _logs("RB 和 DS 都有的步骤：取数、算权重的耗时（秒）", [LIVE_LOG], [
+            r"filter oxs_step like /^(RB3|RB5|DS1\.3|DS1\.4)/",
+            "stats count(*) as runs, avg(seconds) as avg_s, pct(seconds, 95) as p95_s, max(seconds) as max_s"
+            " by oxs_step, trading_mode",
+            "sort oxs_step asc",
+        ], "ETL, Strategy, Simulation", ("Ops",)),
+        _logs("RB、PF 和 DS：每天的平均耗时（秒）", [LIVE_LOG], [
+            pair,
+            f"stats {daily('rebalance', 'rebalance_s')}, {daily('performance', 'performance_s')},"
+            f" {daily('daily-sim', 'daily_sim_s')} by bin(1d)",
+        ], "Simulation, Live, Post-trade Risk", ("Ops",), view=cloudwatch.LogQueryVisualizationType.LINE),
+    ]
+
+# How the results compare, for section 05 of OXS-Strategy
+def simulation_results():
+    """
+    Widgets that set the results of the paper or live deployment beside its
+    daily simulation. performance writes both sides in one line, for the last
+    session both have: at 16:15 that is the session before (AD-71).
+
+    Returns
+    -------
+    widgets : list of cloudwatch.IWidget
+        Returns and drawdown as lines, then the causes, the positions and the simulated sessions.
+    """
+
+    readers = ("RiskTrader", "ResearcherPM")
+
+    # Live and simulated value per day, of the last performance run of the day
+    def pair(title, field):
+        return _logs(f"PF {title}：live_line 是账户，sim_line 是每日仿真（先选一个 Strategy）", [LIVE_LOG], [
+            'filter oxs_event = "comparison"',
+            f"stats latest(live_{field}) as live_line, latest(sim_{field}) as sim_line by bin(1d)",
+        ], "Simulation, Post-trade Risk", readers, width=8, view=cloudwatch.LogQueryVisualizationType.LINE)
+
+    return [
+        pair("累计收益", "cumulative"), pair("每日收益", "return"), pair("回撤", "drawdown"),
+        _events("PF 账户减每日仿真的收益差、原因和 tracking error", "comparison",
+                ["deployment", "trading_mode", "session", "live_return", "sim_return", "diff", "fill_price", "commission",
+                 "unfilled", "rounding", "roll_basis", "residual", "tracking_error"],
+                "Simulation, Post-trade Risk", readers, width=24),
+        _events("PF 账户和每日仿真的收盘持仓（手）", "position_gap",
+                ["deployment", "trading_mode", "session", "product", "live_qty", "sim_qty", "qty_gap"],
+                "Simulation, Post-trade Risk", readers),
+        _events("DS 每日仿真的结果（USD）", "daily_sim",
+                ["deployment", "trading_mode", "session", "capital", "pnl", "commission", "slippage", "sim_return"],
+                "Simulation", readers),
+    ]
+
+# %%
 # OXS-Strategy
 
 # The 11 sections of OXS-Strategy
@@ -786,10 +875,8 @@ def strategy_sections(drawdowns, metric):
             _missing("数据完整性、覆盖率：ETL 出错就停下（退出码 2），没有逐项的质量指标", width=12, height=6),
         ]),
         ("05. Simulation", [
-            _events("PF Live vs Simulation（tracking error、归因差异）", "performance",
-                    ["deployment", "last", "tracking_error", "attribution_diff", "attribution_residual"],
-                    "Simulation, Post-trade Risk", ("RiskTrader", "ResearcherPM"), width=24),
-            _missing("Backtest 的结果在本机的回测报告里，不进 CloudWatch"),
+            *simulation_results(),
+            _missing("Backtest 的结果在本机的回测报告里，不进 CloudWatch，不和 paper、live 对比"),
         ]),
         ("06. Live Portfolio", [
             _events("RB 总敞口、保证金变化", "rebalance", ["deployment", "exec_session", "gross", "margin_change"],

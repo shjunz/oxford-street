@@ -6,7 +6,7 @@ skinparam defaultTextAlignment left
 
 title
 <size:24><b>T3 单元测试：实盘交易</b></size>
-<size:15><plain>每个测试文件测哪段代码、检查什么。6 个文件，153 个测试；代码见 C3-live</plain></size>
+<size:15><plain>每个测试文件测哪段代码、检查什么。6 个文件，154 个测试；代码见 C3-live</plain></size>
 end title
 
 top to bottom direction
@@ -38,7 +38,7 @@ rectangle "<size:17><b>live/</b></size>　<size:14>命令和 deployment</size>" 
 }
 rectangle "<size:17><b>live/workflow/</b></size>　<size:14>调仓和收盘后的流程</size>" as B1_ $C_PIPE {
   rectangle "<size:15><b>test_workflow_rb.py</b></size>　<color:#555555>21 个</color>\n<color:#555555>测　live/workflow/workflow_rb.py</color>\n<color:#555555>　　shared.py、operations.py</color>\n• 选对信号日和执行日\n• 试运行不会覆盖已下单的记录\n• 没有数据就不继续\n<color:#B35C00>假的：券商、策略</color>" as C1_0 <<card>> #FFE8D6
-  rectangle "<size:15><b>test_workflow_pf.py</b></size>　<color:#555555>29 个</color>\n<color:#555555>测　live/workflow/workflow_pf.py</color>\n• 收益由成交和持仓算出\n• 和回测、IBKR 净值对比\n• 没有收盘价时不编造\n• 有持仓的 deployment 不能结算\n<color:#B35C00>假的：券商、行情</color>" as C1_1 <<card>> #FFE8D6
+  rectangle "<size:15><b>test_workflow_pf.py</b></size>　<color:#555555>30 个</color>\n<color:#555555>测　live/workflow/workflow_pf.py</color>\n• 收益由成交和持仓算出\n• 和回测、每日仿真、IBKR 净值对比\n• 没有收盘价时不编造\n• 有持仓的 deployment 不能结算\n<color:#B35C00>假的：券商、行情</color>" as C1_1 <<card>> #FFE8D6
 }
 rectangle "<size:17><b>live/brokers/</b></size>　<size:14>连接 IBKR</size>" as B2_ $C_PIPE {
   rectangle "<size:15><b>test_ibkr.py</b></size>　<color:#555555>66 个</color>\n<color:#555555>测　live/brokers/ibkr.py</color>\n• 下单前先写账本，再发单\n• 成交和手续费只记一次\n• 只撤本账户的订单\n• 持仓、净值、保证金读对\n<color:#B35C00>假的：IBKR 连接、S3</color>" as C2_0 <<card>> #FFE8D6

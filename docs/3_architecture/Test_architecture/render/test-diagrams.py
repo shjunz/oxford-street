@@ -63,7 +63,7 @@ FILES = {
                                                           "paper 账户不会变成 live"], ""),
     "live/workflow/test_workflow_rb.py": ("live/workflow/workflow_rb.py live/shared.py live/operations.py", ["选对信号日和执行日", "试运行不会覆盖已下单的记录",
                                                                             "没有数据就不继续"], "券商、策略"),
-    "live/workflow/test_workflow_pf.py": ("live/workflow/workflow_pf.py", ["收益由成交和持仓算出", "和回测、IBKR 净值对比",
+    "live/workflow/test_workflow_pf.py": ("live/workflow/workflow_pf.py", ["收益由成交和持仓算出", "和回测、每日仿真、IBKR 净值对比",
                                                                             "没有收盘价时不编造", "有持仓的 deployment 不能结算"], "券商、行情"),
     "live/brokers/test_ibkr.py": ("live/brokers/ibkr.py", ["下单前先写账本，再发单", "成交和手续费只记一次",
                                                             "只撤本账户的订单", "持仓、净值、保证金读对"], "IBKR 连接、S3"),
@@ -128,7 +128,7 @@ FILES = {
     "simulation/test_simulation_report.py": ("simulation/simulation_report.py", ["能写出 PDF", "标题写明按什么价格成交"], ""),
     "simulation/workflow/test_workflow_bt.py": ("simulation/workflow/workflow_bt.py", ["不下载数据就写出报告", "历史数据太短时提醒"], "策略"),
     "simulation/workflow/test_workflow_ds.py": ("simulation/workflow/workflow_ds.py live/simulation_results.py", ["重跑不改已有的日子", "漏掉的日子能补上",
-                                                "实盘能读仿真写的文件"], "策略、行情"),
+                                                "实盘能读仿真写的文件", "paper 和 live 各算各的"], "策略、行情"),
     "test_copies.py": ("simulation/backtest_returns.py live/backtest_returns.py simulation/report_table.py risk/post_trade/report_table.py "
                        "risk/post_trade/performance_metrics.py", ["两处各留一份的文件内容相同", "实盘能读回测写的文件"], ""),
     "fund/test_accounting.py": ("fund/accounting.py", ["入金、赎回不改变收益率", "业绩报酬对同一段盈利只收一次", "先赎回最早的入金"], ""),

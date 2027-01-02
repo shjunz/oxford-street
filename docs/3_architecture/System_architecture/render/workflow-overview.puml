@@ -47,7 +47,7 @@ rectangle "<b>上线以后，每个交易日</b>　从上往下是一天里的�
   rectangle "<size:16><b>RB 调仓</b></size>\n算目标权重，风控检查，下单\n启动：定时，按策略的调仓频率\n示例策略 08:30–15:00 每 30 分钟" as RB
   rectangle "<size:16><b>PF 表现评估</b></size>\n核对成交，算每日盈亏和收益归因\n启动：定时 16:15" as PF
   rectangle "<size:16><b>MD 行情数据更新</b></size>\n从 IBKR 下载行情，写进公有 gold\n启动：定时 16:45" as MD
-  rectangle "<size:16><b>DS 每日仿真</b></size>\n用当天的代码算仿真盈亏\n启动：MD 成功以后（还没部署）" <<plan>> as DS
+  rectangle "<size:16><b>DS 每日仿真</b></size>\n每个 deployment 各算一份仿真盈亏，和账户对比\n启动：定时 17:15（还没部署）" <<plan>> as DS
   rectangle "<size:16><b>FN Fed 新闻下载</b></size>\n下载美联储的新闻和讲话\n启动：定时 16:45" as FN
   rectangle "<size:16><b>HY 经济假设</b></size>\nLLM 读新闻，提出经济假设；人工评审\n启动：定时 17:15，评审手动" as HY
 }
@@ -60,7 +60,7 @@ LC -right-> BT : <b>1</b>
 LC -[#1F6FB5,thickness=2]down-> RB : <b>2</b>
 RB -down-> PF : <b>3</b>
 PF -down[hidden]-> MD
-MD -[#1F6FB5,thickness=2]down-> DS : <b>4</b>
+MD -down-> DS : <b>4</b>
 PF -down[hidden]-> FN
 FN -down-> HY : <b>5</b>
 PF -down-> FS : <b>6</b>

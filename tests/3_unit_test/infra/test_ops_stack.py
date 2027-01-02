@@ -13,7 +13,7 @@ import pytest
 
 import dashboards
 from alert_messages import DASHBOARD, STRATEGY_DASHBOARD, TASKS
-from oxs.live.deployments import REGISTRY, load_registry
+from oxs.live.deployments import MODES, REGISTRY, load_registry
 from oxs.runtime.task import PROVIDER_METRICS, RESEARCH_METRICS
 from oxs.runtime.timing import COMPONENTS
 from tests.schema_check import ROOT
@@ -32,7 +32,7 @@ SECTIONS = {
 }
 
 # Filters at the top of both dashboards, in order
-FILTERS = ["fund", "strategy", "workflow", "container", "role"]
+FILTERS = ["fund", "strategy", "mode", "workflow", "container", "role"]
 
 # Dashboard bodies by name, parsed; references to other resources become "REF"
 def _bodies(ops, resources):
@@ -128,6 +128,32 @@ def test_fund_and_strategy_options_cover_the_registry(ops, resources, name):
             found = [x for x, pattern in options.items() if re.search(pattern, d.id)]
             assert len(found) == 1 and (d.strategy != "strategy_example" or found == [label])
 
+@pytest.mark.parametrize("name", ["OXS-Infra", "OXS-Strategy"])
+def test_mode_keeps_paper_and_live_apart(ops, resources, name):
+    """
+    Each option of Mode shows one kind of account and the lines without one, never the other kind.
+    """
+
+    options = _options(ops, resources, name, "mode")
+    assert options.pop("全部") == ".*"
+    shown = {label: [x for x in (*MODES, "-") if re.search(pattern, x)] for label, pattern in options.items()}
+    assert shown == {"Paper 和每日仿真": ["paper", "-"], "Live 和每日仿真": ["live", "-"]}
+    assert 'coalesce(trading_mode, \\"-\\") like /__oxs_mode__/' in _boards(ops, resources)[name]
+
+def test_simulation_is_beside_the_account(ops, resources):
+    """
+    OXS-Infra compares the runs and OXS-Strategy the results of a deployment and its daily simulation; the lines
+    drawn over time are by day.
+    """
+
+    bodies = _bodies(ops, resources)
+    runs, results = (json.dumps(bodies[n], ensure_ascii=False) for n in ("OXS-Infra", "OXS-Strategy"))
+    assert "peak_memory_mb" in runs and "RB 和 DS 都有的步骤" in runs
+    assert all(f'oxs_event = \\"{kind}\\"' in results for kind in ("comparison", "position_gap", "daily_sim"))
+    graphs = [w["properties"] for b in bodies.values() for w in b["widgets"]
+              if w["type"] == "log" and w["properties"].get("view") == "timeSeries"]
+    assert len(graphs) == 4 and all(g["query"].endswith("by bin(1d)") for g in graphs)
+
 def test_fund_options(tmp_path):
     """
     A strategy keeps its deployments under one option, one without a fund is still listed, ids match as a
@@ -152,7 +178,7 @@ def test_fund_options(tmp_path):
 
 @pytest.mark.parametrize("field", ["123456789012:/ecs/{}", "family:{}", "service:{}"])
 @pytest.mark.parametrize("task, workflows", [
-    ("oxs-live", ["RB", "PF"]), ("oxs-data-update", ["MD", "FN"]), ("oxs-research", ["HY"]),
+    ("oxs-live", ["RB", "PF", "DS"]), ("oxs-data-update", ["MD", "FN"]), ("oxs-research", ["HY"]),
     ("ib-gateway", ["RB", "PF", "MD"])])
 def test_text_logs_show_for_the_workflows_of_their_task(ops, resources, field, task, workflows):
     """
@@ -165,7 +191,9 @@ def test_text_logs_show_for_the_workflows_of_their_task(ops, resources, field, t
 
 @pytest.mark.parametrize("line, workflow", [
     ("rebalance:-", "RB 调仓"), ("deployment:-", "RB 调仓"), ("performance:-", "PF 表现评估"),
-    ("reconciliation:-", "PF 表现评估"), ("settlement:-", "PF 表现评估"), ("data_update:ibkr", "MD 行情数据更新"),
+    ("reconciliation:-", "PF 表现评估"), ("settlement:-", "PF 表现评估"), ("comparison:-", "PF 表现评估"),
+    ("position_gap:-", "PF 表现评估"), ("daily-sim:-", "DS 每日仿真"), ("daily_sim:-", "DS 每日仿真"),
+    ("data_update:ibkr", "MD 行情数据更新"),
     ("data_update:fed", "FN Fed 新闻下载"), ("news:fed", "FN Fed 新闻下载"),
     ("research_hypothesis:-", "HY 经济假设"), ("hypothesis:-", "HY 经济假设"), ("llm_call:-", "HY 经济假设")])
 def test_a_line_belongs_to_one_workflow(ops, resources, line, workflow):
@@ -174,7 +202,7 @@ def test_a_line_belongs_to_one_workflow(ops, resources, line, workflow):
     """
 
     options = _options(ops, resources, "OXS-Infra", "workflow")
-    assert options.pop("全部") == ".*" and len(options) == 5
+    assert options.pop("全部") == ".*" and len(options) == 6
     assert [label for label, pattern in options.items() if re.search(pattern, line)] == [workflow]
 
 @pytest.mark.parametrize("key", FILTERS)

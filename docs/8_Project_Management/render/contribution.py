@@ -5,8 +5,8 @@ to do and contribution-overview.svg: the four stages of every requirement, who d
 Nothing is decided here except the weights (STAGES), everything is read, so change the sources and rerun. The formats are
 those of .claude/rules/Project_Management.md:
 
-    idea/<person>/idea.md                       ideas of a person
-    Draft/<person>/*.md                         one change each, no code yet
+    idea/<person>/idea.md                       ideas of a person; the finished ones are in archive/idea.md
+    Draft/<person>/*.md                         one change each, no code yet; archive/ is not read
     code_next_update/<person>/next_update.md    changes this person writes; the table of section 1 is written here
     <any of the three>/<person>/contribution.md finished stages of that person
     roles.csv                                   the people
@@ -587,7 +587,7 @@ def read_changes(root, people):
 
 def check_ideas(root, people, found):
     """
-    Problems of the idea.md files: sections, empty cells, links to nowhere, and changes without an idea.
+    Problems of the idea.md files and their archive: sections, empty cells, links to nowhere, changes without an idea.
 
     Parameters
     ----------
@@ -605,18 +605,19 @@ def check_ideas(root, people, found):
     """
     problems, owners = [], defaultdict(list)
     for who in people:
-        file = root / PROJECT / "idea" / who / "idea.md"
-        where, text = file.relative_to(root), file.read_text(encoding="utf-8")
-        if [line for line in text.splitlines() if line.startswith("## ")] != IDEA_SECTIONS:
-            problems.append(f"{where}: 二级标题要正好是 {'、'.join(IDEA_SECTIONS)}")
-            continue
-        for section in re.split(r"^## ", text, flags=re.M)[1:]:
-            for row in read_table(section, IDEA_HEAD):
-                owners[row["想法"]].append(who)
-                if not all(row[key] for key in IDEA_HEAD):
-                    problems.append(f"{where}: “{row['想法'][:30]}”有空的格子")
-                problems += [f"{where}: “{row['想法'][:30]}”的链接 {link} 不存在"
-                             for link in re.findall(r"\]\(([^)#]+)", row["去向"]) if not (file.parent / link).exists()]
+        folder = root / PROJECT / "idea" / who
+        for file, sections in ((folder / "idea.md", IDEA_SECTIONS), (folder / "archive" / "idea.md", [])):
+            where, text = file.relative_to(root), file.read_text(encoding="utf-8")
+            if [line for line in text.splitlines() if line.startswith("## ")] != sections:
+                problems.append(f"{where}: 二级标题要正好是 {'、'.join(sections)}" if sections else f"{where}: 不要有二级标题")
+                continue
+            for section in re.split(r"^## ", text, flags=re.M)[1 if sections else 0:]:
+                for row in read_table(section, IDEA_HEAD):
+                    owners[row["想法"]].append(who)
+                    if not all(row[key] for key in IDEA_HEAD):
+                        problems.append(f"{where}: “{row['想法'][:30]}”有空的格子")
+                    problems += [f"{where}: “{row['想法'][:30]}”的链接 {link} 不存在"
+                                 for link in re.findall(r"\]\(([^)#]+)", row["去向"]) if not (file.parent / link).exists()]
     for where, _, change in found:
         proposers = owners.get(change["title"], [])
         if len(proposers) != 1:

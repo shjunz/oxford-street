@@ -23,7 +23,7 @@ Business Overview 指这个模块替谁做什么、在整个系统的哪一步�
 <!-- component-owners:start（make diagrams 从 workspace.dsl 生成，不要手改） -->
 | C3 分组 | 状态 | 负责岗位 | 改了找谁 | component |
 | --- | --- | --- | --- | --- |
-| 任务开始和结束 | 已实现 | Ops | Researcher & PM | `task.py` |
+| 任务开始和结束 | 已实现 | Ops | Researcher & PM、Risk & Trader | `task.py` |
 | 文件读写和写锁 | 已实现 | Ops | Researcher & PM、Risk & Trader | `storage.py` |
 <!-- component-owners:end -->
 

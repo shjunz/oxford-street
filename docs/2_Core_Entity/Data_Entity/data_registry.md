@@ -186,8 +186,8 @@
 | STR-2 UniverseMembership | `strategy_input.universe_membership` | `strategy/{name}/config.yaml` 的 `universe`（每个成员加 valid_from / valid_to） | 人工 | RB4.1 |
 | STR-3 Run | `run_output.run` | `strategy/{name}/records/{exec_session}T{HHMM}-rebalance.json` | RB15 | PF5 |
 | STR-4 TargetWeight | `run_output.target_weight` | 同 Run（内嵌） | RB15 | — |
-| STR-5 SimPnl | `run_output.sim_pnl` | `strategy/{name}/records/sim-pnl.csv` | DS2 | PF7 |
-| STR-6 SimPosition | `run_output.sim_position` | `strategy/{name}/records/sim-positions.csv` | DS2 | PF7、FS4、FS5（只有回测基金） |
+| STR-5 SimPnl | `run_output.sim_pnl` | `strategy/{name}/records/sim-pnl.csv`，deployment 有自己的文件夹时在 `strategy/{name}/deployments/{id}/records/` | DS2 | PF7 |
+| STR-6 SimPosition | `run_output.sim_position` | 同 SimPnl 的文件夹，`sim-positions.csv` | DS2 | PF7、FS4、FS5（只有回测基金） |
 | EXE-1 Order | `run_output.order` | `strategy/{name}/records/ibkr-orders.json` | RB7.3、RB14、PF3 | RB13、PF6、PF8 |
 | EXE-2 Fill | `run_output.fill` | `strategy/{name}/records/ibkr-fills.json` | RB7.3、PF3 | PF6、PF8 |
 | EXE-3 EquitySnapshot | `run_output.equity_snapshot` | `strategy/{name}/records/ibkr-equity.csv` | RB2、PF4 | 人工对账 |
@@ -262,7 +262,6 @@ C4 图上的"调仓请求记录 JSON""IBKR 订单账本""IBKR 成交账本""IBKR
 | 供应商目录的维护人 | D1 | 谁维护数据字典、字段映射、provider.yaml |
 | 第一个特征集的内容 | R2 FeatureValue、D4.2 | 先放哪些共享特征。定义写在策略 config.yaml 的 `features`（特征集、版本、每个特征的函数、价格字段、窗口） |
 | 多个供应商时 MD7 放在哪 | D4.1、R5 | 特征用到多个供应商的 gold 时，MD7 在哪个任务里跑、等哪些 data_update |
-| daily_sim 的部署 | D4.1、R5 | 触发方式和 ECS task definition（I 文档 PD-22，待办见 `docs/8_Project_Management/Draft/llx/deploy_daily_sim.md`） |
 | 收益归因各部分的算式 | PerformanceAttribution | 代码里是第一版（`oxs.risk.post_trade.attribution`，算式见 `src/oxs/risk/post_trade/README.md`），要确认 |
 | 一个 IBKR 账户跑多个策略时的持仓 | PositionSnapshot | IBKR 只给整个账户的持仓，怎么分到每个策略 |
 | 交易日历、换月日历的使用方 | TradingSession、RollSchedule | 调仓时间点、换月改成读这两张表的步骤和时间；现在调仓时间点用 `exchange_calendars`，换月日期由 `oxs.execution.futures_contracts` 当场算出，规则和换月日历是同一份代码（`oxs.etl.transform.market.ibkr.calendars`） |

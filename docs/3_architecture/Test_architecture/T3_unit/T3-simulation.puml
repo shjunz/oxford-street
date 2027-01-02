@@ -6,7 +6,7 @@ skinparam defaultTextAlignment left
 
 title
 <size:24><b>T3 单元测试：仿真交易</b></size>
-<size:15><plain>每个测试文件测哪段代码、检查什么。7 个文件，50 个测试；代码见 C3-simulation</plain></size>
+<size:15><plain>每个测试文件测哪段代码、检查什么。7 个文件，56 个测试；代码见 C3-simulation</plain></size>
 end title
 
 top to bottom direction
@@ -44,7 +44,7 @@ rectangle "<size:17><b>simulation/</b></size>　<size:14>仿真引擎、样本�
 }
 rectangle "<size:17><b>simulation/workflow/</b></size>　<size:14>回测和每日仿真</size>" as B1_ $C_PIPE {
   rectangle "<size:15><b>test_workflow_bt.py</b></size>　<color:#555555>5 个</color>\n<color:#555555>测　simulation/workflow/workflow_bt.py</color>\n• 不下载数据就写出报告\n• 历史数据太短时提醒\n<color:#B35C00>假的：策略</color>" as C1_0 <<card>> #FFE8D6
-  rectangle "<size:15><b>test_workflow_ds.py</b></size>　<color:#555555>12 个</color>\n<color:#555555>测　simulation/workflow/workflow_ds.py</color>\n<color:#555555>　　simulation_results.py</color>\n• 重跑不改已有的日子\n• 漏掉的日子能补上\n• 实盘能读仿真写的文件\n<color:#B35C00>假的：策略、行情</color>" as C1_1 <<card>> #FFE8D6
+  rectangle "<size:15><b>test_workflow_ds.py</b></size>　<color:#555555>18 个</color>\n<color:#555555>测　simulation/workflow/workflow_ds.py</color>\n<color:#555555>　　simulation_results.py</color>\n• 重跑不改已有的日子\n• 漏掉的日子能补上\n• 实盘能读仿真写的文件\n• paper 和 live 各算各的\n<color:#B35C00>假的：策略、行情</color>" as C1_1 <<card>> #FFE8D6
   rectangle " " as C1_2 <<blank>>
   rectangle " " as C1_3 <<blank>>
 }

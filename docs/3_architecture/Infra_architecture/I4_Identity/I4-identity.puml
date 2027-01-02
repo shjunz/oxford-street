@@ -50,7 +50,7 @@ rectangle "谁用 role" as WHO <<grp>> {
 rectangle "$aws("IAM")：每个 role 只能访问列出的资源" as IAM <<grp>> {
   rectangle "<$IdentityandAccessManagement{scale=0.4,color=#DD344C}>\n<b>$aws("IAM") 用户 $res("oxs-deployer")</b>\n$awst("AdministratorAccess")，要不要收窄待定（PD-4）\nzsj、gsh 的用户见 I4-2" as USER <<aws>>
   rectangle "<$IdentityandAccessManagement{scale=0.4,color=#DD344C}>\n<b>$res("oxs-cost-stop")、$res("oxs-research-stop")</b>\n只能停用自己的 $awst("schedule group")\n$res("oxs-cost-stop") 还能把 $ecs("ib-gateway") 的 $awst("desired count") 改成 0" as ROLEL <<aws>>
-  rectangle "<$IdentityandAccessManagement{scale=0.4,color=#DD344C}>\n<b>$res("oxs-scheduler")</b>\n只有 $awst("ecs:RunTask")、$awst("iam:PassRole")" as ROLES <<aws>>
+  rectangle "<$IdentityandAccessManagement{scale=0.4,color=#DD344C}>\n<b>$res("oxs-scheduler")</b>\n只有 $awst("ecs:RunTask")、$awst("iam:PassRole")、\n启停 Gateway 的 $awst("ecs:UpdateService")" as ROLES <<aws>>
   rectangle "<$IdentityandAccessManagement{scale=0.4,color=#DD344C}>\n<b>$awst("task execution role") $res("oxs-task-execution")</b>\n拉 image、读连接设置和密钥、写日志" as ROLEX <<aws>>
   rectangle "<$IdentityandAccessManagement{scale=0.4,color=#DD344C}>\n<b>$awst("task role") $res("ib-gateway")</b>\n无（不访问任何 AWS 资源）" as ROLEG <<aws>>
   rectangle "<$IdentityandAccessManagement{scale=0.4,color=#DD344C}>\n<b>$awst("task role") $res("oxs-research")</b>\n读写 research/，读 providers/fed/、gold/\n调用 Amazon Nova Micro、写自己的 trace" as ROLER <<aws>>

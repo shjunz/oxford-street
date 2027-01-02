@@ -86,7 +86,7 @@ def load_deployment(name, deployment=None):
 # Ids every log line and record of a run carries
 def run_ids(strategy):
     """
-    Strategy, deployment and account of a bound strategy.
+    Strategy, deployment, account and trading mode of a bound strategy.
 
     Parameters
     ----------
@@ -96,15 +96,16 @@ def run_ids(strategy):
     Returns
     -------
     ids : dict
-        strategy, deployment, account.
+        strategy, deployment, account, trading_mode (paper or live).
 
     Examples
     --------
     >>> run_ids(load_deployment("strategy_example"))
-    {'strategy': 'strategy_example', 'deployment': 'strategy_example', 'account': 'STRATEGY_EXAMPLE'}
+    {'strategy': 'strategy_example', 'deployment': 'strategy_example', 'account': 'STRATEGY_EXAMPLE', 'trading_mode': 'paper'}
     """
 
-    return {"strategy": strategy.name, "deployment": strategy.owner, "account": strategy.paper.get("account")}
+    return {"strategy": strategy.name, "deployment": strategy.owner, "account": strategy.paper.get("account"),
+            "trading_mode": strategy.paper.get("mode", "paper")}
 
 # Step 4: the gold instrument table
 def gold_instruments():

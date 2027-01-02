@@ -1,6 +1,6 @@
 # gsh：next_update
 
-本文放 gsh 正在写代码、或已经部署还在等检查的改动；做完一件就移进 `history/`。规则见 [Project_Management.md](../../../../.claude/rules/Project_Management.md)。
+本文放 gsh 正在写代码、或已经部署还在等检查的改动；做完一件就移进 `archive/`。规则见 [Project_Management.md](../../../../.claude/rules/Project_Management.md)。
 
 ## 1. 轮到你做的
 
@@ -23,6 +23,8 @@
 | [交易日历和换月日历的核对（期货 PR 4）](../llx/next_update.md) | FR-DATA-004 | 部署：llx 查日志；gsh 和 TWS 核对（进行中） |
 | [两个 dashboard 按 workflow、container 和岗位筛选](../llx/next_update.md) | FR-INFRA-004 | 代码：llx；gsh、zsj 验收 `OXS-Strategy`（进行中） |
 | [给 zsj 和 gsh 各开一个 AWS 账号](../llx/next_update.md) | FR-INFRA-003 | 部署：llx；zsj、gsh 各自登录、改密码（进行中） |
+| [部署每日仿真，再删掉和回测收益的对比](../llx/next_update.md) | FR-SIM-004 | 代码：llx；gsh 确认运行时间（进行中） |
+| [OXS-Strategy 对比 paper / live 和每日仿真的策略数据](../llx/next_update.md) | FR-PERF-002、FR-PERF-004、FR-INFRA-004、FR-SIM-004 | 代码：llx；gsh 核对收益差的原因，zsj 看图（进行中） |
 <!-- todo:end -->
 
 ## 2. 进行中

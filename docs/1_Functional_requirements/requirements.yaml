@@ -1445,17 +1445,17 @@ requirements:
     user: RA
     objective: 每天给出「按仿真假设执行，策略今天应该赚多少」作为实盘对照
     why: 不部署，收益归因（FR-PERF-002）每天都缺，实盘报告还要和本机回测对比
-    behaviour: 系统应在每个交易日 data_update 之后，从策略上线日起追加当天的仿真盈亏和仿真持仓
+    behaviour: 系统应在每个交易日 data_update 之后，给每个 deployment 从上线日起追加当天的仿真盈亏和仿真持仓，paper 和 live 各算各的
     status: implemented
     deploy: manual
-    limits: 没有部署（PD-22），只能手动运行，漏掉的日子要补跑；所以收益归因只有手动补跑过的日子才有
-    gap: 定触发方式和 ECS task definition，然后部署
+    limits: 定时和代码 2027-01-02 写完，还没部署（AD-71）；部署前只能手动运行，收益归因只有手动补跑过的日子才有
+    gap: 部署，并连续看 5 个交易日
     horizon: Now
     category: complete
     reason: 代码已有，只差部署；解除归因和删掉回测对比两处
     depends: []
-    actions: [决定 PD-22（data_update 成功后触发还是固定时间）, 加 task definition 和 schedule, 部署后删掉实盘和回测的对比]
-    deliverables: [PD-22 的决定, CDK 改动和部署]
+    actions: [部署 oxs-compute 和 oxs-ops, Risk & Trader 确认运行时间, 跑稳以后删掉实盘和回测的对比]
+    deliverables: [AD-71, CDK 改动和部署]
     acceptance: [连续 5 个交易日 S3 上有 sim-pnl.csv 新行, 实盘报告第 4 页每天有归因]
     A: RA
     R: [DEV, QD]
@@ -2619,13 +2619,13 @@ requirements:
     behaviour: 系统应由 EventBridge Scheduler 按策略配置启动 ECS Fargate 临时任务，paper 阶段只在任务前后开 IB Gateway，task 开始取回、结束保存记录
     status: implemented
     deploy: prod
-    limits: daily_sim 没有 schedule；只部署了 prod，dev 在本机
-    gap: daily_sim 的 schedule（FR-SIM-004）
+    limits: daily_sim 的 schedule 写好了、还没部署；只部署了 prod，dev 在本机
+    gap: 部署 daily_sim 的 schedule（FR-SIM-004）
     horizon: Now
     category: improve
     reason: 已在运行
     depends: []
-    actions: [随 FR-SIM-004 加 daily_sim]
+    actions: [随 FR-SIM-004 部署 daily_sim]
     deliverables: [无单独交付物]
     acceptance: [已有 infra 测试全部通过]
     A: QD
@@ -2937,7 +2937,7 @@ examples:
 work_packages:
   - {id: WP-01, horizon: Now, name: 部署后核对, frs: [FR-DATA-008, FR-AI-001, FR-AI-003, FR-AI-006, FR-PERF-004, FR-INFRA-003], owner: QD, staff: 1 Developer × 1–2 天, deliver: 计划第 2 部分和架构计划第 3 部分的检查全部勾掉}
   - {id: WP-02, horizon: Now, name: 研究数据集评估矩阵, frs: [FR-DATA-011], owner: QR, staff: 1 Researcher, deliver: 评估矩阵和采购建议，管理层决定}
-  - {id: WP-03, horizon: Now, name: 部署每日仿真、确认归因算式, frs: [FR-SIM-004, FR-PERF-002], owner: RA, staff: 0.5 Developer + 0.3 Risk, deliver: PD-22 决定、daily_sim schedule、算式确认}
+  - {id: WP-03, horizon: Now, name: 部署每日仿真、确认归因算式, frs: [FR-SIM-004, FR-PERF-002], owner: RA, staff: 0.5 Developer + 0.3 Risk, deliver: daily_sim schedule 上线、算式确认}
   - {id: WP-04, horizon: Now, name: 期货 PR 4 和 bronze 重放, frs: [FR-DATA-004, FR-DATA-007], owner: QR, staff: 1 Developer（或 Data Engineer）, deliver: 交易日历、换月日历、重放和本机取数命令}
   - {id: WP-05, horizon: Now, name: 策略上线评审清单, frs: [FR-STR-005], owner: PM, staff: 0.3 Portfolio Manager + 0.2 Risk, deliver: 清单和 strategy_example 的试填}
   - {id: WP-06, horizon: Now, name: 假设评审节奏和日常监看, frs: [FR-AI-004, FR-RISK-001, FR-OPS-005], owner: QR, staff: 0.1 Researcher + 0.2 Risk, deliver: 4 周的采纳率；Risk 的每日风控和对账监看记录}

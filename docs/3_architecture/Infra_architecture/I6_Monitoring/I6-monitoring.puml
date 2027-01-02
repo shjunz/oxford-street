@@ -58,7 +58,7 @@ rectangle "AWS（一个 prod 账号）" as AWS <<aws>> {
   }
   rectangle "<$ElasticContainerService{scale=0.4,color=#ED7100}>\n$awst("ECS control plane")\ntask 停止时发出事件\n（含退出码、停止原因）" as ECS <<aws>>
   rectangle "<$EventBridgeRule{scale=0.3,color=#E7157B}> <b>$aws("EventBridge") rule</b>（默认 event bus）\n告警每个 task 一条，事件一到马上通知\n邮件由 input transformer 改写\n另一条只记录停止事件" as RULES <<grp>> {
-    rectangle "<b>task 失败</b>\n$ecs("oxs-live")、$ecs("oxs-data-update")\n退出码不是 0，或没启动起来\n\n<b>退出码</b>（$res("oxs.runtime.task")）\n|= 码 |= 含义 |\n| 0 | 成功，不通知 |\n| 1 | 没完成或被挡住（例如另一个 task 占着锁） |\n| 2 | 出错或文件没保存 |\n| 143 | 被 ECS 停止或超时 |" as R1 <<aws>>
+    rectangle "<b>task 失败</b>\n$ecs("oxs-live")、$ecs("oxs-data-update")、$ecs("oxs-research")\n退出码不是 0，或没启动起来\n\n<b>退出码</b>（$res("oxs.runtime.task")）\n|= 码 |= 含义 |\n| 0 | 成功，不通知 |\n| 1 | 没完成或被挡住（例如另一个 task 占着锁） |\n| 2 | 出错或文件没保存 |\n| 143 | 被 ECS 停止或超时 |" as R1 <<aws>>
     rectangle "<b>Gateway 掉线</b>\n$ecs("ib-gateway") 的 task 停止\n按计划的停止不算" as R2 <<aws>>
     rectangle "<b>记录停止</b>\n$res("oxs-task-stopped")\ncluster 里每个 task 停止，不发邮件" as R3 <<aws>>
   }

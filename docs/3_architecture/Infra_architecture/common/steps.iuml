@@ -8,7 +8,7 @@
 |   |   | $cmd("performance") | EventBridge 每个交易日收盘后启动 |
 |   |   | $cmd("data_update")、$cmd("data_update_fed") | EventBridge 每日休市后启动；每个数据供应商一条 schedule |
 |   |   | $cmd("research_hypothesis") | EventBridge 每个交易日 17:15 启动；Amazon Bedrock 当月到 $3 时 $res("oxs-research-stop") 停用这条 schedule |
-|   |   | $cmd("daily_sim") | $cmd("data_update") 成功后启动；怎么触发：未定义 |
+|   |   | $cmd("daily_sim") | EventBridge 每个工作日 17:15 启动；每个 deployment 一条 schedule，不等 $cmd("data_update") 成功 |
 |   |   | $cmd("backtest") | Developer 在本机手动运行，不在 AWS |
 !endprocedure
 !procedure $STEP_TK2()

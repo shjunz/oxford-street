@@ -1,6 +1,6 @@
 # zsj：next_update
 
-本文放 zsj 正在写代码、或已经部署还在等检查的改动；做完一件就移进 `history/`。规则见 [Project_Management.md](../../../../.claude/rules/Project_Management.md)。
+本文放 zsj 正在写代码、或已经部署还在等检查的改动；做完一件就移进 `archive/`。规则见 [Project_Management.md](../../../../.claude/rules/Project_Management.md)。
 
 ## 1. 轮到你做的
 
@@ -24,6 +24,7 @@
 | [CI：自动测试和岗位职责范围检查](../llx/next_update.md) | FR-INFRA-001 | 部署：llx；zsj 改 GitHub 设置（进行中） |
 | [多 agent 经济假设（Agent PR 1、2）](../llx/next_update.md) | FR-AI-003 | 代码：llx；zsj 做盲评（进行中） |
 | [给 zsj 和 gsh 各开一个 AWS 账号](../llx/next_update.md) | FR-INFRA-003 | 部署：llx；zsj、gsh 各自登录、改密码（进行中） |
+| [OXS-Strategy 对比 paper / live 和每日仿真的策略数据](../llx/next_update.md) | FR-PERF-002、FR-PERF-004、FR-INFRA-004、FR-SIM-004 | 代码：llx；gsh 核对收益差的原因，zsj 看图（进行中） |
 <!-- todo:end -->
 
 ## 2. 进行中

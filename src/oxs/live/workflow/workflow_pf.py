@@ -39,6 +39,7 @@ from oxs.live.brokers import make_broker
 from oxs.live.deployments import SCHEDULED, SETTLEMENT, claim_account, release_account
 from oxs.live.shared import NY, PREVIOUS_ROUND_DAYS, STRATEGY_PNL
 from oxs.live.simulation_results import read_simulation
+from oxs.risk.post_trade.attribution import PARTS
 from oxs.risk.post_trade.performance_metrics import BARS_PER_YEAR
 from oxs.runtime import storage
 from oxs.runtime.task import print_event, print_metric
@@ -131,6 +132,88 @@ def _live_closes(strategy, broker, orders, begin, last):
 
     return closes
 
+# Live and simulated contracts at the close of a session
+def _position_gaps(snapshots, sim_positions, products, session):
+    """
+    Contracts held live and in the daily simulation at one close, per product.
+
+    Parameters
+    ----------
+    snapshots : pd.DataFrame
+        Rows of records/ibkr-positions.csv; the closing ones have no slot.
+    sim_positions : pd.DataFrame
+        Rows of records/sim-positions.csv.
+    products : dict of str to str
+        Universe member (CONTFUT:{symbol}:{exchange}) per instrument_id.
+    session : pd.Timestamp
+        Session.
+
+    Returns
+    -------
+    rows : list of dict
+        product, live_qty, sim_qty (contracts, not rounded) and qty_gap = live -
+        simulated, for every product held on either side. Empty without a live
+        snapshot of that close: no snapshot is not the same as no position.
+
+    Examples
+    --------
+    >>> snapshots = pd.DataFrame({"session": ["2026-12-14"], "slot": [None], "instrument_id": ["2"], "qty": [2.0]})
+    >>> simulated = pd.DataFrame({"session": ["2026-12-14"], "instrument_id": ["CONTFUT:MES:CME"], "qty": [1.5]})
+    >>> _position_gaps(snapshots, simulated, {"2": "CONTFUT:MES:CME"}, pd.Timestamp("2026-12-14"))
+    [{'product': 'CONTFUT:MES:CME', 'live_qty': 2.0, 'sim_qty': 1.5, 'qty_gap': 0.5}]
+    """
+
+    day = f"{session:%Y-%m-%d}"
+    closing = snapshots[(snapshots["session"] == day) & snapshots["slot"].isna()].drop_duplicates(
+        "instrument_id", keep="last")
+    if closing.empty:
+        return []
+    live = closing["qty"].astype(float).groupby(closing["instrument_id"].map(lambda i: products.get(i, i))).sum()
+    simulated = sim_positions[sim_positions["session"] == day]
+    sim = simulated["qty"].astype(float).groupby(simulated["instrument_id"]).sum()
+    both = pd.DataFrame({"live_qty": live, "sim_qty": sim}).fillna(0.0)
+    both = both[(both != 0).any(axis=1)].sort_index()
+
+    return [{"product": p, "live_qty": float(r["live_qty"]), "sim_qty": round(float(r["sim_qty"]), 4),
+             "qty_gap": round(float(r["live_qty"] - r["sim_qty"]), 4)} for p, r in both.iterrows()]
+
+# Live beside the daily simulation, for the dashboard OXS-Strategy
+def _comparison(table):
+    """
+    The last session both have, and both sides since the first one.
+
+    Parameters
+    ----------
+    table : pd.DataFrame
+        Output of risk_attribution, at least one row.
+
+    Returns
+    -------
+    event : dict
+        session, sessions, live_return, sim_return, diff and its parts, live_cumulative
+        and sim_cumulative (compounded), live_drawdown and sim_drawdown (fall from the
+        peak, positive) and tracking_error (annualized, None below 2 sessions).
+
+    Examples
+    --------
+    >>> days = pd.to_datetime(["2026-12-14", "2026-12-15"])
+    >>> table = pd.DataFrame({"live_return": [0.02, -0.01], "sim_return": [0.01, 0.01], "diff": [0.01, -0.02],
+    ...                       **{part: 0.0 for part in PARTS}, "residual": [0.01, -0.02]}, index=days)
+    >>> event = _comparison(table)
+    >>> event["session"], event["sessions"], round(event["live_cumulative"], 4), round(event["live_drawdown"], 4)
+    (datetime.date(2026, 12, 15), 2, 0.0098, 0.01)
+    """
+
+    event = {"session": table.index[-1].date(), "sessions": len(table),
+             **{k: float(table[k].iloc[-1]) for k in ("live_return", "sim_return", "diff", *PARTS, "residual")}}
+    for side in ("live", "sim"):
+        equity = pd.concat([pd.Series([1.0]), (1 + table[f"{side}_return"]).cumprod()], ignore_index=True)
+        event[f"{side}_cumulative"] = float(equity.iloc[-1] - 1)
+        event[f"{side}_drawdown"] = float(1 - equity.iloc[-1] / equity.max())
+    event["tracking_error"] = float(table["diff"].std() * BARS_PER_YEAR ** 0.5) if len(table) >= 2 else None
+
+    return event
+
 # PF7–PF8 Live minus simulated return, by cause
 def _attribution(strategy, orders, closes, pnl):
     """
@@ -157,7 +240,7 @@ def _attribution(strategy, orders, closes, pnl):
         threshold of config.yaml attribution.
     """
 
-    sim_pnl, sim_positions = read_simulation(strategy.folder / "records")
+    sim_pnl, sim_positions = read_simulation(strategy.records)
     if sim_pnl is None or pnl.index.intersection(sim_pnl.index).empty:
         return None, []
 
@@ -167,8 +250,8 @@ def _attribution(strategy, orders, closes, pnl):
                  else pd.DataFrame(columns=["session", "slot", "instrument_id", "price"]))
     chosen = strategy.config.get("attribution") or {}
     contracts = execution_contract_info(shared.gold_instruments()[0], sorted({o.instrument_id for o in orders if o.instrument_id}))
-    table, gaps = risk.risk_attribution(orders, closes, pnl, sim_pnl, sim_positions, snapshots,
-                                        {i: c["product"] for i, c in contracts.items()},
+    products = {i: c["product"] for i, c in contracts.items()}
+    table, gaps = risk.risk_attribution(orders, closes, pnl, sim_pnl, sim_positions, snapshots, products,
                                         float(strategy.paper["capital"]), calendar=strategy.calendar,
                                        timezone=strategy.timezone, **chosen)
     if len(table) and table["within_threshold"].iloc[-1] is False:
@@ -176,6 +259,13 @@ def _attribution(strategy, orders, closes, pnl):
                     f"{table['rolling_diff'].iloc[-1]:.2%}, beyond the threshold of {chosen['threshold']:.2%}")
     storage.save(folder / ATTRIBUTION, table.to_csv(index_label="session", date_format="%Y-%m-%d"),
                  "oxs.live.workflow.workflow_pf")
+
+    # One line for the returns and one per product held, which the dashboard OXS-Strategy compares
+    if len(table):
+        ids = shared.run_ids(strategy)
+        print_event("comparison", {**ids, **_comparison(table)})
+        for row in _position_gaps(snapshots, sim_positions, products, table.index[-1]):
+            print_event("position_gap", {**ids, "session": table.index[-1].date(), **row})
 
     return table, gaps
 
@@ -535,7 +625,6 @@ def performance(name, start=None, deployment=None, settle=False):
         if len(both) >= 2:
             cum = (1 + both).prod() - 1
             gap = both["live"] - both["backtest"]
-            event["tracking_error"] = float(gap.std() * BARS_PER_YEAR ** 0.5)
             info.append(f"Backtest comparison: {len(both)} sessions through {both.index[-1].date()}")
             print(f"against the backtest over {len(both)} sessions: live {cum['live']:.2%}, backtest {cum['backtest']:.2%},"
                   f" equal-weight {cum['benchmark']:.2%}; tracking error {gap.std() * BARS_PER_YEAR ** 0.5:.2%}")
@@ -552,7 +641,9 @@ def performance(name, start=None, deployment=None, settle=False):
             attribution = attribution[attribution.index >= pd.Timestamp(first)]
             print(f"against the daily simulation over {len(attribution)} sessions: live minus simulated "
                   f"{attribution['diff'].sum():.2%}, unexplained {attribution['residual'].sum():.2%}")
-            event.update(attribution_diff=float(attribution["diff"].sum()),
+            # Against the daily simulation, not the backtest printed above
+            event.update(tracking_error=_comparison(attribution)["tracking_error"] if len(attribution) else None,
+                         attribution_diff=float(attribution["diff"].sum()),
                          attribution_residual=float(attribution["residual"].sum()))
         for gap in [*risk.risk_pnl_gaps(orders, fills, closes, broker.positions()), *attribution_gaps]:
             print(f"{name}: WARNING {gap}")

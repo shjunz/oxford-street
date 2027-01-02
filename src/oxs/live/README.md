@@ -97,7 +97,8 @@ stateDiagram-v2
 - **什么时候跑**：必须在收盘之后，要用收盘价和当天的成交。限价单在 `rebalance` 结束后可能还挂着，所以成交核对放在这里。
 - **起始日**：最早一份已提交的调仓请求记录，或用 `--start` 指定。
 - **策略每日盈亏、收益归因、报告**：算法见 [Post-trade 风控](../risk/post_trade/README.md)。
-- **和回测对比**：只在 paper 账户读 `records/backtest-returns.csv`，这里不跑回测；只能对比到那次回测的最后一个交易日。每日仿真部署好以后删掉这项对比。
+- **和回测对比**：只在 paper 账户读 `records/backtest-returns.csv`，这里不跑回测；只能对比到那次回测的最后一个交易日。每日仿真跑稳以后删掉这项对比。
+- **和每日仿真对比**：performance 把两边都有的最后一个交易日写成日志 `comparison`（收益、回撤、收益差的原因、tracking error）和 `position_gap`（每个品种的持仓差），dashboard `OXS-Strategy` 第 05 节读它们；performance 早于每日仿真运行，所以晚一个交易日。
 - **IBKR 对账**：每个交易日的 OXS 盈亏和 IBKR 账户净值的变化并排写进对账表。
 - **收盘价**：交易过的合约每个交易日的收盘价保存在 `ibkr-closes.csv`，下次只向 IBKR 要还持有或新交易过的合约、从最后一个已存收盘价前 5 天起的收盘价，同一天的新值覆盖旧值。
 

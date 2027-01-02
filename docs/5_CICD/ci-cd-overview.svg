@@ -12805,8 +12805,29 @@ z
     </g>
    </g>
    <g id="text_37">
-    <!-- contribution.md，移进 history/ -->
-    <g style="fill: #1b2430" transform="translate(1404 199.095313) scale(0.1 -0.1)">
+    <!-- contribution.md，移… -->
+    <g style="fill: #1b2430" transform="translate(1404 199.55) scale(0.1 -0.1)">
+     <defs>
+      <path id="HiraginoSansGB-W3-6c" d="M 1069 2829 
+C 851 2829 672 2650 672 2432 
+C 672 2214 851 2035 1069 2035 
+C 1286 2035 1466 2214 1466 2432 
+C 1466 2656 1293 2829 1069 2829 
+z
+M 3200 2829 
+C 2982 2829 2803 2650 2803 2432 
+C 2803 2214 2982 2035 3200 2035 
+C 3418 2035 3597 2214 3597 2432 
+C 3597 2656 3424 2829 3200 2829 
+z
+M 5338 2829 
+C 5120 2829 4941 2650 4941 2432 
+C 4941 2214 5120 2035 5338 2035 
+C 5555 2035 5734 2214 5734 2432 
+C 5734 2656 5562 2829 5338 2829 
+z
+" transform="scale(0.015625)"/>
+     </defs>
      <use xlink:href="#HiraginoSansGB-W3-44"/>
      <use xlink:href="#HiraginoSansGB-W3-50" transform="translate(57.796875 0)"/>
      <use xlink:href="#HiraginoSansGB-W3-4f" transform="translate(120.296875 0)"/>
@@ -12824,16 +12845,7 @@ z
      <use xlink:href="#HiraginoSansGB-W3-45" transform="translate(718.875 0)"/>
      <use xlink:href="#HiraginoSansGB-W3-111" transform="translate(783.46875 0)"/>
      <use xlink:href="#HiraginoSansGB-W3-104d" transform="translate(883.46875 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-8c9" transform="translate(983.46875 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-1" transform="translate(1083.46875 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-49" transform="translate(1116.765625 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-4a" transform="translate(1178.46875 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-54" transform="translate(1202.265625 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-55" transform="translate(1255.96875 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-50" transform="translate(1295.171875 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-53" transform="translate(1357.671875 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-5a" transform="translate(1400.671875 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-10" transform="translate(1456.078125 0)"/>
+     <use xlink:href="#HiraginoSansGB-W3-6c" transform="translate(983.46875 0)"/>
     </g>
    </g>
    <g id="text_38">

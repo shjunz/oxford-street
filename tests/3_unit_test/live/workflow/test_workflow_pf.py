@@ -335,6 +335,27 @@ def test_attribution_covers_the_simulated_sessions(perform, tmp_path, capsys):
     assert "against the daily simulation over 2 sessions" in out
     assert "WARNING attribution 2026-12-08: MESH7: no price from before the order" in out
 
+def test_live_is_logged_beside_the_simulation(perform, tmp_path, monkeypatch):
+    """
+    One line with both returns of the last session both have and one per product held, with the mode of the
+    account; the tracking error is against the daily simulation.
+    """
+
+    seen = []
+    monkeypatch.setattr(workflow_pf, "print_event", lambda kind, fields: seen.append((kind, fields)))
+    records = tmp_path / "strategy" / "demo" / "records"
+    _save_simulation(records, ["2026-12-08", "2026-12-09"])
+    pd.DataFrame({"taken_at": "2026-12-09T22:05:00Z", "instrument_id": ["1003"], "session": ["2026-12-09"], "slot": [None],
+                  "qty": [3.0], "price": [7000.0]}).to_csv(records / "ibkr-positions.csv", index=False)
+    perform(mode="live")
+    events = dict(seen)
+    line = events["comparison"]
+    assert str(line["session"]) == "2026-12-09" and line["sessions"] == 2 and line["trading_mode"] == "live"
+    assert line["diff"] == pytest.approx(line["live_return"] - line["sim_return"])
+    assert line["tracking_error"] == events["performance"]["tracking_error"] > 0
+    gap = events["position_gap"]
+    assert (gap["product"], gap["live_qty"], gap["sim_qty"], gap["qty_gap"]) == ("CONTFUT:MES:CME", 3.0, 2.0, 1.0)
+
 # %%
 # Kept Closes
 

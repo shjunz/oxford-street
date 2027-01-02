@@ -13,7 +13,9 @@
 
 1. **[idea/](idea/)**：想到就写一行，不用想清楚。归最先提出的人，按 git 历史或讨论记录查。
 2. **[Draft/](Draft/)**：决定要做以后写成详细的草案，一个改动一个文件，还没写代码，拿给大家讨论。
-3. **[code_next_update/](code_next_update/)**：开始写代码以后，草案移进写代码的人的 `next_update.md`；上线后检查也通过，再移进 `history/`。
+3. **[code_next_update/](code_next_update/)**：开始写代码以后，草案移进写代码的人的 `next_update.md`；上线后检查也通过，再移进 `archive/`。
+
+每个人在三个文件夹里各有一个 `archive/`，做完的都放进去：想法做完时移那一行，草案在开始写代码时移整个文件，代码和部署在检查通过时移成一份记录。`archive/` 里的内容不再改。
 
 归谁只看是谁做的，不看属于哪个岗位。岗位管的是谁来批准和验收，见 [5_CICD](../5_CICD/README.md)。完整的规则和格式见 [Project_Management.md](../../.claude/rules/Project_Management.md)。
 
@@ -24,9 +26,10 @@
 | 想法 | [idea](idea/llx/idea.md) | [idea](idea/zsj/idea.md) | [idea](idea/gsh/idea.md) |
 | 草案 | [Draft](Draft/llx/) | [Draft](Draft/zsj/) | [Draft](Draft/gsh/) |
 | 轮到我做什么、正在做什么 | [next_update](code_next_update/llx/next_update.md) | [next_update](code_next_update/zsj/next_update.md) | [next_update](code_next_update/gsh/next_update.md) |
-| 做完的想法 | [contribution](idea/llx/contribution.md) | [contribution](idea/zsj/contribution.md) | [contribution](idea/gsh/contribution.md) |
-| 做完的草案 | [contribution](Draft/llx/contribution.md) | [contribution](Draft/zsj/contribution.md) | [contribution](Draft/gsh/contribution.md) |
-| 做完的代码和部署 | [contribution](code_next_update/llx/contribution.md) | [contribution](code_next_update/zsj/contribution.md) | [contribution](code_next_update/gsh/contribution.md) |
+| 已经做完、收起来的 | [想法](idea/llx/archive/)、[草案](Draft/llx/archive/)、[代码](code_next_update/llx/archive/) | [想法](idea/zsj/archive/)、[草案](Draft/zsj/archive/)、[代码](code_next_update/zsj/archive/) | [想法](idea/gsh/archive/)、[草案](Draft/gsh/archive/)、[代码](code_next_update/gsh/archive/) |
+| 想法的贡献 | [contribution](idea/llx/contribution.md) | [contribution](idea/zsj/contribution.md) | [contribution](idea/gsh/contribution.md) |
+| 草案的贡献 | [contribution](Draft/llx/contribution.md) | [contribution](Draft/zsj/contribution.md) | [contribution](Draft/gsh/contribution.md) |
+| 代码和部署的贡献 | [contribution](code_next_update/llx/contribution.md) | [contribution](code_next_update/zsj/contribution.md) | [contribution](code_next_update/gsh/contribution.md) |
 
 [contribution-overview.svg](contribution-overview.svg) 画出每条需求的四个阶段分别是谁做的，和每个人的得分。
 
@@ -61,5 +64,5 @@
 - **运行维护**：看运行结果和告警、修线上问题、重新部署，都算在 FR-INFRA-007 一条需求里。以后上了真实资金、工作变多时，把它的大小调大。
 - **仓库管理**：整理文件夹、规则、文档、分工和贡献表，都算在 FR-INFRA-008 一条需求里；自动测试和 PR 检查仍算 FR-INFRA-001。
 - **不写金额**：仓库是公开的（AD-42）。这里只写简称、占比和得分，分成比例、金额和真实姓名放在私有的地方。
-- **起点**：2026-12-30 以前做完的功能，"改动"一列写"2026-12-30 起点"，说明见 [2026_12_30_baseline.md](code_next_update/llx/history/2026_12_30_baseline.md)。
+- **起点**：2026-12-30 以前做完的功能，"改动"一列写"2026-12-30 起点"，说明见 [2026_12_30_baseline.md](code_next_update/llx/archive/2026_12_30_baseline.md)。
 - **想法按 git 重新核对过**（2027-01-01）：research_spec 里最早由 zsj 提交的主题，对应的 6 条需求（FR-RES-003、FR-RES-004、FR-RES-005、FR-SIM-003、FR-SIM-005、FR-PORT-001）从 llx 改记为 zsj 的想法，llx 已同意。

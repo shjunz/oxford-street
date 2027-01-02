@@ -6,7 +6,7 @@ skinparam defaultTextAlignment left
 
 title
 <size:24><b>T0 测试总览</b></size>
-<size:15><plain>三类测试有什么区别：从哪里进入、哪些是真的、哪些是假的、核对什么。共 1139 个测试</plain></size>
+<size:15><plain>三类测试有什么区别：从哪里进入、哪些是真的、哪些是假的、核对什么。共 1157 个测试</plain></size>
 end title
 
 left to right direction
@@ -24,7 +24,7 @@ legend top left
   <b>三类都测不到</b>：真实的 IB Gateway 和 IBKR 账户、部署到 AWS 以后的运行
 endlegend
 
-rectangle "<size:20><b>3　单元测试</b></size>\ntests/3_unit_test/\n76 个文件，972 个测试\n\n<b>一个函数或 class 的规则对不对？</b>" as N3 $C_PIPE
+rectangle "<size:20><b>3　单元测试</b></size>\ntests/3_unit_test/\n76 个文件，990 个测试\n\n<b>一个函数或 class 的规则对不对？</b>" as N3 $C_PIPE
 rectangle "<b>从哪里进入</b>\n测试直接调用函数" as E3 #FFFFFF
 rectangle "<b>一个函数或 class</b>\n例如 order_submit.py" as R3 #E3F2FD
 rectangle "<color:#B35C00>假的</color>\n<b>只有它用到的外部连接</b>\n多数测试不需要" as F3 #FFE8D6

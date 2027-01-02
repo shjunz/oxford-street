@@ -1,5 +1,7 @@
 # 部署每日仿真，再删掉和回测收益的对比
 
+2027-01-02 开始写代码，以后只改 [next_update.md](../../../code_next_update/llx/next_update.md)；下面是当时的草案。
+
 - **需求编号**：FR-SIM-004
 
 ## 想法

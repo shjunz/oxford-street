@@ -9,6 +9,8 @@ from types import SimpleNamespace
 
 import pytest
 
+from deploy_config import STRATEGY_ROOT
+
 # %%
 # Fixtures
 
@@ -43,7 +45,9 @@ def strategies():
 
     # Strategy bound to a deployment
     def strategy(name, account, enabled, times, drawdown=None, status="active"):
-        return SimpleNamespace(name=name, owner=name, deployment=SimpleNamespace(id=name, mode="paper", status=status),
+        deployment = SimpleNamespace(id=name, mode="paper", status=status, capital=None,
+                                     folder=STRATEGY_ROOT.resolve() / name / "deployments" / name)
+        return SimpleNamespace(name=name, owner=name, deployment=deployment,
                                paper={"account": account, "enabled": enabled},
                                config={"rebalance": {"days": "D", "times": times}, "drawdown": drawdown},
                                calendar="CMES", timezone="America/Chicago")

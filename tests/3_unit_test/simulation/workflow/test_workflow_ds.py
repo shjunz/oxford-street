@@ -13,7 +13,9 @@ import pandas as pd
 import pytest
 
 from oxs.live import simulation_results
+from oxs.simulation import __main__ as cli
 from oxs.simulation.workflow import workflow_ds
+from oxs.strategy_loader import loader
 from tests.fakes import CT
 
 # %%
@@ -40,7 +42,8 @@ def run(tmp_path, monkeypatch):
     records.mkdir(parents=True)
 
     # Run the daily simulation after a rebalance with this status
-    def call(status="submitted", last="2026-12-15", now=NOW, weight=0.5, session=None, costs=None, reinvest=False):
+    def call(status="submitted", last="2026-12-15", now=NOW, weight=0.5, session=None, costs=None, reinvest=False,
+             deployment=None):
         (records / f"{GO_LIVE}T1445-rebalance.json").write_text(
             json.dumps({"status": status, "exec_session": GO_LIVE}))
 
@@ -66,7 +69,7 @@ def run(tmp_path, monkeypatch):
         monkeypatch.setattr(workflow_ds, "read_table", lambda table: (
             pd.DataFrame({"instrument_id": [MEMBER], "multiplier": [5.0], "min_tick": [0.25]}), []))
         monkeypatch.setattr(workflow_ds.storage, "code_version", lambda: "abc123")
-        return workflow_ds.run_daily_sim("demo", session=session, now=now), records
+        return workflow_ds.run_daily_sim("demo", session=session, now=now, deployment=deployment), records
 
     return call
 
@@ -176,3 +179,55 @@ def test_costs_of_the_config_are_charged(run):
     assert row["trade_pnl"] == pytest.approx(contracts * 0.5 * 5 - row["slippage"], abs=1e-5)
     assert row["pnl"] == pytest.approx(row["trade_pnl"] - row["commission"], abs=1e-5)
     assert (row["commission_per_contract"], row["slippage_ticks"]) == (0.6, 2)
+
+def test_paper_and_live_deployments_have_their_own_simulation(run, tmp_path, monkeypatch):
+    """
+    A deployment is simulated from its own first round with its own capital, into its own records/, and its
+    log line says whether the account is paper or live.
+    """
+
+    seen = []
+    monkeypatch.setattr(workflow_ds, "print_event", lambda kind, fields: seen.append((kind, fields)))
+    found = {}
+    for mode, capital in (("paper", None), ("live", 50_000.0)):
+        folder = tmp_path / "strategy" / "demo" / "deployments" / mode
+        (folder / "records").mkdir(parents=True)
+        (folder / "records" / "2026-12-15T1445-rebalance.json").write_text(
+            json.dumps({"status": "submitted", "exec_session": "2026-12-15"}))
+        d = workflow_ds.SimDeployment(id=f"demo_{mode}", strategy="demo", account=mode.upper(), mode=mode, folder=folder,
+                                      capital=capital)
+        code, shared = run(deployment=d)
+        found[mode] = simulation_results.read_simulation(folder / "records")[0]
+        assert code == 0 and not list(shared.glob("sim-*.csv"))
+    assert [len(x) for x in found.values()] == [1, 1]
+    assert found["live"]["pnl"].iloc[0] == pytest.approx(found["paper"]["pnl"].iloc[0] / 2, abs=1e-5)
+    assert [(k, f["deployment"], f["trading_mode"], f["capital"]) for k, f in seen] == [
+        ("daily_sim", "demo_paper", "paper", 100_000), ("daily_sim", "demo_live", "live", 50_000)]
+
+# %%
+# Command Line
+
+def test_command_line_builds_the_deployment(monkeypatch):
+    """
+    The command of the schedule runs under the deployment: its account's lock, its folder and its mode.
+    """
+
+    seen = {}
+    monkeypatch.setattr(cli, "run_task", lambda run, line, **owner: seen.update(owner) or 0)
+    assert cli.main(["daily-sim", "strategy_example", "--deployment", "d1", "--account", "A", "--mode", "live",
+                     "--folder", ".", "--capital", "5000"]) == 0
+    d = seen["deployment"]
+    assert (d.id, d.strategy, d.account, d.mode, d.capital) == ("d1", "strategy_example", "A", "live", 5000)
+    assert d.folder == (loader.STRATEGY_ROOT / "strategy_example").resolve()
+    seen.clear()
+    assert cli.main(["daily-sim", "strategy_example"]) == 0 and seen == {"strategy": "strategy_example"}
+
+@pytest.mark.parametrize("options", [["--mode", "paper"], ["--deployment", "d1"], ["--deployment", "d1", "--mode", "paper"],
+                                     ["--deployment", "d1", "--account", "A", "--mode", "paper", "--folder", "../x"]])
+def test_incomplete_deployment_is_refused(options):
+    """
+    A deployment without account or mode, or a folder outside the strategy, stops before anything runs.
+    """
+
+    with pytest.raises(SystemExit):
+        cli.main(["daily-sim", "strategy_example", *options])

@@ -52,8 +52,9 @@ SECTIONS = {
 
 # The question each filter answers, and a note under its options
 CARDS = {
-    "fund": ("看哪个基金", ["留下这个基金的策略的行。", "行情、新闻、经济假设由全部", "策略共用，一直显示。"]),
-    "strategy": ("看基金里的哪个策略", ["每个策略一个 IBKR additional", "account，选策略就是选账户。", "共用的行一直显示。"]),
+    "fund": ("看哪个基金", ["留下这个基金的策略的行。", "行情、新闻、经济假设", "由全部策略共用，", "一直显示。"]),
+    "strategy": ("看哪个策略", ["每个策略一个账户，", "选策略就是选账户。", "共用的行一直显示。"]),
+    "mode": ("看哪种账户", ["每日仿真跟着它对比的", "账户一起显示。", "共用的行一直显示。"]),
     "workflow": ("看哪个流程", []),
     "container": ("看系统的哪个模块", []),
     "role": ("这张表给谁看", []),
@@ -65,7 +66,7 @@ OWNER_LEGEND = [
         "OXS-Infra": "例如“RB 发出、被拒的订单”，选 S01 后只看到 S01 的订单",
         "OXS-Strategy": "例如“PF 净值”，选 S01 后只看到 S01 的净值"}),
     ("part", "只有一部分行跟着换：表里既有某个策略自己的行，也有全部策略共用的行。", {
-        "OXS-Infra": "例如“task 运行结果”，选 S01 后去掉别的策略的 RB、PF，留下 S01 的 RB、PF 和共用的 MD、FN、HY"}),
+        "OXS-Infra": "例如“task 运行结果”，选 S01 后去掉别的策略的 RB、PF、DS，留下 S01 的和共用的 MD、FN、HY"}),
     ("none", "完全不跟着换：选哪个策略，内容都一样。", {
         "OXS-Infra": "例如“HY oxs-research 每次运行”，经济假设全部策略共用一份",
         "OXS-Strategy": "例如“数据新鲜度”，行情全部策略共用一份"}),
@@ -159,7 +160,7 @@ def table_marks(query):
     containers = fixed.get("container")
     if containers is None and "__oxs_container__" in query:
         containers = [component[1]] if component else [BY_LINE]
-    own = [key for key in workflows if key in ("RB", "PF")]
+    own = [key for key in workflows if key in ("RB", "PF", "DS")]
     owner = "none" if "__oxs_fund__" not in query or not own else "all" if own == workflows else "part"
 
     return {"owner": owner, "workflows": workflows, "containers": containers, "roles": fixed["role"]}
@@ -202,8 +203,8 @@ COLOURS = {"owner": "#8a5a00", "workflow": "#1d5fa8", "container": "#4b5563", "r
 ROW, TITLE_X, TITLE_W = 30, MARGIN + 16, 590
 
 # Centre of the columns right of the widget titles
-OWNER_X = 715
-WORKFLOW_X = {key: 805 + 58 * i for i, key in enumerate(dashboards.WORKFLOWS)}
+OWNER_X = 694
+WORKFLOW_X = {key: 801 + 48 * i for i, key in enumerate(dashboards.WORKFLOWS)}
 CONTAINER_X = 1145
 ROLE_X = {tag: 1235 + 62 * i for i, tag in enumerate(dashboards.ROLES)}
 
@@ -237,9 +238,11 @@ def _mark(x, y, kind, colour):
 def _options(key, marks):
     count = lambda test: sum(1 for m in marks if m and test(m))
     if key == "fund":
-        return [("例如 Oxford Street 示例基金", "")]
+        return [("例如 示例基金", "")]
     if key == "strategy":
         return [("例如 S01 期货动量", "")]
+    if key == "mode":
+        return [(label, "") for label in dashboards.MODES]
     if key == "workflow":
         return [(label, f"{count(lambda m, k=k: k in m['workflows'])} 张表") for k, (label, _, _) in dashboards.WORKFLOWS.items()]
     if key == "container":
@@ -283,10 +286,10 @@ def draw(name, body):
     out = [_text(MARGIN, 58, f"{name}：{question}？", 28, bold=True), _text(MARGIN, 88, purpose, 15, MUTED)]
 
     # Filter cards
-    out.append(_text(MARGIN, 128, "1. 顶部 5 个下拉框分别是什么", 18, bold=True))
+    out.append(_text(MARGIN, 128, f"1. 顶部 {len(CARDS)} 个下拉框分别是什么", 18, bold=True))
     out.append(_text(MARGIN + 290, 128, "平时都保持“全部”；选了几个时，只留同时符合的行。“N 张表”= 选它以后还可能有内容的表", 13, MUTED))
     gap, top, height = 14, 146, 262
-    card = (WIDTH - 2 * MARGIN - 4 * gap) / 5
+    card = (WIDTH - 2 * MARGIN - (len(CARDS) - 1) * gap) / len(CARDS)
     for i, (key, (asks, notes)) in enumerate(CARDS.items()):
         x = MARGIN + i * (card + gap)
         colour = COLOURS.get(key, COLOURS["owner"])
@@ -303,7 +306,7 @@ def draw(name, body):
             out.append(_text(x + 14, y + 8, note, 13, MUTED))
             y += 20
         if key == "workflow":
-            for j, line in enumerate(("RB、PF 每个策略各跑各的；", "MD、FN、HY 全部策略共用一次")):
+            for j, line in enumerate(("RB、PF、DS 每个策略各跑各的；", "MD、FN、HY 全部策略共用")):
                 out.append(_text(x + 14, y + 8 + 20 * j, line, 13, MUTED))
 
     # Column heads
@@ -311,7 +314,7 @@ def draw(name, body):
     out.append(_text(MARGIN, y, "2. 每张表、每张图跟着哪个下拉框变", 18, bold=True))
     out.append(_text(MARGIN + 330, y, f"{len(marks)} 个里有 {filtered} 个会变。想知道一个选项包含什么，就从它那一列往下看", 13, MUTED))
     y += 24
-    out.append(_text(MARGIN, y, "Fund、Strategy 一列的圆圈：换一个策略，这张表变不变", 13, bold=True))
+    out.append(_text(MARGIN, y, "Fund、Strategy、Mode 一列的圆圈：换一个策略或账户种类，这张表变不变", 13, bold=True))
     for kind, meaning, examples in OWNER_LEGEND:
         if name in examples:
             y += 22
@@ -321,7 +324,7 @@ def draw(name, body):
             _text(MARGIN + 180, y, "有圆圈 = 选它以后这张表可能有内容；没有圆圈 = 选它以后这张表是空的", 13, MUTED)]
     y += 18
     head = y
-    for x, width, key, text in ((OWNER_X - 48, 96, "owner", "Fund、Strategy"), (776, 290, "workflow", "Workflow"),
+    for x, width, key, text in ((OWNER_X - 74, 148, "owner", "Fund、Strategy、Mode"), (776, 290, "workflow", "Workflow"),
                                 (1079, 132, "container", "Container"), (1218, 222, "role", "Role")):
         out += [_box(x, head, width, 22, COLOURS[key], radius=4), _text(x + width / 2, head + 15, text, 12, "#fff", True, "middle")]
     for key, x in WORKFLOW_X.items():
@@ -359,7 +362,7 @@ def draw(name, body):
             y += ROW
         y += 6
     y += 26
-    out.append(_text(MARGIN, y, "RB 调仓 · PF 表现评估 · MD 行情数据更新 · FN Fed 新闻下载 · HY 经济假设。"
+    out.append(_text(MARGIN, y, "RB 调仓 · PF 表现评估 · MD 行情数据更新 · FN Fed 新闻下载 · HY 经济假设 · DS 每日仿真。"
                      "由 docs/render/dashboard_filters/build.py 从 infra/dashboards.py 生成，不手改。", 12, MUTED))
     height = y + 26
 

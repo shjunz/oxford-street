@@ -1,6 +1,6 @@
 # llx：next_update
 
-本文放 llx 正在写代码、或已经部署还在等检查的改动；做完一件就移进 `history/`。规则见 [Project_Management.md](../../../../.claude/rules/Project_Management.md)。
+本文放 llx 正在写代码、或已经部署还在等检查的改动；做完一件就移进 `archive/`。规则见 [Project_Management.md](../../../../.claude/rules/Project_Management.md)。
 
 ## 1. 轮到你做的
 
@@ -18,7 +18,6 @@
 | [`brokers/ibkr.py` 同时是券商 adapter 和账本（架构评审 7.3）](../../Draft/llx/broker_adapter_and_ledger.md) | FR-OPS-005 | 代码：llx（没开始）<br>部署：llx（没开始） |
 | [检查库里有撤单动作（架构评审 7.4）](../../Draft/llx/cancel_in_checks.md) | FR-RISK-001 | 代码：llx 写代码；gsh 验收（没开始）<br>部署：llx（没开始） |
 | [OXS-Strategy dashboard 按基金筛选](../../Draft/llx/dashboard_by_fund.md) | FR-INFRA-004 | 草案：llx（进行中）<br>代码：llx；zsj 验收（没开始）<br>部署：llx（没开始） |
-| [部署每日仿真，再删掉和回测收益的对比](../../Draft/llx/deploy_daily_sim.md) | FR-SIM-004 | 草案：llx（进行中）<br>代码：llx（没开始）<br>部署：llx（没开始） |
 | [回测和实盘各留一份的文件（架构评审 7.6）](../../Draft/llx/duplicate_files.md) | FR-SIM-002、FR-PERF-004 | 草案：llx（进行中）<br>代码：llx（没开始）<br>部署：llx（没开始） |
 | [IBKR Flex 结单对账（期货 PR 6）](../../Draft/llx/flex_reconciliation.md) | FR-OPS-007 | 代码：llx（没开始）<br>部署：llx（没开始） |
 | [基金报告重新设计：Investor_report 和 raise_report（暂缓）](../../Draft/llx/fund_report_redesign.md) | FR-PERF-006、FR-PORT-003、FR-PERF-003 | 草案：llx（进行中）<br>代码：llx 写代码；zsj 写交易理念、目标和每期说明；gsh 核对盈亏和费用的算式；zsj 验收（没开始） |
@@ -66,7 +65,7 @@
 - **步骤**：
   - Account Owner 看样例里的数字：[募资报告](../../../6_fund_record/fund/fund_example/raise_report/)、[投资人报告](../../../6_fund_record/fund/fund_example/Investor_report/)；两份报告都已写明钱怎么运作（12-31），还没做的部分见 [基金报告重新设计的草案](../../Draft/llx/fund_report_redesign.md)
   - Risk & Trader 用手算核对一笔入金的管理费、业绩报酬和高水位
-  - 都通过后合并，移进 `history/` 并写上贡献
+  - 都通过后合并，移进 `archive/` 并写上贡献
 
 #### 部署
 
@@ -161,50 +160,6 @@
 - **谁做**：llx
 - **状态**：进行中；已部署，等检查
 - **步骤**：和 Ops 的“任务流程文件改名和 ETL 拆分的核对”一起看 2026-12-30 16:45（芝加哥时间）的运行
-
-### Deployed_Schedule 的名字和 workflow 同步
-
-- **需求编号**：无
-
-#### 想法
-
-- **谁做**：llx
-- **状态**：做完
-- **为什么改**：[运行时间图](../../../4_Deployed_Schedule/README.md)写"调仓 rebalance""经济假设 oxs_hypothesis"，两个 News 文件夹用 AWS 的 schedule 名，和 [9_Workflows](../../../3_architecture/System_architecture/C2_Container/README.md) 的名字对不上。改完以后，从运行时间图能直接找到对应的 workflow 图
-
-#### 草案
-
-- **谁做**：llx
-- **状态**：做完
-- **范围和接口**：只改画图脚本、文档和图。schedule 名、命令、时间、权限、日志和 `src/` 都不改，不用部署。图用已存的 `run-timeline.json` 重画，不用登录 AWS
-
-  | 现在 | 改成 |
-  | --- | --- |
-  | 调仓 rebalance | RB 调仓 |
-  | 表现评估 performance | PF 表现评估 |
-  | 数据更新 data_update | MD 行情数据更新 |
-  | 新闻下载 data_update_fed | FN Fed 新闻下载 |
-  | 经济假设 oxs_hypothesis | HY 经济假设 |
-  | 文件夹 `Agent/News/oxs-data-update-fed/` | `Agent/News/FN_FedNews/` |
-  | 文件夹 `Agent/News/oxs-research/` | `Agent/News/HY_Hypothesis/` |
-
-  `Strategy/strategy_example/Paper/` 不改名：一张图里同时有 RB、PF、MD，仍按策略分
-- **待决定**：无。AWS 上的名字另见草案 [AWS 资源按 workflow 命名](../../Draft/llx/aws_names_by_workflow.md)
-- **验收标准**：图和 README 里的名字都以 RB、PF、MD、FN、HY 开头；README 有一张"workflow → AWS schedule 名"的对照表；两张图的时间和耗时和改名前相同
-
-#### 代码
-
-- **谁做**：llx
-- **状态**：进行中；已写完，6 张图只有名字变了，等 llx 看图后 commit
-- **步骤**：
-  1. [deployed-strategy.py](../../../4_Deployed_Schedule/render/deployed-strategy.py)：改 `KINDS`、`DAY_ROWS` 的名字；`AGENTS` 里每条 schedule 加上它的文件夹名，输出改用文件夹名
-  2. 用 `git mv` 改两个 News 文件夹的名字，再用 `--from-json` 重画 6 张图
-  3. 改文档：Deployed_Schedule 的 README（表、图的链接、对照表）、[I2 的 README](../../../3_architecture/Infra_architecture/I2_Compute/README.md) 第 2 节、本文件里旧文件夹的路径
-
-#### 部署
-
-- **谁做**：llx
-- **状态**：不需要；不改 AWS
 
 ### 两个 dashboard 按 workflow、container 和岗位筛选
 
@@ -339,38 +294,6 @@
 
 - **谁做**：llx
 - **状态**：进行中；第 1 步已在 2027-01-01 部署，其余见代码一段
-
-### 测试架构图按 `tests/` 的文件夹重画
-
-- **需求编号**：无
-
-#### 想法
-
-- **谁做**：llx
-- **状态**：做完
-- **为什么改**：以前的 T1、T2 按 container 和业务步骤排，图上没有测试文件名。改完以后，看图就知道 `tests/` 里每个文件测什么、检查什么
-
-#### 草案
-
-- **谁做**：llx
-- **状态**：做完
-- **范围和接口**：改 `docs/3_architecture/Test_architecture/`、引用它的文档和脚本，以及 3 个集成测试的文件名；不改测试内容
-- **待决定**：无。2027-01-01 llx 定了：编号和 C4 一样从大到小，T1 和 `1_end_to_end_test/` 是端到端测试，T3 和 `3_unit_test/` 是单元测试；单元测试每个 container 一张图，集成测试按 workflow 分，端到端测试按场景分；取消按业务步骤查测试的矩阵，只在 README 留"没有测到什么"的表
-- **验收标准**：`tests/` 的每个测试文件都在图上出现一次；新增文件没写说明时 `make test-diagrams` 报错；仓库里没有指向旧图的链接
-
-#### 代码
-
-- **谁做**：llx
-- **状态**：进行中；已写完，等 llx 看图后 commit
-- **步骤**：
-  1. T0 总览、T1、T2、T3 共 13 张和"没有测到什么"的表，都由 [test-diagrams.py](../../../3_architecture/Test_architecture/render/test-diagrams.py) 生成
-  2. 3 个集成测试改名：`test_md_data_update.py`、`test_rb_rebalance.py`、`test_rb_strategy_data.py`
-  3. 改了引用旧图和旧文件名的文档、规则和脚本，删除了 `T1_coverage/` 和 `T2_traceability/`
-
-#### 部署
-
-- **谁做**：llx
-- **状态**：不需要；不改运行的代码
 
 ### 按新规则更新文档和代码的格式
 
@@ -649,7 +572,7 @@ START → supervisor ─┬→ hypothesis agent → supervisor
 - **状态**：进行中；写完，等合并
 - **步骤**：
   1. 已写完：拆开代码和测试，更新 Infra 文档、需求的证据、测试图和代码规则
-  2. llx 合并以后移进 `history/`
+  2. llx 合并以后移进 `archive/`
 
 #### 部署
 
@@ -677,7 +600,7 @@ START → supervisor ─┬→ hypothesis agent → supervisor
   - 逐项的权限见 [I4 身份](../../../3_architecture/Infra_architecture/I4_Identity/README.md) 第 2 节，决策是 AD-70
 - **待决定**：无
 - **验收标准**：
-  - 两个用户都能打开 `OXS-Infra`、`OXS-Strategy`，每张表都有数据；都能下载 S3 里的报告，包括 `fund_record/`；都能看到账单
+  - 两个用户都能打开 `OXS-Infra`、`OXS-Strategy`，每张表都有数据；都能下载 S3 里 `strategy/` 的报告（`fund_record/` 现在还没有文件，有了再试）；都能看到账单
   - 两个用户都能运行 `oxs.agent_hypothesis` 的 `list`；`review` 只有 `oxs-zsj` 能成功，`oxs-gsh` 报没有权限
   - `oxs-zsj` 不能删除评审，也不能写 S3 的其他位置
   - 两个用户都能改自己的密码，都读不到 SSM 参数的值，不能部署、启动或停止任务
@@ -729,3 +652,110 @@ START → supervisor ─┬→ hypothesis agent → supervisor
   4. 已做完：2027-01-01 llx 在 console 里建 `oxs-zsj`、`oxs-gsh`，核对过 group 正确、没有 access key；llx 把初始密码私下发给本人
   5. zsj、gsh 第一次登录并改密码
   6. 三个人按验收标准逐条检查；通过后 I4 的"等验收"改成"在用"，更新 `getting-started`
+
+### 部署每日仿真，再删掉和回测收益的对比
+
+- **需求编号**：FR-SIM-004
+
+#### 想法
+
+- **谁做**：llx
+- **状态**：做完
+- **为什么改**：每日仿真只能在本机手动运行，漏掉的日子要补跑，所以 AWS 上的 performance 拿不到仿真结果，没法对比。改完以后每个 deployment 每个交易日自动仿真一次，paper 和 live 各算各的
+
+#### 草案
+
+- **谁做**：llx；当时的草案在 [archive](../../Draft/llx/archive/deploy_daily_sim.md)
+- **状态**：做完
+- **范围和接口**：
+  - 定时 `oxs-daily-sim-<deployment>`：芝加哥时间周一到周五 17:15，用 `oxs-live` 的 task definition（AD-71，代替 PD-22）
+  - 命令加 `--deployment`、`--account`、`--mode`、`--capital`、`--folder`，仿真用这个 deployment 自己的资金和 `records/`，所以同一个策略的 paper 和 live 不会混在一起
+  - 仿真不连 IBKR、不下单，`oxs.simulation` 不导入 `oxs.live`
+- **待决定**：无。llx 2027-01-02 定了固定时间和晚一个交易日的对比；原来写由 Risk & Trader 定，所以请 gsh 在第 4 步确认
+- **验收标准**：连续 5 个交易日自动有仿真结果；和实盘的对比只用每日仿真
+
+#### 代码
+
+- **谁做**：llx；gsh 确认运行时间
+- **状态**：进行中；第 1 步写完，等 commit 和部署
+- **步骤**：
+  1. 已写完：按 deployment 仿真、定时、分步计时和 `daily_sim` 日志，加上测试
+  2. 每日仿真跑稳以后，删掉 `src/oxs/live/workflow/workflow_pf.py` 读 `backtest-returns.csv`、`live_report.py` 画对比图这两处，和 `src/oxs/live/backtest_returns.py`（Workflow_PF 的 PF7）
+  3. 在第 2 步之前，AWS 上的 performance 读不到本机的 `backtest-returns.csv`；需要报告里有实盘和回测的对比时，每次回测后手动上传这个文件
+  4. gsh 确认 17:15 运行、对比晚一个交易日可以接受
+
+#### 部署
+
+- **谁做**：llx
+- **状态**：没开始；等 commit 和 AWS 登录
+- **步骤**：
+  1. llx 运行 `aws login`，同意 commit
+  2. 只在周末或收盘后：`make push-image`，`cdk diff` 确认只多了每日仿真的定时和新 image，再部署 `oxs-compute`
+  3. 下一个交易日 17:15 以后，确认 `/ecs/oxs-live` 有 `daily-sim` 的运行，`exit_code=0`，这个 deployment 的 `records/` 多了一行仿真结果
+  4. 连续看 5 个交易日，再运行 `make strategy-diagrams` 更新运行时间图
+
+### OXS-Infra 对比 paper / live 和每日仿真的运行性能
+
+- **需求编号**：FR-INFRA-004、FR-SIM-004
+
+#### 想法
+
+- **谁做**：llx
+- **状态**：做完
+- **为什么改**：现在看不出真实运行和每日仿真各花多少时间、内存和钱。改完以后在 OXS-Infra 的 07 节并排看
+
+#### 草案
+
+- **谁做**：llx
+- **状态**：做完
+- **范围和接口**：两个 dashboard 都加第 6 个下拉框 `Mode`，选项是全部、Paper 和每日仿真、Live 和每日仿真；Workflow 下拉框加 DS。07 节加三张图表：每种运行的耗时、P95、峰值内存、成功率和估算成本；两边都有的取数、算权重的耗时；每天的平均耗时。每次运行的日志多一列 `peak_memory_mb`。总耗时只并排看，不算谁更快：rebalance 要等 IBKR，每日仿真不连 IBKR
+- **待决定**：无；llx 2027-01-02 定了先用保留 30 天的日志，不加 CloudWatch metric
+- **验收标准**：`Mode` 选“全部”时，原来每张表的内容不变；选 Paper 时看不到 live 的行，选 Live 时看不到 paper 的行；07 节同时有 RB、PF 和 DS 的数字
+
+#### 代码
+
+- **谁做**：llx
+- **状态**：进行中；写完，等 commit
+- **步骤**：
+  1. 已写完：`infra/dashboards.py`、`src/oxs/runtime/task.py`、样例、说明和测试
+  2. 部署前用真实日志把新查询只读地试一遍，尤其是每天平均耗时那张，它用到的 `strcontains` 写法还没在 CloudWatch 上跑过
+
+#### 部署
+
+- **谁做**：llx
+- **状态**：没开始；和每日仿真一起部署
+- **步骤**：
+  1. `oxs-compute` 部署以后，再部署 `oxs-ops`，`cdk diff` 确认只有两个 dashboard 和告警文字有变化
+  2. 有了第一次每日仿真以后，按验收标准选一遍 `Mode`，再运行 `make dashboard-examples`
+
+### OXS-Strategy 对比 paper / live 和每日仿真的策略数据
+
+- **需求编号**：FR-PERF-002、FR-PERF-004、FR-INFRA-004、FR-SIM-004
+
+#### 想法
+
+- **谁做**：llx
+- **状态**：做完
+- **为什么改**：现在表里的 tracking error 是和回测比的，看不出账户和每日仿真差在哪里。改完以后在 OXS-Strategy 的 05 节直接看两边的收益、持仓和差的原因。回测只在本机看，不进对比：它和每日仿真用同一个引擎和同一份权重代码
+
+#### 草案
+
+- **谁做**：llx
+- **状态**：做完
+- **范围和接口**：用同一个 `Mode` 下拉框。05 节加累计收益、每日收益、回撤三张线图，收益差和原因（成交价、手续费、没成交、取整、换月、未解释）、收盘持仓差、每日仿真结果三张表。performance 多写 `comparison`、`position_gap` 两种日志；`performance` 日志里的 tracking error 改成和每日仿真比
+- **待决定**：无；llx 2027-01-02 接受对比晚一个交易日（performance 16:15 运行，早于每日仿真），定时不改
+- **验收标准**：同一个交易日，日志里两边的收益和 `performance-attribution.csv` 相同，各个原因加起来等于收益差；选一个 Strategy 和一个 Mode 后，线图只有这个 deployment 的两条线
+
+#### 代码
+
+- **谁做**：llx；gsh 核对收益差的原因，zsj 看图
+- **状态**：进行中；写完，等 commit
+- **步骤**：已写完 `src/oxs/live/workflow/workflow_pf.py`、`infra/dashboards.py`、样例、说明和测试
+
+#### 部署
+
+- **谁做**：llx
+- **状态**：没开始；和每日仿真一起部署
+- **步骤**：
+  1. 和上一项一起部署 `oxs-compute`、`oxs-ops`
+  2. 第二个交易日 16:15 的 performance 以后才有第一行对比，按验收标准检查

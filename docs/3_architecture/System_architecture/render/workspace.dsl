@@ -899,7 +899,7 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
             }
         }
 
-        dynamic simulation "Workflow_DS" "Workflow DS daily_sim 每日仿真｜{steps}｜每个交易日 data_update 成功后自动运行（部署未定义）；performance 读它的结果做收益归因（PF7）" {
+        dynamic simulation "Workflow_DS" "Workflow DS daily_sim 每日仿真｜{steps}｜每个交易日 17:15 定时，在 data_update 之后，每个 deployment 一次（还没部署）；performance 读它的结果做收益归因（PF7）" {
             simCli -> dailySimRun "DS1.1"
             strategyLoad -> dailySimRun "DS1.2"
             sharedData -> dailySimRun "DS1.3"

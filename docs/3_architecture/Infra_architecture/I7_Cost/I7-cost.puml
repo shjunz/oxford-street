@@ -36,7 +36,7 @@ legend top left
   | 上真钱、Gateway 全天运行 | 约 <b>$30.0</b> | 每月 10 号前后就到 $10 |
   | 每多一个策略 | 每次调仓约 $0.0016 | 第 3 个策略起 metric 超出免费额度，每个再 +$1.20 |
   | 自动停用后 | 约 $0.9 | 固定月费和存储还在收 |
-  | $aws("Bedrock") 另算 | 约 $0.83，最多 $3 | $res("oxs-research-budget")，不在上面的合计里 |
+  | $aws("Bedrock") 另算 | 约 $0.42，最多 $3 | $res("oxs-research-budget")，不在上面的合计里 |
 endlegend
 
 rectangle "AWS（一个 prod 账号，eu-west-2）" as AWS <<aws>> {
@@ -52,8 +52,8 @@ rectangle "AWS（一个 prod 账号，eu-west-2）" as AWS <<aws>> {
     rectangle "<$Fargate{scale=0.4,color=#ED7100}>\n$awst("ECS task") $ecs("oxs-research")\nARM64，0.5 vCPU / 2 GB，每次加一个 $awst("public IP")\n每个交易日一次（假设 5 分钟）\n22 × 5 分钟 ≈ 1.8 小时 × ($0.0268 + $0.005)\n<b>约 $0.06</b>" as RSCH <<app>><<cost>>
   }
 
-  rectangle "<b>按 token：调用 LLM</b>（还没开始用，不算进合计）" as TOKENS <<grp>> {
-    rectangle "$aws("Amazon Bedrock") Amazon Nova Micro\n输入 $0.049、输出 $0.196 / 百万 token\nworkflow 和 agent 阶段每月约 1254 万输入、110 万输出\n12.54 × $0.049 + 1.10 × $0.196\n<b>约 $0.83</b>，最多 $3（NFR-21，$res("oxs-research-budget")）" as BR <<aws>><<cost>>
+  rectangle "<b>按 token：调用 LLM</b>（不算进合计）" as TOKENS <<grp>> {
+    rectangle "$aws("Amazon Bedrock") Amazon Nova Micro\n输入 $0.049、输出 $0.196 / 百万 token\n每月约 594 万输入、33 万输出，三个 agent 每次约多 $0.0025\n5.94 × $0.049 + 0.33 × $0.196 + 22 × $0.0025\n<b>约 $0.42</b>，最多 $3（NFR-21，$res("oxs-research-budget")）" as BR <<aws>><<cost>>
   }
 
   rectangle "<b>固定月费：部署了就收</b>（$0.60 / 月）" as FIXED <<grp>> {
@@ -61,7 +61,7 @@ rectangle "AWS（一个 prod 账号，eu-west-2）" as AWS <<aws>> {
   }
 
   rectangle "<b>按存储量</b>（估计约 $0.31 / 月）" as STORE <<grp>> {
-    rectangle "<$SimpleStorageService{scale=0.4,color=#7AA116}>\n$aws("S3") $res("oxs-s3-bucket-1213")\n$0.024 / GB·月；现在是空的\n假设 5 GB（共享数据、records、旧版本）\n<b>约 $0.12</b>" as S3 <<aws>><<cost>>
+    rectangle "<$SimpleStorageService{scale=0.4,color=#7AA116}>\n$aws("S3") $res("oxs-s3-bucket-1213")\n$0.024 / GB·月；现在约 11 MB\n按 5 GB 估算（共享数据、records、旧版本）\n<b>约 $0.12</b>" as S3 <<aws>><<cost>>
     rectangle "<$ElasticContainerRegistry{scale=0.4,color=#ED7100}>\n$aws("ECR") $res("oxs")、$res("oxs-agent")、$res("ib-gateway")\n$0.10 / GB·月；前两个各最多留 3 个 image\n共约 1.9 GB\n<b>约 $0.19</b>" as ECR <<aws>><<cost>>
   }
 

@@ -41,7 +41,7 @@ def test_pictures_are_up_to_date(build, synth, make_env, name):
     ("SOURCE '/ecs/oxs-live' | SOURCE '/ecs/oxs-data-update' | filter component = \"ETL\"\n| __oxs_fund__ __oxs_container__",
      "part", ["RB", "MD", "FN"], ["ETL"]),
     ("SOURCE '/ecs/ib-gateway' | filter @message like /x/\n| __oxs_workflow__", "none", ["RB", "PF", "MD"], None),
-    ("SOURCE '/aws/events/oxs-task-stopped' | filter x\n| __oxs_workflow__", "none", ["RB", "PF", "MD", "FN", "HY"], None)])
+    ("SOURCE '/aws/events/oxs-task-stopped' | filter x\n| __oxs_workflow__", "none", ["RB", "PF", "DS", "MD", "FN", "HY"], None)])
 def test_marks_of_a_table(build, query, owner, workflows, containers):
     """
     The marks come from the log groups and the first filter of a query: an event, a component, or a task's text.

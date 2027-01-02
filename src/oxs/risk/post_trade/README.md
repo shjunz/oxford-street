@@ -142,7 +142,7 @@ Available Resources 指你分析表现、调查差异时能用的数据、报告
 | 订单账本、成交账本 | 每笔订单的状态、成交价、手续费 | `ibkr-orders.json`、`ibkr-fills.json` |
 | 持仓快照、收盘价 | 下单前和收盘后的持仓；交易过的合约每天的收盘价 | `ibkr-positions.csv`、`ibkr-closes.csv` |
 | 策略全部历史 | 每个 deployment 在自己时间段内的盈亏连起来 | `records/lifetime-pnl.csv`（`history` 命令） |
-| dashboard `OXS-Strategy` | 第 01 节累计收益、回撤；第 05 节 tracking error；第 09 节收益、波动、Sharpe、归因；第 10 节 IBKR 对账 | AWS console → CloudWatch → Dashboards |
+| dashboard `OXS-Strategy` | 第 01 节累计收益、回撤；第 05 节账户和每日仿真对比、tracking error；第 09 节收益、波动、Sharpe、归因；第 10 节 IBKR 对账 | AWS console → CloudWatch → Dashboards |
 | 回撤告警邮件 | `Drawdown` ≥ 阈值时 performance 运行后发出 | 邮件 |
 | 字段含义 | 每一列的定义 | [数据字典](../../../../docs/2_Core_Entity/Data_Entity/data-dictionary.csv) |
 

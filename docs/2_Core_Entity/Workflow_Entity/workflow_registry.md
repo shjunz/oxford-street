@@ -33,7 +33,7 @@
 | LC6.1 | backtest 命令 | Ops 在本机运行 python -m oxs.simulation backtest {name} | Ops 在本机运行 python -m oxs.simulation backtest {name} | 人工 | C3-simulation | Workflow_LC |  |
 | LC6.2 | 回测报告 PDF | 写在本机的 records/，不上传 S3；上线前看回测报告 | 写在本机的 records/，不上传 S3；上线前看回测报告 | 人工 | C3-simulation | Workflow_LC |  |
 | LC7 | 上线 / 下线指令 | 策略实盘交易上线 / 下线 | 启用 / 停用策略的 EventBridge schedule（不是每轮的定时触发，定时触发是 TK1） | 人工 | C3-live | Workflow_LC |  |
-| TK1 | 启动请求 | 启动任务；每个任务一条，箭头上写明任务 | 不涉及数据集；每个任务一条，箭头上写明任务 | (1) rebalance：EventBridge 按调仓频率定时<br>(2) performance：EventBridge 每个交易日收盘后<br>(3) data_update（含 data_update_fed）：EventBridge 每日休市后，每个数据供应商一条 schedule<br>(4) daily_sim：data_update 成功后（怎么触发：未定义）<br>(5) backtest：Ops 在本机手动<br>(6) research_hypothesis：EventBridge 每个交易日 17:15 | 部署配置 | I2 | D4-1、D4-3 |
+| TK1 | 启动请求 | 启动任务；每个任务一条，箭头上写明任务 | 不涉及数据集；每个任务一条，箭头上写明任务 | (1) rebalance：EventBridge 按调仓频率定时<br>(2) performance：EventBridge 每个交易日收盘后<br>(3) data_update（含 data_update_fed）：EventBridge 每日休市后，每个数据供应商一条 schedule<br>(4) daily_sim：EventBridge 每个工作日 17:15，每个 deployment 一条 schedule<br>(5) backtest：Ops 在本机手动<br>(6) research_hypothesis：EventBridge 每个交易日 17:15 | 部署配置 | I2 | D4-1、D4-3 |
 | TK2 | 连接设置（账户 ID、Gateway 地址） | 作为环境变量注入 task；IBKR 没有 API key | 不涉及数据集 | (1) rebalance<br>(2) performance<br>(3) data_update | 部署配置 | I2 |  |
 | TK3 | IBKR 用户名、密码 | 注入 ib-gateway；IBC 自动登录 | 不涉及数据集 | (1) rebalance<br>(2) performance<br>(3) data_update | 部署配置 | I2 |  |
 | TK4 | 登录信息、请求、订单 | 登录 IBKR，一直保持登录；转发请求和订单；取回账户、行情、成交 | 不涉及数据集 | (1) rebalance<br>(2) performance<br>(3) data_update | 部署配置 | I2 |  |
@@ -143,7 +143,7 @@
 | BT2.3 | 仿真结果 | 交给 simulation_report.py 分段算指标、画图 | 交给 simulation_report.py 分段算指标、画图 | backtest | C3-simulation | Workflow_BT |  |
 | BT2.4 | 回测报告 PDF | 回测曲线、回撤、IS / OOS 指标存进运行记录；写在本机，不上传 S3 | 回测曲线、回撤、IS / OOS 指标存进运行记录；写在本机，不上传 S3 | backtest | C3-simulation | Workflow_BT |  |
 | DS1 | 更新到当天的历史价格（gold）、用当天代码算的每日权重（策略包） | 从策略上线日起，用当天代码只读公有 gold，算每日权重；和 Backtest 同一个引擎跑一遍；只取当天的结果 | DS1.1–DS1.5 的合称：读 gold、算权重、回测，只取当天 | daily_sim（每个交易日自动） | C3-simulation | 不单独画，写成子步骤 | D4-1、D4-2 |
-| DS1.1 | daily-sim 命令 | python -m oxs.simulation daily-sim {name}；每个交易日 data_update 成功后自动运行 | python -m oxs.simulation daily-sim {name}；每个交易日 data_update 成功后自动运行 | daily_sim（每个交易日自动） | C3-simulation | Workflow_DS | D4-2 |
+| DS1.1 | daily-sim 命令 | python -m oxs.simulation daily-sim {name} --deployment {id} --account {account} --mode paper / live；每个工作日 17:15，在 data_update 之后 | python -m oxs.simulation daily-sim {name} --deployment {id} --account {account} --mode paper / live；每个工作日 17:15，在 data_update 之后 | daily_sim（每个交易日自动） | C3-simulation | Workflow_DS | D4-2 |
 | DS1.2 | 校验过的策略 | loader.py 加载策略包、校验策略配置 | loader.py 加载策略包、校验策略配置 | daily_sim（每个交易日自动） | C3-strategy-loader | Workflow_DS | D4-2 |
 | DS1.3 | 更新到当天的历史价格（公有 gold） | 从策略上线日起只读公有 gold | 从策略上线日起只读公有 gold | daily_sim（每个交易日自动） | C3-simulation | Workflow_DS | D4-2 |
 | DS1.4 | 每日权重 | 用当天的代码算 | 用当天的代码算 | daily_sim（每个交易日自动） | C3-strategy | Workflow_DS | D4-2 |
@@ -188,7 +188,7 @@
 | `trading_round_{strategy}` · 请求 `rebalance` | 策略 | TK1–TK5、RB1–RB15、TK6 | EventBridge，按调仓频率定时触发 |
 | `trading_round_{strategy}` · 请求 `performance` | 策略 | TK1–TK5、PF1–PF9、TK6 | EventBridge，每个交易日 16:15（芝加哥时间） |
 | `backtest_{strategy}` | 策略 | TK1、BT1、BT2 | Ops 在本机手动运行（不是 ECS task，结果写在本机），随时可跑，不需要账户；上线前必须看过报告 |
-| `daily_sim_{strategy}` | 策略 | TK1、TK5、DS1、DS2（只写当天的 SimPnl、SimPosition）、TK6 | 每个交易日，data_update 成功后自动运行，从策略上线日起（部署：未定义） |
+| `daily_sim_{strategy}` | 策略 | TK1、TK5、DS1、DS2（只写当天的 SimPnl、SimPosition）、TK6 | EventBridge（`oxs-live-sg` 的 `oxs-daily-sim-{deployment}`），每个工作日 17:15（芝加哥时间），在 data_update 之后，不等它成功；用 `oxs-live` 的 task，不连 ib-gateway；从 deployment 上线日起。2027-01-02 写完，还没部署 |
 
 **基础设施组件**（只在 D3 出现；规格、权限、网络等配置以基础设施 [README](../../3_architecture/Infra_architecture/README.md) 和 I1–I7 各 domain 为准）
 

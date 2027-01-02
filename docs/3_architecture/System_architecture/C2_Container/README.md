@@ -51,7 +51,7 @@ workflow 指一件事从开始到结束的全部步骤，例如一次调仓。�
 | AWS | MD | data_update 行情数据更新（MD1–MD7） | `oxs-data-update` 每个交易日 16:45（芝加哥时间），每个数据供应商一个任务 | [Workflow_MD](9_Workflows/3_AWS/MD_DataUpdate/Workflow_MD.svg) | [C2_MD](9_Workflows/3_AWS/MD_DataUpdate/C2_MD.svg) |
 | AWS | FN | data_update_fed Fed 新闻下载（FN1–FN2） | 每个交易日 16:45（芝加哥时间），不连 ib-gateway | [Workflow_FN](9_Workflows/3_AWS/FN_FedNews/Workflow_FN.svg) | [C2_FN](9_Workflows/3_AWS/FN_FedNews/C2_FN.svg) |
 | AWS | HY | research_hypothesis 经济假设和人工评审（HY1–HY5） | `oxs-research` 每个交易日 17:15（芝加哥时间），在新闻下载之后；review 手动 | [Workflow_HY](9_Workflows/3_AWS/HY_Hypothesis/Workflow_HY.svg) | [C2_HY](9_Workflows/3_AWS/HY_Hypothesis/C2_HY.svg) |
-| AWS | DS | daily_sim 每日仿真（DS1–DS2） | 每个交易日 data_update 成功后（代码已有，还没部署） | [Workflow_DS](9_Workflows/3_AWS/DS_DailySim/Workflow_DS.svg) | [C2_DS](9_Workflows/3_AWS/DS_DailySim/C2_DS.svg) |
+| AWS | DS | daily_sim 每日仿真（DS1–DS2） | 每个交易日 17:15（芝加哥时间），在 data_update 之后，每个 deployment 一个任务（代码已有，还没部署） | [Workflow_DS](9_Workflows/3_AWS/DS_DailySim/Workflow_DS.svg) | [C2_DS](9_Workflows/3_AWS/DS_DailySim/C2_DS.svg) |
 
 步骤编号由 workflow 的缩写和序号组成，全系统共用一套，登记在 [workflow_registry.md](../../../2_Core_Entity/Workflow_Entity/workflow_registry.md) R4；带小数点的是子步骤，例如 RB7.1–RB7.3 是 RB7 的三步。
 
@@ -64,7 +64,7 @@ workflow 指一件事从开始到结束的全部步骤，例如一次调仓。�
 - **data_update**：MD6 写公有 gold 前先加写锁，所有策略读同一份；第一次运行即全量，`--rebuild` 手动全量重建。
 - **data_update_fed**：当天的正文到 1 MB 就停止；全文 bronze 15 天后删掉，新闻目录长期保存。
 - **research_hypothesis**：当天的 token 到上限时不再调用，任务标出触顶后正常结束；当月 Bedrock 的用量超过 $2 时发邮件通知，到 $3 时由 `oxs-research-budget` 停用 schedule（[基础设施架构](../../Infra_architecture/README.md) AD-65）。
-- **daily_sim**：从策略上线日起运行，paper 和真实账户都跑，不连 IBKR。触发方式和 ECS task 未定义，见 [data_registry.md](../../../2_Core_Entity/Data_Entity/data_registry.md) R8。
+- **daily_sim**：从策略上线日起运行，paper 和真实账户都跑，不连 IBKR。每个 deployment 各跑一次，用它自己的资金和 `records/`，paper 和 live 不混在一起；命令里写明 deployment，仿真交易不读实盘交易的登记表（[基础设施架构](../../Infra_architecture/README.md) AD-71）。
 - **backtest**：只用历史数据，不需要 paper 或真实账户；实盘交易和仿真交易互不调用。回测报告 PDF、每日回测收益写入本机的运行记录，不上传 S3。策略上线（LC7，先 paper 账户，再真实账户）前必须看过回测报告（LC6）。
 - **基金报告**：只读策略已有的盈亏，不连 IBKR、不下单，不在 AWS 上定时运行。每次从第一笔入金重算，所以过去任何一天的报告都能重新生成；发出去的报告（`--issue`）另存一份，不覆盖。
 
