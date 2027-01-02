@@ -1,0 +1,22 @@
+@startuml API_RB_6_result
+' API_RB_6_result.puml - 细节图：RB 的一段。内容来自 API_RB_0_full.puml 的 RESULT 片段，改调用时改那里。
+!include ../style.iuml
+$SEQUENCE_STYLE()
+$HEAD("API_RB_6 保存结果", "回答：调仓请求记录写在哪里，什么时候不覆盖")
+legend top left
+$LEGEND()
+  上一级：[[API_RB.svg API_RB 实盘调仓]]；全部连在一起看：[[API_RB_0_full.svg API_RB_0]]
+endlegend
+
+box "一个 oxs-live 任务（同一个进程）" $BOX_INT
+$TASK()
+$LIVE()
+end box
+box "AWS 服务" $BOX_AWS
+$S3()
+end box
+
+activate LIVE
+!includesub API_RB_0_full.puml!RESULT
+deactivate LIVE
+@enduml

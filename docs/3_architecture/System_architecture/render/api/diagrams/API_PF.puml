@@ -1,0 +1,66 @@
+@startuml API_PF
+' API_PF.puml - workflow 图：实盘表现评估的主要调用，从触发到结果。只画正常路径和关键的分支；ref 框里的内容在细节图。
+' 步骤编号和 workflow_registry.md R4 相同。来源：src/oxs/live/workflow/workflow_pf.py 的 performance()
+!include ../style.iuml
+$SEQUENCE_STYLE()
+$HEAD("API_PF 实盘表现评估", "回答：收盘后怎么核对成交、算每日盈亏、和每日仿真比较")
+legend top left
+$LEGEND()
+endlegend
+
+box "AWS 服务" $BOX_AWS
+$SCH()
+$S3()
+end box
+box "一个 oxs-live 任务（同一个进程）" $BOX_INT
+$TASK()
+$LIVE()
+$RISK()
+$BRK()
+end box
+box "外部系统" $BOX_EXT
+$IB()
+end box
+
+SCH -> TASK : **TK1** RunTask：每个工作日 16:15（芝加哥时间）
+ref over S3, TASK : [[API_TK.svg API_TK 任务运行]]：**TK5** 加锁，取回 records/
+TASK -> LIVE : performance(策略, deployment=…)
+activate LIVE
+
+== 1 核对上一轮，记收盘持仓 ==
+LIVE -> RISK : **PF1–PF3** risk_previous_round()
+RISK -> BRK : orders_with_prefix()、cancel_orders()
+BRK -> IB : 查订单和成交，撤掉没成交的订单
+LIVE <-- RISK : 上一轮的结果
+LIVE -> BRK : **PF4** positions()、daily_closes()、record_positions()
+BRK -> IB : 持仓、收盘价
+LIVE <-- BRK : 收盘持仓已写进账本
+ref over LIVE, IB : [[API_PF_1_snapshot.svg API_PF_1 核对和收盘快照]]
+
+== 2 每日盈亏和收益归因 ==
+LIVE -> LIVE : **PF5** submitted_sessions()：找上线第一天
+break 还没下过单
+  LIVE --> TASK : 0，没有东西可算
+end
+LIVE -> BRK : **PF6** orders_with_prefix()、fills_with_prefix()、daily_closes()
+LIVE <-- BRK : 上线以来的订单、成交、收盘价
+note right of BRK : <color:$RED>IBKR 没给收盘价：RuntimeError，2</color>
+LIVE -> RISK : **PF8.1** risk_strategy_pnl()
+LIVE <-- RISK : 每日盈亏
+LIVE -> LIVE : **PF7** read_simulation()：DS 以前写的仿真结果
+opt 有同一个交易日的仿真
+  LIVE -> RISK : **PF8.1** risk_attribution()
+  LIVE <-- RISK : 实盘减仿真，拆成几个原因
+end
+LIVE -> S3 : **PF8.2** storage.save()：strategy-pnl.csv、performance-attribution.csv
+
+== 3 报告 ==
+opt 至少有 2 个交易日的收益
+  LIVE -> RISK : **PF9** write_live_report()
+  LIVE <-- RISK : 表现评估报告 PDF
+end
+ref over LIVE, IB : [[API_PF_2_pnl_report.svg API_PF_2 盈亏、归因和报告]]
+TASK <-- LIVE : 0
+deactivate LIVE
+ref over S3, TASK : [[API_TK.svg API_TK 任务运行]]：**TK6** 保存 records/ 和运行审计，放锁
+@enduml

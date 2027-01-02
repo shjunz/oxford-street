@@ -1,15 +1,15 @@
 """
-chat_agent.py - One LangChain agent of the langgraph engine, with the daily cost limit and the audit log around every model call.
+chat_agent.py - One LangChain agent of oxs_hypothesis, with the daily cost limit and the audit log around every model call.
 """
 
 # LangChain calls the model itself, not through Llm.turn, so RoundMiddleware
 # wraps each call of each agent: it checks max_input_tokens and the day's cost
 # limit before the call, and gives the tokens, cost and new messages to
-# Llm.record after it. The rules of a round are those of native.py: the model
-# may only answer with tools, and the last round only offers the final tool.
+# Llm.record after it. The model may only answer with tools, and the last round
+# only offers the final tool.
 # The tools stay the functions of desk.py; here they only get LangChain's
 # wrapping. Needs the agent extra, so only the agents and engines/graph.py import this
-# module, and workflow_hy.py imports engines/graph.py only for that engine.
+# module, and workflow_hy.py imports engines/graph.py only when it runs.
 
 # %%
 # Imports

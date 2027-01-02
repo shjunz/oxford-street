@@ -150,7 +150,7 @@ risk_free:                       # 算 Sharpe、Sortino 和超额收益
 
 ## 代码
 
-- **谁做**：llx 写代码；gsh 核对净值和费用的算式；zsj 核对资金配比；zsj 验收
+- **谁做**：llx 写代码；gzh 核对净值和费用的算式；zsj 核对资金配比；zsj 验收
 - **状态**：没开始；这里只剩 PR 14、15
 - **进度**：PR 12、13 的代码和文档 2026-12-30 写完，等验收，见 [llx 的 next_update](../../code_next_update/llx/next_update.md)；这里剩下 PR 14、15
 - **步骤**：见草案里的 PR 表，按顺序合并

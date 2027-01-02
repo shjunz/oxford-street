@@ -12,32 +12,31 @@
 | [因子选择与信号合成模型](../../Draft/zsj/factor_selection_signal_model.md) | FR-RES-005 | 草案：zsj（进行中）<br>代码：zsj（没开始） |
 | [查 credit 的余额和到期日](../../Draft/llx/aws_credit_balance.md) | FR-INFRA-005 | 代码：zsj（没开始） |
 | [OXS-Strategy dashboard 按基金筛选](../../Draft/llx/dashboard_by_fund.md) | FR-INFRA-004 | 代码：llx；zsj 验收（没开始） |
-| [基金报告重新设计：Investor_report 和 raise_report（暂缓）](../../Draft/llx/fund_report_redesign.md) | FR-PERF-006、FR-PORT-003、FR-PERF-003 | 代码：llx 写代码；zsj 写交易理念、目标和每期说明；gsh 核对盈亏和费用的算式；zsj 验收（没开始） |
-| [基金 Scorecard（Scorecard PR 12–15）](../../Draft/llx/fund_scorecard_real_data.md) | FR-PERF-006、FR-PORT-003 | 代码：llx 写代码；gsh 核对净值和费用的算式；zsj 核对资金配比；zsj 验收（没开始） |
+| [基金报告重新设计：Investor_report 和 raise_report（暂缓）](../../Draft/llx/fund_report_redesign.md) | FR-PERF-006、FR-PORT-003、FR-PERF-003 | 代码：llx 写代码；zsj 写交易理念、目标和每期说明；gzh 核对盈亏和费用的算式；zsj 验收（没开始） |
+| [基金 Scorecard（Scorecard PR 12–15）](../../Draft/llx/fund_scorecard_real_data.md) | FR-PERF-006、FR-PORT-003 | 代码：llx 写代码；gzh 核对净值和费用的算式；zsj 核对资金配比；zsj 验收（没开始） |
 | [新闻和经济假设按策略分](../../Draft/llx/hypotheses_by_strategy.md) | FR-AI-001、FR-AI-003 | 代码：llx 写代码；zsj 定主题、验收假设（没开始） |
-| [接入 Linear](../../Draft/llx/linear.md) | 无 | 代码：llx；zsj、gsh 各自登录（没开始） |
-| [删掉旧的环境变量](../../Draft/llx/old_env_vars.md) | 无 | 代码：llx、zsj、gsh 各在自己的电脑上做（没开始） |
-| [按调仓时间点运行（日内 PR 2–4）](../../Draft/llx/rebalance_time_points.md) | FR-DATA-001、FR-PERF-005、FR-STR-003、FR-SIM-007、FR-RISK-003 | 代码：llx 写代码；zsj 验收策略接口，gsh 验收表现评估和回撤降仓（没开始） |
-| [基金 Scorecard PR 12、13：验收](../llx/next_update.md) | FR-PERF-006、FR-PORT-003 | 代码：llx 写代码（已写完）；gsh 核对净值和费用的算式（`accounting.py`、`figures.py`、`strategy_results.py`）；zsj 验收两份报告（进行中） |
-| [两个 dashboard 按 workflow、container 和岗位筛选](../llx/next_update.md) | FR-INFRA-004 | 代码：llx；gsh、zsj 验收 `OXS-Strategy`（进行中） |
+| [接入 Linear](../../Draft/llx/linear.md) | 无 | 代码：llx；zsj、gzh 各自登录（没开始） |
+| [删掉旧的环境变量](../../Draft/llx/old_env_vars.md) | 无 | 代码：llx、zsj、gzh 各在自己的电脑上做（没开始） |
+| [按调仓时间点运行（日内 PR 2–4）](../../Draft/llx/rebalance_time_points.md) | FR-DATA-001、FR-PERF-005、FR-STR-003、FR-SIM-007、FR-RISK-003 | 代码：llx 写代码；zsj 验收策略接口，gzh 验收表现评估和回撤降仓（没开始） |
+| [基金 Scorecard PR 12、13：验收](../llx/next_update.md) | FR-PERF-006、FR-PORT-003 | 代码：llx 写代码（已写完）；gzh 核对净值和费用的算式（`accounting.py`、`figures.py`、`strategy_results.py`）；zsj 验收两份报告（进行中） |
+| [两个 dashboard 按 workflow、container 和岗位筛选](../llx/next_update.md) | FR-INFRA-004 | 代码：llx；gzh、zsj 验收 `OXS-Strategy`（进行中） |
 | [按新规则更新文档和代码的格式](../llx/next_update.md) | 无 | 代码：llx；第 3 步和 zsj 一起做（进行中） |
 | [CI：自动测试和岗位职责范围检查](../llx/next_update.md) | FR-INFRA-001 | 部署：llx；zsj 改 GitHub 设置（进行中） |
-| [多 agent 经济假设（Agent PR 1、2）](../llx/next_update.md) | FR-AI-003 | 代码：llx；zsj 做盲评（进行中） |
-| [给 zsj 和 gsh 各开一个 AWS 账号](../llx/next_update.md) | FR-INFRA-003 | 部署：llx；zsj、gsh 各自登录、改密码（进行中） |
-| [OXS-Strategy 对比 paper / live 和每日仿真的策略数据](../llx/next_update.md) | FR-PERF-002、FR-PERF-004、FR-INFRA-004、FR-SIM-004 | 代码：llx；gsh 核对收益差的原因，zsj 看图（进行中） |
+| [给 zsj 和 gzh 各开一个 AWS 账号](../llx/next_update.md) | FR-INFRA-003 | 部署：llx；zsj、gzh 各自登录、改密码（进行中） |
+| [OXS-Strategy 对比 paper / live 和每日仿真的策略数据](../llx/next_update.md) | FR-PERF-002、FR-PERF-004、FR-INFRA-004、FR-SIM-004 | 代码：llx；gzh 核对收益差的原因，zsj 看图（进行中） |
 <!-- todo:end -->
 
 ## 2. 进行中
 
-### 评审假设、盲评两种引擎
+### 评审假设
 
-- **需求编号**：FR-AI-004、FR-AI-003
+- **需求编号**：FR-AI-004
 
 #### 想法
 
 - **谁做**：llx
 - **状态**：做完
-- **为什么改**：有假设被采纳或否决，才能算采纳率，才能比较两种引擎
+- **为什么改**：有假设被采纳或否决，才能算采纳率
 
 #### 草案
 
@@ -45,16 +44,15 @@
 - **状态**：做完
 - **范围和接口**：不改代码
 - **待决定**：无
-- **验收标准**：对比表有两个引擎的采纳率；有采纳率以后 Ops 再运行一次 `make dashboard-examples`
+- **验收标准**：4 条待决定的假设都有评审；有采纳率以后 Ops 再运行一次 `make dashboard-examples`
 
 #### 代码
 
 - **谁做**：zsj
-- **状态**：进行中；不改代码，做评审和盲评
+- **状态**：进行中；不改代码，只做评审
 - **步骤**：
-  1. 评审 4 条待决定的假设（2026-12-28 三条、2026-12-30 一条）：`oxs-zsj` 开好以前，llx 运行 `python -m oxs.agent_hypothesis list --status pending`，把结果私下发给 zsj；zsj 回编号、用不用和原因；llx 用 `review … --reviewer zsj` 写回。开好以后 zsj 自己运行这两个命令，步骤见 [getting-started](../../../7_presentation/getting-started_2027-01-01.pdf) 第 10 页
-  2. 盲评 `build/agent_compare/2026-12-27/blind.md` 里的假设（文件只在 llx 的电脑上，由 llx 私下发给 zsj，先不发 `key.json`），逐条写采纳或否决，评完再打开 `key.json`
-  3. 算出两个引擎的采纳率，写进 `src/oxs/agent_hypothesis/README.md` 的对比表；以后有新的新闻日时再跑几次 `compare`
+  1. 评审 4 条待决定的假设（2026-12-28 三条、2026-12-30 一条）：zsj 第一次登录 AWS 以前，llx 运行 `python -m oxs.agent_hypothesis list --status pending`，把结果私下发给 zsj；zsj 回编号、用不用和原因；llx 用 `review … --reviewer zsj` 写回。登录以后 zsj 自己运行这两个命令，步骤见 [getting-started](../../../7_presentation/getting-started_2027-01-02.pdf) 第 10 页
+  2. 取消：两个引擎的盲评。2027-01-02 llx 决定删掉 `native` 引擎，没有可比的对象，不用再评 `blind.md`
 
 #### 部署
 
@@ -83,10 +81,10 @@
 
 #### 代码
 
-- **谁做**：zsj 改 GitHub 设置；gsh 提供 GitHub 用户名；llx 改文件
+- **谁做**：zsj 改 GitHub 设置；gzh 提供 GitHub 用户名；llx 改文件
 - **状态**：进行中
 - **步骤**：
-  1. gsh 提供 GitHub 用户名，Ops 填进 roles.csv
+  1. gzh 提供 GitHub 用户名，Ops 填进 roles.csv
   3. 权重定了以后，把 `docs/8_Project_Management/render/contribution.py` 的 `STAGES` 改成定下的值、`AGREED` 改成 `True`；大小写进 requirements.yaml 每条需求的 `size`
 
 #### 部署

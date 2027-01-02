@@ -1,0 +1,58 @@
+@startuml API_HY_2_agents
+' API_HY_2_agents.puml - 细节图：API_HY_2 三个 agent的调用、返回、出错和循环。步骤编号和 workflow_registry.md R4 相同。
+' 来源：src/oxs/agent_hypothesis/engines/graph.py、agents/、common/chat_agent.py、common/desk.py
+!include ../style.iuml
+$SEQUENCE_STYLE()
+$HEAD("API_HY_2 三个 agent", "回答：supervisor、hypothesis、critic 怎么轮流工作，什么时候停")
+legend top left
+$LEGEND()
+  上一级：[[API_HY.svg API_HY]]
+endlegend
+
+box "经济假设（同一个进程）" $BOX_INT
+participant "workflow\nworkflow_hy.py" as HYP $INT
+participant "三个 agent 的流程\nengines/graph.py" as TEAM $INT
+participant "运行一个 agent\ncommon/chat_agent.py" as CHAT $INT
+participant "工具\ncommon/desk.py" as DESK $INT
+end box
+box "AWS 服务" $BOX_AWS
+$BED()
+$S3()
+end box
+
+HYP -> TEAM : **HY2.2.1** work()
+activate TEAM
+loop supervisor 选 finish 之前；critic 最多退回 2 次
+  TEAM -> CHAT : **HY2.2.2** choose()：supervisor 决定下一步，只问一次模型
+  TEAM <-- CHAT : propose、criticise、revise 或 finish
+  note right of TEAM : 选了当前不允许的一步：改用允许的第一步
+  alt propose
+    TEAM -> CHAT : **HY2.2.3** propose()：hypothesis agent，最多 10 轮
+    TEAM <-- CHAT : 最多 3 条假设
+  else criticise
+    TEAM -> CHAT : **HY2.2.4** criticise()：critic agent，最多 6 轮
+    TEAM <-- CHAT : 每条 accept、revise 或 reject，写明原因
+  else revise
+    TEAM -> CHAT : **HY2.2.3** revise()：hypothesis agent 按批评改写
+    TEAM <-- CHAT : 改过的假设
+  end
+end
+
+== 每个 agent 内部：run_agent() ==
+CHAT -> CHAT : **HY2.3** run_agent()
+activate CHAT
+loop 没有记下结果，也没到最多轮数
+  CHAT -> BED : **HY2.4** ChatBedrockConverse：对话和工具；最后一轮只给“记录”工具
+  CHAT <-- BED : 要用哪个工具、参数
+  note right of BED : 费用会超过当天上限：Stopped，这次不提出假设\nModelErrorException：再发，最多 2 次\n<color:$RED>其他错误：LlmError，2</color>
+  CHAT -> DESK : use(tool)
+  DESK -> DESK : **HY1.3** read_articles()、past_hypotheses()：已经读进内存
+  DESK -> S3 : **HY1.3** search_news()、price_history()
+  CHAT <-- DESK : 工具的结果；参数不对时返回错误文字，让模型重试
+end
+deactivate CHAT
+
+HYP <-- TEAM : 假设，带评审意见；None = 中途停下
+deactivate TEAM
+HYP -> S3 : **HY3** storage.save()：{run_id}.json，出错也写这次的费用
+@enduml

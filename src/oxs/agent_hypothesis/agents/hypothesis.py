@@ -2,12 +2,9 @@
 hypothesis.py - The hypothesis agent: step HY2, proposes economic hypotheses from today's news and rewrites those the critic wants revised.
 """
 
-# SYSTEM is the prompt of both engines. chat_agent is imported inside run, not
-# above, since the native engine reads SYSTEM where LangChain is not installed
-# (the oxs image).
-
 # %%
 # Imports
+from oxs.agent_hypothesis.common.chat_agent import run_agent
 from oxs.agent_hypothesis.common.desk import FINAL_TOOL, tools
 from oxs.agent_hypothesis.common.llm import agent_config
 
@@ -66,8 +63,6 @@ def _run(llm, desk, text, specs, use, done):
     rounds : int
         Model calls used.
     """
-
-    from oxs.agent_hypothesis.common.chat_agent import run_agent
 
     config = agent_config(llm.config, "hypothesis")
     system = SYSTEM.format(instruments=", ".join(config["instruments"]), day=desk.day,

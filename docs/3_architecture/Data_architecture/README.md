@@ -57,8 +57,8 @@ C4 图（`docs/3_architecture/System_architecture/`）讲**程序**怎么分；�
 
 | 数据图 | 复用的 C4 内容 | 怎么复用 |
 |---|---|---|
-| D3.1 目标存储布局 | [C2_Container](../System_architecture/C2_Container/C2_Container.svg) 的 Store "共享数据"；写它的步骤 MD3–MD7、TK6（data_update），读它的步骤 MD1、RB3–RB4、BT1、DS1 和使用者本机 | "共享数据" = D3.1 的 `providers/`、`gold/` 和 `feature/` |
-| D4.1、D4.2 | [Workflow_MD](../System_architecture/C2_Container/9_Workflows/3_AWS/MD_DataUpdate/Workflow_MD.svg) 的步骤 MD1–MD7；[C3-etl](../System_architecture/C3_Component/C3-etl.svg) 的四个分组：原始数据下载、数据清洗、共享特征、文件布局（框里是代码文件） | 原始数据下载 = MD1–MD3；数据清洗 = MD4–MD6；共享特征 = MD7；文件布局 = D3.1 的路径规则 |
+| D3.1 目标存储布局 | [C2_Container_Dataflow](../System_architecture/C2_Container/C2_Container_Dataflow.svg) 的 Store "共享数据"；写它的步骤 MD3–MD7、TK6（data_update），读它的步骤 MD1、RB3–RB4、BT1、DS1 和使用者本机 | "共享数据" = D3.1 的 `providers/`、`gold/` 和 `feature/` |
+| D4.1、D4.2 | [Workflow_MD](../System_architecture/C2_Container/9_Workflows/3_AWS/MD_DataUpdate/Workflow_MD.svg) 的步骤 MD1–MD7；[C3-etl](../System_architecture/C3_Component/etl/C3-etl.svg) 的四个分组：原始数据下载、数据清洗、共享特征、文件布局（框里是代码文件） | 原始数据下载 = MD1–MD3；数据清洗 = MD4–MD6；共享特征 = MD7；文件布局 = D3.1 的路径规则 |
 | D4.2 | [Workflow_RB](../System_architecture/C2_Container/9_Workflows/3_AWS/RB_Rebalance/Workflow_RB.svg) 的 `config.yaml` → `data.py`；步骤 RB4.1 | RB4.1 由策略包的数据获取在 rebalance 里执行 |
 | D4.1、D4.3 | [I2](../Infra_architecture/I2_Compute/I2-compute.svg) 的 EventBridge、ECS Fargate（oxs-live、oxs-data-update）、S3、SSM Parameter Store、IB Gateway；步骤 TK1–TK6 | 部署不另画；D4.1 的 data_update = ECS task oxs-data-update；D4.3 的 TK 编号和 I2 相同，RB、PF 编号和 [Workflow_RB](../System_architecture/C2_Container/9_Workflows/3_AWS/RB_Rebalance/Workflow_RB.svg)、[Workflow_PF](../System_architecture/C2_Container/9_Workflows/3_AWS/PF_Performance/Workflow_PF.svg) 相同 |
 | 全部 | 步骤编号（[workflow_registry.md](../../2_Core_Entity/Workflow_Entity/workflow_registry.md)） | 同一个编号在 任务流程图（C2_Container/9_Workflows/）、I2 计算与调度图和数据图里是同一步、同一个含义；每一步的转移数据、出现在哪张 C4 图见 workflow_registry.md R4 |

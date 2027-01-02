@@ -1,4 +1,4 @@
-# oxs_hypothesis（python -m oxs.agent_hypothesis run）的配置：摘要由 workflow_hy.py 分批做，经济假设由 engines/ 里的引擎提出；读取文件：common/llm.py
+# oxs_hypothesis（python -m oxs.agent_hypothesis run）的配置：摘要由 workflow_hy.py 分批做，经济假设由 supervisor、hypothesis、critic 三个 agent 轮流做（engines/graph.py）；读取文件：common/llm.py
 # 换模型、改单价或预算只改这里，不改代码（AD-61）
 
 # 模型：经 Amazon Bedrock 的 Converse API 调用，eu-west-2 直接调用，不经 cross-region inference profile
@@ -34,21 +34,17 @@ max_hypotheses: 3
 # 工具 past_hypotheses、search_news 最多读最近多少天
 lookback_days: 30
 
-# agent：每次运行最多几轮（每轮调用一次模型，最后一轮只能调用 record_hypotheses）；read_articles 每次最多几篇、
+# agent：每次启动最多几轮（每轮调用一次模型，最后一轮只能调用它自己的记录工具）；read_articles 每次最多几篇、
 # 每篇最多多少字符（Fed 的讲话可能很长）；price_history 最多读多少天
 max_rounds: 10
 max_read_articles: 8
 max_article_chars: 20000
 max_price_days: 90
 
-# 提出假设用哪个引擎：native = engines/native.py，只有 hypothesis agent；langgraph = engines/graph.py，supervisor、hypothesis、critic 三个 agent
-# （要装 agent extra；AWS 上的 image oxs-agent 装了，本机运行 uv sync --all-extras）。langgraph 出问题时改回 native
-engine: langgraph
-
-# langgraph 引擎：critic 最多把假设退回修改几次
+# critic 最多把假设退回修改几次
 max_revisions: 2
 
-# langgraph 引擎每个 agent 自己的值，没写的用上面的共用值；可以写 model、additional_request_fields、price_per_million、
+# 每个 agent 自己的值，没写的用上面的共用值；可以写 model、additional_request_fields、price_per_million、
 # max_input_tokens、max_output_tokens、max_rounds。换模型时必须同时写 price_per_million，部署前还要在
 # infra/identity_stack.py 里允许这个模型
 agents:

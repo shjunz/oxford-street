@@ -42,8 +42,7 @@ SCENES = {
     "FS": ("flow / scorecard / statement 基金报告", "人工：Account Owner、Ops 在本机运行"),
 }
 # Folder of each task workflow under C2_Container/9_Workflows/: its Workflow_<scene> and C2_<scene> (TK has none).
-# 1_Manual = done by people, 2_Local = a command run on someone's own machine, 3_AWS = runs on AWS on a schedule (DS is
-# designed for it but not deployed yet)
+# 1_Manual = done by people, 2_Local = a command run on someone's own machine, 3_AWS = runs on AWS on a schedule
 SCENE_FOLDERS = {
     "LC": "1_Manual/LC_Lifecycle",
     "RB": "3_AWS/RB_Rebalance",

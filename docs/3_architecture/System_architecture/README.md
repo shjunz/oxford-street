@@ -1,6 +1,6 @@
 # C4 系统架构
 
-C4 的图按级别分文件夹：C1 在本文件夹；[C2_Container/](C2_Container/README.md) 放完整的 C2 和 9 个 workflow 的图；[C3_Component/](C3_Component/) 放全部 C3，[C4_Code/](C4_Code/) 放全部 C4。画图的源文件 [workspace.dsl](render/workspace.dsl) 在 [render/](render/)，和画图脚本放在一起；步骤全表 [workflow_registry.md](../../2_Core_Entity/Workflow_Entity/workflow_registry.md) 在 [Core_Entity/](../../2_Core_Entity/README.md)。TK 步骤画在 Infra_architecture/I2_Compute/ 的 I2 图上。
+C4 的图按级别分文件夹：C1 在本文件夹；[C2_Container/](C2_Container/README.md) 放两张完整的 C2（数据流和接口）和 9 个 workflow 的图；[C3_Component/](C3_Component/) 里每个 container 一个文件夹，放它的 C3 图和接口图，[C4_Code/](C4_Code/) 放全部 C4。画图的源文件 [workspace.dsl](render/workspace.dsl) 在 [render/](render/)，和画图脚本放在一起；步骤全表 [workflow_registry.md](../../2_Core_Entity/Workflow_Entity/workflow_registry.md) 在 [Core_Entity/](../../2_Core_Entity/README.md)。TK 步骤画在 Infra_architecture/I2_Compute/ 的 I2 图上。
 
 ## C1 System Context
 
@@ -10,9 +10,9 @@ C4 的图按级别分文件夹：C1 在本文件夹；[C2_Container/](C2_Contain
 
 ## C2 Container
 
-![C2 Container](C2_Container/C2_Container.svg)
+![C2 Container](C2_Container/C2_Container_Dataflow.svg)
 
-C2 画出全部 container 和它们之间的数据流，不分先后。9 个 workflow 各做什么、通常哪个在前，见 [Workflow_overview](C2_Container/9_Workflows/Workflow_overview.svg)；每个 workflow 用到哪些 container、步骤的先后、触发方式和规则，以及箭头和编号怎么读，见 [C2_Container/README.md](C2_Container/README.md)。
+C2 画出全部 container 和它们之间的数据流，不分先后。谁调用谁、用什么协议，见 [C2_Container_API](C2_Container/C2_Container_API.svg)。9 个 workflow 各做什么、通常哪个在前，见 [Workflow_overview](C2_Container/9_Workflows/Workflow_overview.svg)；每个 workflow 用到哪些 container、步骤的先后、触发方式和规则，以及箭头和编号怎么读，见 [C2_Container/README.md](C2_Container/README.md)。
 
 ## TK 步骤（I2）
 
@@ -20,7 +20,7 @@ TK 步骤指每个 ECS task 开始和结束时的步骤：怎么启动（TK1）�
 
 ## C3 Component
 
-每个 container 一张 C3 图，都在 [C3_Component/](C3_Component/)，入口见文末"各 container 的 README"。C3 是静态视图，和 C1、C2 一样箭头上只写编号 1、2、3…（只在本图内有效），每根箭头传什么见图右边的编号表。
+每个 container 在 [C3_Component/](C3_Component/) 里有一个文件夹，入口见文末"各 container 的 README"。里面的 C3-xx 画有哪些代码文件、传什么数据；API-xx 画这些文件之间、和别的 container 之间调用哪些函数。策略研究没有 API 图，因为还没有别的 container 调用它。C3 是静态视图，和 C1、C2 一样箭头上只写编号 1、2、3…（只在本图内有效），每根箭头传什么见图右边的编号表。
 
 ## C4 Code
 
@@ -40,13 +40,17 @@ TK 步骤指每个 ECS task 开始和结束时的步骤：怎么启动（TK1）�
 
 [docs/3_architecture/Test_architecture/](../Test_architecture/README.md) 讲 `tests/` 里每个文件测什么：T0 是三类测试的总览，编号从大到小，T1 是端到端测试，按场景分，T2 是集成测试，按 workflow 分，T3 是单元测试，每个 container 一张，名字和 C3 对应。
 
+## 接口（API 图）
+
+[render/api/](render/api/README.md) 讲程序之间怎么调用。图和 C4 放在一起，文件名以 API 开头：[C2_Container_API](C2_Container/C2_Container_API.svg) 画进程之间的网络接口，API-xx 在每个 container 的文件夹，画里面的函数调用，API_xx 在每个 workflow 的文件夹，按时间顺序画。那里的 README 讲怎么读图、命令、exit code 和外部接口，接口目录写每个接口的输入、输出和出错处理。
+
 ## 策略运行时间
 
 [docs/4_Deployed_Schedule/](../../4_Deployed_Schedule/README.md) 给每个已部署的策略和 News agent 的每条定时两张图，写给 Researcher & PM：图 1 是每天几点运行，图 2 是每次运行每个环节多长时间。图按 AWS 上实际部署的 schedule 和每次运行写的运行审计生成（`make strategy-diagrams`），没部署的没有图。
 
 ## 源文件副本
 
-`docs/copy/` 是 `docs/` 里所有手写文件的平铺副本，没有子文件夹，可以一次拖进 ChatGPT 这类对话里，不进 git。文件名是原来在 `docs/` 里的路径，文件夹之间用 `__` 连接，例如 `2_Core_Entity/Data_Entity/data-dictionary.csv` 复制成 `2_Core_Entity__Data_Entity__data-dictionary.csv`，每个文件保持原来的格式。生成的文件、脚本不复制：所有 `.svg`、`docs/3_architecture/Test_architecture/` 里的 `.puml`、`run-timeline.json`、报告和演示 `.pdf`、`.pptx`、`.py` 脚本、演示生成脚本的预览图和缓存（`.preview/`、`.mplconfig/`）、各文件夹的 `README.md`（`Core_Entity/README.md` 照样复制）、`Core_Entity/` 的归类表（`data-dictionary.csv`、`roles.csv`）以外的 `.csv` 和缓存文件。`make docs-copy` 同步一次；`make docs-copy-watch` 一直运行，每秒检查一次，`docs/` 里新增、修改、删除的文件同步到 `docs/copy/`，按 Ctrl-C 停止。
+`docs/copy/` 是 `docs/` 里所有手写文件的平铺副本，没有子文件夹，可以一次拖进 ChatGPT 这类对话里，不进 git。文件名是原来在 `docs/` 里的路径，文件夹之间用 `__` 连接，例如 `2_Core_Entity/Data_Entity/data-dictionary.csv` 复制成 `2_Core_Entity__Data_Entity__data-dictionary.csv`，每个文件保持原来的格式。生成的文件、脚本不复制：所有 `.svg`、`docs/3_architecture/Test_architecture/` 里的 `.puml`、`run-timeline.json`、`internal-functions.md`、`interface-catalogue.md`、报告和演示 `.pdf`、`.pptx`、`.py` 脚本、演示生成脚本的预览图和缓存（`.preview/`、`.mplconfig/`）、各文件夹的 `README.md`（`Core_Entity/README.md` 照样复制）、`Core_Entity/` 的归类表（`data-dictionary.csv`、`roles.csv`）以外的 `.csv` 和缓存文件。`make docs-copy` 同步一次；`make docs-copy-watch` 一直运行，每秒检查一次，`docs/` 里新增、修改、删除的文件同步到 `docs/copy/`，按 Ctrl-C 停止。
 
 ## 各 container 的 README
 
@@ -56,7 +60,7 @@ TK 步骤指每个 ECS task 开始和结束时的步骤：怎么启动（TK1）�
 | --- | --- | --- | --- |
 | 策略包 | 每个策略一个，被 live 和回测加载 | `strategy/{name}/` | [strategy/README.md](../../../strategy/README.md) |
 | 数据ETL | 命令行（data_update，AWS 上每个工作日休市后定时运行）；调仓前也由策略的 data.py 调用 | `src/oxs/etl/` | [src/oxs/etl/README.md](../../../src/oxs/etl/README.md) |
-| 仿真交易 | 命令行，包含 Backtest（手动）和 Daily Sim（每个交易日，还没部署，先手动运行）；不需要账户，不被 live 调用 | `src/oxs/simulation/` | [src/oxs/simulation/README.md](../../../src/oxs/simulation/README.md) |
+| 仿真交易 | 命令行，包含 Backtest（手动）和 Daily Sim（每个交易日定时运行）；不需要账户，不被 live 调用 | `src/oxs/simulation/` | [src/oxs/simulation/README.md](../../../src/oxs/simulation/README.md) |
 | 实盘交易 | 命令行，AWS 上定时运行 | `src/oxs/live/` | [src/oxs/live/README.md](../../../src/oxs/live/README.md)（含一次 rebalance 的流程图和 AWS 部署图） |
 | 风控 | 共享库 | `src/oxs/risk/` | [pre_trade/README.md](../../../src/oxs/risk/pre_trade/README.md)、[post_trade/README.md](../../../src/oxs/risk/post_trade/README.md) |
 | 订单生成与提交 | 共享库 | `src/oxs/execution/` | [src/oxs/execution/README.md](../../../src/oxs/execution/README.md) |

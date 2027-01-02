@@ -14,7 +14,7 @@
 | --- | --- | --- | --- |
 | [0_Account_Owner](0_Account_Owner/) | Account Owner | zsj | IBKR 账户、出入金、真实资金的最终决定 |
 | [1_Researcher_PM](1_Researcher_PM/) | Researcher & PM | zsj | 数据、因子和策略研究、回测；策略设定、上线和修订、资金配比 |
-| [2_Risk_Trader](2_Risk_Trader/) | Risk & Trader | gsh | 下单前检查、回撤、对账、收益归因；订单、换月、成交质量、人工干预 |
+| [2_Risk_Trader](2_Risk_Trader/) | Risk & Trader | gzh | 下单前检查、回撤、对账、收益归因；订单、换月、成交质量、人工干预 |
 | [3_Ops](3_Ops/) | Ops | llx | 需求优先级、模块边界和接口、平台代码、CI、部署和监控 |
 
 每个文件夹里的内容相同：
@@ -63,7 +63,7 @@ CI 指 GitHub 在每个 PR 上自动运行的检查，写在 `.github/workflows/
 | --- | --- | --- |
 | 测试（`ci.yml`） | 分 3 组跑 `pytest`，再跑一次 `cdk synth`；不登录 AWS，不用密钥 | 已写好，等合并进 `main` |
 | PR 批准（[CODEOWNERS](../../.github/CODEOWNERS)） | 每个 PR 都要 llx（`Liangxiao-LI`）批准。GitHub 不让作者批准自己的 PR，所以 llx 的 PR 由仓库所有者 zsj 看过后用 ruleset 的 bypass 合并 | 已写好，等合并并在 `main` 的设置里打开"Require review from Code Owners" |
-| 负责岗位批准（`role-scope.yml`） | PR 改到别人负责的文件时不通过，负责人批准后自动变成通过；又推了新 commit 要重新批准。归属规则同第 2 节 | 停用；gsh 的 GitHub 用户名填进 roles.csv 后，把仓库变量 `ROLE_SCOPE_ENABLED` 设成 `true` |
+| 负责岗位批准（`role-scope.yml`） | PR 改到别人负责的文件时不通过，负责人批准后自动变成通过；又推了新 commit 要重新批准。归属规则同第 2 节 | 停用；gzh 的 GitHub 用户名填进 roles.csv 后，把仓库变量 `ROLE_SCOPE_ENABLED` 设成 `true` |
 
 负责岗位批准用来防误改，防不住故意绕过：能推 branch 的人也能改 workflow，但改动会显示在 PR 里。只确认结果的岗位（例如基金报告的 Account Owner）不自动检查，靠自己先联系。
 

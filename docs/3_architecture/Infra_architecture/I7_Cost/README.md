@@ -17,7 +17,7 @@ AD、NFR、PD 编号（决策、非功能需求、待定）和故障模式见上
 |---|---|---|
 | ib-gateway 的 Fargate（x86_64，0.5 vCPU / 2 GB，AD-33）：paper 阶段每个工作日 08:15–17:35，每月约 205.3 小时（AD-55） | 时间窗口 | $6.88（全天运行 $24.46） |
 | ib-gateway 的 public IPv4：同上 | 时间窗口 | $1.03（全天运行 $3.65） |
-| `oxs-live`（ARM64，0.5 vCPU / 2 GB，含 public IPv4）：strategy_example 每天 14 次调仓和 1 次 performance，每月约 17.2 小时；每日仿真部署后每天多一次约 1 分钟的运行（AD-71） | 按次运行 | strategy_example 约 $0.55，每日仿真约多 $0.01 |
+| `oxs-live`（ARM64，0.5 vCPU / 2 GB，含 public IPv4）：strategy_example 每天 14 次调仓和 1 次 performance，每月约 17.2 小时；每日仿真每天多一次约 1 分钟的运行（AD-71） | 按次运行 | strategy_example 约 $0.55，每日仿真约多 $0.01 |
 | `oxs-data-update`（ARM64，1 vCPU / 4 GB，含 public IPv4）：IBKR 每月约 5.5 小时，Fed 新闻每次约 1 分钟 | 按次运行 | IBKR 约 $0.32，Fed 新闻约 $0.02 |
 | Cloud Map private DNS namespace `oxs.local`（Route 53 private hosted zone $0.50，注册的 Gateway $0.10） | 固定月费 | $0.60 |
 | `oxs-research`（ARM64，0.5 vCPU / 2 GB，含 public IPv4，AD-63）：每个交易日一次，每次约 5 分钟 | 按次运行 | 约 $0.06 |

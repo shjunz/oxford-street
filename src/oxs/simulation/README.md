@@ -14,7 +14,7 @@ Business Overview 指这个模块替谁做什么、在整个系统的哪一步�
 | 适用岗位 | Researcher & PM（主）、Risk & Trader（每日仿真） |
 | 职责 | BT1、DS1 读公有 gold、用策略代码算每日权重、按假设成交、算每日收益；BT2 写回测报告和每日回测收益，DS2 写当天的仿真盈亏、仿真持仓 |
 | 不做的事 | 不连 IBKR、不下载数据、不下单；不经过风控和整数手取整（输入是策略算出的原始每日权重） |
-| 什么时候运行 | 回测：Ops 随时手动运行，上线前必须看过报告；每日仿真：从策略上线日起每个交易日一次（定时 17:15 芝加哥时间，每个 deployment 一次；还没部署） |
+| 什么时候运行 | 回测：Ops 随时手动运行，上线前必须看过报告；每日仿真：从策略上线日起每个交易日一次（定时 17:15 芝加哥时间，每个 deployment 一次） |
 
 | 对比 | 回测（Backtest） | 每日仿真（Daily Sim） |
 | --- | --- | --- |
@@ -47,7 +47,9 @@ Business Workflow 指仿真的成交假设、收益计算、样本划分和与�
 
 **场景和步骤**：本 container 的代码执行 [Workflow_LC](../../../docs/3_architecture/System_architecture/C2_Container/9_Workflows/1_Manual/LC_Lifecycle/Workflow_LC.svg) 的 LC6，[Workflow_BT](../../../docs/3_architecture/System_architecture/C2_Container/9_Workflows/2_Local/BT_Backtest/Workflow_BT.svg) 的 BT1–BT2，[Workflow_DS](../../../docs/3_architecture/System_architecture/C2_Container/9_Workflows/3_AWS/DS_DailySim/Workflow_DS.svg) 的 DS1–DS2；编号和每一步的转移数据见 [workflow_registry.md](../../../docs/2_Core_Entity/Workflow_Entity/workflow_registry.md)。
 
-![C3 仿真交易](../../../docs/3_architecture/System_architecture/C3_Component/C3-simulation.svg)
+![C3 仿真交易](../../../docs/3_architecture/System_architecture/C3_Component/simulation/C3-simulation.svg)
+
+**接口**：代码文件之间、和别的 container 之间调用哪些函数，见 [API-simulation](../../../docs/3_architecture/System_architecture/C3_Component/simulation/API-simulation.svg)；每个函数的输入、输出和出错见 [接口目录](../../../docs/3_architecture/System_architecture/render/api/interface-catalogue.md)。
 
 ### 成交假设
 
@@ -137,7 +139,7 @@ Daily Operations 指上线前、上线后各要做什么，结果怎么看，异
 
 **上线后每天：**
 
-1. 确认当天的仿真结果已经写进 `sim-pnl.csv`（定时还没部署，现在要手动运行，漏掉的日子用 `--session` 补跑）。
+1. 确认当天的仿真结果已经写进 `sim-pnl.csv`（定时每个交易日 17:15 自动运行；漏掉的日子用 `--session` 补跑）。
 2. 和实盘对照：看表现评估报告第 4 页的归因。
 
 **异常怎么查：**
@@ -158,8 +160,8 @@ Current Status & Roadmap 指已经能用的功能、现在的限制和计划。
 | 类别 | 内容 |
 | --- | --- |
 | 已实现 | 回测和回测报告、每日仿真、成本假设、IS / Embargo / OOS；回测只在本机运行 |
-| 现有限制 | 每日仿真的定时写完、还没部署，只能手动运行；只用日线，不模拟日内调仓时间点；IBKR 连续合约的日线历史很短（strategy_example 的品种从 2022-12 到 2023-12 不等），只适合演示，不能用于真实研究；回测结果不在 S3，paper 账户的报告要对比时手动上传 `backtest-returns.csv` |
-| 计划 | 部署每日仿真；回测和 Pre-trade 共用同一套权重调整规则（按上限调整、回撤降仓）；回测报告改用 [策略研究](../research/README.md) 的评价指标；回测和每日仿真按调仓时间点运行（[草案](../../../docs/8_Project_Management/Draft/llx/rebalance_time_points.md)） |
+| 现有限制 | 每日仿真的定时 2027-01-02 已部署，第一次运行在 2027-01-04，还没有检查过结果；只用日线，不模拟日内调仓时间点；IBKR 连续合约的日线历史很短（strategy_example 的品种从 2022-12 到 2023-12 不等），只适合演示，不能用于真实研究；回测结果不在 S3，paper 账户的报告要对比时手动上传 `backtest-returns.csv` |
+| 计划 | 检查前 5 个交易日的每日仿真；回测和 Pre-trade 共用同一套权重调整规则（按上限调整、回撤降仓）；回测报告改用 [策略研究](../research/README.md) 的评价指标；回测和每日仿真按调仓时间点运行（[草案](../../../docs/8_Project_Management/Draft/llx/rebalance_time_points.md)） |
 | 待确认 | 每日仿真 17:15 运行、对比晚一个交易日，等 Risk & Trader 确认（AD-71）；日内回测能用多长的 IBKR 日内历史 |
 
 提出改进的方法见 [新员工阅读导航](../../../README.md) 第 4 部分。

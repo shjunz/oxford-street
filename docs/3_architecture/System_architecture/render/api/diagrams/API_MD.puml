@@ -1,0 +1,55 @@
+@startuml API_MD
+' API_MD.puml - workflow 图：行情数据更新的主要调用，从触发到结果。只画正常路径和关键的分支；ref 框里的内容在细节图。
+' 步骤编号和 workflow_registry.md R4 相同。来源：src/oxs/etl/workflow/workflow_md.py 的 data_update_ibkr()
+!include ../style.iuml
+$SEQUENCE_STYLE()
+$HEAD("API_MD 行情数据更新", "回答：每天怎么把 IBKR 的期货行情变成 gold 和共享特征")
+legend top left
+$LEGEND()
+endlegend
+
+box "AWS 服务" $BOX_AWS
+$SCH()
+$S3()
+end box
+box "一个 oxs-data-update 任务（同一个进程）" $BOX_INT
+$TASK()
+$ETL()
+$BRK()
+end box
+box "外部系统" $BOX_EXT
+$IB()
+end box
+
+SCH -> TASK : **TK1** RunTask：每个工作日 16:45（芝加哥时间）
+ref over S3, TASK : [[API_TK.svg API_TK 任务运行]]（这个任务不占策略的锁）
+TASK -> ETL : data_update_ibkr(account)
+activate ETL
+ETL -> ETL : strategy_products()：所有策略用到的品种
+ETL -> BRK : **TK4** connect()
+BRK -> IB : 连接，确认是 paper 账户
+ETL <-- BRK : IB 连接
+
+== 1 下载 ==
+loop 每个品种
+  ETL -> S3 : **MD1** last_download()：看上次下载到哪天
+  ETL -> IB : **MD2** download_contracts()、download_contfut_bars()
+  ETL <-- IB : 合约信息、日线、日内 K 线
+  ETL -> S3 : **MD3** storage.save()：原样写进 bronze
+end
+ref over ETL, IB : [[API_MD_1_download.svg API_MD_1 下载行情]]
+
+== 2 写 gold 和共享特征 ==
+ETL -> ETL : **MD4–MD6** build_gold()：清洗、换成统一字段、按主键合并
+ETL -> S3 : 只重写有变化的分区
+opt 有策略用共享特征
+  ETL -> ETL : **MD7** update_features()
+  ETL -> S3 : 写进 feature/
+end
+ref over S3, ETL : [[API_MD_2_gold.svg API_MD_2 写 gold 和特征]]
+
+TASK <-- ETL : 新增或改动的行数
+deactivate ETL
+note right of TASK : <color:$RED>IBKR 连不上、不认识的合约、gold 锁等了 10 分钟：2</color>
+ref over S3, TASK : [[API_TK.svg API_TK 任务运行]]：**TK6** 写运行审计
+@enduml

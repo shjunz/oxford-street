@@ -1,0 +1,27 @@
+@startuml API_RB_5_orders
+' API_RB_5_orders.puml - 细节图：RB 的一段。内容来自 API_RB_0_full.puml 的 ORDERS 片段，改调用时改那里。
+!include ../style.iuml
+$SEQUENCE_STYLE()
+$HEAD("API_RB_5 算订单和提交", "回答：怎么算整数手订单、检查、去重、逐笔提交")
+legend top left
+$LEGEND()
+  上一级：[[API_RB.svg API_RB 实盘调仓]]；全部连在一起看：[[API_RB_0_full.svg API_RB_0]]
+endlegend
+
+box "一个 oxs-live 任务（同一个进程）" $BOX_INT
+$LIVE()
+$RISK()
+$EXE()
+$BRK()
+end box
+box "AWS 服务" $BOX_AWS
+$S3()
+end box
+box "外部系统" $BOX_EXT
+$IB()
+end box
+
+activate LIVE
+!includesub API_RB_0_full.puml!ORDERS
+deactivate LIVE
+@enduml

@@ -9,31 +9,31 @@
 <!-- todo:start -->
 | 改动 | 需求编号 | 做什么 |
 | --- | --- | --- |
-| [让 PR 批准规则生效，定下贡献的算法](../zsj/next_update.md) | FR-INFRA-001 | 草案：llx（进行中）<br>代码：zsj 改 GitHub 设置；gsh 提供 GitHub 用户名；llx 改文件（进行中） |
+| [让 PR 批准规则生效，定下贡献的算法](../zsj/next_update.md) | FR-INFRA-001 | 草案：llx（进行中）<br>代码：zsj 改 GitHub 设置；gzh 提供 GitHub 用户名；llx 改文件（进行中） |
 | [账户字段、realizedPNL 和订单事件（期货 PR 5）](../../Draft/llx/account_fields_order_events.md) | FR-OPS-006 | 代码：llx（没开始）<br>部署：llx（没开始） |
 | [Agent PR 3：搬到 AgentCore Runtime](../../Draft/llx/agentcore_runtime.md) | FR-AI-003 | 草案：llx（进行中）<br>代码：llx（没开始）<br>部署：llx（没开始） |
 | [确认收益归因的算式（PF8）](../../Draft/llx/attribution_formula.md) | FR-PERF-002 | 部署：llx（没开始） |
 | [AWS 资源按 workflow 命名](../../Draft/llx/aws_names_by_workflow.md) | FR-INFRA-004 | 草案：llx（进行中）<br>代码：llx（没开始）<br>部署：llx（没开始） |
 | [回测复用研究的评价指标](../../Draft/llx/backtest_reuse_metrics.md) | FR-SIM-002 | 代码：llx（没开始） |
 | [`brokers/ibkr.py` 同时是券商 adapter 和账本（架构评审 7.3）](../../Draft/llx/broker_adapter_and_ledger.md) | FR-OPS-005 | 代码：llx（没开始）<br>部署：llx（没开始） |
-| [检查库里有撤单动作（架构评审 7.4）](../../Draft/llx/cancel_in_checks.md) | FR-RISK-001 | 代码：llx 写代码；gsh 验收（没开始）<br>部署：llx（没开始） |
+| [检查库里有撤单动作（架构评审 7.4）](../../Draft/llx/cancel_in_checks.md) | FR-RISK-001 | 代码：llx 写代码；gzh 验收（没开始）<br>部署：llx（没开始） |
 | [OXS-Strategy dashboard 按基金筛选](../../Draft/llx/dashboard_by_fund.md) | FR-INFRA-004 | 草案：llx（进行中）<br>代码：llx；zsj 验收（没开始）<br>部署：llx（没开始） |
 | [回测和实盘各留一份的文件（架构评审 7.6）](../../Draft/llx/duplicate_files.md) | FR-SIM-002、FR-PERF-004 | 草案：llx（进行中）<br>代码：llx（没开始）<br>部署：llx（没开始） |
 | [IBKR Flex 结单对账（期货 PR 6）](../../Draft/llx/flex_reconciliation.md) | FR-OPS-007 | 代码：llx（没开始）<br>部署：llx（没开始） |
-| [基金报告重新设计：Investor_report 和 raise_report（暂缓）](../../Draft/llx/fund_report_redesign.md) | FR-PERF-006、FR-PORT-003、FR-PERF-003 | 草案：llx（进行中）<br>代码：llx 写代码；zsj 写交易理念、目标和每期说明；gsh 核对盈亏和费用的算式；zsj 验收（没开始） |
-| [基金 Scorecard（Scorecard PR 12–15）](../../Draft/llx/fund_scorecard_real_data.md) | FR-PERF-006、FR-PORT-003 | 草案：llx（进行中）<br>代码：llx 写代码；gsh 核对净值和费用的算式；zsj 核对资金配比；zsj 验收（没开始）<br>部署：llx（没开始） |
+| [基金报告重新设计：Investor_report 和 raise_report（暂缓）](../../Draft/llx/fund_report_redesign.md) | FR-PERF-006、FR-PORT-003、FR-PERF-003 | 草案：llx（进行中）<br>代码：llx 写代码；zsj 写交易理念、目标和每期说明；gzh 核对盈亏和费用的算式；zsj 验收（没开始） |
+| [基金 Scorecard（Scorecard PR 12–15）](../../Draft/llx/fund_scorecard_real_data.md) | FR-PERF-006、FR-PORT-003 | 草案：llx（进行中）<br>代码：llx 写代码；gzh 核对净值和费用的算式；zsj 核对资金配比；zsj 验收（没开始）<br>部署：llx（没开始） |
 | [rebalance 运行中写公有 gold（架构评审 7.2）](../../Draft/llx/gold_write_in_rebalance.md) | FR-DATA-006 | 代码：llx（没开始）<br>部署：llx（没开始） |
 | [新闻和经济假设按策略分](../../Draft/llx/hypotheses_by_strategy.md) | FR-AI-001、FR-AI-003 | 草案：llx（进行中）<br>代码：llx 写代码；zsj 定主题、验收假设（没开始）<br>部署：llx（没开始） |
 | [Infra 文档的两处名字不一致](../../Draft/llx/infra_doc_names.md) | FR-INFRA-003 | 草案：llx（进行中）<br>代码：llx（没开始）<br>部署：llx（没开始） |
-| [接入 Linear](../../Draft/llx/linear.md) | 无 | 草案：llx（进行中）<br>代码：llx；zsj、gsh 各自登录（没开始） |
-| [删掉旧的环境变量](../../Draft/llx/old_env_vars.md) | 无 | 代码：llx、zsj、gsh 各在自己的电脑上做（没开始） |
+| [接入 Linear](../../Draft/llx/linear.md) | 无 | 草案：llx（进行中）<br>代码：llx；zsj、gzh 各自登录（没开始） |
+| [删掉旧的环境变量](../../Draft/llx/old_env_vars.md) | 无 | 代码：llx、zsj、gzh 各在自己的电脑上做（没开始） |
 | [持仓量和结算价（期货 PR 7）](../../Draft/llx/open_interest_settlement.md) | FR-DATA-002 | 草案：llx（进行中）<br>代码：llx（没开始）<br>部署：llx（没开始） |
-| [订单类型扩展（期货 PR 8）](../../Draft/llx/order_types.md) | FR-EXEC-005、FR-RISK-002 | 代码：llx 写代码；gsh 写新订单类型的检查规则（没开始）<br>部署：llx（没开始） |
+| [订单类型扩展（期货 PR 8）](../../Draft/llx/order_types.md) | FR-EXEC-005、FR-RISK-002 | 代码：llx 写代码；gzh 写新订单类型的检查规则（没开始）<br>部署：llx（没开始） |
 | [rebalance 里会先跑 performance（架构评审 7.5）](../../Draft/llx/performance_in_rebalance.md) | FR-PERF-001 | 草案：llx（进行中）<br>代码：llx（没开始）<br>部署：llx（没开始） |
 | [跨轮保护性订单和 Combo 换月的设计草案（期货 PR 9）](../../Draft/llx/protective_orders_combo_roll.md) | FR-EXEC-006 | 草案：llx 写草案（没开始） |
-| [按调仓时间点运行（日内 PR 2–4）](../../Draft/llx/rebalance_time_points.md) | FR-DATA-001、FR-PERF-005、FR-STR-003、FR-SIM-007、FR-RISK-003 | 草案：llx（进行中）<br>代码：llx 写代码；zsj 验收策略接口，gsh 验收表现评估和回撤降仓（没开始）<br>部署：llx（没开始） |
+| [按调仓时间点运行（日内 PR 2–4）](../../Draft/llx/rebalance_time_points.md) | FR-DATA-001、FR-PERF-005、FR-STR-003、FR-SIM-007、FR-RISK-003 | 草案：llx（进行中）<br>代码：llx 写代码；zsj 验收策略接口，gzh 验收表现评估和回撤降仓（没开始）<br>部署：llx（没开始） |
 | [根目录 README 的基础设施一段](../../Draft/llx/root_readme_infra.md) | 无 | 草案：llx（进行中）<br>代码：llx（没开始） |
-| [回测和 Pre-trade 共用权重调整规则](../../Draft/llx/shared_weight_rules.md) | FR-SIM-006、FR-PORT-002 | 代码：llx；gsh 验收规则（没开始）<br>部署：llx（没开始） |
+| [回测和 Pre-trade 共用权重调整规则](../../Draft/llx/shared_weight_rules.md) | FR-SIM-006、FR-PORT-002 | 代码：llx；gzh 验收规则（没开始）<br>部署：llx（没开始） |
 | [策略卡片的 enabled 和配置不一致](../../Draft/llx/strategy_card_enabled.md) | FR-STR-001 | 草案：llx（进行中）<br>代码：llx（没开始） |
 | [品种池有效期（RB4.1）](../../Draft/llx/universe_validity.md) | FR-STR-002 | 草案：llx（进行中）<br>代码：llx（没开始）<br>部署：llx（没开始） |
 <!-- todo:end -->
@@ -60,7 +60,7 @@
 
 #### 代码
 
-- **谁做**：llx 写代码（已写完）；gsh 核对净值和费用的算式（`accounting.py`、`figures.py`、`strategy_results.py`）；zsj 验收两份报告
+- **谁做**：llx 写代码（已写完）；gzh 核对净值和费用的算式（`accounting.py`、`figures.py`、`strategy_results.py`）；zsj 验收两份报告
 - **状态**：进行中；写完，等验收和合并
 - **步骤**：
   - Account Owner 看样例里的数字：[募资报告](../../../6_fund_record/fund/fund_example/raise_report/)、[投资人报告](../../../6_fund_record/fund/fund_example/Investor_report/)；两份报告都已写明钱怎么运作（12-31），还没做的部分见 [基金报告重新设计的草案](../../Draft/llx/fund_report_redesign.md)
@@ -124,7 +124,7 @@
 
 #### 部署
 
-- **谁做**：llx 查日志；gsh 和 TWS 核对
+- **谁做**：llx 查日志；gzh 和 TWS 核对
 - **状态**：进行中；已部署，等检查
 - **步骤**：
   1. 确认 2026-12-30 08:30 起的每次 rebalance 都是 `exit_code=0`
@@ -187,7 +187,7 @@
   | FN Fed 新闻下载 | 命令 `data_update`，供应商 `fed`；事件 `news` |
   | HY 经济假设 | 命令 `research_hypothesis`；事件 `hypothesis`、`llm_call` |
 
-  LC、BT、FS 是人工或在本机运行，DS 还没部署，AWS 上没有它们的日志，所以不放进选项。每一步算在启动它的那次运行里：RB 补下载行情时跑的 MD1–MD3，选 RB 才看得到
+  LC、BT、FS 是人工或在本机运行，AWS 上没有它们的日志，所以不放进选项；DS 2027-01-02 部署时加进了选项。每一步算在启动它的那次运行里：RB 补下载行情时跑的 MD1–MD3，选 RB 才看得到
 
   **Container filter**：两个 dashboard 都加，单选下拉框，选项是日志里 `component` 列已有的 9 个：Research、ETL、Strategy、Simulation、Live、Pre-trade Risk、Execution、Post-trade Risk、Runtime
 
@@ -214,7 +214,7 @@
 
 #### 代码
 
-- **谁做**：llx；gsh、zsj 验收 `OXS-Strategy`
+- **谁做**：llx；gzh、zsj 验收 `OXS-Strategy`
 - **状态**：进行中；第 1–4 步已写完并提交（677f234），等验收
 - **步骤**：
   1. 已通过（2027-01-01，查最近 7 天的日志）：两个 dashboard 的 50 张表，三个下拉框的每个选项都只读地试了一遍，没有报错。选“全部”时 50 张表都和没加这三个 filter 时相同；每行日志只属于一个 workflow；写在查询里的 container 和岗位都筛得对。5 张表这 7 天没有数据，只确认了查询能运行。不用在日志里加列，不用重做 image
@@ -375,7 +375,7 @@
 - **状态**：进行中；不部署到 AWS，这里指在 GitHub 上启用
 - **步骤**：
   2. 合并进 `main`，先只用 `ci.yml`；`role-scope.yml` 停用（llx，2026-12-30：拿到所有人的 GitHub 用户名之前不启用）
-  3. gsh 提供 GitHub 用户名，填进 roles.csv；再把 GitHub 仓库变量 `ROLE_SCOPE_ENABLED` 设成 `true`，启用 `role-scope.yml`
+  3. gzh 提供 GitHub 用户名，填进 roles.csv；再把 GitHub 仓库变量 `ROLE_SCOPE_ENABLED` 设成 `true`，启用 `role-scope.yml`
   4. zsj 在 GitHub 的 `main` 分支设置里把 `test (unit)`、`test (integration)`、`test (doctest)`、`synth` 设成必须通过；`role-scope` 启用以后再加，停用时设了会让所有 PR 都合并不了
   5. 开两个测试 PR 核对验收标准
 
@@ -455,7 +455,7 @@
 - **状态**：进行中；还有问题待决定
 - **范围和接口**：`src/oxs/agent_hypothesis`、`infra/`
 - **待决定**：supervisor 和 critic 用哪个模型，从下面的候选里选，不选就都用 Nova Micro
-- **验收标准**：一次 `oxs-research` 运行的 trace 能看到三个 agent、每次工具调用和 token；把 `engine` 改回 `native` 后仍能正常运行
+- **验收标准**：一次 `oxs-research` 运行的 trace 能看到三个 agent、每次工具调用和 token；原来还要求能改回 `native`，2027-01-02 llx 决定删掉 `native`，这条取消
 
 ##### 设计
 
@@ -501,10 +501,10 @@ START → supervisor ─┬→ hypothesis agent → supervisor
 
 #### 代码
 
-- **谁做**：llx；zsj 做盲评
-- **状态**：进行中；PR 1、2 写完，还剩选模型和盲评
+- **谁做**：llx
+- **状态**：进行中；PR 1、2 写完，还剩选模型
 - **步骤**：
-  1. Agent PR 1（LangGraph）2026-12-30 已做完，写在 `src/oxs/agent_hypothesis/README.md`；还剩选模型，和 Researcher & PM 的盲评
+  1. Agent PR 1（LangGraph）2026-12-30 已做完，写在 `src/oxs/agent_hypothesis/README.md`；还剩选模型。两个引擎的盲评取消，因为 `native` 已删掉
 
 #### 部署
 
@@ -578,7 +578,7 @@ START → supervisor ─┬→ hypothesis agent → supervisor
 
 - **状态**：不需要；AWS 上的资源没有变化
 
-### 给 zsj 和 gsh 各开一个 AWS 账号
+### 给 zsj 和 gzh 各开一个 AWS 账号
 
 - **需求编号**：FR-INFRA-003
 
@@ -586,22 +586,22 @@ START → supervisor ─┬→ hypothesis agent → supervisor
 
 - **谁做**：llx
 - **状态**：做完
-- **为什么改**：现在只有 llx 能登录 AWS，zsj 看不到 AI 提出的经济假设，gsh 看不到 dashboard，都要等 llx 转发。改完以后，两个人自己登录就能看，zsj 还能自己写回对假设的决定
+- **为什么改**：现在只有 llx 能登录 AWS，zsj 看不到 AI 提出的经济假设，gzh 看不到 dashboard，都要等 llx 转发。改完以后，两个人自己登录就能看，zsj 还能自己写回对假设的决定
 
 #### 草案
 
 - **谁做**：llx
 - **状态**：做完（llx，2027-01-01 同意权限范围）
 - **范围和接口**：
-  - 在现有的 AWS 账号里加两个 IAM 用户 `oxs-zsj`、`oxs-gsh`，不另外注册 AWS 账号
-  - 三个人都是 founder：zsj 和 gsh 都能看全部内容，不能改；只有 `oxs-deployer` 能改。例外是 zsj 能写回对假设的决定，gsh 不能
+  - 在现有的 AWS 账号里加两个 IAM 用户 `oxs-zsj`、`oxs-gzh`，不另外注册 AWS 账号
+  - 三个人都是 founder：zsj 和 gzh 都能看全部内容，不能改；只有 `oxs-deployer` 能改。例外是 zsj 能写回对假设的决定，gzh 不能
   - 唯一看不到的是 IBKR 的登录信息，因为拿到密码就能下单
   - `infra/identity_stack.py` 加两个 IAM group 和它们的 policy；不改现有的 role、S3 路径和定时任务
   - 逐项的权限见 [I4 身份](../../../3_architecture/Infra_architecture/I4_Identity/README.md) 第 2 节，决策是 AD-70
 - **待决定**：无
 - **验收标准**：
   - 两个用户都能打开 `OXS-Infra`、`OXS-Strategy`，每张表都有数据；都能下载 S3 里 `strategy/` 的报告（`fund_record/` 现在还没有文件，有了再试）；都能看到账单
-  - 两个用户都能运行 `oxs.agent_hypothesis` 的 `list`；`review` 只有 `oxs-zsj` 能成功，`oxs-gsh` 报没有权限
+  - 两个用户都能运行 `oxs.agent_hypothesis` 的 `list`；`review` 只有 `oxs-zsj` 能成功，`oxs-gzh` 报没有权限
   - `oxs-zsj` 不能删除评审，也不能写 S3 的其他位置
   - 两个用户都能改自己的密码，都读不到 SSM 参数的值，不能部署、启动或停止任务
 
@@ -620,7 +620,7 @@ START → supervisor ─┬→ hypothesis agent → supervisor
 
 | IAM group | 谁在里面 | policy |
 | --- | --- | --- |
-| `oxs-founder` | zsj、gsh | 自带的 `ReadOnlyAccess`、`SignInLocalDevelopmentAccess`、`IAMUserChangePassword`；拒绝 `ssm:GetParameter*` |
+| `oxs-founder` | zsj、gzh | 自带的 `ReadOnlyAccess`、`SignInLocalDevelopmentAccess`、`IAMUserChangePassword`；拒绝 `ssm:GetParameter*` |
 | `oxs-hypothesis-reviewer` | zsj | 只允许写 `research/hypothesis_review/`，不含删除 |
 
 `ReadOnlyAccess` 已经包括 dashboard、日志查询、S3 的全部文件和费用，不用再按 prefix 写。拒绝 `ssm:GetParameter*` 时对全部参数生效，不只写密码的名字：按路径一次读多个参数的命令检查的是路径，只写名字可能挡不住。
@@ -643,14 +643,14 @@ START → supervisor ─┬→ hypothesis agent → supervisor
 
 #### 部署
 
-- **谁做**：llx；zsj、gsh 各自登录、改密码
-- **状态**：进行中；group 和用户都建好了，等 zsj、gsh 登录和验收
+- **谁做**：llx；zsj、gzh 各自登录、改密码
+- **状态**：进行中；group 和用户都建好了，等 zsj、gzh 登录和验收
 - **步骤**：
   1. llx 检查 root 账号开了 MFA（NFR-13）
   2. 已做完：2027-01-01 部署 `oxs-identity`，只新增两个 group 和 policy
   3. llx 用 root 账号打开 IAM 用户看账单的开关
-  4. 已做完：2027-01-01 llx 在 console 里建 `oxs-zsj`、`oxs-gsh`，核对过 group 正确、没有 access key；llx 把初始密码私下发给本人
-  5. zsj、gsh 第一次登录并改密码
+  4. 已做完：2027-01-01 llx 在 console 里建 `oxs-zsj`、`oxs-gzh`，核对过 group 正确、没有 access key；llx 把初始密码私下发给本人。2027-01-02 把 `oxs-gsh` 改名为 `oxs-gzh`，group、权限和初始密码不变；llx 把新用户名告诉 gzh
+  5. zsj、gzh 第一次登录并改密码
   6. 三个人按验收标准逐条检查；通过后 I4 的"等验收"改成"在用"，更新 `getting-started`
 
 ### 部署每日仿真，再删掉和回测收益的对比
@@ -671,27 +671,27 @@ START → supervisor ─┬→ hypothesis agent → supervisor
   - 定时 `oxs-daily-sim-<deployment>`：芝加哥时间周一到周五 17:15，用 `oxs-live` 的 task definition（AD-71，代替 PD-22）
   - 命令加 `--deployment`、`--account`、`--mode`、`--capital`、`--folder`，仿真用这个 deployment 自己的资金和 `records/`，所以同一个策略的 paper 和 live 不会混在一起
   - 仿真不连 IBKR、不下单，`oxs.simulation` 不导入 `oxs.live`
-- **待决定**：无。llx 2027-01-02 定了固定时间和晚一个交易日的对比；原来写由 Risk & Trader 定，所以请 gsh 在第 4 步确认
+- **待决定**：无。llx 2027-01-02 定了固定时间和晚一个交易日的对比；原来写由 Risk & Trader 定，所以请 gzh 在第 4 步确认
 - **验收标准**：连续 5 个交易日自动有仿真结果；和实盘的对比只用每日仿真
 
 #### 代码
 
-- **谁做**：llx；gsh 确认运行时间
-- **状态**：进行中；第 1 步写完，等 commit 和部署
+- **谁做**：llx；gzh 确认运行时间
+- **状态**：进行中；第 1 步做完（commit de8b36c），第 2 步等每日仿真跑稳
 - **步骤**：
-  1. 已写完：按 deployment 仿真、定时、分步计时和 `daily_sim` 日志，加上测试
+  1. 做完：按 deployment 仿真、定时、分步计时和 `daily_sim` 日志，加上测试
   2. 每日仿真跑稳以后，删掉 `src/oxs/live/workflow/workflow_pf.py` 读 `backtest-returns.csv`、`live_report.py` 画对比图这两处，和 `src/oxs/live/backtest_returns.py`（Workflow_PF 的 PF7）
   3. 在第 2 步之前，AWS 上的 performance 读不到本机的 `backtest-returns.csv`；需要报告里有实盘和回测的对比时，每次回测后手动上传这个文件
-  4. gsh 确认 17:15 运行、对比晚一个交易日可以接受
+  4. gzh 确认 17:15 运行、对比晚一个交易日可以接受
 
 #### 部署
 
 - **谁做**：llx
-- **状态**：没开始；等 commit 和 AWS 登录
+- **状态**：进行中；2027-01-02 已部署（commit de8b36c），等第一次运行
 - **步骤**：
-  1. llx 运行 `aws login`，同意 commit
-  2. 只在周末或收盘后：`make push-image`，`cdk diff` 确认只多了每日仿真的定时和新 image，再部署 `oxs-compute`
-  3. 下一个交易日 17:15 以后，确认 `/ecs/oxs-live` 有 `daily-sim` 的运行，`exit_code=0`，这个 deployment 的 `records/` 多了一行仿真结果
+  1. 做完：llx 登录 AWS 并 commit
+  2. 做完：部署 `oxs-compute`，定时 `oxs-daily-sim-strategy_example` 已启用，用 `oxs-live:21`。要退回时，旧版本是 `oxs-live:20`（image dc4839a）
+  3. 2027-01-04（周一）17:15 以后，确认 `/ecs/oxs-live` 有 `daily-sim` 的运行，`exit_code=0`，这个 deployment 的 `records/` 多了一行仿真结果
   4. 连续看 5 个交易日，再运行 `make strategy-diagrams` 更新运行时间图
 
 ### OXS-Infra 对比 paper / live 和每日仿真的运行性能
@@ -715,17 +715,17 @@ START → supervisor ─┬→ hypothesis agent → supervisor
 #### 代码
 
 - **谁做**：llx
-- **状态**：进行中；写完，等 commit
+- **状态**：做完；commit de8b36c
 - **步骤**：
-  1. 已写完：`infra/dashboards.py`、`src/oxs/runtime/task.py`、样例、说明和测试
-  2. 部署前用真实日志把新查询只读地试一遍，尤其是每天平均耗时那张，它用到的 `strcontains` 写法还没在 CloudWatch 上跑过
+  1. 做完：`infra/dashboards.py`、`src/oxs/runtime/task.py`、样例、说明和测试
+  2. 做完：部署前用 10 天的真实日志把 158 个查询只读地试了一遍，没有报错
 
 #### 部署
 
 - **谁做**：llx
-- **状态**：没开始；和每日仿真一起部署
+- **状态**：进行中；2027-01-02 已部署（commit de8b36c），等每日仿真的数据
 - **步骤**：
-  1. `oxs-compute` 部署以后，再部署 `oxs-ops`，`cdk diff` 确认只有两个 dashboard 和告警文字有变化
+  1. 做完：部署 `oxs-ops`，两个 dashboard 都有 6 个下拉框
   2. 有了第一次每日仿真以后，按验收标准选一遍 `Mode`，再运行 `make dashboard-examples`
 
 ### OXS-Strategy 对比 paper / live 和每日仿真的策略数据
@@ -748,14 +748,105 @@ START → supervisor ─┬→ hypothesis agent → supervisor
 
 #### 代码
 
-- **谁做**：llx；gsh 核对收益差的原因，zsj 看图
-- **状态**：进行中；写完，等 commit
-- **步骤**：已写完 `src/oxs/live/workflow/workflow_pf.py`、`infra/dashboards.py`、样例、说明和测试
+- **谁做**：llx；gzh 核对收益差的原因，zsj 看图
+- **状态**：进行中；代码做完（commit de8b36c），等 gzh 核对、zsj 看图
+- **步骤**：做完 `src/oxs/live/workflow/workflow_pf.py`、`infra/dashboards.py`、样例、说明和测试
 
 #### 部署
 
 - **谁做**：llx
-- **状态**：没开始；和每日仿真一起部署
+- **状态**：进行中；2027-01-02 已部署（commit de8b36c），等第一行对比
 - **步骤**：
-  1. 和上一项一起部署 `oxs-compute`、`oxs-ops`
-  2. 第二个交易日 16:15 的 performance 以后才有第一行对比，按验收标准检查
+  1. 做完：和上一项一起部署
+  2. 2027-01-04（周一）16:15 看 performance 有没有成功。2027-01-01 是假日，那次失败了：IBKR 没有给 `MCLH7`、`MESH7`、`MYMH7` 的收盘价，并报没有订阅行情（Error 162）。周一再失败，当天就没有对比
+  3. 2027-01-05（周二）16:15 的 performance 以后才有第一行对比，按验收标准检查
+
+### 接口目录和时序图
+
+- **需求编号**：无
+
+#### 想法
+
+- **谁做**：llx
+- **状态**：做完
+- **为什么改**：现在的图只写步骤的先后和传什么数据，看不出调用的是哪个函数、返回什么、等多久、出错怎么办。改完以后在 [接口架构](../../../3_architecture/System_architecture/render/api/README.md) 一处查到
+
+#### 草案
+
+- **谁做**：llx
+- **状态**：做完
+- **范围和接口**：只加文档和生成脚本，不改业务代码。图和 C4 放在同一个文件夹，共 36 张，分两级：C2_Container_API 只画进程之间的网络接口；除策略研究外，每个 container 一张 API-xx，画里面的函数调用，从代码生成。另外每个 workflow 一张时序图 API_xx，RB、PF、MD、HY 另有细节图，AWS 任务共用的开始和结束是 API_TK。接口目录 144 条，输入、输出从代码读，出错处理手写在 `interfaces.csv`。系统没有对外的 HTTP API，不写 OpenAPI
+- **待决定**：无
+- **验收标准**：`make api-diagrams` 通过，它检查步骤编号、函数名、调用双方和图之间的链接；每个超时和 exit code 都能在代码里找到；不改业务代码和 AWS 配置
+
+##### 设计
+
+**图和目录**：都在 [System_architecture/](../../../3_architecture/System_architecture/README.md) 里，和原来的 C4 图放在一起。
+
+| 内容 | 放在哪里 | 张数 | 怎么来 |
+| --- | --- | --- | --- |
+| 总览 [C2_Container_API](../../../3_architecture/System_architecture/C2_Container/C2_Container_API.svg)：container、AWS 服务、外部系统之间的网络接口和协议 | `C2_Container/` | 1 | 手画 |
+| API-xx（短横线）：打开一个 container，看里面的文件调用哪些函数 | `C3_Component/<container>/` | 12 | 从代码生成 |
+| API_xx（下划线）：一个 workflow 的时序图和细节图 | `C2_Container/9_Workflows/` 里各 workflow 的文件夹 | 23 | 手画；RB 的 6 张细节图从 API_RB_0 取出 |
+| [接口目录](../../../3_architecture/System_architecture/render/api/interface-catalogue.md)：144 条接口的输入、输出、出错处理 | `render/api/` | — | 从代码和 `interfaces.csv` 生成 |
+| [内部函数清单](../../../3_architecture/System_architecture/render/api/internal-functions.md)：被别的 container 导入的函数和类 | `render/api/` | — | 从代码生成 |
+
+**一起改的文件**：
+
+- 原来的 `C2_Container.svg` 改名 `C2_Container_Dataflow.svg`；C3 图按 container 分文件夹。
+- 12 个模块 README 加“接口”一行，指向自己的 API-xx。
+- `make api-diagrams` 生成并检查全部接口图；`.claude/rules/architecture-docs.md` 写明什么时候要更新。
+
+**画图时发现、还没改的问题**：这次不改业务代码，要不要改由 llx 决定，决定改时先写进 `idea.md`。
+
+- IBKR 的部分请求没有设超时，例如账户、持仓和合约信息，IBKR 不回答时会一直等。
+- 数据ETL 和策略包从实盘交易的代码里导入 `connect`，和 container 的分工不一致。
+- 回测里 BT2.3、BT2.4 的代码在 BT2.1、BT2.2 之前运行，和编号的顺序不同。
+
+#### 代码
+
+- **谁做**：llx
+- **状态**：进行中；已写完，还没 commit，等 llx 验收
+- **步骤**：
+  1. 做完：24 张图，接口目录，`make api-diagrams` 的检查
+  2. 做完：图移进 `System_architecture/`，`C2_Container.svg` 改名 `C2_Container_Dataflow.svg`；C3 每个 container 一个文件夹，新画 9 张接口图，目录补 25 条
+  3. 做完：按 llx 定的两级重画 C2_Container_API 和 12 张 API-xx；原来 container 的时序图里，讲先后顺序的 5 张改归 workflow
+  4. llx 看图和接口目录，确认后 commit
+  5. 做完：llx 决定 HY2.2–HY2.4 按三个 agent 写，见下一项“删掉 native 引擎”
+
+#### 部署
+
+- **谁做**：llx
+- **状态**：不需要；只改文档
+
+### 删掉 native 引擎
+
+- **需求编号**：FR-AI-003
+
+#### 想法
+
+- **谁做**：llx
+- **状态**：做完
+- **为什么改**：提出假设有两个引擎，AWS 上只用 `langgraph`，`native` 用不到，文档里的 HY2.2–HY2.4 却按 `native` 写。改完以后只有三个 agent 轮流这一种做法，代码和文档一致
+
+#### 草案
+
+- **谁做**：llx
+- **状态**：做完
+- **范围和接口**：删掉 `engines/native.py`、对比两个引擎的 `compare.py` 和 `compare` 命令、`config.yaml` 的 `engine`。输出文件和日志的 `engine` 字段保留，值都是 `langgraph`，旧文件仍能读。HY2.2 拆成 HY2.2.1–HY2.2.4，写明三个 agent 各做什么
+- **待决定**：无
+- **验收标准**：全部测试通过；没装 `agent` extra 时 `list`、`review` 仍能运行；部署后一次有新闻的运行 `exit_code=0`，`engine` 是 `langgraph`
+
+#### 代码
+
+- **谁做**：llx
+- **状态**：进行中；已写完，还没 commit
+- **步骤**：
+  1. 做完：删代码，`native` 的工具测试移到 `test_desk.py`，集成测试改成三个 agent
+  2. llx 看过以后 commit
+  3. llx 告诉 zsj：两个引擎的盲评取消，不用再评 `blind.md`
+
+#### 部署
+
+- **谁做**：llx
+- **状态**：没开始；AWS 上现在就用 `langgraph`，不急，和下一次 image 一起部署

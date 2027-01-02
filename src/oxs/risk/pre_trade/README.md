@@ -53,7 +53,9 @@ Business Workflow 指每一项检查的规则、判断条件和计算方法。
 
 **场景和步骤**：本 container 的代码执行 [Workflow_RB](../../../../docs/3_architecture/System_architecture/C2_Container/9_Workflows/3_AWS/RB_Rebalance/Workflow_RB.svg) 的 RB7.1、RB7.2、RB9、RB11，[Workflow_PF](../../../../docs/3_architecture/System_architecture/C2_Container/9_Workflows/3_AWS/PF_Performance/Workflow_PF.svg) 的 PF1–PF2；编号和每一步的转移数据见 [workflow_registry.md](../../../../docs/2_Core_Entity/Workflow_Entity/workflow_registry.md)。
 
-![C3 Pre-trade 风控](../../../../docs/3_architecture/System_architecture/C3_Component/C3-risk-pre-trade.svg)
+![C3 Pre-trade 风控](../../../../docs/3_architecture/System_architecture/C3_Component/risk-pre-trade/C3-risk-pre-trade.svg)
+
+**接口**：代码文件之间、和别的 container 之间调用哪些函数，见 [API-risk-pre-trade](../../../../docs/3_architecture/System_architecture/C3_Component/risk-pre-trade/API-risk-pre-trade.svg)；每个函数的输入、输出和出错见 [接口目录](../../../../docs/3_architecture/System_architecture/render/api/interface-catalogue.md)。
 
 ### RB7 上一轮订单核对
 

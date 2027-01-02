@@ -1,0 +1,146 @@
+' style.iuml - 所有接口图共用的颜色、参与者和图例。组件图（C2_Container_API、每个 container 的 API-xx）用颜色、
+' $COMPONENT_STYLE 和 $API；时序图（API_xx）用参与者和 $SEQUENCE_STYLE。
+' 颜色只表示“属于哪一边”：蓝 = 我们的程序；橙 = AWS 服务；灰 = 外部系统；白 = 人；绿 = 接口。
+' 参与者的别名（LIVE、ETL…）固定：interfaces.py 按别名检查箭头两端和接口目录是否一致，
+' 所以新的参与者先加在这里，再加进 interfaces.py 的 ALIASES。
+
+!$INT = "#CFE4F7"
+!$AWS = "#FFE3C2"
+!$EXT = "#E0E0E0"
+!$MAN = "#FFFFFF"
+!$BOX_INT = "#F1F7FD"
+!$BOX_AWS = "#FFF7EC"
+!$BOX_EXT = "#F6F6F6"
+!$RED = "#C62828"
+!$IFACE = "#C8E6C9"
+!$IFACE_LINE = "#2E7D32"
+
+skinparam defaultFontName "PingFang SC"
+skinparam defaultFontSize 14
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam legendBackgroundColor #FFFFFF
+skinparam legendBorderColor #B0BEC5
+
+' ---- 组件图：C2 和 C3 ----
+!procedure $COMPONENT_STYLE()
+left to right direction
+skinparam componentStyle rectangle
+skinparam nodesep 14
+skinparam ranksep 60
+skinparam ArrowColor #455A64
+skinparam ArrowFontSize 12
+skinparam ArrowFontColor #37474F
+skinparam componentBorderColor #3C7FC0
+skinparam rectangle {
+  RoundCorner 8
+  BorderColor #78909C
+}
+skinparam component<<api>> {
+  BackgroundColor $IFACE
+  BorderColor $IFACE_LINE
+  RoundCorner 18
+}
+hide stereotype
+!endprocedure
+
+' 接口：绿色圆角框。多行时每行一个函数
+!procedure $API($alias, $name)
+component "$name" as $alias <<api>>
+!endprocedure
+
+!procedure $SEQUENCE_STYLE()
+skinparam sequenceMessageAlign left
+skinparam responseMessageBelowArrow false
+skinparam ParticipantPadding 4
+skinparam BoxPadding 6
+skinparam sequence {
+  LifeLineBorderColor #78909C
+  LifeLineBackgroundColor #FFFFFF
+  ParticipantBorderColor #607D8B
+  ArrowColor #37474F
+  GroupBorderColor #90A4AE
+  GroupBackgroundColor #ECEFF1
+  DividerBackgroundColor #ECEFF1
+  DividerBorderColor #90A4AE
+  DividerBorderThickness 1
+  ReferenceBorderColor #5C6BC0
+  ReferenceBackgroundColor #E8EAF6
+  ReferenceHeaderBackgroundColor #C5CAE9
+}
+skinparam note {
+  BackgroundColor #FFF8E1
+  BorderColor #FFB300
+}
+hide footbox
+!endprocedure
+
+' 图例：每张时序图第一行之后都用这一段
+!procedure $LEGEND()
+  <b>箭头</b>　实线 = 调用，虚线 = 返回；粗体 = 步骤编号　　<b>颜色</b>　<back:$INT> 我们的程序 </back> <back:$AWS> AWS 服务 </back> <back:$EXT> 外部系统 </back>；<color:$RED>红字</color> = 出错或停下，数字是 exit code
+!endprocedure
+
+!procedure $HEAD($name, $question)
+title
+<size:20><b>$name</b></size>
+<size:13><plain>$question</plain></size>
+end title
+!endprocedure
+
+' ---- 我们的程序（名字和 C4 的 container 相同）----
+!procedure $TASK()
+participant "任务运行与存储\nruntime/" as TASK $INT
+!endprocedure
+!procedure $LIVE()
+participant "实盘交易\nlive/" as LIVE $INT
+!endprocedure
+!procedure $SIM()
+participant "仿真交易\nsimulation/" as SIM $INT
+!endprocedure
+!procedure $LOAD()
+participant "策略加载\nstrategy_loader/" as LOAD $INT
+!endprocedure
+!procedure $STR()
+participant "策略包\ndata、weights" as STR $INT
+!endprocedure
+!procedure $ETL()
+participant "数据ETL\netl/" as ETL $INT
+!endprocedure
+!procedure $RISK()
+participant "风控\nrisk/" as RISK $INT
+!endprocedure
+!procedure $EXE()
+participant "订单生成与提交\nexecution/" as EXE $INT
+!endprocedure
+!procedure $BRK()
+participant "券商接口的实现\nlive/brokers/ibkr" as BRK $INT
+!endprocedure
+!procedure $HYP()
+participant "经济假设\nagent_hypothesis/" as HYP $INT
+!endprocedure
+!procedure $FUND()
+participant "基金\nfund/" as FUND $INT
+!endprocedure
+' ---- AWS 服务 ----
+!procedure $SCH()
+participant "EventBridge\nScheduler" as SCH $AWS
+!endprocedure
+!procedure $S3()
+participant "S3" as S3 $AWS
+!endprocedure
+!procedure $SSM()
+participant "SSM Parameter\nStore" as SSM $AWS
+!endprocedure
+!procedure $CW()
+participant "CloudWatch\nLogs" as CW $AWS
+!endprocedure
+!procedure $BED()
+participant "Amazon\nBedrock" as BED $AWS
+!endprocedure
+' ---- 外部系统 ----
+!procedure $IB()
+participant "IBKR\n（经 ib-gateway）" as IB $EXT
+!endprocedure
+!procedure $FED()
+participant "Fed 网站" as FED $EXT
+!endprocedure

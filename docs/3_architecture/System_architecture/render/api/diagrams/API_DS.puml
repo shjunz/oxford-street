@@ -1,0 +1,56 @@
+@startuml API_DS
+' API_DS.puml - workflow 图：每日仿真的主要调用，从触发到结果。只画正常路径和关键的分支；ref 框里的内容在细节图。
+' 步骤编号和 workflow_registry.md R4 相同。来源：src/oxs/simulation/workflow/workflow_ds.py 的 run_daily_sim()
+!include ../style.iuml
+$SEQUENCE_STYLE()
+$HEAD("API_DS 每日仿真", "回答：收盘后怎么仿真已上线策略的当天，给 PF 做比较")
+legend top left
+$LEGEND()
+endlegend
+
+box "AWS 服务" $BOX_AWS
+$SCH()
+$S3()
+end box
+box "一个 oxs-live 任务（同一个进程），不连 IBKR" $BOX_INT
+$TASK()
+$SIM()
+$LOAD()
+$STR()
+$ETL()
+end box
+
+SCH -> TASK : **TK1** RunTask：每个工作日 17:15（芝加哥时间），每个 deployment 一次
+ref over S3, TASK : [[API_TK.svg API_TK 任务运行]]：**TK5** 加锁，取回 records/
+TASK -> SIM : **DS1.1** run_daily_sim(策略, deployment=…)
+activate SIM
+SIM -> LOAD : **DS1.2** load_strategy()
+SIM <-- LOAD : 校验过的策略
+SIM -> SIM : 从调仓请求记录找上线第一天
+break 还没下过单
+  TASK <-- SIM : 0，没有东西可仿真
+end
+
+== 1 用当天的代码重跑 ==
+SIM -> STR : **DS1.3** data.fetch()，download 固定为 false
+STR -> ETL : read_daily_bars()
+ETL -> S3 : 读公有 gold
+SIM <-- STR : 价格表
+break gold 没有当天的数据
+  TASK <-- SIM : <color:$RED>1，要先更新数据</color>
+end
+SIM -> STR : **DS1.4** weights.compute()
+SIM <-- STR : 每日权重
+SIM -> SIM : **DS1.5** simulate_detail()：从上线日跑到当天，只取当天
+
+== 2 保存 ==
+alt 当天还没写过
+  SIM -> S3 : **DS2** storage.save()：sim-positions.csv、sim-pnl.csv 各加当天的行
+else 已经有当天的行
+  note over SIM : 不改以前的结果
+end
+TASK <-- SIM : 0
+deactivate SIM
+ref over S3, TASK : [[API_TK.svg API_TK 任务运行]]：**TK6** 写运行审计，放锁
+note over S3, SIM : 下一个工作日的 PF 读这两个文件做收益归因（**PF7**），见 [[API_PF.svg API_PF]]
+@enduml

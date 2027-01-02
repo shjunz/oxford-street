@@ -32,7 +32,7 @@
 | 报告 | S3 位置 | 什么时候写 |
 | --- | --- | --- |
 | 回测 | `strategy/{策略}/records/` | 上线前在本机手动运行，再上传 |
-| 每日仿真 | 和实盘同一个文件夹 | 定时已写好，还没部署到 AWS，S3 上没有文件 |
+| 每日仿真 | 和实盘同一个文件夹 | 2027-01-02 已部署，第一次运行在 2027-01-04，之前 S3 上没有文件 |
 | 实盘 | `strategy/{策略}/deployments/{id}/records/`；期货动量在 `strategy/strategy_example/records/` | 每个交易日收盘后 |
 | 基金 | `fund_record/{基金}/` | 手动运行 `python -m oxs.fund` |
 

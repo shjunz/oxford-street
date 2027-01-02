@@ -1,0 +1,103 @@
+@startuml C2_Container_API
+' C2_Container_API.puml - 总览：container、AWS 服务和外部系统之间有哪些网络接口，走什么协议、怎么交互。
+' 只画跨进程的接口。同一个进程里的 Python 函数（risk_*、execution_*）不在这里，画在每个 container 的 API-xx。
+' 一个接口的协议和交互方式只写一次，写在接口到提供方的线上。来源：interfaces.csv 的外部接口、infra/compute_stack.py、
+' Infra_architecture/I1_Network/README.md 的协议表。
+!include ../style.iuml
+$COMPONENT_STYLE()
+skinparam nodesep 22
+skinparam ranksep 70
+
+$HEAD("C2_Container_API 接口总览", "回答：container、AWS 服务和外部系统之间有哪些接口，走什么协议、怎么交互")
+
+legend top left
+  <b>箭头</b>　调用方 → 接口 → 提供方；线上第一行是协议，第二行是交互方式
+  <b>颜色</b>　<back:$IFACE> 接口 </back> <back:$INT> Oxford Street 的 container </back> <back:$AWS> AWS 服务 </back> <back:$EXT> 外部系统 </back>　　<b>虚线框</b>　边界
+  <b>下一级</b>　一个 container 里面的函数调用见 C3_Component/ 里的 API-xx；按时间顺序见每个 workflow 的 API_xx
+endlegend
+
+actor "Ops、\nResearcher & PM" as OPS $MAN
+' 标题前的全角空格让开从 ECS 出来的箭头
+rectangle "　　　　　　　　边界：AWS · 启动任务" as AWS1 #line.dashed {
+  component "<b>EventBridge Scheduler</b>\n定时" as SCH $AWS
+  $API(A_RUN, "RunTask")
+  component "<b>ECS</b>\nFargate，运行 container" as ECS $AWS
+  $API(A_SSM, "GetParameters")
+  component "<b>SSM Parameter Store</b>\n连接设置、IBKR 密码" as SSM $AWS
+}
+$API(A_CMD, "命令行 python -m oxs.*")
+$API(A_CLI, "命令行 python -m oxs.*")
+
+rectangle "边界：Oxford Street" as OXS #line.dashed {
+  component "<b>实盘交易</b> live\nECS task oxs-live" as LIVE $INT
+  component "<b>仿真交易</b> simulation\n每日仿真：ECS task oxs-live\n回测：本机进程" as SIM $INT
+  component "<b>数据ETL</b> etl\nECS task oxs-data-update" as ETL $INT
+  component "<b>经济假设</b> agent_hypothesis\nECS task oxs-research" as HYP $INT
+  component "<b>基金</b> fund\n本机进程" as FUND $INT
+  component "<b>没有自己进程的 container</b>\n装进其他 container 的进程，没有网络接口：\n策略包、策略加载、Pre-trade 风控、\nPost-trade 风控、订单生成与提交、\n任务运行与存储、券商接口定义\n策略研究只在本机研究时用" as LIB #FFFFFF;line.dashed
+}
+
+$API(A_TWS, "TWS API")
+$API(A_S3, "S3 API")
+$API(A_LOG, "PutLogEvents")
+$API(A_BED, "Converse API")
+$API(A_TRC, "OTLP traces")
+$API(A_FED, "HTTP 接口：RSS、网页")
+$API(A_IB, "IBKR 交易协议")
+
+rectangle "边界：AWS · 被调用的服务" as AWS #line.dashed {
+  component "<b>S3</b>\n策略数据、共享数据、基金数据" as S3 $AWS
+  component "<b>CloudWatch Logs</b>\n日志、dashboard、告警" as CW $AWS
+  component "<b>Amazon Bedrock</b>\nNova Micro" as BED $AWS
+  component "<b>X-Ray</b>\n每次运行的 trace" as XR $AWS
+  component "<b>IBKR Gateway</b>\nECS service ib-gateway" as GW $AWS
+}
+rectangle "边界：外部系统" as EXT #line.dashed {
+  component "<b>IBKR</b>\n交易服务器" as IB $EXT
+  component "<b>Fed 网站</b>" as FED $EXT
+}
+
+SCH --> A_RUN
+A_RUN --> ECS : HTTPS\n触发任务，不等结果
+ECS --> A_CMD
+A_CMD --> LIVE : 启动进程\n返回 exit code
+A_CMD --> SIM
+A_CMD --> ETL
+A_CMD --> HYP
+OPS --> A_CLI
+A_CLI --> LIVE
+A_CLI --> SIM : 本机启动进程\n等结果
+A_CLI --> FUND
+A_CLI --> HYP
+
+ECS --> A_SSM
+A_SSM --> SSM : HTTPS\n启动前读取
+
+LIVE --> A_TWS
+ETL --> A_TWS
+A_TWS --> GW : TCP\n请求、回调
+GW --> A_IB
+A_IB --> IB : TLS\n长连接，转发
+
+LIVE --> A_S3
+SIM --> A_S3
+ETL --> A_S3
+HYP --> A_S3
+FUND --> A_S3
+A_S3 --> S3 : HTTPS\n读取、写入
+
+LIVE --> A_LOG
+SIM --> A_LOG
+ETL --> A_LOG
+HYP --> A_LOG
+A_LOG --> CW : HTTPS\n单向写入
+
+HYP --> A_BED
+A_BED --> BED : HTTPS\n请求、响应
+HYP --> A_TRC
+A_TRC --> XR : HTTPS\n单向写入
+
+ETL --> A_FED
+A_FED --> FED : HTTPS\nGET
+LIB -[hidden]-> A_TWS
+@enduml

@@ -30,7 +30,9 @@ Business Overview 指这个模块替谁做什么、在整个系统的哪一步�
 
 Business Workflow 指哪些库用这里的哪些定义。
 
-![C3 券商接口定义](../../../docs/3_architecture/System_architecture/C3_Component/C3-broker-interface.svg)
+![C3 券商接口定义](../../../docs/3_architecture/System_architecture/C3_Component/broker-interface/C3-broker-interface.svg)
+
+**接口**：代码文件之间、和别的 container 之间调用哪些函数，见 [API-broker-interface](../../../docs/3_architecture/System_architecture/C3_Component/broker-interface/API-broker-interface.svg)；每个函数的输入、输出和出错见 [接口目录](../../../docs/3_architecture/System_architecture/render/api/interface-catalogue.md)。
 
 ```mermaid
 flowchart LR

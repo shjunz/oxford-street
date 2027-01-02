@@ -1,0 +1,53 @@
+@startuml API_FN
+' API_FN.puml - workflow 图：Fed 新闻下载的主要调用，从触发到结果。只画正常路径和关键的分支；ref 框里的内容在细节图。
+' 步骤编号和 workflow_registry.md R4 相同。来源：src/oxs/etl/workflow/workflow_fn.py、src/oxs/etl/extraction/news/extract_news.py
+!include ../style.iuml
+$SEQUENCE_STYLE()
+$HEAD("API_FN Fed 新闻下载", "回答：每天怎么下载 Fed 的新闻，存成什么")
+legend top left
+$LEGEND()
+endlegend
+
+box "AWS 服务" $BOX_AWS
+$SCH()
+$S3()
+end box
+box "一个 oxs-data-update 任务（同一个进程）" $BOX_INT
+$TASK()
+$ETL()
+end box
+box "外部系统" $BOX_EXT
+$FED()
+end box
+
+SCH -> TASK : **TK1** RunTask：每个工作日 16:45（芝加哥时间）
+ref over S3, TASK : [[API_TK.svg API_TK 任务运行]]（这个任务不占锁）
+TASK -> ETL : data_update_fed()
+activate ETL
+
+== 1 下载 ==
+ETL -> FED : **FN1** http_get()：每个 RSS 一次，最多等 30 秒
+ETL <-- FED : RSS
+note right of FED : <color:$RED>RSS 读不到：整个任务停下，2</color>
+ETL -> ETL : parse_feed()：标题、链接、发布时间
+ETL -> S3 : known_ids()：读以前的新闻目录
+ETL <-- S3 : 已经下载过的新闻
+loop 每篇新的新闻，两次请求之间停 0.5 秒
+  ETL -> FED : **FN1** http_get()：新闻网页
+  ETL <-- FED : 网页
+  note right of FED : 一篇读不到：跳过，下次再下
+  ETL -> ETL : article_text()：取出正文
+  break 当天的正文到 1 MB
+    note over ETL : 停止下载，任务仍算成功
+  end
+end
+
+== 2 保存 ==
+opt 有新的新闻
+  ETL -> S3 : **FN2** extract_news.save()：全文写进 bronze，15 天后删掉
+  ETL -> S3 : **FN2** 新闻目录 index.jsonl，长期保存
+end
+TASK <-- ETL : 新闻篇数
+deactivate ETL
+ref over S3, TASK : [[API_TK.svg API_TK 任务运行]]：**TK6** 写运行审计
+@enduml

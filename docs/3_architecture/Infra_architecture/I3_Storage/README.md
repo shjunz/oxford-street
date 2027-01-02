@@ -22,7 +22,7 @@ AD、NFR、PD 编号（决策、非功能需求、待定）和故障模式见上
 | 删除 | 删 stack 时保留 bucket 和数据；stack 开启 termination protection |
 | storage class | `research/news/` 写入时直接用 Glacier Instant Retrieval（AD-62）；其他全部 Standard：文件小，S3 默认不把 128 KB 以下的对象转到便宜的类别 |
 | lifecycle rules | 没传完的 multipart upload 7 天后清理；`gold/`、`feature/` 被覆盖的旧版本 30 天后删除；`providers/fed/bronze/news/` 15 天后删除，旧版本再过 1 天删（AD-62）；其他 prefix 没有规则（D3.1） |
-| `fund_record/` 的权限 | 没有给任何 ECS task 权限；Developer 在本机用自己的登录读写，zsj 和 gsh 只读（AD-70）。现在 S3 上还没有这个文件夹，第一个真实基金的文件上传后才有 |
+| `fund_record/` 的权限 | 没有给任何 ECS task 权限；Developer 在本机用自己的登录读写，zsj 和 gzh 只读（AD-70）。现在 S3 上还没有这个文件夹，第一个真实基金的文件上传后才有 |
 
 下表的文件只存在这个 bucket 里，丢了不能重建；`strategy/` 没有 lifecycle rules，旧版本一直保留，可以按版本恢复。bronze、gold、feature 能从供应商、bronze、gold 重建。
 

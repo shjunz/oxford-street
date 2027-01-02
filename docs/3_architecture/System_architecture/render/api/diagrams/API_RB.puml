@@ -1,0 +1,78 @@
+@startuml API_RB
+' API_RB.puml - workflow 图：实盘调仓的主要调用，从触发到结果。只画正常路径和关键的分支；ref 框里的内容在细节图。
+' 步骤编号和 workflow_registry.md R4 相同。来源：src/oxs/live/workflow/workflow_rb.py 的 rebalance()
+!include ../style.iuml
+$SEQUENCE_STYLE()
+$HEAD("API_RB 实盘调仓", "回答：一次 rebalance ~--submit 从定时触发到下单的主要调用")
+legend top left
+$LEGEND()
+endlegend
+
+box "AWS 服务" $BOX_AWS
+$SCH()
+$S3()
+end box
+box "一个 oxs-live 任务（同一个进程）" $BOX_INT
+$TASK()
+$LIVE()
+$STR()
+$RISK()
+$EXE()
+$BRK()
+end box
+box "外部系统" $BOX_EXT
+$IB()
+end box
+
+SCH -> TASK : **TK1** RunTask：每个调仓时间点一次
+ref over S3, TASK : [[API_TK.svg API_TK 任务运行]]：**TK5** 加锁，取回 records/
+TASK -> LIVE : rebalance(策略, submit=True)
+activate LIVE
+
+== 1 要不要调仓 ==
+LIVE -> BRK : **RB2.1** make_broker()、clock()
+BRK -> IB : 连接，取当前时间
+LIVE <-- BRK : 信号日 t、执行日 t+1
+LIVE -> EXE : **RB2.2** execution_pick_slot()、execution_rebalance_sessions()
+ref over LIVE, IB : [[API_RB_1_clock.svg API_RB_1 时钟和交易日历]]
+break 没到调仓时间，或今天不是调仓日
+  LIVE --> TASK : 0，什么都不做
+end
+
+== 2 目标权重 ==
+LIVE -> STR : **RB3、RB4** data.fetch()：缺的行情先从 IBKR 下载
+ref over LIVE, IB : [[API_RB_2_market_data.svg API_RB_2 行情数据]]
+LIVE -> STR : **RB5** weights.compute()
+LIVE <-- STR : 每日权重
+LIVE -> RISK : **RB6** risk_live_drawdown()
+LIVE <-- RISK : 缩放比例
+ref over LIVE, RISK : [[API_RB_3_weights.svg API_RB_3 权重和回撤]]
+
+== 3 下单前检查 ==
+LIVE -> RISK : **RB7** risk_previous_round()：核对上一轮，撤掉没成交的订单
+LIVE -> BRK : **RB8** account()、positions()、latest_prices()：账户快照
+LIVE -> RISK : **RB9** risk_input_data()、risk_weights()、risk_account()
+LIVE <-- RISK : 不通过的原因（空 = 通过）
+ref over LIVE, IB : [[API_RB_4_checks.svg API_RB_4 下单前检查]]
+
+== 4 下单 ==
+LIVE -> EXE : **RB10** execution_plan_orders()：整数手订单
+LIVE -> RISK : **RB11** risk_approve_orders()
+LIVE <-- RISK : CheckedOrders，或不通过的原因
+alt 检查全部通过，而且能提交（**RB12**）
+  LIVE -> EXE : **RB13、RB14** execution_submit()
+  EXE -> BRK : submit()，每笔一次
+  BRK -> IB : 下单
+  LIVE <-- EXE : 每笔订单的状态
+else 有任何一项不通过
+  note over LIVE, IB : <color:$RED>一笔也不发：1</color>
+end
+ref over LIVE, IB : [[API_RB_5_orders.svg API_RB_5 算订单和提交]]
+
+== 5 结果 ==
+LIVE -> S3 : **RB15** storage.save()：调仓请求记录
+ref over S3, LIVE : [[API_RB_6_result.svg API_RB_6 保存结果]]
+TASK <-- LIVE : 0 = 全部发出；<color:$RED>1 = 没下单，或有订单被拒</color>
+deactivate LIVE
+ref over S3, TASK : [[API_TK.svg API_TK 任务运行]]：**TK6** 保存文件和运行审计，放锁
+@enduml

@@ -18,7 +18,7 @@
 
 ## 代码
 
-- **谁做**：llx 写代码；gsh 写新订单类型的检查规则
+- **谁做**：llx 写代码；gzh 写新订单类型的检查规则
 - **状态**：没开始
 - **步骤**：
   1. 加 Stop、Stop Limit、Trailing、MIT、LIT、TIF、改单

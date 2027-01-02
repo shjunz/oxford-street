@@ -1,5 +1,5 @@
 """
-graph.py - The langgraph engine of oxs_hypothesis: step HY2, the supervisor, hypothesis and critic agents as a LangGraph graph.
+graph.py - The team of oxs_hypothesis: step HY2, the supervisor, hypothesis and critic agents as a LangGraph graph.
 """
 
 # START -> supervisor -> hypothesis or critic -> supervisor ... -> record ->
@@ -65,7 +65,7 @@ class Team:
         self.overruled = 0
         self.verdicts = dict.fromkeys(VERDICTS, 0)
 
-    # Counts of the desk under the names of native.Agent
+    # Counts of the desk, for the run event
     tool_calls = property(lambda self: self.desk.tool_calls)
     checked = property(lambda self: self.desk.checked)
     invalid = property(lambda self: self.desk.invalid)

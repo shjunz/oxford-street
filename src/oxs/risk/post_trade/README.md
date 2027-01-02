@@ -54,7 +54,9 @@ Business Workflow 指盈亏、滑点、收益归因和回撤降仓的计算规�
 
 **场景和步骤**：本 container 的代码执行 [Workflow_RB](../../../../docs/3_architecture/System_architecture/C2_Container/9_Workflows/3_AWS/RB_Rebalance/Workflow_RB.svg) 的 RB6，[Workflow_PF](../../../../docs/3_architecture/System_architecture/C2_Container/9_Workflows/3_AWS/PF_Performance/Workflow_PF.svg) 的 PF6、PF8–PF9；编号和每一步的转移数据见 [workflow_registry.md](../../../../docs/2_Core_Entity/Workflow_Entity/workflow_registry.md)。
 
-![C3 Post-trade 风控](../../../../docs/3_architecture/System_architecture/C3_Component/C3-risk-post-trade.svg)
+![C3 Post-trade 风控](../../../../docs/3_architecture/System_architecture/C3_Component/risk-post-trade/C3-risk-post-trade.svg)
+
+**接口**：代码文件之间、和别的 container 之间调用哪些函数，见 [API-risk-post-trade](../../../../docs/3_architecture/System_architecture/C3_Component/risk-post-trade/API-risk-post-trade.svg)；每个函数的输入、输出和出错见 [接口目录](../../../../docs/3_architecture/System_architecture/render/api/interface-catalogue.md)。
 
 ### 策略每日盈亏
 
@@ -184,7 +186,7 @@ Current Status & Roadmap 指已经能用的功能、现在的限制和计划。
 | 类别 | 内容 |
 | --- | --- |
 | 已实现 | 策略每日盈亏、成交质量、收益归因（第一版）、回撤降仓、IBKR 对账表、表现评估报告；已部署在 AWS prod，paper 账户 |
-| 现有限制 | 每日仿真还没部署，所以归因只有手动补跑过仿真的日子才有；paper 账户的报告还和回测收益对比，每日仿真部署好以后删掉这项对比；盈亏只按每日收盘价算，不按调仓时间点算 |
+| 现有限制 | 每日仿真 2027-01-02 才部署，之前的日子只有手动补跑过仿真的才有归因；paper 账户的报告还和回测收益对比，每日仿真跑稳以后删掉这项对比；盈亏只按每日收盘价算，不按调仓时间点算 |
 | 计划 | IBKR Flex 结单对账：下载 IBKR 官方结单，和订单账本、成交账本、净值账本逐项核对（[草案](../../../../docs/8_Project_Management/Draft/llx/flex_reconciliation.md)）；表现评估按调仓时间点算收益（[草案](../../../../docs/8_Project_Management/Draft/llx/rebalance_time_points.md)） |
 | 待确认 | 收益归因各部分的算式（registry R8）；报告的读者是谁 |
 

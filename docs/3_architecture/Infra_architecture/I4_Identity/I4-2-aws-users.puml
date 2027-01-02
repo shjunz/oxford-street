@@ -25,13 +25,13 @@ legend top left
 endlegend
 
 rectangle "人" as WHO <<grp>> {
-  rectangle "<b>gsh</b>\nRisk & Trader" as GSH <<net>>
+  rectangle "<b>gzh</b>\nRisk & Trader" as GZH <<net>>
   rectangle "<b>zsj</b>\nAccount Owner、Researcher & PM" as ZSJ <<net>>
   rectangle "<b>llx</b>\nOps" as LLX <<net>>
 }
 
 rectangle "$aws("IAM") 用户：每人一个" as IAM <<grp>> {
-  rectangle "<$IdentityandAccessManagement{scale=0.4,color=#DD344C}>\n<b>$res("oxs-gsh")</b>\n$awst("IAM group") $res("oxs-founder")\n能看全部，不能改" as UG <<unknown>>
+  rectangle "<$IdentityandAccessManagement{scale=0.4,color=#DD344C}>\n<b>$res("oxs-gzh")</b>\n$awst("IAM group") $res("oxs-founder")\n能看全部，不能改" as UG <<unknown>>
   rectangle "<$IdentityandAccessManagement{scale=0.4,color=#DD344C}>\n<b>$res("oxs-zsj")</b>\n$awst("IAM group") $res("oxs-founder")、$res("oxs-hypothesis-reviewer")\n能看全部，另能写对假设的决定" as UZ <<unknown>>
   rectangle "<$IdentityandAccessManagement{scale=0.4,color=#DD344C}>\n<b>$res("oxs-deployer")</b>\n$awst("AdministratorAccess")：能看和修改全部" as UD <<aws>>
 }
@@ -43,7 +43,7 @@ rectangle "能访问的资源" as RES <<grp>> {
   rectangle "部署、启停任务、改 $aws("IAM")" as OPS <<aws>>
 }
 
-GSH .[#999999]. UG
+GZH .[#999999]. UG
 ZSJ .[#999999]. UZ
 LLX .[#999999]. UD
 

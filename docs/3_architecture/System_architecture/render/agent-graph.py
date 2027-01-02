@@ -61,7 +61,7 @@ def plantuml():
 
     config, today = load_config(), date.today()
     graph = Team(Llm(config, today), today, [], {}, []).graph().get_graph()
-    lines = ["@startuml", STYLE, "title LangGraph 流程：engine 是 langgraph 时怎么提出假设（HY2）"]
+    lines = ["@startuml", STYLE, "title LangGraph 流程：三个 agent 怎么轮流提出假设（HY2.2）"]
     for name in graph.nodes:
         if name not in ("__start__", "__end__"):
             title, file, text = NODES[name]

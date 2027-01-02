@@ -49,18 +49,18 @@ T3 指单元测试的图，每个 container 一张，名字和 C3 图对应。�
 
 | container | 测试 | 代码 |
 | --- | --- | --- |
-| 数据ETL | [T3-etl](T3_unit/T3-etl.svg) | [C3-etl](../System_architecture/C3_Component/C3-etl.svg) |
-| 策略研究 | [T3-research](T3_unit/T3-research.svg) | [C3-research](../System_architecture/C3_Component/C3-research.svg) |
-| 经济假设 | [T3-agent_hypothesis](T3_unit/T3-agent_hypothesis.svg) | [C3-agent_hypothesis](../System_architecture/C3_Component/C3-agent_hypothesis.svg) |
-| 仿真交易 | [T3-simulation](T3_unit/T3-simulation.svg) | [C3-simulation](../System_architecture/C3_Component/C3-simulation.svg) |
-| 基金 | [T3-fund](T3_unit/T3-fund.svg) | [C3-fund](../System_architecture/C3_Component/C3-fund.svg) |
-| 任务运行与存储 | [T3-runtime](T3_unit/T3-runtime.svg) | [C3-runtime](../System_architecture/C3_Component/C3-runtime.svg) |
-| 实盘交易 | [T3-live](T3_unit/T3-live.svg) | [C3-live](../System_architecture/C3_Component/C3-live.svg) |
-| Pre-trade 风控 | [T3-risk-pre-trade](T3_unit/T3-risk-pre-trade.svg) | [C3-risk-pre-trade](../System_architecture/C3_Component/C3-risk-pre-trade.svg) |
-| Post-trade 风控 | [T3-risk-post-trade](T3_unit/T3-risk-post-trade.svg) | [C3-risk-post-trade](../System_architecture/C3_Component/C3-risk-post-trade.svg) |
-| 订单生成与提交 | [T3-execution](T3_unit/T3-execution.svg) | [C3-execution](../System_architecture/C3_Component/C3-execution.svg) |
-| 策略加载 | [T3-strategy-loader](T3_unit/T3-strategy-loader.svg) | [C3-strategy-loader](../System_architecture/C3_Component/C3-strategy-loader.svg) |
-| 券商接口定义 | [T3-broker-interface](T3_unit/T3-broker-interface.svg) | [C3-broker-interface](../System_architecture/C3_Component/C3-broker-interface.svg) |
+| 数据ETL | [T3-etl](T3_unit/T3-etl.svg) | [C3-etl](../System_architecture/C3_Component/etl/C3-etl.svg) |
+| 策略研究 | [T3-research](T3_unit/T3-research.svg) | [C3-research](../System_architecture/C3_Component/research/C3-research.svg) |
+| 经济假设 | [T3-agent_hypothesis](T3_unit/T3-agent_hypothesis.svg) | [C3-agent_hypothesis](../System_architecture/C3_Component/agent_hypothesis/C3-agent_hypothesis.svg) |
+| 仿真交易 | [T3-simulation](T3_unit/T3-simulation.svg) | [C3-simulation](../System_architecture/C3_Component/simulation/C3-simulation.svg) |
+| 基金 | [T3-fund](T3_unit/T3-fund.svg) | [C3-fund](../System_architecture/C3_Component/fund/C3-fund.svg) |
+| 任务运行与存储 | [T3-runtime](T3_unit/T3-runtime.svg) | [C3-runtime](../System_architecture/C3_Component/runtime/C3-runtime.svg) |
+| 实盘交易 | [T3-live](T3_unit/T3-live.svg) | [C3-live](../System_architecture/C3_Component/live/C3-live.svg) |
+| Pre-trade 风控 | [T3-risk-pre-trade](T3_unit/T3-risk-pre-trade.svg) | [C3-risk-pre-trade](../System_architecture/C3_Component/risk-pre-trade/C3-risk-pre-trade.svg) |
+| Post-trade 风控 | [T3-risk-post-trade](T3_unit/T3-risk-post-trade.svg) | [C3-risk-post-trade](../System_architecture/C3_Component/risk-post-trade/C3-risk-post-trade.svg) |
+| 订单生成与提交 | [T3-execution](T3_unit/T3-execution.svg) | [C3-execution](../System_architecture/C3_Component/execution/C3-execution.svg) |
+| 策略加载 | [T3-strategy-loader](T3_unit/T3-strategy-loader.svg) | [C3-strategy-loader](../System_architecture/C3_Component/strategy-loader/C3-strategy-loader.svg) |
+| 券商接口定义 | [T3-broker-interface](T3_unit/T3-broker-interface.svg) | [C3-broker-interface](../System_architecture/C3_Component/broker-interface/C3-broker-interface.svg) |
 | 基础设施 | [T3-infra](T3_unit/T3-infra.svg) | [Infra_architecture](../Infra_architecture/README.md) |
 
 策略包（`strategy/{name}/`）没有单元测试，它的取数和权重由集成测试 `3_AWS/test_rb_strategy_data.py` 检查。`test_copies.py` 检查仿真和实盘各留一份的文件，画在 T3-simulation。

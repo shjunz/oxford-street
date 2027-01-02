@@ -9,7 +9,7 @@
 
 ## 1. 一件事怎么往下走
 
-一件事依次经过三个文件夹，每个文件夹里按人分成 `llx/`、`zsj/`、`gsh/`：
+一件事依次经过三个文件夹，每个文件夹里按人分成 `llx/`、`zsj/`、`gzh/`：
 
 1. **[idea/](idea/)**：想到就写一行，不用想清楚。归最先提出的人，按 git 历史或讨论记录查。
 2. **[Draft/](Draft/)**：决定要做以后写成详细的草案，一个改动一个文件，还没写代码，拿给大家讨论。
@@ -21,15 +21,15 @@
 
 ## 2. 去哪里看
 
-| 要看什么 | llx | zsj | gsh |
+| 要看什么 | llx | zsj | gzh |
 | --- | --- | --- | --- |
-| 想法 | [idea](idea/llx/idea.md) | [idea](idea/zsj/idea.md) | [idea](idea/gsh/idea.md) |
-| 草案 | [Draft](Draft/llx/) | [Draft](Draft/zsj/) | [Draft](Draft/gsh/) |
-| 轮到我做什么、正在做什么 | [next_update](code_next_update/llx/next_update.md) | [next_update](code_next_update/zsj/next_update.md) | [next_update](code_next_update/gsh/next_update.md) |
-| 已经做完、收起来的 | [想法](idea/llx/archive/)、[草案](Draft/llx/archive/)、[代码](code_next_update/llx/archive/) | [想法](idea/zsj/archive/)、[草案](Draft/zsj/archive/)、[代码](code_next_update/zsj/archive/) | [想法](idea/gsh/archive/)、[草案](Draft/gsh/archive/)、[代码](code_next_update/gsh/archive/) |
-| 想法的贡献 | [contribution](idea/llx/contribution.md) | [contribution](idea/zsj/contribution.md) | [contribution](idea/gsh/contribution.md) |
-| 草案的贡献 | [contribution](Draft/llx/contribution.md) | [contribution](Draft/zsj/contribution.md) | [contribution](Draft/gsh/contribution.md) |
-| 代码和部署的贡献 | [contribution](code_next_update/llx/contribution.md) | [contribution](code_next_update/zsj/contribution.md) | [contribution](code_next_update/gsh/contribution.md) |
+| 想法 | [idea](idea/llx/idea.md) | [idea](idea/zsj/idea.md) | [idea](idea/gzh/idea.md) |
+| 草案 | [Draft](Draft/llx/) | [Draft](Draft/zsj/) | [Draft](Draft/gzh/) |
+| 轮到我做什么、正在做什么 | [next_update](code_next_update/llx/next_update.md) | [next_update](code_next_update/zsj/next_update.md) | [next_update](code_next_update/gzh/next_update.md) |
+| 已经做完、收起来的 | [想法](idea/llx/archive/)、[草案](Draft/llx/archive/)、[代码](code_next_update/llx/archive/) | [想法](idea/zsj/archive/)、[草案](Draft/zsj/archive/)、[代码](code_next_update/zsj/archive/) | [想法](idea/gzh/archive/)、[草案](Draft/gzh/archive/)、[代码](code_next_update/gzh/archive/) |
+| 想法的贡献 | [contribution](idea/llx/contribution.md) | [contribution](idea/zsj/contribution.md) | [contribution](idea/gzh/contribution.md) |
+| 草案的贡献 | [contribution](Draft/llx/contribution.md) | [contribution](Draft/zsj/contribution.md) | [contribution](Draft/gzh/contribution.md) |
+| 代码和部署的贡献 | [contribution](code_next_update/llx/contribution.md) | [contribution](code_next_update/zsj/contribution.md) | [contribution](code_next_update/gzh/contribution.md) |
 
 [contribution-overview.svg](contribution-overview.svg) 画出每条需求的四个阶段分别是谁做的，和每个人的得分。
 

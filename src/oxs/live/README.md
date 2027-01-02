@@ -50,7 +50,9 @@ Business Workflow 指 deployment 的生命周期、一次调仓和一次表现�
 
 **场景和步骤**：本 container 的代码执行 [Workflow_LC](../../../docs/3_architecture/System_architecture/C2_Container/9_Workflows/1_Manual/LC_Lifecycle/Workflow_LC.svg) 的 LC7，[Workflow_RB](../../../docs/3_architecture/System_architecture/C2_Container/9_Workflows/3_AWS/RB_Rebalance/Workflow_RB.svg) 的 RB2、RB7.3、RB8、RB15，[Workflow_PF](../../../docs/3_architecture/System_architecture/C2_Container/9_Workflows/3_AWS/PF_Performance/Workflow_PF.svg) 的 PF3–PF5、PF7；编号和每一步的转移数据见 [workflow_registry.md](../../../docs/2_Core_Entity/Workflow_Entity/workflow_registry.md)。
 
-![C3 实盘交易](../../../docs/3_architecture/System_architecture/C3_Component/C3-live.svg)
+![C3 实盘交易](../../../docs/3_architecture/System_architecture/C3_Component/live/C3-live.svg)
+
+**接口**：代码文件之间、和别的 container 之间调用哪些函数，见 [API-live](../../../docs/3_architecture/System_architecture/C3_Component/live/API-live.svg)；每个函数的输入、输出和出错见 [接口目录](../../../docs/3_architecture/System_architecture/render/api/interface-catalogue.md)。
 
 ### deployment：策略在哪个账户上运行
 

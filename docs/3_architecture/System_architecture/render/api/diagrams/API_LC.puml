@@ -1,0 +1,48 @@
+@startuml API_LC
+' API_LC.puml - workflow 图：策略生命周期的主要调用，从触发到结果。只画正常路径和关键的分支；ref 框里的内容在细节图。
+' 步骤编号和 workflow_registry.md R4 相同。来源：src/oxs/live/deployments.py、src/oxs/simulation/workflow/workflow_bt.py；LC1–LC5 没有程序接口
+!include ../style.iuml
+$SEQUENCE_STYLE()
+$HEAD("API_LC 策略生命周期", "回答：一个策略从研究到上线、下线，谁在哪里做什么")
+legend top left
+$LEGEND()
+endlegend
+
+actor "Researcher & PM" as RPM $MAN
+actor "Ops" as OPS $MAN
+participant "QuantConnect" as QC $EXT
+box "Oxford Street（本机）" $BOX_INT
+participant "策略研究、策略包\nresearch/、strategy/" as STR $INT
+$SIM()
+$LIVE()
+end box
+box "AWS 服务" $BOX_AWS
+$SCH()
+end box
+
+== 研究和移植（人工） ==
+RPM -> QC : **LC1、LC2** 用 QuantConnect 的数据研究、回测
+RPM <-- QC : 表现好的策略、它需要的数据清单
+RPM -> STR : **LC3** 移植策略通用函数到 src/oxs/research/
+note over RPM, QC : **LC4** 确定并购买这些数据（人工）
+RPM -> STR : **LC5** 移植策略到 strategy/{策略}/
+
+== 上线前回测 ==
+OPS -> SIM : **LC6.1** python -m oxs.simulation backtest {策略}
+ref over STR, SIM : [[API_BT.svg API_BT 回测]]
+OPS <-- SIM : **LC6.2** 回测报告 PDF（本机，不上传）
+note over OPS : 看过报告，决定上线还是不上线
+
+== 上线、暂停、下线 ==
+OPS -> LIVE : **LC7** create_deployment()：登记策略、账户、paper 或 live
+OPS -> LIVE : **LC7** change_status()：activate、pause、resume、stop
+OPS <-- LIVE : 改好的 strategy/deployments.yaml
+note right of LIVE : <color:$RED>不允许的状态变化、账户已被占用：ValueError，1</color>
+OPS -> SCH : **LC7** commit，再部署 oxs-compute
+note right of SCH : 按 deployments.yaml 增加或删掉定时任务
+opt 下线
+  OPS -> LIVE : performance(settle=True)
+  OPS <-- LIVE : settlement.json：没有持仓、没有未成交订单
+  OPS -> LIVE : **LC7** change_status()：close
+end
+@enduml

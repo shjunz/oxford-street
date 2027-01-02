@@ -1,0 +1,192 @@
+@startuml API_RB_0_full
+' API_RB_0_full.puml - 细节图：Workflow RB 一次 --submit 运行的全部调用、返回和出错。
+' 它是 RB 详细图的唯一来源：!startsub 和 !endsub 之间的片段由 API_RB_1 … API_RB_6 用 !includesub 取用，改调用只改这里。
+' 步骤编号和 workflow_registry.md R4 相同；步骤的先后和数据流看 Workflow_RB，这里只补调用、返回和出错。
+' 来源：src/oxs/live/workflow/workflow_rb.py 的 rebalance()、src/oxs/runtime/task.py 的 run_task()、
+' src/oxs/execution/order_submit.py、src/oxs/live/brokers/ibkr.py。
+!include ../style.iuml
+$SEQUENCE_STYLE()
+$HEAD("API_RB_0 RB 调仓的全部调用", "回答：一次 rebalance ~--submit 里谁调用谁，返回什么，哪里会停下；分段看 API_RB_1 到 API_RB_6")
+legend top left
+$LEGEND()
+  蓝框里的几列在同一个进程里，调用都是同步的；橙框和灰框是进程外的系统，经网络调用
+  <b>干跑</b>（没有 ~--submit）不同的地方：不查 deployment 状态、不占账户、不撤单、不写持仓快照，也不先跑 performance；
+  RB11 以后写一条 dry_run 记录就结束，不下单。缺的行情数据照样下载
+endlegend
+
+box "AWS 服务" $BOX_AWS
+$SCH()
+end box
+box "一个 oxs-live 任务（同一个进程）" $BOX_INT
+$TASK()
+$LIVE()
+$STR()
+$ETL()
+$RISK()
+$EXE()
+$BRK()
+end box
+box "AWS 服务" $BOX_AWS
+$S3()
+end box
+box "外部系统" $BOX_EXT
+$IB()
+end box
+
+== 任务开始 ==
+SCH -> TASK : **TK1** RunTask：rebalance ~--deployment … ~--submit
+TASK -> S3 : **TK5** 建锁文件（只在没有时写）
+TASK <-- S3 : 锁
+note right of TASK : <color:#C62828>锁被别的任务占着：1，不运行</color>
+TASK -> S3 : **TK5** 下载 records/
+TASK <-- S3 : 上次保存的记录和账本
+TASK -> LIVE : rebalance(name, submit=True, deployment=…)
+activate LIVE
+
+!startsub CLOCK
+== 判断要不要调仓 ==
+LIVE -> LIVE : **RB1** load_deployment()：里面调用 load_strategy()
+LIVE -> LIVE : trading_failures()
+note right of LIVE : <color:#C62828>deployment 已暂停：0；不在运行状态或不在运行期：1</color>
+LIVE -> BRK : **RB2.1** make_broker()、clock()
+BRK -> IB : 连接，最多等 15 秒；reqCurrentTime
+BRK <-- IB : 当前时间、账户列表
+BRK -> IB : 查订单、成交、账户净值
+BRK -> S3 : 更新订单账本、成交账本、净值账本
+note right of BRK : <color:#C62828>连不上、账户不对或不是 paper 账户：抛出异常，2</color>
+LIVE <-- BRK : MarketClock
+LIVE -> EXE : **RB2.2** execution_pick_slot()、execution_rebalance_sessions()
+LIVE <-- EXE : 调仓时间点、调仓日
+note right of LIVE : 没有到点的时间，或不是调仓日：0，什么都不做
+!endsub
+
+!startsub DATA
+== 取数 ==
+LIVE -> STR : **RB3.1** data.fetch(config, start, end)
+activate STR
+STR -> BRK : connect()：用已经连好的 IB 连接
+STR -> ETL : update(ib, products, start, …)
+ETL -> S3 : **RB3.2** 看已有数据和下载记录
+ETL <-- S3 : 文件清单
+opt 有缺的数据
+  ETL -> IB : **RB3.3** reqHistoricalData，每个请求最多等 60 秒
+  ETL <-- IB : 合约信息、日线
+  ETL -> S3 : **RB3.4** 写 bronze、gold
+end
+ref over ETL, IB : [[API_MD_1_download.svg API_MD_1 下载行情]]、[[API_MD_2_gold.svg API_MD_2 写 gold 和特征]]（同一个 update()）
+STR -> ETL : **RB4.2** read_daily_bars(…, as_of)
+STR <-- ETL : 价格、用到的 gold 文件
+LIVE <-- STR : data（价格表）
+deactivate STR
+note right of LIVE : <color:#C62828>gold 里没有这段数据：ValueError，2</color>
+!endsub
+
+!startsub WEIGHTS
+== 算权重 ==
+LIVE -> STR : **RB5** weights.compute(data, params)
+LIVE <-- STR : 每日权重
+opt config.yaml 写了 drawdown
+  LIVE -> LIVE : **RB6.1** 读 strategy-pnl.csv；没到信号日就先跑一次 performance()
+  LIVE -> RISK : **RB6.2** risk_live_drawdown(returns, rounds, …)
+  LIVE <-- RISK : **RB6.3** 回撤、缩放比例
+  note right of LIVE : <color:#C62828>盈亏补算以后仍没到信号日：记下原因，不下单</color>
+end
+!endsub
+
+!startsub CHECKS
+== 下单前检查：不通过就记下原因，最后一起停下 ==
+LIVE -> RISK : **RB9** risk_input_data()、risk_weights()
+LIVE <-- RISK : 不通过的原因（空 = 通过）
+opt paper.reinvest 是 true
+  LIVE -> RISK : risk_strategy_returns()：按累计收益算这次的下单资金
+  LIVE <-- RISK : 每日收益
+end
+LIVE -> S3 : claim_account()：读写账户的 fence 文件
+LIVE <-- S3 : 账户是不是归这个 deployment
+LIVE -> RISK : **RB7** risk_previous_round(broker, …, cancel)
+activate RISK
+RISK -> BRK : **RB7.1** orders_with_prefix()
+BRK -> IB : 查订单和成交
+BRK <-- IB : 最新状态
+BRK -> S3 : **RB7.3** 更新订单账本、成交账本
+RISK <-- BRK : 上一轮的订单
+opt 有没成交的订单，而且前面的检查都通过
+  RISK -> BRK : **RB7.2** cancel_orders()
+  BRK -> IB : cancelOrder
+end
+LIVE <-- RISK : 上一轮的结果
+deactivate RISK
+opt 前面的检查都通过
+  LIVE -> BRK : **RB8.1** account()、positions()、assets()、latest_prices()
+  BRK -> IB : 账户、持仓、合约；行情最多等 15 秒，等不到用日线
+  BRK <-- IB : 账户快照
+  LIVE <-- BRK : 账户、持仓、最新价
+  LIVE -> BRK : record_positions()
+  BRK -> S3 : 写持仓快照
+  LIVE -> RISK : **RB8.2、RB9** risk_account()
+  LIVE <-- RISK : 不通过的原因
+end
+LIVE -> RISK : **RB9** risk_previous_round_check()
+LIVE <-- RISK : 不通过的原因
+!endsub
+
+!startsub ORDERS
+== 算订单 ==
+opt 前面的检查都通过
+  LIVE -> EXE : **RB10** execution_plan_orders()、execution_turnover()
+  LIVE <-- EXE : 整数手订单、换手
+  LIVE -> BRK : margin(orders)
+  BRK -> IB : whatIfOrder，只试算，不下单
+  BRK <-- IB : 保证金变化
+  LIVE <-- BRK : MarginImpact
+  LIVE -> RISK : **RB11** risk_approve_orders()
+  LIVE <-- RISK : CheckedOrders，或不通过的原因
+end
+alt 有任何一项不通过
+  note right of LIVE : <color:#C62828>status = blocked，不下单：1</color>
+else 全部通过
+  LIVE -> EXE : **RB12** execution_submit_gate()
+  LIVE <-- EXE : 不能提交的原因（没启用、没开盘、moc 单过了截止时间）
+  LIVE -> S3 : fence_failures()：再读一次 fence 文件
+  LIVE <-- S3 : 还是不是这个 deployment
+  note right of LIVE : <color:#C62828>有原因：status = blocked，不下单：1</color>
+  LIVE -> EXE : execution_submit(broker, CheckedOrders, …)
+  activate EXE
+  EXE -> BRK : **RB13** orders_with_prefix()
+  EXE <-- BRK : 这个时间点已经发过的订单，跳过不发
+  loop 每一笔订单
+    EXE -> BRK : **RB14.1** submit(order, order_type)
+    BRK -> S3 : **RB14.2** 先写订单账本，状态 pending_new
+    note right of BRK : <color:#C62828>写不进 S3：不发这笔，从账本拿掉</color>
+    BRK -> IB : **RB14.2** placeOrder
+    BRK <-- IB : 状态，最多等 5 秒
+    BRK -> S3 : 更新账本里的状态
+    EXE <-- BRK : 状态；被拒时抛出异常
+    note right of EXE : <color:#C62828>连接断开或超时：按 submit_retries 重试（不填 = 不重试），</color>\n<color:#C62828>每次先问 IBKR 收到没有，没有才重发</color>\n<color:#C62828>其他错误：记成 rejected，继续下一笔</color>
+  end
+  LIVE <-- EXE : 每笔订单的状态
+  deactivate EXE
+  note right of LIVE : 全部发出：status = submitted，0；<color:#C62828>有被拒的：status = partial，1</color>
+end
+!endsub
+
+!startsub RESULT
+== 保存结果 ==
+opt 已经有同一次调仓的 submitted 或 partial 记录，而这次是 blocked 或 dry_run
+  note over LIVE : 不覆盖以前的记录，跳过下面的写入
+end
+LIVE -> S3 : **RB15** storage.save()：{执行日}T{时间点}-rebalance.json
+LIVE <-- S3 : ETag
+note right of S3 : <color:#C62828>文件被别的任务改过：StorageConflict，2</color>
+LIVE -> TASK : print_metric()：RebalanceFailed = 0 或 1
+LIVE -> TASK : print_event()：状态、订单数、换手、不通过的原因
+note right of TASK : 打印成 JSON 日志行，dashboard 和告警从 CloudWatch Logs 读
+!endsub
+
+== 任务结束 ==
+TASK <-- LIVE : exit code
+deactivate LIVE
+TASK -> S3 : **TK6** 保存 records/ 和运行审计，删掉锁
+note right of TASK : <color:#C62828>文件没保存成功：2；中途出错也会做这一步</color>
+note right of TASK : 任务停止；<color:#C62828>exit code 不是 0 时，EventBridge rule 经 SNS 发告警邮件</color>
+@enduml

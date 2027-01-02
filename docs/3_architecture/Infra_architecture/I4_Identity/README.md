@@ -38,12 +38,12 @@ AWS 账号与权限指每个人用哪个 IAM 用户登录 AWS、能看和能改�
 |---|---|---|---|---|
 | llx（Ops） | `oxs-deployer` | 无 | `cdk deploy`、启停任务、本机回测读 S3 | 在用 |
 | zsj（Account Owner、Researcher & PM） | `oxs-zsj` | `oxs-founder`、`oxs-hypothesis-reviewer` | 看全部内容，写回对假设的决定 | 已创建，等验收 |
-| gsh（Risk & Trader） | `oxs-gsh` | `oxs-founder` | 看全部内容 | 已创建，等验收 |
+| gzh（Risk & Trader） | `oxs-gzh` | `oxs-founder` | 看全部内容 | 已创建，等验收 |
 | llx | root 账号 | — | 不用于日常操作（AD-19） | 在用 |
 
-三个人都是 founder，都能看全部内容，只有 `oxs-deployer` 能修改。zsj 和 gsh 的 IAM group 和用户都已创建，等三个人验收（AD-70），两个人只差一项：对假设的决定只有 zsj 能写。
+三个人都是 founder，都能看全部内容，只有 `oxs-deployer` 能修改。zsj 和 gzh 的 IAM group 和用户都已创建，等三个人验收（AD-70），两个人只差一项：对假设的决定只有 zsj 能写。
 
-| 能访问什么 | `oxs-deployer` | `oxs-zsj` | `oxs-gsh` |
+| 能访问什么 | `oxs-deployer` | `oxs-zsj` | `oxs-gzh` |
 |---|---|---|---|
 | CloudWatch 的 dashboard、metric、alarm 和日志 | 读写 | 只读 | 只读 |
 | S3 的全部文件，包括 `fund_record/` 里的真实基金和投资人 | 读写 | 只读 | 只读 |

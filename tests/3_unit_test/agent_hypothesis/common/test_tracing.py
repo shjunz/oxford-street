@@ -21,7 +21,7 @@ def test_without_opentelemetry_the_work_still_runs(monkeypatch):
 
     monkeypatch.setitem(sys.modules, "opentelemetry", None)
     done = []
-    with traced("hypothesis", "20261228T230001Z", engine="native"):
+    with traced("hypothesis", "20261228T230001Z", engine="langgraph"):
         done.append(1)
     assert done == [1]
     with pytest.raises(KeyError, match="x"):

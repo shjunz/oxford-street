@@ -38,7 +38,7 @@ SKIP_DIRS = {"__pycache__", ".mplconfig", ".preview"}
 
 # Files skipped anywhere under docs/: by suffix and by name
 SKIP_SUFFIXES = {".svg", ".pdf", ".py", ".pyc", ".pptx"}
-SKIP_NAMES = {".DS_Store", "run-timeline.json", "README.md"}
+SKIP_NAMES = {".DS_Store", "run-timeline.json", "internal-functions.md", "interface-catalogue.md", "README.md"}
 
 # The only .csv files copied: the classification tables of 2_Core_Entity/
 KEEP_CSV_NAMES = {"data-dictionary.csv", "roles.csv", "role-data.csv"}

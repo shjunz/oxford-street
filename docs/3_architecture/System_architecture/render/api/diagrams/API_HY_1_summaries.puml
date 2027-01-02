@@ -1,0 +1,46 @@
+@startuml API_HY_1_summaries
+' API_HY_1_summaries.puml - 细节图：API_HY_1 过滤和摘要的调用、返回、出错和循环。步骤编号和 workflow_registry.md R4 相同。
+' 来源：src/oxs/agent_hypothesis/workflow_hy.py 的 summarise()、src/oxs/agent_hypothesis/common/llm.py 的 turn()
+!include ../style.iuml
+$SEQUENCE_STYLE()
+$HEAD("API_HY_1 过滤和摘要", "回答：怎么分批问 LLM，回答不对或费用到上限时怎么办")
+legend top left
+$LEGEND()
+  上一级：[[API_HY.svg API_HY]]
+endlegend
+
+box "经济假设（同一个进程）" $BOX_INT
+participant "workflow\nworkflow_hy.py" as HYP $INT
+participant "LLM 客户端\ncommon/llm.py" as LLM $INT
+$TASK()
+end box
+box "AWS 服务" $BOX_AWS
+$S3()
+$BED()
+end box
+
+HYP -> LLM : load_config()：模型、单价、月预算
+HYP -> S3 : **HY1.2** todays_news()、earlier_runs()、past_hypotheses()
+HYP <-- S3 : 新闻、当天以前的运行和费用、以前的假设
+HYP -> HYP : summarise(llm, articles, run)
+activate HYP
+loop 每批 10 篇；没得到回答的再按每批 3 篇、1 篇问
+  HYP -> LLM : **HY2.1** turn(system, messages, tools, "record_summaries")
+  activate LLM
+  LLM -> LLM : fits()：当天费用加这次的最大费用
+  break 会超过当天上限（$3 ÷ 22）
+    HYP <-- LLM : None；不再发，任务仍算成功
+  end
+  LLM -> BED : **HY2.4** converse()：temperature 0，指定工具；最多等 120 秒
+  LLM <-- BED : 工具的输入、token 数
+  note right of BED : ModelErrorException：再发，最多 2 次\n<color:$RED>其他错误，或回答没用工具：LlmError，2</color>
+  LLM -> TASK : record_llm_call()：写进运行审计
+  HYP <-- LLM : 回答
+  deactivate LLM
+  HYP -> HYP : schema_errors()：不符合 JSON schema 的丢掉
+end
+deactivate HYP
+opt 有新的摘要
+  HYP -> S3 : **HY3** storage.save()：summary.jsonl
+end
+@enduml

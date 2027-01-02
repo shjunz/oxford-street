@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8" standalone="no"?>
 <!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"
   "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
-<svg xmlns:xlink="http://www.w3.org/1999/xlink" width="1252.8pt" height="911.79pt" viewBox="0 0 1252.8 911.79" xmlns="http://www.w3.org/2000/svg" version="1.1">
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" width="1252.8pt" height="897.615pt" viewBox="0 0 1252.8 897.615" xmlns="http://www.w3.org/2000/svg" version="1.1">
  <metadata>
   <rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
    <cc:Work>
@@ -20,8 +20,8 @@
  </defs>
  <g id="figure_1">
   <g id="patch_1">
-   <path d="M 0 911.79 
-L 1252.8 911.79 
+   <path d="M 0 897.615 
+L 1252.8 897.615 
 L 1252.8 0 
 L 0 0 
 z
@@ -39,7 +39,7 @@ Q 36 171.36 36 165.6
 L 36 113.76 
 Q 36 108 41.76 108 
 z
-" clip-path="url(#peae59fb948)" style="fill: #eaf2f3"/>
+" clip-path="url(#pf04dd3719f)" style="fill: #eaf2f3"/>
    </g>
    <g id="patch_3">
     <path d="M 339.12 108 
@@ -52,7 +52,7 @@ Q 333.36 171.36 333.36 165.6
 L 333.36 113.76 
 Q 333.36 108 339.12 108 
 z
-" clip-path="url(#peae59fb948)" style="fill: #eaf2f3"/>
+" clip-path="url(#pf04dd3719f)" style="fill: #eaf2f3"/>
    </g>
    <g id="patch_4">
     <path d="M 636.48 108 
@@ -65,7 +65,7 @@ Q 630.72 171.36 630.72 165.6
 L 630.72 113.76 
 Q 630.72 108 636.48 108 
 z
-" clip-path="url(#peae59fb948)" style="fill: #eaf2f3"/>
+" clip-path="url(#pf04dd3719f)" style="fill: #eaf2f3"/>
    </g>
    <g id="patch_5">
     <path d="M 933.84 108 
@@ -78,7 +78,7 @@ Q 928.08 171.36 928.08 165.6
 L 928.08 113.76 
 Q 928.08 108 933.84 108 
 z
-" clip-path="url(#peae59fb948)" style="fill: #eaf2f3"/>
+" clip-path="url(#pf04dd3719f)" style="fill: #eaf2f3"/>
    </g>
    <g id="patch_6">
     <path d="M 41.76 183.6 
@@ -91,7 +91,7 @@ Q 36 209.52 36 203.76
 L 36 189.36 
 Q 36 183.6 41.76 183.6 
 z
-" clip-path="url(#peae59fb948)" style="fill: #0b3c49"/>
+" clip-path="url(#pf04dd3719f)" style="fill: #0b3c49"/>
    </g>
    <g id="patch_7">
     <path d="M 41.76 259.2 
@@ -104,32 +104,32 @@ Q 36 403.2 36 397.44
 L 36 264.96 
 Q 36 259.2 41.76 259.2 
 z
-" clip-path="url(#peae59fb948)" style="fill: #f5f8f9"/>
+" clip-path="url(#pf04dd3719f)" style="fill: #f5f8f9"/>
    </g>
    <g id="line2d_1">
     <path d="M 230.4 288 
 L 1209.6 288 
-" clip-path="url(#peae59fb948)" style="fill: none; stroke: #d5dde2; stroke-width: 0.5; stroke-linecap: square"/>
+" clip-path="url(#pf04dd3719f)" style="fill: none; stroke: #d5dde2; stroke-width: 0.5; stroke-linecap: square"/>
    </g>
    <g id="line2d_2">
     <path d="M 230.4 309.6 
 L 1209.6 309.6 
-" clip-path="url(#peae59fb948)" style="fill: none; stroke: #d5dde2; stroke-width: 0.5; stroke-linecap: square"/>
+" clip-path="url(#pf04dd3719f)" style="fill: none; stroke: #d5dde2; stroke-width: 0.5; stroke-linecap: square"/>
    </g>
    <g id="line2d_3">
     <path d="M 230.4 331.2 
 L 1209.6 331.2 
-" clip-path="url(#peae59fb948)" style="fill: none; stroke: #d5dde2; stroke-width: 0.5; stroke-linecap: square"/>
+" clip-path="url(#pf04dd3719f)" style="fill: none; stroke: #d5dde2; stroke-width: 0.5; stroke-linecap: square"/>
    </g>
    <g id="line2d_4">
     <path d="M 230.4 352.8 
 L 1209.6 352.8 
-" clip-path="url(#peae59fb948)" style="fill: none; stroke: #d5dde2; stroke-width: 0.5; stroke-linecap: square"/>
+" clip-path="url(#pf04dd3719f)" style="fill: none; stroke: #d5dde2; stroke-width: 0.5; stroke-linecap: square"/>
    </g>
    <g id="line2d_5">
     <path d="M 230.4 374.4 
 L 1209.6 374.4 
-" clip-path="url(#peae59fb948)" style="fill: none; stroke: #d5dde2; stroke-width: 0.5; stroke-linecap: square"/>
+" clip-path="url(#pf04dd3719f)" style="fill: none; stroke: #d5dde2; stroke-width: 0.5; stroke-linecap: square"/>
    </g>
    <g id="patch_8">
     <path d="M 41.76 417.6 
@@ -142,46 +142,46 @@ Q 36 443.52 36 437.76
 L 36 423.36 
 Q 36 417.6 41.76 417.6 
 z
-" clip-path="url(#peae59fb948)" style="fill: #0b3c49"/>
+" clip-path="url(#pf04dd3719f)" style="fill: #0b3c49"/>
    </g>
    <g id="patch_9">
     <path d="M 41.76 478.8 
 L 1211.04 478.8 
 Q 1216.8 478.8 1216.8 484.56 
-L 1216.8 625.32 
-Q 1216.8 631.08 1211.04 631.08 
-L 41.76 631.08 
-Q 36 631.08 36 625.32 
+L 1216.8 611.145 
+Q 1216.8 616.905 1211.04 616.905 
+L 41.76 616.905 
+Q 36 616.905 36 611.145 
 L 36 484.56 
 Q 36 478.8 41.76 478.8 
 z
-" clip-path="url(#peae59fb948)" style="fill: #f5f8f9"/>
+" clip-path="url(#pf04dd3719f)" style="fill: #f5f8f9"/>
    </g>
    <g id="patch_10">
-    <path d="M 41.76 638.28 
-L 1211.04 638.28 
-Q 1216.8 638.28 1216.8 644.04 
-L 1216.8 738.675 
-Q 1216.8 744.435 1211.04 744.435 
-L 41.76 744.435 
-Q 36 744.435 36 738.675 
-L 36 644.04 
-Q 36 638.28 41.76 638.28 
+    <path d="M 41.76 624.105 
+L 1211.04 624.105 
+Q 1216.8 624.105 1216.8 629.865 
+L 1216.8 724.5 
+Q 1216.8 730.26 1211.04 730.26 
+L 41.76 730.26 
+Q 36 730.26 36 724.5 
+L 36 629.865 
+Q 36 624.105 41.76 624.105 
 z
-" clip-path="url(#peae59fb948)" style="fill: #f5f8f9"/>
+" clip-path="url(#pf04dd3719f)" style="fill: #f5f8f9"/>
    </g>
    <g id="patch_11">
-    <path d="M 41.76 751.635 
-L 1211.04 751.635 
-Q 1216.8 751.635 1216.8 757.395 
-L 1216.8 852.03 
-Q 1216.8 857.79 1211.04 857.79 
-L 41.76 857.79 
-Q 36 857.79 36 852.03 
-L 36 757.395 
-Q 36 751.635 41.76 751.635 
+    <path d="M 41.76 737.46 
+L 1211.04 737.46 
+Q 1216.8 737.46 1216.8 743.22 
+L 1216.8 837.855 
+Q 1216.8 843.615 1211.04 843.615 
+L 41.76 843.615 
+Q 36 843.615 36 837.855 
+L 36 743.22 
+Q 36 737.46 41.76 737.46 
 z
-" clip-path="url(#peae59fb948)" style="fill: #f5f8f9"/>
+" clip-path="url(#pf04dd3719f)" style="fill: #f5f8f9"/>
    </g>
    <g id="patch_12">
     <path d="M 36 24.48 
@@ -189,7 +189,7 @@ L 42.48 24.48
 L 42.48 54.72 
 L 36 54.72 
 z
-" clip-path="url(#peae59fb948)" style="fill: #6b7b8c"/>
+" clip-path="url(#pf04dd3719f)" style="fill: #6b7b8c"/>
    </g>
    <g id="patch_13">
     <path d="M 36 259.2 
@@ -197,31 +197,31 @@ L 42.48 259.2
 L 42.48 403.2 
 L 36 403.2 
 z
-" clip-path="url(#peae59fb948)" style="fill: #6b7b8c"/>
+" clip-path="url(#pf04dd3719f)" style="fill: #6b7b8c"/>
    </g>
    <g id="patch_14">
     <path d="M 36 478.8 
 L 42.48 478.8 
-L 42.48 631.08 
-L 36 631.08 
+L 42.48 616.905 
+L 36 616.905 
 z
-" clip-path="url(#peae59fb948)" style="fill: #0f766e"/>
+" clip-path="url(#pf04dd3719f)" style="fill: #0f766e"/>
    </g>
    <g id="patch_15">
-    <path d="M 36 638.28 
-L 42.48 638.28 
-L 42.48 744.435 
-L 36 744.435 
+    <path d="M 36 624.105 
+L 42.48 624.105 
+L 42.48 730.26 
+L 36 730.26 
 z
-" clip-path="url(#peae59fb948)" style="fill: #b4483c"/>
+" clip-path="url(#pf04dd3719f)" style="fill: #b4483c"/>
    </g>
    <g id="patch_16">
-    <path d="M 36 751.635 
-L 42.48 751.635 
-L 42.48 857.79 
-L 36 857.79 
+    <path d="M 36 737.46 
+L 42.48 737.46 
+L 42.48 843.615 
+L 36 843.615 
 z
-" clip-path="url(#peae59fb948)" style="fill: #44566c"/>
+" clip-path="url(#pf04dd3719f)" style="fill: #44566c"/>
    </g>
    <g id="patch_17">
     <path d="M 889.2 268.92 
@@ -234,7 +234,7 @@ Q 885.6 285.48 885.6 281.88
 L 885.6 272.52 
 Q 885.6 268.92 889.2 268.92 
 z
-" clip-path="url(#peae59fb948)" style="fill: #44566c"/>
+" clip-path="url(#pf04dd3719f)" style="fill: #44566c"/>
    </g>
    <g id="patch_18">
     <path d="M 889.2 290.52 
@@ -247,7 +247,7 @@ Q 885.6 307.08 885.6 303.48
 L 885.6 294.12 
 Q 885.6 290.52 889.2 290.52 
 z
-" clip-path="url(#peae59fb948)" style="fill: #44566c"/>
+" clip-path="url(#pf04dd3719f)" style="fill: #44566c"/>
    </g>
    <g id="patch_19">
     <path d="M 889.2 312.12 
@@ -260,7 +260,7 @@ Q 885.6 328.68 885.6 325.08
 L 885.6 315.72 
 Q 885.6 312.12 889.2 312.12 
 z
-" clip-path="url(#peae59fb948)" style="fill: #44566c"/>
+" clip-path="url(#pf04dd3719f)" style="fill: #44566c"/>
    </g>
    <g id="patch_20">
     <path d="M 889.2 333.72 
@@ -273,7 +273,7 @@ Q 885.6 350.28 885.6 346.68
 L 885.6 337.32 
 Q 885.6 333.72 889.2 333.72 
 z
-" clip-path="url(#peae59fb948)" style="fill: #44566c"/>
+" clip-path="url(#pf04dd3719f)" style="fill: #44566c"/>
    </g>
    <g id="patch_21">
     <path d="M 957.760313 333.72 
@@ -286,7 +286,7 @@ Q 954.160313 350.28 954.160313 346.68
 L 954.160313 337.32 
 Q 954.160313 333.72 957.760313 333.72 
 z
-" clip-path="url(#peae59fb948)" style="fill: #0f766e"/>
+" clip-path="url(#pf04dd3719f)" style="fill: #0f766e"/>
    </g>
    <g id="patch_22">
     <path d="M 889.2 355.32 
@@ -299,7 +299,7 @@ Q 885.6 371.88 885.6 368.28
 L 885.6 358.92 
 Q 885.6 355.32 889.2 355.32 
 z
-" clip-path="url(#peae59fb948)" style="fill: #44566c"/>
+" clip-path="url(#pf04dd3719f)" style="fill: #44566c"/>
    </g>
    <g id="patch_23">
     <path d="M 889.2 376.92 
@@ -312,7 +312,7 @@ Q 885.6 393.48 885.6 389.88
 L 885.6 380.52 
 Q 885.6 376.92 889.2 376.92 
 z
-" clip-path="url(#peae59fb948)" style="fill: #44566c"/>
+" clip-path="url(#pf04dd3719f)" style="fill: #44566c"/>
    </g>
    <g id="patch_24">
     <path d="M 57.6 488.16 
@@ -325,33 +325,33 @@ Q 54 509.76 54 506.16
 L 54 491.76 
 Q 54 488.16 57.6 488.16 
 z
-" clip-path="url(#peae59fb948)" style="fill: #0f766e"/>
+" clip-path="url(#pf04dd3719f)" style="fill: #0f766e"/>
    </g>
    <g id="patch_25">
-    <path d="M 57.6 647.64 
-L 192.124688 647.64 
-Q 195.724688 647.64 195.724688 651.24 
-L 195.724688 665.64 
-Q 195.724688 669.24 192.124688 669.24 
-L 57.6 669.24 
-Q 54 669.24 54 665.64 
-L 54 651.24 
-Q 54 647.64 57.6 647.64 
+    <path d="M 57.6 633.465 
+L 191.552344 633.465 
+Q 195.152344 633.465 195.152344 637.065 
+L 195.152344 651.465 
+Q 195.152344 655.065 191.552344 655.065 
+L 57.6 655.065 
+Q 54 655.065 54 651.465 
+L 54 637.065 
+Q 54 633.465 57.6 633.465 
 z
-" clip-path="url(#peae59fb948)" style="fill: #b4483c"/>
+" clip-path="url(#pf04dd3719f)" style="fill: #b4483c"/>
    </g>
    <g id="patch_26">
-    <path d="M 57.6 760.995 
-L 124.515938 760.995 
-Q 128.115938 760.995 128.115938 764.595 
-L 128.115938 778.995 
-Q 128.115938 782.595 124.515938 782.595 
-L 57.6 782.595 
-Q 54 782.595 54 778.995 
-L 54 764.595 
-Q 54 760.995 57.6 760.995 
+    <path d="M 57.6 746.82 
+L 124.515938 746.82 
+Q 128.115938 746.82 128.115938 750.42 
+L 128.115938 764.82 
+Q 128.115938 768.42 124.515938 768.42 
+L 57.6 768.42 
+Q 54 768.42 54 764.82 
+L 54 750.42 
+Q 54 746.82 57.6 746.82 
 z
-" clip-path="url(#peae59fb948)" style="fill: #44566c"/>
+" clip-path="url(#pf04dd3719f)" style="fill: #44566c"/>
    </g>
    <g id="text_1">
     <!-- Account Owner（zsj）：能改哪些代码，改了找谁 -->
@@ -15753,7 +15753,7 @@ z
     </g>
    </g>
    <g id="text_49">
-    <!-- agent_hypothesis 里的：config.yaml、workflow_hy.py、agents/supervisor.py、agents/hypothesis.py、agents/critic.py、engines/native.py、engines/graph.py、common/desk.py、 -->
+    <!-- agent_hypothesis 里的：config.yaml、workflow_hy.py、agents/supervisor.py、agents/hypothesis.py、agents/critic.py、engines/graph.py、common/desk.py、review.py -->
     <g style="fill: #1b2430" transform="translate(266.4 601.090078) scale(0.105 -0.105)">
      <use xlink:href="#HiraginoSansGB-W3-42"/>
      <use xlink:href="#HiraginoSansGB-W3-48" transform="translate(57.5 0)"/>
@@ -15869,67 +15869,44 @@ z
      <use xlink:href="#HiraginoSansGB-W3-46" transform="translate(6170.734375 0)"/>
      <use xlink:href="#HiraginoSansGB-W3-54" transform="translate(6229.53125 0)"/>
      <use xlink:href="#HiraginoSansGB-W3-10" transform="translate(6283.234375 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-4f" transform="translate(6330.640625 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-42" transform="translate(6392.4375 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-55" transform="translate(6449.9375 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-4a" transform="translate(6489.140625 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-57" transform="translate(6512.9375 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-46" transform="translate(6567.34375 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-f" transform="translate(6626.140625 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-51" transform="translate(6650.140625 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-5a" transform="translate(6714.84375 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-61" transform="translate(6770.25 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-46" transform="translate(6870.25 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-4f" transform="translate(6929.046875 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-48" transform="translate(6990.84375 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-4a" transform="translate(7054.9375 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-4f" transform="translate(7078.734375 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-46" transform="translate(7140.53125 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-54" transform="translate(7199.328125 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-10" transform="translate(7253.03125 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-48" transform="translate(7300.4375 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-53" transform="translate(7364.53125 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-42" transform="translate(7407.53125 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-51" transform="translate(7465.03125 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-49" transform="translate(7529.734375 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-f" transform="translate(7591.4375 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-51" transform="translate(7615.4375 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-5a" transform="translate(7680.140625 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-61" transform="translate(7735.546875 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-44" transform="translate(7835.546875 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-50" transform="translate(7893.34375 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-4e" transform="translate(7955.84375 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-4e" transform="translate(8048.9375 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-50" transform="translate(8142.03125 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-4f" transform="translate(8204.53125 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-10" transform="translate(8266.328125 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-45" transform="translate(8313.734375 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-46" transform="translate(8378.328125 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-54" transform="translate(8437.125 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-4c" transform="translate(8490.828125 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-f" transform="translate(8548.328125 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-51" transform="translate(8572.328125 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-5a" transform="translate(8637.03125 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-61" transform="translate(8692.4375 0)"/>
+     <use xlink:href="#HiraginoSansGB-W3-48" transform="translate(6330.640625 0)"/>
+     <use xlink:href="#HiraginoSansGB-W3-53" transform="translate(6394.734375 0)"/>
+     <use xlink:href="#HiraginoSansGB-W3-42" transform="translate(6437.734375 0)"/>
+     <use xlink:href="#HiraginoSansGB-W3-51" transform="translate(6495.234375 0)"/>
+     <use xlink:href="#HiraginoSansGB-W3-49" transform="translate(6559.9375 0)"/>
+     <use xlink:href="#HiraginoSansGB-W3-f" transform="translate(6621.640625 0)"/>
+     <use xlink:href="#HiraginoSansGB-W3-51" transform="translate(6645.640625 0)"/>
+     <use xlink:href="#HiraginoSansGB-W3-5a" transform="translate(6710.34375 0)"/>
+     <use xlink:href="#HiraginoSansGB-W3-61" transform="translate(6765.75 0)"/>
+     <use xlink:href="#HiraginoSansGB-W3-44" transform="translate(6865.75 0)"/>
+     <use xlink:href="#HiraginoSansGB-W3-50" transform="translate(6923.546875 0)"/>
+     <use xlink:href="#HiraginoSansGB-W3-4e" transform="translate(6986.046875 0)"/>
+     <use xlink:href="#HiraginoSansGB-W3-4e" transform="translate(7079.140625 0)"/>
+     <use xlink:href="#HiraginoSansGB-W3-50" transform="translate(7172.234375 0)"/>
+     <use xlink:href="#HiraginoSansGB-W3-4f" transform="translate(7234.734375 0)"/>
+     <use xlink:href="#HiraginoSansGB-W3-10" transform="translate(7296.53125 0)"/>
+     <use xlink:href="#HiraginoSansGB-W3-45" transform="translate(7343.9375 0)"/>
+     <use xlink:href="#HiraginoSansGB-W3-46" transform="translate(7408.53125 0)"/>
+     <use xlink:href="#HiraginoSansGB-W3-54" transform="translate(7467.328125 0)"/>
+     <use xlink:href="#HiraginoSansGB-W3-4c" transform="translate(7521.03125 0)"/>
+     <use xlink:href="#HiraginoSansGB-W3-f" transform="translate(7578.53125 0)"/>
+     <use xlink:href="#HiraginoSansGB-W3-51" transform="translate(7602.53125 0)"/>
+     <use xlink:href="#HiraginoSansGB-W3-5a" transform="translate(7667.234375 0)"/>
+     <use xlink:href="#HiraginoSansGB-W3-61" transform="translate(7722.640625 0)"/>
+     <use xlink:href="#HiraginoSansGB-W3-53" transform="translate(7822.640625 0)"/>
+     <use xlink:href="#HiraginoSansGB-W3-46" transform="translate(7865.640625 0)"/>
+     <use xlink:href="#HiraginoSansGB-W3-57" transform="translate(7924.4375 0)"/>
+     <use xlink:href="#HiraginoSansGB-W3-4a" transform="translate(7978.84375 0)"/>
+     <use xlink:href="#HiraginoSansGB-W3-46" transform="translate(8002.640625 0)"/>
+     <use xlink:href="#HiraginoSansGB-W3-58" transform="translate(8061.4375 0)"/>
+     <use xlink:href="#HiraginoSansGB-W3-f" transform="translate(8138.4375 0)"/>
+     <use xlink:href="#HiraginoSansGB-W3-51" transform="translate(8162.4375 0)"/>
+     <use xlink:href="#HiraginoSansGB-W3-5a" transform="translate(8227.140625 0)"/>
     </g>
    </g>
    <g id="text_50">
-    <!-- review.py -->
-    <g style="fill: #1b2430" transform="translate(266.4 615.265078) scale(0.105 -0.105)">
-     <use xlink:href="#HiraginoSansGB-W3-53"/>
-     <use xlink:href="#HiraginoSansGB-W3-46" transform="translate(43 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-57" transform="translate(101.796875 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-4a" transform="translate(156.203125 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-46" transform="translate(180 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-58" transform="translate(238.796875 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-f" transform="translate(315.796875 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-51" transform="translate(339.796875 0)"/>
-     <use xlink:href="#HiraginoSansGB-W3-5a" transform="translate(404.5 0)"/>
-    </g>
-   </g>
-   <g id="text_51">
-    <!-- Risk &amp; Trader（gsh） -->
-    <g style="fill: #ffffff" transform="translate(61.92 662.136172) scale(0.11 -0.11)">
+    <!-- Risk &amp; Trader（gzh） -->
+    <g style="fill: #ffffff" transform="translate(61.92 647.961172) scale(0.11 -0.11)">
      <defs>
       <path id="HiraginoSansGB-W6-35" d="M 2701 4250 
 L 3501 4250 
@@ -15964,14 +15941,14 @@ z
      <use xlink:href="#HiraginoSansGB-W6-53" transform="translate(699.40625 0)"/>
      <use xlink:href="#HiraginoSansGB-W6-10d" transform="translate(748.609375 0)"/>
      <use xlink:href="#HiraginoSansGB-W6-48" transform="translate(848.609375 0)"/>
-     <use xlink:href="#HiraginoSansGB-W6-54" transform="translate(917.8125 0)"/>
-     <use xlink:href="#HiraginoSansGB-W6-49" transform="translate(977.109375 0)"/>
-     <use xlink:href="#HiraginoSansGB-W6-10e" transform="translate(1044.40625 0)"/>
+     <use xlink:href="#HiraginoSansGB-W6-5b" transform="translate(917.8125 0)"/>
+     <use xlink:href="#HiraginoSansGB-W6-49" transform="translate(971.90625 0)"/>
+     <use xlink:href="#HiraginoSansGB-W6-10e" transform="translate(1039.203125 0)"/>
     </g>
    </g>
-   <g id="text_52">
+   <g id="text_51">
     <!-- 整个模块：risk/pre_trade、broker_interface -->
-    <g style="fill: #1b2430" transform="translate(266.4 657.556172) scale(0.105 -0.105)">
+    <g style="fill: #1b2430" transform="translate(266.4 643.381172) scale(0.105 -0.105)">
      <use xlink:href="#HiraginoSansGB-W3-119c"/>
      <use xlink:href="#HiraginoSansGB-W3-6f1" transform="translate(100 0)"/>
      <use xlink:href="#HiraginoSansGB-W3-b06" transform="translate(200 0)"/>
@@ -16010,9 +15987,9 @@ z
      <use xlink:href="#HiraginoSansGB-W3-46" transform="translate(2068.171875 0)"/>
     </g>
    </g>
-   <g id="text_53">
+   <g id="text_52">
     <!-- simulation 里的：workflow/workflow_ds.py -->
-    <g style="fill: #1b2430" transform="translate(266.4 675.295078) scale(0.105 -0.105)">
+    <g style="fill: #1b2430" transform="translate(266.4 661.120078) scale(0.105 -0.105)">
      <use xlink:href="#HiraginoSansGB-W3-54"/>
      <use xlink:href="#HiraginoSansGB-W3-4a" transform="translate(53.703125 0)"/>
      <use xlink:href="#HiraginoSansGB-W3-4e" transform="translate(77.5 0)"/>
@@ -16052,9 +16029,9 @@ z
      <use xlink:href="#HiraginoSansGB-W3-5a" transform="translate(2027 0)"/>
     </g>
    </g>
-   <g id="text_54">
+   <g id="text_53">
     <!-- live 里的：simulation_results.py、brokers/ibkr.py、订单类型扩展 -->
-    <g style="fill: #1b2430" transform="translate(266.4 693.070078) scale(0.105 -0.105)">
+    <g style="fill: #1b2430" transform="translate(266.4 678.895078) scale(0.105 -0.105)">
      <defs>
       <path id="HiraginoSansGB-W3-5e8" d="M 4531 4403 
 L 4531 230 
@@ -16443,9 +16420,9 @@ z
      <use xlink:href="#HiraginoSansGB-W3-115a" transform="translate(2985 0)"/>
     </g>
    </g>
-   <g id="text_55">
+   <g id="text_54">
     <!-- execution 里的：futures_contracts.py、tradable_assets.py、order_plan.py、跨轮保护性订单管理、Combo 换月、cost_estimate.py、order_submit.py -->
-    <g style="fill: #1b2430" transform="translate(266.4 710.845078) scale(0.105 -0.105)">
+    <g style="fill: #1b2430" transform="translate(266.4 696.670078) scale(0.105 -0.105)">
      <defs>
       <path id="HiraginoSansGB-W3-974" d="M 1440 416 
 C 1299 378 1158 339 986 301 
@@ -17218,9 +17195,9 @@ z
      <use xlink:href="#HiraginoSansGB-W3-5a" transform="translate(7100.53125 0)"/>
     </g>
    </g>
-   <g id="text_56">
+   <g id="text_55">
     <!-- risk/post_trade 里的：fills.py、strategy_pnl.py、IBKR Flex 结单对账、attribution.py、performance_metrics.py、report_table.py、drawdown.py -->
-    <g style="fill: #1b2430" transform="translate(266.4 728.620078) scale(0.105 -0.105)">
+    <g style="fill: #1b2430" transform="translate(266.4 714.445078) scale(0.105 -0.105)">
      <use xlink:href="#HiraginoSansGB-W3-53"/>
      <use xlink:href="#HiraginoSansGB-W3-4a" transform="translate(43 0)"/>
      <use xlink:href="#HiraginoSansGB-W3-54" transform="translate(66.796875 0)"/>
@@ -17347,9 +17324,9 @@ z
      <use xlink:href="#HiraginoSansGB-W3-5a" transform="translate(6870.5 0)"/>
     </g>
    </g>
-   <g id="text_57">
+   <g id="text_56">
     <!-- Ops（llx） -->
-    <g style="fill: #ffffff" transform="translate(61.92 775.496328) scale(0.11 -0.11)">
+    <g style="fill: #ffffff" transform="translate(61.92 761.321328) scale(0.11 -0.11)">
      <use xlink:href="#HiraginoSansGB-W6-30"/>
      <use xlink:href="#HiraginoSansGB-W6-51" transform="translate(83.796875 0)"/>
      <use xlink:href="#HiraginoSansGB-W6-54" transform="translate(154.59375 0)"/>
@@ -17360,9 +17337,9 @@ z
      <use xlink:href="#HiraginoSansGB-W6-10e" transform="translate(429.78125 0)"/>
     </g>
    </g>
-   <g id="text_58">
+   <g id="text_57">
     <!-- 整个模块：strategy_loader、runtime、fund -->
-    <g style="fill: #1b2430" transform="translate(266.4 770.875078) scale(0.105 -0.105)">
+    <g style="fill: #1b2430" transform="translate(266.4 756.700078) scale(0.105 -0.105)">
      <use xlink:href="#HiraginoSansGB-W3-119c"/>
      <use xlink:href="#HiraginoSansGB-W3-6f1" transform="translate(100 0)"/>
      <use xlink:href="#HiraginoSansGB-W3-b06" transform="translate(200 0)"/>
@@ -17398,9 +17375,9 @@ z
      <use xlink:href="#HiraginoSansGB-W3-45" transform="translate(2017.375 0)"/>
     </g>
    </g>
-   <g id="text_59">
+   <g id="text_58">
     <!-- live 里的：__main__.py、workflow/workflow_rb.py、workflow/workflow_pf.py、deployments.py、brokers/__init__.py -->
-    <g style="fill: #1b2430" transform="translate(266.4 788.650078) scale(0.105 -0.105)">
+    <g style="fill: #1b2430" transform="translate(266.4 774.475078) scale(0.105 -0.105)">
      <use xlink:href="#HiraginoSansGB-W3-4d"/>
      <use xlink:href="#HiraginoSansGB-W3-4a" transform="translate(23.203125 0)"/>
      <use xlink:href="#HiraginoSansGB-W3-57" transform="translate(47 0)"/>
@@ -17505,9 +17482,9 @@ z
      <use xlink:href="#HiraginoSansGB-W3-5a" transform="translate(5597.09375 0)"/>
     </g>
    </g>
-   <g id="text_60">
+   <g id="text_59">
     <!-- execution 里的：rebalance_schedule.py -->
-    <g style="fill: #1b2430" transform="translate(266.4 806.425078) scale(0.105 -0.105)">
+    <g style="fill: #1b2430" transform="translate(266.4 792.250078) scale(0.105 -0.105)">
      <use xlink:href="#HiraginoSansGB-W3-46"/>
      <use xlink:href="#HiraginoSansGB-W3-59" transform="translate(58.796875 0)"/>
      <use xlink:href="#HiraginoSansGB-W3-46" transform="translate(112.390625 0)"/>
@@ -17544,9 +17521,9 @@ z
      <use xlink:href="#HiraginoSansGB-W3-5a" transform="translate(1873.546875 0)"/>
     </g>
    </g>
-   <g id="text_61">
+   <g id="text_60">
     <!-- agent_hypothesis 里的：__main__.py、common/chat_agent.py、common/llm.py -->
-    <g style="fill: #1b2430" transform="translate(266.4 824.200078) scale(0.105 -0.105)">
+    <g style="fill: #1b2430" transform="translate(266.4 810.025078) scale(0.105 -0.105)">
      <use xlink:href="#HiraginoSansGB-W3-42"/>
      <use xlink:href="#HiraginoSansGB-W3-48" transform="translate(57.5 0)"/>
      <use xlink:href="#HiraginoSansGB-W3-46" transform="translate(121.59375 0)"/>
@@ -17615,9 +17592,9 @@ z
      <use xlink:href="#HiraginoSansGB-W3-5a" transform="translate(3857.046875 0)"/>
     </g>
    </g>
-   <g id="text_62">
+   <g id="text_61">
     <!-- 其他：infra/、.github/、.claude/、Makefile，以及没有登记负责岗位的代码 -->
-    <g style="fill: #1b2430" transform="translate(266.4 841.984922) scale(0.105 -0.105)">
+    <g style="fill: #1b2430" transform="translate(266.4 827.809922) scale(0.105 -0.105)">
      <defs>
       <path id="HiraginoSansGB-W3-c03" d="M 2067 4557 
 L 2067 4666 
@@ -17980,9 +17957,9 @@ z
      <use xlink:href="#HiraginoSansGB-W3-a92" transform="translate(3372.6875 0)"/>
     </g>
    </g>
-   <g id="text_63">
+   <g id="text_62">
     <!-- 由 make role-diagram 生成。负责人和用到结果的岗位改 workspace.dsl 的 Owner-、Collab- tag；import 这个文件的岗位自动算出，只有 Ops 例外：它批准每个 PR，不单独列出。 -->
-    <g style="fill: #6b7b8c" transform="translate(36 878.189453) scale(0.095 -0.095)">
+    <g style="fill: #6b7b8c" transform="translate(36 864.014453) scale(0.095 -0.095)">
      <defs>
       <path id="HiraginoSansGB-W3-59e" d="M 614 2835 
 C 710 2848 755 2854 979 2874 
@@ -18522,8 +18499,8 @@ z
   </g>
  </g>
  <defs>
-  <clipPath id="peae59fb948">
-   <rect x="0" y="0" width="1252.8" height="911.79"/>
+  <clipPath id="pf04dd3719f">
+   <rect x="0" y="0" width="1252.8" height="897.615"/>
   </clipPath>
  </defs>
 </svg>

@@ -5,12 +5,13 @@
  *     make diagrams
  * to regenerate the SVGs (Structurizr CLI -> PlantUML -> SVG).
  *
- * Views (file name = view key), placed by render/place.py: C1 in System_architecture/, the full C2 in C2_Container/, each
+ * Views (file name = view key), placed by render/place.py: C1 in System_architecture/, the data flow C2 in C2_Container/, each
  * task workflow next to its own C2 (C2_<scene>, cut from the full C2 by render/compact-labels.py) in
- * C2_Container/9_Workflows/<group>/<scene folder>/, the C3s in C3_Component/, the C4s in C4_Code/. Where each task runs on AWS and how it
+ * C2_Container/9_Workflows/<group>/<scene folder>/, each C3 in C3_Component/<container>/, the C4s in C4_Code/. The API
+ * diagrams in the same folders come from render/api/diagrams/ (make api-diagrams). Where each task runs on AWS and how it
  * starts and ends (TK steps) is drawn in Infra_architecture/I2_Compute/I2-compute.puml, not here:
  *   C1-context            people, this system, external systems
- *   C2-containers         runnable parts, shared libraries, data stores; saved as C2_Container/C2_Container.svg
+ *   C2-containers         runnable parts, shared libraries, data stores; saved as C2_Container/C2_Container_Dataflow.svg
  *   Workflow_overview     not in this workspace: what each workflow does and in which order they run,
  *                         render/workflow-overview.puml
  *   Workflow_<scene>      one sequence diagram per scene (task workflow): LC, RB, PF, MD, FN, HY, BT, DS, FS (render/steps.py
@@ -345,19 +346,18 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
         !element hypothesis {
             group "入口和配置" {
                 hypMain = component "__main__.py" "命令行：run（经 run_task 运行）、list、review；\noxs-research 的入口" "Python CLI" "Deployed,Owner-Ops,Collab-ResearcherPM"
-                hypConfig = component "config.yaml" "模型 ID、单价、月预算、每次调用的 token 上限、\n能涉及的品种、每次最多几条假设、去重读几天、\nagent 的轮数和工具的上限、用哪个引擎" "YAML" "Deployed,Owner-ResearcherPM,Collab-Ops"
+                hypConfig = component "config.yaml" "模型 ID、单价、月预算、每次调用的 token 上限、\n能涉及的品种、每次最多几条假设、去重读几天、\n每个 agent 的轮数和工具的上限" "YAML" "Deployed,Owner-ResearcherPM,Collab-Ops"
             }
             group "运行流程" {
-                hypRunner = component "workflow_hy.py" "读当天新闻、已有摘要、当天以前的运行和最近的假设；\n分批过滤、写摘要（每批 10 篇，漏答的再分小批问），\n再把新的有关摘要交给引擎提出经济假设；\n按 D3 schema 校验后写出摘要和这次运行的结果" "Python" "Deployed,Owner-ResearcherPM"
+                hypRunner = component "workflow_hy.py" "读当天新闻、已有摘要、当天以前的运行和最近的假设；\n分批过滤、写摘要（每批 10 篇，漏答的再分小批问），\n再把新的有关摘要交给三个 agent 提出经济假设；\n按 D3 schema 校验后写出摘要和这次运行的结果" "Python" "Deployed,Owner-ResearcherPM"
             }
             group "agents：三个 agent" {
                 hypSupervisor = component "agents/supervisor.py" "supervisor：用 LLM 选下一步（提出、批评、修改、结束），\n代码保证先批评再结束、最多修改 2 次" "Python" "Deployed,Owner-ResearcherPM"
-                hypProposer = component "agents/hypothesis.py" "hypothesis agent：提示词（两个引擎共用），\n提出假设，按批评重写假设" "Python" "Deployed,Owner-ResearcherPM"
+                hypProposer = component "agents/hypothesis.py" "hypothesis agent：用只读工具查正文和背景，\n提出假设，按批评重写假设" "Python" "Deployed,Owner-ResearcherPM"
                 hypCritic = component "agents/critic.py" "critic agent：用只读工具核对每条假设，\n给出 accept、revise 或 reject 和理由" "Python" "Deployed,Owner-ResearcherPM"
             }
-            group "engines：两个引擎" {
-                hypNative = component "engines/native.py" "native 引擎：只有 hypothesis agent，最多 10 轮，\n模型自己选只读工具，最后 record_hypotheses" "Python" "Deployed,Owner-ResearcherPM"
-                hypGraph = component "engines/graph.py" "langgraph 引擎：三个 agent 的先后顺序和共享状态；\n流程见 agent-graph.svg" "Python, LangGraph" "Deployed,Owner-ResearcherPM"
+            group "engines：三个 agent 的顺序" {
+                hypGraph = component "engines/graph.py" "三个 agent 轮流的顺序和共享状态：\n提出 → 批评 → 修改 → 批评 → 结束；\n流程见 agent-graph.svg" "Python, LangGraph" "Deployed,Owner-ResearcherPM"
             }
             group "common：共用" {
                 hypDesk = component "common/desk.py" "当天的有关新闻、4 个只读工具（read_articles、\nsearch_news、past_hypotheses、price_history）和假设的校验：\n只能引用当天的有关新闻、配置里的品种" "Python" "Deployed,Owner-ResearcherPM"
@@ -551,11 +551,7 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
         sharedData -> hypRunner "新闻、以前的运行和假设"
         sharedData -> hypDesk "新闻正文、摘要、日线"
         hypRunner -> hypLlm "过滤、写摘要的请求"
-        hypRunner -> hypNative "有关摘要、最近的假设"
-        hypNative -> hypLlm "agent 每一轮的请求"
         hypRunner -> hypGraph "有关摘要、最近的假设"
-        hypProposer -> hypNative "提示词"
-        hypDesk -> hypNative "工具结果、校验过的假设"
         hypGraph -> hypSupervisor "假设、批评、剩余修改次数"
         hypGraph -> hypProposer "要改的假设和批评"
         hypGraph -> hypCritic "要批评的假设"
@@ -869,9 +865,15 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
             sharedData -> hypRunner "HY1.2"
             sharedData -> hypDesk "HY1.3"
             hypRunner -> hypLlm "HY2.1"
-            hypRunner -> hypNative "HY2.2"
-            hypNative -> hypLlm "HY2.3"
+            hypRunner -> hypGraph "HY2.2.1"
+            hypGraph -> hypSupervisor "HY2.2.2"
+            hypGraph -> hypProposer "HY2.2.3"
+            hypGraph -> hypCritic "HY2.2.4"
+            hypSupervisor -> hypChat "HY2.3"
+            hypProposer -> hypChat "HY2.3"
+            hypCritic -> hypChat "HY2.3"
             hypLlm -> bedrock "HY2.4"
+            hypChat -> bedrock "HY2.4"
             hypRunner -> sharedData "HY3｜写进 research/news/date=…/summary.jsonl、research/hypothesis/date=…/{run_id}.json；运行出错也写出这次的费用"
             sharedData -> hypMain "HY4｜list 命令打印最近的假设和最新状态"
             researcher -> hypMain "HY5.1"
@@ -899,7 +901,7 @@ workspace "Oxford Street" "因子策略研究与实盘平台" {
             }
         }
 
-        dynamic simulation "Workflow_DS" "Workflow DS daily_sim 每日仿真｜{steps}｜每个交易日 17:15 定时，在 data_update 之后，每个 deployment 一次（还没部署）；performance 读它的结果做收益归因（PF7）" {
+        dynamic simulation "Workflow_DS" "Workflow DS daily_sim 每日仿真｜{steps}｜每个交易日 17:15 定时，在 data_update 之后，每个 deployment 一次；performance 读它的结果做收益归因（PF7）" {
             simCli -> dailySimRun "DS1.1"
             strategyLoad -> dailySimRun "DS1.2"
             sharedData -> dailySimRun "DS1.3"

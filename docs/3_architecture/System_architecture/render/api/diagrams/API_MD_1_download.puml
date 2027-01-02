@@ -1,0 +1,54 @@
+@startuml API_MD_1_download
+' API_MD_1_download.puml - 细节图：API_MD_1 下载行情的调用、返回、出错和循环。步骤编号和 workflow_registry.md R4 相同。
+' 来源：src/oxs/etl/extraction/market/extract_market.py 的 download()、src/oxs/etl/extraction/market/ibkr/extract_ibkr.py
+!include ../style.iuml
+$SEQUENCE_STYLE()
+$HEAD("API_MD_1 下载行情", "回答：每个品种、每张表从哪天开始下，存成什么")
+legend top left
+$LEGEND()
+  上一级：[[API_MD.svg API_MD]]、[[API_RB.svg API_RB]]
+endlegend
+
+box "数据ETL（同一个进程）" $BOX_INT
+participant "workflow\nworkflow_md.py" as ETL $INT
+participant "下载\nextraction/market/" as EXT $INT
+end box
+box "AWS 服务" $BOX_AWS
+$S3()
+end box
+box "外部系统" $BOX_EXT
+$IB()
+end box
+
+ETL -> EXT : extract_market.download(source, products, start, datasets)
+activate EXT
+loop 每个品种
+  alt 今天还没下过合约信息
+    EXT -> IB : **MD2** download_contracts()：reqContractDetails
+    EXT <-- IB : 每个合约的代码、到期日、乘数、交易时间
+    note right of IB : <color:$RED>没有这个品种：ValueError，2</color>
+    EXT -> S3 : **MD3** storage.save()：CONTRACT_DETAILS 的 .csv，再写同名 .json
+  else 今天下过
+    EXT -> S3 : read_bronze()
+  end
+  loop 每个没到期、或到期不到 730 天的合约（只有 MD；RB 不做）
+    EXT -> S3 : **MD1** last_download()、first_download()：只看文件名
+    opt 还没下完
+      EXT -> IB : **MD2** download_contract_bars()：reqHistoricalData，最多等 60 秒
+      EXT <-- IB : 日线
+      EXT -> S3 : **MD3** storage.save()：TRADES、ADJUSTED_LAST
+    end
+  end
+  EXT -> IB : **MD2** download_contfut_bars()：连续合约日线
+  EXT <-- IB : 日线；重下最近 3 天，补上修订
+  EXT -> S3 : **MD3** storage.save()：CONTFUT
+  opt 有策略用日内 K 线
+    EXT -> IB : **MD2** download_contfut_intraday_bars()
+    EXT <-- IB : 已经走完的 K 线
+    EXT -> S3 : **MD3** storage.save()：CONTFUT_INTRADAY
+  end
+end
+ETL <-- EXT : 这次写的 bronze 文件
+deactivate EXT
+note right of EXT : 没有自动重试。中途出错：已经写好的 bronze 留着，下次从那里接着下
+@enduml

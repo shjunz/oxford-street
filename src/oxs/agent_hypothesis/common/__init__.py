@@ -1,5 +1,5 @@
 '''
-oxs.agent_hypothesis.common - What the summaries, the agents and the engines share.
+oxs.agent_hypothesis.common - What the summaries, the agents and the graph share.
 
 Files:
     llm.py         config.yaml, the Amazon Bedrock calls, the daily cost limit, the audit log and the schema checks

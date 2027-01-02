@@ -1,13 +1,16 @@
 """
-test_hy_hypothesis.py - Integration tests of oxs.agent_hypothesis.workflow_hy: research_hypothesis (HY1–HY3) with the agent.
+test_hy_hypothesis.py - Integration tests of oxs.agent_hypothesis.workflow_hy: research_hypothesis (HY1–HY3) with the three agents.
 """
 
 # %%
 # Imports
 import json
+import re
 from datetime import date, datetime, timezone
 
 import pytest
+
+pytest.importorskip("langgraph", reason="needs the agent extra")
 
 from oxs.agent_hypothesis import review, workflow_hy
 from oxs.agent_hypothesis.common import llm
@@ -45,15 +48,6 @@ def run_ids(monkeypatch):
 
     numbers = iter(range(1, 60))
     monkeypatch.setattr(workflow_hy, "run_id", lambda: f"20261228T2300{next(numbers):02d}Z")
-
-# The native engine, which needs no agent extra; test_graph.py runs the workflow with langgraph
-@pytest.fixture(autouse=True)
-def native_engine(monkeypatch):
-    """
-    Run the workflow with the native engine.
-    """
-
-    monkeypatch.setattr(workflow_hy, "load_config", lambda: {**llm.load_config(), "engine": "native"})
 
 # The day's news downloaded by data_update_fed
 @pytest.fixture
@@ -96,18 +90,28 @@ def _offered(request):
 
     return [t["toolSpec"]["name"] for t in request["toolConfig"]["tools"]]
 
-# Fake Bedrock: summary batches get _summaries (or `summaries`), the agent records `hypotheses` at once
-# (or answers with `agent`, a list of turns, round by round)
+# Fake Bedrock: summary batches get _summaries (or `summaries`); the supervisor proposes, criticises and finishes;
+# the critic accepts every hypothesis; the hypothesis agent records `hypotheses` at once (or answers with `agent`,
+# a list of turns, round by round)
 def _client(hypotheses=None, summaries=_summaries, agent=None):
     """
-    Fake client that answers the summary requests and the agent's rounds.
+    Fake client that answers the summary requests and the three agents.
     """
 
     rounds = iter(agent or [[("record_hypotheses", {"hypotheses": [_hypothesis()] if hypotheses is None else hypotheses})]])
-    # Summaries for a summary request, otherwise the next agent turn
+    moves = iter(["propose", "criticise", "finish"])
+
+    # The next turn of whoever asks, known from the tools the request offers
     def answer(request):
-        if _offered(request) == ["record_summaries"]:
+        offered = _offered(request)
+        if offered == ["record_summaries"]:
             return [("record_summaries", summaries(request))]
+        if "next_move" in offered:
+            return [("next_move", {"move": next(moves), "instructions": ""})]
+        if "record_critiques" in offered:
+            ids = re.findall(r'"hypothesis_id": "([^"]+)"', request["messages"][0]["content"][0]["text"])
+            return [("record_critiques", {"critiques": [{"hypothesis_id": i, "verdict": "accept", "reason": "sound"}
+                                                        for i in ids]})]
         turn = next(rounds, [])
         if isinstance(turn, Exception):
             raise turn
@@ -138,36 +142,44 @@ def _summary_rows():
 
     return [json.loads(line) for line in paths.news_summary_path(TODAY).read_text().splitlines()]
 
-# User message of one request
-def _message(client, i):
+# Requests of the hypothesis agent
+def _asked(client):
     """
-    Text of the first message of request i.
+    Requests that offer record_hypotheses.
     """
 
-    return client.requests[i]["messages"][0]["content"][0]["text"]
+    return [r for r in client.requests if "record_hypotheses" in _offered(r)]
+
+# User message of the hypothesis agent's first request
+def _message(client):
+    """
+    Text of the first message the hypothesis agent got.
+    """
+
+    return _asked(client)[0]["messages"][0]["content"][0]["text"]
 
 # %%
 # Workflow
 
 def test_run_summarises_and_proposes(downloaded):
     """
-    One run asks for the summaries, then lets the agent propose; both files
-    match their schemas, the hypothesis gets the day's first id and the run
-    file counts the agent's rounds.
+    One run asks for the summaries, then the three agents take turns; both
+    files match their schemas, the hypothesis gets the day's first id and the
+    critic's verdict, and the run file counts every agent's rounds.
     """
 
     client = _client()
     hypotheses = workflow_hy.research_hypothesis(TODAY, client)
-    assert _tools(client)[0] == ["record_summaries"] and "past_hypotheses" in _tools(client)[1]
-    assert client.choices() == [{"tool": {"name": "record_summaries"}}, {"any": {}}]
-    assert [h["hypothesis_id"] for h in hypotheses] == ["2026-12-28-01"]
+    last = [tools[-1] for tools in _tools(client)]
+    assert last == ["record_summaries", "next_move", "record_hypotheses", "next_move", "record_critiques", "next_move"]
+    assert [(h["hypothesis_id"], h["critique"]["verdict"]) for h in hypotheses] == [("2026-12-28-01", "accept")]
     rows = _summary_rows()
     assert [(r["news_id"], r["relevant"]) for r in rows] == [(A1["news_id"], True), (A2["news_id"], False)]
     assert all(schema_errors("news-summary", r) == [] for r in rows)
     run, = _runs()
     assert schema_errors("economic-hypothesis", run) == []
     assert run["proposed"] and not run["capped"] and run["cost_usd"] > 0 and run["hypotheses"] == hypotheses
-    assert run["rounds"] == 1
+    assert run["engine"] == "langgraph" and run["rounds"] == 5
 
 def test_hypothesis_message_has_only_relevant_news(downloaded):
     """
@@ -176,7 +188,7 @@ def test_hypothesis_message_has_only_relevant_news(downloaded):
 
     client = _client()
     workflow_hy.research_hypothesis(TODAY, client)
-    assert "title: T a1" in _message(client, 1) and "T a2" not in _message(client, 1)
+    assert "title: T a1" in _message(client) and "T a2" not in _message(client)
 
 def test_bad_hypotheses_are_dropped(downloaded):
     """
@@ -212,7 +224,7 @@ def test_new_relevant_news_is_proposed_again(downloaded):
     hypotheses = workflow_hy.research_hypothesis(TODAY, client)
     assert [h["hypothesis_id"] for h in hypotheses] == ["2026-12-28-02"]
     assert hypotheses[0]["cited_news_ids"] == ["https://fed.test/a3.htm"]
-    assert "T a3" in _message(client, 1) and "T a1" not in _message(client, 1)
+    assert "T a3" in _message(client) and "T a1" not in _message(client)
 
 def test_daily_limit_counts_earlier_runs(downloaded):
     """
@@ -233,7 +245,7 @@ def test_daily_limit_counts_earlier_runs(downloaded):
 
 def test_no_relevant_news_asks_no_hypotheses(data_dir):
     """
-    Without relevant news the agent is not started; the run counts as
+    Without relevant news no agent is started; the run counts as
     proposed so a later run does not ask either.
     """
 
@@ -291,9 +303,10 @@ def test_earlier_hypotheses_and_reviews_are_shown(downloaded):
     client = _client(agent=[[("past_hypotheses", {"status": "rejected"})],
                             [("record_hypotheses", {"hypotheses": []})]])
     workflow_hy.research_hypothesis(TODAY, client)
-    result = client.requests[2]["messages"][-1]["content"][0]["toolResult"]["content"][0]["json"]
+    result = json.loads(_asked(client)[1]["messages"][-1]["content"][0]["toolResult"]["content"][0]["text"])
     assert [(h["hypothesis_id"], h["reason"]) for h in result["hypotheses"]] == [(earlier["hypothesis_id"], "already priced in")]
-    assert _runs()[-1]["rounds"] == 2
+    # Supervisor, two rounds of the hypothesis agent, supervisor; then the work finishes without a hypothesis to judge
+    assert _runs()[-1]["rounds"] == 4
 
 def test_left_out_articles_are_asked_again(data_dir):
     """

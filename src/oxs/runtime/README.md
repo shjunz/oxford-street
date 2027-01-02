@@ -33,7 +33,9 @@ Business Workflow 指一个任务从开始到结束经过的步骤，以及锁�
 
 **场景和步骤**：本 container 的代码执行 [I2 计算与调度](../../../docs/3_architecture/Infra_architecture/I2_Compute/I2-compute.svg) 的 TK5–TK6；编号和每一步的转移数据见 [workflow_registry.md](../../../docs/2_Core_Entity/Workflow_Entity/workflow_registry.md)。
 
-![C3 任务运行与存储](../../../docs/3_architecture/System_architecture/C3_Component/C3-runtime.svg)
+![C3 任务运行与存储](../../../docs/3_architecture/System_architecture/C3_Component/runtime/C3-runtime.svg)
+
+**接口**：代码文件之间、和别的 container 之间调用哪些函数，见 [API-runtime](../../../docs/3_architecture/System_architecture/C3_Component/runtime/API-runtime.svg)；每个函数的输入、输出和出错见 [接口目录](../../../docs/3_architecture/System_architecture/render/api/interface-catalogue.md)。
 
 ```mermaid
 flowchart LR

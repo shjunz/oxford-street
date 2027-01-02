@@ -1,0 +1,53 @@
+@startuml API_BT
+' API_BT.puml - workflow 图：回测的主要调用，从触发到结果。只画正常路径和关键的分支；ref 框里的内容在细节图。
+' 步骤编号和 workflow_registry.md R4 相同。来源：src/oxs/simulation/workflow/workflow_bt.py 的 run_backtest()
+!include ../style.iuml
+$SEQUENCE_STYLE()
+$HEAD("API_BT 回测", "回答：在本机怎么用全部历史数据回测一个策略")
+legend top left
+$LEGEND()
+endlegend
+
+actor "Ops" as OPS $MAN
+box "本机的一个进程：不连 IBKR，不需要账户，不上传结果" $BOX_INT
+$SIM()
+$LOAD()
+$STR()
+$ETL()
+$EXE()
+end box
+box "AWS 服务" $BOX_AWS
+$S3()
+end box
+
+OPS -> SIM : **BT1.1** python -m oxs.simulation backtest {策略}
+activate SIM
+SIM -> SIM : **BT1.2** run_backtest()
+
+== 1 取数和权重 ==
+SIM -> LOAD : **BT1.3** load_strategy()
+SIM <-- LOAD : 校验过的策略
+note right of LOAD : <color:$RED>config.yaml 不对：ValueError</color>
+SIM -> STR : **BT1.4** data.fetch()，download 固定为 false
+STR -> ETL : read_daily_bars()
+ETL -> S3 : 读公有 gold（没设置 bucket 时读本机的 data/）
+STR <-- ETL : 日线
+SIM <-- STR : 价格表
+break gold 里没有这段数据
+  OPS <-- SIM : <color:$RED>ValueError，或提示先更新数据：1</color>
+end
+SIM -> STR : **BT1.5** weights.compute()
+SIM <-- STR : 每日权重
+
+== 2 回测 ==
+SIM -> SIM : **BT1.6** simulate()：t 日信号，t+1 成交
+SIM -> EXE : **BT1.7** execution_rebalance_sessions()：和实盘同一个调仓日历
+SIM <-- EXE : 调仓日
+
+== 3 写结果（本机 strategy/{策略}/records/） ==
+SIM -> SIM : **BT2.3、BT2.4** write_backtest_report()：PDF
+SIM -> SIM : **BT2.1、BT2.2** write_backtest_returns()：backtest-returns.csv
+OPS <-- SIM : 报告的路径，0
+deactivate SIM
+note right of OPS : <color:$RED>有持仓的交易日不到 2 天：什么都不写，1</color>
+@enduml

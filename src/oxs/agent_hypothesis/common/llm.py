@@ -76,7 +76,7 @@ def load_config(path=CONFIG_PATH):
     config = yaml.safe_load(path.read_text()) or {}
     keys = ("model", "region", "additional_request_fields", "prompt_version", "price_per_million", "monthly_budget_usd",
             "trading_days_per_month", "max_input_tokens", "max_output_tokens", "instruments", "max_hypotheses",
-            "lookback_days", "max_rounds", "max_read_articles", "max_article_chars", "max_price_days", "engine",
+            "lookback_days", "max_rounds", "max_read_articles", "max_article_chars", "max_price_days",
             "max_revisions", "agents")
     missing = [k for k in keys if k not in config]
     if missing:
@@ -85,7 +85,7 @@ def load_config(path=CONFIG_PATH):
 
     return config
 
-# Configuration of one agent of the langgraph engine
+# Configuration of one agent
 def agent_config(config, name):
     """
     The configuration with one agent's own values from `agents` in place of
@@ -361,7 +361,7 @@ class Llm:
               f"{stop_reason}, tools {', '.join(u.get('name', '?') for u in uses) or 'none'}")
 
     # One round: the conversation so far, answered with tool calls
-    def turn(self, step, system, messages, tools, final=None, agent="hypothesis"):
+    def turn(self, step, system, messages, tools, final=None, agent="summary"):
         """
         HY2 Send the conversation with some tools and get the model's
         tool calls; record the call for the audit log and as a log line.
@@ -369,7 +369,7 @@ class Llm:
         Parameters
         ----------
         step : str
-            Step name with the round, e.g. "HY2 agent round 3".
+            Step name, e.g. "HY2 filter and summarise".
         system : str
             System prompt.
         messages : list of dict
@@ -379,7 +379,7 @@ class Llm:
         final : str or None
             Tool the model must use (toolChoice tool); any of `tools` if None.
         agent : str
-            Who calls: summary or hypothesis; each has its own conversation in the audit log.
+            Who calls, as written in the audit log; the agents call through chat_agent.py instead.
 
         Returns
         -------

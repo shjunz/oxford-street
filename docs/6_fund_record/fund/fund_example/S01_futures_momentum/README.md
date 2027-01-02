@@ -51,7 +51,7 @@ aws s3 cp s3://oxs-s3-bucket-1213/strategy/strategy_example/records/ibkr-positio
 | 报告 | 回答什么问题 | 样例 | S3 位置 | 现在有没有 |
 | --- | --- | --- | --- | --- |
 | 回测 backtest | 上线前，这个策略过去表现怎样 | [backtest_report/](backtest_report/) | `strategy/strategy_example/records/` | 手动运行并上传后才有 |
-| 每日仿真 daily_sim | 上线后，按同样规则理想成交应该赚多少 | [daily_sim_report/](daily_sim_report/) | `strategy/strategy_example/records/` | 没有，还没部署到 AWS |
+| 每日仿真 daily_sim | 上线后，按同样规则理想成交应该赚多少 | [daily_sim_report/](daily_sim_report/) | `strategy/strategy_example/records/` | 还没有，2027-01-02 已部署，第一次运行在 2027-01-04 |
 | 实盘 live | 账户实际赚了多少，和仿真差在哪里 | [live_report/](live_report/) | `strategy/strategy_example/records/` | 每个交易日收盘后更新 |
 
 ### 3.1 每个文件的内容

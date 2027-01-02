@@ -24,7 +24,7 @@
 | --- | --- |
 | RB 调仓 | `oxs-rebalance-{deployment}-{时间}`，每个调仓时间点一条 |
 | PF 表现评估 | `oxs-performance-{deployment}` |
-| DS 每日仿真 | `oxs-daily-sim-{deployment}`（写完，还没部署，图上还没有） |
+| DS 每日仿真 | `oxs-daily-sim-{deployment}`（2027-01-02 已部署，第一次运行在 2027-01-04，图上还没有） |
 | MD 行情数据更新 | `oxs-data-update-ibkr` |
 | FN Fed 新闻下载 | `oxs-data-update-fed` |
 | HY 经济假设 | `oxs-research` |

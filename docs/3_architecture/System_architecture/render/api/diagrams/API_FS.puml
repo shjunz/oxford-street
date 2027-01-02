@@ -1,0 +1,54 @@
+@startuml API_FS
+' API_FS.puml - workflow 图：基金报告的主要调用，从触发到结果。只画正常路径和关键的分支；ref 框里的内容在细节图。
+' 步骤编号和 workflow_registry.md R4 相同。来源：src/oxs/fund/__main__.py、src/oxs/fund/workflow_fs.py
+!include ../style.iuml
+$SEQUENCE_STYLE()
+$HEAD("API_FS 基金报告", "回答：怎么记入金赎回，怎么把策略盈亏算成基金净值和两份报告")
+legend top left
+$LEGEND()
+endlegend
+
+actor "Account Owner\n或 Ops" as OPS $MAN
+box "本机的一个进程：不连 IBKR，不下单" $BOX_INT
+$FUND()
+$TASK()
+$ETL()
+end box
+box "AWS 服务" $BOX_AWS
+$S3()
+end box
+
+== 1 记入金、赎回、更正 ==
+OPS -> FUND : **FS1.1** python -m oxs.fund flow {基金}
+FUND -> FUND : **FS1.2** record_flow()、add_flow()：核对投资人、类型、金额
+FUND -> S3 : **FS1.3** save_file()：flows.csv 加一行，以前的不改
+OPS <-- FUND : 编号，例如 F0001
+note right of OPS : <color:$RED>投资人或金额不对：不写，1</color>
+
+== 2 写报告 ==
+OPS -> FUND : **FS2.1** python -m oxs.fund scorecard 或 statement
+activate FUND
+FUND -> TASK : run_read_only()：取回策略的 records/，不加锁、不写回
+TASK -> S3 : 下载 records/
+FUND -> S3 : **FS2.2** load_fund()、read_investors()、read_flows()
+FUND <-- S3 : 基金设置、投资人、资金进出
+FUND -> FUND : **FS2.3–FS2.5** read_results()：只读一种盈亏（live、paper 或 backtest）
+FUND -> ETL : **FS2.6** read_daily_bars()：基准的收盘价
+FUND -> FUND : **FS3.1** fund_ledger()：从第一天重算净值、份额和费用
+FUND -> FUND : **FS3.2** allocation()：每个策略占多少
+opt 没有指定 ~--asof
+  FUND -> S3 : **FS3.3、FS3.4** save_table()：三张结果表，覆盖上次的
+end
+alt scorecard
+  FUND -> FUND : **FS4** write_scorecard()：不含任何投资人的信息
+else statement
+  FUND -> FUND : **FS5** write_statement()：只有这个投资人的数字
+end
+FUND -> S3 : **FS4.3、FS5.3** save_file()：PDF
+opt 加了 ~--issue
+  FUND -> S3 : issue_report()：另存一份，不再覆盖
+end
+OPS <-- FUND : 报告的路径，0
+deactivate FUND
+note right of OPS : <color:$RED>没有入金记录、没有盈亏、设置不对：1</color>
+@enduml

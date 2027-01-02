@@ -1,0 +1,81 @@
+@startuml API_PF_2_pnl_report
+' API_PF_2_pnl_report.puml - 细节图：API_PF_2 盈亏、归因和报告的调用、返回、出错和循环。步骤编号和 workflow_registry.md R4 相同。
+' 来源：src/oxs/live/workflow/workflow_pf.py 的 performance()
+!include ../style.iuml
+$SEQUENCE_STYLE()
+$HEAD("API_PF_2 盈亏、归因和报告", "回答：怎么算每日盈亏、和仿真比较、和 IBKR 对账、写报告，下线时怎么结清")
+legend top left
+$LEGEND()
+  上一级：[[API_PF.svg API_PF]]、[[API_LC.svg API_LC]]
+endlegend
+
+box "一个 oxs-live 任务（同一个进程）" $BOX_INT
+$TASK()
+$LIVE()
+$RISK()
+$BRK()
+end box
+box "AWS 服务" $BOX_AWS
+$S3()
+end box
+box "外部系统" $BOX_EXT
+$IB()
+end box
+
+activate LIVE
+== 每日盈亏 ==
+LIVE -> LIVE : **PF5** submitted_sessions()：最早一次真正下单的执行日
+break 还没下过单
+  note over LIVE : 0；命令带 ~--settle 时直接做“下线时结清”
+end
+LIVE -> BRK : **PF6** orders_with_prefix()、sessions()
+LIVE -> BRK : **PF6** daily_closes()：只问还没存过的日期，再重取最近 5 天
+BRK -> IB : reqHistoricalData，每个合约一次
+LIVE <-- BRK : 收盘价
+note right of BRK : <color:$RED>有合约没有收盘价：RuntimeError，2；后面都不做</color>
+LIVE -> S3 : storage.save()：ibkr-closes.csv
+LIVE -> BRK : **PF6** fills_with_prefix()
+LIVE <-- BRK : 成交和手续费
+LIVE -> RISK : **PF8.1** risk_strategy_pnl(orders, fills, closes, sessions)
+LIVE <-- RISK : 持仓盈亏、交易盈亏、手续费
+opt 有成交
+  LIVE -> RISK : risk_strategy_returns(pnl, capital)
+  LIVE -> S3 : **PF8.2** storage.save()：strategy-pnl.csv，每次重算覆盖
+  LIVE -> LIVE : **PF7** read_simulation()：sim-pnl.csv、sim-positions.csv
+  opt 有同一个交易日的仿真
+    LIVE -> RISK : **PF8.1** risk_attribution()
+    LIVE <-- RISK : 实盘减仿真，拆成几个原因
+    LIVE -> S3 : **PF8.2** storage.save()：performance-attribution.csv
+    LIVE -> TASK : print_event()：comparison、position_gap
+  end
+end
+
+== 和 IBKR 对账 ==
+LIVE -> BRK : equity_history()
+LIVE <-- BRK : 账户每日净值
+LIVE -> S3 : storage.save()：ibkr-reconciliation.csv
+
+== 下线时结清（~--settle） ==
+opt 命令带 ~--settle
+  LIVE -> BRK : positions()
+  LIVE -> S3 : storage.save()：settlement.json
+  alt 已停止、已收盘、没有持仓、没有未成交订单、手续费都到了
+    LIVE -> S3 : release_account()：fence 改成 closed
+  else 有任何一项不满足
+    note over LIVE : <color:$RED>NOT SETTLED，写明原因：1</color>
+  end
+end
+
+== 指标和报告 ==
+LIVE -> TASK : print_metric()：当日盈亏、累计收益、回撤
+opt 至少有 2 个交易日的收益
+  LIVE -> LIVE : read_backtest_returns()：只有 paper 读
+  LIVE -> RISK : risk_fills()、risk_fill_summary()、risk_strategy_positions()
+  LIVE <-- RISK : 成交质量、持仓
+  LIVE -> RISK : risk_pnl_gaps()：对不上的地方写成警告
+  LIVE -> RISK : **PF9** write_live_report()
+  LIVE <-- RISK : {最后交易日}-live-trading.pdf，任务结束时上传（TK6）
+end
+LIVE -> TASK : print_event()：performance
+deactivate LIVE
+@enduml

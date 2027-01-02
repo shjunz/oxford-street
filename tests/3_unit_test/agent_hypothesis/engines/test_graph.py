@@ -1,24 +1,23 @@
 """
-test_graph.py - Unit tests of the langgraph engine: the supervisor's rules, revisions, the critic, the cost limit and compare.
+test_graph.py - Unit tests of the three-agent team: the supervisor's rules, revisions, the critic and the cost limit.
 """
 
 # %%
 # Imports
 import json
-from datetime import date
 
 import pytest
 
 pytest.importorskip("langgraph", reason="needs the agent extra")
 
-from oxs.agent_hypothesis import compare, workflow_hy
+from oxs.agent_hypothesis import workflow_hy
 from oxs.agent_hypothesis.common import desk, llm
 from oxs.agent_hypothesis.engines import graph
 from oxs.etl.extraction.news import extract_news
 from oxs.etl.extraction.news.fed.extract_fed import FedNews
 from oxs.runtime import storage, task
 from tests.fakes import FakeBedrock
-from .test_native import A1, A2, S1, S2, TODAY, _hypothesis
+from ..common.test_desk import A1, A2, S1, S2, TODAY, _hypothesis
 
 # %%
 # Helpers
@@ -227,6 +226,18 @@ def test_every_call_is_in_the_audit_log(data_dir, monkeypatch):
     check = Draft202012Validator({"$ref": "#/$defs/llmCallEntry", "$defs": schema["$defs"]})
     assert [e.message for c in calls for e in check.iter_errors(c)] == []
 
+def test_last_round_may_only_record(data_dir):
+    """
+    The hypothesis agent's last round offers only record_hypotheses and names
+    it in toolChoice.
+    """
+
+    agents = {**llm.load_config()["agents"], "hypothesis": {"max_rounds": 2}}
+    team, client = _team([_move("propose"), [("read_articles", {"refs": ["N1"]})], _propose(), _move("finish")], agents=agents)
+    assert team.work() == []
+    assert client.choices()[1:3] == [{"any": {}}, {"tool": {"name": "record_hypotheses"}}]
+    assert [t["toolSpec"]["name"] for t in client.requests[2]["toolConfig"]["tools"]] == ["record_hypotheses"]
+
 def test_requests_keep_the_settings_of_config(data_dir):
     """
     LangChain sends the same settings as Llm.turn: temperature, longest
@@ -266,19 +277,17 @@ def test_texts_are_dropped_near_the_input_limit(data_dir):
     assert client.requests[2]["messages"][-1]["content"][0]["toolResult"]["content"][0]["text"] == desk.DROPPED
 
 # %%
-# Workflow, comparison and diagram
+# Workflow and diagram
 
 # Turns of one batch of summaries
 SUMMARIES = [("record_summaries", {"summaries": [{"ref": "N1", "relevant": True, "summary": "The FOMC held rates."}]})]
 
-def test_workflow_uses_the_engine_of_config(data_dir, monkeypatch):
+def test_workflow_runs_the_team(data_dir, monkeypatch):
     """
-    With engine langgraph the run file has the engine and the critique and
-    matches its schema.
+    The run file has engine langgraph, the rounds of the three agents and the
+    critique of each hypothesis.
     """
 
-    config = {**llm.load_config(), "engine": "langgraph"}
-    monkeypatch.setattr(workflow_hy, "load_config", lambda: config)
     monkeypatch.setattr(workflow_hy, "run_id", lambda: "20261228T230000Z")
     extract_news.save(FedNews(), TODAY, {"press_all": [A1], "speeches": []}, False)
     workflow_hy.research_hypothesis(TODAY, FakeBedrock([SUMMARIES, _move("propose"), _propose(_hypothesis()),
@@ -286,28 +295,6 @@ def test_workflow_uses_the_engine_of_config(data_dir, monkeypatch):
     run, = workflow_hy.earlier_runs(TODAY)
     assert run["engine"] == "langgraph" and run["proposed"] and run["rounds"] == 5
     assert run["hypotheses"][0]["critique"]["verdict"] == "accept"
-    with pytest.raises(ValueError, match="engine"):
-        workflow_hy.make_proposer("other")
-
-def test_compare_writes_a_blind_file(data_dir, tmp_path, monkeypatch):
-    """
-    Both engines propose from the same summaries; blind.md names neither
-    engine nor critique, and research/ gets no new run.
-    """
-
-    monkeypatch.setattr(workflow_hy, "run_id", lambda: "20261228T230000Z")
-    monkeypatch.setattr(workflow_hy, "load_config", lambda: {**llm.load_config(), "engine": "native"})
-    extract_news.save(FedNews(), TODAY, {"press_all": [A1], "speeches": []}, False)
-    workflow_hy.research_hypothesis(TODAY, FakeBedrock([SUMMARIES, _propose()]))
-    client = FakeBedrock([_propose(_hypothesis()), _move("propose"), _propose(_hypothesis()), _move("criticise"),
-                          _judge(_1="accept"), _move("finish")])
-    native, team = compare.compare(TODAY, client, tmp_path / "out")
-    assert (native["calls"], team["calls"], team["verdicts"]["accept"]) == (1, 5, 1)
-    blind = (tmp_path / "out" / "2026-12-28" / "blind.md").read_text()
-    assert blind.count("## H") == 2 and "accept" not in blind and "native" not in blind and "langgraph" not in blind
-    assert len(workflow_hy.earlier_runs(TODAY)) == 1
-    with pytest.raises(ValueError, match="no relevant summary"):
-        compare.compare(date(2026, 12, 1), client, tmp_path / "out")
 
 def test_graph_has_every_edge():
     """

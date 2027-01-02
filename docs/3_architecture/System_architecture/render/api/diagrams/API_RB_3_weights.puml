@@ -1,0 +1,20 @@
+@startuml API_RB_3_weights
+' API_RB_3_weights.puml - 细节图：RB 的一段。内容来自 API_RB_0_full.puml 的 WEIGHTS 片段，改调用时改那里。
+!include ../style.iuml
+$SEQUENCE_STYLE()
+$HEAD("API_RB_3 权重和回撤", "回答：怎么算目标权重，回撤到阈值时怎么缩小")
+legend top left
+$LEGEND()
+  上一级：[[API_RB.svg API_RB 实盘调仓]]；全部连在一起看：[[API_RB_0_full.svg API_RB_0]]
+endlegend
+
+box "一个 oxs-live 任务（同一个进程）" $BOX_INT
+$LIVE()
+$STR()
+$RISK()
+end box
+
+activate LIVE
+!includesub API_RB_0_full.puml!WEIGHTS
+deactivate LIVE
+@enduml

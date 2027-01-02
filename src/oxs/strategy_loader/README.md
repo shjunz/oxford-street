@@ -32,7 +32,9 @@ Business Workflow 指一个策略文件夹被加载时经过的步骤。
 
 **场景和步骤**：本 container 的代码执行 [Workflow_RB](../../../docs/3_architecture/System_architecture/C2_Container/9_Workflows/3_AWS/RB_Rebalance/Workflow_RB.svg) 的 RB1；编号和每一步的转移数据见 [workflow_registry.md](../../../docs/2_Core_Entity/Workflow_Entity/workflow_registry.md)。
 
-![C3 策略加载](../../../docs/3_architecture/System_architecture/C3_Component/C3-strategy-loader.svg)
+![C3 策略加载](../../../docs/3_architecture/System_architecture/C3_Component/strategy-loader/C3-strategy-loader.svg)
+
+**接口**：代码文件之间、和别的 container 之间调用哪些函数，见 [API-strategy-loader](../../../docs/3_architecture/System_architecture/C3_Component/strategy-loader/API-strategy-loader.svg)；每个函数的输入、输出和出错见 [接口目录](../../../docs/3_architecture/System_architecture/render/api/interface-catalogue.md)。
 
 ```mermaid
 flowchart LR

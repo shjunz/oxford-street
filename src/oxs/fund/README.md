@@ -51,7 +51,9 @@ Business Workflow 指一次报告从资金进出到 PDF 经过的 5 步。
 
 **场景和步骤**：本 container 的代码执行 [Workflow_FS](../../../docs/3_architecture/System_architecture/C2_Container/9_Workflows/2_Local/FS_FundReport/Workflow_FS.svg) 的 FS1–FS5；编号和每一步的转移数据见 [workflow_registry.md](../../../docs/2_Core_Entity/Workflow_Entity/workflow_registry.md)。
 
-![C3 基金](../../../docs/3_architecture/System_architecture/C3_Component/C3-fund.svg)
+![C3 基金](../../../docs/3_architecture/System_architecture/C3_Component/fund/C3-fund.svg)
+
+**接口**：代码文件之间、和别的 container 之间调用哪些函数，见 [API-fund](../../../docs/3_architecture/System_architecture/C3_Component/fund/API-fund.svg)；每个函数的输入、输出和出错见 [接口目录](../../../docs/3_architecture/System_architecture/render/api/interface-catalogue.md)。
 
 ### 净值和费用怎么算
 

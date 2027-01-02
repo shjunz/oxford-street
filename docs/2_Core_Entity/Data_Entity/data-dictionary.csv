@@ -285,7 +285,7 @@ RES,RES-3,EconomicHypothesis,13,cost_usd,,,float,是,提出这条假设的那次
 RES,RES-3,EconomicHypothesis,14,capped,,,bool,是,那次运行是否到了当天的费用上限,false
 RES,RES-3,EconomicHypothesis,15,proposed,,,bool,是,那次运行是否做完了提出假设这一步；同一天再运行只用这以后新写的有关摘要再提,true
 RES,RES-3,EconomicHypothesis,16,rounds,,,int,否,那次运行提出假设的 agent 用了几轮；没有启动 agent 时为 0；PR 8 写的文件没有,4
-RES,RES-3,EconomicHypothesis,17,engine,,,string,否,提出假设的引擎：native = 单个 agent，langgraph = 三个 agent；2026-12-30 以前写的文件没有，都是 native,native
+RES,RES-3,EconomicHypothesis,17,engine,,,string,否,提出假设的引擎：langgraph = 三个 agent，现在只写这个值；native = 单个 agent，2027-01-02 已删掉，只有旧文件有；2026-12-30 以前写的文件没有这个字段，都是 native,langgraph
 RES,RES-3,EconomicHypothesis,18,critique,,,object,否,critic agent 最后一次批评：verdict（accept / revise / reject）、reason、revisions；只有 langgraph 写,
 RES,RES-4,HypothesisReview,1,hypothesis_id,PK,EconomicHypothesis,string,是,被评审的假设,2026-12-09-01
 RES,RES-4,HypothesisReview,2,reviewed_at,PK,,datetime,是,运行 review 命令的时刻（UTC）,2026-12-10T09:30:00Z

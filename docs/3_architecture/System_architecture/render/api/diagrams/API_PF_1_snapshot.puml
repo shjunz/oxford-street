@@ -1,0 +1,62 @@
+@startuml API_PF_1_snapshot
+' API_PF_1_snapshot.puml - 细节图：API_PF_1 核对和收盘快照的调用、返回、出错和循环。步骤编号和 workflow_registry.md R4 相同。
+' 来源：src/oxs/live/workflow/workflow_pf.py、src/oxs/risk/pre_trade/previous_round.py、src/oxs/live/brokers/ibkr.py
+!include ../style.iuml
+$SEQUENCE_STYLE()
+$HEAD("API_PF_1 核对和收盘快照", "回答：PF 怎么确认账户、核对并撤掉没成交的订单、记下收盘持仓")
+legend top left
+$LEGEND()
+  上一级：[[API_PF.svg API_PF]]
+endlegend
+
+box "一个 oxs-live 任务（同一个进程）" $BOX_INT
+$LIVE()
+$RISK()
+$BRK()
+end box
+box "AWS 服务" $BOX_AWS
+$S3()
+end box
+box "外部系统" $BOX_EXT
+$IB()
+end box
+
+activate LIVE
+== 准备 ==
+LIVE -> LIVE : load_deployment()
+note right of LIVE : <color:$RED>deployment 是 created 或 closed：1</color>
+LIVE -> BRK : make_broker(command="performance")、clock()
+BRK -> IB : 连接，最多等 15 秒；reqCurrentTime
+BRK -> S3 : **PF4** 上一个交易日和当天的收盘净值，写进净值账本
+LIVE <-- BRK : MarketClock
+LIVE -> S3 : claim_account()：读写账户的 fence 文件
+note right of LIVE : 账户不归这个 deployment：打印警告，继续，但不撤单
+
+== 核对上一轮 ==
+LIVE -> RISK : risk_previous_round(broker, …, cancel)
+activate RISK
+RISK -> BRK : **PF1.1** orders_with_prefix(prefix, since)
+BRK -> IB : 查订单和成交
+BRK -> S3 : **PF3** 更新订单账本、成交账本
+RISK <-- BRK : **PF1.2** 最近 40 天的订单
+opt 有没成交的订单，paper.enabled 是 true，账户归这个 deployment
+  RISK -> BRK : **PF2.1** cancel_orders()
+  BRK -> IB : **PF2.2** cancelOrder；只撤本策略的订单
+  BRK -> S3 : 更新订单账本
+end
+LIVE <-- RISK : 轮次、没成交的比例、撤掉的订单
+deactivate RISK
+
+== 收盘持仓 ==
+opt 今天是交易日，而且已经收盘
+  LIVE -> BRK : **PF4.1** positions()
+  LIVE -> BRK : **PF4.1** daily_closes(ids, 5 天前, 今天)
+  BRK -> IB : reqHistoricalData，每个合约一次
+  LIVE <-- BRK : 收盘价
+  note right of BRK : <color:$RED>有合约一天的收盘价都没有：RuntimeError，2</color>
+  LIVE -> BRK : **PF4.2** record_positions()
+  BRK -> S3 : 追加进 ibkr-positions.csv
+  LIVE <-- BRK : 没有价格或乘数、没写进去的合约（只警告）
+end
+deactivate LIVE
+@enduml

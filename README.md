@@ -31,7 +31,7 @@ flowchart LR
 | 每个调仓时间点（strategy_example：芝加哥时间 08:30–15:00 每 30 分钟） | rebalance：取数、算目标权重、风控、下单 | AWS EventBridge 定时 | 已部署，paper 账户 |
 | 每个交易日 16:15（芝加哥时间） | performance：核对成交、算盈亏、写报告 | AWS EventBridge 定时 | 已部署，paper 账户 |
 | 每个交易日 16:45（芝加哥时间） | data_update：下载当天行情 | AWS EventBridge 定时 | 已部署 |
-| 每个交易日 17:15，data_update 之后 | daily_sim：算策略的理论表现，给收益归因用 | 计划自动运行 | 代码和定时已写完，还没部署 |
+| 每个交易日 17:15，data_update 之后 | daily_sim：算策略的理论表现，给收益归因用 | 自动运行 | 2027-01-02 已部署，第一次运行在 2027-01-04 |
 
 步骤编号（LC1、RB5 这类场景前缀加序号）在所有图和文档里含义相同，全表见 [workflow_registry.md](docs/2_Core_Entity/Workflow_Entity/workflow_registry.md) R4。
 
@@ -42,10 +42,11 @@ flowchart LR
 | 图 | 回答什么 | 在哪 |
 | --- | --- | --- |
 | C1 | OXS 和哪些人、哪些外部系统打交道 | [C1-context.svg](docs/3_architecture/System_architecture/C1-context.svg) |
-| C2 | OXS 分成哪几个模块、模块之间传什么数据 | [C2_Container.svg](docs/3_architecture/System_architecture/C2_Container/C2_Container.svg) |
+| C2 | OXS 分成哪几个模块、模块之间传什么数据 | [C2_Container_Dataflow.svg](docs/3_architecture/System_architecture/C2_Container/C2_Container_Dataflow.svg) |
 | C1–C2 的文字说明 | 每个任务流程图（LC、RB、PF、MD、FN、HY、BT、DS）怎么读、基础设施和测试图在哪 | [C4 系统架构](docs/3_architecture/System_architecture/README.md) |
 | C3 | 一个模块里每一步由哪个文件做、按什么顺序 | 每份模块 README 的第 02 节 |
 | D1–D4 | 有哪些数据、存在哪、怎么流动 | [D4 数据架构](docs/3_architecture/Data_architecture/README.md) |
+| 接口和时序图 | 程序之间怎么调用、出错怎么办；总览是 [C2_Container_API.svg](docs/3_architecture/System_architecture/C2_Container/C2_Container_API.svg) | [接口架构](docs/3_architecture/System_architecture/render/api/README.md) |
 
 **C3 图的框**：
 

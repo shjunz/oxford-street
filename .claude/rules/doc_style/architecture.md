@@ -18,7 +18,7 @@ paths:
 
 - 图回答"怎么连在一起"，文字写图上看不出的原因、规则和限制，不逐个复述图上的方框。
 - 每张图写明它回答什么问题，并给出图和源文件的链接。
-- 总览 README 直接显示总览图：C1、C2、D1、I0、T0、T1、T2。Infra domain 的 README 直接显示本 domain 的全部 I 图，每张放在讲它的那一节。`C2_Container/README.md` 直接显示 C2_Container 和 Workflow_overview。D2–D4、T3 和每个任务的 C2、Workflow 图在清单里放链接。
+- 总览 README 直接显示总览图：C1、C2、D1、I0、T0、T1、T2。Infra domain 的 README 直接显示本 domain 的全部 I 图，每张放在讲它的那一节。`C2_Container/README.md` 直接显示 C2_Container_Dataflow 和 Workflow_overview，`System_architecture/render/api/README.md` 直接显示 C2_Container_API。D2–D4、T3、每个任务的 C2、Workflow、API 图和每个 container 的 API 图在清单里放链接。
 - 图和文字里的步骤、实体、决策编号和登记表相同，不另起编号。
 
 ## 3. 用词

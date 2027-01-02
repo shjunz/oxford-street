@@ -120,9 +120,13 @@
 | HY1.3 | 当天有关新闻的正文、以前几天的摘要、连续合约的日线收盘价 | agent 的只读工具按需读取 | agent 的只读工具按需读取 | research_hypothesis | C3-agent_hypothesis | Workflow_HY | D4-2 |
 | HY2 | 过滤、写摘要、提出经济假设的请求 | 经 Converse API 调用 Amazon Nova Micro；每次输入不超过 10 万 token；回答按 JSON schema 校验 | HY2.1–HY2.4 的合称：经 Amazon Bedrock 的 Converse API，不写数据集 | research_hypothesis | C3-agent_hypothesis | 不单独画，写成子步骤 | D4-1、D4-2 |
 | HY2.1 | 一批新闻（每批 10 篇） | 交给 llm.py 过滤、写摘要，指定工具 record_summaries | 交给 llm.py 过滤、写摘要，指定工具 record_summaries | research_hypothesis | C3-agent_hypothesis | Workflow_HY | D4-2 |
-| HY2.2 | 当天新的有关摘要 | 交给 agent，最多 10 轮 | 交给 agent，最多 10 轮 | research_hypothesis | C3-agent_hypothesis | Workflow_HY | D4-2 |
-| HY2.3 | 对话和 5 个只读工具 | 交给 llm.py；最后一轮只能调用 record_hypotheses | 交给 llm.py；最后一轮只能调用 record_hypotheses | research_hypothesis | C3-agent_hypothesis | Workflow_HY | D4-2 |
-| HY2.4 | 过滤、写摘要、提出经济假设的请求 | 经 Converse API 调用 Amazon Nova Micro；toolConfig 指定一个工具，回答就是工具的输入，按 JSON schema 校验；每次输入不超过 10 万 token；当天的费用累计到 $3 ÷ 22 就不再发 | 经 Converse API 调用 Amazon Nova Micro；toolConfig 指定一个工具，回答就是工具的输入，按 JSON schema 校验；每次输入不超过 10 万 token；当天的费用累计到 $3 ÷ 22 就不再发 | research_hypothesis | C3-agent_hypothesis | Workflow_HY、I2 | D4-2 |
+| HY2.2 | 当天新的有关摘要 | supervisor、hypothesis、critic 三个 agent 轮流：提出、批评、修改，到 supervisor 选结束为止 | HY2.2.1–HY2.2.4 的合称：三个 agent 轮流提出经济假设 | research_hypothesis | C3-agent_hypothesis | 不单独画，写成子步骤 | D4-2 |
+| HY2.2.1 | 当天新的有关摘要、最近的假设 | workflow_hy.py 交给 graph.py，由它按顺序运行三个 agent | workflow_hy.py 交给 graph.py，由它按顺序运行三个 agent | research_hypothesis | C3-agent_hypothesis | Workflow_HY | D4-2 |
+| HY2.2.2 | 现在的假设、批评、剩余修改次数 | supervisor 选下一步：提出、批评、修改或结束；代码保证先批评再结束、最多修改 2 次 | supervisor 选下一步：提出、批评、修改或结束；代码保证先批评再结束、最多修改 2 次 | research_hypothesis | C3-agent_hypothesis | Workflow_HY | D4-2 |
+| HY2.2.3 | 有关摘要；修改时加上要改的假设和批评 | hypothesis agent 提出最多 3 条假设，或重写被退回的假设；最多 10 轮 | hypothesis agent 提出最多 3 条假设，或重写被退回的假设；最多 10 轮 | research_hypothesis | C3-agent_hypothesis | Workflow_HY | D4-2 |
+| HY2.2.4 | 还没有批评的假设 | critic agent 对每条假设给出 accept、revise 或 reject 和理由；最多 6 轮 | critic agent 对每条假设给出 accept、revise 或 reject 和理由；最多 6 轮 | research_hypothesis | C3-agent_hypothesis | Workflow_HY | D4-2 |
+| HY2.3 | 提示词、对话和工具：4 个只读工具，加每个 agent 自己的记录工具 | 每个 agent 都经 chat_agent.py 运行：每一轮由模型选工具，最后一轮只能调用记录工具；每次调用前查当天的费用上限 | 每个 agent 都经 chat_agent.py 运行：每一轮由模型选工具，最后一轮只能调用记录工具；每次调用前查当天的费用上限 | research_hypothesis | C3-agent_hypothesis | Workflow_HY | D4-2 |
+| HY2.4 | 过滤、写摘要、提出经济假设的请求 | 经 Converse API 调用 Amazon Nova Micro；模型只能用工具回答，回答就是工具的输入，按 JSON schema 校验；每次输入不超过 10 万 token；当天的费用累计到 $3 ÷ 22 就不再发 | 经 Converse API 调用 Amazon Nova Micro；模型只能用工具回答，回答就是工具的输入，按 JSON schema 校验；每次输入不超过 10 万 token；当天的费用累计到 $3 ÷ 22 就不再发 | research_hypothesis | C3-agent_hypothesis | Workflow_HY、I2 | D4-2 |
 | HY3 | 新闻摘要、经济假设 | 追加写进共享数据，以前的不改 | → research.news_summary、research.hypothesis | research_hypothesis | C3-agent_hypothesis | Workflow_HY | D4-1、D4-2 |
 | HY4 | 待看的经济假设 | Researcher & PM 用 review 命令查看 | 读 research.hypothesis、research.hypothesis_review | 人工（review 命令） | C3-agent_hypothesis | Workflow_HY | D4-2 |
 | HY5 | 假设的状态和否决原因 | review 命令追加写进共享数据，以前的不改 | HY5.1–HY5.3 的合称：→ research.hypothesis_review | 人工（review 命令） | C3-agent_hypothesis | 不单独画，写成子步骤 | D4-2 |
@@ -188,7 +192,7 @@
 | `trading_round_{strategy}` · 请求 `rebalance` | 策略 | TK1–TK5、RB1–RB15、TK6 | EventBridge，按调仓频率定时触发 |
 | `trading_round_{strategy}` · 请求 `performance` | 策略 | TK1–TK5、PF1–PF9、TK6 | EventBridge，每个交易日 16:15（芝加哥时间） |
 | `backtest_{strategy}` | 策略 | TK1、BT1、BT2 | Ops 在本机手动运行（不是 ECS task，结果写在本机），随时可跑，不需要账户；上线前必须看过报告 |
-| `daily_sim_{strategy}` | 策略 | TK1、TK5、DS1、DS2（只写当天的 SimPnl、SimPosition）、TK6 | EventBridge（`oxs-live-sg` 的 `oxs-daily-sim-{deployment}`），每个工作日 17:15（芝加哥时间），在 data_update 之后，不等它成功；用 `oxs-live` 的 task，不连 ib-gateway；从 deployment 上线日起。2027-01-02 写完，还没部署 |
+| `daily_sim_{strategy}` | 策略 | TK1、TK5、DS1、DS2（只写当天的 SimPnl、SimPosition）、TK6 | EventBridge（`oxs-live-sg` 的 `oxs-daily-sim-{deployment}`），每个工作日 17:15（芝加哥时间），在 data_update 之后，不等它成功；用 `oxs-live` 的 task，不连 ib-gateway；从 deployment 上线日起。2027-01-02 已部署，第一次运行在 2027-01-04 |
 
 **基础设施组件**（只在 D3 出现；规格、权限、网络等配置以基础设施 [README](../../3_architecture/Infra_architecture/README.md) 和 I1–I7 各 domain 为准）
 

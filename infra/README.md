@@ -103,7 +103,7 @@ Current Status & Roadmap 指已经部署的资源、现在的限制和计划。
 | --- | --- |
 | 已实现 | 5 个 stack 都已部署到 prod；strategy_example 的 rebalance、performance 和 data_update 每个工作日自动运行；两个 dashboard、告警、$10 自动停用 |
 | 现有限制 | 测试阶段的停用线 $10 只比 paper 阶段的月费（约 $9.7）高一点，Gateway 运行得久的月份会被自动停用；没有账号外的备份 |
-| 计划 | 部署每日仿真的 schedule 和 dashboard 的 Mode 下拉框（代码已写完，I 文档 AD-71）；Flex 对账用的新 secret（[IBKR Flex 结单对账的草案](../docs/8_Project_Management/Draft/llx/flex_reconciliation.md)，每月约多 $0.40） |
+| 计划 | Flex 对账用的新 secret（[IBKR Flex 结单对账的草案](../docs/8_Project_Management/Draft/llx/flex_reconciliation.md)，每月约多 $0.40） |
 | 待确认 | 正式上线前的费用线（NFR-14）；事故处理步骤（PD-21） |
 
 提出改进的方法见 [新员工阅读导航](../README.md) 第 4 部分。
@@ -119,7 +119,7 @@ Current Status & Roadmap 指已经部署的资源、现在的限制和计划。
 | 共用的名字（cluster、端口、SSM 路径），读 `cdk.json` 和 `.env` | [deploy_config.py](deploy_config.py) | — |
 | `oxs-storage`：S3 bucket | [storage_stack.py](storage_stack.py) | I3 |
 | `oxs-network`：VPC、subnet、security group、`oxs.local` | [network_stack.py](network_stack.py) | I1 |
-| `oxs-identity`：IAM role（含 `oxs-research` 的 S3 和 Bedrock 权限）、zsj 和 gsh 用的两个 IAM group、SSM 参数 | [identity_stack.py](identity_stack.py) | I4、I5 |
+| `oxs-identity`：IAM role（含 `oxs-research` 的 S3 和 Bedrock 权限）、zsj 和 gzh 用的两个 IAM group、SSM 参数 | [identity_stack.py](identity_stack.py) | I4、I5 |
 | `oxs-identity` 里的 SSM 连接设置 | [security.py](security.py) | I5 |
 | `oxs-compute`：ECS cluster、task definition、ib-gateway service、ECR、schedule | [compute_stack.py](compute_stack.py) | I2 |
 | `oxs-ops`：把下面的监控和费用装进一个 stack | [ops_stack.py](ops_stack.py) | I6、I7 |

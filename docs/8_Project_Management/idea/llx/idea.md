@@ -8,8 +8,8 @@
 | --- | --- | --- | --- | --- |
 | 2027-01-02 | 建立性能基准：用固定的数据和固定的命令，测回测、每日仿真、因子算子和 rebalance 每一步的耗时、P95 和峰值内存，数据量从现在的 6 个品种逐级放大。现在只有 AWS 上每一步的耗时，没有内存，也没有放大后的结果。初步数据：rebalance 从触发到结束的中位数是 58 秒，其中约 50 秒在等 task 启动，算权重 0.002 秒；本机回测 624 个交易日，仿真引擎约 0.02 秒 | FR-SIM-001、FR-INFRA-004 | llx 和 Claude 的讨论，还没 commit | 还没写草案 |
 | 2027-01-02 | 用 C++20 和 pybind11 重写计算最重的一个函数，Python 接口不变，和原来的实现比结果和速度。先做性能基准，基准证明计算是瓶颈才进正式代码。按初步数据，仿真引擎、风控和下单都不是瓶颈；候选是大规模因子研究的 `src/oxs/research/factor/operators.py`（已经用 numba 并行，要和 numba 比）和以后按调仓时间点的回测。进正式代码的代价是 image（ARM64）和 CI 都要加编译 | FR-SIM-001、FR-RES-001、FR-SIM-007 | llx 和 Claude 的讨论，还没 commit | 还没写草案 |
-| 2027-01-02 | 在 `docs/3_architecture/` 加接口目录和时序图。接口目录写外部接口（IBKR、AWS、Fed RSS、Bedrock）和 container 之间的公开函数：谁调用谁、输入输出、同步还是异步、出错怎么办、步骤编号；函数签名从代码生成，不手抄。时序图画有代码的 8 个 workflow，先画 RB；LC 大部分是人工步骤，不画。步骤的先后已经在 9_Workflows 的图上，时序图只补调用、返回和出错。系统没有对外的 HTTP API，不写 OpenAPI | 无 | llx 和 Claude 的讨论，还没 commit | 还没写草案 |
-| 2027-01-02 | 核对 AWS 上实际部署的资源和 `infra/` 的代码是否一致：只读，用 `cdk diff` 和 CloudFormation drift detection，列出差异、失败的运行和每月费用，并定下多久核对一次。现在 `cdk diff` 只在部署前手动运行，在 console 里手动改过的资源不会被发现。2026-12-23 到 12-29 的 5 次 performance 有 2 次失败，一起查原因 | FR-INFRA-001、FR-INFRA-002、FR-INFRA-005 | llx 和 Claude 的讨论，还没 commit | 还没写草案 |
+| 2027-01-02 | 加入 Modern C++ 以后，把 Python 和 C++ 之间的 pybind11 接口也画进 C3 的 API-xx 图：两边在同一个进程里运行，所以属于 C3，不画进 C2。`render/api/components.py` 现在只读 Python 代码，到时要能读出 pybind11 导出的函数。等上面一条的 C++ 代码写出来以后再做 | 无 | llx 和 Claude 的讨论，还没 commit | 还没写草案 |
+| 2027-01-02 | 核对 AWS 上实际部署的资源和 `infra/` 的代码是否一致：只读，用 `cdk diff` 和 CloudFormation drift detection，列出差异、失败的运行和每月费用，并定下多久核对一次。现在 `cdk diff` 只在部署前手动运行，在 console 里手动改过的资源不会被发现。performance 的失败一起看：2026-12-25 是没有权限建 `/app/accounts`，后来的 image 已经修好；2027-01-01（假日）是 IBKR 没有给 3 个合约的收盘价，原因还没查清 | FR-INFRA-001、FR-INFRA-002、FR-INFRA-005 | llx 和 Claude 的讨论，还没 commit | 还没写草案 |
 | 2027-01-01 | 修一个报错信息。`strategy_example` 和 `strategy_template` 的 `data.py`：配置了 `today_bar: false`、又没有 gold 时，报 `KeyError: 'timestamp'`，看不出原因；应该报“public gold has no daily bars…”。两种情况都会停下、不下单，所以不急。改法是先检查 `bars.empty`，再按时间筛选，筛选后再检查一次。这两个文件归 Researcher & PM，动手前由 zsj 核实 | FR-DATA-003 | commit e5185f7 | 还没写草案 |
 | 2026-12-31 | 代码里的 `strategy_example` 也改名 `futures_momentum`。它正在 paper 账户运行，要迁移 S3 记录、重建定时和告警、改 IBKR 配置名，再重新部署 | 无 | commit c9c2d73 | 还没写草案 |
 | 2026-12-30 | 给回补历史加结束日期（MD2、MD3）。现在 `--start` 早于已下载的最早起点时会重新下载，从 bronze 重放用 `--no-download`，没有结束日期。IBKR 的复权日线和连续合约只能取到今天，结束日期只对到期月合约的成交价日线有用 | FR-DATA-007 | commit 20ce365 | 还没写草案 |
@@ -23,9 +23,11 @@
 
 | 日期 | 想法 | 需求编号 | 证据 | 去向 |
 | --- | --- | --- | --- | --- |
+| 2027-01-02 | 删掉 native 引擎 | FR-AI-003 | llx 和 Claude 的讨论，还没 commit | [进行中](../../code_next_update/llx/next_update.md) |
+| 2027-01-02 | 接口目录和时序图 | 无 | commit de8b36c | [进行中](../../code_next_update/llx/next_update.md) |
 | 2027-01-02 | OXS-Infra 对比 paper / live 和每日仿真的运行性能 | FR-INFRA-004、FR-SIM-004 | llx 和 Claude 的讨论，还没 commit | [进行中](../../code_next_update/llx/next_update.md) |
 | 2027-01-02 | OXS-Strategy 对比 paper / live 和每日仿真的策略数据 | FR-PERF-002、FR-PERF-004、FR-INFRA-004、FR-SIM-004 | llx 和 Claude 的讨论，还没 commit | [进行中](../../code_next_update/llx/next_update.md) |
-| 2027-01-01 | 给 zsj 和 gsh 各开一个 AWS 账号 | FR-INFRA-003 | llx 和 Claude 的讨论，还没 commit | [进行中](../../code_next_update/llx/next_update.md) |
+| 2027-01-01 | 给 zsj 和 gzh 各开一个 AWS 账号 | FR-INFRA-003 | llx 和 Claude 的讨论，还没 commit | [进行中](../../code_next_update/llx/next_update.md) |
 | 2027-01-01 | `infra/` 的代码按 I1–I7 分文件 | 无 | llx 和 Claude 的讨论，还没 commit | [进行中](../../code_next_update/llx/next_update.md) |
 | 2027-01-01 | 新闻和经济假设按策略分 | FR-AI-001、FR-AI-003 | llx 和 Claude 的讨论，还没 commit | [草案](../../Draft/llx/hypotheses_by_strategy.md) |
 | 2027-01-01 | AWS 资源按 workflow 命名 | FR-INFRA-004 | commit e5185f7 | [草案](../../Draft/llx/aws_names_by_workflow.md) |
@@ -43,7 +45,7 @@
 | 2026-12-30 | 策略卡片的 enabled 和配置不一致 | FR-STR-001 | commit 20ce365 | [草案](../../Draft/llx/strategy_card_enabled.md) |
 | 2026-12-30 | 交易日历和换月日历的核对（期货 PR 4） | FR-DATA-004 | commit 20ce365 | [进行中](../../code_next_update/llx/next_update.md) |
 | 2026-12-30 | Fed 新闻下载的核对 | FR-DATA-008 | commit 20ce365 | [进行中](../../code_next_update/llx/next_update.md) |
-| 2026-12-30 | 评审假设、盲评两种引擎 | FR-AI-004、FR-AI-003 | commit 20ce365 | [进行中](../../code_next_update/zsj/next_update.md) |
+| 2026-12-30 | 评审假设 | FR-AI-004 | commit 20ce365 | [进行中](../../code_next_update/zsj/next_update.md) |
 | 2026-12-30 | 部署每日仿真，再删掉和回测收益的对比 | FR-SIM-004 | commit 20ce365 | [进行中](../../code_next_update/llx/next_update.md) |
 | 2026-12-30 | 确认收益归因的算式（PF8） | FR-PERF-002 | commit 20ce365 | [草案](../../Draft/llx/attribution_formula.md) |
 | 2026-12-30 | 账户字段、realizedPNL 和订单事件（期货 PR 5） | FR-OPS-006 | commit 20ce365 | [草案](../../Draft/llx/account_fields_order_events.md) |

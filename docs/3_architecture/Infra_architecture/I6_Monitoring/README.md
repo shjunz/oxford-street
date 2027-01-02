@@ -50,7 +50,7 @@ SNS 邮件的标题固定是 "AWS Notification Message"，所以第一行写摘�
 
 dashboard（AD-60）：
 
-两个 dashboard 在 console 的 CloudWatch → Dashboards 里，每个 section 是一行标题加它的 widget。最上面有 6 个下拉框，默认都是全部；它们替换 Logs Insights 查询里的 `__oxs_fund__` 这类占位符，metric 图和 alarm 不受影响，标题里写明（前 5 个 2027-01-01 已部署，Mode 2027-01-02 写完、还没部署）：
+两个 dashboard 在 console 的 CloudWatch → Dashboards 里，每个 section 是一行标题加它的 widget。最上面有 6 个下拉框，默认都是全部；它们替换 Logs Insights 查询里的 `__oxs_fund__` 这类占位符，metric 图和 alarm 不受影响，标题里写明（前 5 个 2027-01-01 部署，Mode 2027-01-02 部署）：
 
 - **Fund、Strategy 下拉框**：选项是基金名和策略编号，来自 `docs/6_fund_record/fund/{基金}/fund.yaml` 的 `profiles`；查询里换成 `strategy/deployments.yaml` 里对应的 deployment id，所以日志不用加列。行情更新、新闻下载和经济假设的日志没有 deployment，由全部策略共用，选哪个都显示。账户不单独筛：每个策略一个 additional account。没有写进任何基金的策略归"没有登记基金"。新增基金或 deployment 后要部署 `oxs-ops`，选项才会更新。
 - **Mode 下拉框**：`Paper 和每日仿真`、`Live 和每日仿真`，按日志的 `trading_mode` 列筛。每日仿真的日志带着它对照的那个 deployment 的 mode，所以选 Paper 时只看到 paper 账户和它自己的仿真。不分 mode 的日志（行情更新、新闻、经济假设，和这个改动上线以前的日志）选哪个都显示。

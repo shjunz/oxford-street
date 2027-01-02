@@ -72,5 +72,5 @@
 | 基金 Scorecard PR 12、13 | FR-PERF-006 | 代码 | 100% | `oxs.fund`：份额、费用、基金 Scorecard 和投资人对账单（PR 12、13，已做完的部分） | commit e6755b4 |
 | 基金 Scorecard PR 12、13 | FR-PORT-003 | 代码 | 100% | 每个策略的资金配比（PR 13，已做完的部分） | commit e6755b4 |
 | 仓库与协作管理 | FR-INFRA-008 | 代码 | 99% | 文件夹、规则、分工图和贡献图 | git blame：`.claude/rules/`、`.github/`、`CLAUDE.md`、`README.md`、`Makefile`、`docs/5_CICD/`、`docs/8_Project_Management/`（llx 6,522 行，zsj 37 行） |
-| 给 zsj 和 gsh 各开一个 AWS 账号 | FR-INFRA-003 | 代码 | 100% | 两个 IAM group 和它们的测试 | c60cc86 |
+| 给 zsj 和 gzh 各开一个 AWS 账号 | FR-INFRA-003 | 代码 | 100% | 两个 IAM group 和它们的测试 | c60cc86 |
 | Deployed_Schedule 的名字、测试架构图重画 | 无 | 代码 | 100% | 运行时间图的名字和 workflow 同步；测试架构图按 `tests/` 的文件夹重画 | commit e5185f7、677f234 |

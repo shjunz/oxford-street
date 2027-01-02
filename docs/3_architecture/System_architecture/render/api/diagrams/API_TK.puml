@@ -1,0 +1,72 @@
+@startuml API_TK
+' API_TK.puml - 细节图：API_TK 任务运行的调用、返回、出错和循环。步骤编号和 workflow_registry.md R4 相同。
+' 来源：src/oxs/runtime/task.py 的 run_task()、src/oxs/runtime/storage.py；定时和重试在 infra/compute_stack.py，告警在 infra/monitoring.py
+!include ../style.iuml
+$SEQUENCE_STYLE()
+$HEAD("API_TK 任务运行", "回答：每个 AWS 任务怎么启动、加锁、取回和保存文件、算出 exit code")
+legend top left
+$LEGEND()
+  上一级：[[API_RB.svg API_RB]]、[[API_PF.svg API_PF]]、[[API_MD.svg API_MD]]、[[API_FN.svg API_FN]]、[[API_HY.svg API_HY]]、[[API_DS.svg API_DS]]
+endlegend
+
+box "AWS 服务" $BOX_AWS
+$SCH()
+$SSM()
+end box
+box "一个 ECS task（同一个进程）" $BOX_INT
+$TASK()
+participant "workflow 的代码\nRB、PF、DS、MD、FN、HY" as WF $INT
+end box
+box "AWS 服务" $BOX_AWS
+$S3()
+$CW()
+end box
+
+== 启动 ==
+SCH ->> TASK : **TK1** RunTask：task definition 和命令（异步，不等结果）
+note right of SCH : <color:$RED>RunTask 没发成功：10 分钟内最多重试 10 次；task 启动以后不再重试</color>
+SSM --> TASK : **TK2** 连接设置，container 启动前由 Fargate 注入成环境变量
+note right of SSM : **TK3、TK4** IBKR 用户名、密码只给 ib-gateway，它一直保持登录
+TASK -> TASK : run_task(run, command, …)
+TASK -> TASK : storage.s3_store()
+break 没有设置 OXS_S3_BUCKET（本机）
+  TASK -> WF : run()，不加锁、不上传、不写审计
+end
+
+== 加锁，取回文件（只有 RB、PF、DS） ==
+opt 命令带策略或 deployment
+  TASK -> S3 : **TK5** acquire_lock()：只在没有锁文件时写；60 分钟过期
+  TASK <-- S3 : 锁
+  break 锁被别的任务占着，而且没过期
+    note over TASK, S3 : <color:$RED>LockHeld：不运行，1</color>
+  end
+  TASK -> S3 : **TK5** list_objects_v2、get_object：records/，16 个线程
+  TASK <-- S3 : 记录、账本
+end
+
+== 运行 ==
+TASK -> WF : run()
+activate WF
+WF -> S3 : storage.save()、storage.read()
+WF -> CW : print_event()、print_metric()：每行一个 JSON
+TASK <-- WF : 0 或 1
+deactivate WF
+alt 抛出异常
+  note over TASK, WF : <color:$RED>打印 traceback：2</color>
+else 被停止，或 RB、PF、DS 运行超过 50 分钟
+  note over TASK, WF : <color:$RED>SystemExit：143；按 Ctrl-C：130</color>
+end
+
+== 保存，放锁（出错也做） ==
+loop 每个有变化的文件
+  TASK -> S3 : **TK6** put_object，带 IfMatch 或 IfNoneMatch
+  note right of S3 : <color:$RED>文件被别人改过：StorageConflict，不覆盖，最后 2</color>
+end
+TASK -> S3 : **TK6** 运行审计 _meta/audit/{run_id}.json
+TASK -> CW : 每个步骤的耗时、exit code
+opt 加过锁
+  TASK -> S3 : release_lock()：只删自己的锁
+end
+TASK -> CW : task finished: {命令} exit_code={code}
+note right of CW : <color:$RED>exit code 不是 0：EventBridge rule 经 SNS 发告警邮件</color>
+@enduml

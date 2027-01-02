@@ -16,7 +16,7 @@
     "capped": {"type": "boolean", "description": "true = 这次运行到了当天的费用上限，后面的调用没有发出"},
     "proposed": {"type": "boolean", "description": "true = 这次运行做完了提出假设这一步（agent 调用了 record_hypotheses，或当天没有有关新闻）；同一个交易日再运行时，只用这次以后新写的有关摘要再提出假设"},
     "rounds": {"type": "integer", "minimum": 0, "description": "提出假设的 agent 这次运行用了几轮（每轮调用一次模型，不算写摘要的调用）；没有启动 agent 时为 0；PR 11 起每次都写，PR 8 写的文件没有这个字段；engine 是 langgraph 时是三个 agent 的轮数之和"},
-    "engine": {"enum": ["native", "langgraph"], "description": "提出假设的引擎：native = 单个 agent，langgraph = supervisor、hypothesis、critic 三个 agent；2026-12-30 以前写的文件没有这个字段，都是 native"},
+    "engine": {"enum": ["native", "langgraph"], "description": "提出假设的引擎：langgraph = supervisor、hypothesis、critic 三个 agent，现在只写这个值；native = 单个 agent，2027-01-02 已删掉，只有旧文件有；2026-12-30 以前写的文件没有这个字段，都是 native"},
     "hypotheses": {
       "type": "array",
       "description": "这次运行提出的假设；没有可提的假设时为空数组",

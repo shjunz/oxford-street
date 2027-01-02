@@ -7,17 +7,16 @@ workflow_hy.py - The oxs_hypothesis workflow (research_hypothesis): steps HY1–
 #                  day and the hypotheses of the last lookback_days with
 #                  their latest review
 #     HY2 ask      Amazon Bedrock, in batches, which articles matter for the
-#                  futures traded and a summary of each; then let the
-#                  hypothesis agent (engines/native.py) propose at most max_hypotheses
-#                  economic hypotheses citing them, in at most max_rounds rounds;
-#                  with engine langgraph in config.yaml, a supervisor, a hypothesis
-#                  and a critic agent do it (engines/graph.py)
+#                  futures traded and a summary of each; then let a supervisor,
+#                  a hypothesis and a critic agent take turns (engines/graph.py)
+#                  to propose at most max_hypotheses economic hypotheses citing
+#                  them, judge them and rewrite them
 #     HY3 save     the new summaries into research/news/date={day}/summary.jsonl
 #                  and the run into research/hypothesis/date={day}/{run_id}.json
 #
 # The summaries are fixed in code: every article of the day, in batches, so
 # none is skipped, and those the model leaves out are asked again; only
-# proposing is left to the agent, which chooses its tools. A run again on the
+# proposing is left to the agents, which choose their tools. A run again on the
 # same day only summarises the articles without a summary, and proposes again
 # only from the relevant summaries written after the day's last proposal. Every record is checked against its D3 schema. The
 # model sees each article of a summary request as a short ref (N1, N2, ...)
@@ -32,7 +31,6 @@ from zoneinfo import ZoneInfo
 
 from oxs.agent_hypothesis.common.llm import CHARS_PER_TOKEN, REQUEST_OVERHEAD_TOKENS, Llm, load_config, schema_errors
 from oxs.agent_hypothesis.common.tracing import traced
-from oxs.agent_hypothesis.engines.native import Agent
 from oxs.etl.paths import (HYPOTHESIS_DIR, HYPOTHESIS_REVIEW_DIR, bronze_path, hypothesis_path, news_index_path,
                            news_summary_path)
 from oxs.runtime import storage
@@ -54,6 +52,9 @@ NEWS_DATASET = "news"
 # Most articles per summary request, so the answer stays under max_output_tokens: first every article, then
 # the ones the model left out, in smaller requests, since it leaves out fewer of a short list
 BATCH_ARTICLES = (10, 3, 1)
+
+# Engine written in the run file, the run event and the trace; older files may say native
+ENGINE = "langgraph"
 
 # Module that writes the files
 PRODUCER = "oxs.agent_hypothesis"
@@ -411,43 +412,10 @@ def _next_number(runs):
 
     return max(numbers, default=0) + 1
 
-# Agent or team that proposes
-def make_proposer(engine, *args):
-    """
-    The engine that proposes the hypotheses of one run.
-
-    Parameters
-    ----------
-    engine : str
-        native (native.Agent) or langgraph (graph.Team; needs the agent extra).
-    *args
-        Arguments of desk.Desk.
-
-    Returns
-    -------
-    proposer : Agent or Team
-        work() and the counts rounds, tool_calls, checked and invalid.
-
-    Raises
-    ------
-    ValueError
-        If the engine is unknown.
-    """
-
-    if engine == "native":
-        return Agent(*args)
-    if engine == "langgraph":
-        # Only here: LangChain and LangGraph are not in the oxs image
-        from oxs.agent_hypothesis.engines.graph import Team
-
-        return Team(*args)
-
-    raise ValueError(f"config.yaml: engine {engine!r} is not native or langgraph")
-
 # Nightly hypothesis workflow entry point
 def research_hypothesis(day=None, client=None):
     """
-    The nightly run: steps HY1–HY3, the hypotheses by the agent, then the day's LLM cost and whether
+    The nightly run: steps HY1–HY3, the hypotheses by the three agents, then the day's LLM cost and whether
     it hit the limit as the metrics LlmCost and LlmCapped, and the answers that failed their checks and the
     review counts in the run's hypothesis event. The run file is written even when a step fails, so its
     cost counts for the day.
@@ -472,6 +440,9 @@ def research_hypothesis(day=None, client=None):
         If the run file does not match its schema.
     """
 
+    # Only here: LangChain and LangGraph are not in the oxs image, and list and review work without them
+    from oxs.agent_hypothesis.engines.graph import Team
+
     config = load_config()
     day = day or datetime.now(TIMEZONE).date()
     run = run_id()
@@ -486,10 +457,10 @@ def research_hypothesis(day=None, client=None):
     print(f"HY1 {len(articles)} articles on {day}, {len(todo)} without a summary; {len(runs)} earlier runs, "
           f"${llm.spent_before:.5f} spent today of ${config['daily_limit_usd']:.5f}")
 
-    new, hypotheses, proposed, agent = [], [], False, None
+    new, hypotheses, proposed, team = [], [], False, None
     checks = {"checked": 0, "invalid": 0}
     try:
-        with traced(RESEARCH, run, engine=config["engine"]):
+        with traced(RESEARCH, run, engine=ENGINE):
             with timed("HY2 filter and summarise"):
                 new = summarise(llm, todo, run, checks)
             if new:
@@ -508,8 +479,8 @@ def research_hypothesis(day=None, client=None):
             else:
                 with timed("HY2 propose hypotheses"):
                     by_id = {a["news_id"]: a for a in articles}
-                    agent = make_proposer(config["engine"], llm, day, fresh, by_id, past, _next_number(runs), run)
-                    answer = agent.work()
+                    team = Team(llm, day, fresh, by_id, past, _next_number(runs), run)
+                    answer = team.work()
                 if answer is not None:
                     hypotheses, proposed = answer, True
     finally:
@@ -518,8 +489,8 @@ def research_hypothesis(day=None, client=None):
             document = {"run_id": run, "trading_day": day.isoformat(),
                         "created_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "model": config["model"],
                         "prompt_version": config["prompt_version"], "cost_usd": round(llm.cost, 6), "capped": llm.capped,
-                        "proposed": proposed, "rounds": agent.rounds if agent else 0,
-                        "engine": config["engine"], "hypotheses": hypotheses}
+                        "proposed": proposed, "rounds": team.rounds if team else 0,
+                        "engine": ENGINE, "hypotheses": hypotheses}
             errors = schema_errors("economic-hypothesis", document)
             if errors:
                 raise ValueError(f"HY3 run file does not match its schema: {'; '.join(errors)}")
@@ -541,16 +512,16 @@ def research_hypothesis(day=None, client=None):
                                "new_summaries": len(new), "summaries_missing": len(todo) - len(new),
                                "hypotheses": len(hypotheses), "llm_calls": llm.calls,
                                "cost_usd": round(llm.cost, 6), "day_cost_usd": round(spent, 6), "capped": llm.capped,
-                               "proposed": proposed, "engine": config["engine"],
-                               "rounds": agent.rounds if agent else 0,
-                               "revisions": getattr(agent, "revisions", 0),
-                               "overruled": getattr(agent, "overruled", 0),
-                               **{f"critic_{v}": n for v, n in getattr(agent, "verdicts", {}).items()},
+                               "proposed": proposed, "engine": ENGINE,
+                               "rounds": team.rounds if team else 0,
+                               "revisions": team.revisions if team else 0,
+                               "overruled": team.overruled if team else 0,
+                               **{f"critic_{v}": n for v, n in (team.verdicts if team else {}).items()},
                                "critic_reviewed": len(judged), "critic_agreed": len(agreed),
-                               "tool_calls": agent.tool_calls if agent else 0,
+                               "tool_calls": team.tool_calls if team else 0,
                                "summaries_checked": checks["checked"], "summaries_invalid": checks["invalid"],
-                               "hypotheses_checked": agent.checked if agent else 0,
-                               "hypotheses_invalid": agent.invalid if agent else 0,
+                               "hypotheses_checked": team.checked if team else 0,
+                               "hypotheses_invalid": team.invalid if team else 0,
                                **{s: statuses.count(s) for s in ("adopted", "rejected", "pending")}})
 
     return hypotheses

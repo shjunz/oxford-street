@@ -1,0 +1,145 @@
+id,source,symbol,steps,protocol,mode,input,output,error
+IF-RUN-01,src/oxs/runtime/task.py,run_read_only,FS2.1,,,,,
+IF-RUN-02,src/oxs/runtime/task.py,print_event,,标准输出，JSON 日志行,,,,不影响任务结果
+IF-RUN-03,src/oxs/runtime/task.py,print_metric,,标准输出，JSON 日志行,,,,名字不在 STRATEGY_METRICS 里：KeyError
+IF-RUN-04,src/oxs/runtime/task.py,record_llm_call,,,,,,
+IF-RUN-05,src/oxs/runtime/storage.py,save,,Python 函数；里面调用 S3,,,,上传失败：StorageError；文件被别人改过：StorageConflict，不覆盖
+IF-RUN-06,src/oxs/runtime/storage.py,read,,Python 函数；里面调用 S3,,,,没有这个文件：返回 None
+IF-RUN-07,src/oxs/runtime/storage.py,fetch,,Python 函数；里面调用 S3,同步；里面用 16 个线程,,,bucket 里没有：FileNotFoundError
+IF-RUN-08,src/oxs/runtime/storage.py,acquire_lock,,Python 函数；里面调用 S3,,,,锁被占着而且没过期：LockHeld，任务不运行，1；S3 出错：StorageError
+IF-RUN-09,src/oxs/runtime/storage.py,release_lock,TK6,Python 函数；里面调用 S3,,,,S3 出错：StorageError
+IF-LIVE-01,src/oxs/live/workflow/workflow_rb.py,rebalance,RB1,,,,,返回 exit code：检查不通过或有订单被拒是 1；抛出异常是 2
+IF-LIVE-02,src/oxs/live/workflow/workflow_pf.py,performance,RB6.1,,,,,返回 exit code：没能结清是 1；抛出异常是 2
+IF-LIVE-03,src/oxs/live/deployments.py,create_deployment,,,,,,账户已被占用或规则不满足：ValueError，命令返回 1
+IF-LIVE-04,src/oxs/live/deployments.py,change_status,,,,,,编号不存在或不允许的状态变化：ValueError，命令返回 1
+IF-LIVE-05,src/oxs/live/deployments.py,claim_account,,Python 函数；里面读写 S3 的 fence 文件,,,,不抛异常，返回不通过的原因：RB 不下单，PF 只警告、不撤单
+IF-LIVE-06,src/oxs/live/deployments.py,fence_failures,,Python 函数；里面读 S3 的 fence 文件,,,,不抛异常，返回不通过的原因：不下单，1
+IF-LIVE-07,src/oxs/live/deployments.py,release_account,,Python 函数；里面写 S3 的 fence 文件,,,,
+IF-LIVE-08,src/oxs/live/deployments.py,load_registry,,,,,,登记表写错：ValueError
+IF-LIVE-09,src/oxs/live/operations.py,status,,,,,,
+IF-LIVE-10,src/oxs/live/operations.py,halt,,Python 函数；里面调用 IBKR,,,,
+IF-LIVE-11,src/oxs/live/operations.py,history,,,,,,还没有任何实盘盈亏：返回 1
+IF-LIVE-12,src/oxs/live/workflow/workflow_rb.py,schedule,,,,,,
+IF-SIM-01,src/oxs/simulation/workflow/workflow_ds.py,run_daily_sim,,,,,,返回 exit code：gold 没有当天的数据是 1；抛出异常是 2
+IF-SIM-02,src/oxs/simulation/workflow/workflow_bt.py,run_backtest,BT1.2,,,,,返回 exit code：没有 gold，或有持仓的交易日不到 2 天是 1
+IF-SIM-03,src/oxs/simulation/sample_split.py,split_segments,,,,,,
+IF-LOAD-01,src/oxs/strategy_loader/loader.py,load_strategy,RB1,,,,,缺文件：FileNotFoundError；配置不对：ValueError；缺函数：TypeError
+IF-STR-01,strategy/strategy_template/data.py,fetch,,Python 函数，经 Strategy 对象,,,,gold 里没有这段数据：ValueError
+IF-STR-02,strategy/strategy_template/weights.py,compute,,Python 函数，经 Strategy 对象,,,,
+IF-STR-03,strategy/strategy_template/weights.py,limit_prices,,Python 函数，经 Strategy 对象,,,,只有限价单要写；缺了加载时就 TypeError
+IF-ETL-01,src/oxs/etl/workflow/workflow_md.py,data_update_ibkr,,,,,,没有品种：ValueError；IBKR 连不上或 gold 锁等太久：抛出异常，2
+IF-ETL-02,src/oxs/etl/workflow/workflow_fn.py,data_update_fed,,,,,,RSS 读不到：OSError，2
+IF-ETL-03,src/oxs/etl/workflow/workflow_md.py,update,RB3.1,,,,,下载或写 gold 的异常直接传给调用方
+IF-ETL-04,src/oxs/etl/gold.py,read_daily_bars,,Python 函数；里面读 S3,,,,
+IF-ETL-05,src/oxs/etl/extraction/market/extract_market.py,download,MD2,,,,,没有自动重试；已经写好的 bronze 留着，下次接着下
+IF-ETL-06,src/oxs/etl/extraction/market/ibkr/extract_ibkr.py,download_contracts,,Python 函数；里面调用 IBKR,,,,没有这个品种：ValueError
+IF-ETL-07,src/oxs/etl/extraction/market/ibkr/extract_ibkr.py,download_contract_bars,,Python 函数；里面调用 IBKR,,,,
+IF-ETL-08,src/oxs/etl/extraction/market/ibkr/extract_ibkr.py,download_contfut_bars,,Python 函数；里面调用 IBKR,,,,IBKR 没有这个连续合约：ValueError
+IF-ETL-09,src/oxs/etl/extraction/market/ibkr/extract_ibkr.py,download_contfut_intraday_bars,,Python 函数；里面调用 IBKR,,,,不支持的 K 线长度：ValueError
+IF-ETL-10,src/oxs/etl/extraction/market/ibkr/extract_ibkr.py,last_download,,Python 函数；里面列出 S3 文件,,,,没下载过：返回 None
+IF-ETL-11,src/oxs/etl/extraction/market/ibkr/extract_ibkr.py,first_download,,Python 函数；里面列出 S3 文件,,,,没下载过：返回 None
+IF-ETL-12,src/oxs/etl/extraction/market/ibkr/extract_ibkr.py,read_bronze,,Python 函数；里面读 S3,,,,
+IF-ETL-13,src/oxs/etl/transform/market/transform_market.py,build_gold,,,,,,锁等了 10 分钟：TimeoutError，2
+IF-ETL-14,src/oxs/etl/gold.py,loaded_sources,MD5.1,,,,,
+IF-ETL-15,src/oxs/etl/gold.py,gold_lock,,Python context manager；里面调用 S3,同步；每 2 秒试一次，最多 10 分钟,,,拿不到：TimeoutError，2；离开时一定放锁
+IF-ETL-16,src/oxs/etl/gold.py,update_table,,Python 函数；里面写 S3,,,,文件被别人改过：StorageConflict，2
+IF-ETL-17,src/oxs/etl/gold.py,read_table,,Python 函数；里面读 S3,,,,
+IF-ETL-18,src/oxs/etl/feature.py,update_features,,,,,,同一个版本的定义改了：ValueError，2
+IF-ETL-19,src/oxs/etl/extraction/news/extract_news.py,http_get,,Python 函数；里面发 HTTPS 请求,同步；最多等 30 秒,,,请求失败：OSError。RSS 失败任务停下，2；一篇新闻失败只跳过这一篇
+IF-ETL-20,src/oxs/etl/extraction/news/extract_news.py,known_ids,,Python 函数；里面读 S3,,,,
+IF-ETL-21,src/oxs/etl/extraction/news/extract_news.py,save,,Python 函数；里面写 S3,,,,
+IF-ETL-22,src/oxs/etl/feature.py,read_features,,Python 函数；里面读 S3,,,,没有保存过，或定义和配置不同：ValueError
+IF-ETL-23,src/oxs/etl/feature.py,feature_settings,,,,,,定义不对：ValueError
+IF-RISK-01,src/oxs/risk/post_trade/drawdown.py,risk_live_drawdown,,,,,,参数不对：ValueError
+IF-RISK-02,src/oxs/risk/pre_trade/data_freshness.py,risk_input_data,,,,,,不抛异常，返回不通过的原因：不下单，1
+IF-RISK-03,src/oxs/risk/pre_trade/weight_limits.py,risk_weights,,,,,,不抛异常，返回不通过的原因：不下单，1
+IF-RISK-04,src/oxs/risk/pre_trade/previous_round.py,risk_previous_round,,,,,,
+IF-RISK-05,src/oxs/risk/pre_trade/account_status.py,risk_account,,,,,,不抛异常，返回不通过的原因：不下单，1
+IF-RISK-06,src/oxs/risk/pre_trade/previous_round.py,risk_previous_round_check,,,,,,不抛异常，返回不通过的原因：不下单，1
+IF-RISK-07,src/oxs/risk/pre_trade/order_approval.py,risk_approve_orders,,,,,,不抛异常；不通过时 CheckedOrders 是 None，另外返回原因：不下单，1
+IF-RISK-08,src/oxs/risk/post_trade/strategy_pnl.py,risk_strategy_pnl,,,,,,
+IF-RISK-09,src/oxs/risk/post_trade/strategy_pnl.py,risk_strategy_returns,RB6.2、PF8.1,,,,,资金不是正数：ValueError
+IF-RISK-10,src/oxs/risk/post_trade/strategy_pnl.py,risk_strategy_positions,PF9,,,,,
+IF-RISK-11,src/oxs/risk/post_trade/strategy_pnl.py,risk_pnl_gaps,PF9,,,,,不抛异常，返回对不上的地方，写成警告
+IF-RISK-12,src/oxs/risk/post_trade/attribution.py,risk_attribution,,,,,,
+IF-RISK-13,src/oxs/risk/post_trade/fills.py,risk_fills,PF9,,,,,
+IF-RISK-14,src/oxs/risk/post_trade/fills.py,risk_fill_summary,PF9,,,,,
+IF-RISK-15,src/oxs/risk/post_trade/live_report.py,write_live_report,,,,,,
+IF-EXE-01,src/oxs/execution/rebalance_schedule.py,execution_pick_slot,,,,,,没有到点的时间：返回 None，任务结束，0
+IF-EXE-02,src/oxs/execution/rebalance_sessions.py,execution_rebalance_sessions,,,,,,
+IF-EXE-03,src/oxs/execution/order_plan.py,execution_plan_orders,,,,,,
+IF-EXE-04,src/oxs/execution/order_plan.py,execution_turnover,,,,,,
+IF-EXE-05,src/oxs/execution/order_submit.py,execution_submit_gate,,,,,,不抛异常，返回不能提交的原因：不下单，1
+IF-EXE-06,src/oxs/execution/order_submit.py,execution_submit,,,,,,不是 CheckedOrders：TypeError；一笔被拒：记成 rejected，继续下一笔；断线按 submit_retries 重试，先查 IBKR 收到没有
+IF-EXE-07,src/oxs/execution/rebalance_schedule.py,execution_rebalance_times,,,,,,时间写错，或两个时间点太近：ValueError
+IF-EXE-08,src/oxs/execution/rebalance_schedule.py,execution_session_slots,,,,,,
+IF-EXE-09,src/oxs/execution/rebalance_schedule.py,execution_schedule,,,,,,
+IF-EXE-10,src/oxs/execution/rebalance_schedule.py,execution_rebalance_label,,,,,,
+IF-EXE-11,src/oxs/execution/futures_contracts.py,execution_trade_contracts,,,,,,不抛异常，返回找不到合约的原因：不下单，1
+IF-EXE-12,src/oxs/execution/futures_contracts.py,execution_contract_info,,,,,,
+IF-EXE-13,src/oxs/execution/tradable_assets.py,execution_remove_invalid_assets,,,,,,
+IF-EXE-14,src/oxs/execution/order_plan.py,execution_limit_prices,,,,,,不抛异常，返回没有限价的订单：不下单，1
+IF-EXE-15,src/oxs/execution/cost_estimate.py,execution_estimate_costs,,,,,,假设是负数，或合约没有价格：ValueError
+IF-BRK-01,src/oxs/live/brokers/__init__.py,make_broker,PF1.1,,,,,不认识的 paper.broker：ValueError；连不上或不是 paper 账户：抛出异常，2
+IF-BRK-02,src/oxs/live/brokers/ibkr.py,connect,RB3.1,Python 函数；里面连 IBKR,同步；最多等 15 秒,,,登录的是 live 账户，或账户不对：RuntimeError
+IF-BRK-03,src/oxs/live/brokers/ibkr.py,IBKRBroker.clock,,Broker 接口,,,,
+IF-BRK-04,src/oxs/live/brokers/ibkr.py,IBKRBroker.sessions,,Broker 接口,,,,
+IF-BRK-05,src/oxs/live/brokers/ibkr.py,IBKRBroker.account,,Broker 接口,,,,
+IF-BRK-06,src/oxs/live/brokers/ibkr.py,IBKRBroker.positions,,Broker 接口,,,,
+IF-BRK-07,src/oxs/live/brokers/ibkr.py,IBKRBroker.assets,,Broker 接口,,,,
+IF-BRK-08,src/oxs/live/brokers/ibkr.py,IBKRBroker.latest_prices,,Broker 接口,同步；行情最多等 15 秒,,,等不到行情：改用日线
+IF-BRK-09,src/oxs/live/brokers/ibkr.py,IBKRBroker.margin,,Broker 接口,,,,
+IF-BRK-10,src/oxs/live/brokers/ibkr.py,IBKRBroker.orders_with_prefix,,Broker 接口,,,,
+IF-BRK-11,src/oxs/live/brokers/ibkr.py,IBKRBroker.fills_with_prefix,,Broker 接口,,,,
+IF-BRK-12,src/oxs/live/brokers/ibkr.py,IBKRBroker.equity_history,PF8.2,Broker 接口,,,,
+IF-BRK-13,src/oxs/live/brokers/ibkr.py,IBKRBroker.record_positions,RB8.1,Broker 接口,,,,不抛异常，返回没写进去的合约，只警告
+IF-BRK-14,src/oxs/live/brokers/ibkr.py,IBKRBroker.daily_closes,,Broker 接口,,,,有合约没有收盘价：RuntimeError，2
+IF-BRK-15,src/oxs/live/brokers/ibkr.py,IBKRBroker.submit,,Broker 接口,同步等状态，最多 5 秒；成交是异步的,,,写不进账本：不发这笔；被拒：RuntimeError；订单类型不对：ValueError
+IF-BRK-16,src/oxs/live/brokers/ibkr.py,IBKRBroker.cancel_orders,,Broker 接口,,,,
+IF-BRK-17,src/oxs/live/brokers/ibkr.py,settings,,,,,,没设置账户编号，或不是 paper 账户：RuntimeError
+IF-BRK-18,src/oxs/live/brokers/ibkr.py,IBKRBroker.cancel_all,,Broker 接口,,,,不抛异常，返回仍没撤掉的订单
+IF-BRK-19,src/oxs/live/brokers/ibkr.py,IBKRBroker.close_all_positions,,Broker 接口,,,,一笔没发出去：打印原因，继续下一笔
+IF-HYP-01,src/oxs/agent_hypothesis/workflow_hy.py,research_hypothesis,,,,,,Bedrock 拒绝或回答格式不对：LlmError，2；结果不符合 schema：ValueError，2
+IF-HYP-02,src/oxs/agent_hypothesis/workflow_hy.py,todays_news,,Python 函数；里面读 S3,,,,
+IF-HYP-03,src/oxs/agent_hypothesis/workflow_hy.py,earlier_runs,,Python 函数；里面读 S3,,,,
+IF-HYP-04,src/oxs/agent_hypothesis/workflow_hy.py,past_hypotheses,,Python 函数；里面读 S3,,,,
+IF-HYP-05,src/oxs/agent_hypothesis/common/llm.py,load_config,HY1.1,,,,,缺配置项：ValueError
+IF-HYP-06,src/oxs/agent_hypothesis/common/llm.py,Llm.turn,,Python 函数；里面调用 Bedrock,同步；每次请求最多等 120 秒,,,费用会超过当天上限：返回 None；ModelErrorException：再发，最多 2 次；其他错误：LlmError
+IF-HYP-07,src/oxs/agent_hypothesis/engines/graph.py,Team.work,HY2.2.1,LangGraph,,,,到了费用上限：返回 None；Bedrock 出错：LlmError，2
+IF-HYP-08,src/oxs/agent_hypothesis/agents/supervisor.py,choose,HY2.2.2,,,,,到了费用上限：Stopped；Bedrock 出错：LlmError
+IF-HYP-09,src/oxs/agent_hypothesis/agents/hypothesis.py,propose,HY2.2.3,,,,,
+IF-HYP-10,src/oxs/agent_hypothesis/agents/critic.py,criticise,HY2.2.4,,,,,到了费用上限：Stopped；Bedrock 出错：LlmError
+IF-HYP-11,src/oxs/agent_hypothesis/agents/hypothesis.py,revise,HY2.2.3,,,,,
+IF-HYP-12,src/oxs/agent_hypothesis/common/desk.py,Desk.use,HY2.3,,,,,参数不对：不抛异常，返回错误文字，让模型重试
+IF-HYP-13,src/oxs/agent_hypothesis/common/desk.py,Desk.search_news,,Python 函数；里面读 S3,,,,
+IF-HYP-14,src/oxs/agent_hypothesis/common/desk.py,Desk.price_history,,Python 函数；里面读 S3,,,,品种不在 config.yaml：ValueError，由 use() 改成错误文字
+IF-HYP-15,src/oxs/agent_hypothesis/review.py,review,,,,,,没有这条假设：KeyError；否决时没写原因：ValueError；命令返回 1
+IF-FUND-01,src/oxs/fund/fund_files.py,load_fund,,Python 函数；里面读 S3,,,,没有这个基金或设置不对：ValueError，1
+IF-FUND-02,src/oxs/fund/fund_files.py,read_investors,,Python 函数；里面读 S3,,,,
+IF-FUND-03,src/oxs/fund/fund_files.py,read_flows,,Python 函数；里面读 S3,,,,
+IF-FUND-04,src/oxs/fund/fund_files.py,save_file,,Python 函数；里面写 S3,,,,
+IF-FUND-05,src/oxs/fund/fund_files.py,save_table,,Python 函数；里面写 S3,,,,
+IF-FUND-06,src/oxs/fund/fund_files.py,issue_report,FS4.3、FS5.3,Python 函数；里面写 S3,,,,
+IF-FUND-07,src/oxs/fund/workflow_fs.py,record_flow,FS1.2,,,,,投资人、类型或金额不对：ValueError，命令返回 1
+IF-FUND-08,src/oxs/fund/workflow_fs.py,run_scorecard,FS2.1,,,,,没有入金或没有盈亏：ValueError，命令返回 1
+IF-FUND-09,src/oxs/fund/workflow_fs.py,run_statement,FS2.1,,,,,投资人不存在或还没入金：ValueError，命令返回 1
+IF-SCH-01,infra/compute_stack.py,RunTask,TK1,AWS API（ECS）,异步，不等任务做完,task definition、命令,新的 ECS task,没发成功：10 分钟内最多重试 10 次；task 启动以后不再重试
+IF-SSM-01,infra/compute_stack.py,from_ssm_parameter,TK2、TK3,AWS API（Fargate 在 container 启动前调用）,同步,参数名,环境变量,读不到：task 启动失败，发告警邮件
+IF-IBKR-01,src/oxs/live/brokers/ibkr.py,ib.connect、reqCurrentTime、reqMarketDataType,TK4、RB2.1,IBKR TWS API（ib_async，TCP）,同步；连接最多等 15 秒,host、port、client id,IB 连接、账户列表、当前时间,连不上或不是 paper 账户：抛出异常，2
+IF-IBKR-02,src/oxs/live/brokers/ibkr.py,accountSummary、positions、qualifyContracts,RB8.1、PF4.1,IBKR TWS API（ib_async，TCP）,同步；我们的代码没有设超时,账户、合约,净值、资金、持仓、合约信息,
+IF-IBKR-03,src/oxs/live/brokers/ibkr.py,reqTickersAsync,RB8.1,IBKR TWS API（ib_async，TCP）,同步等，最多 15 秒,合约,最新行情,等不到：改用日线
+IF-IBKR-04,src/oxs/live/brokers/ibkr.py,reqHistoricalData,PF4.1、PF6,IBKR TWS API（ib_async，TCP）,同步；用 ib_async 的默认超时,合约、起止日期,日线收盘价,有合约没有收盘价：RuntimeError，2
+IF-IBKR-05,src/oxs/live/brokers/ibkr.py,whatIfOrder,RB10、RB11,IBKR TWS API（ib_async，TCP）,同步；我们的代码没有设超时,订单（只试算，不下单）,保证金变化,
+IF-IBKR-06,src/oxs/live/brokers/ibkr.py,placeOrder,RB14.2,IBKR TWS API（ib_async，TCP）,同步等状态，最多 5 秒；成交是异步的,合约、订单,订单状态,被拒：RuntimeError；断线：先查 IBKR 收到没有，没有才重发
+IF-IBKR-07,src/oxs/live/brokers/ibkr.py,cancelOrder,RB7.2、PF2.2,IBKR TWS API（ib_async，TCP）,异步；发出后等 1 秒,本策略没成交的订单,无；状态下次再查,
+IF-IBKR-08,src/oxs/live/brokers/ibkr.py,openTrades、trades、fills,RB7.1、RB13、PF1.1、PF6,IBKR TWS API（ib_async，TCP）,同步；读 ib_async 已经收到的内容,无,订单、成交、手续费,
+IF-IBKR-09,src/oxs/etl/extraction/market/ibkr/extract_ibkr.py,reqContractDetails、qualifyContracts,RB3.3、MD2,IBKR TWS API（ib_async，TCP）,同步；我们的代码没有设超时,品种、交易所,合约代码、到期日、乘数、交易时间,没有这个品种：ValueError，2
+IF-IBKR-10,src/oxs/etl/extraction/market/ibkr/extract_ibkr.py,reqHistoricalData,RB3.3、MD2,IBKR TWS API（ib_async，TCP）,同步；最多等 60 秒,合约、起止日期、K 线长度,日线、日内 K 线,没有自动重试；已经写好的 bronze 留着
+IF-S3-01,src/oxs/runtime/storage.py,list_objects_v2,TK5、MD1,AWS API（boto3）,同步,bucket、前缀,文件名、ETag,最多试 5 次，仍失败：StorageError
+IF-S3-02,src/oxs/runtime/storage.py,get_object,TK5,AWS API（boto3）,同步；批量下载用 16 个线程,文件名,内容、ETag,最多试 5 次，仍失败：StorageError
+IF-S3-03,src/oxs/runtime/storage.py,put_object,TK5、TK6,AWS API（boto3）,同步,文件名、内容、IfMatch 或 IfNoneMatch,ETag,最多试 5 次，仍失败：StorageError；ETag 不对：StorageConflict
+IF-S3-04,src/oxs/runtime/storage.py,delete_object,TK6,AWS API（boto3）,同步,锁文件、IfMatch,无,只删自己的锁
+IF-CW-01,src/oxs/runtime/task.py,print_event、print_metric,TK6,标准输出，由 awslogs 送到 CloudWatch Logs,异步,一行 JSON,无；dashboard 和告警从日志里查,不影响任务结果
+IF-BED-01,src/oxs/agent_hypothesis/common/llm.py,client.converse,HY2.1、HY2.4,AWS API（Bedrock Converse）,同步；最多等 120 秒,prompt、工具定义,工具的输入、token 数,boto3 最多试 5 次；ModelErrorException 再发最多 2 次；其他：LlmError
+IF-BED-02,src/oxs/agent_hypothesis/common/chat_agent.py,ChatBedrockConverse,HY2.4,AWS API（Bedrock Converse，经 LangChain）,同步；最多等 120 秒,对话、工具定义,要用的工具和参数、token 数,ModelErrorException 再发最多 2 次；到了费用上限：Stopped；其他：LlmError
+IF-FED-01,src/oxs/etl/extraction/news/extract_news.py,urlopen,FN1,HTTPS GET,同步；最多等 30 秒,网址,RSS、网页,RSS 失败：任务停下，2；一篇新闻失败：跳过

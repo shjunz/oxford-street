@@ -7,6 +7,8 @@ BIN    := $(VENV)/bin
 # C4 diagrams: Structurizr DSL -> PlantUML -> SVG. Tools are plain Java jars (no brew needed);
 # `make diagram-tools` downloads pinned versions once into TOOLS.
 ARCH  := docs/3_architecture/System_architecture
+# Interfaces: the function catalogue and the sequence diagrams
+API   := $(ARCH)/render/api
 DATA  := docs/3_architecture/Data_architecture
 TEST  := docs/3_architecture/Test_architecture
 INFRA := docs/3_architecture/Infra_architecture
@@ -23,8 +25,8 @@ LAYOUT := $(if $(DOT),-graphvizdot $(DOT),-Playout=smetana)
 PY    := uv run --no-project python
 # Static views, numbers only on their arrows: C1, the full C2, the C2 of each task workflow and every C3
 # (shell globs: the files exist only once the recipe copied them)
-STATIC_SVGS = $(ARCH)/C1-context.svg $(ARCH)/C2_Container/C2_Container.svg $(ARCH)/C2_Container/9_Workflows/*/*/C2_*.svg \
-	$(ARCH)/C3_Component/C3-*.svg
+STATIC_SVGS = $(ARCH)/C1-context.svg $(ARCH)/C2_Container/C2_Container_Dataflow.svg $(ARCH)/C2_Container/9_Workflows/*/*/C2_*.svg \
+	$(ARCH)/C3_Component/*/C3-*.svg
 STRUCTURIZR_VERSION := 2025.11.09
 PLANTUML_VERSION    := 1.2025.10
 
@@ -40,7 +42,7 @@ OXS_IMAGE   := oxs
 AGENT_IMAGE := oxs-agent
 IB_GATEWAY_SOURCE  := ghcr.io/gnzsnz/ib-gateway
 IB_GATEWAY_VERSION ?= $(shell $(PY) -c "import json; print(json.load(open('infra/cdk.json'))['context']['environments']['prod']['ib_gateway_version'])")
-.PHONY: help install lock upgrade env clean clean-bronze diagram-tools diagrams diagrams-preview data-diagrams test-diagrams infra-resources infra-diagrams strategy-diagrams presentation audience-decks functional-requirements role-diagram data-map dashboard-examples dashboard-filters task-report-examples fund-scorecard-example docs-copy docs-copy-watch gitnexus agent-graph alert-preview image push-image ib-gateway-image
+.PHONY: help install lock upgrade env clean clean-bronze diagram-tools diagrams diagrams-preview api-diagrams data-diagrams test-diagrams infra-resources infra-diagrams strategy-diagrams presentation audience-decks functional-requirements role-diagram data-map dashboard-examples dashboard-filters task-report-examples fund-scorecard-example docs-copy docs-copy-watch gitnexus agent-graph alert-preview image push-image ib-gateway-image
 
 help:  ## List available commands
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-13s %s\n", $$1, $$2}'
@@ -88,7 +90,7 @@ diagrams:  ## Render docs/3_architecture/System_architecture/render/workspace.ds
 	$(JAVA) -Djava.awt.headless=true -jar $(TOOLS)/plantuml.jar -tsvg -charset UTF-8 $(LAYOUT) \
 		$$(ls $(PUML)/structurizr-*.puml | grep -v -- '-key.puml') $(PUML)/code-*.puml
 	# Each view goes in the folder render/place.py names: C1 in docs/3_architecture/System_architecture/, the full C2 in C2_Container/, each task
-	# workflow with its own C2 in C2_Container/9_Workflows/<group>/<scene folder>/, the C3s in C3_Component/, the C4s in C4_Code/
+	# workflow with its own C2 in C2_Container/9_Workflows/<group>/<scene folder>/, each C3 in C3_Component/<container>/, the C4s in C4_Code/
 	for f in $(PUML)/structurizr-*.svg $(PUML)/code-*.svg; do \
 		n=$$(basename $$f .svg); case $$n in *-key) continue;; esac; \
 		v=$${n#structurizr-}; v=$${v#code-}; \
@@ -109,6 +111,17 @@ diagrams-preview: diagrams  ## Also render PNGs into build/diagrams/ for reviewi
 	$(JAVA) -Djava.awt.headless=true -jar $(TOOLS)/plantuml.jar -tpng -charset UTF-8 $(LAYOUT) \
 		$$(ls $(PUML)/structurizr-*.puml | grep -v -- '-key.puml') $(PUML)/code-*.puml
 
+api-diagrams:  ## Check the API diagrams against the code, write internal-functions.md and interface-catalogue.md in docs/3_architecture/System_architecture/render/api/, draw the C3 ones from the code, render them with its diagrams/ and place the SVGs in docs/3_architecture/System_architecture/
+	$(PY) $(ARCH)/render/steps.py .
+	$(PY) $(API)/catalogue.py .
+	$(PY) $(API)/interfaces.py .
+	mkdir -p $(PUML)/api
+	# The C3 diagrams API-<container> are drawn from the code, the others are written by hand in diagrams/
+	$(PY) $(API)/components.py . $(PUML)/api-src
+	$(JAVA) -Djava.awt.headless=true -jar $(TOOLS)/plantuml.jar -tsvg -charset UTF-8 $(LAYOUT) \
+		-o $(CURDIR)/$(PUML)/api $(API)/diagrams/*.puml $(PUML)/api-src/*.puml
+	$(PY) $(API)/place-svgs.py . $(PUML)/api $(PUML)/api-src
+
 data-diagrams:  ## Render the PlantUML data diagrams in docs/3_architecture/Data_architecture/D*/ (D1-D4) to SVG
 	$(PY) $(ARCH)/render/steps.py .
 	$(JAVA) -Djava.awt.headless=true -jar $(TOOLS)/plantuml.jar -tsvg -charset UTF-8 $(LAYOUT) \
@@ -128,7 +141,7 @@ presentation:  ## Only when asked for: write the four decks docs/7_presentation/
 	MPLCONFIGDIR=$(CURDIR)/docs/render/presentation/.mplconfig $(PY) docs/render/presentation/core_entity.py . $(if $(PREVIEW),--preview docs/render/presentation/.preview/core-entity)
 	MPLCONFIGDIR=$(CURDIR)/docs/1_Functional_requirements/render/.mplconfig $(PY) docs/1_Functional_requirements/render/build.py . --decks $(if $(PREVIEW),--preview docs/1_Functional_requirements/render/.preview)
 
-audience-decks:  ## Only when asked for: write docs/7_presentation/getting-started_<date>.pdf (how zsj and gsh use the repository) and, on the machine that has its script, the git-ignored founder-decisions_<date>.pdf; a changed deck moves its old version to archive/ (PREVIEW=1 also writes PNGs)
+audience-decks:  ## Only when asked for: write docs/7_presentation/getting-started_<date>.pdf (how zsj and gzh use the repository) and, on the machine that has its script, the git-ignored founder-decisions_<date>.pdf; a changed deck moves its old version to archive/ (PREVIEW=1 also writes PNGs)
 	for deck in getting_started founder_decisions; do \
 		if [ -f docs/render/presentation/$$deck.py ]; then \
 			MPLCONFIGDIR=$(CURDIR)/docs/render/presentation/.mplconfig $(PY) docs/render/presentation/$$deck.py . $(if $(PREVIEW),--preview docs/render/presentation/.preview) || exit 1; \

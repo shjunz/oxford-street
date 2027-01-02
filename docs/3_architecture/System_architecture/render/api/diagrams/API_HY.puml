@@ -1,0 +1,57 @@
+@startuml API_HY
+' API_HY.puml - workflow 图：经济假设的主要调用，从触发到结果。只画正常路径和关键的分支；ref 框里的内容在细节图。
+' 步骤编号和 workflow_registry.md R4 相同。来源：src/oxs/agent_hypothesis/workflow_hy.py 的 research_hypothesis()、src/oxs/agent_hypothesis/review.py
+!include ../style.iuml
+$SEQUENCE_STYLE()
+$HEAD("API_HY 经济假设", "回答：怎么用 LLM 从当天的新闻提出经济假设，再由人评审")
+legend top left
+$LEGEND()
+endlegend
+
+actor "Researcher & PM" as RPM $MAN
+box "AWS 服务" $BOX_AWS
+$SCH()
+$S3()
+end box
+box "一个 oxs-research 任务（同一个进程）" $BOX_INT
+$TASK()
+$HYP()
+end box
+box "AWS 服务" $BOX_AWS
+$BED()
+end box
+
+SCH -> TASK : **TK1** RunTask：每个工作日 17:15（芝加哥时间）
+ref over S3, TASK : [[API_TK.svg API_TK 任务运行]]（这个任务不占锁）
+TASK -> HYP : **HY1.1** research_hypothesis()
+activate HYP
+HYP -> S3 : **HY1.2** todays_news()、past_hypotheses()
+HYP <-- S3 : 当天的新闻、最近 30 天的假设和评审
+
+== 1 过滤新闻、写摘要 ==
+HYP -> BED : **HY2.1、HY2.4** converse()：每批 10 篇
+HYP <-- BED : 每篇有没有关系、摘要
+HYP -> S3 : **HY3** storage.save()：新闻摘要
+ref over HYP, BED : [[API_HY_1_summaries.svg API_HY_1 过滤和摘要]]
+
+== 2 提出假设 ==
+alt 有新的有关新闻，当天的费用没到上限
+  HYP -> BED : **HY2.2–HY2.4** 三个 agent 轮流：提出、评审、修改
+  HYP <-- BED : 最多 3 条经济假设
+  ref over HYP, BED : [[API_HY_2_agents.svg API_HY_2 三个 agent]]
+else 没有，或费用到上限
+  note over HYP, BED : 不提出假设，任务仍算成功
+end
+HYP -> S3 : **HY3** storage.save()：这次的假设和费用，出错也写
+TASK <-- HYP : 这次的假设
+deactivate HYP
+note right of TASK : <color:$RED>Bedrock 拒绝请求、回答格式不对：2</color>
+ref over S3, TASK : [[API_TK.svg API_TK 任务运行]]：**TK6** 写运行审计，带每次 LLM 调用
+
+== 3 人工评审（在本机运行命令） ==
+RPM -> HYP : **HY4** python -m oxs.agent_hypothesis list
+RPM <-- HYP : 最近的假设和状态
+RPM -> HYP : **HY5.1、HY5.2** review(编号, adopted 或 rejected)
+HYP -> S3 : **HY5.3** storage.save()：新增一条评审，以前的不改
+note right of HYP : <color:$RED>没有这条假设，或否决时没写原因：1</color>
+@enduml

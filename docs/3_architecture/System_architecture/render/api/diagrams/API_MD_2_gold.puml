@@ -1,0 +1,65 @@
+@startuml API_MD_2_gold
+' API_MD_2_gold.puml - 细节图：API_MD_2 写 gold 和特征的调用、返回、出错和循环。步骤编号和 workflow_registry.md R4 相同。
+' 来源：src/oxs/etl/transform/market/transform_market.py 的 build_gold()、src/oxs/etl/gold.py、src/oxs/etl/feature.py
+!include ../style.iuml
+$SEQUENCE_STYLE()
+$HEAD("API_MD_2 写 gold 和特征", "回答：bronze 怎么变成 gold，两个任务同时写怎么办")
+legend top left
+$LEGEND()
+  上一级：[[API_MD.svg API_MD]]、[[API_RB.svg API_RB]]
+endlegend
+
+box "数据ETL（同一个进程）" $BOX_INT
+participant "workflow\nworkflow_md.py" as ETL $INT
+participant "清洗\ntransform/market/" as TRF $INT
+participant "gold\ngold.py" as GLD $INT
+participant "共享特征\nfeature.py" as FEA $INT
+end box
+box "AWS 服务" $BOX_AWS
+$S3()
+end box
+
+ETL -> TRF : build_gold(transform, paths, catch_up)
+activate TRF
+TRF -> GLD : loaded_sources()：哪些 bronze 还没进 gold（只有 MD 补这些）
+TRF -> S3 : storage.fetch()：下载要用的 bronze，16 个线程
+TRF -> GLD : **MD6.1** gold_lock()
+loop 锁被占着，每 2 秒试一次，最多 10 分钟
+  GLD -> S3 : acquire_lock()；30 分钟过期
+end
+note right of GLD : <color:$RED>10 分钟还拿不到：TimeoutError，2</color>
+
+== 证券主表和日历 ==
+TRF -> TRF : **MD4.1** instruments()、trading_sessions()、roll_schedule()
+TRF -> GLD : **MD4.2** update_table()：证券、代码、交易时间、换月 4 张表
+GLD -> S3 : **MD4.3** storage.save()
+
+== 行情 ==
+TRF -> TRF : **MD5.1** clean_bars()
+TRF -> TRF : **MD5.2** rename_fields()、map_date_timestamps()：统一列名，时间换成 UTC
+TRF -> GLD : read_table()：已有的日线
+TRF -> GLD : **MD6.1** update_table()：daily_bar、intraday_bar
+activate GLD
+GLD -> GLD : merge_versions()：值没变就不动；变了就加新版本，旧版本保留
+opt 分区有变化
+  GLD -> S3 : **MD6.2** storage.save()：.parquet 和同名 .json
+  note right of S3 : <color:$RED>文件被别人改过：StorageConflict，2</color>
+end
+TRF <-- GLD : 新增或改动的行数
+deactivate GLD
+GLD -> S3 : release_lock()：出错也放锁
+ETL <-- TRF : 每张表的行数
+deactivate TRF
+
+== 共享特征（只有 MD） ==
+ETL -> FEA : **MD7.1** update_features(strategy_root, rebuild)
+activate FEA
+FEA -> GLD : gold_lock()、read_table()
+opt gold 有变化
+  FEA -> FEA : compute_features()：从变化的那一年起重算
+  FEA -> S3 : **MD7.2** storage.save()：feature/{名字}/v{版本}/
+end
+ETL <-- FEA : 每组特征写了几年
+deactivate FEA
+note right of FEA : <color:$RED>同一个版本的定义改了：ValueError，2</color>
+@enduml

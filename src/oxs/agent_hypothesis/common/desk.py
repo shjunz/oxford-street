@@ -249,13 +249,10 @@ class Desk:
         self.summaries = {f"N{i}": s for i, s in enumerate(summaries, 1)}
         self.articles = articles
         self.hypotheses = None
-        self.rounds = 0
         self.tool_calls = 0
         # Hypotheses the model gave that were checked, and those dropped by the checks
         self.checked = 0
         self.invalid = 0
-        # read_articles results, for dropping their text when the conversation gets too long
-        self._reads = []
 
     # First user message
     def opening(self):
@@ -484,7 +481,7 @@ class Desk:
                           indent=1, ensure_ascii=False)
 
     # One tool call
-    def use(self, use, own=None, agent="hypothesis", round_number=None):
+    def use(self, use, own, agent, round_number):
         """
         Run one tool call of the model and log it; a call that fails comes
         back to the model as an error result.
@@ -497,8 +494,8 @@ class Desk:
             Tool name -> function of the input, for the tools another agent has besides these.
         agent : str
             Agent that calls, for the log line.
-        round_number : int or None
-            Round of that agent; the rounds of this one if None.
+        round_number : int
+            Round of that agent, for the log line.
 
         Returns
         -------
@@ -513,7 +510,6 @@ class Desk:
                     "price_history": lambda: self.price_history(given.get("instrument"), given.get("days", 30)),
                     FINAL_TOOL: lambda: self.record_hypotheses(given.get("hypotheses")),
                     **{tool: lambda run=run: run(given) for tool, run in (own or {}).items()}}
-        number = self.rounds if round_number is None else round_number
         self.tool_calls += 1
         try:
             if name not in handlers:
@@ -523,11 +519,9 @@ class Desk:
         except (TypeError, ValueError) as exc:
             content = {"text": f"error: {exc}"}
             ok = False
-        if ok and name == "read_articles":
-            self._reads.append(content)
-        print_event("agent_tool", {"run_id": self.run, "agent": agent, "round": number, "tool": name, "ok": ok,
+        print_event("agent_tool", {"run_id": self.run, "agent": agent, "round": round_number, "tool": name, "ok": ok,
                                    "input": json.dumps(given, ensure_ascii=False)[:500]})
-        print(f"HY2 {agent} round {number}: {name} {'ok' if ok else content['text']}")
+        print(f"HY2 {agent} round {round_number}: {name} {'ok' if ok else content['text']}")
 
         return {"toolResult": {"toolUseId": use.get("toolUseId"), "content": [content],
                                **({} if ok else {"status": "error"})}}

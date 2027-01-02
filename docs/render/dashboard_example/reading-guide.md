@@ -630,8 +630,8 @@ S3 里的数据有多少、有没有权限或保存出错。
 
 #### HY AI Evaluation：多 agent（修改、supervisor 被纠正的次数，critic 的结论、和评审的一致率 %，没有摘要的新闻）
 
-- 每个引擎一行，读 oxs-research 每次运行最后的 `hypothesis` 事件；`native` 引擎没有 supervisor 和 critic，它们的列是 0 或空的。
-  - `engine`：提出假设的引擎，`native` 或 `langgraph`。
+- 每个引擎一行，读 oxs-research 每次运行最后的 `hypothesis` 事件；`native` 引擎 2027-01-02 已删掉，只有旧的运行有；它没有 supervisor 和 critic，它们的列是 0 或空的。
+  - `engine`：提出假设的引擎，现在都是 `langgraph`。
   - `runs`：用这个引擎的运行次数。
   - `revised`：critic 退回后，hypothesis agent 修改的次数。
   - `corrected`：supervisor 选了不允许的下一步、被代码纠正的次数。

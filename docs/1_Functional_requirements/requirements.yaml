@@ -1014,7 +1014,7 @@ requirements:
     expertise: 金融新闻、事件分类、LLM 结构化输出、时点数据
     evidence:
       docs: [src/oxs/agent_hypothesis/README.md, docs/3_architecture/Infra_architecture/README.md]
-      code: [src/oxs/agent_hypothesis/agents/hypothesis.py, src/oxs/agent_hypothesis/engines/native.py, src/oxs/agent_hypothesis/common/desk.py]
+      code: [src/oxs/agent_hypothesis/agents/hypothesis.py, src/oxs/agent_hypothesis/engines/graph.py, src/oxs/agent_hypothesis/common/desk.py]
       tests: []
       c4: C3-agent_hypothesis（扩展）
       data: 需要新实体
@@ -1028,7 +1028,7 @@ requirements:
     user: QR
     objective: 每天把新闻变成几条可以检验的经济假设
     why: 采纳率是判断这个 agent 值不值得扩展（FR-AI-002）的唯一证据
-    behaviour: 系统应让 agent 读当天的有关摘要，自己选择读正文、查以前的摘要和假设、读行情，最后写出带经济逻辑、传导机制、品种、方向、时间范围和引用新闻的假设
+    behaviour: 系统应让 supervisor、hypothesis、critic 三个 agent 轮流工作：读当天的有关摘要，自己选择读正文、查以前的摘要和假设、读行情，提出、批评、修改，最后写出带经济逻辑、传导机制、品种、方向、时间范围和引用新闻的假设
     status: implemented
     deploy: prod_verify
     limits: 只出假设，不写公式、不做统计检验、不进 rebalance、不下单；每次最多 3 条、最多 10 轮；README 第 05 节写着还没部署，计划记录 2026-12-27 已部署
@@ -1049,8 +1049,8 @@ requirements:
     expertise: agent 设计、经济学
     evidence:
       docs: [src/oxs/agent_hypothesis/README.md, docs/8_Project_Management/code_next_update/llx/next_update.md]
-      code: [src/oxs/agent_hypothesis/agents/hypothesis.py, src/oxs/agent_hypothesis/engines/native.py, src/oxs/agent_hypothesis/common/desk.py, src/oxs/agent_hypothesis/engines/graph.py, src/oxs/agent_hypothesis/agents/supervisor.py, src/oxs/agent_hypothesis/agents/critic.py, src/oxs/agent_hypothesis/common/chat_agent.py]
-      tests: [tests/3_unit_test/agent_hypothesis/engines/test_native.py, tests/3_unit_test/agent_hypothesis/engines/test_graph.py]
+      code: [src/oxs/agent_hypothesis/agents/hypothesis.py, src/oxs/agent_hypothesis/common/desk.py, src/oxs/agent_hypothesis/engines/graph.py, src/oxs/agent_hypothesis/agents/supervisor.py, src/oxs/agent_hypothesis/agents/critic.py, src/oxs/agent_hypothesis/common/chat_agent.py]
+      tests: [tests/3_unit_test/agent_hypothesis/common/test_desk.py, tests/3_unit_test/agent_hypothesis/engines/test_graph.py]
       c4: C3-agent_hypothesis 提出假设的 agent
       data: RES-3 EconomicHypothesis；HY2
 
@@ -1447,14 +1447,14 @@ requirements:
     why: 不部署，收益归因（FR-PERF-002）每天都缺，实盘报告还要和本机回测对比
     behaviour: 系统应在每个交易日 data_update 之后，给每个 deployment 从上线日起追加当天的仿真盈亏和仿真持仓，paper 和 live 各算各的
     status: implemented
-    deploy: manual
-    limits: 定时和代码 2027-01-02 写完，还没部署（AD-71）；部署前只能手动运行，收益归因只有手动补跑过的日子才有
-    gap: 部署，并连续看 5 个交易日
+    deploy: prod_verify
+    limits: 定时和代码 2027-01-02 已部署（AD-71），第一次运行在 2027-01-04；之前的日子只有手动补跑过的才有收益归因
+    gap: 连续看 5 个交易日
     horizon: Now
     category: complete
-    reason: 代码已有，只差部署；解除归因和删掉回测对比两处
+    reason: 已部署，等 5 个交易日的检查；通过后才能删掉回测对比
     depends: []
-    actions: [部署 oxs-compute 和 oxs-ops, Risk & Trader 确认运行时间, 跑稳以后删掉实盘和回测的对比]
+    actions: [连续看 5 个交易日的运行, Risk & Trader 确认运行时间, 跑稳以后删掉实盘和回测的对比]
     deliverables: [AD-71, CDK 改动和部署]
     acceptance: [连续 5 个交易日 S3 上有 sim-pnl.csv 新行, 实盘报告第 4 页每天有归因]
     A: RA
@@ -2410,13 +2410,13 @@ requirements:
     behaviour: 系统应把每天的实盘收益减仿真收益拆成成交价、手续费、没成交、取整和降仓、换月基差和剩余项，并汇总滚动差额
     status: partial
     deploy: prod_paper
-    limits: 算式是第一版，待确认（registry R8）；每日仿真没部署，只有补跑过的日子有归因
-    gap: 确认算式；部署每日仿真
+    limits: 算式是第一版，待确认（registry R8）；每日仿真 2027-01-02 才部署，之前只有补跑过的日子有归因
+    gap: 确认算式；等每日仿真的数据
     horizon: Now
     category: complete
-    reason: 决定成本低；部署每日仿真后马上有数据
+    reason: 决定成本低；每日仿真已部署，运行后就有数据
     depends: [FR-SIM-004]
-    actions: [Risk 逐项核对 README 里的算式并签字, 每日仿真部署后看 20 个交易日的剩余项]
+    actions: [Risk 逐项核对 README 里的算式并签字, 每日仿真运行后看 20 个交易日的剩余项]
     deliverables: [算式确认记录]
     acceptance: [R8 这一行移到已决定, 剩余项的滚动均值在阈值内]
     A: RA
@@ -2591,7 +2591,7 @@ requirements:
     category: complete
     reason: 新贡献者加入前就要有
     depends: []
-    actions: [决定 PD-20, 登记 gsh 的 GitHub 用户名, 合并 CI 并在 GitHub 把检查设成必须通过]
+    actions: [决定 PD-20, 登记 gzh 的 GitHub 用户名, 合并 CI 并在 GitHub 把检查设成必须通过]
     deliverables: [PD-20 的决定, CI 配置]
     acceptance: [每个合并到 main 的 PR 都有通过的测试记录, 改到别人负责的文件的测试 PR 被拦下、负责的岗位批准后能合并]
     A: QD
@@ -2619,13 +2619,13 @@ requirements:
     behaviour: 系统应由 EventBridge Scheduler 按策略配置启动 ECS Fargate 临时任务，paper 阶段只在任务前后开 IB Gateway，task 开始取回、结束保存记录
     status: implemented
     deploy: prod
-    limits: daily_sim 的 schedule 写好了、还没部署；只部署了 prod，dev 在本机
-    gap: 部署 daily_sim 的 schedule（FR-SIM-004）
+    limits: daily_sim 的 schedule 2027-01-02 才部署，还没运行过；只部署了 prod，dev 在本机
+    gap: 检查 daily_sim 的运行（FR-SIM-004）
     horizon: Now
     category: improve
     reason: 已在运行
     depends: []
-    actions: [随 FR-SIM-004 部署 daily_sim]
+    actions: [随 FR-SIM-004 检查 daily_sim]
     deliverables: [无单独交付物]
     acceptance: [已有 infra 测试全部通过]
     A: QD
@@ -2823,15 +2823,15 @@ requirements:
     behaviour: 系统应让三个人按同一套规则提想法、写草案、改代码和记贡献，让文档和图从同一份来源生成，让每个改动都能查到是谁做的
     status: implemented
     deploy: manual
-    limits: 规则和文件夹在 OXQ-67 分支上，还没有合并到 main；zsj、gsh 还没有开始按这套流程用
+    limits: 规则和文件夹在 OXQ-67 分支上，还没有合并到 main；zsj、gzh 还没有开始按这套流程用
     gap: 合并到 main；三个人都按这套流程做完一个改动
     horizon: Now
     category: improve
     reason: 每天都在做，没有终点
     depends: []
-    actions: [把 OXQ-67 合并到 main, 给 zsj 和 gsh 讲一遍怎么用]
+    actions: [把 OXQ-67 合并到 main, 给 zsj 和 gzh 讲一遍怎么用]
     deliverables: [文件夹和规则, 分工图, 贡献表]
-    acceptance: [make role-diagram 通过格式检查, zsj 和 gsh 各自按流程提出过一个想法]
+    acceptance: [make role-diagram 通过格式检查, zsj 和 gzh 各自按流程提出过一个想法]
     A: QD
     R: [QD]
     acceptor: ARC
@@ -2937,7 +2937,7 @@ examples:
 work_packages:
   - {id: WP-01, horizon: Now, name: 部署后核对, frs: [FR-DATA-008, FR-AI-001, FR-AI-003, FR-AI-006, FR-PERF-004, FR-INFRA-003], owner: QD, staff: 1 Developer × 1–2 天, deliver: 计划第 2 部分和架构计划第 3 部分的检查全部勾掉}
   - {id: WP-02, horizon: Now, name: 研究数据集评估矩阵, frs: [FR-DATA-011], owner: QR, staff: 1 Researcher, deliver: 评估矩阵和采购建议，管理层决定}
-  - {id: WP-03, horizon: Now, name: 部署每日仿真、确认归因算式, frs: [FR-SIM-004, FR-PERF-002], owner: RA, staff: 0.5 Developer + 0.3 Risk, deliver: daily_sim schedule 上线、算式确认}
+  - {id: WP-03, horizon: Now, name: 检查每日仿真、确认归因算式, frs: [FR-SIM-004, FR-PERF-002], owner: RA, staff: 0.5 Developer + 0.3 Risk, deliver: daily_sim 连续运行 5 个交易日、算式确认}
   - {id: WP-04, horizon: Now, name: 期货 PR 4 和 bronze 重放, frs: [FR-DATA-004, FR-DATA-007], owner: QR, staff: 1 Developer（或 Data Engineer）, deliver: 交易日历、换月日历、重放和本机取数命令}
   - {id: WP-05, horizon: Now, name: 策略上线评审清单, frs: [FR-STR-005], owner: PM, staff: 0.3 Portfolio Manager + 0.2 Risk, deliver: 清单和 strategy_example 的试填}
   - {id: WP-06, horizon: Now, name: 假设评审节奏和日常监看, frs: [FR-AI-004, FR-RISK-001, FR-OPS-005], owner: QR, staff: 0.1 Researcher + 0.2 Risk, deliver: 4 周的采纳率；Risk 的每日风控和对账监看记录}
@@ -3041,16 +3041,16 @@ exec_summary:
     - 每个交易日用 LLM 把新闻变成摘要和经济假设，交 Researcher 评审
     - strategy_example 在 IBKR paper 账户上每天 14 次自动调仓，每次下单前做全部风控检查
     - 收盘后自动算策略盈亏、写 4 页报告、和 IBKR 净值对账，回撤到线自动降仓并告警
-    - Researcher 在本机评价因子、回测；每日仿真有代码，要手动运行
+    - Researcher 在本机评价因子、回测；每日仿真已部署，第一次运行在 2027-01-04
   limits:
     - 数据：只有 IBKR 免费数据，历史很短，README 写明只适合演示，不能用于真实研究
     - 策略：唯一能运行的策略是格式演示，还没有研究级策略
-    - 对照：每日仿真没部署，多数交易日没有收益归因
+    - 对照：每日仿真 2027-01-02 才部署，之前多数交易日没有收益归因
     - 运营：发布、告警、紧急操作都只靠 Developer 一个人
     - 真实资金：代码只接受 paper 账户；上线条件（PD-20、PD-21、NFR-8）还没定
   top5:
     - {ids: [FR-DATA-011], who: QR, text: 研究数据集评估矩阵和采购建议}
-    - {ids: [FR-SIM-004, FR-PERF-002], who: QD + RA, text: 部署每日仿真，确认收益归因算式}
+    - {ids: [FR-SIM-004, FR-PERF-002], who: QD + RA, text: 检查每日仿真，确认收益归因算式}
     - {ids: [FR-STR-005], who: PM + RA, text: 写策略上线评审清单}
     - {ids: [FR-RES-008, FR-RES-003], who: QR + QD, text: 研究实验记录和时序因子评价}
     - {ids: [FR-DATA-004, FR-OPS-006, FR-OPS-007], who: QD + RA, text: 期货 PR 4–6：日历、账户字段、Flex 对账}
